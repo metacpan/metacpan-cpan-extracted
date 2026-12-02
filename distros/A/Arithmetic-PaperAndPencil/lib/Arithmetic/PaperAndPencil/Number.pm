@@ -1,7 +1,7 @@
 # -*- encoding: utf-8; indent-tabs-mode: nil -*-
 
 
-use 5.38.0;
+use 5.42.0;
 use utf8;
 use strict;
 use warnings;
@@ -9,7 +9,7 @@ use open ':encoding(UTF-8)';
 use feature      qw/class/;
 use experimental qw/class/;
 
-class Arithmetic::PaperAndPencil::Number 0.01;
+class Arithmetic::PaperAndPencil::Number 0.02;
 
 use Carp;
 use Exporter 'import';
@@ -17,11 +17,8 @@ use POSIX qw/floor/;
 
 our @EXPORT_OK = qw/max_unit adjust_sub/;
 
-field $value :param;
-field $radix :param = 10;
-
-method value { $value }
-method radix { $radix }
+field $value :param :reader;
+field $radix :param :reader = 10;
 
 my $digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 my @digits = split('', $digits);
@@ -214,6 +211,16 @@ sub divide($x, $y, $invert) {
   }
 }
 
+sub left_shift($x, $y, $invert) {
+  if ($invert) {
+    die "The instance of Arithmetic::PaperAndPencil::Number must be on the left, the native integer must be on the right";
+  }
+  if ($y < 0) {
+    return $x->carry(- $y);
+  }
+  return Arithmetic::PaperAndPencil::Number->new(radix => $x->radix, value => $x->value . '0' x $y);
+}
+
 sub num_cmp($x, $y, $invert) {
   my $radix = $x->radix;
   if ($radix != $y->radix) {
@@ -236,6 +243,7 @@ use overload '+' => \&add
            , '-' => \&minus
            , '*' => \&times
            , '/' => \&divide
+           , '<<'  => \&left_shift
            , '<=>' => \&num_cmp
            , 'cmp' => \&alpha_cmp
     ;
@@ -294,7 +302,7 @@ Arithmetic::PaperAndPencil::Number - integer, with elementary operations
 
 =head1 VERSION
 
-Version 0.01
+Version 0.02
 
 =head1 SYNOPSIS
 
@@ -452,6 +460,18 @@ Dividing two numbers with the same radix. The first argument must be a
 single-digit or double-digit number and  the second argument must be a
 single-digit number (and greater than zero, of course).
 
+=head2 Numeric shift left C<left_shift>
+
+The left parameter must be a number (instance of C<A::PP::Number>) and
+the  right parameter  must be  a Perl  native integer.  The number  is
+multiplied by a power of the  radix (not necessarily radix 2). Another
+way  to described  it  is  that the  C<value>  attribute  of the  left
+parameter  is concatenated  with  as  many zero  digits  as the  right
+parameter.
+
+If the right parameter is less than zero, this function gives the same
+result as the C<carry> method (with a positive argument).
+
 =head2 Numeric Comparison C<num_cmp>
 
 This  function interprets  the arguments  as numbers  and returns  the
@@ -510,7 +530,7 @@ L<https://metacpan.org/release/Arithmetic-PaperAndPencil>
 
 =head1 LICENSE AND COPYRIGHT
 
-This software is Copyright (c) 2024 by jforget.
+This software is Copyright (c) 2024, 2026 by Jean Forget.
 
 This is free software, licensed under:
 

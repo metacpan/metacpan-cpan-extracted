@@ -1980,6 +1980,52 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Datacatalog::V1::Datacatalog::EntryType ===
+{
+    package Google::Cloud::Datacatalog::V1::Datacatalog::EntryType;
+    use constant {
+        ENTRY_TYPE_UNSPECIFIED => 0,
+        TABLE => 2,
+        MODEL => 5,
+        DATA_STREAM => 3,
+        FILESET => 4,
+        CLUSTER => 6,
+        DATABASE => 7,
+        DATA_SOURCE_CONNECTION => 8,
+        ROUTINE => 9,
+        LAKE => 10,
+        ZONE => 11,
+        SERVICE => 14,
+        DATABASE_SCHEMA => 15,
+        DASHBOARD => 16,
+        EXPLORE => 17,
+        LOOK => 18,
+        FEATURE_ONLINE_STORE => 19,
+        FEATURE_VIEW => 20,
+        FEATURE_GROUP => 21,
+    };
+}
+
+# === Enum: Google::Cloud::Datacatalog::V1::Datacatalog::TagTemplateMigration ===
+{
+    package Google::Cloud::Datacatalog::V1::Datacatalog::TagTemplateMigration;
+    use constant {
+        TAG_TEMPLATE_MIGRATION_UNSPECIFIED => 0,
+        TAG_TEMPLATE_MIGRATION_ENABLED => 1,
+        TAG_TEMPLATE_MIGRATION_DISABLED => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Datacatalog::V1::Datacatalog::CatalogUIExperience ===
+{
+    package Google::Cloud::Datacatalog::V1::Datacatalog::CatalogUIExperience;
+    use constant {
+        CATALOG_UI_EXPERIENCE_UNSPECIFIED => 0,
+        CATALOG_UI_EXPERIENCE_ENABLED => 1,
+        CATALOG_UI_EXPERIENCE_DISABLED => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Datacatalog::V1::Datacatalog::SearchCatalogRequest ===
@@ -2096,7 +2142,15 @@ EOF
     # Field: dataplex_table Type: 11 (.google.cloud.datacatalog.v1.DataplexTableSpec)
     # Field: database_view_spec Type: 11 (.google.cloud.datacatalog.v1.DatabaseTableSpec.DatabaseViewSpec)
 
-# Enum: DatabaseTableSpec::TableType
+# Enum: Google::Cloud::Datacatalog::V1::Datacatalog::DatabaseTableSpec::TableType
+{
+    package Google::Cloud::Datacatalog::V1::Datacatalog::DatabaseTableSpec::TableType;
+    use constant {
+        TABLE_TYPE_UNSPECIFIED => 0,
+        NATIVE => 1,
+        EXTERNAL => 2,
+    };
+}
 our $DatabaseTableSpec_TABLE_TYPE_UNSPECIFIED = 0;
 our $DatabaseTableSpec_NATIVE = 1;
 our $DatabaseTableSpec_EXTERNAL = 2;
@@ -2118,7 +2172,15 @@ our $DatabaseTableSpec_EXTERNAL = 2;
     # Field: definition_body Type: 9 ()
     # Field: bigquery_routine_spec Type: 11 (.google.cloud.datacatalog.v1.BigQueryRoutineSpec)
 
-# Enum: RoutineSpec::RoutineType
+# Enum: Google::Cloud::Datacatalog::V1::Datacatalog::RoutineSpec::RoutineType
+{
+    package Google::Cloud::Datacatalog::V1::Datacatalog::RoutineSpec::RoutineType;
+    use constant {
+        ROUTINE_TYPE_UNSPECIFIED => 0,
+        SCALAR_FUNCTION => 1,
+        PROCEDURE => 2,
+    };
+}
 our $RoutineSpec_ROUTINE_TYPE_UNSPECIFIED = 0;
 our $RoutineSpec_SCALAR_FUNCTION = 1;
 our $RoutineSpec_PROCEDURE = 2;
@@ -2159,7 +2221,20 @@ our $RoutineSpec_PROCEDURE = 2;
     # Field: source_type Type: 14 (.google.cloud.datacatalog.v1.VertexModelSourceInfo.ModelSourceType)
     # Field: copy Type: 8 ()
 
-# Enum: VertexModelSourceInfo::ModelSourceType
+# Enum: Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType
+{
+    package Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType;
+    use constant {
+        MODEL_SOURCE_TYPE_UNSPECIFIED => 0,
+        AUTOML => 1,
+        CUSTOM => 2,
+        BQML => 3,
+        MODEL_GARDEN => 4,
+        GENIE => 5,
+        CUSTOM_TEXT_EMBEDDING => 6,
+        MARKETPLACE => 7,
+    };
+}
 our $VertexModelSourceInfo_MODEL_SOURCE_TYPE_UNSPECIFIED = 0;
 our $VertexModelSourceInfo_AUTOML = 1;
 our $VertexModelSourceInfo_CUSTOM = 2;
@@ -2182,7 +2257,25 @@ our $VertexModelSourceInfo_MARKETPLACE = 7;
     # Field: data_item_count Type: 3 ()
     # Field: data_type Type: 14 (.google.cloud.datacatalog.v1.VertexDatasetSpec.DataType)
 
-# Enum: VertexDatasetSpec::DataType
+# Enum: Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType
+{
+    package Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType;
+    use constant {
+        DATA_TYPE_UNSPECIFIED => 0,
+        TABLE => 1,
+        IMAGE => 2,
+        TEXT => 3,
+        VIDEO => 4,
+        CONVERSATION => 5,
+        TIME_SERIES => 6,
+        DOCUMENT => 7,
+        TEXT_TO_SPEECH => 8,
+        TRANSLATION => 9,
+        STORE_VISION => 10,
+        ENTERPRISE_KNOWLEDGE_GRAPH => 11,
+        TEXT_PROMPT => 12,
+    };
+}
 our $VertexDatasetSpec_DATA_TYPE_UNSPECIFIED = 0;
 our $VertexDatasetSpec_TABLE = 1;
 our $VertexDatasetSpec_IMAGE = 2;
@@ -2205,7 +2298,15 @@ our $VertexDatasetSpec_TEXT_PROMPT = 12;
     # Fields for FeatureOnlineStoreSpec
     # Field: storage_type Type: 14 (.google.cloud.datacatalog.v1.FeatureOnlineStoreSpec.StorageType)
 
-# Enum: FeatureOnlineStoreSpec::StorageType
+# Enum: Google::Cloud::Datacatalog::V1::Datacatalog::FeatureOnlineStoreSpec::StorageType
+{
+    package Google::Cloud::Datacatalog::V1::Datacatalog::FeatureOnlineStoreSpec::StorageType;
+    use constant {
+        STORAGE_TYPE_UNSPECIFIED => 0,
+        BIGTABLE => 1,
+        OPTIMIZED => 2,
+    };
+}
 our $FeatureOnlineStoreSpec_STORAGE_TYPE_UNSPECIFIED = 0;
 our $FeatureOnlineStoreSpec_BIGTABLE = 1;
 our $FeatureOnlineStoreSpec_OPTIMIZED = 2;
@@ -2321,7 +2422,16 @@ our $FeatureOnlineStoreSpec_OPTIMIZED = 2;
     # Field: state Type: 14 (.google.cloud.datacatalog.v1.ReconcileTagsMetadata.ReconciliationState)
     # Field: errors Type: 11 (.google.cloud.datacatalog.v1.ReconcileTagsMetadata.ErrorsEntry)
 
-# Enum: ReconcileTagsMetadata::ReconciliationState
+# Enum: Google::Cloud::Datacatalog::V1::Datacatalog::ReconcileTagsMetadata::ReconciliationState
+{
+    package Google::Cloud::Datacatalog::V1::Datacatalog::ReconcileTagsMetadata::ReconciliationState;
+    use constant {
+        RECONCILIATION_STATE_UNSPECIFIED => 0,
+        RECONCILIATION_QUEUED => 1,
+        RECONCILIATION_IN_PROGRESS => 2,
+        RECONCILIATION_DONE => 3,
+    };
+}
 our $ReconcileTagsMetadata_RECONCILIATION_STATE_UNSPECIFIED = 0;
 our $ReconcileTagsMetadata_RECONCILIATION_QUEUED = 1;
 our $ReconcileTagsMetadata_RECONCILIATION_IN_PROGRESS = 2;
@@ -2369,7 +2479,17 @@ our $ReconcileTagsMetadata_RECONCILIATION_DONE = 3;
     # Field: state Type: 14 (.google.cloud.datacatalog.v1.ImportEntriesMetadata.ImportState)
     # Field: errors Type: 11 (.google.rpc.Status)
 
-# Enum: ImportEntriesMetadata::ImportState
+# Enum: Google::Cloud::Datacatalog::V1::Datacatalog::ImportEntriesMetadata::ImportState
+{
+    package Google::Cloud::Datacatalog::V1::Datacatalog::ImportEntriesMetadata::ImportState;
+    use constant {
+        IMPORT_STATE_UNSPECIFIED => 0,
+        IMPORT_QUEUED => 1,
+        IMPORT_IN_PROGRESS => 2,
+        IMPORT_DONE => 3,
+        IMPORT_OBSOLETE => 4,
+    };
+}
 our $ImportEntriesMetadata_IMPORT_STATE_UNSPECIFIED = 0;
 our $ImportEntriesMetadata_IMPORT_QUEUED = 1;
 our $ImportEntriesMetadata_IMPORT_IN_PROGRESS = 2;
@@ -2412,22 +2532,6 @@ our $ImportEntriesMetadata_IMPORT_OBSOLETE = 4;
 
 # === Service Client: Google::Cloud::Datacatalog::V1::Datacatalog::DataCatalogClient ===
 package Google::Cloud::Datacatalog::V1::Datacatalog::DataCatalogClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Datacatalog::V1::Datacatalog::DataCatalogClient
-
-Client stub representing the remote C<DataCatalog> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<datacatalog.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2960,11 +3064,293 @@ Google::Cloud::Datacatalog::V1::Datacatalog - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Datacatalog::V1::Datacatalog::DataCatalogClient->new();
+    my $resp   = $client->search_catalog($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/datacatalog/v1/datacatalog.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Datacatalog::V1::Datacatalog::DataCatalogClient
+
+gRPC client stub for C<google.cloud.datacatalog.v1.DataCatalog> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Datacatalog::V1::Datacatalog::DataCatalogClient->new(
+        target      => 'datacatalog.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<search_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.SearchCatalog>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::SearchCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::SearchCatalogResponse> object.
+
+=item * B<create_entry_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.CreateEntryGroup>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::CreateEntryGroupRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryGroup> object.
+
+=item * B<get_entry_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.GetEntryGroup>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::GetEntryGroupRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryGroup> object.
+
+=item * B<update_entry_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.UpdateEntryGroup>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::UpdateEntryGroupRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryGroup> object.
+
+=item * B<delete_entry_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.DeleteEntryGroup>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::DeleteEntryGroupRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_entry_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.ListEntryGroups>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::ListEntryGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::ListEntryGroupsResponse> object.
+
+=item * B<create_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.CreateEntry>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::CreateEntryRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::Entry> object.
+
+=item * B<update_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.UpdateEntry>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::UpdateEntryRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::Entry> object.
+
+=item * B<delete_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.DeleteEntry>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::DeleteEntryRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.GetEntry>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::GetEntryRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::Entry> object.
+
+=item * B<lookup_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.LookupEntry>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::LookupEntryRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::Entry> object.
+
+=item * B<list_entries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.ListEntries>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::ListEntriesRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::ListEntriesResponse> object.
+
+=item * B<modify_entry_overview>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.ModifyEntryOverview>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::ModifyEntryOverviewRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryOverview> object.
+
+=item * B<modify_entry_contacts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.ModifyEntryContacts>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::ModifyEntryContactsRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::Contacts> object.
+
+=item * B<create_tag_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.CreateTagTemplate>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::CreateTagTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Tags::TagTemplate> object.
+
+=item * B<get_tag_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.GetTagTemplate>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::GetTagTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Tags::TagTemplate> object.
+
+=item * B<update_tag_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.UpdateTagTemplate>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::UpdateTagTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Tags::TagTemplate> object.
+
+=item * B<delete_tag_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.DeleteTagTemplate>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::DeleteTagTemplateRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_tag_template_field>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.CreateTagTemplateField>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::CreateTagTemplateFieldRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Tags::TagTemplateField> object.
+
+=item * B<update_tag_template_field>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.UpdateTagTemplateField>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::UpdateTagTemplateFieldRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Tags::TagTemplateField> object.
+
+=item * B<rename_tag_template_field>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.RenameTagTemplateField>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::RenameTagTemplateFieldRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Tags::TagTemplateField> object.
+
+=item * B<rename_tag_template_field_enum_value>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.RenameTagTemplateFieldEnumValue>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::RenameTagTemplateFieldEnumValueRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Tags::TagTemplateField> object.
+
+=item * B<delete_tag_template_field>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.DeleteTagTemplateField>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::DeleteTagTemplateFieldRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_tag>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.CreateTag>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::CreateTagRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Tags::Tag> object.
+
+=item * B<update_tag>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.UpdateTag>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::UpdateTagRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Tags::Tag> object.
+
+=item * B<delete_tag>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.DeleteTag>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::DeleteTagRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_tags>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.ListTags>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::ListTagsRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::ListTagsResponse> object.
+
+=item * B<reconcile_tags>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.ReconcileTags>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::ReconcileTagsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<star_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.StarEntry>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::StarEntryRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::StarEntryResponse> object.
+
+=item * B<unstar_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.UnstarEntry>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::UnstarEntryRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::UnstarEntryResponse> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<import_entries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.ImportEntries>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::ImportEntriesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<set_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.SetConfig>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::SetConfigRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::MigrationConfig> object.
+
+=item * B<retrieve_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.RetrieveConfig>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::RetrieveConfigRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::OrganizationConfig> object.
+
+=item * B<retrieve_effective_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.DataCatalog.RetrieveEffectiveConfig>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Datacatalog::RetrieveEffectiveConfigRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Datacatalog::MigrationConfig> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Datacatalog::V1::Datacatalog::EntryType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType> (e.g. C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::ENTRY_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::ENTRY_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::TABLE> => C<2>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::MODEL> => C<5>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::DATA_STREAM> => C<3>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::FILESET> => C<4>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::CLUSTER> => C<6>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::DATABASE> => C<7>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::DATA_SOURCE_CONNECTION> => C<8>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::ROUTINE> => C<9>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::LAKE> => C<10>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::ZONE> => C<11>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::SERVICE> => C<14>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::DATABASE_SCHEMA> => C<15>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::DASHBOARD> => C<16>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::EXPLORE> => C<17>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::LOOK> => C<18>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::FEATURE_ONLINE_STORE> => C<19>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::FEATURE_VIEW> => C<20>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::EntryType::FEATURE_GROUP> => C<21>
+
+=back
+
+=head2 Google::Cloud::Datacatalog::V1::Datacatalog::TagTemplateMigration
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Datacatalog::TagTemplateMigration> (e.g. C<Google::Cloud::Datacatalog::V1::Datacatalog::TagTemplateMigration::TAG_TEMPLATE_MIGRATION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::TagTemplateMigration::TAG_TEMPLATE_MIGRATION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::TagTemplateMigration::TAG_TEMPLATE_MIGRATION_ENABLED> => C<1>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::TagTemplateMigration::TAG_TEMPLATE_MIGRATION_DISABLED> => C<2>
+
+=back
+
+=head2 Google::Cloud::Datacatalog::V1::Datacatalog::CatalogUIExperience
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Datacatalog::CatalogUIExperience> (e.g. C<Google::Cloud::Datacatalog::V1::Datacatalog::CatalogUIExperience::CATALOG_UI_EXPERIENCE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::CatalogUIExperience::CATALOG_UI_EXPERIENCE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::CatalogUIExperience::CATALOG_UI_EXPERIENCE_ENABLED> => C<1>
+
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::CatalogUIExperience::CATALOG_UI_EXPERIENCE_DISABLED> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -3812,15 +4198,17 @@ Not set for "real" tables.
 
 =back
 
-=head3 Enum: DatabaseTableSpec::TableType
+=head3 Enum: Google::Cloud::Datacatalog::V1::Datacatalog::DatabaseTableSpec::TableType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Datacatalog::DatabaseTableSpec::TableType> (e.g. C<Google::Cloud::Datacatalog::V1::Datacatalog::DatabaseTableSpec::TableType::TABLE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TABLE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::DatabaseTableSpec::TableType::TABLE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NATIVE> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::DatabaseTableSpec::TableType::NATIVE> => C<1>
 
-=item * C<EXTERNAL> => C<2>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::DatabaseTableSpec::TableType::EXTERNAL> => C<2>
 
 =back
 
@@ -3919,15 +4307,17 @@ Fields specific for BigQuery routines.
 
 =back
 
-=head3 Enum: RoutineSpec::RoutineType
+=head3 Enum: Google::Cloud::Datacatalog::V1::Datacatalog::RoutineSpec::RoutineType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Datacatalog::RoutineSpec::RoutineType> (e.g. C<Google::Cloud::Datacatalog::V1::Datacatalog::RoutineSpec::RoutineType::ROUTINE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROUTINE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::RoutineSpec::RoutineType::ROUTINE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SCALAR_FUNCTION> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::RoutineSpec::RoutineType::SCALAR_FUNCTION> => C<1>
 
-=item * C<PROCEDURE> => C<2>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::RoutineSpec::RoutineType::PROCEDURE> => C<2>
 
 =back
 
@@ -4135,25 +4525,27 @@ pertains to the original.
 
 =back
 
-=head3 Enum: VertexModelSourceInfo::ModelSourceType
+=head3 Enum: Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType> (e.g. C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType::MODEL_SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODEL_SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType::MODEL_SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOML> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType::AUTOML> => C<1>
 
-=item * C<CUSTOM> => C<2>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType::CUSTOM> => C<2>
 
-=item * C<BQML> => C<3>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType::BQML> => C<3>
 
-=item * C<MODEL_GARDEN> => C<4>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType::MODEL_GARDEN> => C<4>
 
-=item * C<GENIE> => C<5>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType::GENIE> => C<5>
 
-=item * C<CUSTOM_TEXT_EMBEDDING> => C<6>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType::CUSTOM_TEXT_EMBEDDING> => C<6>
 
-=item * C<MARKETPLACE> => C<7>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexModelSourceInfo::ModelSourceType::MARKETPLACE> => C<7>
 
 =back
 
@@ -4226,35 +4618,37 @@ Type of the dataset.
 
 =back
 
-=head3 Enum: VertexDatasetSpec::DataType
+=head3 Enum: Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType> (e.g. C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::DATA_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::DATA_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TABLE> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::TABLE> => C<1>
 
-=item * C<IMAGE> => C<2>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::IMAGE> => C<2>
 
-=item * C<TEXT> => C<3>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::TEXT> => C<3>
 
-=item * C<VIDEO> => C<4>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::VIDEO> => C<4>
 
-=item * C<CONVERSATION> => C<5>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::CONVERSATION> => C<5>
 
-=item * C<TIME_SERIES> => C<6>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::TIME_SERIES> => C<6>
 
-=item * C<DOCUMENT> => C<7>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::DOCUMENT> => C<7>
 
-=item * C<TEXT_TO_SPEECH> => C<8>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::TEXT_TO_SPEECH> => C<8>
 
-=item * C<TRANSLATION> => C<9>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::TRANSLATION> => C<9>
 
-=item * C<STORE_VISION> => C<10>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::STORE_VISION> => C<10>
 
-=item * C<ENTERPRISE_KNOWLEDGE_GRAPH> => C<11>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::ENTERPRISE_KNOWLEDGE_GRAPH> => C<11>
 
-=item * C<TEXT_PROMPT> => C<12>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::VertexDatasetSpec::DataType::TEXT_PROMPT> => C<12>
 
 =back
 
@@ -4296,15 +4690,17 @@ Output only. Type of underlying storage for the FeatureOnlineStore.
 
 =back
 
-=head3 Enum: FeatureOnlineStoreSpec::StorageType
+=head3 Enum: Google::Cloud::Datacatalog::V1::Datacatalog::FeatureOnlineStoreSpec::StorageType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Datacatalog::FeatureOnlineStoreSpec::StorageType> (e.g. C<Google::Cloud::Datacatalog::V1::Datacatalog::FeatureOnlineStoreSpec::StorageType::STORAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::FeatureOnlineStoreSpec::StorageType::STORAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BIGTABLE> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::FeatureOnlineStoreSpec::StorageType::BIGTABLE> => C<1>
 
-=item * C<OPTIMIZED> => C<2>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::FeatureOnlineStoreSpec::StorageType::OPTIMIZED> => C<2>
 
 =back
 
@@ -4951,17 +5347,19 @@ sole entry) to tagging operation [status][google.rpc.Status].
 
 =back
 
-=head3 Enum: ReconcileTagsMetadata::ReconciliationState
+=head3 Enum: Google::Cloud::Datacatalog::V1::Datacatalog::ReconcileTagsMetadata::ReconciliationState
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Datacatalog::ReconcileTagsMetadata::ReconciliationState> (e.g. C<Google::Cloud::Datacatalog::V1::Datacatalog::ReconcileTagsMetadata::ReconciliationState::RECONCILIATION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RECONCILIATION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::ReconcileTagsMetadata::ReconciliationState::RECONCILIATION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<RECONCILIATION_QUEUED> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::ReconcileTagsMetadata::ReconciliationState::RECONCILIATION_QUEUED> => C<1>
 
-=item * C<RECONCILIATION_IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::ReconcileTagsMetadata::ReconciliationState::RECONCILIATION_IN_PROGRESS> => C<2>
 
-=item * C<RECONCILIATION_DONE> => C<3>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::ReconcileTagsMetadata::ReconciliationState::RECONCILIATION_DONE> => C<3>
 
 =back
 
@@ -5179,19 +5577,21 @@ encountered.
 
 =back
 
-=head3 Enum: ImportEntriesMetadata::ImportState
+=head3 Enum: Google::Cloud::Datacatalog::V1::Datacatalog::ImportEntriesMetadata::ImportState
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Datacatalog::ImportEntriesMetadata::ImportState> (e.g. C<Google::Cloud::Datacatalog::V1::Datacatalog::ImportEntriesMetadata::ImportState::IMPORT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IMPORT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::ImportEntriesMetadata::ImportState::IMPORT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<IMPORT_QUEUED> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::ImportEntriesMetadata::ImportState::IMPORT_QUEUED> => C<1>
 
-=item * C<IMPORT_IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::ImportEntriesMetadata::ImportState::IMPORT_IN_PROGRESS> => C<2>
 
-=item * C<IMPORT_DONE> => C<3>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::ImportEntriesMetadata::ImportState::IMPORT_DONE> => C<3>
 
-=item * C<IMPORT_OBSOLETE> => C<4>
+=item * C<Google::Cloud::Datacatalog::V1::Datacatalog::ImportEntriesMetadata::ImportState::IMPORT_OBSOLETE> => C<4>
 
 =back
 

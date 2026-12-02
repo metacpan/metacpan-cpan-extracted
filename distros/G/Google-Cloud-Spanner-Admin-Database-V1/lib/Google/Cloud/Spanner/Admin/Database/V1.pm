@@ -15,7 +15,7 @@ use Google::Spanner::Admin::Database::V1::Backup;
 use Google::Spanner::Admin::Database::V1::BackupSchedule;
 use Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

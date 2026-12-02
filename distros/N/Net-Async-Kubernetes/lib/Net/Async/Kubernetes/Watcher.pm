@@ -1,6 +1,6 @@
 package Net::Async::Kubernetes::Watcher;
 # ABSTRACT: Auto-reconnecting Kubernetes watch as IO::Async::Notifier
-our $VERSION = '0.012';
+our $VERSION = '0.013';
 use strict;
 use warnings;
 use parent 'IO::Async::Notifier';
@@ -269,6 +269,10 @@ sub _start_watch {
             } ? 'HTTP ' . $response->status : $@;
             return $weak_self->_watch_failed($cause, $response->status);
         }
+        # A stream that was accepted can still carry Warning headers (a
+        # deprecated API): hand them to on_warning, as the synchronous
+        # client does after every stream.
+        $rest->check_response($response, 'watch ' . $weak_self->resource);
         # So is a stream that ends on an ERROR event (other than 410 Gone,
         # which lets the reconnect start over), or at once without any.
         # Reconnecting at once would be a tight loop against the API server.
@@ -460,7 +464,7 @@ Net::Async::Kubernetes::Watcher - Auto-reconnecting Kubernetes watch as IO::Asyn
 
 =head1 VERSION
 
-version 0.012
+version 0.013
 
 =head1 SYNOPSIS
 
@@ -751,7 +755,7 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHOR
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 

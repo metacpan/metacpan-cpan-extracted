@@ -169,11 +169,11 @@ msgid "Конструктор. Имеет аргументы:"
 msgstr "Constructor. Has arguments:"
 
 msgid ""
-"1. `files` (array_ref) — список md-файлов для методов `transforms` и `tests`.\n"
-"1. `open` (boolean) — открыть покрытие в браузере. Если на компьютере установлен браузер **opera**, то будет использоватся команда `opera` для открытия. Иначе — `xdg-open`.\n"
-"1. `force_compile` (boolean) — не проверять время модификации md-файлов.\n"
-"1. `options` — добавить параметры в командной строке для проверки или доказательства.\n"
-"1. `prove` — использовать доказательство (команду `prove` для запуска тестов), а не команду `yath`."
+"1. `files` (array_ref) – список md-файлов для методов `transforms` и `tests`.\n"
+"1. `open` (boolean) – открыть покрытие в браузере. Если на компьютере установлен браузер **opera**, то будет использоватся команда `opera` для открытия. Иначе – `xdg-open`.\n"
+"1. `force_compile` (boolean) – не проверять время модификации md-файлов.\n"
+"1. `options` – добавить параметры в командной строке для проверки или доказательства.\n"
+"1. `prove` – использовать доказательство (команду `prove` для запуска тестов), а не команду `yath`."
 msgstr ""
 "1. `Files` (array_ref)-a list of MD files for the` transforms` and `tests`.\n"
 "1. `open` (boolean) - open the coating in the browser. If the computer is installed on the computer **Opera**, the `Opera` command will be used to open. Otherwise-`xdg-open`.\n"
@@ -183,6 +183,12 @@ msgstr ""
 
 msgid "Получить путь к `t/**.t`-файлу из пути к `lib/**.md`-файлу:"
 msgstr "Get the way to `t/**.t`-file from the way to`lib/**.md`-file:"
+
+msgid "Возвращает шапку (преамбулу) генерируемого `t/**.t`-файла."
+msgstr "Returns the header (preamble) of the generated `t/**.t` file."
+
+msgid "Обычно шапка содержит хелперы `_string_diff`/`_struct_diff` и подключает `String::Diff`, `Data::Dumper`, `Term::ANSIColor`. С опцией `without-diff` эти хелперы и модули не подключаются – тесты используют только `Test::More`."
+msgstr "Typically the header contains the `_string_diff`/`_struct_diff` helpers and includes `String::Diff`, `Data::Dumper`, `Term::ANSIColor`. With the `without-diff` option, these helpers and modules are not included - the tests use only `Test::More`."
 
 msgid "Компилирует `lib/**.md`-файл в `t/**.t`-файл."
 msgstr "Compiles `lib/**.md`-file in` t/**.t`-file."
@@ -226,11 +232,20 @@ msgstr "The function translates the text from one language to another using the 
 msgid "Так же разбивает по параграфам."
 msgstr "It also breaks through paragraphs."
 
-msgid "В своей библиотеке, которую вы будете тестировать Liveman-ом, нужно будет указать дополнительные зависимости для тестов в **cpanfile**:"
-msgstr "In your library, which you will test Liveman, you will need to indicate additional dependencies for tests in **cpanfile**:"
+msgid "Для создания cpanfile проекта используйте:"
+msgstr "To create a project cpanfile use:"
 
-msgid "Так же неплохо будет указать и сам **Liveman** в разделе для разработки:"
-msgstr "It will also be good to indicate and the **Liveman** in the development section:"
+msgid "А для поддержки:"
+msgstr "And for support:"
+
+msgid "Подробнее в [Liveman::Cpanfile](https://metacpan.org/pod/Liveman::Cpanfile)."
+msgstr "More details in [Liveman::Cpanfile](https://metacpan.org/pod/Liveman::Cpanfile)."
+
+msgid "Liveman считывает `livemanrc.md` (через [Liveman::RC](https://metacpan.org/pod/Liveman::RC)) и включает опции из раздела `# OPTIONS` (строка `- [X] option` включает `option`)."
+msgstr "Liveman reads `livemanrc.md` (via [Liveman::RC](https://metacpan.org/pod/Liveman::RC)) and includes the options from the `#OPTIONS` section (the `-[X] option` line includes `option`)."
+
+msgid "Создать или обновить файл со всеми известными опциями можно командой `liveman -u` (`--update`). Опции командной строки (`-w`/`-W`, `-v`/`-V`) переопределяют значения из файла."
+msgstr "You can create or update a file with all known options using the command `liveman -u` (`--update`). Command line options (`-w`/`-W`, `-v`/`-V`) override values from the file."
 
 msgid "⚖ **GPLv3**"
 msgstr "⚖ **GPLv3**"

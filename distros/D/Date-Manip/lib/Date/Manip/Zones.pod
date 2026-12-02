@@ -5,9 +5,9 @@
 
 # This file was automatically generated.  Any changes to this file will
 # be lost the next time 'tzdata' is run.
-#    Generated on: Tue Sep  1 12:20:39 EDT 2026
-#    Data version: tzdata2026c
-#    Code version: tzcode2026c
+#    Generated on: Tue Dec  1 14:24:19 EST 2026
+#    Data version: tzdata2026f
+#    Code version: tzcode2026f
 
 # This module contains data from the zoneinfo time zone database.  The original
 # data was obtained from the URL:
@@ -571,7 +571,6 @@ The zoneinfo database provides several standard aliases, including:
      Brazil/East                          America/Sao_Paulo
      Brazil/West                          America/Manaus
      CET                                  Europe/Brussels
-     CST6CDT                              America/Chicago
      Canada/Atlantic                      America/Halifax
      Canada/Central                       America/Winnipeg
      Canada/Eastern                       America/Toronto
@@ -585,7 +584,6 @@ The zoneinfo database provides several standard aliases, including:
      Cuba                                 America/Havana
      EET                                  Europe/Athens
      EST                                  America/Panama
-     EST5EDT                              America/New_York
      Egypt                                Africa/Cairo
      Eire                                 Europe/Dublin
      Europe/Amsterdam                     Europe/Brussels
@@ -635,7 +633,6 @@ The zoneinfo database provides several standard aliases, including:
      Libya                                Africa/Tripoli
      MET                                  Europe/Brussels
      MST                                  America/Phoenix
-     MST7MDT                              America/Denver
      Mexico/BajaNorte                     America/Tijuana
      Mexico/BajaSur                       America/Mazatlan
      Mexico/General                       America/Mexico_City
@@ -643,7 +640,6 @@ The zoneinfo database provides several standard aliases, including:
      NZ-CHAT                              Pacific/Chatham
      Navajo                               America/Denver
      PRC                                  Asia/Shanghai
-     PST8PDT                              America/Los_Angeles
      Pacific/Chuuk                        Pacific/Port_Moresby
      Pacific/Enderbury                    Pacific/Kanton
      Pacific/Funafuti                     Pacific/Tarawa
@@ -759,7 +755,6 @@ default alias can be overridden as described above.
                                           Asia/Taipei
      CST5CDT                              America/Havana
      CST6CDT                              America/Chicago
-                                          America/Winnipeg
                                           America/Indiana/Knox
                                           America/Indiana/Tell_City
                                           America/Menominee
@@ -770,6 +765,7 @@ default alias can be overridden as described above.
                                           America/Ojinaga
                                           America/North_Dakota/New_Salem
                                           America/North_Dakota/Beulah
+                                          America/Winnipeg
                                           America/Mexico_City
                                           America/Monterrey
                                           America/Merida
@@ -883,8 +879,8 @@ default alias can be overridden as described above.
                                           America/Ciudad_Juarez
                                           America/Boise
                                           America/Cambridge_Bay
-                                          America/Inuvik
                                           America/Edmonton
+                                          America/Inuvik
                                           America/Mazatlan
                                           America/Chihuahua
                                           America/Ojinaga
@@ -1000,6 +996,7 @@ Aliases include:
      Africa/Porto-Novo                    Africa/Lagos
      Africa/Timbuktu                      Africa/Abidjan
      Alaskan Standard Time                America/Anchorage
+     Alberta Standard Time                America/Edmonton
      Aleutian Standard Time               America/Adak
      Altai Standard Time                  Asia/Barnaul
      America/Anguilla                     America/Puerto_Rico
@@ -1115,10 +1112,10 @@ Aliases include:
      Brazil/DeNoronha                     America/Noronha
      Brazil/East                          America/Sao_Paulo
      Brazil/West                          America/Manaus
+     British Columbia Standard Time       America/Vancouver
      CET                                  Europe/Brussels
      CSM6CDM                              America/Mexico_City
      CST-9:30CDT                          Australia/Adelaide
-     CST6CDT                              America/Chicago
      CST6CDT#Canada                       America/Winnipeg
      CST6CDT#Indiana                      America/Indiana/Indianapolis
      CST6CDT#Mexico                       America/Mexico_City
@@ -1161,7 +1158,6 @@ Aliases include:
      EST-10EDT#Tasmania                   Australia/Hobart
      EST-10EDT#VIC                        Australia/Melbourne
      EST5CDT                              America/Indiana/Indianapolis
-     EST5EDT                              America/New_York
      EST5EDT#Canada                       America/Toronto
      EST5EDT#Indiana                      America/Indiana/Indianapolis
      EST5EST                              America/Indiana/Indianapolis
@@ -1253,13 +1249,13 @@ Aliases include:
      MEZ-1MESZ                            Europe/Brussels
      MSM7MDM                              America/Chihuahua
      MST                                  America/Phoenix
-     MST7MDT                              America/Denver
      MST7MDT#Canada                       America/Edmonton
      MST7MDT#Mexico                       America/Chihuahua
      MXST6MXDT                            America/Mexico_City
      MXST6MXDT#Mexico                     America/Mexico_City
      Magadan Standard Time                Asia/Magadan
      Magallanes Standard Time             America/Punta_Arenas
+     Manitoba Standard Time               America/Winnipeg
      Marquesas Standard Time              Pacific/Marquesas
      Mauritius Standard Time              Indian/Mauritius
      Mexico/BajaNorte                     America/Tijuana
@@ -1287,7 +1283,6 @@ Aliases include:
      North Korea Standard Time            Asia/Pyongyang
      Omsk Standard Time                   Asia/Omsk
      PRC                                  Asia/Shanghai
-     PST8PDT                              America/Los_Angeles
      PST8PDT#Canada                       America/Vancouver
      PWT0PST                              Europe/Lisbon
      Pacific SA Standard Time             America/Santiago
@@ -1514,12 +1509,12 @@ L<Date::Manip::TZ> module.
                         America/Mazatlan
                         America/Boise
                         America/Dawson_Creek
-                        America/Inuvik
                         America/Fort_Nelson
                         America/Dawson
                         America/Whitehorse
                         America/Vancouver
                         America/Edmonton
+                        America/Inuvik
                         Etc/GMT-7
                         G
                         America/Chihuahua
@@ -1549,7 +1544,6 @@ L<Date::Manip::TZ> module.
                         America/Indiana/Knox
                         America/Indiana/Tell_City
                         America/Menominee
-                        America/Winnipeg
                         America/Belize
                         America/Guatemala
                         America/Costa_Rica
@@ -1573,6 +1567,8 @@ L<Date::Manip::TZ> module.
                         America/North_Dakota/New_Salem
                         America/North_Dakota/Beulah
                         America/Edmonton
+                        America/Inuvik
+                        America/Winnipeg
                         Etc/GMT-6
                         F
                         America/Ciudad_Juarez
@@ -1646,6 +1642,7 @@ L<Date::Manip::TZ> module.
                         America/Indiana/Petersburg
                         America/Cancun
                         America/Kentucky/Monticello
+                        America/Winnipeg
                         Etc/GMT-5
                         E
                         America/Resolute
@@ -2469,8 +2466,8 @@ L<Date::Manip::TZ> module.
                         America/Ciudad_Juarez
                         America/Boise
                         America/Cambridge_Bay
-                        America/Inuvik
                         America/Edmonton
+                        America/Inuvik
                         America/Chihuahua
                         America/Mazatlan
                         America/Ojinaga
@@ -2486,8 +2483,7 @@ L<Date::Manip::TZ> module.
                         America/Mexico_City
                         America/Monterrey
      1      -05:30:00   America/Belize
-     1      -05:00:00   America/Winnipeg
-                        America/Chicago
+     1      -05:00:00   America/Chicago
                         America/Indiana/Knox
                         America/Indiana/Tell_City
                         America/Menominee
@@ -2499,6 +2495,7 @@ L<Date::Manip::TZ> module.
                         America/Ojinaga
                         America/North_Dakota/New_Salem
                         America/North_Dakota/Beulah
+                        America/Winnipeg
                         America/Mexico_City
                         America/Monterrey
                         America/Merida
@@ -2986,7 +2983,6 @@ most commonly used, I'm willing to entertain arguments for altering the order.
                       Africa/Khartoum
                       Africa/Windhoek
      CDT              America/Chicago
-                      America/Winnipeg
                       America/Indiana/Knox
                       America/Indiana/Tell_City
                       America/Menominee
@@ -2998,6 +2994,7 @@ most commonly used, I'm willing to entertain arguments for altering the order.
                       America/Ojinaga
                       America/North_Dakota/New_Salem
                       America/North_Dakota/Beulah
+                      America/Winnipeg
                       America/Mexico_City
                       America/Monterrey
                       America/Merida
@@ -3119,7 +3116,6 @@ most commonly used, I'm willing to entertain arguments for altering the order.
                       America/Indiana/Knox
                       America/Indiana/Tell_City
                       America/Menominee
-                      America/Winnipeg
                       Asia/Taipei
                       Asia/Shanghai
                       Asia/Macau
@@ -3145,6 +3141,8 @@ most commonly used, I'm willing to entertain arguments for altering the order.
                       America/North_Dakota/New_Salem
                       America/North_Dakota/Beulah
                       America/Edmonton
+                      America/Inuvik
+                      America/Winnipeg
                       America/Ciudad_Juarez
                       America/Cancun
                       America/Indiana/Petersburg
@@ -3269,6 +3267,7 @@ most commonly used, I'm willing to entertain arguments for altering the order.
                       America/Indiana/Petersburg
                       America/Cancun
                       America/Kentucky/Monticello
+                      America/Winnipeg
                       America/Resolute
                       America/Indiana/Knox
                       America/Indiana/Tell_City
@@ -3379,8 +3378,8 @@ most commonly used, I'm willing to entertain arguments for altering the order.
                       America/Ciudad_Juarez
                       America/Boise
                       America/Cambridge_Bay
-                      America/Inuvik
                       America/Edmonton
+                      America/Inuvik
                       America/Chihuahua
                       America/Mazatlan
                       America/Ojinaga
@@ -3442,12 +3441,12 @@ most commonly used, I'm willing to entertain arguments for altering the order.
                       America/Mazatlan
                       America/Boise
                       America/Dawson_Creek
-                      America/Inuvik
                       America/Fort_Nelson
                       America/Dawson
                       America/Whitehorse
                       America/Vancouver
                       America/Edmonton
+                      America/Inuvik
                       America/Chihuahua
                       America/Ojinaga
                       America/North_Dakota/Beulah

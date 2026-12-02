@@ -130,7 +130,17 @@ EOF
     # Field: event_update_trigger Type: 11 (.google.apps.script.type.calendar.CalendarExtensionPoint)
     # Field: current_event_access Type: 14 (.google.apps.script.type.calendar.CalendarAddOnManifest.EventAccess)
 
-# Enum: CalendarAddOnManifest::EventAccess
+# Enum: Google::Apps::Script::Type::Calendar::CalendarAddonManifest::CalendarAddOnManifest::EventAccess
+{
+    package Google::Apps::Script::Type::Calendar::CalendarAddonManifest::CalendarAddOnManifest::EventAccess;
+    use constant {
+        UNSPECIFIED => 0,
+        METADATA => 1,
+        READ => 3,
+        WRITE => 4,
+        READ_WRITE => 5,
+    };
+}
 our $CalendarAddOnManifest_UNSPECIFIED = 0;
 our $CalendarAddOnManifest_METADATA = 1;
 our $CalendarAddOnManifest_READ = 3;
@@ -241,19 +251,21 @@ Define the level of data access when an event addon is triggered.
 
 =back
 
-=head3 Enum: CalendarAddOnManifest::EventAccess
+=head3 Enum: Google::Apps::Script::Type::Calendar::CalendarAddonManifest::CalendarAddOnManifest::EventAccess
+
+Enum values are exposed as constants in C<Google::Apps::Script::Type::Calendar::CalendarAddonManifest::CalendarAddOnManifest::EventAccess> (e.g. C<Google::Apps::Script::Type::Calendar::CalendarAddonManifest::CalendarAddOnManifest::EventAccess::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Apps::Script::Type::Calendar::CalendarAddonManifest::CalendarAddOnManifest::EventAccess::UNSPECIFIED> => C<0>
 
-=item * C<METADATA> => C<1>
+=item * C<Google::Apps::Script::Type::Calendar::CalendarAddonManifest::CalendarAddOnManifest::EventAccess::METADATA> => C<1>
 
-=item * C<READ> => C<3>
+=item * C<Google::Apps::Script::Type::Calendar::CalendarAddonManifest::CalendarAddOnManifest::EventAccess::READ> => C<3>
 
-=item * C<WRITE> => C<4>
+=item * C<Google::Apps::Script::Type::Calendar::CalendarAddonManifest::CalendarAddOnManifest::EventAccess::WRITE> => C<4>
 
-=item * C<READ_WRITE> => C<5>
+=item * C<Google::Apps::Script::Type::Calendar::CalendarAddonManifest::CalendarAddOnManifest::EventAccess::READ_WRITE> => C<5>
 
 =back
 

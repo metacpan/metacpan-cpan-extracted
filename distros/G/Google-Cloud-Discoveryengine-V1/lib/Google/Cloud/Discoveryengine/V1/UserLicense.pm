@@ -120,7 +120,18 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: last_login_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: UserLicense::LicenseAssignmentState
+# Enum: Google::Cloud::Discoveryengine::V1::UserLicense::UserLicense::LicenseAssignmentState
+{
+    package Google::Cloud::Discoveryengine::V1::UserLicense::UserLicense::LicenseAssignmentState;
+    use constant {
+        LICENSE_ASSIGNMENT_STATE_UNSPECIFIED => 0,
+        ASSIGNED => 1,
+        UNASSIGNED => 2,
+        NO_LICENSE => 3,
+        NO_LICENSE_ATTEMPTED_LOGIN => 4,
+        BLOCKED => 5,
+    };
+}
 our $UserLicense_LICENSE_ASSIGNMENT_STATE_UNSPECIFIED = 0;
 our $UserLicense_ASSIGNED = 1;
 our $UserLicense_UNASSIGNED = 2;
@@ -235,21 +246,23 @@ If the user has not logged in yet, this field will be empty.
 
 =back
 
-=head3 Enum: UserLicense::LicenseAssignmentState
+=head3 Enum: Google::Cloud::Discoveryengine::V1::UserLicense::UserLicense::LicenseAssignmentState
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::UserLicense::UserLicense::LicenseAssignmentState> (e.g. C<Google::Cloud::Discoveryengine::V1::UserLicense::UserLicense::LicenseAssignmentState::LICENSE_ASSIGNMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LICENSE_ASSIGNMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::UserLicense::UserLicense::LicenseAssignmentState::LICENSE_ASSIGNMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ASSIGNED> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::UserLicense::UserLicense::LicenseAssignmentState::ASSIGNED> => C<1>
 
-=item * C<UNASSIGNED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::UserLicense::UserLicense::LicenseAssignmentState::UNASSIGNED> => C<2>
 
-=item * C<NO_LICENSE> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::UserLicense::UserLicense::LicenseAssignmentState::NO_LICENSE> => C<3>
 
-=item * C<NO_LICENSE_ATTEMPTED_LOGIN> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::UserLicense::UserLicense::LicenseAssignmentState::NO_LICENSE_ATTEMPTED_LOGIN> => C<4>
 
-=item * C<BLOCKED> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::UserLicense::UserLicense::LicenseAssignmentState::BLOCKED> => C<5>
 
 =back
 

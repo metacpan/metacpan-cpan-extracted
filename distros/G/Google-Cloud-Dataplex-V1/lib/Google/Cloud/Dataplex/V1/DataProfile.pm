@@ -375,7 +375,15 @@ EOF
     # Field: catalog_publishing_enabled Type: 8 ()
     # Field: mode Type: 14 (.google.cloud.dataplex.v1.DataProfileSpec.Mode)
 
-# Enum: DataProfileSpec::Mode
+# Enum: Google::Cloud::Dataplex::V1::DataProfile::DataProfileSpec::Mode
+{
+    package Google::Cloud::Dataplex::V1::DataProfile::DataProfileSpec::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        STANDARD => 1,
+        LIGHTWEIGHT => 2,
+    };
+}
 our $DataProfileSpec_MODE_UNSPECIFIED = 0;
 our $DataProfileSpec_STANDARD = 1;
 our $DataProfileSpec_LIGHTWEIGHT = 2;
@@ -497,15 +505,17 @@ Optional. The execution mode for the profile scan.
 
 =back
 
-=head3 Enum: DataProfileSpec::Mode
+=head3 Enum: Google::Cloud::Dataplex::V1::DataProfile::DataProfileSpec::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::DataProfile::DataProfileSpec::Mode> (e.g. C<Google::Cloud::Dataplex::V1::DataProfile::DataProfileSpec::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::DataProfile::DataProfileSpec::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::DataProfile::DataProfileSpec::Mode::STANDARD> => C<1>
 
-=item * C<LIGHTWEIGHT> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::DataProfile::DataProfileSpec::Mode::LIGHTWEIGHT> => C<2>
 
 =back
 

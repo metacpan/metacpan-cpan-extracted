@@ -79,7 +79,18 @@ EOF
     # Field: string_value Type: 9 ()
     # Field: filter_type Type: 14 (.google.monitoring.dashboard.v1.DashboardFilter.FilterType)
 
-# Enum: DashboardFilter::FilterType
+# Enum: Google::Monitoring::Dashboard::V1::DashboardFilter::DashboardFilter::FilterType
+{
+    package Google::Monitoring::Dashboard::V1::DashboardFilter::DashboardFilter::FilterType;
+    use constant {
+        FILTER_TYPE_UNSPECIFIED => 0,
+        RESOURCE_LABEL => 1,
+        METRIC_LABEL => 2,
+        USER_METADATA_LABEL => 3,
+        SYSTEM_METADATA_LABEL => 4,
+        GROUP => 5,
+    };
+}
 our $DashboardFilter_FILTER_TYPE_UNSPECIFIED = 0;
 our $DashboardFilter_RESOURCE_LABEL = 1;
 our $DashboardFilter_METRIC_LABEL = 2;
@@ -164,21 +175,23 @@ The specified filter type
 
 =back
 
-=head3 Enum: DashboardFilter::FilterType
+=head3 Enum: Google::Monitoring::Dashboard::V1::DashboardFilter::DashboardFilter::FilterType
+
+Enum values are exposed as constants in C<Google::Monitoring::Dashboard::V1::DashboardFilter::DashboardFilter::FilterType> (e.g. C<Google::Monitoring::Dashboard::V1::DashboardFilter::DashboardFilter::FilterType::FILTER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FILTER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::Dashboard::V1::DashboardFilter::DashboardFilter::FilterType::FILTER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<RESOURCE_LABEL> => C<1>
+=item * C<Google::Monitoring::Dashboard::V1::DashboardFilter::DashboardFilter::FilterType::RESOURCE_LABEL> => C<1>
 
-=item * C<METRIC_LABEL> => C<2>
+=item * C<Google::Monitoring::Dashboard::V1::DashboardFilter::DashboardFilter::FilterType::METRIC_LABEL> => C<2>
 
-=item * C<USER_METADATA_LABEL> => C<3>
+=item * C<Google::Monitoring::Dashboard::V1::DashboardFilter::DashboardFilter::FilterType::USER_METADATA_LABEL> => C<3>
 
-=item * C<SYSTEM_METADATA_LABEL> => C<4>
+=item * C<Google::Monitoring::Dashboard::V1::DashboardFilter::DashboardFilter::FilterType::SYSTEM_METADATA_LABEL> => C<4>
 
-=item * C<GROUP> => C<5>
+=item * C<Google::Monitoring::Dashboard::V1::DashboardFilter::DashboardFilter::FilterType::GROUP> => C<5>
 
 =back
 

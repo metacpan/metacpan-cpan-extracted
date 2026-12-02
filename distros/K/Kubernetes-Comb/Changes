@@ -1,6 +1,15 @@
 Revision history for Kubernetes-Comb
 
-0.002     2026-10-31 00:27:26Z
+0.003     2026-12-01 15:56:50Z
+
+ - Requires IO::K8s 1.113 and Kubernetes::REST 1.113. IO::K8s 1.109
+   sent the CRD schema bounds minimum, maximum and multipleOf as JSON
+   strings, which the API server refuses. Recommends
+   Net::Async::Kubernetes 0.013.
+ - The test suite runs through on Windows: t/client-async-too-old.t reads
+   the child perl's output as text.
+
+0.002    2026-10-31 00:27:26Z
 
  - New public methods rendered_resources and plan: what reconcile would
    apply (labelled objects) and what it would create, update and prune

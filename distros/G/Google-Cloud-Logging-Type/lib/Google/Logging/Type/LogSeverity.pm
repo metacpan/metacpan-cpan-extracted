@@ -69,6 +69,22 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Logging::Type::LogSeverity::LogSeverity ===
+{
+    package Google::Logging::Type::LogSeverity::LogSeverity;
+    use constant {
+        DEFAULT => 0,
+        DEBUG => 100,
+        INFO => 200,
+        NOTICE => 300,
+        WARNING => 400,
+        ERROR => 500,
+        CRITICAL => 600,
+        ALERT => 700,
+        EMERGENCY => 800,
+    };
+}
+
 # Message definitions
 
 1;
@@ -86,6 +102,34 @@ Google::Logging::Type::LogSeverity - Compiled Protocol Buffers messages for goog
 Auto-generated L<Protobuf> message classes compiled from C<google/logging/type/log_severity.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Logging::Type::LogSeverity::LogSeverity
+
+Enum values are exposed as constants in C<Google::Logging::Type::LogSeverity::LogSeverity> (e.g. C<Google::Logging::Type::LogSeverity::LogSeverity::DEFAULT>).
+
+=over 4
+
+=item * C<Google::Logging::Type::LogSeverity::LogSeverity::DEFAULT> => C<0>
+
+=item * C<Google::Logging::Type::LogSeverity::LogSeverity::DEBUG> => C<100>
+
+=item * C<Google::Logging::Type::LogSeverity::LogSeverity::INFO> => C<200>
+
+=item * C<Google::Logging::Type::LogSeverity::LogSeverity::NOTICE> => C<300>
+
+=item * C<Google::Logging::Type::LogSeverity::LogSeverity::WARNING> => C<400>
+
+=item * C<Google::Logging::Type::LogSeverity::LogSeverity::ERROR> => C<500>
+
+=item * C<Google::Logging::Type::LogSeverity::LogSeverity::CRITICAL> => C<600>
+
+=item * C<Google::Logging::Type::LogSeverity::LogSeverity::ALERT> => C<700>
+
+=item * C<Google::Logging::Type::LogSeverity::LogSeverity::EMERGENCY> => C<800>
+
+=back
 
 =head1 SEE ALSO
 

@@ -493,7 +493,22 @@ EOF
     # Field: hybrid_replication_type Type: 14 (.google.cloud.netapp.v1.Replication.HybridReplicationType)
     # Field: hybrid_replication_user_commands Type: 11 (.google.cloud.netapp.v1.UserCommands)
 
-# Enum: Replication::State
+# Enum: Google::Cloud::Netapp::V1::Replication::Replication::State
+{
+    package Google::Cloud::Netapp::V1::Replication::Replication::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        UPDATING => 3,
+        DELETING => 5,
+        ERROR => 6,
+        PENDING_CLUSTER_PEERING => 8,
+        PENDING_SVM_PEERING => 9,
+        PENDING_REMOTE_RESYNC => 10,
+        EXTERNALLY_MANAGED_REPLICATION => 11,
+    };
+}
 our $Replication_STATE_UNSPECIFIED = 0;
 our $Replication_CREATING = 1;
 our $Replication_READY = 2;
@@ -505,18 +520,49 @@ our $Replication_PENDING_SVM_PEERING = 9;
 our $Replication_PENDING_REMOTE_RESYNC = 10;
 our $Replication_EXTERNALLY_MANAGED_REPLICATION = 11;
 
-# Enum: Replication::ReplicationRole
+# Enum: Google::Cloud::Netapp::V1::Replication::Replication::ReplicationRole
+{
+    package Google::Cloud::Netapp::V1::Replication::Replication::ReplicationRole;
+    use constant {
+        REPLICATION_ROLE_UNSPECIFIED => 0,
+        SOURCE => 1,
+        DESTINATION => 2,
+    };
+}
 our $Replication_REPLICATION_ROLE_UNSPECIFIED = 0;
 our $Replication_SOURCE = 1;
 our $Replication_DESTINATION = 2;
 
-# Enum: Replication::ReplicationSchedule
+# Enum: Google::Cloud::Netapp::V1::Replication::Replication::ReplicationSchedule
+{
+    package Google::Cloud::Netapp::V1::Replication::Replication::ReplicationSchedule;
+    use constant {
+        REPLICATION_SCHEDULE_UNSPECIFIED => 0,
+        EVERY_10_MINUTES => 1,
+        HOURLY => 2,
+        DAILY => 3,
+    };
+}
 our $Replication_REPLICATION_SCHEDULE_UNSPECIFIED = 0;
 our $Replication_EVERY_10_MINUTES = 1;
 our $Replication_HOURLY = 2;
 our $Replication_DAILY = 3;
 
-# Enum: Replication::MirrorState
+# Enum: Google::Cloud::Netapp::V1::Replication::Replication::MirrorState
+{
+    package Google::Cloud::Netapp::V1::Replication::Replication::MirrorState;
+    use constant {
+        MIRROR_STATE_UNSPECIFIED => 0,
+        PREPARING => 1,
+        MIRRORED => 2,
+        STOPPED => 3,
+        TRANSFERRING => 4,
+        BASELINE_TRANSFERRING => 5,
+        ABORTED => 6,
+        EXTERNALLY_MANAGED => 7,
+        PENDING_PEERING => 8,
+    };
+}
 our $Replication_MIRROR_STATE_UNSPECIFIED = 0;
 our $Replication_PREPARING = 1;
 our $Replication_MIRRORED = 2;
@@ -527,7 +573,17 @@ our $Replication_ABORTED = 6;
 our $Replication_EXTERNALLY_MANAGED = 7;
 our $Replication_PENDING_PEERING = 8;
 
-# Enum: Replication::HybridReplicationType
+# Enum: Google::Cloud::Netapp::V1::Replication::Replication::HybridReplicationType
+{
+    package Google::Cloud::Netapp::V1::Replication::Replication::HybridReplicationType;
+    use constant {
+        HYBRID_REPLICATION_TYPE_UNSPECIFIED => 0,
+        MIGRATION => 1,
+        CONTINUOUS_REPLICATION => 2,
+        ONPREM_REPLICATION => 3,
+        REVERSE_ONPREM_REPLICATION => 4,
+    };
+}
 our $Replication_HYBRID_REPLICATION_TYPE_UNSPECIFIED = 0;
 our $Replication_MIGRATION = 1;
 our $Replication_CONTINUOUS_REPLICATION = 2;
@@ -842,95 +898,105 @@ cluster by the customer.
 
 =back
 
-=head3 Enum: Replication::State
+=head3 Enum: Google::Cloud::Netapp::V1::Replication::Replication::State
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Replication::Replication::State> (e.g. C<Google::Cloud::Netapp::V1::Replication::Replication::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::State::READY> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::State::DELETING> => C<5>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::State::ERROR> => C<6>
 
-=item * C<PENDING_CLUSTER_PEERING> => C<8>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::State::PENDING_CLUSTER_PEERING> => C<8>
 
-=item * C<PENDING_SVM_PEERING> => C<9>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::State::PENDING_SVM_PEERING> => C<9>
 
-=item * C<PENDING_REMOTE_RESYNC> => C<10>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::State::PENDING_REMOTE_RESYNC> => C<10>
 
-=item * C<EXTERNALLY_MANAGED_REPLICATION> => C<11>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::State::EXTERNALLY_MANAGED_REPLICATION> => C<11>
 
 =back
 
-=head3 Enum: Replication::ReplicationRole
+=head3 Enum: Google::Cloud::Netapp::V1::Replication::Replication::ReplicationRole
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Replication::Replication::ReplicationRole> (e.g. C<Google::Cloud::Netapp::V1::Replication::Replication::ReplicationRole::REPLICATION_ROLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REPLICATION_ROLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::ReplicationRole::REPLICATION_ROLE_UNSPECIFIED> => C<0>
 
-=item * C<SOURCE> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::ReplicationRole::SOURCE> => C<1>
 
-=item * C<DESTINATION> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::ReplicationRole::DESTINATION> => C<2>
 
 =back
 
-=head3 Enum: Replication::ReplicationSchedule
+=head3 Enum: Google::Cloud::Netapp::V1::Replication::Replication::ReplicationSchedule
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Replication::Replication::ReplicationSchedule> (e.g. C<Google::Cloud::Netapp::V1::Replication::Replication::ReplicationSchedule::REPLICATION_SCHEDULE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REPLICATION_SCHEDULE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::ReplicationSchedule::REPLICATION_SCHEDULE_UNSPECIFIED> => C<0>
 
-=item * C<EVERY_10_MINUTES> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::ReplicationSchedule::EVERY_10_MINUTES> => C<1>
 
-=item * C<HOURLY> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::ReplicationSchedule::HOURLY> => C<2>
 
-=item * C<DAILY> => C<3>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::ReplicationSchedule::DAILY> => C<3>
 
 =back
 
-=head3 Enum: Replication::MirrorState
+=head3 Enum: Google::Cloud::Netapp::V1::Replication::Replication::MirrorState
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Replication::Replication::MirrorState> (e.g. C<Google::Cloud::Netapp::V1::Replication::Replication::MirrorState::MIRROR_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MIRROR_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::MirrorState::MIRROR_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PREPARING> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::MirrorState::PREPARING> => C<1>
 
-=item * C<MIRRORED> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::MirrorState::MIRRORED> => C<2>
 
-=item * C<STOPPED> => C<3>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::MirrorState::STOPPED> => C<3>
 
-=item * C<TRANSFERRING> => C<4>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::MirrorState::TRANSFERRING> => C<4>
 
-=item * C<BASELINE_TRANSFERRING> => C<5>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::MirrorState::BASELINE_TRANSFERRING> => C<5>
 
-=item * C<ABORTED> => C<6>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::MirrorState::ABORTED> => C<6>
 
-=item * C<EXTERNALLY_MANAGED> => C<7>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::MirrorState::EXTERNALLY_MANAGED> => C<7>
 
-=item * C<PENDING_PEERING> => C<8>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::MirrorState::PENDING_PEERING> => C<8>
 
 =back
 
-=head3 Enum: Replication::HybridReplicationType
+=head3 Enum: Google::Cloud::Netapp::V1::Replication::Replication::HybridReplicationType
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Replication::Replication::HybridReplicationType> (e.g. C<Google::Cloud::Netapp::V1::Replication::Replication::HybridReplicationType::HYBRID_REPLICATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HYBRID_REPLICATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::HybridReplicationType::HYBRID_REPLICATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MIGRATION> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::HybridReplicationType::MIGRATION> => C<1>
 
-=item * C<CONTINUOUS_REPLICATION> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::HybridReplicationType::CONTINUOUS_REPLICATION> => C<2>
 
-=item * C<ONPREM_REPLICATION> => C<3>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::HybridReplicationType::ONPREM_REPLICATION> => C<3>
 
-=item * C<REVERSE_ONPREM_REPLICATION> => C<4>
+=item * C<Google::Cloud::Netapp::V1::Replication::Replication::HybridReplicationType::REVERSE_ONPREM_REPLICATION> => C<4>
 
 =back
 

@@ -304,22 +304,6 @@ EOF
 # === Service Client: Google::Cloud::Resourcemanager::V3::TagBindings::TagBindingsClient ===
 package Google::Cloud::Resourcemanager::V3::TagBindings::TagBindingsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Resourcemanager::V3::TagBindings::TagBindingsClient
-
-Client stub representing the remote C<TagBindings> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<resourcemanager.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -422,11 +406,52 @@ Google::Cloud::Resourcemanager::V3::TagBindings - Compiled Protocol Buffers mess
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Resourcemanager::V3::TagBindings::TagBindingsClient->new();
+    my $resp   = $client->list_tag_bindings($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/resourcemanager/v3/tag_bindings.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Resourcemanager::V3::TagBindings::TagBindingsClient
+
+gRPC client stub for C<google.cloud.resourcemanager.v3.TagBindings> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Resourcemanager::V3::TagBindings::TagBindingsClient->new(
+        target      => 'resourcemanager.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_tag_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagBindings.ListTagBindings>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagBindings::ListTagBindingsRequest> object (or hashref) and returns a C<Google::Cloud::Resourcemanager::V3::TagBindings::ListTagBindingsResponse> object.
+
+=item * B<create_tag_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagBindings.CreateTagBinding>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagBindings::CreateTagBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_tag_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagBindings.DeleteTagBinding>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagBindings::DeleteTagBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_effective_tags>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagBindings.ListEffectiveTags>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagBindings::ListEffectiveTagsRequest> object (or hashref) and returns a C<Google::Cloud::Resourcemanager::V3::TagBindings::ListEffectiveTagsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

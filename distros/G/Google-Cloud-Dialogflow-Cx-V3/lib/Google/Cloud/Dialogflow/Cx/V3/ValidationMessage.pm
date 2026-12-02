@@ -102,7 +102,27 @@ EOF
     # Field: severity Type: 14 (.google.cloud.dialogflow.cx.v3.ValidationMessage.Severity)
     # Field: detail Type: 9 ()
 
-# Enum: ValidationMessage::ResourceType
+# Enum: Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType
+{
+    package Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType;
+    use constant {
+        RESOURCE_TYPE_UNSPECIFIED => 0,
+        AGENT => 1,
+        INTENT => 2,
+        INTENT_TRAINING_PHRASE => 8,
+        INTENT_PARAMETER => 9,
+        INTENTS => 10,
+        INTENT_TRAINING_PHRASES => 11,
+        ENTITY_TYPE => 3,
+        ENTITY_TYPES => 12,
+        WEBHOOK => 4,
+        FLOW => 5,
+        PAGE => 6,
+        PAGES => 13,
+        TRANSITION_ROUTE_GROUP => 7,
+        AGENT_TRANSITION_ROUTE_GROUP => 14,
+    };
+}
 our $ValidationMessage_RESOURCE_TYPE_UNSPECIFIED = 0;
 our $ValidationMessage_AGENT = 1;
 our $ValidationMessage_INTENT = 2;
@@ -119,7 +139,16 @@ our $ValidationMessage_PAGES = 13;
 our $ValidationMessage_TRANSITION_ROUTE_GROUP = 7;
 our $ValidationMessage_AGENT_TRANSITION_ROUTE_GROUP = 14;
 
-# Enum: ValidationMessage::Severity
+# Enum: Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::Severity
+{
+    package Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        INFO => 1,
+        WARNING => 2,
+        ERROR => 3,
+    };
+}
 our $ValidationMessage_SEVERITY_UNSPECIFIED = 0;
 our $ValidationMessage_INFO = 1;
 our $ValidationMessage_WARNING = 2;
@@ -211,53 +240,57 @@ The message detail.
 
 =back
 
-=head3 Enum: ValidationMessage::ResourceType
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::RESOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::RESOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AGENT> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::AGENT> => C<1>
 
-=item * C<INTENT> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::INTENT> => C<2>
 
-=item * C<INTENT_TRAINING_PHRASE> => C<8>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::INTENT_TRAINING_PHRASE> => C<8>
 
-=item * C<INTENT_PARAMETER> => C<9>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::INTENT_PARAMETER> => C<9>
 
-=item * C<INTENTS> => C<10>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::INTENTS> => C<10>
 
-=item * C<INTENT_TRAINING_PHRASES> => C<11>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::INTENT_TRAINING_PHRASES> => C<11>
 
-=item * C<ENTITY_TYPE> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::ENTITY_TYPE> => C<3>
 
-=item * C<ENTITY_TYPES> => C<12>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::ENTITY_TYPES> => C<12>
 
-=item * C<WEBHOOK> => C<4>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::WEBHOOK> => C<4>
 
-=item * C<FLOW> => C<5>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::FLOW> => C<5>
 
-=item * C<PAGE> => C<6>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::PAGE> => C<6>
 
-=item * C<PAGES> => C<13>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::PAGES> => C<13>
 
-=item * C<TRANSITION_ROUTE_GROUP> => C<7>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::TRANSITION_ROUTE_GROUP> => C<7>
 
-=item * C<AGENT_TRANSITION_ROUTE_GROUP> => C<14>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::ResourceType::AGENT_TRANSITION_ROUTE_GROUP> => C<14>
 
 =back
 
-=head3 Enum: ValidationMessage::Severity
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::Severity> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<INFO> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::Severity::INFO> => C<1>
 
-=item * C<WARNING> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::Severity::WARNING> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ValidationMessage::ValidationMessage::Severity::ERROR> => C<3>
 
 =back
 

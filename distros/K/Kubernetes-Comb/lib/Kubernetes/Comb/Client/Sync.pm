@@ -1,6 +1,6 @@
 package Kubernetes::Comb::Client::Sync;
 # ABSTRACT: Synchronous Comb client on Kubernetes::REST, returning done Futures
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 use Moo;
 with 'Kubernetes::Comb::Role::Client';
@@ -79,7 +79,7 @@ Kubernetes::Comb::Client::Sync - Synchronous Comb client on Kubernetes::REST, re
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

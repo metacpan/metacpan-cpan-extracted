@@ -1106,6 +1106,72 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::GenerateType ===
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::GenerateType;
+    use constant {
+        GENERATE_TYPE_UNSPECIFIED => 0,
+        ALL => 1,
+        SINGLE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State ===
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        AVAILABLE => 2,
+        STOPPING => 3,
+        STOPPED => 4,
+        STARTING => 5,
+        TERMINATING => 6,
+        TERMINATED => 7,
+        UNAVAILABLE => 8,
+        RESTORE_IN_PROGRESS => 9,
+        RESTORE_FAILED => 10,
+        BACKUP_IN_PROGRESS => 11,
+        SCALE_IN_PROGRESS => 12,
+        AVAILABLE_NEEDS_ATTENTION => 13,
+        UPDATING => 14,
+        MAINTENANCE_IN_PROGRESS => 15,
+        RESTARTING => 16,
+        RECREATING => 17,
+        ROLE_CHANGE_IN_PROGRESS => 18,
+        UPGRADING => 19,
+        INACCESSIBLE => 20,
+        STANDBY => 21,
+    };
+}
+
+# === Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::OperationsInsightsState ===
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::OperationsInsightsState;
+    use constant {
+        OPERATIONS_INSIGHTS_STATE_UNSPECIFIED => 0,
+        ENABLING => 1,
+        ENABLED => 2,
+        DISABLING => 3,
+        NOT_ENABLED => 4,
+        FAILED_ENABLING => 5,
+        FAILED_DISABLING => 6,
+    };
+}
+
+# === Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DBWorkload ===
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DBWorkload;
+    use constant {
+        DB_WORKLOAD_UNSPECIFIED => 0,
+        OLTP => 1,
+        DW => 2,
+        AJD => 3,
+        APEX => 4,
+        LH => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabase ===
@@ -1141,12 +1207,31 @@ EOF
     # Field: backup_time Type: 11 (.google.protobuf.Timestamp)
     # Field: use_latest_available_backup Type: 8 ()
 
-# Enum: SourceConfig::RefreshableMode
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::RefreshableMode
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::RefreshableMode;
+    use constant {
+        REFRESHABLE_MODE_UNSPECIFIED => 0,
+        AUTOMATIC => 1,
+        MANUAL => 2,
+    };
+}
 our $SourceConfig_REFRESHABLE_MODE_UNSPECIFIED = 0;
 our $SourceConfig_AUTOMATIC = 1;
 our $SourceConfig_MANUAL = 2;
 
-# Enum: SourceConfig::SourceType
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::SourceType
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::SourceType;
+    use constant {
+        SOURCE_TYPE_UNSPECIFIED => 0,
+        CLONE_DATABASE => 1,
+        CROSS_REGION_DISASTER_RECOVERY => 2,
+        CLONE_TO_REFRESHABLE => 3,
+        BACKUP_FROM_ID => 4,
+        BACKUP_FROM_TIMESTAMP => 5,
+    };
+}
 our $SourceConfig_SOURCE_TYPE_UNSPECIFIED = 0;
 our $SourceConfig_CLONE_DATABASE = 1;
 our $SourceConfig_CROSS_REGION_DISASTER_RECOVERY = 2;
@@ -1154,7 +1239,15 @@ our $SourceConfig_CLONE_TO_REFRESHABLE = 3;
 our $SourceConfig_BACKUP_FROM_ID = 4;
 our $SourceConfig_BACKUP_FROM_TIMESTAMP = 5;
 
-# Enum: SourceConfig::CloneType
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::CloneType
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::CloneType;
+    use constant {
+        CLONE_TYPE_UNSPECIFIED => 0,
+        FULL => 1,
+        METADATA => 2,
+    };
+}
 our $SourceConfig_CLONE_TYPE_UNSPECIFIED = 0;
 our $SourceConfig_FULL = 1;
 our $SourceConfig_METADATA = 2;
@@ -1228,28 +1321,72 @@ our $SourceConfig_METADATA = 2;
     # Field: local_adg_auto_failover_max_data_loss_limit_duration Type: 5 ()
     # Field: refreshable_clone Type: 8 ()
 
-# Enum: AutonomousDatabaseProperties::DatabaseEdition
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseEdition
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseEdition;
+    use constant {
+        DATABASE_EDITION_UNSPECIFIED => 0,
+        STANDARD_EDITION => 1,
+        ENTERPRISE_EDITION => 2,
+    };
+}
 our $AutonomousDatabaseProperties_DATABASE_EDITION_UNSPECIFIED = 0;
 our $AutonomousDatabaseProperties_STANDARD_EDITION = 1;
 our $AutonomousDatabaseProperties_ENTERPRISE_EDITION = 2;
 
-# Enum: AutonomousDatabaseProperties::LicenseType
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LicenseType
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LicenseType;
+    use constant {
+        LICENSE_TYPE_UNSPECIFIED => 0,
+        LICENSE_INCLUDED => 1,
+        BRING_YOUR_OWN_LICENSE => 2,
+    };
+}
 our $AutonomousDatabaseProperties_LICENSE_TYPE_UNSPECIFIED = 0;
 our $AutonomousDatabaseProperties_LICENSE_INCLUDED = 1;
 our $AutonomousDatabaseProperties_BRING_YOUR_OWN_LICENSE = 2;
 
-# Enum: AutonomousDatabaseProperties::MaintenanceScheduleType
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::MaintenanceScheduleType
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::MaintenanceScheduleType;
+    use constant {
+        MAINTENANCE_SCHEDULE_TYPE_UNSPECIFIED => 0,
+        EARLY => 1,
+        REGULAR => 2,
+    };
+}
 our $AutonomousDatabaseProperties_MAINTENANCE_SCHEDULE_TYPE_UNSPECIFIED = 0;
 our $AutonomousDatabaseProperties_EARLY = 1;
 our $AutonomousDatabaseProperties_REGULAR = 2;
 
-# Enum: AutonomousDatabaseProperties::LocalDisasterRecoveryType
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LocalDisasterRecoveryType
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LocalDisasterRecoveryType;
+    use constant {
+        LOCAL_DISASTER_RECOVERY_TYPE_UNSPECIFIED => 0,
+        ADG => 1,
+        BACKUP_BASED => 2,
+        NOT_AVAILABLE => 3,
+    };
+}
 our $AutonomousDatabaseProperties_LOCAL_DISASTER_RECOVERY_TYPE_UNSPECIFIED = 0;
 our $AutonomousDatabaseProperties_ADG = 1;
 our $AutonomousDatabaseProperties_BACKUP_BASED = 2;
 our $AutonomousDatabaseProperties_NOT_AVAILABLE = 3;
 
-# Enum: AutonomousDatabaseProperties::DataSafeState
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DataSafeState
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DataSafeState;
+    use constant {
+        DATA_SAFE_STATE_UNSPECIFIED => 0,
+        REGISTERING => 1,
+        REGISTERED => 2,
+        DEREGISTERING => 3,
+        NOT_REGISTERED => 4,
+        FAILED => 5,
+    };
+}
 our $AutonomousDatabaseProperties_DATA_SAFE_STATE_UNSPECIFIED = 0;
 our $AutonomousDatabaseProperties_REGISTERING = 1;
 our $AutonomousDatabaseProperties_REGISTERED = 2;
@@ -1257,7 +1394,19 @@ our $AutonomousDatabaseProperties_DEREGISTERING = 3;
 our $AutonomousDatabaseProperties_NOT_REGISTERED = 4;
 our $AutonomousDatabaseProperties_FAILED = 5;
 
-# Enum: AutonomousDatabaseProperties::DatabaseManagementState
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseManagementState
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseManagementState;
+    use constant {
+        DATABASE_MANAGEMENT_STATE_UNSPECIFIED => 0,
+        ENABLING => 1,
+        ENABLED => 2,
+        DISABLING => 3,
+        NOT_ENABLED => 4,
+        FAILED_ENABLING => 5,
+        FAILED_DISABLING => 6,
+    };
+}
 our $AutonomousDatabaseProperties_DATABASE_MANAGEMENT_STATE_UNSPECIFIED = 0;
 our $AutonomousDatabaseProperties_ENABLING = 1;
 our $AutonomousDatabaseProperties_ENABLED = 2;
@@ -1266,27 +1415,70 @@ our $AutonomousDatabaseProperties_NOT_ENABLED = 4;
 our $AutonomousDatabaseProperties_FAILED_ENABLING = 5;
 our $AutonomousDatabaseProperties_FAILED_DISABLING = 6;
 
-# Enum: AutonomousDatabaseProperties::OpenMode
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::OpenMode
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::OpenMode;
+    use constant {
+        OPEN_MODE_UNSPECIFIED => 0,
+        READ_ONLY => 1,
+        READ_WRITE => 2,
+    };
+}
 our $AutonomousDatabaseProperties_OPEN_MODE_UNSPECIFIED = 0;
 our $AutonomousDatabaseProperties_READ_ONLY = 1;
 our $AutonomousDatabaseProperties_READ_WRITE = 2;
 
-# Enum: AutonomousDatabaseProperties::PermissionLevel
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::PermissionLevel
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::PermissionLevel;
+    use constant {
+        PERMISSION_LEVEL_UNSPECIFIED => 0,
+        RESTRICTED => 1,
+        UNRESTRICTED => 2,
+    };
+}
 our $AutonomousDatabaseProperties_PERMISSION_LEVEL_UNSPECIFIED = 0;
 our $AutonomousDatabaseProperties_RESTRICTED = 1;
 our $AutonomousDatabaseProperties_UNRESTRICTED = 2;
 
-# Enum: AutonomousDatabaseProperties::RefreshableMode
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableMode
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableMode;
+    use constant {
+        REFRESHABLE_MODE_UNSPECIFIED => 0,
+        AUTOMATIC => 1,
+        MANUAL => 2,
+    };
+}
 our $AutonomousDatabaseProperties_REFRESHABLE_MODE_UNSPECIFIED = 0;
 our $AutonomousDatabaseProperties_AUTOMATIC = 1;
 our $AutonomousDatabaseProperties_MANUAL = 2;
 
-# Enum: AutonomousDatabaseProperties::RefreshableState
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableState
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableState;
+    use constant {
+        REFRESHABLE_STATE_UNSPECIFIED => 0,
+        REFRESHING => 1,
+        NOT_REFRESHING => 2,
+    };
+}
 our $AutonomousDatabaseProperties_REFRESHABLE_STATE_UNSPECIFIED = 0;
 our $AutonomousDatabaseProperties_REFRESHING = 1;
 our $AutonomousDatabaseProperties_NOT_REFRESHING = 2;
 
-# Enum: AutonomousDatabaseProperties::Role
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::Role
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::Role;
+    use constant {
+        ROLE_UNSPECIFIED => 0,
+        PRIMARY => 1,
+        STANDBY => 2,
+        DISABLED_STANDBY => 3,
+        BACKUP_COPY => 4,
+        SNAPSHOT_STANDBY => 5,
+    };
+}
 our $AutonomousDatabaseProperties_ROLE_UNSPECIFIED = 0;
 our $AutonomousDatabaseProperties_PRIMARY = 1;
 our $AutonomousDatabaseProperties_STANDBY = 2;
@@ -1304,7 +1496,15 @@ our $AutonomousDatabaseProperties_SNAPSHOT_STANDBY = 5;
     # Field: provider Type: 14 (.google.cloud.oracledatabase.v1.EncryptionKey.Provider)
     # Field: kms_key Type: 9 ()
 
-# Enum: EncryptionKey::Provider
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::EncryptionKey::Provider
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::EncryptionKey::Provider;
+    use constant {
+        PROVIDER_UNSPECIFIED => 0,
+        GOOGLE_MANAGED => 1,
+        ORACLE_MANAGED => 2,
+    };
+}
 our $EncryptionKey_PROVIDER_UNSPECIFIED = 0;
 our $EncryptionKey_GOOGLE_MANAGED = 1;
 our $EncryptionKey_ORACLE_MANAGED = 2;
@@ -1335,7 +1535,18 @@ our $EncryptionKey_ORACLE_MANAGED = 2;
     # Field: tls_authentication Type: 14 (.google.cloud.oracledatabase.v1.DatabaseConnectionStringProfile.TLSAuthentication)
     # Field: value Type: 9 ()
 
-# Enum: DatabaseConnectionStringProfile::ConsumerGroup
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::ConsumerGroup
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::ConsumerGroup;
+    use constant {
+        CONSUMER_GROUP_UNSPECIFIED => 0,
+        HIGH => 1,
+        MEDIUM => 2,
+        LOW => 3,
+        TP => 4,
+        TPURGENT => 5,
+    };
+}
 our $DatabaseConnectionStringProfile_CONSUMER_GROUP_UNSPECIFIED = 0;
 our $DatabaseConnectionStringProfile_HIGH = 1;
 our $DatabaseConnectionStringProfile_MEDIUM = 2;
@@ -1343,28 +1554,69 @@ our $DatabaseConnectionStringProfile_LOW = 3;
 our $DatabaseConnectionStringProfile_TP = 4;
 our $DatabaseConnectionStringProfile_TPURGENT = 5;
 
-# Enum: DatabaseConnectionStringProfile::HostFormat
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::HostFormat
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::HostFormat;
+    use constant {
+        HOST_FORMAT_UNSPECIFIED => 0,
+        FQDN => 1,
+        IP => 2,
+    };
+}
 our $DatabaseConnectionStringProfile_HOST_FORMAT_UNSPECIFIED = 0;
 our $DatabaseConnectionStringProfile_FQDN = 1;
 our $DatabaseConnectionStringProfile_IP = 2;
 
-# Enum: DatabaseConnectionStringProfile::Protocol
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::Protocol
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::Protocol;
+    use constant {
+        PROTOCOL_UNSPECIFIED => 0,
+        TCP => 1,
+        TCPS => 2,
+    };
+}
 our $DatabaseConnectionStringProfile_PROTOCOL_UNSPECIFIED = 0;
 our $DatabaseConnectionStringProfile_TCP = 1;
 our $DatabaseConnectionStringProfile_TCPS = 2;
 
-# Enum: DatabaseConnectionStringProfile::SessionMode
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SessionMode
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SessionMode;
+    use constant {
+        SESSION_MODE_UNSPECIFIED => 0,
+        DIRECT => 1,
+        INDIRECT => 2,
+    };
+}
 our $DatabaseConnectionStringProfile_SESSION_MODE_UNSPECIFIED = 0;
 our $DatabaseConnectionStringProfile_DIRECT = 1;
 our $DatabaseConnectionStringProfile_INDIRECT = 2;
 
-# Enum: DatabaseConnectionStringProfile::SyntaxFormat
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SyntaxFormat
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SyntaxFormat;
+    use constant {
+        SYNTAX_FORMAT_UNSPECIFIED => 0,
+        LONG => 1,
+        EZCONNECT => 2,
+        EZCONNECTPLUS => 3,
+    };
+}
 our $DatabaseConnectionStringProfile_SYNTAX_FORMAT_UNSPECIFIED = 0;
 our $DatabaseConnectionStringProfile_LONG = 1;
 our $DatabaseConnectionStringProfile_EZCONNECT = 2;
 our $DatabaseConnectionStringProfile_EZCONNECTPLUS = 3;
 
-# Enum: DatabaseConnectionStringProfile::TLSAuthentication
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::TLSAuthentication
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::TLSAuthentication;
+    use constant {
+        TLS_AUTHENTICATION_UNSPECIFIED => 0,
+        SERVER => 1,
+        MUTUAL => 2,
+    };
+}
 our $DatabaseConnectionStringProfile_TLS_AUTHENTICATION_UNSPECIFIED = 0;
 our $DatabaseConnectionStringProfile_SERVER = 1;
 our $DatabaseConnectionStringProfile_MUTUAL = 2;
@@ -1441,6 +1693,116 @@ Google::Cloud::Oracledatabase::V1::AutonomousDatabase - Compiled Protocol Buffer
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/oracledatabase/v1/autonomous_database.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Oracledatabase::V1::AutonomousDatabase::GenerateType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::GenerateType> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::GenerateType::GENERATE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::GenerateType::GENERATE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::GenerateType::ALL> => C<1>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::GenerateType::SINGLE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::PROVISIONING> => C<1>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::AVAILABLE> => C<2>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::STOPPING> => C<3>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::STOPPED> => C<4>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::STARTING> => C<5>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::TERMINATING> => C<6>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::TERMINATED> => C<7>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::UNAVAILABLE> => C<8>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::RESTORE_IN_PROGRESS> => C<9>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::RESTORE_FAILED> => C<10>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::BACKUP_IN_PROGRESS> => C<11>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::SCALE_IN_PROGRESS> => C<12>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::AVAILABLE_NEEDS_ATTENTION> => C<13>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::UPDATING> => C<14>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::MAINTENANCE_IN_PROGRESS> => C<15>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::RESTARTING> => C<16>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::RECREATING> => C<17>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::ROLE_CHANGE_IN_PROGRESS> => C<18>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::UPGRADING> => C<19>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::INACCESSIBLE> => C<20>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::State::STANDBY> => C<21>
+
+=back
+
+=head2 Google::Cloud::Oracledatabase::V1::AutonomousDatabase::OperationsInsightsState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::OperationsInsightsState> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::OperationsInsightsState::OPERATIONS_INSIGHTS_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::OperationsInsightsState::OPERATIONS_INSIGHTS_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::OperationsInsightsState::ENABLING> => C<1>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::OperationsInsightsState::ENABLED> => C<2>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::OperationsInsightsState::DISABLING> => C<3>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::OperationsInsightsState::NOT_ENABLED> => C<4>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::OperationsInsightsState::FAILED_ENABLING> => C<5>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::OperationsInsightsState::FAILED_DISABLING> => C<6>
+
+=back
+
+=head2 Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DBWorkload
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DBWorkload> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DBWorkload::DB_WORKLOAD_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DBWorkload::DB_WORKLOAD_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DBWorkload::OLTP> => C<1>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DBWorkload::DW> => C<2>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DBWorkload::AJD> => C<3>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DBWorkload::APEX> => C<4>
+
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DBWorkload::LH> => C<5>
+
+=back
 
 =head1 MESSAGES
 
@@ -1669,45 +2031,51 @@ applicable in case of BACKUP_FROM_TIMESTAMP source type.
 
 =back
 
-=head3 Enum: SourceConfig::RefreshableMode
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::RefreshableMode
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::RefreshableMode> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::RefreshableMode::REFRESHABLE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REFRESHABLE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::RefreshableMode::REFRESHABLE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATIC> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::RefreshableMode::AUTOMATIC> => C<1>
 
-=item * C<MANUAL> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::RefreshableMode::MANUAL> => C<2>
 
 =back
 
-=head3 Enum: SourceConfig::SourceType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::SourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::SourceType> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::SourceType::SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::SourceType::SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLONE_DATABASE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::SourceType::CLONE_DATABASE> => C<1>
 
-=item * C<CROSS_REGION_DISASTER_RECOVERY> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::SourceType::CROSS_REGION_DISASTER_RECOVERY> => C<2>
 
-=item * C<CLONE_TO_REFRESHABLE> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::SourceType::CLONE_TO_REFRESHABLE> => C<3>
 
-=item * C<BACKUP_FROM_ID> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::SourceType::BACKUP_FROM_ID> => C<4>
 
-=item * C<BACKUP_FROM_TIMESTAMP> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::SourceType::BACKUP_FROM_TIMESTAMP> => C<5>
 
 =back
 
-=head3 Enum: SourceConfig::CloneType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::CloneType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::CloneType> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::CloneType::CLONE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLONE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::CloneType::CLONE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FULL> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::CloneType::FULL> => C<1>
 
-=item * C<METADATA> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::SourceConfig::CloneType::METADATA> => C<2>
 
 =back
 
@@ -2176,157 +2544,179 @@ from its source database.
 
 =back
 
-=head3 Enum: AutonomousDatabaseProperties::DatabaseEdition
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseEdition
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseEdition> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseEdition::DATABASE_EDITION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABASE_EDITION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseEdition::DATABASE_EDITION_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD_EDITION> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseEdition::STANDARD_EDITION> => C<1>
 
-=item * C<ENTERPRISE_EDITION> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseEdition::ENTERPRISE_EDITION> => C<2>
 
 =back
 
-=head3 Enum: AutonomousDatabaseProperties::LicenseType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LicenseType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LicenseType> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LicenseType::LICENSE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LICENSE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LicenseType::LICENSE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<LICENSE_INCLUDED> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LicenseType::LICENSE_INCLUDED> => C<1>
 
-=item * C<BRING_YOUR_OWN_LICENSE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LicenseType::BRING_YOUR_OWN_LICENSE> => C<2>
 
 =back
 
-=head3 Enum: AutonomousDatabaseProperties::MaintenanceScheduleType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::MaintenanceScheduleType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::MaintenanceScheduleType> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::MaintenanceScheduleType::MAINTENANCE_SCHEDULE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MAINTENANCE_SCHEDULE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::MaintenanceScheduleType::MAINTENANCE_SCHEDULE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<EARLY> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::MaintenanceScheduleType::EARLY> => C<1>
 
-=item * C<REGULAR> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::MaintenanceScheduleType::REGULAR> => C<2>
 
 =back
 
-=head3 Enum: AutonomousDatabaseProperties::LocalDisasterRecoveryType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LocalDisasterRecoveryType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LocalDisasterRecoveryType> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LocalDisasterRecoveryType::LOCAL_DISASTER_RECOVERY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOCAL_DISASTER_RECOVERY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LocalDisasterRecoveryType::LOCAL_DISASTER_RECOVERY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ADG> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LocalDisasterRecoveryType::ADG> => C<1>
 
-=item * C<BACKUP_BASED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LocalDisasterRecoveryType::BACKUP_BASED> => C<2>
 
-=item * C<NOT_AVAILABLE> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::LocalDisasterRecoveryType::NOT_AVAILABLE> => C<3>
 
 =back
 
-=head3 Enum: AutonomousDatabaseProperties::DataSafeState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DataSafeState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DataSafeState> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DataSafeState::DATA_SAFE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_SAFE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DataSafeState::DATA_SAFE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<REGISTERING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DataSafeState::REGISTERING> => C<1>
 
-=item * C<REGISTERED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DataSafeState::REGISTERED> => C<2>
 
-=item * C<DEREGISTERING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DataSafeState::DEREGISTERING> => C<3>
 
-=item * C<NOT_REGISTERED> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DataSafeState::NOT_REGISTERED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DataSafeState::FAILED> => C<5>
 
 =back
 
-=head3 Enum: AutonomousDatabaseProperties::DatabaseManagementState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseManagementState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseManagementState> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseManagementState::DATABASE_MANAGEMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABASE_MANAGEMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseManagementState::DATABASE_MANAGEMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseManagementState::ENABLING> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseManagementState::ENABLED> => C<2>
 
-=item * C<DISABLING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseManagementState::DISABLING> => C<3>
 
-=item * C<NOT_ENABLED> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseManagementState::NOT_ENABLED> => C<4>
 
-=item * C<FAILED_ENABLING> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseManagementState::FAILED_ENABLING> => C<5>
 
-=item * C<FAILED_DISABLING> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::DatabaseManagementState::FAILED_DISABLING> => C<6>
 
 =back
 
-=head3 Enum: AutonomousDatabaseProperties::OpenMode
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::OpenMode
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::OpenMode> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::OpenMode::OPEN_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPEN_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::OpenMode::OPEN_MODE_UNSPECIFIED> => C<0>
 
-=item * C<READ_ONLY> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::OpenMode::READ_ONLY> => C<1>
 
-=item * C<READ_WRITE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::OpenMode::READ_WRITE> => C<2>
 
 =back
 
-=head3 Enum: AutonomousDatabaseProperties::PermissionLevel
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::PermissionLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::PermissionLevel> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::PermissionLevel::PERMISSION_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PERMISSION_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::PermissionLevel::PERMISSION_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<RESTRICTED> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::PermissionLevel::RESTRICTED> => C<1>
 
-=item * C<UNRESTRICTED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::PermissionLevel::UNRESTRICTED> => C<2>
 
 =back
 
-=head3 Enum: AutonomousDatabaseProperties::RefreshableMode
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableMode
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableMode> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableMode::REFRESHABLE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REFRESHABLE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableMode::REFRESHABLE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATIC> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableMode::AUTOMATIC> => C<1>
 
-=item * C<MANUAL> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableMode::MANUAL> => C<2>
 
 =back
 
-=head3 Enum: AutonomousDatabaseProperties::RefreshableState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableState> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableState::REFRESHABLE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REFRESHABLE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableState::REFRESHABLE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<REFRESHING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableState::REFRESHING> => C<1>
 
-=item * C<NOT_REFRESHING> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::RefreshableState::NOT_REFRESHING> => C<2>
 
 =back
 
-=head3 Enum: AutonomousDatabaseProperties::Role
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::Role
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::Role> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::Role::ROLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::Role::ROLE_UNSPECIFIED> => C<0>
 
-=item * C<PRIMARY> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::Role::PRIMARY> => C<1>
 
-=item * C<STANDBY> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::Role::STANDBY> => C<2>
 
-=item * C<DISABLED_STANDBY> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::Role::DISABLED_STANDBY> => C<3>
 
-=item * C<BACKUP_COPY> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::Role::BACKUP_COPY> => C<4>
 
-=item * C<SNAPSHOT_STANDBY> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabaseProperties::Role::SNAPSHOT_STANDBY> => C<5>
 
 =back
 
@@ -2382,15 +2772,17 @@ The name of the KMS key resource in the following format:
 
 =back
 
-=head3 Enum: EncryptionKey::Provider
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::EncryptionKey::Provider
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::EncryptionKey::Provider> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::EncryptionKey::Provider::PROVIDER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROVIDER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::EncryptionKey::Provider::PROVIDER_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_MANAGED> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::EncryptionKey::Provider::GOOGLE_MANAGED> => C<1>
 
-=item * C<ORACLE_MANAGED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::EncryptionKey::Provider::ORACLE_MANAGED> => C<2>
 
 =back
 
@@ -2545,83 +2937,95 @@ Output only. The value of the connection string.
 
 =back
 
-=head3 Enum: DatabaseConnectionStringProfile::ConsumerGroup
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::ConsumerGroup
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::ConsumerGroup> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::ConsumerGroup::CONSUMER_GROUP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONSUMER_GROUP_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::ConsumerGroup::CONSUMER_GROUP_UNSPECIFIED> => C<0>
 
-=item * C<HIGH> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::ConsumerGroup::HIGH> => C<1>
 
-=item * C<MEDIUM> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::ConsumerGroup::MEDIUM> => C<2>
 
-=item * C<LOW> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::ConsumerGroup::LOW> => C<3>
 
-=item * C<TP> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::ConsumerGroup::TP> => C<4>
 
-=item * C<TPURGENT> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::ConsumerGroup::TPURGENT> => C<5>
 
 =back
 
-=head3 Enum: DatabaseConnectionStringProfile::HostFormat
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::HostFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::HostFormat> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::HostFormat::HOST_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HOST_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::HostFormat::HOST_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<FQDN> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::HostFormat::FQDN> => C<1>
 
-=item * C<IP> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::HostFormat::IP> => C<2>
 
 =back
 
-=head3 Enum: DatabaseConnectionStringProfile::Protocol
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::Protocol
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::Protocol> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::Protocol::PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::Protocol::PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<TCP> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::Protocol::TCP> => C<1>
 
-=item * C<TCPS> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::Protocol::TCPS> => C<2>
 
 =back
 
-=head3 Enum: DatabaseConnectionStringProfile::SessionMode
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SessionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SessionMode> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SessionMode::SESSION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SESSION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SessionMode::SESSION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DIRECT> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SessionMode::DIRECT> => C<1>
 
-=item * C<INDIRECT> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SessionMode::INDIRECT> => C<2>
 
 =back
 
-=head3 Enum: DatabaseConnectionStringProfile::SyntaxFormat
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SyntaxFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SyntaxFormat> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SyntaxFormat::SYNTAX_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SYNTAX_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SyntaxFormat::SYNTAX_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<LONG> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SyntaxFormat::LONG> => C<1>
 
-=item * C<EZCONNECT> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SyntaxFormat::EZCONNECT> => C<2>
 
-=item * C<EZCONNECTPLUS> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::SyntaxFormat::EZCONNECTPLUS> => C<3>
 
 =back
 
-=head3 Enum: DatabaseConnectionStringProfile::TLSAuthentication
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::TLSAuthentication
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::TLSAuthentication> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::TLSAuthentication::TLS_AUTHENTICATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TLS_AUTHENTICATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::TLSAuthentication::TLS_AUTHENTICATION_UNSPECIFIED> => C<0>
 
-=item * C<SERVER> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::TLSAuthentication::SERVER> => C<1>
 
-=item * C<MUTUAL> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::DatabaseConnectionStringProfile::TLSAuthentication::MUTUAL> => C<2>
 
 =back
 

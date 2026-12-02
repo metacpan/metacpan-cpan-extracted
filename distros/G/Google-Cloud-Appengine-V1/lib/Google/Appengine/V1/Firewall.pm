@@ -80,7 +80,15 @@ EOF
     # Field: source_range Type: 9 ()
     # Field: description Type: 9 ()
 
-# Enum: FirewallRule::Action
+# Enum: Google::Appengine::V1::Firewall::FirewallRule::Action
+{
+    package Google::Appengine::V1::Firewall::FirewallRule::Action;
+    use constant {
+        UNSPECIFIED_ACTION => 0,
+        ALLOW => 1,
+        DENY => 2,
+    };
+}
 our $FirewallRule_UNSPECIFIED_ACTION = 0;
 our $FirewallRule_ALLOW = 1;
 our $FirewallRule_DENY = 2;
@@ -177,15 +185,17 @@ This field has a maximum length of 100 characters.
 
 =back
 
-=head3 Enum: FirewallRule::Action
+=head3 Enum: Google::Appengine::V1::Firewall::FirewallRule::Action
+
+Enum values are exposed as constants in C<Google::Appengine::V1::Firewall::FirewallRule::Action> (e.g. C<Google::Appengine::V1::Firewall::FirewallRule::Action::UNSPECIFIED_ACTION>).
 
 =over 4
 
-=item * C<UNSPECIFIED_ACTION> => C<0>
+=item * C<Google::Appengine::V1::Firewall::FirewallRule::Action::UNSPECIFIED_ACTION> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Appengine::V1::Firewall::FirewallRule::Action::ALLOW> => C<1>
 
-=item * C<DENY> => C<2>
+=item * C<Google::Appengine::V1::Firewall::FirewallRule::Action::DENY> => C<2>
 
 =back
 

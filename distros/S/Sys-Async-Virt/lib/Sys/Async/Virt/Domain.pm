@@ -1,7 +1,7 @@
 ####################################################################
 #
 #     This file was generated using XDR::Parse version v1.0.1
-#                   and LibVirt version v12.9.0
+#                   and LibVirt version v12.10.0
 #
 #      Don't edit this file, use the source template instead
 #
@@ -18,14 +18,14 @@ use Future::AsyncAwait;
 use Object::Pad 0.821;
 use Sublike::Extended 0.29 'method', 'sub'; # From XS-Parse-Sublike, used by Future::AsyncAwait
 
-class Sys::Async::Virt::Domain v0.6.9;
+class Sys::Async::Virt::Domain v0.6.10;
 
 use Carp qw(croak);
 use Log::Any qw($log);
 
-use Protocol::Sys::Virt::TypedParams v12.9.0;
-use Protocol::Sys::Virt::URI v12.9.0;
-use Protocol::Sys::Virt::Remote::XDR v12.9.0;
+use Protocol::Sys::Virt::TypedParams v12.10.0;
+use Protocol::Sys::Virt::URI v12.10.0;
+use Protocol::Sys::Virt::Remote::XDR v12.10.0;
 my $remote = 'Protocol::Sys::Virt::Remote::XDR';
 
 use constant {
@@ -681,6 +681,7 @@ use constant {
     EVENT_STOPPED_FAILED                                              => 5,
     EVENT_STOPPED_FROM_SNAPSHOT                                       => 6,
     EVENT_STOPPED_RECREATED                                           => 7,
+    EVENT_STOPPED_REBOOT                                              => 8,
     EVENT_SHUTDOWN_FINISHED                                           => 0,
     EVENT_SHUTDOWN_GUEST                                              => 1,
     EVENT_SHUTDOWN_HOST                                               => 2,
@@ -2398,7 +2399,7 @@ Sys::Async::Virt::Domain - Client side proxy to remote LibVirt domain
 
 =head1 VERSION
 
-v0.6.9
+v0.6.10
 
 =head1 SYNOPSIS
 
@@ -5040,6 +5041,8 @@ See documentation of L<virDomainUpdateDeviceFlags|https://libvirt.org/html/libvi
 =item EVENT_STOPPED_FROM_SNAPSHOT
 
 =item EVENT_STOPPED_RECREATED
+
+=item EVENT_STOPPED_REBOOT
 
 =item EVENT_SHUTDOWN_FINISHED
 

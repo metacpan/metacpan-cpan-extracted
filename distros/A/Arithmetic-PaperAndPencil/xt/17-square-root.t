@@ -2,11 +2,11 @@
 #
 # Checking the generation of HTML on square root extraction
 #
-# Copyright 2023, 2024 Jean Forget
+# Copyright 2023, 2024, 2026 Jean Forget
 #
 # This programme is free software; you can redistribute it and modify it under the Artistic License 2.0.
 
-use 5.38.0;
+use 5.42.0;
 use utf8;
 use strict;
 use warnings;
@@ -25,6 +25,7 @@ my @tests = (  [ qw<10  2000000  1414> ]
             ,  [ qw<10  6554900  2560> ]
             ,  [ qw<16     2710    64> ]
             ,  [ qw<16    F4240   3E8> ]
+            ,  [ qw<10  50000000000 223606> ]
             );
 plan(tests => 2 + 2 * @tests);
 

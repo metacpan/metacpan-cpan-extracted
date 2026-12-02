@@ -190,6 +190,27 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Grafeas::V1::Common::NoteKind ===
+{
+    package Grafeas::V1::Common::NoteKind;
+    use constant {
+        NOTE_KIND_UNSPECIFIED => 0,
+        VULNERABILITY => 1,
+        BUILD => 2,
+        IMAGE => 3,
+        PACKAGE => 4,
+        DEPLOYMENT => 5,
+        DISCOVERY => 6,
+        ATTESTATION => 7,
+        UPGRADE => 8,
+        COMPLIANCE => 9,
+        DSSE_ATTESTATION => 10,
+        VULNERABILITY_ASSESSMENT => 11,
+        SBOM_REFERENCE => 12,
+        SECRET => 13,
+    };
+}
+
 # Message definitions
 
 # === Message: Grafeas::V1::Common::RelatedUrl ===
@@ -278,6 +299,44 @@ Grafeas::V1::Common - Compiled Protocol Buffers messages for grafeas/v1/common.p
 Auto-generated L<Protobuf> message classes compiled from C<grafeas/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Grafeas::V1::Common::NoteKind
+
+Enum values are exposed as constants in C<Grafeas::V1::Common::NoteKind> (e.g. C<Grafeas::V1::Common::NoteKind::NOTE_KIND_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Grafeas::V1::Common::NoteKind::NOTE_KIND_UNSPECIFIED> => C<0>
+
+=item * C<Grafeas::V1::Common::NoteKind::VULNERABILITY> => C<1>
+
+=item * C<Grafeas::V1::Common::NoteKind::BUILD> => C<2>
+
+=item * C<Grafeas::V1::Common::NoteKind::IMAGE> => C<3>
+
+=item * C<Grafeas::V1::Common::NoteKind::PACKAGE> => C<4>
+
+=item * C<Grafeas::V1::Common::NoteKind::DEPLOYMENT> => C<5>
+
+=item * C<Grafeas::V1::Common::NoteKind::DISCOVERY> => C<6>
+
+=item * C<Grafeas::V1::Common::NoteKind::ATTESTATION> => C<7>
+
+=item * C<Grafeas::V1::Common::NoteKind::UPGRADE> => C<8>
+
+=item * C<Grafeas::V1::Common::NoteKind::COMPLIANCE> => C<9>
+
+=item * C<Grafeas::V1::Common::NoteKind::DSSE_ATTESTATION> => C<10>
+
+=item * C<Grafeas::V1::Common::NoteKind::VULNERABILITY_ASSESSMENT> => C<11>
+
+=item * C<Grafeas::V1::Common::NoteKind::SBOM_REFERENCE> => C<12>
+
+=item * C<Grafeas::V1::Common::NoteKind::SECRET> => C<13>
+
+=back
 
 =head1 MESSAGES
 

@@ -9,7 +9,7 @@ Actually, this module is the porting of a similarly-named Raku module.
 
 INSTALLATION
 
-To install this module, first check that the Perl version in use is 5.38
+To install this module, first check that the Perl version in use is 5.42
 or higher. If necessary, install a recent version with perlbrew or similar.
 
 Then download the repository from Github or from CPAN and
@@ -48,7 +48,7 @@ You can also look for information at:
 
 LICENSE AND COPYRIGHT
 
-This software is Copyright (c) 2024 by jforget.
+This software is Copyright (c) 2024, 2026 by Jean Forget.
 
 This is free software, licensed under:
 

@@ -118,7 +118,16 @@ EOF
     # Field: display_requirement Type: 14 (.google.cloud.video.stitcher.v1.CompanionAds.DisplayRequirement)
     # Field: companions Type: 11 (.google.cloud.video.stitcher.v1.Companion)
 
-# Enum: CompanionAds::DisplayRequirement
+# Enum: Google::Cloud::Video::Stitcher::V1::Companions::CompanionAds::DisplayRequirement
+{
+    package Google::Cloud::Video::Stitcher::V1::Companions::CompanionAds::DisplayRequirement;
+    use constant {
+        DISPLAY_REQUIREMENT_UNSPECIFIED => 0,
+        ALL => 1,
+        ANY => 2,
+        NONE => 3,
+    };
+}
 our $CompanionAds_DISPLAY_REQUIREMENT_UNSPECIFIED = 0;
 our $CompanionAds_ALL = 1;
 our $CompanionAds_ANY = 2;
@@ -213,17 +222,19 @@ List of companion ads.
 
 =back
 
-=head3 Enum: CompanionAds::DisplayRequirement
+=head3 Enum: Google::Cloud::Video::Stitcher::V1::Companions::CompanionAds::DisplayRequirement
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Stitcher::V1::Companions::CompanionAds::DisplayRequirement> (e.g. C<Google::Cloud::Video::Stitcher::V1::Companions::CompanionAds::DisplayRequirement::DISPLAY_REQUIREMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISPLAY_REQUIREMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Stitcher::V1::Companions::CompanionAds::DisplayRequirement::DISPLAY_REQUIREMENT_UNSPECIFIED> => C<0>
 
-=item * C<ALL> => C<1>
+=item * C<Google::Cloud::Video::Stitcher::V1::Companions::CompanionAds::DisplayRequirement::ALL> => C<1>
 
-=item * C<ANY> => C<2>
+=item * C<Google::Cloud::Video::Stitcher::V1::Companions::CompanionAds::DisplayRequirement::ANY> => C<2>
 
-=item * C<NONE> => C<3>
+=item * C<Google::Cloud::Video::Stitcher::V1::Companions::CompanionAds::DisplayRequirement::NONE> => C<3>
 
 =back
 

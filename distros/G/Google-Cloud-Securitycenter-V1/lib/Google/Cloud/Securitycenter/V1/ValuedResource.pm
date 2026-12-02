@@ -96,7 +96,16 @@ EOF
     # Field: exposed_score Type: 1 ()
     # Field: resource_value_configs_used Type: 11 (.google.cloud.securitycenter.v1.ResourceValueConfigMetadata)
 
-# Enum: ValuedResource::ResourceValue
+# Enum: Google::Cloud::Securitycenter::V1::ValuedResource::ValuedResource::ResourceValue
+{
+    package Google::Cloud::Securitycenter::V1::ValuedResource::ValuedResource::ResourceValue;
+    use constant {
+        RESOURCE_VALUE_UNSPECIFIED => 0,
+        RESOURCE_VALUE_LOW => 1,
+        RESOURCE_VALUE_MEDIUM => 2,
+        RESOURCE_VALUE_HIGH => 3,
+    };
+}
 our $ValuedResource_RESOURCE_VALUE_UNSPECIFIED = 0;
 our $ValuedResource_RESOURCE_VALUE_LOW = 1;
 our $ValuedResource_RESOURCE_VALUE_MEDIUM = 2;
@@ -208,17 +217,19 @@ of this resource. Maximum of 100.
 
 =back
 
-=head3 Enum: ValuedResource::ResourceValue
+=head3 Enum: Google::Cloud::Securitycenter::V1::ValuedResource::ValuedResource::ResourceValue
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V1::ValuedResource::ValuedResource::ResourceValue> (e.g. C<Google::Cloud::Securitycenter::V1::ValuedResource::ValuedResource::ResourceValue::RESOURCE_VALUE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESOURCE_VALUE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V1::ValuedResource::ValuedResource::ResourceValue::RESOURCE_VALUE_UNSPECIFIED> => C<0>
 
-=item * C<RESOURCE_VALUE_LOW> => C<1>
+=item * C<Google::Cloud::Securitycenter::V1::ValuedResource::ValuedResource::ResourceValue::RESOURCE_VALUE_LOW> => C<1>
 
-=item * C<RESOURCE_VALUE_MEDIUM> => C<2>
+=item * C<Google::Cloud::Securitycenter::V1::ValuedResource::ValuedResource::ResourceValue::RESOURCE_VALUE_MEDIUM> => C<2>
 
-=item * C<RESOURCE_VALUE_HIGH> => C<3>
+=item * C<Google::Cloud::Securitycenter::V1::ValuedResource::ValuedResource::ResourceValue::RESOURCE_VALUE_HIGH> => C<3>
 
 =back
 

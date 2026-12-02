@@ -94,22 +94,6 @@ EOF
 # === Service Client: Google::Cloud::Visionai::V1::HealthService::HealthCheckServiceClient ===
 package Google::Cloud::Visionai::V1::HealthService::HealthCheckServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Visionai::V1::HealthService::HealthCheckServiceClient
-
-Client stub representing the remote C<HealthCheckService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<visionai.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -170,11 +154,37 @@ Google::Cloud::Visionai::V1::HealthService - Compiled Protocol Buffers messages 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Visionai::V1::HealthService::HealthCheckServiceClient->new();
+    my $resp   = $client->health_check($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/visionai/v1/health_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Visionai::V1::HealthService::HealthCheckServiceClient
+
+gRPC client stub for C<google.cloud.visionai.v1.HealthCheckService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Visionai::V1::HealthService::HealthCheckServiceClient->new(
+        target      => 'visionai.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<health_check>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.HealthCheckService.HealthCheck>.
+Accepts a C<Google::Cloud::Visionai::V1::HealthService::HealthCheckRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::HealthService::HealthCheckResponse> object.
+
+=back
 
 =head1 MESSAGES
 

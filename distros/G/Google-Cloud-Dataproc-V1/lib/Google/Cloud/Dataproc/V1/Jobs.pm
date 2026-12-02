@@ -1050,7 +1050,21 @@ EOF
     # Fields for LoggingConfig
     # Field: driver_log_levels Type: 11 (.google.cloud.dataproc.v1.LoggingConfig.DriverLogLevelsEntry)
 
-# Enum: LoggingConfig::Level
+# Enum: Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level
+{
+    package Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level;
+    use constant {
+        LEVEL_UNSPECIFIED => 0,
+        ALL => 1,
+        TRACE => 2,
+        DEBUG => 3,
+        INFO => 4,
+        WARN => 5,
+        ERROR => 6,
+        FATAL => 7,
+        OFF => 8,
+    };
+}
 our $LoggingConfig_LEVEL_UNSPECIFIED = 0;
 our $LoggingConfig_ALL = 1;
 our $LoggingConfig_TRACE = 2;
@@ -1178,7 +1192,22 @@ our $LoggingConfig_OFF = 8;
     # Field: state_start_time Type: 11 (.google.protobuf.Timestamp)
     # Field: substate Type: 14 (.google.cloud.dataproc.v1.JobStatus.Substate)
 
-# Enum: JobStatus::State
+# Enum: Google::Cloud::Dataproc::V1::Jobs::JobStatus::State
+{
+    package Google::Cloud::Dataproc::V1::Jobs::JobStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        SETUP_DONE => 8,
+        RUNNING => 2,
+        CANCEL_PENDING => 3,
+        CANCEL_STARTED => 7,
+        CANCELLED => 4,
+        DONE => 5,
+        ERROR => 6,
+        ATTEMPT_FAILURE => 9,
+    };
+}
 our $JobStatus_STATE_UNSPECIFIED = 0;
 our $JobStatus_PENDING = 1;
 our $JobStatus_SETUP_DONE = 8;
@@ -1190,7 +1219,16 @@ our $JobStatus_DONE = 5;
 our $JobStatus_ERROR = 6;
 our $JobStatus_ATTEMPT_FAILURE = 9;
 
-# Enum: JobStatus::Substate
+# Enum: Google::Cloud::Dataproc::V1::Jobs::JobStatus::Substate
+{
+    package Google::Cloud::Dataproc::V1::Jobs::JobStatus::Substate;
+    use constant {
+        UNSPECIFIED => 0,
+        SUBMITTED => 1,
+        QUEUED => 2,
+        STALE_STATUS => 3,
+    };
+}
 our $JobStatus_UNSPECIFIED = 0;
 our $JobStatus_SUBMITTED = 1;
 our $JobStatus_QUEUED = 2;
@@ -1210,7 +1248,21 @@ our $JobStatus_STALE_STATUS = 3;
     # Field: vcore_seconds Type: 3 ()
     # Field: memory_mb_seconds Type: 3 ()
 
-# Enum: YarnApplication::State
+# Enum: Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State
+{
+    package Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        NEW => 1,
+        NEW_SAVING => 2,
+        SUBMITTED => 3,
+        ACCEPTED => 4,
+        RUNNING => 5,
+        FINISHED => 6,
+        FAILED => 7,
+        KILLED => 8,
+    };
+}
 our $YarnApplication_STATE_UNSPECIFIED = 0;
 our $YarnApplication_NEW = 1;
 our $YarnApplication_NEW_SAVING = 2;
@@ -1286,7 +1338,15 @@ our $YarnApplication_KILLED = 8;
     # Field: job_state_matcher Type: 14 (.google.cloud.dataproc.v1.ListJobsRequest.JobStateMatcher)
     # Field: filter Type: 9 ()
 
-# Enum: ListJobsRequest::JobStateMatcher
+# Enum: Google::Cloud::Dataproc::V1::Jobs::ListJobsRequest::JobStateMatcher
+{
+    package Google::Cloud::Dataproc::V1::Jobs::ListJobsRequest::JobStateMatcher;
+    use constant {
+        ALL => 0,
+        ACTIVE => 1,
+        NON_ACTIVE => 2,
+    };
+}
 our $ListJobsRequest_ALL = 0;
 our $ListJobsRequest_ACTIVE = 1;
 our $ListJobsRequest_NON_ACTIVE = 2;
@@ -1319,22 +1379,6 @@ our $ListJobsRequest_NON_ACTIVE = 2;
 
 # === Service Client: Google::Cloud::Dataproc::V1::Jobs::JobControllerClient ===
 package Google::Cloud::Dataproc::V1::Jobs::JobControllerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dataproc::V1::Jobs::JobControllerClient
-
-Client stub representing the remote C<JobController> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataproc.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1474,11 +1518,67 @@ Google::Cloud::Dataproc::V1::Jobs - Compiled Protocol Buffers messages for googl
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataproc::V1::Jobs::JobControllerClient->new();
+    my $resp   = $client->submit_job($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataproc/v1/jobs.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataproc::V1::Jobs::JobControllerClient
+
+gRPC client stub for C<google.cloud.dataproc.v1.JobController> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataproc::V1::Jobs::JobControllerClient->new(
+        target      => 'dataproc.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<submit_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.JobController.SubmitJob>.
+Accepts a C<Google::Cloud::Dataproc::V1::Jobs::SubmitJobRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::Jobs::Job> object.
+
+=item * B<submit_job_as_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.JobController.SubmitJobAsOperation>.
+Accepts a C<Google::Cloud::Dataproc::V1::Jobs::SubmitJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.JobController.GetJob>.
+Accepts a C<Google::Cloud::Dataproc::V1::Jobs::GetJobRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::Jobs::Job> object.
+
+=item * B<list_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.JobController.ListJobs>.
+Accepts a C<Google::Cloud::Dataproc::V1::Jobs::ListJobsRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::Jobs::ListJobsResponse> object.
+
+=item * B<update_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.JobController.UpdateJob>.
+Accepts a C<Google::Cloud::Dataproc::V1::Jobs::UpdateJobRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::Jobs::Job> object.
+
+=item * B<cancel_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.JobController.CancelJob>.
+Accepts a C<Google::Cloud::Dataproc::V1::Jobs::CancelJobRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::Jobs::Job> object.
+
+=item * B<delete_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.JobController.DeleteJob>.
+Accepts a C<Google::Cloud::Dataproc::V1::Jobs::DeleteJobRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1505,27 +1605,29 @@ Examples:
 
 =back
 
-=head3 Enum: LoggingConfig::Level
+=head3 Enum: Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level> (e.g. C<Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level::LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level::LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<ALL> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level::ALL> => C<1>
 
-=item * C<TRACE> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level::TRACE> => C<2>
 
-=item * C<DEBUG> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level::DEBUG> => C<3>
 
-=item * C<INFO> => C<4>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level::INFO> => C<4>
 
-=item * C<WARN> => C<5>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level::WARN> => C<5>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level::ERROR> => C<6>
 
-=item * C<FATAL> => C<7>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level::FATAL> => C<7>
 
-=item * C<OFF> => C<8>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::LoggingConfig::Level::OFF> => C<8>
 
 =back
 
@@ -2275,43 +2377,47 @@ status reported by the agent.
 
 =back
 
-=head3 Enum: JobStatus::State
+=head3 Enum: Google::Cloud::Dataproc::V1::Jobs::JobStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::State> (e.g. C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::State::PENDING> => C<1>
 
-=item * C<SETUP_DONE> => C<8>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::State::SETUP_DONE> => C<8>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::State::RUNNING> => C<2>
 
-=item * C<CANCEL_PENDING> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::State::CANCEL_PENDING> => C<3>
 
-=item * C<CANCEL_STARTED> => C<7>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::State::CANCEL_STARTED> => C<7>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::State::CANCELLED> => C<4>
 
-=item * C<DONE> => C<5>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::State::DONE> => C<5>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::State::ERROR> => C<6>
 
-=item * C<ATTEMPT_FAILURE> => C<9>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::State::ATTEMPT_FAILURE> => C<9>
 
 =back
 
-=head3 Enum: JobStatus::Substate
+=head3 Enum: Google::Cloud::Dataproc::V1::Jobs::JobStatus::Substate
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::Substate> (e.g. C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::Substate::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::Substate::UNSPECIFIED> => C<0>
 
-=item * C<SUBMITTED> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::Substate::SUBMITTED> => C<1>
 
-=item * C<QUEUED> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::Substate::QUEUED> => C<2>
 
-=item * C<STALE_STATUS> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::JobStatus::Substate::STALE_STATUS> => C<3>
 
 =back
 
@@ -2402,27 +2508,29 @@ measured in mb-seconds.
 
 =back
 
-=head3 Enum: YarnApplication::State
+=head3 Enum: Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State> (e.g. C<Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<NEW> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State::NEW> => C<1>
 
-=item * C<NEW_SAVING> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State::NEW_SAVING> => C<2>
 
-=item * C<SUBMITTED> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State::SUBMITTED> => C<3>
 
-=item * C<ACCEPTED> => C<4>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State::ACCEPTED> => C<4>
 
-=item * C<RUNNING> => C<5>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State::RUNNING> => C<5>
 
-=item * C<FINISHED> => C<6>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State::FINISHED> => C<6>
 
-=item * C<FAILED> => C<7>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State::FAILED> => C<7>
 
-=item * C<KILLED> => C<8>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::YarnApplication::State::KILLED> => C<8>
 
 =back
 
@@ -2852,15 +2960,17 @@ insertTime <= "2025-01-01T00:00:00Z"
 
 =back
 
-=head3 Enum: ListJobsRequest::JobStateMatcher
+=head3 Enum: Google::Cloud::Dataproc::V1::Jobs::ListJobsRequest::JobStateMatcher
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Jobs::ListJobsRequest::JobStateMatcher> (e.g. C<Google::Cloud::Dataproc::V1::Jobs::ListJobsRequest::JobStateMatcher::ALL>).
 
 =over 4
 
-=item * C<ALL> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::ListJobsRequest::JobStateMatcher::ALL> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::ListJobsRequest::JobStateMatcher::ACTIVE> => C<1>
 
-=item * C<NON_ACTIVE> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Jobs::ListJobsRequest::JobStateMatcher::NON_ACTIVE> => C<2>
 
 =back
 

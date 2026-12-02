@@ -821,7 +821,15 @@ EOF
     # Field: locked Type: 8 ()
     # Field: validation_errors Type: 9 ()
 
-# Enum: App::ToolExecutionMode
+# Enum: Google::Cloud::Ces::V1::App::App::ToolExecutionMode
+{
+    package Google::Cloud::Ces::V1::App::App::ToolExecutionMode;
+    use constant {
+        TOOL_EXECUTION_MODE_UNSPECIFIED => 0,
+        PARALLEL => 1,
+        SEQUENTIAL => 2,
+    };
+}
 our $App_TOOL_EXECUTION_MODE_UNSPECIFIED = 0;
 our $App_PARALLEL = 1;
 our $App_SEQUENTIAL = 2;
@@ -851,7 +859,16 @@ our $App_SEQUENTIAL = 2;
     # Field: prebuilt_ambient_sound Type: 9 ()
     # Field: volume_gain_db Type: 1 ()
 
-# Enum: AmbientSoundConfig::PrebuiltAmbientNoise
+# Enum: Google::Cloud::Ces::V1::App::AmbientSoundConfig::PrebuiltAmbientNoise
+{
+    package Google::Cloud::Ces::V1::App::AmbientSoundConfig::PrebuiltAmbientNoise;
+    use constant {
+        PREBUILT_AMBIENT_NOISE_UNSPECIFIED => 0,
+        RETAIL_STORE => 1,
+        CONVENTION_HALL => 2,
+        OUTDOOR => 3,
+    };
+}
 our $AmbientSoundConfig_PREBUILT_AMBIENT_NOISE_UNSPECIFIED = 0;
 our $AmbientSoundConfig_RETAIL_STORE = 1;
 our $AmbientSoundConfig_CONVENTION_HALL = 2;
@@ -892,7 +909,16 @@ our $AmbientSoundConfig_OUTDOOR = 3;
     # Field: fallback_response_config Type: 11 (.google.cloud.ces.v1.ErrorHandlingSettings.FallbackResponseConfig)
     # Field: end_session_config Type: 11 (.google.cloud.ces.v1.ErrorHandlingSettings.EndSessionConfig)
 
-# Enum: ErrorHandlingSettings::ErrorHandlingStrategy
+# Enum: Google::Cloud::Ces::V1::App::ErrorHandlingSettings::ErrorHandlingStrategy
+{
+    package Google::Cloud::Ces::V1::App::ErrorHandlingSettings::ErrorHandlingStrategy;
+    use constant {
+        ERROR_HANDLING_STRATEGY_UNSPECIFIED => 0,
+        NONE => 1,
+        FALLBACK_RESPONSE => 2,
+        END_SESSION => 3,
+    };
+}
 our $ErrorHandlingSettings_ERROR_HANDLING_STRATEGY_UNSPECIFIED = 0;
 our $ErrorHandlingSettings_NONE = 1;
 our $ErrorHandlingSettings_FALLBACK_RESPONSE = 2;
@@ -905,7 +931,15 @@ our $ErrorHandlingSettings_END_SESSION = 3;
     # Field: golden_hallucination_metric_behavior Type: 14 (.google.cloud.ces.v1.EvaluationMetricsThresholds.HallucinationMetricBehavior)
     # Field: scenario_hallucination_metric_behavior Type: 14 (.google.cloud.ces.v1.EvaluationMetricsThresholds.HallucinationMetricBehavior)
 
-# Enum: EvaluationMetricsThresholds::HallucinationMetricBehavior
+# Enum: Google::Cloud::Ces::V1::App::EvaluationMetricsThresholds::HallucinationMetricBehavior
+{
+    package Google::Cloud::Ces::V1::App::EvaluationMetricsThresholds::HallucinationMetricBehavior;
+    use constant {
+        HALLUCINATION_METRIC_BEHAVIOR_UNSPECIFIED => 0,
+        DISABLED => 1,
+        ENABLED => 2,
+    };
+}
 our $EvaluationMetricsThresholds_HALLUCINATION_METRIC_BEHAVIOR_UNSPECIFIED = 0;
 our $EvaluationMetricsThresholds_DISABLED = 1;
 our $EvaluationMetricsThresholds_ENABLED = 2;
@@ -1179,15 +1213,17 @@ Output only. Misconfigurations or warnings in the app.
 
 =back
 
-=head3 Enum: App::ToolExecutionMode
+=head3 Enum: Google::Cloud::Ces::V1::App::App::ToolExecutionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::App::App::ToolExecutionMode> (e.g. C<Google::Cloud::Ces::V1::App::App::ToolExecutionMode::TOOL_EXECUTION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TOOL_EXECUTION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::App::App::ToolExecutionMode::TOOL_EXECUTION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<PARALLEL> => C<1>
+=item * C<Google::Cloud::Ces::V1::App::App::ToolExecutionMode::PARALLEL> => C<1>
 
-=item * C<SEQUENTIAL> => C<2>
+=item * C<Google::Cloud::Ces::V1::App::App::ToolExecutionMode::SEQUENTIAL> => C<2>
 
 =back
 
@@ -1374,17 +1410,19 @@ any value greater than that.
 
 =back
 
-=head3 Enum: AmbientSoundConfig::PrebuiltAmbientNoise
+=head3 Enum: Google::Cloud::Ces::V1::App::AmbientSoundConfig::PrebuiltAmbientNoise
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::App::AmbientSoundConfig::PrebuiltAmbientNoise> (e.g. C<Google::Cloud::Ces::V1::App::AmbientSoundConfig::PrebuiltAmbientNoise::PREBUILT_AMBIENT_NOISE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PREBUILT_AMBIENT_NOISE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::App::AmbientSoundConfig::PrebuiltAmbientNoise::PREBUILT_AMBIENT_NOISE_UNSPECIFIED> => C<0>
 
-=item * C<RETAIL_STORE> => C<1>
+=item * C<Google::Cloud::Ces::V1::App::AmbientSoundConfig::PrebuiltAmbientNoise::RETAIL_STORE> => C<1>
 
-=item * C<CONVENTION_HALL> => C<2>
+=item * C<Google::Cloud::Ces::V1::App::AmbientSoundConfig::PrebuiltAmbientNoise::CONVENTION_HALL> => C<2>
 
-=item * C<OUTDOOR> => C<3>
+=item * C<Google::Cloud::Ces::V1::App::AmbientSoundConfig::PrebuiltAmbientNoise::OUTDOOR> => C<3>
 
 =back
 
@@ -1610,17 +1648,19 @@ Optional. Configuration for ending the session in case of system errors
 
 =back
 
-=head3 Enum: ErrorHandlingSettings::ErrorHandlingStrategy
+=head3 Enum: Google::Cloud::Ces::V1::App::ErrorHandlingSettings::ErrorHandlingStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::App::ErrorHandlingSettings::ErrorHandlingStrategy> (e.g. C<Google::Cloud::Ces::V1::App::ErrorHandlingSettings::ErrorHandlingStrategy::ERROR_HANDLING_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_HANDLING_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::App::ErrorHandlingSettings::ErrorHandlingStrategy::ERROR_HANDLING_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Ces::V1::App::ErrorHandlingSettings::ErrorHandlingStrategy::NONE> => C<1>
 
-=item * C<FALLBACK_RESPONSE> => C<2>
+=item * C<Google::Cloud::Ces::V1::App::ErrorHandlingSettings::ErrorHandlingStrategy::FALLBACK_RESPONSE> => C<2>
 
-=item * C<END_SESSION> => C<3>
+=item * C<Google::Cloud::Ces::V1::App::ErrorHandlingSettings::ErrorHandlingStrategy::END_SESSION> => C<3>
 
 =back
 
@@ -1661,15 +1701,17 @@ Optional. The hallucination metric behavior for scenario evaluations.
 
 =back
 
-=head3 Enum: EvaluationMetricsThresholds::HallucinationMetricBehavior
+=head3 Enum: Google::Cloud::Ces::V1::App::EvaluationMetricsThresholds::HallucinationMetricBehavior
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::App::EvaluationMetricsThresholds::HallucinationMetricBehavior> (e.g. C<Google::Cloud::Ces::V1::App::EvaluationMetricsThresholds::HallucinationMetricBehavior::HALLUCINATION_METRIC_BEHAVIOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HALLUCINATION_METRIC_BEHAVIOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::App::EvaluationMetricsThresholds::HallucinationMetricBehavior::HALLUCINATION_METRIC_BEHAVIOR_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Ces::V1::App::EvaluationMetricsThresholds::HallucinationMetricBehavior::DISABLED> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Cloud::Ces::V1::App::EvaluationMetricsThresholds::HallucinationMetricBehavior::ENABLED> => C<2>
 
 =back
 

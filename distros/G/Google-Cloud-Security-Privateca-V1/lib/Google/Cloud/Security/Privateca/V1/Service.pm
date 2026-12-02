@@ -1645,22 +1645,6 @@ EOF
 # === Service Client: Google::Cloud::Security::Privateca::V1::Service::CertificateAuthorityServiceClient ===
 package Google::Cloud::Security::Privateca::V1::Service::CertificateAuthorityServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Security::Privateca::V1::Service::CertificateAuthorityServiceClient
-
-Client stub representing the remote C<CertificateAuthorityService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<security.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -2088,11 +2072,177 @@ Google::Cloud::Security::Privateca::V1::Service - Compiled Protocol Buffers mess
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Security::Privateca::V1::Service::CertificateAuthorityServiceClient->new();
+    my $resp   = $client->create_certificate($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/security/privateca/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Security::Privateca::V1::Service::CertificateAuthorityServiceClient
+
+gRPC client stub for C<google.cloud.security.privateca.v1.CertificateAuthorityService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Security::Privateca::V1::Service::CertificateAuthorityServiceClient->new(
+        target      => 'security.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.CreateCertificate>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::CreateCertificateRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Resources::Certificate> object.
+
+=item * B<get_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.GetCertificate>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::GetCertificateRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Resources::Certificate> object.
+
+=item * B<list_certificates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.ListCertificates>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::ListCertificatesRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Service::ListCertificatesResponse> object.
+
+=item * B<revoke_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.RevokeCertificate>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::RevokeCertificateRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Resources::Certificate> object.
+
+=item * B<update_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.UpdateCertificate>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::UpdateCertificateRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Resources::Certificate> object.
+
+=item * B<activate_certificate_authority>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.ActivateCertificateAuthority>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::ActivateCertificateAuthorityRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_certificate_authority>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.CreateCertificateAuthority>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::CreateCertificateAuthorityRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<disable_certificate_authority>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.DisableCertificateAuthority>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::DisableCertificateAuthorityRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<enable_certificate_authority>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.EnableCertificateAuthority>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::EnableCertificateAuthorityRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_certificate_authority_csr>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.FetchCertificateAuthorityCsr>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::FetchCertificateAuthorityCsrRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Service::FetchCertificateAuthorityCsrResponse> object.
+
+=item * B<get_certificate_authority>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.GetCertificateAuthority>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::GetCertificateAuthorityRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority> object.
+
+=item * B<list_certificate_authorities>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.ListCertificateAuthorities>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::ListCertificateAuthoritiesRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Service::ListCertificateAuthoritiesResponse> object.
+
+=item * B<undelete_certificate_authority>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.UndeleteCertificateAuthority>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::UndeleteCertificateAuthorityRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_certificate_authority>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.DeleteCertificateAuthority>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::DeleteCertificateAuthorityRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_certificate_authority>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.UpdateCertificateAuthority>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::UpdateCertificateAuthorityRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_ca_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.CreateCaPool>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::CreateCaPoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_ca_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.UpdateCaPool>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::UpdateCaPoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_ca_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.GetCaPool>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::GetCaPoolRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Resources::CaPool> object.
+
+=item * B<list_ca_pools>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.ListCaPools>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::ListCaPoolsRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Service::ListCaPoolsResponse> object.
+
+=item * B<delete_ca_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.DeleteCaPool>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::DeleteCaPoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_ca_certs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.FetchCaCerts>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::FetchCaCertsRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Service::FetchCaCertsResponse> object.
+
+=item * B<get_certificate_revocation_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.GetCertificateRevocationList>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::GetCertificateRevocationListRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Resources::CertificateRevocationList> object.
+
+=item * B<list_certificate_revocation_lists>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.ListCertificateRevocationLists>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::ListCertificateRevocationListsRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Service::ListCertificateRevocationListsResponse> object.
+
+=item * B<update_certificate_revocation_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.UpdateCertificateRevocationList>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::UpdateCertificateRevocationListRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_certificate_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.CreateCertificateTemplate>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::CreateCertificateTemplateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_certificate_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.DeleteCertificateTemplate>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::DeleteCertificateTemplateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_certificate_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.GetCertificateTemplate>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::GetCertificateTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Resources::CertificateTemplate> object.
+
+=item * B<list_certificate_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.ListCertificateTemplates>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::ListCertificateTemplatesRequest> object (or hashref) and returns a C<Google::Cloud::Security::Privateca::V1::Service::ListCertificateTemplatesResponse> object.
+
+=item * B<update_certificate_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.privateca.v1.CertificateAuthorityService.UpdateCertificateTemplate>.
+Accepts a C<Google::Cloud::Security::Privateca::V1::Service::UpdateCertificateTemplateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

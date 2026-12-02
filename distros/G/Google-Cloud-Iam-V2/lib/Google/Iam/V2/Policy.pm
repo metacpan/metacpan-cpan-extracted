@@ -317,22 +317,6 @@ EOF
 # === Service Client: Google::Iam::V2::Policy::PoliciesClient ===
 package Google::Iam::V2::Policy::PoliciesClient;
 
-=pod
-
-=head2 Service Client: Google::Iam::V2::Policy::PoliciesClient
-
-Client stub representing the remote C<Policies> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<iam.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -448,11 +432,57 @@ Google::Iam::V2::Policy - Compiled Protocol Buffers messages for google/iam/v2/p
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Iam::V2::Policy::PoliciesClient->new();
+    my $resp   = $client->list_policies($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/iam/v2/policy.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Iam::V2::Policy::PoliciesClient
+
+gRPC client stub for C<google.iam.v2.Policies> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Iam::V2::Policy::PoliciesClient->new(
+        target      => 'iam.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v2.Policies.ListPolicies>.
+Accepts a C<Google::Iam::V2::Policy::ListPoliciesRequest> object (or hashref) and returns a C<Google::Iam::V2::Policy::ListPoliciesResponse> object.
+
+=item * B<get_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v2.Policies.GetPolicy>.
+Accepts a C<Google::Iam::V2::Policy::GetPolicyRequest> object (or hashref) and returns a C<Google::Iam::V2::Policy::Policy> object.
+
+=item * B<create_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v2.Policies.CreatePolicy>.
+Accepts a C<Google::Iam::V2::Policy::CreatePolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v2.Policies.UpdatePolicy>.
+Accepts a C<Google::Iam::V2::Policy::UpdatePolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v2.Policies.DeletePolicy>.
+Accepts a C<Google::Iam::V2::Policy::DeletePolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -1537,6 +1537,125 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Modelarmor::V1::Service::FilterMatchState ===
+{
+    package Google::Cloud::Modelarmor::V1::Service::FilterMatchState;
+    use constant {
+        FILTER_MATCH_STATE_UNSPECIFIED => 0,
+        NO_MATCH_FOUND => 1,
+        MATCH_FOUND => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Modelarmor::V1::Service::FilterExecutionState ===
+{
+    package Google::Cloud::Modelarmor::V1::Service::FilterExecutionState;
+    use constant {
+        FILTER_EXECUTION_STATE_UNSPECIFIED => 0,
+        EXECUTION_SUCCESS => 1,
+        EXECUTION_SKIPPED => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Modelarmor::V1::Service::RaiFilterType ===
+{
+    package Google::Cloud::Modelarmor::V1::Service::RaiFilterType;
+    use constant {
+        RAI_FILTER_TYPE_UNSPECIFIED => 0,
+        SEXUALLY_EXPLICIT => 2,
+        HATE_SPEECH => 3,
+        HARASSMENT => 6,
+        DANGEROUS => 17,
+    };
+}
+
+# === Enum: Google::Cloud::Modelarmor::V1::Service::DetectionConfidenceLevel ===
+{
+    package Google::Cloud::Modelarmor::V1::Service::DetectionConfidenceLevel;
+    use constant {
+        DETECTION_CONFIDENCE_LEVEL_UNSPECIFIED => 0,
+        LOW_AND_ABOVE => 1,
+        MEDIUM_AND_ABOVE => 2,
+        HIGH => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Modelarmor::V1::Service::SdpFindingLikelihood ===
+{
+    package Google::Cloud::Modelarmor::V1::Service::SdpFindingLikelihood;
+    use constant {
+        SDP_FINDING_LIKELIHOOD_UNSPECIFIED => 0,
+        VERY_UNLIKELY => 1,
+        UNLIKELY => 2,
+        POSSIBLE => 3,
+        LIKELY => 4,
+        VERY_LIKELY => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Modelarmor::V1::Service::InvocationResult ===
+{
+    package Google::Cloud::Modelarmor::V1::Service::InvocationResult;
+    use constant {
+        INVOCATION_RESULT_UNSPECIFIED => 0,
+        SUCCESS => 1,
+        PARTIAL => 2,
+        FAILURE => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Modelarmor::V1::Service::StreamingMode ===
+{
+    package Google::Cloud::Modelarmor::V1::Service::StreamingMode;
+    use constant {
+        STREAMING_MODE_UNSPECIFIED => 0,
+        STREAMING_MODE_BUFFERED => 1,
+        STREAMING_MODE_REALTIME => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Modelarmor::V1::Service::Modality ===
+{
+    package Google::Cloud::Modelarmor::V1::Service::Modality;
+    use constant {
+        MODALITY_UNSPECIFIED => 0,
+        MODALITY_TEXT => 1,
+        MODALITY_IMAGE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Modelarmor::V1::Service::FilterVersionAlias ===
+{
+    package Google::Cloud::Modelarmor::V1::Service::FilterVersionAlias;
+    use constant {
+        FILTER_VERSION_ALIAS_UNSPECIFIED => 0,
+        FILTER_VERSION_ALIAS_STABLE => 1,
+        FILTER_VERSION_ALIAS_LATEST => 2,
+        FILTER_VERSION_ALIAS_LEGACY => 3,
+        FILTER_VERSION_ALIAS_RETIRED => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Modelarmor::V1::Service::MatchingScope ===
+{
+    package Google::Cloud::Modelarmor::V1::Service::MatchingScope;
+    use constant {
+        MATCHING_SCOPE_UNSPECIFIED => 0,
+        MATCHING_SCOPE_FULL_MATCH => 1,
+        MATCHING_SCOPE_PARTIAL_MATCH => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Modelarmor::V1::Service::RuleFilterType ===
+{
+    package Google::Cloud::Modelarmor::V1::Service::RuleFilterType;
+    use constant {
+        RULE_FILTER_TYPE_UNSPECIFIED => 0,
+        PROMPT_INJECTION_AND_JAILBREAK => 1,
+        RESPONSIBLE_AI => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Modelarmor::V1::Service::FilterVersionSelector ===
@@ -1565,7 +1684,15 @@ EOF
     # Field: floor_setting_metadata Type: 11 (.google.cloud.modelarmor.v1.FloorSetting.FloorSettingMetadata)
     # Field: google_mcp_server_floor_setting Type: 11 (.google.cloud.modelarmor.v1.McpServerFloorSetting)
 
-# Enum: FloorSetting::IntegratedService
+# Enum: Google::Cloud::Modelarmor::V1::Service::FloorSetting::IntegratedService
+{
+    package Google::Cloud::Modelarmor::V1::Service::FloorSetting::IntegratedService;
+    use constant {
+        INTEGRATED_SERVICE_UNSPECIFIED => 0,
+        AI_PLATFORM => 1,
+        GOOGLE_MCP_SERVER => 2,
+    };
+}
 our $FloorSetting_INTEGRATED_SERVICE_UNSPECIFIED = 0;
 our $FloorSetting_AI_PLATFORM = 1;
 our $FloorSetting_GOOGLE_MCP_SERVER = 2;
@@ -1641,7 +1768,15 @@ our $FloorSetting_GOOGLE_MCP_SERVER = 2;
     # Field: filter_enforcement Type: 14 (.google.cloud.modelarmor.v1.CsamFilterSettings.CsamFilterEnforcement)
     # Field: confidence_level Type: 14 (.google.cloud.modelarmor.v1.DetectionConfidenceLevel)
 
-# Enum: CsamFilterSettings::CsamFilterEnforcement
+# Enum: Google::Cloud::Modelarmor::V1::Service::CsamFilterSettings::CsamFilterEnforcement
+{
+    package Google::Cloud::Modelarmor::V1::Service::CsamFilterSettings::CsamFilterEnforcement;
+    use constant {
+        CSAM_FILTER_ENFORCEMENT_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $CsamFilterSettings_CSAM_FILTER_ENFORCEMENT_UNSPECIFIED = 0;
 our $CsamFilterSettings_ENABLED = 1;
 our $CsamFilterSettings_DISABLED = 2;
@@ -1651,7 +1786,15 @@ our $CsamFilterSettings_DISABLED = 2;
     # Field: filter_enforcement Type: 14 (.google.cloud.modelarmor.v1.PiAndJailbreakFilterSettings.PiAndJailbreakFilterEnforcement)
     # Field: confidence_level Type: 14 (.google.cloud.modelarmor.v1.DetectionConfidenceLevel)
 
-# Enum: PiAndJailbreakFilterSettings::PiAndJailbreakFilterEnforcement
+# Enum: Google::Cloud::Modelarmor::V1::Service::PiAndJailbreakFilterSettings::PiAndJailbreakFilterEnforcement
+{
+    package Google::Cloud::Modelarmor::V1::Service::PiAndJailbreakFilterSettings::PiAndJailbreakFilterEnforcement;
+    use constant {
+        PI_AND_JAILBREAK_FILTER_ENFORCEMENT_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $PiAndJailbreakFilterSettings_PI_AND_JAILBREAK_FILTER_ENFORCEMENT_UNSPECIFIED = 0;
 our $PiAndJailbreakFilterSettings_ENABLED = 1;
 our $PiAndJailbreakFilterSettings_DISABLED = 2;
@@ -1660,7 +1803,15 @@ our $PiAndJailbreakFilterSettings_DISABLED = 2;
     # Fields for MaliciousUriFilterSettings
     # Field: filter_enforcement Type: 14 (.google.cloud.modelarmor.v1.MaliciousUriFilterSettings.MaliciousUriFilterEnforcement)
 
-# Enum: MaliciousUriFilterSettings::MaliciousUriFilterEnforcement
+# Enum: Google::Cloud::Modelarmor::V1::Service::MaliciousUriFilterSettings::MaliciousUriFilterEnforcement
+{
+    package Google::Cloud::Modelarmor::V1::Service::MaliciousUriFilterSettings::MaliciousUriFilterEnforcement;
+    use constant {
+        MALICIOUS_URI_FILTER_ENFORCEMENT_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $MaliciousUriFilterSettings_MALICIOUS_URI_FILTER_ENFORCEMENT_UNSPECIFIED = 0;
 our $MaliciousUriFilterSettings_ENABLED = 1;
 our $MaliciousUriFilterSettings_DISABLED = 2;
@@ -1678,7 +1829,15 @@ our $MaliciousUriFilterSettings_DISABLED = 2;
     # Fields for SdpBasicConfig
     # Field: filter_enforcement Type: 14 (.google.cloud.modelarmor.v1.SdpBasicConfig.SdpBasicConfigEnforcement)
 
-# Enum: SdpBasicConfig::SdpBasicConfigEnforcement
+# Enum: Google::Cloud::Modelarmor::V1::Service::SdpBasicConfig::SdpBasicConfigEnforcement
+{
+    package Google::Cloud::Modelarmor::V1::Service::SdpBasicConfig::SdpBasicConfigEnforcement;
+    use constant {
+        SDP_BASIC_CONFIG_ENFORCEMENT_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $SdpBasicConfig_SDP_BASIC_CONFIG_ENFORCEMENT_UNSPECIFIED = 0;
 our $SdpBasicConfig_ENABLED = 1;
 our $SdpBasicConfig_DISABLED = 2;
@@ -1773,7 +1932,21 @@ our $SdpBasicConfig_DISABLED = 2;
     # Field: byte_data Type: 12 ()
     # Field: file_label Type: 9 ()
 
-# Enum: ByteDataItem::ByteItemType
+# Enum: Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType
+{
+    package Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType;
+    use constant {
+        BYTE_ITEM_TYPE_UNSPECIFIED => 0,
+        PLAINTEXT_UTF8 => 1,
+        PDF => 2,
+        WORD_DOCUMENT => 3,
+        EXCEL_DOCUMENT => 4,
+        POWERPOINT_DOCUMENT => 5,
+        TXT => 6,
+        CSV => 7,
+        IMAGE => 8,
+    };
+}
 our $ByteDataItem_BYTE_ITEM_TYPE_UNSPECIFIED = 0;
 our $ByteDataItem_PLAINTEXT_UTF8 = 1;
 our $ByteDataItem_PDF = 2;
@@ -1871,7 +2044,16 @@ our $ByteDataItem_IMAGE = 8;
     # Field: scanned_size Type: 3 ()
     # Field: virus_details Type: 11 (.google.cloud.modelarmor.v1.VirusDetail)
 
-# Enum: VirusScanFilterResult::ScannedContentType
+# Enum: Google::Cloud::Modelarmor::V1::Service::VirusScanFilterResult::ScannedContentType
+{
+    package Google::Cloud::Modelarmor::V1::Service::VirusScanFilterResult::ScannedContentType;
+    use constant {
+        SCANNED_CONTENT_TYPE_UNSPECIFIED => 0,
+        UNKNOWN => 1,
+        PLAINTEXT => 2,
+        PDF => 3,
+    };
+}
 our $VirusScanFilterResult_SCANNED_CONTENT_TYPE_UNSPECIFIED = 0;
 our $VirusScanFilterResult_UNKNOWN = 1;
 our $VirusScanFilterResult_PLAINTEXT = 2;
@@ -1883,7 +2065,18 @@ our $VirusScanFilterResult_PDF = 3;
     # Field: names Type: 9 ()
     # Field: threat_type Type: 14 (.google.cloud.modelarmor.v1.VirusDetail.ThreatType)
 
-# Enum: VirusDetail::ThreatType
+# Enum: Google::Cloud::Modelarmor::V1::Service::VirusDetail::ThreatType
+{
+    package Google::Cloud::Modelarmor::V1::Service::VirusDetail::ThreatType;
+    use constant {
+        THREAT_TYPE_UNSPECIFIED => 0,
+        UNKNOWN => 1,
+        VIRUS_OR_WORM => 2,
+        MALICIOUS_PROGRAM => 3,
+        POTENTIALLY_HARMFUL_CONTENT => 4,
+        POTENTIALLY_UNWANTED_CONTENT => 5,
+    };
+}
 our $VirusDetail_THREAT_TYPE_UNSPECIFIED = 0;
 our $VirusDetail_UNKNOWN = 1;
 our $VirusDetail_VIRUS_OR_WORM = 2;
@@ -1902,7 +2095,16 @@ our $VirusDetail_POTENTIALLY_UNWANTED_CONTENT = 5;
     # Field: message_type Type: 14 (.google.cloud.modelarmor.v1.MessageItem.MessageType)
     # Field: message Type: 9 ()
 
-# Enum: MessageItem::MessageType
+# Enum: Google::Cloud::Modelarmor::V1::Service::MessageItem::MessageType
+{
+    package Google::Cloud::Modelarmor::V1::Service::MessageItem::MessageType;
+    use constant {
+        MESSAGE_TYPE_UNSPECIFIED => 0,
+        INFO => 1,
+        WARNING => 2,
+        ERROR => 3,
+    };
+}
 our $MessageItem_MESSAGE_TYPE_UNSPECIFIED = 0;
 our $MessageItem_INFO = 1;
 our $MessageItem_WARNING = 2;
@@ -1915,22 +2117,6 @@ our $MessageItem_ERROR = 3;
 
 # === Service Client: Google::Cloud::Modelarmor::V1::Service::ModelArmorClient ===
 package Google::Cloud::Modelarmor::V1::Service::ModelArmorClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Modelarmor::V1::Service::ModelArmorClient
-
-Client stub representing the remote C<ModelArmor> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<modelarmor.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2123,11 +2309,261 @@ Google::Cloud::Modelarmor::V1::Service - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Modelarmor::V1::Service::ModelArmorClient->new();
+    my $resp   = $client->list_templates($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/modelarmor/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Modelarmor::V1::Service::ModelArmorClient
+
+gRPC client stub for C<google.cloud.modelarmor.v1.ModelArmor> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Modelarmor::V1::Service::ModelArmorClient->new(
+        target      => 'modelarmor.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.modelarmor.v1.ModelArmor.ListTemplates>.
+Accepts a C<Google::Cloud::Modelarmor::V1::Service::ListTemplatesRequest> object (or hashref) and returns a C<Google::Cloud::Modelarmor::V1::Service::ListTemplatesResponse> object.
+
+=item * B<get_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.modelarmor.v1.ModelArmor.GetTemplate>.
+Accepts a C<Google::Cloud::Modelarmor::V1::Service::GetTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Modelarmor::V1::Service::Template> object.
+
+=item * B<create_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.modelarmor.v1.ModelArmor.CreateTemplate>.
+Accepts a C<Google::Cloud::Modelarmor::V1::Service::CreateTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Modelarmor::V1::Service::Template> object.
+
+=item * B<update_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.modelarmor.v1.ModelArmor.UpdateTemplate>.
+Accepts a C<Google::Cloud::Modelarmor::V1::Service::UpdateTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Modelarmor::V1::Service::Template> object.
+
+=item * B<delete_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.modelarmor.v1.ModelArmor.DeleteTemplate>.
+Accepts a C<Google::Cloud::Modelarmor::V1::Service::DeleteTemplateRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_floor_setting>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.modelarmor.v1.ModelArmor.GetFloorSetting>.
+Accepts a C<Google::Cloud::Modelarmor::V1::Service::GetFloorSettingRequest> object (or hashref) and returns a C<Google::Cloud::Modelarmor::V1::Service::FloorSetting> object.
+
+=item * B<update_floor_setting>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.modelarmor.v1.ModelArmor.UpdateFloorSetting>.
+Accepts a C<Google::Cloud::Modelarmor::V1::Service::UpdateFloorSettingRequest> object (or hashref) and returns a C<Google::Cloud::Modelarmor::V1::Service::FloorSetting> object.
+
+=item * B<sanitize_user_prompt>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.modelarmor.v1.ModelArmor.SanitizeUserPrompt>.
+Accepts a C<Google::Cloud::Modelarmor::V1::Service::SanitizeUserPromptRequest> object (or hashref) and returns a C<Google::Cloud::Modelarmor::V1::Service::SanitizeUserPromptResponse> object.
+
+=item * B<sanitize_model_response>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.modelarmor.v1.ModelArmor.SanitizeModelResponse>.
+Accepts a C<Google::Cloud::Modelarmor::V1::Service::SanitizeModelResponseRequest> object (or hashref) and returns a C<Google::Cloud::Modelarmor::V1::Service::SanitizeModelResponseResponse> object.
+
+=item * B<stream_sanitize_user_prompt>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.modelarmor.v1.ModelArmor.StreamSanitizeUserPrompt>.
+Accepts a C<Google::Cloud::Modelarmor::V1::Service::SanitizeUserPromptRequest> object (or hashref) and returns a C<Google::Cloud::Modelarmor::V1::Service::SanitizeUserPromptResponse> object.
+
+=item * B<stream_sanitize_model_response>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.modelarmor.v1.ModelArmor.StreamSanitizeModelResponse>.
+Accepts a C<Google::Cloud::Modelarmor::V1::Service::SanitizeModelResponseRequest> object (or hashref) and returns a C<Google::Cloud::Modelarmor::V1::Service::SanitizeModelResponseResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Modelarmor::V1::Service::FilterMatchState
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::FilterMatchState> (e.g. C<Google::Cloud::Modelarmor::V1::Service::FilterMatchState::FILTER_MATCH_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::FilterMatchState::FILTER_MATCH_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::FilterMatchState::NO_MATCH_FOUND> => C<1>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::FilterMatchState::MATCH_FOUND> => C<2>
+
+=back
+
+=head2 Google::Cloud::Modelarmor::V1::Service::FilterExecutionState
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::FilterExecutionState> (e.g. C<Google::Cloud::Modelarmor::V1::Service::FilterExecutionState::FILTER_EXECUTION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::FilterExecutionState::FILTER_EXECUTION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::FilterExecutionState::EXECUTION_SUCCESS> => C<1>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::FilterExecutionState::EXECUTION_SKIPPED> => C<2>
+
+=back
+
+=head2 Google::Cloud::Modelarmor::V1::Service::RaiFilterType
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::RaiFilterType> (e.g. C<Google::Cloud::Modelarmor::V1::Service::RaiFilterType::RAI_FILTER_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::RaiFilterType::RAI_FILTER_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::RaiFilterType::SEXUALLY_EXPLICIT> => C<2>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::RaiFilterType::HATE_SPEECH> => C<3>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::RaiFilterType::HARASSMENT> => C<6>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::RaiFilterType::DANGEROUS> => C<17>
+
+=back
+
+=head2 Google::Cloud::Modelarmor::V1::Service::DetectionConfidenceLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::DetectionConfidenceLevel> (e.g. C<Google::Cloud::Modelarmor::V1::Service::DetectionConfidenceLevel::DETECTION_CONFIDENCE_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::DetectionConfidenceLevel::DETECTION_CONFIDENCE_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::DetectionConfidenceLevel::LOW_AND_ABOVE> => C<1>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::DetectionConfidenceLevel::MEDIUM_AND_ABOVE> => C<2>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::DetectionConfidenceLevel::HIGH> => C<3>
+
+=back
+
+=head2 Google::Cloud::Modelarmor::V1::Service::SdpFindingLikelihood
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::SdpFindingLikelihood> (e.g. C<Google::Cloud::Modelarmor::V1::Service::SdpFindingLikelihood::SDP_FINDING_LIKELIHOOD_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::SdpFindingLikelihood::SDP_FINDING_LIKELIHOOD_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::SdpFindingLikelihood::VERY_UNLIKELY> => C<1>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::SdpFindingLikelihood::UNLIKELY> => C<2>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::SdpFindingLikelihood::POSSIBLE> => C<3>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::SdpFindingLikelihood::LIKELY> => C<4>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::SdpFindingLikelihood::VERY_LIKELY> => C<5>
+
+=back
+
+=head2 Google::Cloud::Modelarmor::V1::Service::InvocationResult
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::InvocationResult> (e.g. C<Google::Cloud::Modelarmor::V1::Service::InvocationResult::INVOCATION_RESULT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::InvocationResult::INVOCATION_RESULT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::InvocationResult::SUCCESS> => C<1>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::InvocationResult::PARTIAL> => C<2>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::InvocationResult::FAILURE> => C<3>
+
+=back
+
+=head2 Google::Cloud::Modelarmor::V1::Service::StreamingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::StreamingMode> (e.g. C<Google::Cloud::Modelarmor::V1::Service::StreamingMode::STREAMING_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::StreamingMode::STREAMING_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::StreamingMode::STREAMING_MODE_BUFFERED> => C<1>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::StreamingMode::STREAMING_MODE_REALTIME> => C<2>
+
+=back
+
+=head2 Google::Cloud::Modelarmor::V1::Service::Modality
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::Modality> (e.g. C<Google::Cloud::Modelarmor::V1::Service::Modality::MODALITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::Modality::MODALITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::Modality::MODALITY_TEXT> => C<1>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::Modality::MODALITY_IMAGE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Modelarmor::V1::Service::FilterVersionAlias
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::FilterVersionAlias> (e.g. C<Google::Cloud::Modelarmor::V1::Service::FilterVersionAlias::FILTER_VERSION_ALIAS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::FilterVersionAlias::FILTER_VERSION_ALIAS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::FilterVersionAlias::FILTER_VERSION_ALIAS_STABLE> => C<1>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::FilterVersionAlias::FILTER_VERSION_ALIAS_LATEST> => C<2>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::FilterVersionAlias::FILTER_VERSION_ALIAS_LEGACY> => C<3>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::FilterVersionAlias::FILTER_VERSION_ALIAS_RETIRED> => C<4>
+
+=back
+
+=head2 Google::Cloud::Modelarmor::V1::Service::MatchingScope
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::MatchingScope> (e.g. C<Google::Cloud::Modelarmor::V1::Service::MatchingScope::MATCHING_SCOPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::MatchingScope::MATCHING_SCOPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::MatchingScope::MATCHING_SCOPE_FULL_MATCH> => C<1>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::MatchingScope::MATCHING_SCOPE_PARTIAL_MATCH> => C<2>
+
+=back
+
+=head2 Google::Cloud::Modelarmor::V1::Service::RuleFilterType
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::RuleFilterType> (e.g. C<Google::Cloud::Modelarmor::V1::Service::RuleFilterType::RULE_FILTER_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::RuleFilterType::RULE_FILTER_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::RuleFilterType::PROMPT_INJECTION_AND_JAILBREAK> => C<1>
+
+=item * C<Google::Cloud::Modelarmor::V1::Service::RuleFilterType::RESPONSIBLE_AI> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -2278,15 +2714,17 @@ Optional. Google MCP Server floor setting.
 
 =back
 
-=head3 Enum: FloorSetting::IntegratedService
+=head3 Enum: Google::Cloud::Modelarmor::V1::Service::FloorSetting::IntegratedService
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::FloorSetting::IntegratedService> (e.g. C<Google::Cloud::Modelarmor::V1::Service::FloorSetting::IntegratedService::INTEGRATED_SERVICE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INTEGRATED_SERVICE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Modelarmor::V1::Service::FloorSetting::IntegratedService::INTEGRATED_SERVICE_UNSPECIFIED> => C<0>
 
-=item * C<AI_PLATFORM> => C<1>
+=item * C<Google::Cloud::Modelarmor::V1::Service::FloorSetting::IntegratedService::AI_PLATFORM> => C<1>
 
-=item * C<GOOGLE_MCP_SERVER> => C<2>
+=item * C<Google::Cloud::Modelarmor::V1::Service::FloorSetting::IntegratedService::GOOGLE_MCP_SERVER> => C<2>
 
 =back
 
@@ -2701,15 +3139,17 @@ filter is enabled.
 
 =back
 
-=head3 Enum: CsamFilterSettings::CsamFilterEnforcement
+=head3 Enum: Google::Cloud::Modelarmor::V1::Service::CsamFilterSettings::CsamFilterEnforcement
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::CsamFilterSettings::CsamFilterEnforcement> (e.g. C<Google::Cloud::Modelarmor::V1::Service::CsamFilterSettings::CsamFilterEnforcement::CSAM_FILTER_ENFORCEMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CSAM_FILTER_ENFORCEMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Modelarmor::V1::Service::CsamFilterSettings::CsamFilterEnforcement::CSAM_FILTER_ENFORCEMENT_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Modelarmor::V1::Service::CsamFilterSettings::CsamFilterEnforcement::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Modelarmor::V1::Service::CsamFilterSettings::CsamFilterEnforcement::DISABLED> => C<2>
 
 =back
 
@@ -2742,15 +3182,17 @@ filter is enabled.
 
 =back
 
-=head3 Enum: PiAndJailbreakFilterSettings::PiAndJailbreakFilterEnforcement
+=head3 Enum: Google::Cloud::Modelarmor::V1::Service::PiAndJailbreakFilterSettings::PiAndJailbreakFilterEnforcement
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::PiAndJailbreakFilterSettings::PiAndJailbreakFilterEnforcement> (e.g. C<Google::Cloud::Modelarmor::V1::Service::PiAndJailbreakFilterSettings::PiAndJailbreakFilterEnforcement::PI_AND_JAILBREAK_FILTER_ENFORCEMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PI_AND_JAILBREAK_FILTER_ENFORCEMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Modelarmor::V1::Service::PiAndJailbreakFilterSettings::PiAndJailbreakFilterEnforcement::PI_AND_JAILBREAK_FILTER_ENFORCEMENT_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Modelarmor::V1::Service::PiAndJailbreakFilterSettings::PiAndJailbreakFilterEnforcement::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Modelarmor::V1::Service::PiAndJailbreakFilterSettings::PiAndJailbreakFilterEnforcement::DISABLED> => C<2>
 
 =back
 
@@ -2772,15 +3214,17 @@ Optional. Tells whether the Malicious URI filter is enabled or disabled.
 
 =back
 
-=head3 Enum: MaliciousUriFilterSettings::MaliciousUriFilterEnforcement
+=head3 Enum: Google::Cloud::Modelarmor::V1::Service::MaliciousUriFilterSettings::MaliciousUriFilterEnforcement
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::MaliciousUriFilterSettings::MaliciousUriFilterEnforcement> (e.g. C<Google::Cloud::Modelarmor::V1::Service::MaliciousUriFilterSettings::MaliciousUriFilterEnforcement::MALICIOUS_URI_FILTER_ENFORCEMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MALICIOUS_URI_FILTER_ENFORCEMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Modelarmor::V1::Service::MaliciousUriFilterSettings::MaliciousUriFilterEnforcement::MALICIOUS_URI_FILTER_ENFORCEMENT_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Modelarmor::V1::Service::MaliciousUriFilterSettings::MaliciousUriFilterEnforcement::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Modelarmor::V1::Service::MaliciousUriFilterSettings::MaliciousUriFilterEnforcement::DISABLED> => C<2>
 
 =back
 
@@ -2851,15 +3295,17 @@ enabled or disabled.
 
 =back
 
-=head3 Enum: SdpBasicConfig::SdpBasicConfigEnforcement
+=head3 Enum: Google::Cloud::Modelarmor::V1::Service::SdpBasicConfig::SdpBasicConfigEnforcement
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::SdpBasicConfig::SdpBasicConfigEnforcement> (e.g. C<Google::Cloud::Modelarmor::V1::Service::SdpBasicConfig::SdpBasicConfigEnforcement::SDP_BASIC_CONFIG_ENFORCEMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SDP_BASIC_CONFIG_ENFORCEMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Modelarmor::V1::Service::SdpBasicConfig::SdpBasicConfigEnforcement::SDP_BASIC_CONFIG_ENFORCEMENT_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Modelarmor::V1::Service::SdpBasicConfig::SdpBasicConfigEnforcement::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Modelarmor::V1::Service::SdpBasicConfig::SdpBasicConfigEnforcement::DISABLED> => C<2>
 
 =back
 
@@ -3387,27 +3833,29 @@ response.
 
 =back
 
-=head3 Enum: ByteDataItem::ByteItemType
+=head3 Enum: Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType> (e.g. C<Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType::BYTE_ITEM_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BYTE_ITEM_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType::BYTE_ITEM_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PLAINTEXT_UTF8> => C<1>
+=item * C<Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType::PLAINTEXT_UTF8> => C<1>
 
-=item * C<PDF> => C<2>
+=item * C<Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType::PDF> => C<2>
 
-=item * C<WORD_DOCUMENT> => C<3>
+=item * C<Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType::WORD_DOCUMENT> => C<3>
 
-=item * C<EXCEL_DOCUMENT> => C<4>
+=item * C<Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType::EXCEL_DOCUMENT> => C<4>
 
-=item * C<POWERPOINT_DOCUMENT> => C<5>
+=item * C<Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType::POWERPOINT_DOCUMENT> => C<5>
 
-=item * C<TXT> => C<6>
+=item * C<Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType::TXT> => C<6>
 
-=item * C<CSV> => C<7>
+=item * C<Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType::CSV> => C<7>
 
-=item * C<IMAGE> => C<8>
+=item * C<Google::Cloud::Modelarmor::V1::Service::ByteDataItem::ByteItemType::IMAGE> => C<8>
 
 =back
 
@@ -3898,17 +4346,19 @@ This field will be empty if no virus was detected.
 
 =back
 
-=head3 Enum: VirusScanFilterResult::ScannedContentType
+=head3 Enum: Google::Cloud::Modelarmor::V1::Service::VirusScanFilterResult::ScannedContentType
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::VirusScanFilterResult::ScannedContentType> (e.g. C<Google::Cloud::Modelarmor::V1::Service::VirusScanFilterResult::ScannedContentType::SCANNED_CONTENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCANNED_CONTENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Modelarmor::V1::Service::VirusScanFilterResult::ScannedContentType::SCANNED_CONTENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<UNKNOWN> => C<1>
+=item * C<Google::Cloud::Modelarmor::V1::Service::VirusScanFilterResult::ScannedContentType::UNKNOWN> => C<1>
 
-=item * C<PLAINTEXT> => C<2>
+=item * C<Google::Cloud::Modelarmor::V1::Service::VirusScanFilterResult::ScannedContentType::PLAINTEXT> => C<2>
 
-=item * C<PDF> => C<3>
+=item * C<Google::Cloud::Modelarmor::V1::Service::VirusScanFilterResult::ScannedContentType::PDF> => C<3>
 
 =back
 
@@ -3942,21 +4392,23 @@ Threat type of the identified virus
 
 =back
 
-=head3 Enum: VirusDetail::ThreatType
+=head3 Enum: Google::Cloud::Modelarmor::V1::Service::VirusDetail::ThreatType
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::VirusDetail::ThreatType> (e.g. C<Google::Cloud::Modelarmor::V1::Service::VirusDetail::ThreatType::THREAT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<THREAT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Modelarmor::V1::Service::VirusDetail::ThreatType::THREAT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<UNKNOWN> => C<1>
+=item * C<Google::Cloud::Modelarmor::V1::Service::VirusDetail::ThreatType::UNKNOWN> => C<1>
 
-=item * C<VIRUS_OR_WORM> => C<2>
+=item * C<Google::Cloud::Modelarmor::V1::Service::VirusDetail::ThreatType::VIRUS_OR_WORM> => C<2>
 
-=item * C<MALICIOUS_PROGRAM> => C<3>
+=item * C<Google::Cloud::Modelarmor::V1::Service::VirusDetail::ThreatType::MALICIOUS_PROGRAM> => C<3>
 
-=item * C<POTENTIALLY_HARMFUL_CONTENT> => C<4>
+=item * C<Google::Cloud::Modelarmor::V1::Service::VirusDetail::ThreatType::POTENTIALLY_HARMFUL_CONTENT> => C<4>
 
-=item * C<POTENTIALLY_UNWANTED_CONTENT> => C<5>
+=item * C<Google::Cloud::Modelarmor::V1::Service::VirusDetail::ThreatType::POTENTIALLY_UNWANTED_CONTENT> => C<5>
 
 =back
 
@@ -4018,17 +4470,19 @@ The message content.
 
 =back
 
-=head3 Enum: MessageItem::MessageType
+=head3 Enum: Google::Cloud::Modelarmor::V1::Service::MessageItem::MessageType
+
+Enum values are exposed as constants in C<Google::Cloud::Modelarmor::V1::Service::MessageItem::MessageType> (e.g. C<Google::Cloud::Modelarmor::V1::Service::MessageItem::MessageType::MESSAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MESSAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Modelarmor::V1::Service::MessageItem::MessageType::MESSAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INFO> => C<1>
+=item * C<Google::Cloud::Modelarmor::V1::Service::MessageItem::MessageType::INFO> => C<1>
 
-=item * C<WARNING> => C<2>
+=item * C<Google::Cloud::Modelarmor::V1::Service::MessageItem::MessageType::WARNING> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Modelarmor::V1::Service::MessageItem::MessageType::ERROR> => C<3>
 
 =back
 

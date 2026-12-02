@@ -109,6 +109,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyComplianceState ===
+{
+    package Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyComplianceState;
+    use constant {
+        OS_POLICY_COMPLIANCE_STATE_UNSPECIFIED => 0,
+        COMPLIANT => 1,
+        NON_COMPLIANT => 2,
+        UNKNOWN => 3,
+        NO_OS_POLICIES_APPLICABLE => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep ===
@@ -117,14 +129,32 @@ EOF
     # Field: outcome Type: 14 (.google.cloud.osconfig.agentendpoint.v1.OSPolicyResourceConfigStep.Outcome)
     # Field: error_message Type: 9 ()
 
-# Enum: OSPolicyResourceConfigStep::Type
+# Enum: Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Type
+{
+    package Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        VALIDATION => 1,
+        DESIRED_STATE_CHECK => 2,
+        DESIRED_STATE_ENFORCEMENT => 3,
+        DESIRED_STATE_CHECK_POST_ENFORCEMENT => 4,
+    };
+}
 our $OSPolicyResourceConfigStep_TYPE_UNSPECIFIED = 0;
 our $OSPolicyResourceConfigStep_VALIDATION = 1;
 our $OSPolicyResourceConfigStep_DESIRED_STATE_CHECK = 2;
 our $OSPolicyResourceConfigStep_DESIRED_STATE_ENFORCEMENT = 3;
 our $OSPolicyResourceConfigStep_DESIRED_STATE_CHECK_POST_ENFORCEMENT = 4;
 
-# Enum: OSPolicyResourceConfigStep::Outcome
+# Enum: Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Outcome
+{
+    package Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Outcome;
+    use constant {
+        OUTCOME_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+    };
+}
 our $OSPolicyResourceConfigStep_OUTCOME_UNSPECIFIED = 0;
 our $OSPolicyResourceConfigStep_SUCCEEDED = 1;
 our $OSPolicyResourceConfigStep_FAILED = 2;
@@ -172,6 +202,26 @@ Auto-generated L<Protobuf> message classes compiled from C<google/cloud/osconfig
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyComplianceState
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyComplianceState> (e.g. C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyComplianceState::OS_POLICY_COMPLIANCE_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyComplianceState::OS_POLICY_COMPLIANCE_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyComplianceState::COMPLIANT> => C<1>
+
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyComplianceState::NON_COMPLIANT> => C<2>
+
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyComplianceState::UNKNOWN> => C<3>
+
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyComplianceState::NO_OS_POLICIES_APPLICABLE> => C<4>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep
@@ -206,31 +256,35 @@ Only populated when outcome is FAILED.
 
 =back
 
-=head3 Enum: OSPolicyResourceConfigStep::Type
+=head3 Enum: Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Type> (e.g. C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<VALIDATION> => C<1>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Type::VALIDATION> => C<1>
 
-=item * C<DESIRED_STATE_CHECK> => C<2>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Type::DESIRED_STATE_CHECK> => C<2>
 
-=item * C<DESIRED_STATE_ENFORCEMENT> => C<3>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Type::DESIRED_STATE_ENFORCEMENT> => C<3>
 
-=item * C<DESIRED_STATE_CHECK_POST_ENFORCEMENT> => C<4>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Type::DESIRED_STATE_CHECK_POST_ENFORCEMENT> => C<4>
 
 =back
 
-=head3 Enum: OSPolicyResourceConfigStep::Outcome
+=head3 Enum: Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Outcome
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Outcome> (e.g. C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Outcome::OUTCOME_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OUTCOME_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Outcome::OUTCOME_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Outcome::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon::OSPolicyResourceConfigStep::Outcome::FAILED> => C<2>
 
 =back
 

@@ -4,6 +4,7 @@ use Test::More;
 use File::Spec;
 use File::Path qw(make_path);
 use File::Temp qw(tempdir);
+use File::Basename ();
 use File::Copy::Recursive qw(dircopy);
 use lib 'lib';
 
@@ -13,7 +14,7 @@ my $fixtures = File::Spec->catdir('t', 'fixtures');
 
 sub adapter_ok {
     my ($adapter) = @_;
-    for my $method (qw(name tag tag_color find_sessions running launch delete_session load_messages)) {
+    for my $method (qw(name key tag tag_color find_sessions running launch delete_session load_messages)) {
         ok($adapter->can($method), ref($adapter) . "->can('$method')");
     }
     ok(length($adapter->name)      > 0, ref($adapter) . '->name is non-empty');
@@ -42,7 +43,7 @@ sub session_ok {
 
     local $ENV{HOME} = "$fixtures/claude";
     my @sessions = $adapter->find_sessions;
-    ok(@sessions == 2, 'Claude: found 2 sessions');
+    ok(@sessions == 3, 'Claude: found 3 sessions');
 
     my ($s) = grep { $_->{id} eq 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' } @sessions;
     session_ok($s, 'Claude session');
@@ -56,6 +57,42 @@ sub session_ok {
     is($msgs[0]{role}, 'user',       'Claude: first message is user');
     is($msgs[1]{role}, 'assistant',  'Claude: second message is assistant');
     like($msgs[0]{text}, qr/login/,  'Claude: user message text');
+    ok(!defined $s->{parent_id},     'Claude: original session has no parent');
+
+    my ($cont) = grep { $_->{id} eq 'cccccccc-dddd-eeee-ffff-000000000000' } @sessions;
+    session_ok($cont, 'Claude continuation');
+    is($cont->{parent_id}, $s->{id},             'Claude: continuation names the session it continues');
+    is($cont->{title}, "Login rework \x{e6}\x{f8}\x{e5}", 'Claude: latest /rename title beats aiTitle');
+
+    require App::Saisons::UI;
+    App::Saisons::UI::_mark_continued(\@sessions);
+    is_deeply($s->{_continued}, [$cont->{id}],   'Claude: original points at its continuation');
+    ok(!$cont->{_continued},                     'Claude: continuation is not marked continued');
+    my $fork = { %$cont, id => 'fork', epoch => $cont->{epoch} + 60 };
+    App::Saisons::UI::_mark_continued([@sessions, $fork]);
+    is_deeply($s->{_continued}, ['fork', $cont->{id}], 'Claude: a fork lists every continuation, newest first');
+
+    # newest first, as the list sorts by default: the chain still lists the
+    # original on top, with newer branches further down
+    my @all  = sort { $b->{epoch} <=> $a->{epoch} } @sessions, $fork;
+    my @rows = grep { $_->{type} eq 'session' } App::Saisons::UI::_entry_rows(@all);
+    my @tree = map { [ $_->{session}{id}, $_->{tree} ] }
+               grep { $_->{session}{id} =~ /^(aaaa|cccc|fork)/ } @rows;
+    is_deeply(\@tree, [[$s->{id}, ''], [$cont->{id}, "\x{251c} "], ['fork', "\x{2514} "]],
+        'Claude: chain lists the original first and its continuations under it, oldest first');
+
+    no warnings 'redefine';
+    my $answer;
+    local *App::Saisons::UI::_confirm = sub { $answer };
+    App::Saisons::UI::_mark_continued(\@sessions);
+    $answer = "\n";
+    is_deeply([map { $_->{id} } @{ App::Saisons::UI::_offer_continuations([$s], \@sessions) }],
+        [$cont->{id}], 'Claude: ENTER on an old session opens its continuation');
+    $answer = 'n';
+    is_deeply([map { $_->{id} } @{ App::Saisons::UI::_offer_continuations([$s], \@sessions) }],
+        [$s->{id}], 'Claude: n opens the old session anyway');
+    $answer = "\e";
+    is(App::Saisons::UI::_offer_continuations([$s], \@sessions), undef, 'Claude: ESC cancels');
 }
 
 # ── Claude: _derive_path ─────────────────────────────────────────────────────
@@ -266,6 +303,9 @@ INSERT INTO message VALUES ('msg_du1','ses_defa0000000000001',1768475001000,'{"r
 INSERT INTO part VALUES ('part_du1a','msg_du1','ses_defa0000000000001',1768475001100,'{"type":"text","text":"  Who moved my cheese?\n\nreally  "}');
 SQL
     ok(system($exe, $db, $extra) == 0, 'opencode: built default-title fixture');
+    # written behind saisons' back within the same second: where mtimes are
+    # whole seconds (Solaris) the cache cannot see it, so drop it
+    App::Saisons::forget_parse($db);
     my @derived = $adapter->find_sessions;
     ok(@derived == 1, 'opencode: found derived-title session');
     is($derived[0]{title}, 'Who moved my cheese? really', 'opencode: default title derived from first user message');
@@ -274,8 +314,49 @@ SQL
 INSERT INTO session VALUES ('ses_empt0000000000001','/home/user/myproject','New session - 2026-01-15T11:00:00.000Z',1768475200000,1768475300000,NULL);
 SQL
     ok(system($exe, $db, $blank) == 0, 'opencode: built no-text fixture');
+    App::Saisons::forget_parse($db);
     my ($empty) = grep { $_->{id} eq 'ses_empt0000000000001' } $adapter->find_sessions;
     is($empty->{title}, '(no title)', 'opencode: default title without user text falls back to (no title)');
+};
+
+# ── non-ASCII text in JSON lines ─────────────────────────────────────────────
+
+subtest 'non-ASCII session text' => sub {
+    use utf8;
+    my $tmp   = tempdir(CLEANUP => 1);
+    my $write = sub {
+        my ($file, @lines) = @_;
+        make_path(File::Basename::dirname($file));
+        open my $fh, '>:utf8', $file or die "$file: $!";
+        print $fh map { "$_\n" } @lines;
+        close $fh;
+    };
+
+    local $ENV{HOME} = $tmp;
+    local $ENV{CODEX_HOME};
+    $write->("$tmp/.codex/sessions/2026/02/01/rollout-2026-02-01T10-00-00-eeeeeeee-0000-1111-2222-333333333333.jsonl",
+        '{"type":"session_meta","payload":{"id":"eeeeeeee-0000-1111-2222-333333333333","cwd":"/home/user/p","base_instructions":{"text":"Don’t panic — ok"}}}',
+        '{"type":"event_msg","payload":{"type":"user_message","message":"Fiks påloggingen"}}',
+        '{"type":"response_item","payload":{"role":"assistant","content":[{"type":"output_text","text":"Gjort ✓"}]}}');
+    require App::Saisons::Adapter::Codex;
+    my ($codex) = App::Saisons::Adapter::Codex->new->find_sessions;
+    ok($codex, 'Codex: session with non-ASCII metadata is found');
+    is($codex && $codex->{title}, 'Fiks påloggingen', 'Codex: non-ASCII title');
+    my @msgs = $codex ? App::Saisons::Adapter::Codex->new->load_messages($codex) : ();
+    is($msgs[1]{text}, 'Gjort ✓', 'Codex: non-ASCII message text');
+
+    $write->("$tmp/.gemini/tmp/p/chats/session-2026-02-01T10-00-ffffffff.jsonl",
+        '{"sessionId":"ffffffff-0000-1111-2222-333333333333","startTime":"2026-02-01T10:00:00Z","directories":["/home/user/p"]}',
+        '{"type":"user","content":[{"text":"Hvorfor går det så tregt?"}]}');
+    require App::Saisons::Adapter::Gemini;
+    my ($gemini) = App::Saisons::Adapter::Gemini->new->find_sessions;
+    is($gemini && $gemini->{title}, 'Hvorfor går det så tregt?', 'Gemini: non-ASCII title');
+
+    $write->("$tmp/.claude/projects/-home-user-p/dddddddd-0000-1111-2222-333333333333.jsonl",
+        '{"type":"user","cwd":"/home/user/p","timestamp":"2026-02-01T10:00:00Z","message":{"role":"user","content":"Lag en øvelse"}}');
+    require App::Saisons::Adapter::Claude;
+    my ($claude) = App::Saisons::Adapter::Claude->new->find_sessions;
+    is($claude && $claude->{title}, 'Lag en øvelse', 'Claude: non-ASCII first message as title');
 };
 
 done_testing;

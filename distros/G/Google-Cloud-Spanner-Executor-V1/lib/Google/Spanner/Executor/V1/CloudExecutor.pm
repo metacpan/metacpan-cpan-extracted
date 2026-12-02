@@ -1667,7 +1667,17 @@ EOF
     # Field: limit Type: 11 (.google.spanner.executor.v1.ValueList)
     # Field: type Type: 14 (.google.spanner.executor.v1.KeyRange.Type)
 
-# Enum: KeyRange::Type
+# Enum: Google::Spanner::Executor::V1::CloudExecutor::KeyRange::Type
+{
+    package Google::Spanner::Executor::V1::CloudExecutor::KeyRange::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        CLOSED_CLOSED => 1,
+        CLOSED_OPEN => 2,
+        OPEN_CLOSED => 3,
+        OPEN_OPEN => 4,
+    };
+}
 our $KeyRange_TYPE_UNSPECIFIED = 0;
 our $KeyRange_CLOSED_CLOSED = 1;
 our $KeyRange_CLOSED_OPEN = 2;
@@ -1740,7 +1750,15 @@ our $KeyRange_OPEN_OPEN = 4;
     # Fields for FinishTransactionAction
     # Field: mode Type: 14 (.google.spanner.executor.v1.FinishTransactionAction.Mode)
 
-# Enum: FinishTransactionAction::Mode
+# Enum: Google::Spanner::Executor::V1::CloudExecutor::FinishTransactionAction::Mode
+{
+    package Google::Spanner::Executor::V1::CloudExecutor::FinishTransactionAction::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        COMMIT => 1,
+        ABANDON => 2,
+    };
+}
 our $FinishTransactionAction_MODE_UNSPECIFIED = 0;
 our $FinishTransactionAction_COMMIT = 1;
 our $FinishTransactionAction_ABANDON = 2;
@@ -2150,22 +2168,6 @@ our $FinishTransactionAction_ABANDON = 2;
 # === Service Client: Google::Spanner::Executor::V1::CloudExecutor::SpannerExecutorProxyClient ===
 package Google::Spanner::Executor::V1::CloudExecutor::SpannerExecutorProxyClient;
 
-=pod
-
-=head2 Service Client: Google::Spanner::Executor::V1::CloudExecutor::SpannerExecutorProxyClient
-
-Client stub representing the remote C<SpannerExecutorProxy> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<spanner.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -2227,11 +2229,37 @@ Google::Spanner::Executor::V1::CloudExecutor - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Spanner::Executor::V1::CloudExecutor::SpannerExecutorProxyClient->new();
+    my $resp   = $client->execute_action_async($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/spanner/executor/v1/cloud_executor.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Spanner::Executor::V1::CloudExecutor::SpannerExecutorProxyClient
+
+gRPC client stub for C<google.spanner.executor.v1.SpannerExecutorProxy> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Spanner::Executor::V1::CloudExecutor::SpannerExecutorProxyClient->new(
+        target      => 'spanner.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<execute_action_async>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.executor.v1.SpannerExecutorProxy.ExecuteActionAsync>.
+Accepts a C<Google::Spanner::Executor::V1::CloudExecutor::SpannerAsyncActionRequest> object (or hashref) and returns a C<Google::Spanner::Executor::V1::CloudExecutor::SpannerAsyncActionResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2679,19 +2707,21 @@ Type: C<Enum> (L<Google::Spanner::Executor::V1::KeyRange::Type>)
 
 =back
 
-=head3 Enum: KeyRange::Type
+=head3 Enum: Google::Spanner::Executor::V1::CloudExecutor::KeyRange::Type
+
+Enum values are exposed as constants in C<Google::Spanner::Executor::V1::CloudExecutor::KeyRange::Type> (e.g. C<Google::Spanner::Executor::V1::CloudExecutor::KeyRange::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Executor::V1::CloudExecutor::KeyRange::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLOSED_CLOSED> => C<1>
+=item * C<Google::Spanner::Executor::V1::CloudExecutor::KeyRange::Type::CLOSED_CLOSED> => C<1>
 
-=item * C<CLOSED_OPEN> => C<2>
+=item * C<Google::Spanner::Executor::V1::CloudExecutor::KeyRange::Type::CLOSED_OPEN> => C<2>
 
-=item * C<OPEN_CLOSED> => C<3>
+=item * C<Google::Spanner::Executor::V1::CloudExecutor::KeyRange::Type::OPEN_CLOSED> => C<3>
 
-=item * C<OPEN_OPEN> => C<4>
+=item * C<Google::Spanner::Executor::V1::CloudExecutor::KeyRange::Type::OPEN_OPEN> => C<4>
 
 =back
 
@@ -3046,15 +3076,17 @@ commit or abortion.
 
 =back
 
-=head3 Enum: FinishTransactionAction::Mode
+=head3 Enum: Google::Spanner::Executor::V1::CloudExecutor::FinishTransactionAction::Mode
+
+Enum values are exposed as constants in C<Google::Spanner::Executor::V1::CloudExecutor::FinishTransactionAction::Mode> (e.g. C<Google::Spanner::Executor::V1::CloudExecutor::FinishTransactionAction::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Executor::V1::CloudExecutor::FinishTransactionAction::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<COMMIT> => C<1>
+=item * C<Google::Spanner::Executor::V1::CloudExecutor::FinishTransactionAction::Mode::COMMIT> => C<1>
 
-=item * C<ABANDON> => C<2>
+=item * C<Google::Spanner::Executor::V1::CloudExecutor::FinishTransactionAction::Mode::ABANDON> => C<2>
 
 =back
 

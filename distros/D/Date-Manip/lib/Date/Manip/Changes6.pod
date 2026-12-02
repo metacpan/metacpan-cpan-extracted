@@ -27,12 +27,29 @@ For the most part, Date::Manip has remained backward compatible at
 every release, but occasionally, a change is made which is backward
 incompatible. These are marked with an exclamation mark (!).
 
-#=head1 VERSION 7.00 (expected 2025-03-01)
-#    Remove DM5
-#    Remove TZ variable
-#    Remove Jan1Week1 variable
+=head1 VERSION 7.02 (2026-12-01)
 
-=head1 VERSION 7.00 (expected 2026-09-01)
+=over 5
+
+=item Time zone fixes
+
+Newest zoneinfo data (tzdata 2026f).
+
+=back
+
+=head1 VERSION 7.01 ()
+
+=over 5
+
+=item Added Max_Parse_Length config variable.
+
+This came from GitHub #55 which is in response to CVE-2026-60075.  Parsing long
+strings can be prohibitively expensive.  This limits the length of strings that
+will be parsed (though the limit can be removed by setting this to 0).
+
+=back
+
+=head1 VERSION 7.00 (2026-09-01)
 
 =over 5
 

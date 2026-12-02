@@ -480,22 +480,6 @@ EOF
 # === Service Client: Google::Monitoring::V3::NotificationService::NotificationChannelServiceClient ===
 package Google::Monitoring::V3::NotificationService::NotificationChannelServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Monitoring::V3::NotificationService::NotificationChannelServiceClient
-
-Client stub representing the remote C<NotificationChannelService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<monitoring.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -675,11 +659,82 @@ Google::Monitoring::V3::NotificationService - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Monitoring::V3::NotificationService::NotificationChannelServiceClient->new();
+    my $resp   = $client->list_notification_channel_descriptors($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/monitoring/v3/notification_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Monitoring::V3::NotificationService::NotificationChannelServiceClient
+
+gRPC client stub for C<google.monitoring.v3.NotificationChannelService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Monitoring::V3::NotificationService::NotificationChannelServiceClient->new(
+        target      => 'monitoring.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_notification_channel_descriptors>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.NotificationChannelService.ListNotificationChannelDescriptors>.
+Accepts a C<Google::Monitoring::V3::NotificationService::ListNotificationChannelDescriptorsRequest> object (or hashref) and returns a C<Google::Monitoring::V3::NotificationService::ListNotificationChannelDescriptorsResponse> object.
+
+=item * B<get_notification_channel_descriptor>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.NotificationChannelService.GetNotificationChannelDescriptor>.
+Accepts a C<Google::Monitoring::V3::NotificationService::GetNotificationChannelDescriptorRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Notification::NotificationChannelDescriptor> object.
+
+=item * B<list_notification_channels>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.NotificationChannelService.ListNotificationChannels>.
+Accepts a C<Google::Monitoring::V3::NotificationService::ListNotificationChannelsRequest> object (or hashref) and returns a C<Google::Monitoring::V3::NotificationService::ListNotificationChannelsResponse> object.
+
+=item * B<get_notification_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.NotificationChannelService.GetNotificationChannel>.
+Accepts a C<Google::Monitoring::V3::NotificationService::GetNotificationChannelRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Notification::NotificationChannel> object.
+
+=item * B<create_notification_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.NotificationChannelService.CreateNotificationChannel>.
+Accepts a C<Google::Monitoring::V3::NotificationService::CreateNotificationChannelRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Notification::NotificationChannel> object.
+
+=item * B<update_notification_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.NotificationChannelService.UpdateNotificationChannel>.
+Accepts a C<Google::Monitoring::V3::NotificationService::UpdateNotificationChannelRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Notification::NotificationChannel> object.
+
+=item * B<delete_notification_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.NotificationChannelService.DeleteNotificationChannel>.
+Accepts a C<Google::Monitoring::V3::NotificationService::DeleteNotificationChannelRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<send_notification_channel_verification_code>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.NotificationChannelService.SendNotificationChannelVerificationCode>.
+Accepts a C<Google::Monitoring::V3::NotificationService::SendNotificationChannelVerificationCodeRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_notification_channel_verification_code>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.NotificationChannelService.GetNotificationChannelVerificationCode>.
+Accepts a C<Google::Monitoring::V3::NotificationService::GetNotificationChannelVerificationCodeRequest> object (or hashref) and returns a C<Google::Monitoring::V3::NotificationService::GetNotificationChannelVerificationCodeResponse> object.
+
+=item * B<verify_notification_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.NotificationChannelService.VerifyNotificationChannel>.
+Accepts a C<Google::Monitoring::V3::NotificationService::VerifyNotificationChannelRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Notification::NotificationChannel> object.
+
+=back
 
 =head1 MESSAGES
 

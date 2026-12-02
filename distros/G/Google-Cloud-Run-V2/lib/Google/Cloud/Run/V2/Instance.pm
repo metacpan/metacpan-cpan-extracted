@@ -582,7 +582,16 @@ EOF
     # Field: reconciling Type: 8 ()
     # Field: etag Type: 9 ()
 
-# Enum: Instance::RestartPolicy
+# Enum: Google::Cloud::Run::V2::Instance::Instance::RestartPolicy
+{
+    package Google::Cloud::Run::V2::Instance::Instance::RestartPolicy;
+    use constant {
+        RESTART_POLICY_UNSPECIFIED => 0,
+        ALWAYS => 1,
+        ON_FAILURE => 2,
+        NEVER => 3,
+    };
+}
 our $Instance_RESTART_POLICY_UNSPECIFIED = 0;
 our $Instance_ALWAYS = 1;
 our $Instance_ON_FAILURE = 2;
@@ -590,22 +599,6 @@ our $Instance_NEVER = 3;
 
 # === Service Client: Google::Cloud::Run::V2::Instance::InstancesClient ===
 package Google::Cloud::Run::V2::Instance::InstancesClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Run::V2::Instance::InstancesClient
-
-Client stub representing the remote C<Instances> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<run.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -787,11 +780,82 @@ Google::Cloud::Run::V2::Instance - Compiled Protocol Buffers messages for google
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Run::V2::Instance::InstancesClient->new();
+    my $resp   = $client->create_instance($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/run/v2/instance.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Run::V2::Instance::InstancesClient
+
+gRPC client stub for C<google.cloud.run.v2.Instances> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Run::V2::Instance::InstancesClient->new(
+        target      => 'run.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Instances.CreateInstance>.
+Accepts a C<Google::Cloud::Run::V2::Instance::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Instances.UpdateInstance>.
+Accepts a C<Google::Cloud::Run::V2::Instance::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Instances.DeleteInstance>.
+Accepts a C<Google::Cloud::Run::V2::Instance::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Instances.GetInstance>.
+Accepts a C<Google::Cloud::Run::V2::Instance::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Run::V2::Instance::Instance> object.
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Instances.ListInstances>.
+Accepts a C<Google::Cloud::Run::V2::Instance::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Run::V2::Instance::ListInstancesResponse> object.
+
+=item * B<stop_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Instances.StopInstance>.
+Accepts a C<Google::Cloud::Run::V2::Instance::StopInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Instances.StartInstance>.
+Accepts a C<Google::Cloud::Run::V2::Instance::StartInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Instances.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Instances.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Instances.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1347,17 +1411,19 @@ resource. May be used to detect modification conflict during updates.
 
 =back
 
-=head3 Enum: Instance::RestartPolicy
+=head3 Enum: Google::Cloud::Run::V2::Instance::Instance::RestartPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::Instance::Instance::RestartPolicy> (e.g. C<Google::Cloud::Run::V2::Instance::Instance::RestartPolicy::RESTART_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESTART_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Run::V2::Instance::Instance::RestartPolicy::RESTART_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<ALWAYS> => C<1>
+=item * C<Google::Cloud::Run::V2::Instance::Instance::RestartPolicy::ALWAYS> => C<1>
 
-=item * C<ON_FAILURE> => C<2>
+=item * C<Google::Cloud::Run::V2::Instance::Instance::RestartPolicy::ON_FAILURE> => C<2>
 
-=item * C<NEVER> => C<3>
+=item * C<Google::Cloud::Run::V2::Instance::Instance::RestartPolicy::NEVER> => C<3>
 
 =back
 

@@ -521,32 +521,80 @@ EOF
     # Field: retrievable_option Type: 14 (.google.cloud.retail.v2.CatalogAttribute.RetrievableOption)
     # Field: facet_config Type: 11 (.google.cloud.retail.v2.CatalogAttribute.FacetConfig)
 
-# Enum: CatalogAttribute::AttributeType
+# Enum: Google::Cloud::Retail::V2::Catalog::CatalogAttribute::AttributeType
+{
+    package Google::Cloud::Retail::V2::Catalog::CatalogAttribute::AttributeType;
+    use constant {
+        UNKNOWN => 0,
+        TEXTUAL => 1,
+        NUMERICAL => 2,
+    };
+}
 our $CatalogAttribute_UNKNOWN = 0;
 our $CatalogAttribute_TEXTUAL = 1;
 our $CatalogAttribute_NUMERICAL = 2;
 
-# Enum: CatalogAttribute::IndexableOption
+# Enum: Google::Cloud::Retail::V2::Catalog::CatalogAttribute::IndexableOption
+{
+    package Google::Cloud::Retail::V2::Catalog::CatalogAttribute::IndexableOption;
+    use constant {
+        INDEXABLE_OPTION_UNSPECIFIED => 0,
+        INDEXABLE_ENABLED => 1,
+        INDEXABLE_DISABLED => 2,
+    };
+}
 our $CatalogAttribute_INDEXABLE_OPTION_UNSPECIFIED = 0;
 our $CatalogAttribute_INDEXABLE_ENABLED = 1;
 our $CatalogAttribute_INDEXABLE_DISABLED = 2;
 
-# Enum: CatalogAttribute::DynamicFacetableOption
+# Enum: Google::Cloud::Retail::V2::Catalog::CatalogAttribute::DynamicFacetableOption
+{
+    package Google::Cloud::Retail::V2::Catalog::CatalogAttribute::DynamicFacetableOption;
+    use constant {
+        DYNAMIC_FACETABLE_OPTION_UNSPECIFIED => 0,
+        DYNAMIC_FACETABLE_ENABLED => 1,
+        DYNAMIC_FACETABLE_DISABLED => 2,
+    };
+}
 our $CatalogAttribute_DYNAMIC_FACETABLE_OPTION_UNSPECIFIED = 0;
 our $CatalogAttribute_DYNAMIC_FACETABLE_ENABLED = 1;
 our $CatalogAttribute_DYNAMIC_FACETABLE_DISABLED = 2;
 
-# Enum: CatalogAttribute::SearchableOption
+# Enum: Google::Cloud::Retail::V2::Catalog::CatalogAttribute::SearchableOption
+{
+    package Google::Cloud::Retail::V2::Catalog::CatalogAttribute::SearchableOption;
+    use constant {
+        SEARCHABLE_OPTION_UNSPECIFIED => 0,
+        SEARCHABLE_ENABLED => 1,
+        SEARCHABLE_DISABLED => 2,
+    };
+}
 our $CatalogAttribute_SEARCHABLE_OPTION_UNSPECIFIED = 0;
 our $CatalogAttribute_SEARCHABLE_ENABLED = 1;
 our $CatalogAttribute_SEARCHABLE_DISABLED = 2;
 
-# Enum: CatalogAttribute::ExactSearchableOption
+# Enum: Google::Cloud::Retail::V2::Catalog::CatalogAttribute::ExactSearchableOption
+{
+    package Google::Cloud::Retail::V2::Catalog::CatalogAttribute::ExactSearchableOption;
+    use constant {
+        EXACT_SEARCHABLE_OPTION_UNSPECIFIED => 0,
+        EXACT_SEARCHABLE_ENABLED => 1,
+        EXACT_SEARCHABLE_DISABLED => 2,
+    };
+}
 our $CatalogAttribute_EXACT_SEARCHABLE_OPTION_UNSPECIFIED = 0;
 our $CatalogAttribute_EXACT_SEARCHABLE_ENABLED = 1;
 our $CatalogAttribute_EXACT_SEARCHABLE_DISABLED = 2;
 
-# Enum: CatalogAttribute::RetrievableOption
+# Enum: Google::Cloud::Retail::V2::Catalog::CatalogAttribute::RetrievableOption
+{
+    package Google::Cloud::Retail::V2::Catalog::CatalogAttribute::RetrievableOption;
+    use constant {
+        RETRIEVABLE_OPTION_UNSPECIFIED => 0,
+        RETRIEVABLE_ENABLED => 1,
+        RETRIEVABLE_DISABLED => 2,
+    };
+}
 our $CatalogAttribute_RETRIEVABLE_OPTION_UNSPECIFIED = 0;
 our $CatalogAttribute_RETRIEVABLE_ENABLED = 1;
 our $CatalogAttribute_RETRIEVABLE_DISABLED = 2;
@@ -815,75 +863,87 @@ Contains facet options.
 
 =back
 
-=head3 Enum: CatalogAttribute::AttributeType
+=head3 Enum: Google::Cloud::Retail::V2::Catalog::CatalogAttribute::AttributeType
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::AttributeType> (e.g. C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::AttributeType::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::AttributeType::UNKNOWN> => C<0>
 
-=item * C<TEXTUAL> => C<1>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::AttributeType::TEXTUAL> => C<1>
 
-=item * C<NUMERICAL> => C<2>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::AttributeType::NUMERICAL> => C<2>
 
 =back
 
-=head3 Enum: CatalogAttribute::IndexableOption
+=head3 Enum: Google::Cloud::Retail::V2::Catalog::CatalogAttribute::IndexableOption
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::IndexableOption> (e.g. C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::IndexableOption::INDEXABLE_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INDEXABLE_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::IndexableOption::INDEXABLE_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<INDEXABLE_ENABLED> => C<1>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::IndexableOption::INDEXABLE_ENABLED> => C<1>
 
-=item * C<INDEXABLE_DISABLED> => C<2>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::IndexableOption::INDEXABLE_DISABLED> => C<2>
 
 =back
 
-=head3 Enum: CatalogAttribute::DynamicFacetableOption
+=head3 Enum: Google::Cloud::Retail::V2::Catalog::CatalogAttribute::DynamicFacetableOption
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::DynamicFacetableOption> (e.g. C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::DynamicFacetableOption::DYNAMIC_FACETABLE_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DYNAMIC_FACETABLE_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::DynamicFacetableOption::DYNAMIC_FACETABLE_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<DYNAMIC_FACETABLE_ENABLED> => C<1>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::DynamicFacetableOption::DYNAMIC_FACETABLE_ENABLED> => C<1>
 
-=item * C<DYNAMIC_FACETABLE_DISABLED> => C<2>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::DynamicFacetableOption::DYNAMIC_FACETABLE_DISABLED> => C<2>
 
 =back
 
-=head3 Enum: CatalogAttribute::SearchableOption
+=head3 Enum: Google::Cloud::Retail::V2::Catalog::CatalogAttribute::SearchableOption
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::SearchableOption> (e.g. C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::SearchableOption::SEARCHABLE_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEARCHABLE_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::SearchableOption::SEARCHABLE_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<SEARCHABLE_ENABLED> => C<1>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::SearchableOption::SEARCHABLE_ENABLED> => C<1>
 
-=item * C<SEARCHABLE_DISABLED> => C<2>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::SearchableOption::SEARCHABLE_DISABLED> => C<2>
 
 =back
 
-=head3 Enum: CatalogAttribute::ExactSearchableOption
+=head3 Enum: Google::Cloud::Retail::V2::Catalog::CatalogAttribute::ExactSearchableOption
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::ExactSearchableOption> (e.g. C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::ExactSearchableOption::EXACT_SEARCHABLE_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXACT_SEARCHABLE_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::ExactSearchableOption::EXACT_SEARCHABLE_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<EXACT_SEARCHABLE_ENABLED> => C<1>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::ExactSearchableOption::EXACT_SEARCHABLE_ENABLED> => C<1>
 
-=item * C<EXACT_SEARCHABLE_DISABLED> => C<2>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::ExactSearchableOption::EXACT_SEARCHABLE_DISABLED> => C<2>
 
 =back
 
-=head3 Enum: CatalogAttribute::RetrievableOption
+=head3 Enum: Google::Cloud::Retail::V2::Catalog::CatalogAttribute::RetrievableOption
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::RetrievableOption> (e.g. C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::RetrievableOption::RETRIEVABLE_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RETRIEVABLE_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::RetrievableOption::RETRIEVABLE_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<RETRIEVABLE_ENABLED> => C<1>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::RetrievableOption::RETRIEVABLE_ENABLED> => C<1>
 
-=item * C<RETRIEVABLE_DISABLED> => C<2>
+=item * C<Google::Cloud::Retail::V2::Catalog::CatalogAttribute::RetrievableOption::RETRIEVABLE_DISABLED> => C<2>
 
 =back
 

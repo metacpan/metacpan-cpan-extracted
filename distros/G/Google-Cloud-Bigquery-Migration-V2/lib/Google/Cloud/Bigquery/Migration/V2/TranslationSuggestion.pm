@@ -76,7 +76,16 @@ EOF
     # Field: category Type: 9 ()
     # Field: message Type: 9 ()
 
-# Enum: TranslationReportRecord::Severity
+# Enum: Google::Cloud::Bigquery::Migration::V2::TranslationSuggestion::TranslationReportRecord::Severity
+{
+    package Google::Cloud::Bigquery::Migration::V2::TranslationSuggestion::TranslationReportRecord::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        INFO => 1,
+        WARNING => 2,
+        ERROR => 3,
+    };
+}
 our $TranslationReportRecord_SEVERITY_UNSPECIFIED = 0;
 our $TranslationReportRecord_INFO = 1;
 our $TranslationReportRecord_WARNING = 2;
@@ -165,17 +174,19 @@ Detailed message of the record.
 
 =back
 
-=head3 Enum: TranslationReportRecord::Severity
+=head3 Enum: Google::Cloud::Bigquery::Migration::V2::TranslationSuggestion::TranslationReportRecord::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Migration::V2::TranslationSuggestion::TranslationReportRecord::Severity> (e.g. C<Google::Cloud::Bigquery::Migration::V2::TranslationSuggestion::TranslationReportRecord::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationSuggestion::TranslationReportRecord::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<INFO> => C<1>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationSuggestion::TranslationReportRecord::Severity::INFO> => C<1>
 
-=item * C<WARNING> => C<2>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationSuggestion::TranslationReportRecord::Severity::WARNING> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationSuggestion::TranslationReportRecord::Severity::ERROR> => C<3>
 
 =back
 

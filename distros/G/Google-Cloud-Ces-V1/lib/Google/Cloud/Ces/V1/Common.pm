@@ -391,6 +391,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Ces::V1::Common::ExecutionType ===
+{
+    package Google::Cloud::Ces::V1::Common::ExecutionType;
+    use constant {
+        EXECUTION_TYPE_UNSPECIFIED => 0,
+        SYNCHRONOUS => 1,
+        ASYNCHRONOUS => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Ces::V1::Common::Callback ===
@@ -431,7 +441,23 @@ EOF
     # Field: whatsapp_config Type: 11 (.google.cloud.ces.v1.ChannelProfile.WhatsAppConfig)
     # Field: instagram_config Type: 11 (.google.cloud.ces.v1.ChannelProfile.InstagramConfig)
 
-# Enum: ChannelProfile::ChannelType
+# Enum: Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType
+{
+    package Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType;
+    use constant {
+        UNKNOWN => 0,
+        WEB_UI => 2,
+        API => 3,
+        TWILIO => 4,
+        GOOGLE_TELEPHONY_PLATFORM => 5,
+        CONTACT_CENTER_AS_A_SERVICE => 6,
+        CONTACT_CENTER_AS_A_SERVICE_CHAT => 11,
+        FIVE9 => 7,
+        CONTACT_CENTER_INTEGRATION => 8,
+        WHATSAPP => 9,
+        INSTAGRAM => 10,
+    };
+}
 our $ChannelProfile_UNKNOWN = 0;
 our $ChannelProfile_WEB_UI = 2;
 our $ChannelProfile_API = 3;
@@ -489,6 +515,22 @@ Google::Cloud::Ces::V1::Common - Compiled Protocol Buffers messages for google/c
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/ces/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Ces::V1::Common::ExecutionType
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::Common::ExecutionType> (e.g. C<Google::Cloud::Ces::V1::Common::ExecutionType::EXECUTION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Ces::V1::Common::ExecutionType::EXECUTION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Ces::V1::Common::ExecutionType::SYNCHRONOUS> => C<1>
+
+=item * C<Google::Cloud::Ces::V1::Common::ExecutionType::ASYNCHRONOUS> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -706,31 +748,33 @@ Optional. Configuration specific to Instagram deployments.
 
 =back
 
-=head3 Enum: ChannelProfile::ChannelType
+=head3 Enum: Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType> (e.g. C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType::UNKNOWN> => C<0>
 
-=item * C<WEB_UI> => C<2>
+=item * C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType::WEB_UI> => C<2>
 
-=item * C<API> => C<3>
+=item * C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType::API> => C<3>
 
-=item * C<TWILIO> => C<4>
+=item * C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType::TWILIO> => C<4>
 
-=item * C<GOOGLE_TELEPHONY_PLATFORM> => C<5>
+=item * C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType::GOOGLE_TELEPHONY_PLATFORM> => C<5>
 
-=item * C<CONTACT_CENTER_AS_A_SERVICE> => C<6>
+=item * C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType::CONTACT_CENTER_AS_A_SERVICE> => C<6>
 
-=item * C<CONTACT_CENTER_AS_A_SERVICE_CHAT> => C<11>
+=item * C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType::CONTACT_CENTER_AS_A_SERVICE_CHAT> => C<11>
 
-=item * C<FIVE9> => C<7>
+=item * C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType::FIVE9> => C<7>
 
-=item * C<CONTACT_CENTER_INTEGRATION> => C<8>
+=item * C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType::CONTACT_CENTER_INTEGRATION> => C<8>
 
-=item * C<WHATSAPP> => C<9>
+=item * C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType::WHATSAPP> => C<9>
 
-=item * C<INSTAGRAM> => C<10>
+=item * C<Google::Cloud::Ces::V1::Common::ChannelProfile::ChannelType::INSTAGRAM> => C<10>
 
 =back
 

@@ -108,12 +108,29 @@ EOF
     # Field: buffer_compression Type: 14 (.google.cloud.bigquery.storage.v1.ArrowSerializationOptions.CompressionCodec)
     # Field: picos_timestamp_precision Type: 14 (.google.cloud.bigquery.storage.v1.ArrowSerializationOptions.PicosTimestampPrecision)
 
-# Enum: ArrowSerializationOptions::CompressionCodec
+# Enum: Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::CompressionCodec
+{
+    package Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::CompressionCodec;
+    use constant {
+        COMPRESSION_UNSPECIFIED => 0,
+        LZ4_FRAME => 1,
+        ZSTD => 2,
+    };
+}
 our $ArrowSerializationOptions_COMPRESSION_UNSPECIFIED = 0;
 our $ArrowSerializationOptions_LZ4_FRAME = 1;
 our $ArrowSerializationOptions_ZSTD = 2;
 
-# Enum: ArrowSerializationOptions::PicosTimestampPrecision
+# Enum: Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::PicosTimestampPrecision
+{
+    package Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::PicosTimestampPrecision;
+    use constant {
+        PICOS_TIMESTAMP_PRECISION_UNSPECIFIED => 0,
+        TIMESTAMP_PRECISION_MICROS => 1,
+        TIMESTAMP_PRECISION_NANOS => 2,
+        TIMESTAMP_PRECISION_PICOS => 3,
+    };
+}
 our $ArrowSerializationOptions_PICOS_TIMESTAMP_PRECISION_UNSPECIFIED = 0;
 our $ArrowSerializationOptions_TIMESTAMP_PRECISION_MICROS = 1;
 our $ArrowSerializationOptions_TIMESTAMP_PRECISION_NANOS = 2;
@@ -229,29 +246,33 @@ is microseconds.
 
 =back
 
-=head3 Enum: ArrowSerializationOptions::CompressionCodec
+=head3 Enum: Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::CompressionCodec
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::CompressionCodec> (e.g. C<Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::CompressionCodec::COMPRESSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPRESSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::CompressionCodec::COMPRESSION_UNSPECIFIED> => C<0>
 
-=item * C<LZ4_FRAME> => C<1>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::CompressionCodec::LZ4_FRAME> => C<1>
 
-=item * C<ZSTD> => C<2>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::CompressionCodec::ZSTD> => C<2>
 
 =back
 
-=head3 Enum: ArrowSerializationOptions::PicosTimestampPrecision
+=head3 Enum: Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::PicosTimestampPrecision
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::PicosTimestampPrecision> (e.g. C<Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::PicosTimestampPrecision::PICOS_TIMESTAMP_PRECISION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PICOS_TIMESTAMP_PRECISION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::PicosTimestampPrecision::PICOS_TIMESTAMP_PRECISION_UNSPECIFIED> => C<0>
 
-=item * C<TIMESTAMP_PRECISION_MICROS> => C<1>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::PicosTimestampPrecision::TIMESTAMP_PRECISION_MICROS> => C<1>
 
-=item * C<TIMESTAMP_PRECISION_NANOS> => C<2>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::PicosTimestampPrecision::TIMESTAMP_PRECISION_NANOS> => C<2>
 
-=item * C<TIMESTAMP_PRECISION_PICOS> => C<3>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Arrow::ArrowSerializationOptions::PicosTimestampPrecision::TIMESTAMP_PRECISION_PICOS> => C<3>
 
 =back
 

@@ -10,13 +10,13 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Datastore::V1::Entity;
 use Google::Datastore::V1::QueryProfile;
+use Google::Datastore::V1::Entity;
 use Google::Datastore::V1::Query;
 use Google::Datastore::V1::AggregationResult;
 use Google::Datastore::V1::Datastore;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

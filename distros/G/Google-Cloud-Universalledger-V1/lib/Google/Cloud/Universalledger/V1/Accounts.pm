@@ -72,6 +72,37 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Universalledger::V1::Accounts::AccountStatus ===
+{
+    package Google::Cloud::Universalledger::V1::Accounts::AccountStatus;
+    use constant {
+        ACCOUNT_STATUS_UNSPECIFIED => 0,
+        ACCOUNT_STATUS_ACTIVE => 1,
+        ACCOUNT_STATUS_INACTIVE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Universalledger::V1::Accounts::Role ===
+{
+    package Google::Cloud::Universalledger::V1::Accounts::Role;
+    use constant {
+        ROLE_UNSPECIFIED => 0,
+        ROLE_PAYER => 5,
+        ROLE_RECEIVER => 6,
+        ROLE_CONTRACT_CREATOR => 7,
+        ROLE_CONTRACT_PARTICIPANT => 8,
+    };
+}
+
+# === Enum: Google::Cloud::Universalledger::V1::Accounts::ContractPermission ===
+{
+    package Google::Cloud::Universalledger::V1::Accounts::ContractPermission;
+    use constant {
+        CONTRACT_PERMISSION_UNSPECIFIED => 0,
+        CONTRACT_PERMISSION_STORAGE => 1,
+    };
+}
+
 # Message definitions
 
 1;
@@ -89,6 +120,52 @@ Google::Cloud::Universalledger::V1::Accounts - Compiled Protocol Buffers message
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/universalledger/v1/accounts.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Universalledger::V1::Accounts::AccountStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Universalledger::V1::Accounts::AccountStatus> (e.g. C<Google::Cloud::Universalledger::V1::Accounts::AccountStatus::ACCOUNT_STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Universalledger::V1::Accounts::AccountStatus::ACCOUNT_STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Universalledger::V1::Accounts::AccountStatus::ACCOUNT_STATUS_ACTIVE> => C<1>
+
+=item * C<Google::Cloud::Universalledger::V1::Accounts::AccountStatus::ACCOUNT_STATUS_INACTIVE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Universalledger::V1::Accounts::Role
+
+Enum values are exposed as constants in C<Google::Cloud::Universalledger::V1::Accounts::Role> (e.g. C<Google::Cloud::Universalledger::V1::Accounts::Role::ROLE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Universalledger::V1::Accounts::Role::ROLE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Universalledger::V1::Accounts::Role::ROLE_PAYER> => C<5>
+
+=item * C<Google::Cloud::Universalledger::V1::Accounts::Role::ROLE_RECEIVER> => C<6>
+
+=item * C<Google::Cloud::Universalledger::V1::Accounts::Role::ROLE_CONTRACT_CREATOR> => C<7>
+
+=item * C<Google::Cloud::Universalledger::V1::Accounts::Role::ROLE_CONTRACT_PARTICIPANT> => C<8>
+
+=back
+
+=head2 Google::Cloud::Universalledger::V1::Accounts::ContractPermission
+
+Enum values are exposed as constants in C<Google::Cloud::Universalledger::V1::Accounts::ContractPermission> (e.g. C<Google::Cloud::Universalledger::V1::Accounts::ContractPermission::CONTRACT_PERMISSION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Universalledger::V1::Accounts::ContractPermission::CONTRACT_PERMISSION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Universalledger::V1::Accounts::ContractPermission::CONTRACT_PERMISSION_STORAGE> => C<1>
+
+=back
 
 =head1 SEE ALSO
 

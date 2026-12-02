@@ -12,7 +12,7 @@ use Google::Backstory::Udm;
 use Google::Backstory::Entity;
 use Google::Backstory::Collection;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Backstory
 
 __END__

@@ -129,7 +129,15 @@ EOF
     # Field: read_only Type: 11 (.google.firestore.v1.TransactionOptions.ReadOnly)
     # Field: read_write Type: 11 (.google.firestore.v1.TransactionOptions.ReadWrite)
 
-# Enum: TransactionOptions::ConcurrencyMode
+# Enum: Google::Firestore::V1::Common::TransactionOptions::ConcurrencyMode
+{
+    package Google::Firestore::V1::Common::TransactionOptions::ConcurrencyMode;
+    use constant {
+        CONCURRENCY_MODE_UNSPECIFIED => 0,
+        OPTIMISTIC => 1,
+        PESSIMISTIC => 2,
+    };
+}
 our $TransactionOptions_CONCURRENCY_MODE_UNSPECIFIED = 0;
 our $TransactionOptions_OPTIMISTIC = 1;
 our $TransactionOptions_PESSIMISTIC = 2;
@@ -249,15 +257,17 @@ The transaction can be used for both read and write operations.
 
 =back
 
-=head3 Enum: TransactionOptions::ConcurrencyMode
+=head3 Enum: Google::Firestore::V1::Common::TransactionOptions::ConcurrencyMode
+
+Enum values are exposed as constants in C<Google::Firestore::V1::Common::TransactionOptions::ConcurrencyMode> (e.g. C<Google::Firestore::V1::Common::TransactionOptions::ConcurrencyMode::CONCURRENCY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONCURRENCY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::V1::Common::TransactionOptions::ConcurrencyMode::CONCURRENCY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<OPTIMISTIC> => C<1>
+=item * C<Google::Firestore::V1::Common::TransactionOptions::ConcurrencyMode::OPTIMISTIC> => C<1>
 
-=item * C<PESSIMISTIC> => C<2>
+=item * C<Google::Firestore::V1::Common::TransactionOptions::ConcurrencyMode::PESSIMISTIC> => C<2>
 
 =back
 

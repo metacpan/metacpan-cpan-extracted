@@ -357,13 +357,34 @@ EOF
     # Field: satisfies_pzs Type: 11 (.google.protobuf.BoolValue)
     # Field: satisfies_pzi Type: 11 (.google.protobuf.BoolValue)
 
-# Enum: Backup::SqlBackupType
+# Enum: Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupType
+{
+    package Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupType;
+    use constant {
+        SQL_BACKUP_TYPE_UNSPECIFIED => 0,
+        AUTOMATED => 1,
+        ON_DEMAND => 2,
+        FINAL => 3,
+    };
+}
 our $Backup_SQL_BACKUP_TYPE_UNSPECIFIED = 0;
 our $Backup_AUTOMATED = 1;
 our $Backup_ON_DEMAND = 2;
 our $Backup_FINAL = 3;
 
-# Enum: Backup::SqlBackupState
+# Enum: Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupState
+{
+    package Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupState;
+    use constant {
+        SQL_BACKUP_STATE_UNSPECIFIED => 0,
+        ENQUEUED => 1,
+        RUNNING => 2,
+        FAILED => 3,
+        SUCCESSFUL => 4,
+        DELETING => 5,
+        DELETION_FAILED => 6,
+    };
+}
 our $Backup_SQL_BACKUP_STATE_UNSPECIFIED = 0;
 our $Backup_ENQUEUED = 1;
 our $Backup_RUNNING = 2;
@@ -374,22 +395,6 @@ our $Backup_DELETION_FAILED = 6;
 
 # === Service Client: Google::Cloud::Sql::V1::CloudSqlBackups::SqlBackupsServiceClient ===
 package Google::Cloud::Sql::V1::CloudSqlBackups::SqlBackupsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Sql::V1::CloudSqlBackups::SqlBackupsServiceClient
-
-Client stub representing the remote C<SqlBackupsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<sql.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -504,11 +509,57 @@ Google::Cloud::Sql::V1::CloudSqlBackups - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Sql::V1::CloudSqlBackups::SqlBackupsServiceClient->new();
+    my $resp   = $client->create_backup($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/sql/v1/cloud_sql_backups.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Sql::V1::CloudSqlBackups::SqlBackupsServiceClient
+
+gRPC client stub for C<google.cloud.sql.v1.SqlBackupsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Sql::V1::CloudSqlBackups::SqlBackupsServiceClient->new(
+        target      => 'sql.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlBackupsService.CreateBackup>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBackups::CreateBackupRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<get_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlBackupsService.GetBackup>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBackups::GetBackupRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup> object.
+
+=item * B<list_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlBackupsService.ListBackups>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBackups::ListBackupsRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlBackups::ListBackupsResponse> object.
+
+=item * B<update_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlBackupsService.UpdateBackup>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBackups::UpdateBackupRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<delete_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlBackupsService.DeleteBackup>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBackups::DeleteBackupRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -852,37 +903,41 @@ The status is reserved for future use.
 
 =back
 
-=head3 Enum: Backup::SqlBackupType
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupType::SQL_BACKUP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_BACKUP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupType::SQL_BACKUP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATED> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupType::AUTOMATED> => C<1>
 
-=item * C<ON_DEMAND> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupType::ON_DEMAND> => C<2>
 
-=item * C<FINAL> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupType::FINAL> => C<3>
 
 =back
 
-=head3 Enum: Backup::SqlBackupState
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupState
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupState> (e.g. C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupState::SQL_BACKUP_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_BACKUP_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupState::SQL_BACKUP_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENQUEUED> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupState::ENQUEUED> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupState::RUNNING> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupState::FAILED> => C<3>
 
-=item * C<SUCCESSFUL> => C<4>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupState::SUCCESSFUL> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupState::DELETING> => C<5>
 
-=item * C<DELETION_FAILED> => C<6>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackups::Backup::SqlBackupState::DELETION_FAILED> => C<6>
 
 =back
 

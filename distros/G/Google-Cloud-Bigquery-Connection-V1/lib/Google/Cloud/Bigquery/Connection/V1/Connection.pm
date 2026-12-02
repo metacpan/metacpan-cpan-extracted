@@ -529,7 +529,15 @@ EOF
     # Field: credential Type: 11 (.google.cloud.bigquery.connection.v1.CloudSqlCredential)
     # Field: service_account_id Type: 9 ()
 
-# Enum: CloudSqlProperties::DatabaseType
+# Enum: Google::Cloud::Bigquery::Connection::V1::Connection::CloudSqlProperties::DatabaseType
+{
+    package Google::Cloud::Bigquery::Connection::V1::Connection::CloudSqlProperties::DatabaseType;
+    use constant {
+        DATABASE_TYPE_UNSPECIFIED => 0,
+        POSTGRES => 1,
+        MYSQL => 2,
+    };
+}
 our $CloudSqlProperties_DATABASE_TYPE_UNSPECIFIED = 0;
 our $CloudSqlProperties_POSTGRES = 1;
 our $CloudSqlProperties_MYSQL = 2;
@@ -600,22 +608,6 @@ our $CloudSqlProperties_MYSQL = 2;
 
 # === Service Client: Google::Cloud::Bigquery::Connection::V1::Connection::ConnectionServiceClient ===
 package Google::Cloud::Bigquery::Connection::V1::Connection::ConnectionServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::Connection::V1::Connection::ConnectionServiceClient
-
-Client stub representing the remote C<ConnectionService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -770,11 +762,72 @@ Google::Cloud::Bigquery::Connection::V1::Connection - Compiled Protocol Buffers 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::Connection::V1::Connection::ConnectionServiceClient->new();
+    my $resp   = $client->create_connection($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/connection/v1/connection.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::Connection::V1::Connection::ConnectionServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.connection.v1.ConnectionService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::Connection::V1::Connection::ConnectionServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.connection.v1.ConnectionService.CreateConnection>.
+Accepts a C<Google::Cloud::Bigquery::Connection::V1::Connection::CreateConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Connection::V1::Connection::Connection> object.
+
+=item * B<get_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.connection.v1.ConnectionService.GetConnection>.
+Accepts a C<Google::Cloud::Bigquery::Connection::V1::Connection::GetConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Connection::V1::Connection::Connection> object.
+
+=item * B<list_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.connection.v1.ConnectionService.ListConnections>.
+Accepts a C<Google::Cloud::Bigquery::Connection::V1::Connection::ListConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Connection::V1::Connection::ListConnectionsResponse> object.
+
+=item * B<update_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.connection.v1.ConnectionService.UpdateConnection>.
+Accepts a C<Google::Cloud::Bigquery::Connection::V1::Connection::UpdateConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Connection::V1::Connection::Connection> object.
+
+=item * B<delete_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.connection.v1.ConnectionService.DeleteConnection>.
+Accepts a C<Google::Cloud::Bigquery::Connection::V1::Connection::DeleteConnectionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.connection.v1.ConnectionService.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.connection.v1.ConnectionService.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.connection.v1.ConnectionService.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1079,15 +1132,17 @@ connecting to the CloudSQL instance specified in this connection.
 
 =back
 
-=head3 Enum: CloudSqlProperties::DatabaseType
+=head3 Enum: Google::Cloud::Bigquery::Connection::V1::Connection::CloudSqlProperties::DatabaseType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Connection::V1::Connection::CloudSqlProperties::DatabaseType> (e.g. C<Google::Cloud::Bigquery::Connection::V1::Connection::CloudSqlProperties::DatabaseType::DATABASE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABASE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Connection::V1::Connection::CloudSqlProperties::DatabaseType::DATABASE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<POSTGRES> => C<1>
+=item * C<Google::Cloud::Bigquery::Connection::V1::Connection::CloudSqlProperties::DatabaseType::POSTGRES> => C<1>
 
-=item * C<MYSQL> => C<2>
+=item * C<Google::Cloud::Bigquery::Connection::V1::Connection::CloudSqlProperties::DatabaseType::MYSQL> => C<2>
 
 =back
 

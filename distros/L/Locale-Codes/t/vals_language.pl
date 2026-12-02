@@ -96,8 +96,6 @@ rename zu NewName alpha-2 => 1
 
 2name id => Indonesian
 
-2name iu => Inuktitut
-
 2name ki => Kikuyu
 
 2name kj => Kuanyama

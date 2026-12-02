@@ -1009,7 +1009,21 @@ EOF
     # Field: disable_time Type: 11 (.google.protobuf.Timestamp)
     # Field: key_portability_enabled Type: 8 ()
 
-# Enum: SingleTenantHsmInstance::State
+# Enum: Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State
+{
+    package Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        PENDING_TWO_FACTOR_AUTH_REGISTRATION => 2,
+        ACTIVE => 3,
+        DISABLING => 4,
+        DISABLED => 5,
+        DELETING => 6,
+        DELETED => 7,
+        FAILED => 8,
+    };
+}
 our $SingleTenantHsmInstance_STATE_UNSPECIFIED = 0;
 our $SingleTenantHsmInstance_CREATING = 1;
 our $SingleTenantHsmInstance_PENDING_TWO_FACTOR_AUTH_REGISTRATION = 2;
@@ -1041,7 +1055,20 @@ our $SingleTenantHsmInstance_FAILED = 8;
     # Field: refresh_single_tenant_hsm_instance Type: 11 (.google.cloud.kms.v1.SingleTenantHsmInstanceProposal.RefreshSingleTenantHsmInstance)
     # Field: upgrade_key_trust Type: 11 (.google.cloud.kms.v1.SingleTenantHsmInstanceProposal.UpgradeKeyTrust)
 
-# Enum: SingleTenantHsmInstanceProposal::State
+# Enum: Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State
+{
+    package Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        PENDING => 2,
+        APPROVED => 3,
+        RUNNING => 4,
+        SUCCEEDED => 5,
+        FAILED => 6,
+        DELETED => 7,
+    };
+}
 our $SingleTenantHsmInstanceProposal_STATE_UNSPECIFIED = 0;
 our $SingleTenantHsmInstanceProposal_CREATING = 1;
 our $SingleTenantHsmInstanceProposal_PENDING = 2;
@@ -1142,22 +1169,6 @@ our $SingleTenantHsmInstanceProposal_DELETED = 7;
 
 # === Service Client: Google::Cloud::Kms::V1::HsmManagement::HsmManagementClient ===
 package Google::Cloud::Kms::V1::HsmManagement::HsmManagementClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Kms::V1::HsmManagement::HsmManagementClient
-
-Client stub representing the remote C<HsmManagement> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<kms.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1326,11 +1337,77 @@ Google::Cloud::Kms::V1::HsmManagement - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Kms::V1::HsmManagement::HsmManagementClient->new();
+    my $resp   = $client->list_single_tenant_hsm_instances($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/kms/v1/hsm_management.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Kms::V1::HsmManagement::HsmManagementClient
+
+gRPC client stub for C<google.cloud.kms.v1.HsmManagement> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Kms::V1::HsmManagement::HsmManagementClient->new(
+        target      => 'kms.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_single_tenant_hsm_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.HsmManagement.ListSingleTenantHsmInstances>.
+Accepts a C<Google::Cloud::Kms::V1::HsmManagement::ListSingleTenantHsmInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::HsmManagement::ListSingleTenantHsmInstancesResponse> object.
+
+=item * B<get_single_tenant_hsm_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.HsmManagement.GetSingleTenantHsmInstance>.
+Accepts a C<Google::Cloud::Kms::V1::HsmManagement::GetSingleTenantHsmInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance> object.
+
+=item * B<create_single_tenant_hsm_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.HsmManagement.CreateSingleTenantHsmInstance>.
+Accepts a C<Google::Cloud::Kms::V1::HsmManagement::CreateSingleTenantHsmInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_single_tenant_hsm_instance_proposal>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.HsmManagement.CreateSingleTenantHsmInstanceProposal>.
+Accepts a C<Google::Cloud::Kms::V1::HsmManagement::CreateSingleTenantHsmInstanceProposalRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<approve_single_tenant_hsm_instance_proposal>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.HsmManagement.ApproveSingleTenantHsmInstanceProposal>.
+Accepts a C<Google::Cloud::Kms::V1::HsmManagement::ApproveSingleTenantHsmInstanceProposalRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::HsmManagement::ApproveSingleTenantHsmInstanceProposalResponse> object.
+
+=item * B<execute_single_tenant_hsm_instance_proposal>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.HsmManagement.ExecuteSingleTenantHsmInstanceProposal>.
+Accepts a C<Google::Cloud::Kms::V1::HsmManagement::ExecuteSingleTenantHsmInstanceProposalRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_single_tenant_hsm_instance_proposal>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.HsmManagement.GetSingleTenantHsmInstanceProposal>.
+Accepts a C<Google::Cloud::Kms::V1::HsmManagement::GetSingleTenantHsmInstanceProposalRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal> object.
+
+=item * B<list_single_tenant_hsm_instance_proposals>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.HsmManagement.ListSingleTenantHsmInstanceProposals>.
+Accepts a C<Google::Cloud::Kms::V1::HsmManagement::ListSingleTenantHsmInstanceProposalsRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::HsmManagement::ListSingleTenantHsmInstanceProposalsResponse> object.
+
+=item * B<delete_single_tenant_hsm_instance_proposal>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.HsmManagement.DeleteSingleTenantHsmInstanceProposal>.
+Accepts a C<Google::Cloud::Kms::V1::HsmManagement::DeleteSingleTenantHsmInstanceProposalRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1420,27 +1497,29 @@ disabled by default.
 
 =back
 
-=head3 Enum: SingleTenantHsmInstance::State
+=head3 Enum: Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State> (e.g. C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State::CREATING> => C<1>
 
-=item * C<PENDING_TWO_FACTOR_AUTH_REGISTRATION> => C<2>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State::PENDING_TWO_FACTOR_AUTH_REGISTRATION> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State::ACTIVE> => C<3>
 
-=item * C<DISABLING> => C<4>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State::DISABLING> => C<4>
 
-=item * C<DISABLED> => C<5>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State::DISABLED> => C<5>
 
-=item * C<DELETING> => C<6>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State::DELETING> => C<6>
 
-=item * C<DELETED> => C<7>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State::DELETED> => C<7>
 
-=item * C<FAILED> => C<8>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstance::State::FAILED> => C<8>
 
 =back
 
@@ -1645,25 +1724,27 @@ this operation.
 
 =back
 
-=head3 Enum: SingleTenantHsmInstanceProposal::State
+=head3 Enum: Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State> (e.g. C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State::CREATING> => C<1>
 
-=item * C<PENDING> => C<2>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State::PENDING> => C<2>
 
-=item * C<APPROVED> => C<3>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State::APPROVED> => C<3>
 
-=item * C<RUNNING> => C<4>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State::RUNNING> => C<4>
 
-=item * C<SUCCEEDED> => C<5>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State::SUCCEEDED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State::FAILED> => C<6>
 
-=item * C<DELETED> => C<7>
+=item * C<Google::Cloud::Kms::V1::HsmManagement::SingleTenantHsmInstanceProposal::State::DELETED> => C<7>
 
 =back
 

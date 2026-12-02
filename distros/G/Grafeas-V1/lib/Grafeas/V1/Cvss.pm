@@ -284,6 +284,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Grafeas::V1::Cvss::CVSSVersion ===
+{
+    package Grafeas::V1::Cvss::CVSSVersion;
+    use constant {
+        CVSS_VERSION_UNSPECIFIED => 0,
+        CVSS_VERSION_2 => 1,
+        CVSS_VERSION_3 => 2,
+        CVSS_VERSION_4 => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Grafeas::V1::Cvss::CVSSv3 ===
@@ -300,35 +311,87 @@ EOF
     # Field: integrity_impact Type: 14 (.grafeas.v1.CVSSv3.Impact)
     # Field: availability_impact Type: 14 (.grafeas.v1.CVSSv3.Impact)
 
-# Enum: CVSSv3::AttackVector
+# Enum: Grafeas::V1::Cvss::CVSSv3::AttackVector
+{
+    package Grafeas::V1::Cvss::CVSSv3::AttackVector;
+    use constant {
+        ATTACK_VECTOR_UNSPECIFIED => 0,
+        ATTACK_VECTOR_NETWORK => 1,
+        ATTACK_VECTOR_ADJACENT => 2,
+        ATTACK_VECTOR_LOCAL => 3,
+        ATTACK_VECTOR_PHYSICAL => 4,
+    };
+}
 our $CVSSv3_ATTACK_VECTOR_UNSPECIFIED = 0;
 our $CVSSv3_ATTACK_VECTOR_NETWORK = 1;
 our $CVSSv3_ATTACK_VECTOR_ADJACENT = 2;
 our $CVSSv3_ATTACK_VECTOR_LOCAL = 3;
 our $CVSSv3_ATTACK_VECTOR_PHYSICAL = 4;
 
-# Enum: CVSSv3::AttackComplexity
+# Enum: Grafeas::V1::Cvss::CVSSv3::AttackComplexity
+{
+    package Grafeas::V1::Cvss::CVSSv3::AttackComplexity;
+    use constant {
+        ATTACK_COMPLEXITY_UNSPECIFIED => 0,
+        ATTACK_COMPLEXITY_LOW => 1,
+        ATTACK_COMPLEXITY_HIGH => 2,
+    };
+}
 our $CVSSv3_ATTACK_COMPLEXITY_UNSPECIFIED = 0;
 our $CVSSv3_ATTACK_COMPLEXITY_LOW = 1;
 our $CVSSv3_ATTACK_COMPLEXITY_HIGH = 2;
 
-# Enum: CVSSv3::PrivilegesRequired
+# Enum: Grafeas::V1::Cvss::CVSSv3::PrivilegesRequired
+{
+    package Grafeas::V1::Cvss::CVSSv3::PrivilegesRequired;
+    use constant {
+        PRIVILEGES_REQUIRED_UNSPECIFIED => 0,
+        PRIVILEGES_REQUIRED_NONE => 1,
+        PRIVILEGES_REQUIRED_LOW => 2,
+        PRIVILEGES_REQUIRED_HIGH => 3,
+    };
+}
 our $CVSSv3_PRIVILEGES_REQUIRED_UNSPECIFIED = 0;
 our $CVSSv3_PRIVILEGES_REQUIRED_NONE = 1;
 our $CVSSv3_PRIVILEGES_REQUIRED_LOW = 2;
 our $CVSSv3_PRIVILEGES_REQUIRED_HIGH = 3;
 
-# Enum: CVSSv3::UserInteraction
+# Enum: Grafeas::V1::Cvss::CVSSv3::UserInteraction
+{
+    package Grafeas::V1::Cvss::CVSSv3::UserInteraction;
+    use constant {
+        USER_INTERACTION_UNSPECIFIED => 0,
+        USER_INTERACTION_NONE => 1,
+        USER_INTERACTION_REQUIRED => 2,
+    };
+}
 our $CVSSv3_USER_INTERACTION_UNSPECIFIED = 0;
 our $CVSSv3_USER_INTERACTION_NONE = 1;
 our $CVSSv3_USER_INTERACTION_REQUIRED = 2;
 
-# Enum: CVSSv3::Scope
+# Enum: Grafeas::V1::Cvss::CVSSv3::Scope
+{
+    package Grafeas::V1::Cvss::CVSSv3::Scope;
+    use constant {
+        SCOPE_UNSPECIFIED => 0,
+        SCOPE_UNCHANGED => 1,
+        SCOPE_CHANGED => 2,
+    };
+}
 our $CVSSv3_SCOPE_UNSPECIFIED = 0;
 our $CVSSv3_SCOPE_UNCHANGED = 1;
 our $CVSSv3_SCOPE_CHANGED = 2;
 
-# Enum: CVSSv3::Impact
+# Enum: Grafeas::V1::Cvss::CVSSv3::Impact
+{
+    package Grafeas::V1::Cvss::CVSSv3::Impact;
+    use constant {
+        IMPACT_UNSPECIFIED => 0,
+        IMPACT_HIGH => 1,
+        IMPACT_LOW => 2,
+        IMPACT_NONE => 3,
+    };
+}
 our $CVSSv3_IMPACT_UNSPECIFIED = 0;
 our $CVSSv3_IMPACT_HIGH = 1;
 our $CVSSv3_IMPACT_LOW = 2;
@@ -357,44 +420,110 @@ our $CVSSv3_IMPACT_NONE = 3;
     # Field: subsequent_system_availability_impact Type: 14 (.grafeas.v1.CVSS.Impact)
     # Field: exploit_maturity Type: 14 (.grafeas.v1.CVSS.ExploitMaturity)
 
-# Enum: CVSS::AttackVector
+# Enum: Grafeas::V1::Cvss::CVSS::AttackVector
+{
+    package Grafeas::V1::Cvss::CVSS::AttackVector;
+    use constant {
+        ATTACK_VECTOR_UNSPECIFIED => 0,
+        ATTACK_VECTOR_NETWORK => 1,
+        ATTACK_VECTOR_ADJACENT => 2,
+        ATTACK_VECTOR_LOCAL => 3,
+        ATTACK_VECTOR_PHYSICAL => 4,
+    };
+}
 our $CVSS_ATTACK_VECTOR_UNSPECIFIED = 0;
 our $CVSS_ATTACK_VECTOR_NETWORK = 1;
 our $CVSS_ATTACK_VECTOR_ADJACENT = 2;
 our $CVSS_ATTACK_VECTOR_LOCAL = 3;
 our $CVSS_ATTACK_VECTOR_PHYSICAL = 4;
 
-# Enum: CVSS::AttackComplexity
+# Enum: Grafeas::V1::Cvss::CVSS::AttackComplexity
+{
+    package Grafeas::V1::Cvss::CVSS::AttackComplexity;
+    use constant {
+        ATTACK_COMPLEXITY_UNSPECIFIED => 0,
+        ATTACK_COMPLEXITY_LOW => 1,
+        ATTACK_COMPLEXITY_HIGH => 2,
+        ATTACK_COMPLEXITY_MEDIUM => 3,
+    };
+}
 our $CVSS_ATTACK_COMPLEXITY_UNSPECIFIED = 0;
 our $CVSS_ATTACK_COMPLEXITY_LOW = 1;
 our $CVSS_ATTACK_COMPLEXITY_HIGH = 2;
 our $CVSS_ATTACK_COMPLEXITY_MEDIUM = 3;
 
-# Enum: CVSS::Authentication
+# Enum: Grafeas::V1::Cvss::CVSS::Authentication
+{
+    package Grafeas::V1::Cvss::CVSS::Authentication;
+    use constant {
+        AUTHENTICATION_UNSPECIFIED => 0,
+        AUTHENTICATION_MULTIPLE => 1,
+        AUTHENTICATION_SINGLE => 2,
+        AUTHENTICATION_NONE => 3,
+    };
+}
 our $CVSS_AUTHENTICATION_UNSPECIFIED = 0;
 our $CVSS_AUTHENTICATION_MULTIPLE = 1;
 our $CVSS_AUTHENTICATION_SINGLE = 2;
 our $CVSS_AUTHENTICATION_NONE = 3;
 
-# Enum: CVSS::PrivilegesRequired
+# Enum: Grafeas::V1::Cvss::CVSS::PrivilegesRequired
+{
+    package Grafeas::V1::Cvss::CVSS::PrivilegesRequired;
+    use constant {
+        PRIVILEGES_REQUIRED_UNSPECIFIED => 0,
+        PRIVILEGES_REQUIRED_NONE => 1,
+        PRIVILEGES_REQUIRED_LOW => 2,
+        PRIVILEGES_REQUIRED_HIGH => 3,
+    };
+}
 our $CVSS_PRIVILEGES_REQUIRED_UNSPECIFIED = 0;
 our $CVSS_PRIVILEGES_REQUIRED_NONE = 1;
 our $CVSS_PRIVILEGES_REQUIRED_LOW = 2;
 our $CVSS_PRIVILEGES_REQUIRED_HIGH = 3;
 
-# Enum: CVSS::UserInteraction
+# Enum: Grafeas::V1::Cvss::CVSS::UserInteraction
+{
+    package Grafeas::V1::Cvss::CVSS::UserInteraction;
+    use constant {
+        USER_INTERACTION_UNSPECIFIED => 0,
+        USER_INTERACTION_NONE => 1,
+        USER_INTERACTION_REQUIRED => 2,
+        USER_INTERACTION_PASSIVE => 3,
+        USER_INTERACTION_ACTIVE => 4,
+    };
+}
 our $CVSS_USER_INTERACTION_UNSPECIFIED = 0;
 our $CVSS_USER_INTERACTION_NONE = 1;
 our $CVSS_USER_INTERACTION_REQUIRED = 2;
 our $CVSS_USER_INTERACTION_PASSIVE = 3;
 our $CVSS_USER_INTERACTION_ACTIVE = 4;
 
-# Enum: CVSS::Scope
+# Enum: Grafeas::V1::Cvss::CVSS::Scope
+{
+    package Grafeas::V1::Cvss::CVSS::Scope;
+    use constant {
+        SCOPE_UNSPECIFIED => 0,
+        SCOPE_UNCHANGED => 1,
+        SCOPE_CHANGED => 2,
+    };
+}
 our $CVSS_SCOPE_UNSPECIFIED = 0;
 our $CVSS_SCOPE_UNCHANGED = 1;
 our $CVSS_SCOPE_CHANGED = 2;
 
-# Enum: CVSS::Impact
+# Enum: Grafeas::V1::Cvss::CVSS::Impact
+{
+    package Grafeas::V1::Cvss::CVSS::Impact;
+    use constant {
+        IMPACT_UNSPECIFIED => 0,
+        IMPACT_HIGH => 1,
+        IMPACT_LOW => 2,
+        IMPACT_NONE => 3,
+        IMPACT_PARTIAL => 4,
+        IMPACT_COMPLETE => 5,
+    };
+}
 our $CVSS_IMPACT_UNSPECIFIED = 0;
 our $CVSS_IMPACT_HIGH = 1;
 our $CVSS_IMPACT_LOW = 2;
@@ -402,12 +531,30 @@ our $CVSS_IMPACT_NONE = 3;
 our $CVSS_IMPACT_PARTIAL = 4;
 our $CVSS_IMPACT_COMPLETE = 5;
 
-# Enum: CVSS::AttackRequirements
+# Enum: Grafeas::V1::Cvss::CVSS::AttackRequirements
+{
+    package Grafeas::V1::Cvss::CVSS::AttackRequirements;
+    use constant {
+        ATTACK_REQUIREMENTS_UNSPECIFIED => 0,
+        ATTACK_REQUIREMENTS_NONE => 1,
+        ATTACK_REQUIREMENTS_PRESENT => 2,
+    };
+}
 our $CVSS_ATTACK_REQUIREMENTS_UNSPECIFIED = 0;
 our $CVSS_ATTACK_REQUIREMENTS_NONE = 1;
 our $CVSS_ATTACK_REQUIREMENTS_PRESENT = 2;
 
-# Enum: CVSS::ExploitMaturity
+# Enum: Grafeas::V1::Cvss::CVSS::ExploitMaturity
+{
+    package Grafeas::V1::Cvss::CVSS::ExploitMaturity;
+    use constant {
+        EXPLOIT_MATURITY_UNSPECIFIED => 0,
+        EXPLOIT_MATURITY_NOT_DEFINED => 1,
+        EXPLOIT_MATURITY_ATTACKED => 2,
+        EXPLOIT_MATURITY_POC => 3,
+        EXPLOIT_MATURITY_UNREPORTED => 4,
+    };
+}
 our $CVSS_EXPLOIT_MATURITY_UNSPECIFIED = 0;
 our $CVSS_EXPLOIT_MATURITY_NOT_DEFINED = 1;
 our $CVSS_EXPLOIT_MATURITY_ATTACKED = 2;
@@ -450,6 +597,24 @@ Grafeas::V1::Cvss - Compiled Protocol Buffers messages for grafeas/v1/cvss.proto
 Auto-generated L<Protobuf> message classes compiled from C<grafeas/v1/cvss.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Grafeas::V1::Cvss::CVSSVersion
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSSVersion> (e.g. C<Grafeas::V1::Cvss::CVSSVersion::CVSS_VERSION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Grafeas::V1::Cvss::CVSSVersion::CVSS_VERSION_UNSPECIFIED> => C<0>
+
+=item * C<Grafeas::V1::Cvss::CVSSVersion::CVSS_VERSION_2> => C<1>
+
+=item * C<Grafeas::V1::Cvss::CVSSVersion::CVSS_VERSION_3> => C<2>
+
+=item * C<Grafeas::V1::Cvss::CVSSVersion::CVSS_VERSION_4> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -516,83 +681,95 @@ Type: C<Enum> (L<Grafeas::V1::CVSSv3::Impact>)
 
 =back
 
-=head3 Enum: CVSSv3::AttackVector
+=head3 Enum: Grafeas::V1::Cvss::CVSSv3::AttackVector
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSSv3::AttackVector> (e.g. C<Grafeas::V1::Cvss::CVSSv3::AttackVector::ATTACK_VECTOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ATTACK_VECTOR_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSSv3::AttackVector::ATTACK_VECTOR_UNSPECIFIED> => C<0>
 
-=item * C<ATTACK_VECTOR_NETWORK> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSSv3::AttackVector::ATTACK_VECTOR_NETWORK> => C<1>
 
-=item * C<ATTACK_VECTOR_ADJACENT> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSSv3::AttackVector::ATTACK_VECTOR_ADJACENT> => C<2>
 
-=item * C<ATTACK_VECTOR_LOCAL> => C<3>
+=item * C<Grafeas::V1::Cvss::CVSSv3::AttackVector::ATTACK_VECTOR_LOCAL> => C<3>
 
-=item * C<ATTACK_VECTOR_PHYSICAL> => C<4>
+=item * C<Grafeas::V1::Cvss::CVSSv3::AttackVector::ATTACK_VECTOR_PHYSICAL> => C<4>
 
 =back
 
-=head3 Enum: CVSSv3::AttackComplexity
+=head3 Enum: Grafeas::V1::Cvss::CVSSv3::AttackComplexity
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSSv3::AttackComplexity> (e.g. C<Grafeas::V1::Cvss::CVSSv3::AttackComplexity::ATTACK_COMPLEXITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ATTACK_COMPLEXITY_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSSv3::AttackComplexity::ATTACK_COMPLEXITY_UNSPECIFIED> => C<0>
 
-=item * C<ATTACK_COMPLEXITY_LOW> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSSv3::AttackComplexity::ATTACK_COMPLEXITY_LOW> => C<1>
 
-=item * C<ATTACK_COMPLEXITY_HIGH> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSSv3::AttackComplexity::ATTACK_COMPLEXITY_HIGH> => C<2>
 
 =back
 
-=head3 Enum: CVSSv3::PrivilegesRequired
+=head3 Enum: Grafeas::V1::Cvss::CVSSv3::PrivilegesRequired
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSSv3::PrivilegesRequired> (e.g. C<Grafeas::V1::Cvss::CVSSv3::PrivilegesRequired::PRIVILEGES_REQUIRED_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PRIVILEGES_REQUIRED_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSSv3::PrivilegesRequired::PRIVILEGES_REQUIRED_UNSPECIFIED> => C<0>
 
-=item * C<PRIVILEGES_REQUIRED_NONE> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSSv3::PrivilegesRequired::PRIVILEGES_REQUIRED_NONE> => C<1>
 
-=item * C<PRIVILEGES_REQUIRED_LOW> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSSv3::PrivilegesRequired::PRIVILEGES_REQUIRED_LOW> => C<2>
 
-=item * C<PRIVILEGES_REQUIRED_HIGH> => C<3>
+=item * C<Grafeas::V1::Cvss::CVSSv3::PrivilegesRequired::PRIVILEGES_REQUIRED_HIGH> => C<3>
 
 =back
 
-=head3 Enum: CVSSv3::UserInteraction
+=head3 Enum: Grafeas::V1::Cvss::CVSSv3::UserInteraction
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSSv3::UserInteraction> (e.g. C<Grafeas::V1::Cvss::CVSSv3::UserInteraction::USER_INTERACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<USER_INTERACTION_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSSv3::UserInteraction::USER_INTERACTION_UNSPECIFIED> => C<0>
 
-=item * C<USER_INTERACTION_NONE> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSSv3::UserInteraction::USER_INTERACTION_NONE> => C<1>
 
-=item * C<USER_INTERACTION_REQUIRED> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSSv3::UserInteraction::USER_INTERACTION_REQUIRED> => C<2>
 
 =back
 
-=head3 Enum: CVSSv3::Scope
+=head3 Enum: Grafeas::V1::Cvss::CVSSv3::Scope
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSSv3::Scope> (e.g. C<Grafeas::V1::Cvss::CVSSv3::Scope::SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCOPE_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSSv3::Scope::SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<SCOPE_UNCHANGED> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSSv3::Scope::SCOPE_UNCHANGED> => C<1>
 
-=item * C<SCOPE_CHANGED> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSSv3::Scope::SCOPE_CHANGED> => C<2>
 
 =back
 
-=head3 Enum: CVSSv3::Impact
+=head3 Enum: Grafeas::V1::Cvss::CVSSv3::Impact
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSSv3::Impact> (e.g. C<Grafeas::V1::Cvss::CVSSv3::Impact::IMPACT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IMPACT_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSSv3::Impact::IMPACT_UNSPECIFIED> => C<0>
 
-=item * C<IMPACT_HIGH> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSSv3::Impact::IMPACT_HIGH> => C<1>
 
-=item * C<IMPACT_LOW> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSSv3::Impact::IMPACT_LOW> => C<2>
 
-=item * C<IMPACT_NONE> => C<3>
+=item * C<Grafeas::V1::Cvss::CVSSv3::Impact::IMPACT_NONE> => C<3>
 
 =back
 
@@ -727,135 +904,153 @@ Exploit Maturity (E). Defined in CVSS v4.
 
 =back
 
-=head3 Enum: CVSS::AttackVector
+=head3 Enum: Grafeas::V1::Cvss::CVSS::AttackVector
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSS::AttackVector> (e.g. C<Grafeas::V1::Cvss::CVSS::AttackVector::ATTACK_VECTOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ATTACK_VECTOR_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSS::AttackVector::ATTACK_VECTOR_UNSPECIFIED> => C<0>
 
-=item * C<ATTACK_VECTOR_NETWORK> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSS::AttackVector::ATTACK_VECTOR_NETWORK> => C<1>
 
-=item * C<ATTACK_VECTOR_ADJACENT> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSS::AttackVector::ATTACK_VECTOR_ADJACENT> => C<2>
 
-=item * C<ATTACK_VECTOR_LOCAL> => C<3>
+=item * C<Grafeas::V1::Cvss::CVSS::AttackVector::ATTACK_VECTOR_LOCAL> => C<3>
 
-=item * C<ATTACK_VECTOR_PHYSICAL> => C<4>
+=item * C<Grafeas::V1::Cvss::CVSS::AttackVector::ATTACK_VECTOR_PHYSICAL> => C<4>
 
 =back
 
-=head3 Enum: CVSS::AttackComplexity
+=head3 Enum: Grafeas::V1::Cvss::CVSS::AttackComplexity
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSS::AttackComplexity> (e.g. C<Grafeas::V1::Cvss::CVSS::AttackComplexity::ATTACK_COMPLEXITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ATTACK_COMPLEXITY_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSS::AttackComplexity::ATTACK_COMPLEXITY_UNSPECIFIED> => C<0>
 
-=item * C<ATTACK_COMPLEXITY_LOW> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSS::AttackComplexity::ATTACK_COMPLEXITY_LOW> => C<1>
 
-=item * C<ATTACK_COMPLEXITY_HIGH> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSS::AttackComplexity::ATTACK_COMPLEXITY_HIGH> => C<2>
 
-=item * C<ATTACK_COMPLEXITY_MEDIUM> => C<3>
+=item * C<Grafeas::V1::Cvss::CVSS::AttackComplexity::ATTACK_COMPLEXITY_MEDIUM> => C<3>
 
 =back
 
-=head3 Enum: CVSS::Authentication
+=head3 Enum: Grafeas::V1::Cvss::CVSS::Authentication
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSS::Authentication> (e.g. C<Grafeas::V1::Cvss::CVSS::Authentication::AUTHENTICATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTHENTICATION_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSS::Authentication::AUTHENTICATION_UNSPECIFIED> => C<0>
 
-=item * C<AUTHENTICATION_MULTIPLE> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSS::Authentication::AUTHENTICATION_MULTIPLE> => C<1>
 
-=item * C<AUTHENTICATION_SINGLE> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSS::Authentication::AUTHENTICATION_SINGLE> => C<2>
 
-=item * C<AUTHENTICATION_NONE> => C<3>
+=item * C<Grafeas::V1::Cvss::CVSS::Authentication::AUTHENTICATION_NONE> => C<3>
 
 =back
 
-=head3 Enum: CVSS::PrivilegesRequired
+=head3 Enum: Grafeas::V1::Cvss::CVSS::PrivilegesRequired
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSS::PrivilegesRequired> (e.g. C<Grafeas::V1::Cvss::CVSS::PrivilegesRequired::PRIVILEGES_REQUIRED_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PRIVILEGES_REQUIRED_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSS::PrivilegesRequired::PRIVILEGES_REQUIRED_UNSPECIFIED> => C<0>
 
-=item * C<PRIVILEGES_REQUIRED_NONE> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSS::PrivilegesRequired::PRIVILEGES_REQUIRED_NONE> => C<1>
 
-=item * C<PRIVILEGES_REQUIRED_LOW> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSS::PrivilegesRequired::PRIVILEGES_REQUIRED_LOW> => C<2>
 
-=item * C<PRIVILEGES_REQUIRED_HIGH> => C<3>
+=item * C<Grafeas::V1::Cvss::CVSS::PrivilegesRequired::PRIVILEGES_REQUIRED_HIGH> => C<3>
 
 =back
 
-=head3 Enum: CVSS::UserInteraction
+=head3 Enum: Grafeas::V1::Cvss::CVSS::UserInteraction
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSS::UserInteraction> (e.g. C<Grafeas::V1::Cvss::CVSS::UserInteraction::USER_INTERACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<USER_INTERACTION_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSS::UserInteraction::USER_INTERACTION_UNSPECIFIED> => C<0>
 
-=item * C<USER_INTERACTION_NONE> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSS::UserInteraction::USER_INTERACTION_NONE> => C<1>
 
-=item * C<USER_INTERACTION_REQUIRED> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSS::UserInteraction::USER_INTERACTION_REQUIRED> => C<2>
 
-=item * C<USER_INTERACTION_PASSIVE> => C<3>
+=item * C<Grafeas::V1::Cvss::CVSS::UserInteraction::USER_INTERACTION_PASSIVE> => C<3>
 
-=item * C<USER_INTERACTION_ACTIVE> => C<4>
+=item * C<Grafeas::V1::Cvss::CVSS::UserInteraction::USER_INTERACTION_ACTIVE> => C<4>
 
 =back
 
-=head3 Enum: CVSS::Scope
+=head3 Enum: Grafeas::V1::Cvss::CVSS::Scope
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSS::Scope> (e.g. C<Grafeas::V1::Cvss::CVSS::Scope::SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCOPE_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSS::Scope::SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<SCOPE_UNCHANGED> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSS::Scope::SCOPE_UNCHANGED> => C<1>
 
-=item * C<SCOPE_CHANGED> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSS::Scope::SCOPE_CHANGED> => C<2>
 
 =back
 
-=head3 Enum: CVSS::Impact
+=head3 Enum: Grafeas::V1::Cvss::CVSS::Impact
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSS::Impact> (e.g. C<Grafeas::V1::Cvss::CVSS::Impact::IMPACT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IMPACT_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSS::Impact::IMPACT_UNSPECIFIED> => C<0>
 
-=item * C<IMPACT_HIGH> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSS::Impact::IMPACT_HIGH> => C<1>
 
-=item * C<IMPACT_LOW> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSS::Impact::IMPACT_LOW> => C<2>
 
-=item * C<IMPACT_NONE> => C<3>
+=item * C<Grafeas::V1::Cvss::CVSS::Impact::IMPACT_NONE> => C<3>
 
-=item * C<IMPACT_PARTIAL> => C<4>
+=item * C<Grafeas::V1::Cvss::CVSS::Impact::IMPACT_PARTIAL> => C<4>
 
-=item * C<IMPACT_COMPLETE> => C<5>
+=item * C<Grafeas::V1::Cvss::CVSS::Impact::IMPACT_COMPLETE> => C<5>
 
 =back
 
-=head3 Enum: CVSS::AttackRequirements
+=head3 Enum: Grafeas::V1::Cvss::CVSS::AttackRequirements
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSS::AttackRequirements> (e.g. C<Grafeas::V1::Cvss::CVSS::AttackRequirements::ATTACK_REQUIREMENTS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ATTACK_REQUIREMENTS_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSS::AttackRequirements::ATTACK_REQUIREMENTS_UNSPECIFIED> => C<0>
 
-=item * C<ATTACK_REQUIREMENTS_NONE> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSS::AttackRequirements::ATTACK_REQUIREMENTS_NONE> => C<1>
 
-=item * C<ATTACK_REQUIREMENTS_PRESENT> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSS::AttackRequirements::ATTACK_REQUIREMENTS_PRESENT> => C<2>
 
 =back
 
-=head3 Enum: CVSS::ExploitMaturity
+=head3 Enum: Grafeas::V1::Cvss::CVSS::ExploitMaturity
+
+Enum values are exposed as constants in C<Grafeas::V1::Cvss::CVSS::ExploitMaturity> (e.g. C<Grafeas::V1::Cvss::CVSS::ExploitMaturity::EXPLOIT_MATURITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXPLOIT_MATURITY_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Cvss::CVSS::ExploitMaturity::EXPLOIT_MATURITY_UNSPECIFIED> => C<0>
 
-=item * C<EXPLOIT_MATURITY_NOT_DEFINED> => C<1>
+=item * C<Grafeas::V1::Cvss::CVSS::ExploitMaturity::EXPLOIT_MATURITY_NOT_DEFINED> => C<1>
 
-=item * C<EXPLOIT_MATURITY_ATTACKED> => C<2>
+=item * C<Grafeas::V1::Cvss::CVSS::ExploitMaturity::EXPLOIT_MATURITY_ATTACKED> => C<2>
 
-=item * C<EXPLOIT_MATURITY_POC> => C<3>
+=item * C<Grafeas::V1::Cvss::CVSS::ExploitMaturity::EXPLOIT_MATURITY_POC> => C<3>
 
-=item * C<EXPLOIT_MATURITY_UNREPORTED> => C<4>
+=item * C<Grafeas::V1::Cvss::CVSS::ExploitMaturity::EXPLOIT_MATURITY_UNREPORTED> => C<4>
 
 =back
 

@@ -1,11 +1,11 @@
-[![Actions Status](https://github.com/darviarush/perl-liveman/actions/workflows/test.yml/badge.svg)](https://github.com/darviarush/perl-liveman/actions) [![GitHub Issues](https://img.shields.io/github/issues/darviarush/perl-liveman?logo=perl)](https://github.com/darviarush/perl-liveman/issues) [![MetaCPAN Release](https://badge.fury.io/pl/Liveman.svg)](https://metacpan.org/release/Liveman) [![Coverage](https://raw.githubusercontent.com/darviarush/perl-liveman/master/doc/badges/total.svg)](https://fast2-matrix.cpantesters.org/?dist=Liveman+4.2)
+[![Actions Status](https://github.com/darviarush/perl-liveman/actions/workflows/test.yml/badge.svg)](https://github.com/darviarush/perl-liveman/actions) [![GitHub Issues](https://img.shields.io/github/issues/darviarush/perl-liveman?logo=perl)](https://github.com/darviarush/perl-liveman/issues) [![MetaCPAN Release](https://badge.fury.io/pl/Liveman.svg)](https://metacpan.org/release/Liveman) [![Coverage](https://raw.githubusercontent.com/darviarush/perl-liveman/master/doc/badges/total.svg)](https://fast2-matrix.cpantesters.org/?dist=Liveman+4.3)
 # NAME
 
 Liveman - компиллятор из markdown в тесты и документацию
 
 # VERSION
 
-4.2
+4.3
 
 # SYNOPSIS
 
@@ -279,11 +279,11 @@ hi!
 
 Конструктор. Имеет аргументы:
 
-1. `files` (array_ref) — список md-файлов для методов `transforms` и `tests`.
-1. `open` (boolean) — открыть покрытие в браузере. Если на компьютере установлен браузер **opera**, то будет использоватся команда `opera` для открытия. Иначе — `xdg-open`.
-1. `force_compile` (boolean) — не проверять время модификации md-файлов.
-1. `options` — добавить параметры в командной строке для проверки или доказательства.
-1. `prove` — использовать доказательство (команду `prove` для запуска тестов), а не команду `yath`.
+1. `files` (array_ref) – список md-файлов для методов `transforms` и `tests`.
+1. `open` (boolean) – открыть покрытие в браузере. Если на компьютере установлен браузер **opera**, то будет использоватся команда `opera` для открытия. Иначе – `xdg-open`.
+1. `force_compile` (boolean) – не проверять время модификации md-файлов.
+1. `options` – добавить параметры в командной строке для проверки или доказательства.
+1. `prove` – использовать доказательство (команду `prove` для запуска тестов), а не команду `yath`.
 
 ## test_path ($md_path)
 
@@ -291,6 +291,24 @@ hi!
 
 ```perl
 Liveman->new->test_path("lib/PathFix/RestFix.md") # => t/path-fix/rest-fix.t
+```
+
+## test_head ()
+
+Возвращает шапку (преамбулу) генерируемого `t/**.t`-файла.
+
+Обычно шапка содержит хелперы `_string_diff`/`_struct_diff` и подключает `String::Diff`, `Data::Dumper`, `Term::ANSIColor`. С опцией `without-diff` эти хелперы и модули не подключаются – тесты используют только `Test::More`.
+
+```perl
+my $head = Liveman->new->test_head;
+$head =~ /use Test::More 0\.98;/     # -> 1
+$head =~ /use String::Diff/         # -> 1
+$head =~ /sub _string_diff/         # -> 1
+
+my $head_no_diff = Liveman->new('without-diff' => 1)->test_head;
+$head_no_diff =~ /use Test::More 0\.98;/  # -> 1
+$head_no_diff =~ /use String::Diff/       # -> ""
+$head_no_diff =~ /sub _string_diff/       # -> ""
 ```
 
 ## transform ($md_path, [$test_path])
@@ -369,29 +387,50 @@ Twice two:
 
 # DEPENDENCIES IN CPANFILE
 
-В своей библиотеке, которую вы будете тестировать Liveman-ом, нужно будет указать дополнительные зависимости для тестов в **cpanfile**:
+Для создания cpanfile проекта используйте:
 
-```cpanfile
-on 'test' => sub {
-    requires 'Test::More', '0.98';
+	liveman -D > cpanfile
 
-    requires 'Carp';
-    requires 'File::Basename';
-    requires 'File::Path';
-    requires 'File::Slurper';
-    requires 'File::Spec';
-    requires 'Scalar::Util';
-};
-```
+А для поддержки:
 
-Так же неплохо будет указать и сам **Liveman** в разделе для разработки:
+	liveman -d
 
-```cpanfile
-on 'develop' => sub {
-    requires 'Minilla', 'v3.1.19';
-    requires 'Data::Printer', '1.000004';
-    requires 'Liveman', '1.0';
-};
+Подробнее в [Liveman::Cpanfile](https://metacpan.org/pod/Liveman::Cpanfile).
+
+# CONFIG
+
+Liveman считывает `livemanrc.md` (через [Liveman::RC](https://metacpan.org/pod/Liveman::RC)) и включает опции из раздела `# OPTIONS` (строка `- [X] option` включает `option`).
+
+Создать или обновить файл со всеми известными опциями можно командой `liveman -u` (`--update`). Опции командной строки (`-w`/`-W`, `-v`/`-V`) переопределяют значения из файла.
+
+```perl
+open my $f, '>:encoding(UTF-8)', 'livemanrc.md' or die $!;
+print {$f} << 'END';
+# OPTIONS
+
+Do not add diff helpers to tests.
+
+- [X] without-diff
+END
+close $f;
+
+open $f, '>:encoding(UTF-8)', 'lib/OptExample.md' or die $!;
+print {$f} << 'END';
+\```perl
+print 1 + 1;
+\```
+END
+close $f;
+
+`perl $ENV{PROJECT_DIR}/script/liveman -c lib/OptExample.md`;
+
+-e 't/opt-example.t'  # -> 1
+
+my $test = do { open my $t, '<:encoding(UTF-8)', 't/opt-example.t' or die $!; local $/; <$t> };
+$test =~ /use String::Diff/  # -> ""
+$test =~ /print 1 \+ 1;/    # -> 1
+
+unlink 'livemanrc.md', 'lib/OptExample.md', 't/opt-example.t';
 ```
 
 # AUTHOR

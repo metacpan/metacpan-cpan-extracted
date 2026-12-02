@@ -5,6 +5,10 @@ use warnings;
 use utf8;
 use POSIX qw();
 use App::Saisons;
+use App::Saisons::Transfer ();
+use App::Saisons::Fork ();
+use File::Path ();
+use File::Spec ();
 use Term::ANSIColor qw(colored color);
 use JSON::PP ();
 use Encode qw(decode);
@@ -17,16 +21,22 @@ sub _col_cyan    { color('cyan') }
 sub _col_green   { color('green') }
 sub _col_white   { color('white') }
 sub _col_boldgrn { color('bold green') }
+sub _col_boldyel { color('bold yellow') }
 # background-only bars (256-color): column colors stay readable on top
 sub _col_sel        { "\e[48;5;23m" }   # dark teal
 sub _col_active     { "\e[48;5;24m" }   # muted steel blue
 sub _col_active_sel { "\e[48;5;30m" }   # brighter teal
+# faded versions of the same bars for a session continued elsewhere
+sub _col_old_sel        { "\e[48;5;66m" }   # greyish teal
+sub _col_old_active     { "\e[48;5;60m" }   # greyish blue
+sub _col_old_active_sel { "\e[48;5;67m" }   # lighter greyish blue
 sub _str_bold    { colored($_[0], 'bold') }
 sub _str_dim     { colored($_[0], 'faint') }
 sub _str_boldyel { colored($_[0], 'bold yellow') }
 sub _str_boldcyn { colored($_[0], 'bold cyan') }
 sub _str_boldgrn { colored($_[0], 'bold green') }
 sub _str_boldred { colored($_[0], 'bold red') }
+sub _strip_ansi  { (my $s = $_[0]) =~ s/\e\[[0-9;]*m//g; $s }   # visible text
 sub new { bless {}, shift }
 sub _load_state {
     open my $fh, '<', $STATE_FILE or return {};
@@ -42,14 +52,32 @@ sub _save_state {
     print $fh JSON::PP::encode_json($state);
     close $fh;
 }
-use constant REFRESH_RUNNING_EVERY => 5;   # seconds between ● marker refreshes
-sub _refresh_running {
+use constant REFRESH_EVERY => 5;   # seconds between automatic list refreshes
+use constant WORKING_FRESH_SECS => 15;   # session file written this recently = working
+# Upgrade each running session's flag to 'working' or 'waiting' from how
+# recently its transcript was written. A _file shared between sessions (one
+# database) says nothing about a single session; its epoch is used instead.
+sub annotate_running {
     my ($sessions, $running) = @_;
-    my %seen;
-    %$running = ();
+    my $now = time;
+    my %file_count;
+    $file_count{ $_->{_file} }++ for grep { $_->{_file} } @$sessions;
     for my $s (@$sessions) {
-        next if $seen{ref $s->{_adapter}}++;
-        %$running = (%$running, $s->{_adapter}->running);
+        my $id = $s->{id};
+        next unless defined $id && $running->{$id};
+        my $last;
+        if ($s->{_file} && $file_count{ $s->{_file} } == 1) {
+            $last = (stat $s->{_file})[9] // 0;
+            if ($now - $last > WORKING_FRESH_SECS && $s->{_dir}) {
+                for my $f (_find_jsonl_files($s->{_dir})) {
+                    my $m = (stat $f)[9] // 0;
+                    $last = $m if $m > $last;
+                }
+            }
+        } else {
+            $last = $s->{epoch} // 0;
+        }
+        $running->{$id} = ($now - $last <= WORKING_FRESH_SECS) ? 'working' : 'waiting';
     }
 }
 my ($OLD_TERM, $ROWS, $COLS);
@@ -180,8 +208,9 @@ sub _move_cursor {
     return $cursor;
 }
 sub interactive_select {
-    my ($self, $sessions, $running) = @_;
+    my ($self, $sessions, $running, $reload) = @_;
     $running //= {};
+    $reload  //= sub { ($sessions, $running) };
     my $state   = _load_state();
     my %sel_ids = map { $_ => 1 } @{ $state->{selected} // [] };
     my $group_by = $state->{grouped} // '';           # '', 'path' or 'agent'
@@ -191,7 +220,10 @@ sub interactive_select {
     my $offset      = 0;
     my $filter      = '';
     my $fulltext    = '';
-    my ($ft_sig, @ft_hits, $ft_match);   # cached full-text results; the scan reads every session file
+    # cached full-text results, by session id so they survive a reload;
+    # the scan reads every session file
+    my ($ft_sig, %ft_ids, $ft_match);
+    my $keep_id;   # session the cursor should stay on after a reload
     my @sort_cols = qw(selected running agent date size session path title);
     my $sort_idx  = 3;
     my $sort_rev  = 1;
@@ -201,9 +233,11 @@ sub interactive_select {
     local $SIG{WINCH} = sub { $RESIZED = 1 };
     print "\033[?25l";  
     my @result;
-    my $next_refresh = time + REFRESH_RUNNING_EVERY;
+    my $next_refresh = time + REFRESH_EVERY;
     while (1) {
         _check_resize();
+        _mark_continued($sessions);
+        _mark_forks($sessions);
         my @filtered = grep { ref $_ eq 'HASH' } @$sessions;
         if ($filter) {
             my $re = _qr($filter) // qr/(?!)/;
@@ -214,12 +248,13 @@ sub interactive_select {
         if ($fulltext) {
             my $sig = "$filter\0$fulltext\0$CASE_SENSITIVE";
             unless (defined $ft_sig && $ft_sig eq $sig) {
-                @ft_hits  = _fulltext_filter(\@filtered, $fulltext);
-                $ft_match = _match_map(@ft_hits);
+                my @hits  = _fulltext_filter(\@filtered, $fulltext);
+                %ft_ids   = map { $_->{id} => 1 } @hits;
+                $ft_match = _match_map(@hits);
                 $ft_sig   = $sig;
             }
-            _apply_match_rows(\@ft_hits, $ft_match);
-            @filtered = @ft_hits;
+            @filtered = grep { $ft_ids{ $_->{id} } } @filtered;
+            _apply_match_rows(\@filtered, $ft_match);
         } else {
             undef $ft_sig;
             delete $_->{_match} for @filtered;
@@ -229,6 +264,14 @@ sub interactive_select {
         my @entries = _build_entries($visible_sessions, $running, \%sel_ids, $group_by, $sort_col, $sort_rev);
         my $n       = scalar @entries;
         my $visible = $ROWS - 3 - 1;
+        if (defined $keep_id) {
+            for my $i (0 .. $#entries) {
+                next unless $entries[$i]{type} eq 'session' && $entries[$i]{session}{id} eq $keep_id;
+                $cursor = $i;
+                last;
+            }
+            undef $keep_id;
+        }
         ($cursor, $offset) = _clamp_list(\@entries, $cursor, $offset, $visible);
         _render(\@entries, $cursor, $offset, $visible, \%sel_ids, $group_by, $running, $filter, $fulltext, $sort_col, $sort_rev, $sort_mode);
         my $key = _read_key($next_refresh);
@@ -263,6 +306,9 @@ sub interactive_select {
                 push @to_open, $e->{session} if $e && $e->{type} eq 'session';
             }
             if (@to_open) {
+                my $swap = _offer_continuations(\@to_open, $sessions);
+                next unless defined $swap;
+                @to_open = @$swap;
                 my @already_running = grep { $running->{ $_->{id} } } @to_open;
                 if (@already_running) {
                     my $ans = _confirm(scalar(@already_running) . " session(s) already running. Open anyway? [y/N] ");
@@ -308,8 +354,13 @@ sub interactive_select {
             print "\033[2J";
         }
         elsif ($key eq 'r' || $key eq 'TICK') {
-            _refresh_running($sessions, $running);
-            $next_refresh = time + REFRESH_RUNNING_EVERY;
+            # re-sorting by date can move the session, so follow it by id
+            my $e = $entries[$cursor];
+            $keep_id = $e->{session}{id} if $e && $e->{type} eq 'session';
+            my ($s, $r) = do { local $App::Saisons::QUIET = 1; $reload->() };
+            @$sessions = @$s;
+            %$running  = %$r;
+            $next_refresh = time + REFRESH_EVERY;
         }
         elsif ($key eq 'v') {
             my $e = $entries[$cursor];
@@ -344,6 +395,29 @@ sub interactive_select {
                 undef $ft_sig;
                 $cursor = 0; $offset = 0;
                 _init_term(); print "\033[?25l";
+            }
+        }
+        elsif ($key eq 'f') {
+            my $e = $entries[$cursor];
+            if ($e && $e->{type} eq 'session') {
+                _restore_term(); print "\033[?25h";
+                my $fork = _do_fork($e->{session}, $sessions);
+                _init_term(); print "\033[?25l";
+                if ($fork) {   # open it, like ENTER
+                    _save_state({ selected => [keys %sel_ids], grouped => $group_by });
+                    @result = ($fork);
+                    last;
+                }
+            }
+        }
+        elsif ($key eq 'e') {
+            # marked sessions, or everything the list shows
+            my @to_export = _selected_sessions(\%sel_ids, \@filtered);
+            @to_export = @filtered unless @to_export;
+            if (@to_export) {
+                _restore_term(); print "\033[?25h";
+                _do_export(\@to_export);
+                _init_term(); print "\033[?25l\033[2J";
             }
         }
         elsif ($key eq '/' || $key eq '?') {
@@ -408,7 +482,7 @@ sub interactive_select {
                         # $filter, so only when none is active)
                         if (!$filter && @pv_stack && $pv_stack[-1][0] eq $query) {
                             $ft_sig   = "\0$query\0$CASE_SENSITIVE";
-                            @ft_hits  = @{ $pv_stack[-1][1] };
+                            %ft_ids   = map { $_->{id} => 1 } @{ $pv_stack[-1][1] };
                             $ft_match = $pv_stack[-1][2];
                         }
                     } else {
@@ -467,6 +541,59 @@ sub _selected_sessions {
     my %by_id = map { $_->{id} => $_ } @$sessions;
     return map { $by_id{$_} } grep { $by_id{$_} } keys %$sel_ids;
 }
+# A session continued after a context-limit handoff names its predecessor in
+# parent_id. Gives each predecessor a _continued list of the ids continuing
+# it, newest first; a predecessor continued more than once was forked.
+# Adds the forks saisons made itself to those the agents record
+sub _mark_forks {
+    my ($sessions) = @_;
+    my $forks = App::Saisons::Fork::forks();
+    $_->{fork_of} //= $forks->{ $_->{id} } for grep { ref $_ eq 'HASH' } @$sessions;
+}
+sub _mark_continued {
+    my ($sessions) = @_;
+    my @valid = grep { ref $_ eq 'HASH' } @$sessions;
+    my %by_id = map { $_->{id} => $_ } @valid;
+    delete $_->{_continued} for @valid;
+    for my $s (sort { ($b->{epoch} // 0) <=> ($a->{epoch} // 0) } @valid) {
+        my $p = defined $s->{parent_id} && $by_id{ $s->{parent_id} } or next;
+        push @{ $p->{_continued} }, $s->{id};
+    }
+}
+# Opening a session that was continued elsewhere is usually a mistake: it
+# lacks everything since the handoff. Offers the newest continuation instead.
+# Returns the sessions to open, or undef when the user cancels with ESC.
+sub _offer_continuations {
+    my ($to_open, $sessions) = @_;
+    my %by_id = map { $_->{id} => $_ } grep { ref $_ eq 'HASH' } @$sessions;
+    my $latest = sub {
+        my ($s, %seen) = @_;
+        $s = $by_id{ $s->{_continued}[0] }
+            while $s->{_continued} && $by_id{ $s->{_continued}[0] } && !$seen{ $s->{id} }++;
+        return $s;
+    };
+    my @old = grep { $_->{_continued} } @$to_open;
+    return $to_open unless @old;
+    my $prompt;
+    if (@old == 1) {
+        my $new = $latest->($old[0]);
+        $prompt = sprintf qq{%s "%s" ran out of context and was continued in %s "%s".\n\nOpen %s instead? [Y/n] },
+            substr($old[0]{id}, 0, 8), $old[0]{title}, substr($new->{id}, 0, 8), $new->{title},
+            substr($new->{id}, 0, 8);
+    } else {
+        $prompt = scalar(@old) . " sessions ran out of context and were continued in newer ones.\n\n"
+                . 'Open the newest continuations instead? [Y/n] ';
+    }
+    my $ans = _confirm($prompt);
+    return undef if $ans eq "\e";
+    return $to_open if $ans =~ /^n/i;
+    my (%seen, @open);
+    for my $s (@$to_open) {
+        my $t = $latest->($s);
+        push @open, $t unless $seen{ $t->{id} }++;
+    }
+    return \@open;
+}
 my %SORT_CMP = (
     selected => sub { ($_[1]{_sel}  // 0) <=> ($_[0]{_sel}  // 0) },
     running  => sub { ($_[1]{_run}  // 0) <=> ($_[0]{_run}  // 0) },
@@ -477,11 +604,16 @@ my %SORT_CMP = (
     path     => sub { $_[0]{cwd}           cmp $_[1]{cwd}           },
     title    => sub { lc($_[0]{title})     cmp lc($_[1]{title})     },
 );
+sub _run_rank {
+    my ($running, $id) = @_;
+    my $r = $running->{$id} or return 0;
+    return $r eq 'working' ? 2 : 1;
+}
 sub _sorted {
     my ($sessions, $sort_col, $sort_rev, $sel_ids, $running) = @_;
     my $cmp = $SORT_CMP{$sort_col} // $SORT_CMP{date};
     my @ann = map { { %$_, _sel => $sel_ids->{$_->{id}} ? 1 : 0,
-                           _run => $running->{$_->{id}} ? 1 : 0 } } @$sessions;
+                           _run => _run_rank($running, $_->{id}) } } @$sessions;
     my @sorted = sort { $cmp->($a, $b) } @ann;
     @sorted = reverse @sorted if $sort_rev;
     return @sorted;
@@ -492,7 +624,7 @@ sub _build_entries {
     my @valid = grep { ref $_ eq 'HASH' } @$sessions;
     if ($group_by) {
         my $group_key = $group_by eq 'agent'
-            ? sub { _short_class(ref $_[0]{_adapter}) }
+            ? sub { $_[0]{_adapter}->name }
             : sub { $_[0]{cwd} };
         my %by_dir;
         push @{ $by_dir{$group_key->($_)} }, $_ for @valid;
@@ -503,9 +635,9 @@ sub _build_entries {
         my $dir_cmp = $SORT_CMP{$sort_col} // $SORT_CMP{date};
         my @dirs = sort {
             my $ann_a = { %{$sorted_dir{$a}[0]}, _sel => $sel_ids->{$sorted_dir{$a}[0]{id}} ? 1 : 0,
-                                                 _run => $running->{$sorted_dir{$a}[0]{id}} ? 1 : 0 };
+                                                 _run => _run_rank($running, $sorted_dir{$a}[0]{id}) };
             my $ann_b = { %{$sorted_dir{$b}[0]}, _sel => $sel_ids->{$sorted_dir{$b}[0]{id}} ? 1 : 0,
-                                                 _run => $running->{$sorted_dir{$b}[0]{id}} ? 1 : 0 };
+                                                 _run => _run_rank($running, $sorted_dir{$b}[0]{id}) };
             $dir_cmp->($ann_a, $ann_b) || $a cmp $b
         } keys %sorted_dir;
         @dirs = reverse @dirs if $sort_rev;
@@ -518,12 +650,41 @@ sub _build_entries {
     }
     return _entry_rows(_sorted(\@valid, $sort_col, $sort_rev, $sel_ids, $running));
 }
+# Keeps each continuation chain together, where its first member falls in
+# sort order: the original on top and its continuations under it as a tree,
+# oldest first, so newer branches sit further down.
+# A session hangs under the one it continues, or else the one it was forked from
+sub _tree_parent { $_[0]{parent_id} // $_[0]{fork_of} }
 sub _entry_rows {
-    return map {
-        my $s = $_;
-        ({ type => 'session', session => $s },
-         map { { %$_, type => 'match' } } @{ $s->{_match} // [] });
-    } @_;
+    my @sessions = @_;
+    my %by_id = map { $_->{id} => $_ } @sessions;
+    my %kids;
+    for my $s (@sessions) {
+        my $p = _tree_parent($s);
+        push @{ $kids{$p} }, $s if defined $p && $by_id{$p} && $p ne $s->{id};
+    }
+    $_ = [ sort { ($a->{epoch} // 0) <=> ($b->{epoch} // 0) } @$_ ] for values %kids;
+    my $root_of = sub {
+        my ($s, %seen) = @_;
+        $s = $by_id{ _tree_parent($s) }
+            while defined _tree_parent($s) && $by_id{ _tree_parent($s) } && !$seen{ $s->{id} }++;
+        return $s;
+    };
+    my (%done, @rows);
+    my $walk;
+    $walk = sub {
+        my ($s, $lead, $branch) = @_;
+        return if $done{ $s->{id} }++;
+        my @k = @{ $kids{ $s->{id} } // [] };
+        push @rows, { type => 'session', session => $s, tree => $lead . $branch,
+                      shown_continuation => @k ? 1 : 0 },
+                    map { { %$_, type => 'match' } } @{ $s->{_match} // [] };
+        my $next = $lead . ($branch eq "\x{251c} " ? "\x{2502} " : $branch ? '  ' : '');
+        $walk->($k[$_], $next, $_ == $#k ? "\x{2514} " : "\x{251c} ") for 0 .. $#k;
+    };
+    $walk->($root_of->($_), '', '') for @sessions;
+    undef $walk;   # break the closure's self-reference
+    return @rows;
 }
 sub _truncate_path {
     my ($path, $width) = @_;
@@ -808,30 +969,52 @@ sub _render {
         my $no_title   = ($session->{title} // '') eq '(no title)';
         my $sel_mark       = $is_sel     ? "\x{2714}" : ' ';   # ✔ = 2 cols; absent = 2 spaces
         my $running_bullet = $is_running ? "\x{25cf}" : ' ';   # ● = 2 cols; absent = 2 spaces
-        my $tag   = _adapter_tag($session->{_adapter}, 0);
+        # a session continued elsewhere is history: the row is dimmed (the
+        # running bullet keeps its color) and its label says why it stopped.
+        # Dim text is unreadable on the cursor and selection bars, so those
+        # turn grey for it instead.
+        my $cont  = $session->{_continued};
+        my $bg = $active && $is_sel ? ($cont ? _col_old_active_sel : _col_active_sel)
+               : $active            ? ($cont ? _col_old_active     : _col_active)
+               : $is_sel            ? ($cont ? _col_old_sel        : _col_sel)
+               :                      '';
+        my $dim   = $cont && !$bg;
+        my $faint = $bg ? '' : color('faint');
+        my $tag   = _adapter_tag($session->{_adapter}, $dim ? 1 : 0);
         my $when  = sprintf "%-${rel_w}s",   _rel_time($session->{epoch});
         my $size  = sprintf "%-${size_w}s",  _fmt_size($session->{_size} // 0);
         my $id    = sprintf "%-${id_w}s",    substr($session->{id}, 0, $id_w);
-        my $raw_title = substr($session->{title}, 0, $title_w);
+        my $tree  = $entry->{tree} // '';
+        my $label = !$cont           ? ($session->{fork_of} && length $tree ? ' · fork' : '')
+                  : $entry->{shown_continuation} ? ' · ran out of context'
+                  :                    ' · continued in ' . substr($cont->[0], 0, $id_w);
+        my $text_w = $title_w - length $tree;
+        $text_w = 1 if $text_w < 1;
+        $label = '' if length($label) + 10 > $text_w;
+        my $raw_title = substr($session->{title}, 0, $text_w - length $label);
         my $raw_path  = $hide_path ? '' : _truncate_path($session->{cwd}, $path_w);
         if ($filter) {
             my $re = _qr($filter) // qr/(?!)/;
             $raw_title =~ s/$re/colored($1, 'bold reverse')/ge;
             $raw_path  =~ s/$re/colored($1, 'bold reverse')/ge unless $hide_path;
         }
-        my $title = sprintf "%-${title_w}s", $raw_title;
-        my $bg = $active && $is_sel ? _col_active_sel
-               : $active            ? _col_active
-               : $is_sel            ? _col_sel
-               :                      '';
+        # reset first: the path's green must not run on into the title
+        my $title = RESET . ($tree ? $faint . $tree . RESET : '')
+                  . ($no_title || $dim ? color('faint white') : _col_white)
+                  . $raw_title
+                  . ($label ? color('italic') . $label . "\e[23m" : '')   # 23 = italic off
+                  . ' ' x ($text_w - length(_strip_ansi($raw_title)) - length $label);
+        my $col = sub { color(($dim ? 'faint ' : '') . $_[0]) };
         my $row = $sel_mark . ' '
-             . ($is_running ? _col_boldgrn . $running_bullet . RESET : ' ') . ' '
-             . $tag . RESET . ' '
-             . _col_yellow . $when . ' '
-             . _col_cyan   . $size . ' '
-             . _col_cyan   . $id   . ' '
-             . ($hide_path ? '' : _col_green . $raw_path . ' ')
-             . ($no_title ? color('faint') : _col_white) . $title
+             . ($is_running ? ($is_running eq 'working' ? _col_boldyel : _col_boldgrn)
+                              . $running_bullet . RESET
+                            : ' ') . ' '
+             . ($dim ? color('faint') : '') . $tag . RESET . ' '
+             . $col->('yellow') . $when . ' '
+             . $col->('cyan')   . $size . ' '
+             . $col->('cyan')   . $id   . ' '
+             . ($hide_path ? '' : $col->('green') . $raw_path . ' ')
+             . $title
              . RESET;
         if ($bg) {
             # keep the column colors and re-arm the bar after every reset
@@ -859,7 +1042,7 @@ sub _render {
         ? sprintf('[←→] sort column  [↑↓] direction  [s/ENTER/ESC] done   sorting: %s   %d/%d%s',
             $sort_col . ($sort_rev ? '↓' : '↑'), $nsel, $n, $pct)
         : sprintf(
-        '[↑↓/jk] [PgUp/Dn] [SPC] select  [ENTER] open  [v]iew  [d]el  [m]ove  [t] %s  [s]ort  [r]efresh  [/] filter  [?] search  [a] all  [c] clear  [q]uit   %d/%d%s%s',
+        '[↑↓/jk] [PgUp/Dn] [SPC] select  [ENTER] open  [v]iew  [d]el  [m]ove  [f]ork  [e]xport  [t] %s  [s]ort  [r]efresh  [/] filter  [?] search  [a] all  [c] clear  [q]uit   %d/%d%s%s',
         $toggle_mode, $nsel, $n, $pct,
         ($filter   ? colored("  /filter: $filter",     'bold cyan')   : '')
       . ($fulltext ? colored("  ?search: $fulltext",   'bold yellow') : ''));
@@ -885,6 +1068,10 @@ sub _peek {
     push @lines, { text => _str_bold('Path:    ') . _str_boldgrn($session->{cwd}) };
     push @lines, { text => _str_bold('ID:      ') . _str_boldcyn($session->{id}) };
     push @lines, { text => _str_bold('File:    ') . ($session->{_file} // '') };
+    push @lines, { text => _str_bold('Continues:    ') . _str_boldcyn($session->{parent_id}) }
+        if $session->{parent_id};
+    push @lines, { text => _str_bold('Continued in: ') . _str_boldcyn(join ', ', @{ $session->{_continued} }) }
+        if $session->{_continued};
     push @lines, { text => _str_dim('-' x ($cols - 2)) };
     for my $msg (@msgs) {
         my $is_user = $msg->{role} eq 'user';
@@ -1022,6 +1209,64 @@ sub _do_delete {
         @$sessions = grep { !$deleted_ids{$_->{id}} } @$sessions;
     }
 }
+# Asks a question on the plain terminal; returns the answer line, or $default
+# for an empty one
+sub _ask {
+    my ($question, $default) = @_;
+    print $question;
+    my $ans = <STDIN> // '';
+    chomp $ans;
+    return length $ans ? $ans : $default;
+}
+# Shows a message until Enter; returns undef, for "return _pause(...)"
+sub _pause { print "\n", @_, "\nPress Enter..."; <STDIN>; return undef }
+# Forks $session into a folder the user picks, creating it (as a git
+# worktree when they want) and warning about sessions already there.
+# Returns the fork, or undef when it was not made.
+sub _do_fork {
+    my ($session, $sessions) = @_;
+    my $adapter = $session->{_adapter};
+    print "\033[2J\033[H", _str_bold('Fork: '), $session->{title}, "\n",
+          _str_bold('From: '), _str_boldgrn($session->{cwd}), "\n\n";
+    return _pause($adapter->name . ' sessions cannot be forked yet.')
+        unless $adapter->can('fork_session');
+    my $dir = _ask("Folder for the fork [$session->{cwd}]: ", $session->{cwd});
+    $dir =~ s{^~(?=/|$)}{$ENV{HOME}};
+    $dir = File::Spec->rel2abs($dir);
+    $dir =~ s{(?<=.)/+$}{};
+    my $one = $adapter->can('one_session_per_folder') && $adapter->one_session_per_folder;
+    return _pause($adapter->name . ' keeps one chat history per folder, so a fork needs a different folder.')
+        if $one && App::Saisons::same_dir($dir, $session->{cwd});
+
+    if (!-d $dir) {
+        my $repo = App::Saisons::Fork::git_root($session->{cwd});
+        if ($repo && _ask("\n$dir does not exist. Create it as a git worktree of $repo on a new branch? [Y/n] ", 'y') =~ /^y/i) {
+            (my $branch = $dir) =~ s{.*/}{};
+            $branch = _ask("Branch name [$branch]: ", $branch);
+            eval { App::Saisons::Fork::add_worktree($repo, $dir, $branch); 1 }
+                or return _pause(_str_boldred($@));
+        }
+        else {
+            eval { File::Path::make_path($dir); 1 } && -d $dir
+                or return _pause(_str_boldred("Cannot create $dir: " . ($@ || $!)));
+        }
+    }
+
+    my @here = grep { ref $_ eq 'HASH' && App::Saisons::same_dir($_->{cwd}, $dir) } @$sessions;
+    if (@here) {
+        print "\n$dir already has " . scalar(@here) . " session(s):\n";
+        printf "  %s  %-8s  %s  checksum %s\n", _adapter_tag($_->{_adapter}, 0) . RESET,
+            substr($_->{id}, 0, 8), $_->{title}, App::Saisons::Fork::checksum($_) for @here;
+        return _pause($adapter->name . ' keeps one chat history per folder; pick another folder for the fork.')
+            if $one && grep { $_->{_adapter} == $adapter } @here;
+        return undef unless _ask("Create a new session in this folder anyway? [y/N] ", 'n') =~ /^y/i;
+    }
+
+    my $fork = eval { $adapter->fork_session($session, $dir) }
+        or return _pause(_str_boldred("Fork failed: $@"));
+    App::Saisons::Fork::record($fork->{id}, $session->{id});
+    return $fork;
+}
 sub _do_move {
     my ($chosen, $sessions, $sel_ids) = @_;
     print "\033[2J\033[H";
@@ -1042,6 +1287,23 @@ sub _do_move {
         print $ok ? _str_boldgrn("Moved $session->{id}\n") : _str_boldred("Error: $err\n");
     }
     print "Press Enter..."; <STDIN>;
+}
+sub _do_export {
+    my ($chosen) = @_;
+    my $default = App::Saisons::Transfer::default_file();
+    print "\033[2J\033[H";
+    print _str_bold('Export ' . scalar(@$chosen) . " session(s)\n\n");
+    print 'File [' . _str_boldgrn($default) . ']: ';
+    my $file = <STDIN>;
+    return unless defined $file;
+    $file =~ s/^\s+|\s+$//g;
+    $file = $default unless length $file;
+    $file =~ s{^~(?=/|$)}{$ENV{HOME}};
+    print "\n";
+    my $r = eval { App::Saisons::Transfer::export_sessions($chosen, $file) };
+    print $r ? _str_boldgrn(join("\n", App::Saisons::Transfer::export_summary($r)) . "\n")
+             : _str_boldred("Export failed: $@");
+    print "\nPress Enter..."; <STDIN>;
 }
 # last component of a class name; s///r needs perl >= 5.14, we support 5.10
 sub _short_class {

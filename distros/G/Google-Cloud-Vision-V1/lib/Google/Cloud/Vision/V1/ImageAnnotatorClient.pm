@@ -17,7 +17,7 @@ use Google::Cloud::Vision::V1::ProductSearchService;
 use Google::Cloud::Vision::V1::ProductSearch;
 use Google::Cloud::Vision::V1::ImageAnnotator;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

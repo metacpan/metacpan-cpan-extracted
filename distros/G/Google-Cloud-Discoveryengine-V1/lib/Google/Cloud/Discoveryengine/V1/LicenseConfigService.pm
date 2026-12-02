@@ -331,22 +331,6 @@ EOF
 # === Service Client: Google::Cloud::Discoveryengine::V1::LicenseConfigService::LicenseConfigServiceClient ===
 package Google::Cloud::Discoveryengine::V1::LicenseConfigService::LicenseConfigServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::LicenseConfigService::LicenseConfigServiceClient
-
-Client stub representing the remote C<LicenseConfigService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -474,11 +458,62 @@ Google::Cloud::Discoveryengine::V1::LicenseConfigService - Compiled Protocol Buf
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::LicenseConfigService::LicenseConfigServiceClient->new();
+    my $resp   = $client->create_license_config($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/license_config_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::LicenseConfigService::LicenseConfigServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.LicenseConfigService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::LicenseConfigService::LicenseConfigServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_license_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.LicenseConfigService.CreateLicenseConfig>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::LicenseConfigService::CreateLicenseConfigRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig> object.
+
+=item * B<update_license_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.LicenseConfigService.UpdateLicenseConfig>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::LicenseConfigService::UpdateLicenseConfigRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig> object.
+
+=item * B<get_license_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.LicenseConfigService.GetLicenseConfig>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::LicenseConfigService::GetLicenseConfigRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig> object.
+
+=item * B<list_license_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.LicenseConfigService.ListLicenseConfigs>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::LicenseConfigService::ListLicenseConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::LicenseConfigService::ListLicenseConfigsResponse> object.
+
+=item * B<distribute_license_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.LicenseConfigService.DistributeLicenseConfig>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::LicenseConfigService::DistributeLicenseConfigRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::LicenseConfigService::DistributeLicenseConfigResponse> object.
+
+=item * B<retract_license_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.LicenseConfigService.RetractLicenseConfig>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::LicenseConfigService::RetractLicenseConfigRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::LicenseConfigService::RetractLicenseConfigResponse> object.
+
+=back
 
 =head1 MESSAGES
 

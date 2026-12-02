@@ -410,7 +410,20 @@ EOF
     # Field: storage_server_type Type: 9 ()
     # Field: exascale_config Type: 11 (.google.cloud.oracledatabase.v1.ExascaleConfig)
 
-# Enum: CloudExadataInfrastructureProperties::State
+# Enum: Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State
+{
+    package Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        AVAILABLE => 2,
+        UPDATING => 3,
+        TERMINATING => 4,
+        TERMINATED => 5,
+        FAILED => 6,
+        MAINTENANCE_IN_PROGRESS => 7,
+    };
+}
 our $CloudExadataInfrastructureProperties_STATE_UNSPECIFIED = 0;
 our $CloudExadataInfrastructureProperties_PROVISIONING = 1;
 our $CloudExadataInfrastructureProperties_AVAILABLE = 2;
@@ -439,12 +452,28 @@ our $CloudExadataInfrastructureProperties_MAINTENANCE_IN_PROGRESS = 7;
     # Field: custom_action_timeout_mins Type: 5 ()
     # Field: is_custom_action_timeout_enabled Type: 8 ()
 
-# Enum: MaintenanceWindow::MaintenanceWindowPreference
+# Enum: Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::MaintenanceWindowPreference
+{
+    package Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::MaintenanceWindowPreference;
+    use constant {
+        MAINTENANCE_WINDOW_PREFERENCE_UNSPECIFIED => 0,
+        CUSTOM_PREFERENCE => 1,
+        NO_PREFERENCE => 2,
+    };
+}
 our $MaintenanceWindow_MAINTENANCE_WINDOW_PREFERENCE_UNSPECIFIED = 0;
 our $MaintenanceWindow_CUSTOM_PREFERENCE = 1;
 our $MaintenanceWindow_NO_PREFERENCE = 2;
 
-# Enum: MaintenanceWindow::PatchingMode
+# Enum: Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::PatchingMode
+{
+    package Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::PatchingMode;
+    use constant {
+        PATCHING_MODE_UNSPECIFIED => 0,
+        ROLLING => 1,
+        NON_ROLLING => 2,
+    };
+}
 our $MaintenanceWindow_PATCHING_MODE_UNSPECIFIED = 0;
 our $MaintenanceWindow_ROLLING = 1;
 our $MaintenanceWindow_NON_ROLLING = 2;
@@ -764,25 +793,27 @@ Output only. The Exascale configuration for the Exadata Infrastructure.
 
 =back
 
-=head3 Enum: CloudExadataInfrastructureProperties::State
+=head3 Enum: Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State> (e.g. C<Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State::PROVISIONING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State::AVAILABLE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State::UPDATING> => C<3>
 
-=item * C<TERMINATING> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State::TERMINATING> => C<4>
 
-=item * C<TERMINATED> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State::TERMINATED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State::FAILED> => C<6>
 
-=item * C<MAINTENANCE_IN_PROGRESS> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructureProperties::State::MAINTENANCE_IN_PROGRESS> => C<7>
 
 =back
 
@@ -904,27 +935,31 @@ Optional. If true, enables the configuration of a custom action timeout
 
 =back
 
-=head3 Enum: MaintenanceWindow::MaintenanceWindowPreference
+=head3 Enum: Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::MaintenanceWindowPreference
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::MaintenanceWindowPreference> (e.g. C<Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::MaintenanceWindowPreference::MAINTENANCE_WINDOW_PREFERENCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MAINTENANCE_WINDOW_PREFERENCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::MaintenanceWindowPreference::MAINTENANCE_WINDOW_PREFERENCE_UNSPECIFIED> => C<0>
 
-=item * C<CUSTOM_PREFERENCE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::MaintenanceWindowPreference::CUSTOM_PREFERENCE> => C<1>
 
-=item * C<NO_PREFERENCE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::MaintenanceWindowPreference::NO_PREFERENCE> => C<2>
 
 =back
 
-=head3 Enum: MaintenanceWindow::PatchingMode
+=head3 Enum: Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::PatchingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::PatchingMode> (e.g. C<Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::PatchingMode::PATCHING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PATCHING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::PatchingMode::PATCHING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<ROLLING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::PatchingMode::ROLLING> => C<1>
 
-=item * C<NON_ROLLING> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadataInfra::MaintenanceWindow::PatchingMode::NON_ROLLING> => C<2>
 
 =back
 

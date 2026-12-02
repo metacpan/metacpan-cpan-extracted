@@ -996,12 +996,31 @@ EOF
 # === Message: Google::Storage::V1::StorageResources::CommonEnums ===
     # Fields for CommonEnums
 
-# Enum: CommonEnums::Projection
+# Enum: Google::Storage::V1::StorageResources::CommonEnums::Projection
+{
+    package Google::Storage::V1::StorageResources::CommonEnums::Projection;
+    use constant {
+        PROJECTION_UNSPECIFIED => 0,
+        NO_ACL => 1,
+        FULL => 2,
+    };
+}
 our $CommonEnums_PROJECTION_UNSPECIFIED = 0;
 our $CommonEnums_NO_ACL = 1;
 our $CommonEnums_FULL = 2;
 
-# Enum: CommonEnums::PredefinedBucketAcl
+# Enum: Google::Storage::V1::StorageResources::CommonEnums::PredefinedBucketAcl
+{
+    package Google::Storage::V1::StorageResources::CommonEnums::PredefinedBucketAcl;
+    use constant {
+        PREDEFINED_BUCKET_ACL_UNSPECIFIED => 0,
+        BUCKET_ACL_AUTHENTICATED_READ => 1,
+        BUCKET_ACL_PRIVATE => 2,
+        BUCKET_ACL_PROJECT_PRIVATE => 3,
+        BUCKET_ACL_PUBLIC_READ => 4,
+        BUCKET_ACL_PUBLIC_READ_WRITE => 5,
+    };
+}
 our $CommonEnums_PREDEFINED_BUCKET_ACL_UNSPECIFIED = 0;
 our $CommonEnums_BUCKET_ACL_AUTHENTICATED_READ = 1;
 our $CommonEnums_BUCKET_ACL_PRIVATE = 2;
@@ -1009,7 +1028,19 @@ our $CommonEnums_BUCKET_ACL_PROJECT_PRIVATE = 3;
 our $CommonEnums_BUCKET_ACL_PUBLIC_READ = 4;
 our $CommonEnums_BUCKET_ACL_PUBLIC_READ_WRITE = 5;
 
-# Enum: CommonEnums::PredefinedObjectAcl
+# Enum: Google::Storage::V1::StorageResources::CommonEnums::PredefinedObjectAcl
+{
+    package Google::Storage::V1::StorageResources::CommonEnums::PredefinedObjectAcl;
+    use constant {
+        PREDEFINED_OBJECT_ACL_UNSPECIFIED => 0,
+        OBJECT_ACL_AUTHENTICATED_READ => 1,
+        OBJECT_ACL_BUCKET_OWNER_FULL_CONTROL => 2,
+        OBJECT_ACL_BUCKET_OWNER_READ => 3,
+        OBJECT_ACL_PRIVATE => 4,
+        OBJECT_ACL_PROJECT_PRIVATE => 5,
+        OBJECT_ACL_PUBLIC_READ => 6,
+    };
+}
 our $CommonEnums_PREDEFINED_OBJECT_ACL_UNSPECIFIED = 0;
 our $CommonEnums_OBJECT_ACL_AUTHENTICATED_READ = 1;
 our $CommonEnums_OBJECT_ACL_BUCKET_OWNER_FULL_CONTROL = 2;
@@ -1658,53 +1689,59 @@ A collection of enums used in multiple places throughout the API.
 
 Inherits from L<Protobuf::Message>.
 
-=head3 Enum: CommonEnums::Projection
+=head3 Enum: Google::Storage::V1::StorageResources::CommonEnums::Projection
+
+Enum values are exposed as constants in C<Google::Storage::V1::StorageResources::CommonEnums::Projection> (e.g. C<Google::Storage::V1::StorageResources::CommonEnums::Projection::PROJECTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROJECTION_UNSPECIFIED> => C<0>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::Projection::PROJECTION_UNSPECIFIED> => C<0>
 
-=item * C<NO_ACL> => C<1>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::Projection::NO_ACL> => C<1>
 
-=item * C<FULL> => C<2>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::Projection::FULL> => C<2>
 
 =back
 
-=head3 Enum: CommonEnums::PredefinedBucketAcl
+=head3 Enum: Google::Storage::V1::StorageResources::CommonEnums::PredefinedBucketAcl
+
+Enum values are exposed as constants in C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedBucketAcl> (e.g. C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedBucketAcl::PREDEFINED_BUCKET_ACL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PREDEFINED_BUCKET_ACL_UNSPECIFIED> => C<0>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedBucketAcl::PREDEFINED_BUCKET_ACL_UNSPECIFIED> => C<0>
 
-=item * C<BUCKET_ACL_AUTHENTICATED_READ> => C<1>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedBucketAcl::BUCKET_ACL_AUTHENTICATED_READ> => C<1>
 
-=item * C<BUCKET_ACL_PRIVATE> => C<2>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedBucketAcl::BUCKET_ACL_PRIVATE> => C<2>
 
-=item * C<BUCKET_ACL_PROJECT_PRIVATE> => C<3>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedBucketAcl::BUCKET_ACL_PROJECT_PRIVATE> => C<3>
 
-=item * C<BUCKET_ACL_PUBLIC_READ> => C<4>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedBucketAcl::BUCKET_ACL_PUBLIC_READ> => C<4>
 
-=item * C<BUCKET_ACL_PUBLIC_READ_WRITE> => C<5>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedBucketAcl::BUCKET_ACL_PUBLIC_READ_WRITE> => C<5>
 
 =back
 
-=head3 Enum: CommonEnums::PredefinedObjectAcl
+=head3 Enum: Google::Storage::V1::StorageResources::CommonEnums::PredefinedObjectAcl
+
+Enum values are exposed as constants in C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedObjectAcl> (e.g. C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedObjectAcl::PREDEFINED_OBJECT_ACL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PREDEFINED_OBJECT_ACL_UNSPECIFIED> => C<0>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedObjectAcl::PREDEFINED_OBJECT_ACL_UNSPECIFIED> => C<0>
 
-=item * C<OBJECT_ACL_AUTHENTICATED_READ> => C<1>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedObjectAcl::OBJECT_ACL_AUTHENTICATED_READ> => C<1>
 
-=item * C<OBJECT_ACL_BUCKET_OWNER_FULL_CONTROL> => C<2>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedObjectAcl::OBJECT_ACL_BUCKET_OWNER_FULL_CONTROL> => C<2>
 
-=item * C<OBJECT_ACL_BUCKET_OWNER_READ> => C<3>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedObjectAcl::OBJECT_ACL_BUCKET_OWNER_READ> => C<3>
 
-=item * C<OBJECT_ACL_PRIVATE> => C<4>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedObjectAcl::OBJECT_ACL_PRIVATE> => C<4>
 
-=item * C<OBJECT_ACL_PROJECT_PRIVATE> => C<5>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedObjectAcl::OBJECT_ACL_PROJECT_PRIVATE> => C<5>
 
-=item * C<OBJECT_ACL_PUBLIC_READ> => C<6>
+=item * C<Google::Storage::V1::StorageResources::CommonEnums::PredefinedObjectAcl::OBJECT_ACL_PUBLIC_READ> => C<6>
 
 =back
 

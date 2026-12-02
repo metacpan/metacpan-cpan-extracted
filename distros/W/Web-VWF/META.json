@@ -155,6 +155,6 @@
          "web" : "https://github.com/nigelhorne/Web-VWF"
       }
    },
-   "version" : "0.004.2",
+   "version" : "0.004.3",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }

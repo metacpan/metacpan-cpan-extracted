@@ -495,7 +495,15 @@ EOF
     # Field: key_management_mode Type: 14 (.google.cloud.kms.v1.EkmConnection.KeyManagementMode)
     # Field: crypto_space_path Type: 9 ()
 
-# Enum: EkmConnection::KeyManagementMode
+# Enum: Google::Cloud::Kms::V1::EkmService::EkmConnection::KeyManagementMode
+{
+    package Google::Cloud::Kms::V1::EkmService::EkmConnection::KeyManagementMode;
+    use constant {
+        KEY_MANAGEMENT_MODE_UNSPECIFIED => 0,
+        MANUAL => 1,
+        CLOUD_KMS => 2,
+    };
+}
 our $EkmConnection_KEY_MANAGEMENT_MODE_UNSPECIFIED = 0;
 our $EkmConnection_MANUAL = 1;
 our $EkmConnection_CLOUD_KMS = 2;
@@ -514,22 +522,6 @@ our $EkmConnection_CLOUD_KMS = 2;
 
 # === Service Client: Google::Cloud::Kms::V1::EkmService::EkmServiceClient ===
 package Google::Cloud::Kms::V1::EkmService::EkmServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Kms::V1::EkmService::EkmServiceClient
-
-Client stub representing the remote C<EkmService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<kms.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -672,11 +664,67 @@ Google::Cloud::Kms::V1::EkmService - Compiled Protocol Buffers messages for goog
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Kms::V1::EkmService::EkmServiceClient->new();
+    my $resp   = $client->list_ekm_connections($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/kms/v1/ekm_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Kms::V1::EkmService::EkmServiceClient
+
+gRPC client stub for C<google.cloud.kms.v1.EkmService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Kms::V1::EkmService::EkmServiceClient->new(
+        target      => 'kms.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_ekm_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.EkmService.ListEkmConnections>.
+Accepts a C<Google::Cloud::Kms::V1::EkmService::ListEkmConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::EkmService::ListEkmConnectionsResponse> object.
+
+=item * B<get_ekm_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.EkmService.GetEkmConnection>.
+Accepts a C<Google::Cloud::Kms::V1::EkmService::GetEkmConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::EkmService::EkmConnection> object.
+
+=item * B<create_ekm_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.EkmService.CreateEkmConnection>.
+Accepts a C<Google::Cloud::Kms::V1::EkmService::CreateEkmConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::EkmService::EkmConnection> object.
+
+=item * B<update_ekm_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.EkmService.UpdateEkmConnection>.
+Accepts a C<Google::Cloud::Kms::V1::EkmService::UpdateEkmConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::EkmService::EkmConnection> object.
+
+=item * B<get_ekm_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.EkmService.GetEkmConfig>.
+Accepts a C<Google::Cloud::Kms::V1::EkmService::GetEkmConfigRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::EkmService::EkmConfig> object.
+
+=item * B<update_ekm_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.EkmService.UpdateEkmConfig>.
+Accepts a C<Google::Cloud::Kms::V1::EkmService::UpdateEkmConfigRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::EkmService::EkmConfig> object.
+
+=item * B<verify_connectivity>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.EkmService.VerifyConnectivity>.
+Accepts a C<Google::Cloud::Kms::V1::EkmService::VerifyConnectivityRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::EkmService::VerifyConnectivityResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1046,15 +1094,17 @@ field is required if
 
 =back
 
-=head3 Enum: EkmConnection::KeyManagementMode
+=head3 Enum: Google::Cloud::Kms::V1::EkmService::EkmConnection::KeyManagementMode
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::EkmService::EkmConnection::KeyManagementMode> (e.g. C<Google::Cloud::Kms::V1::EkmService::EkmConnection::KeyManagementMode::KEY_MANAGEMENT_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KEY_MANAGEMENT_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::EkmService::EkmConnection::KeyManagementMode::KEY_MANAGEMENT_MODE_UNSPECIFIED> => C<0>
 
-=item * C<MANUAL> => C<1>
+=item * C<Google::Cloud::Kms::V1::EkmService::EkmConnection::KeyManagementMode::MANUAL> => C<1>
 
-=item * C<CLOUD_KMS> => C<2>
+=item * C<Google::Cloud::Kms::V1::EkmService::EkmConnection::KeyManagementMode::CLOUD_KMS> => C<2>
 
 =back
 

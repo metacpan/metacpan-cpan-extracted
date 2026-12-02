@@ -634,6 +634,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Visionai::V1::LvaService::Registry ===
+{
+    package Google::Cloud::Visionai::V1::LvaService::Registry;
+    use constant {
+        REGISTRY_UNSPECIFIED => 0,
+        PUBLIC => 1,
+        PRIVATE => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Visionai::V1::LvaService::ListOperatorsRequest ===
@@ -786,22 +796,6 @@ EOF
 
 # === Service Client: Google::Cloud::Visionai::V1::LvaService::LiveVideoAnalyticsClient ===
 package Google::Cloud::Visionai::V1::LvaService::LiveVideoAnalyticsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Visionai::V1::LvaService::LiveVideoAnalyticsClient
-
-Client stub representing the remote C<LiveVideoAnalytics> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<visionai.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1087,11 +1081,138 @@ Google::Cloud::Visionai::V1::LvaService - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Visionai::V1::LvaService::LiveVideoAnalyticsClient->new();
+    my $resp   = $client->list_public_operators($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/visionai/v1/lva_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Visionai::V1::LvaService::LiveVideoAnalyticsClient
+
+gRPC client stub for C<google.cloud.visionai.v1.LiveVideoAnalytics> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Visionai::V1::LvaService::LiveVideoAnalyticsClient->new(
+        target      => 'visionai.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_public_operators>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.ListPublicOperators>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::ListPublicOperatorsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::LvaService::ListPublicOperatorsResponse> object.
+
+=item * B<resolve_operator_info>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.ResolveOperatorInfo>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::ResolveOperatorInfoRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::LvaService::ResolveOperatorInfoResponse> object.
+
+=item * B<list_operators>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.ListOperators>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::ListOperatorsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::LvaService::ListOperatorsResponse> object.
+
+=item * B<get_operator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.GetOperator>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::GetOperatorRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::LvaResources::Operator> object.
+
+=item * B<create_operator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.CreateOperator>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::CreateOperatorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_operator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.UpdateOperator>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::UpdateOperatorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_operator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.DeleteOperator>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::DeleteOperatorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_analyses>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.ListAnalyses>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::ListAnalysesRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::LvaService::ListAnalysesResponse> object.
+
+=item * B<get_analysis>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.GetAnalysis>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::GetAnalysisRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::LvaResources::Analysis> object.
+
+=item * B<create_analysis>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.CreateAnalysis>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::CreateAnalysisRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_analysis>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.UpdateAnalysis>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::UpdateAnalysisRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_analysis>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.DeleteAnalysis>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::DeleteAnalysisRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_processes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.ListProcesses>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::ListProcessesRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::LvaService::ListProcessesResponse> object.
+
+=item * B<get_process>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.GetProcess>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::GetProcessRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::LvaResources::Process> object.
+
+=item * B<create_process>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.CreateProcess>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::CreateProcessRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_process>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.UpdateProcess>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::UpdateProcessRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_process>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.DeleteProcess>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::DeleteProcessRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<batch_run_process>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.LiveVideoAnalytics.BatchRunProcess>.
+Accepts a C<Google::Cloud::Visionai::V1::LvaService::BatchRunProcessRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Visionai::V1::LvaService::Registry
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::LvaService::Registry> (e.g. C<Google::Cloud::Visionai::V1::LvaService::Registry::REGISTRY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Visionai::V1::LvaService::Registry::REGISTRY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Visionai::V1::LvaService::Registry::PUBLIC> => C<1>
+
+=item * C<Google::Cloud::Visionai::V1::LvaService::Registry::PRIVATE> => C<2>
+
+=back
 
 =head1 MESSAGES
 

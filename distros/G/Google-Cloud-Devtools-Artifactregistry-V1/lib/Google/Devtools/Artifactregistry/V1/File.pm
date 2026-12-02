@@ -188,7 +188,16 @@ EOF
     # Field: type Type: 14 (.google.devtools.artifactregistry.v1.Hash.HashType)
     # Field: value Type: 12 ()
 
-# Enum: Hash::HashType
+# Enum: Google::Devtools::Artifactregistry::V1::File::Hash::HashType
+{
+    package Google::Devtools::Artifactregistry::V1::File::Hash::HashType;
+    use constant {
+        HASH_TYPE_UNSPECIFIED => 0,
+        SHA256 => 1,
+        MD5 => 2,
+        DIRSUM_SHA256 => 3,
+    };
+}
 our $Hash_HASH_TYPE_UNSPECIFIED = 0;
 our $Hash_SHA256 = 1;
 our $Hash_MD5 = 2;
@@ -292,17 +301,19 @@ The hash value.
 
 =back
 
-=head3 Enum: Hash::HashType
+=head3 Enum: Google::Devtools::Artifactregistry::V1::File::Hash::HashType
+
+Enum values are exposed as constants in C<Google::Devtools::Artifactregistry::V1::File::Hash::HashType> (e.g. C<Google::Devtools::Artifactregistry::V1::File::Hash::HashType::HASH_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HASH_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Artifactregistry::V1::File::Hash::HashType::HASH_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SHA256> => C<1>
+=item * C<Google::Devtools::Artifactregistry::V1::File::Hash::HashType::SHA256> => C<1>
 
-=item * C<MD5> => C<2>
+=item * C<Google::Devtools::Artifactregistry::V1::File::Hash::HashType::MD5> => C<2>
 
-=item * C<DIRSUM_SHA256> => C<3>
+=item * C<Google::Devtools::Artifactregistry::V1::File::Hash::HashType::DIRSUM_SHA256> => C<3>
 
 =back
 

@@ -224,7 +224,16 @@ EOF
     # Field: label_properties_pattern Type: 11 (.google.cloud.apptopology.v1.LabelPropertiesPattern)
     # Field: alias Type: 9 ()
 
-# Enum: EdgePattern::Direction
+# Enum: Google::Cloud::Apptopology::V1::Query::EdgePattern::Direction
+{
+    package Google::Cloud::Apptopology::V1::Query::EdgePattern::Direction;
+    use constant {
+        DIRECTION_UNSPECIFIED => 0,
+        ANY => 1,
+        TO => 2,
+        FROM => 3,
+    };
+}
 our $EdgePattern_DIRECTION_UNSPECIFIED = 0;
 our $EdgePattern_ANY = 1;
 our $EdgePattern_TO = 2;
@@ -366,17 +375,19 @@ otherwise an error will be returned.
 
 =back
 
-=head3 Enum: EdgePattern::Direction
+=head3 Enum: Google::Cloud::Apptopology::V1::Query::EdgePattern::Direction
+
+Enum values are exposed as constants in C<Google::Cloud::Apptopology::V1::Query::EdgePattern::Direction> (e.g. C<Google::Cloud::Apptopology::V1::Query::EdgePattern::Direction::DIRECTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIRECTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apptopology::V1::Query::EdgePattern::Direction::DIRECTION_UNSPECIFIED> => C<0>
 
-=item * C<ANY> => C<1>
+=item * C<Google::Cloud::Apptopology::V1::Query::EdgePattern::Direction::ANY> => C<1>
 
-=item * C<TO> => C<2>
+=item * C<Google::Cloud::Apptopology::V1::Query::EdgePattern::Direction::TO> => C<2>
 
-=item * C<FROM> => C<3>
+=item * C<Google::Cloud::Apptopology::V1::Query::EdgePattern::Direction::FROM> => C<3>
 
 =back
 

@@ -1094,6 +1094,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::DependencyType ===
+{
+    package Google::Cloud::Datacatalog::Lineage::V1::Lineage::DependencyType;
+    use constant {
+        DEPENDENCY_TYPE_UNSPECIFIED => 0,
+        EXACT_COPY => 1,
+        OTHER => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Datacatalog::Lineage::V1::Lineage::Process ===
@@ -1112,7 +1122,17 @@ EOF
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
     # Field: state Type: 14 (.google.cloud.datacatalog.lineage.v1.Run.State)
 
-# Enum: Run::State
+# Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run::State
+{
+    package Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run::State;
+    use constant {
+        UNKNOWN => 0,
+        STARTED => 1,
+        COMPLETED => 2,
+        FAILED => 3,
+        ABORTED => 4,
+    };
+}
 our $Run_UNKNOWN = 0;
 our $Run_STARTED = 1;
 our $Run_COMPLETED = 2;
@@ -1150,14 +1170,32 @@ our $Run_ABORTED = 4;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: OperationMetadata::State
+# Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::State
+{
+    package Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+    };
+}
 our $OperationMetadata_STATE_UNSPECIFIED = 0;
 our $OperationMetadata_PENDING = 1;
 our $OperationMetadata_RUNNING = 2;
 our $OperationMetadata_SUCCEEDED = 3;
 our $OperationMetadata_FAILED = 4;
 
-# Enum: OperationMetadata::Type
+# Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::Type
+{
+    package Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        DELETE => 1,
+        CREATE => 2,
+    };
+}
 our $OperationMetadata_TYPE_UNSPECIFIED = 0;
 our $OperationMetadata_DELETE = 1;
 our $OperationMetadata_CREATE = 2;
@@ -1321,7 +1359,22 @@ our $OperationMetadata_CREATE = 2;
     # Field: source_type Type: 14 (.google.cloud.datacatalog.lineage.v1.Origin.SourceType)
     # Field: name Type: 9 ()
 
-# Enum: Origin::SourceType
+# Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType
+{
+    package Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType;
+    use constant {
+        SOURCE_TYPE_UNSPECIFIED => 0,
+        CUSTOM => 1,
+        BIGQUERY => 2,
+        DATA_FUSION => 3,
+        COMPOSER => 4,
+        LOOKER_STUDIO => 5,
+        DATAPROC => 6,
+        VERTEX_AI => 7,
+        DATAFLOW => 8,
+        LOOKER_CORE => 9,
+    };
+}
 our $Origin_SOURCE_TYPE_UNSPECIFIED = 0;
 our $Origin_CUSTOM = 1;
 our $Origin_BIGQUERY = 2;
@@ -1351,12 +1404,27 @@ our $Origin_LOOKER_CORE = 9;
     # Field: filters Type: 11 (.google.cloud.datacatalog.lineage.v1.SearchLineageStreamingRequest.SearchFilters)
     # Field: limits Type: 11 (.google.cloud.datacatalog.lineage.v1.SearchLineageStreamingRequest.SearchLimits)
 
-# Enum: SearchLineageStreamingRequest::SearchDirection
+# Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::SearchDirection
+{
+    package Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::SearchDirection;
+    use constant {
+        SEARCH_DIRECTION_UNSPECIFIED => 0,
+        DOWNSTREAM => 1,
+        UPSTREAM => 2,
+    };
+}
 our $SearchLineageStreamingRequest_SEARCH_DIRECTION_UNSPECIFIED = 0;
 our $SearchLineageStreamingRequest_DOWNSTREAM = 1;
 our $SearchLineageStreamingRequest_UPSTREAM = 2;
 
-# Enum: SearchLineageStreamingRequest::EntitySet
+# Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::EntitySet
+{
+    package Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::EntitySet;
+    use constant {
+        ENTITY_SET_UNSPECIFIED => 0,
+        ENTITIES => 1,
+    };
+}
 our $SearchLineageStreamingRequest_ENTITY_SET_UNSPECIFIED = 0;
 our $SearchLineageStreamingRequest_ENTITIES = 1;
 
@@ -1367,22 +1435,6 @@ our $SearchLineageStreamingRequest_ENTITIES = 1;
 
 # === Service Client: Google::Cloud::Datacatalog::Lineage::V1::Lineage::LineageClient ===
 package Google::Cloud::Datacatalog::Lineage::V1::Lineage::LineageClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Datacatalog::Lineage::V1::Lineage::LineageClient
-
-Client stub representing the remote C<Lineage> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<datacatalog.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1668,11 +1720,138 @@ Google::Cloud::Datacatalog::Lineage::V1::Lineage - Compiled Protocol Buffers mes
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Datacatalog::Lineage::V1::Lineage::LineageClient->new();
+    my $resp   = $client->process_open_lineage_run_event($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/datacatalog/lineage/v1/lineage.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Datacatalog::Lineage::V1::Lineage::LineageClient
+
+gRPC client stub for C<google.cloud.datacatalog.lineage.v1.Lineage> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Datacatalog::Lineage::V1::Lineage::LineageClient->new(
+        target      => 'datacatalog.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<process_open_lineage_run_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.ProcessOpenLineageRunEvent>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::ProcessOpenLineageRunEventRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::ProcessOpenLineageRunEventResponse> object.
+
+=item * B<create_process>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.CreateProcess>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::CreateProcessRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Process> object.
+
+=item * B<update_process>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.UpdateProcess>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::UpdateProcessRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Process> object.
+
+=item * B<get_process>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.GetProcess>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::GetProcessRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Process> object.
+
+=item * B<list_processes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.ListProcesses>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::ListProcessesRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::ListProcessesResponse> object.
+
+=item * B<delete_process>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.DeleteProcess>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::DeleteProcessRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.CreateRun>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::CreateRunRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run> object.
+
+=item * B<update_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.UpdateRun>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::UpdateRunRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run> object.
+
+=item * B<get_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.GetRun>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::GetRunRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run> object.
+
+=item * B<list_runs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.ListRuns>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::ListRunsRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::ListRunsResponse> object.
+
+=item * B<delete_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.DeleteRun>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::DeleteRunRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_lineage_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.CreateLineageEvent>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::CreateLineageEventRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::LineageEvent> object.
+
+=item * B<get_lineage_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.GetLineageEvent>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::GetLineageEventRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::LineageEvent> object.
+
+=item * B<list_lineage_events>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.ListLineageEvents>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::ListLineageEventsRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::ListLineageEventsResponse> object.
+
+=item * B<delete_lineage_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.DeleteLineageEvent>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::DeleteLineageEventRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<search_links>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.SearchLinks>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLinksRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLinksResponse> object.
+
+=item * B<batch_search_link_processes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.BatchSearchLinkProcesses>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::BatchSearchLinkProcessesRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::BatchSearchLinkProcessesResponse> object.
+
+=item * B<search_lineage_streaming>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.lineage.v1.Lineage.SearchLineageStreaming>.
+Accepts a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Datacatalog::Lineage::V1::Lineage::DependencyType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::DependencyType> (e.g. C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::DependencyType::DEPENDENCY_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::DependencyType::DEPENDENCY_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::DependencyType::EXACT_COPY> => C<1>
+
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::DependencyType::OTHER> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -1780,19 +1959,21 @@ Required. The state of the run.
 
 =back
 
-=head3 Enum: Run::State
+=head3 Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run::State
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run::State> (e.g. C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run::State::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run::State::UNKNOWN> => C<0>
 
-=item * C<STARTED> => C<1>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run::State::STARTED> => C<1>
 
-=item * C<COMPLETED> => C<2>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run::State::COMPLETED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run::State::FAILED> => C<3>
 
-=item * C<ABORTED> => C<4>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Run::State::ABORTED> => C<4>
 
 =back
 
@@ -1976,31 +2157,35 @@ success. This field is unset if the operation is still ongoing.
 
 =back
 
-=head3 Enum: OperationMetadata::State
+=head3 Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::State> (e.g. C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::State::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::State::RUNNING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::State::FAILED> => C<4>
 
 =back
 
-=head3 Enum: OperationMetadata::Type
+=head3 Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::Type> (e.g. C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DELETE> => C<1>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::Type::DELETE> => C<1>
 
-=item * C<CREATE> => C<2>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::OperationMetadata::Type::CREATE> => C<2>
 
 =back
 
@@ -2936,29 +3121,31 @@ the lineage resource being created. Examples:
 
 =back
 
-=head3 Enum: Origin::SourceType
+=head3 Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType> (e.g. C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType::SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType::SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CUSTOM> => C<1>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType::CUSTOM> => C<1>
 
-=item * C<BIGQUERY> => C<2>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType::BIGQUERY> => C<2>
 
-=item * C<DATA_FUSION> => C<3>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType::DATA_FUSION> => C<3>
 
-=item * C<COMPOSER> => C<4>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType::COMPOSER> => C<4>
 
-=item * C<LOOKER_STUDIO> => C<5>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType::LOOKER_STUDIO> => C<5>
 
-=item * C<DATAPROC> => C<6>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType::DATAPROC> => C<6>
 
-=item * C<VERTEX_AI> => C<7>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType::VERTEX_AI> => C<7>
 
-=item * C<DATAFLOW> => C<8>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType::DATAFLOW> => C<8>
 
-=item * C<LOOKER_CORE> => C<9>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::Origin::SourceType::LOOKER_CORE> => C<9>
 
 =back
 
@@ -3059,25 +3246,29 @@ Optional. Limits for the search.
 
 =back
 
-=head3 Enum: SearchLineageStreamingRequest::SearchDirection
+=head3 Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::SearchDirection
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::SearchDirection> (e.g. C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::SearchDirection::SEARCH_DIRECTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEARCH_DIRECTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::SearchDirection::SEARCH_DIRECTION_UNSPECIFIED> => C<0>
 
-=item * C<DOWNSTREAM> => C<1>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::SearchDirection::DOWNSTREAM> => C<1>
 
-=item * C<UPSTREAM> => C<2>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::SearchDirection::UPSTREAM> => C<2>
 
 =back
 
-=head3 Enum: SearchLineageStreamingRequest::EntitySet
+=head3 Enum: Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::EntitySet
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::EntitySet> (e.g. C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::EntitySet::ENTITY_SET_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENTITY_SET_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::EntitySet::ENTITY_SET_UNSPECIFIED> => C<0>
 
-=item * C<ENTITIES> => C<1>
+=item * C<Google::Cloud::Datacatalog::Lineage::V1::Lineage::SearchLineageStreamingRequest::EntitySet::ENTITIES> => C<1>
 
 =back
 

@@ -121,7 +121,16 @@ EOF
     # Field: stats Type: 11 (.google.firestore.admin.v1.Backup.Stats)
     # Field: state Type: 14 (.google.firestore.admin.v1.Backup.State)
 
-# Enum: Backup::State
+# Enum: Google::Firestore::Admin::V1::Backup::Backup::State
+{
+    package Google::Firestore::Admin::V1::Backup::Backup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        NOT_AVAILABLE => 3,
+    };
+}
 our $Backup_STATE_UNSPECIFIED = 0;
 our $Backup_CREATING = 1;
 our $Backup_READY = 2;
@@ -237,17 +246,19 @@ Output only. The current state of the backup.
 
 =back
 
-=head3 Enum: Backup::State
+=head3 Enum: Google::Firestore::Admin::V1::Backup::Backup::State
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Backup::Backup::State> (e.g. C<Google::Firestore::Admin::V1::Backup::Backup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::Admin::V1::Backup::Backup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Firestore::Admin::V1::Backup::Backup::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Firestore::Admin::V1::Backup::Backup::State::READY> => C<2>
 
-=item * C<NOT_AVAILABLE> => C<3>
+=item * C<Google::Firestore::Admin::V1::Backup::Backup::State::NOT_AVAILABLE> => C<3>
 
 =back
 

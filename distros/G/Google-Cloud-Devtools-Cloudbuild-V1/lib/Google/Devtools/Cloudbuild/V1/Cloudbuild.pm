@@ -2737,7 +2737,15 @@ EOF
     # Field: generation Type: 3 ()
     # Field: source_fetcher Type: 14 (.google.devtools.cloudbuild.v1.StorageSource.SourceFetcher)
 
-# Enum: StorageSource::SourceFetcher
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::StorageSource::SourceFetcher
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::StorageSource::SourceFetcher;
+    use constant {
+        SOURCE_FETCHER_UNSPECIFIED => 0,
+        GSUTIL => 1,
+        GCS_FETCHER => 2,
+    };
+}
 our $StorageSource_SOURCE_FETCHER_UNSPECIFIED = 0;
 our $StorageSource_GSUTIL = 1;
 our $StorageSource_GCS_FETCHER = 2;
@@ -2892,7 +2900,22 @@ our $StorageSource_GCS_FETCHER = 2;
     # Field: failure_info Type: 11 (.google.devtools.cloudbuild.v1.Build.FailureInfo)
     # Field: dependencies Type: 11 (.google.devtools.cloudbuild.v1.Dependency)
 
-# Enum: Build::Status
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status;
+    use constant {
+        STATUS_UNKNOWN => 0,
+        PENDING => 10,
+        QUEUED => 1,
+        WORKING => 2,
+        SUCCESS => 3,
+        FAILURE => 4,
+        INTERNAL_ERROR => 5,
+        TIMEOUT => 6,
+        CANCELLED => 7,
+        EXPIRED => 9,
+    };
+}
 our $Build_STATUS_UNKNOWN = 0;
 our $Build_PENDING = 10;
 our $Build_QUEUED = 1;
@@ -2949,7 +2972,17 @@ our $Build_EXPIRED = 9;
     # Field: type Type: 14 (.google.devtools.cloudbuild.v1.Hash.HashType)
     # Field: value Type: 12 ()
 
-# Enum: Hash::HashType
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::Hash::HashType
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::Hash::HashType;
+    use constant {
+        NONE => 0,
+        SHA256 => 1,
+        MD5 => 2,
+        GO_MODULE_H1 => 3,
+        SHA512 => 4,
+    };
+}
 our $Hash_NONE = 0;
 our $Hash_SHA256 = 1;
 our $Hash_MD5 = 2;
@@ -3018,7 +3051,17 @@ our $Hash_SHA512 = 4;
     # Field: config Type: 11 (.google.devtools.cloudbuild.v1.ApprovalConfig)
     # Field: result Type: 11 (.google.devtools.cloudbuild.v1.ApprovalResult)
 
-# Enum: BuildApproval::State
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildApproval::State
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildApproval::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        APPROVED => 2,
+        REJECTED => 3,
+        CANCELLED => 5,
+    };
+}
 our $BuildApproval_STATE_UNSPECIFIED = 0;
 our $BuildApproval_PENDING = 1;
 our $BuildApproval_APPROVED = 2;
@@ -3037,7 +3080,15 @@ our $BuildApproval_CANCELLED = 5;
     # Field: comment Type: 9 ()
     # Field: url Type: 9 ()
 
-# Enum: ApprovalResult::Decision
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::ApprovalResult::Decision
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::ApprovalResult::Decision;
+    use constant {
+        DECISION_UNSPECIFIED => 0,
+        APPROVED => 1,
+        REJECTED => 2,
+    };
+}
 our $ApprovalResult_DECISION_UNSPECIFIED = 0;
 our $ApprovalResult_APPROVED = 1;
 our $ApprovalResult_REJECTED = 2;
@@ -3059,7 +3110,17 @@ our $ApprovalResult_REJECTED = 2;
     # Field: revision Type: 9 ()
     # Field: github_enterprise_config Type: 9 ()
 
-# Enum: GitFileSource::RepoType
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::GitFileSource::RepoType
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::GitFileSource::RepoType;
+    use constant {
+        UNKNOWN => 0,
+        CLOUD_SOURCE_REPOSITORIES => 1,
+        GITHUB => 2,
+        BITBUCKET_SERVER => 3,
+        GITLAB => 4,
+    };
+}
 our $GitFileSource_UNKNOWN = 0;
 our $GitFileSource_CLOUD_SOURCE_REPOSITORIES = 1;
 our $GitFileSource_GITHUB = 2;
@@ -3099,7 +3160,16 @@ our $GitFileSource_GITLAB = 4;
     # Field: pull_request Type: 11 (.google.devtools.cloudbuild.v1.PullRequestFilter)
     # Field: push Type: 11 (.google.devtools.cloudbuild.v1.PushFilter)
 
-# Enum: RepositoryEventConfig::RepositoryType
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::RepositoryEventConfig::RepositoryType
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::RepositoryEventConfig::RepositoryType;
+    use constant {
+        REPOSITORY_TYPE_UNSPECIFIED => 0,
+        GITHUB => 1,
+        GITHUB_ENTERPRISE => 2,
+        GITLAB_ENTERPRISE => 3,
+    };
+}
 our $RepositoryEventConfig_REPOSITORY_TYPE_UNSPECIFIED = 0;
 our $RepositoryEventConfig_GITHUB = 1;
 our $RepositoryEventConfig_GITHUB_ENTERPRISE = 2;
@@ -3120,7 +3190,17 @@ our $RepositoryEventConfig_GITLAB_ENTERPRISE = 3;
     # Field: service_account_email Type: 9 ()
     # Field: state Type: 14 (.google.devtools.cloudbuild.v1.PubsubConfig.State)
 
-# Enum: PubsubConfig::State
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::PubsubConfig::State
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::PubsubConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        OK => 1,
+        SUBSCRIPTION_DELETED => 2,
+        TOPIC_DELETED => 3,
+        SUBSCRIPTION_MISCONFIGURED => 4,
+    };
+}
 our $PubsubConfig_STATE_UNSPECIFIED = 0;
 our $PubsubConfig_OK = 1;
 our $PubsubConfig_SUBSCRIPTION_DELETED = 2;
@@ -3132,7 +3212,15 @@ our $PubsubConfig_SUBSCRIPTION_MISCONFIGURED = 4;
     # Field: secret Type: 9 ()
     # Field: state Type: 14 (.google.devtools.cloudbuild.v1.WebhookConfig.State)
 
-# Enum: WebhookConfig::State
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::WebhookConfig::State
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::WebhookConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        OK => 1,
+        SECRET_DELETED => 2,
+    };
+}
 our $WebhookConfig_STATE_UNSPECIFIED = 0;
 our $WebhookConfig_OK = 1;
 our $WebhookConfig_SECRET_DELETED = 2;
@@ -3143,7 +3231,15 @@ our $WebhookConfig_SECRET_DELETED = 2;
     # Field: comment_control Type: 14 (.google.devtools.cloudbuild.v1.PullRequestFilter.CommentControl)
     # Field: invert_regex Type: 8 ()
 
-# Enum: PullRequestFilter::CommentControl
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::PullRequestFilter::CommentControl
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::PullRequestFilter::CommentControl;
+    use constant {
+        COMMENTS_DISABLED => 0,
+        COMMENTS_ENABLED => 1,
+        COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY => 2,
+    };
+}
 our $PullRequestFilter_COMMENTS_DISABLED = 0;
 our $PullRequestFilter_COMMENTS_ENABLED = 1;
 our $PullRequestFilter_COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY = 2;
@@ -3212,12 +3308,32 @@ our $PullRequestFilter_COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY = 2;
     # Field: worker_release Type: 9 ()
     # Field: resolved_worker_release Type: 9 ()
 
-# Enum: BuildOptions::VerifyOption
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::VerifyOption
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::VerifyOption;
+    use constant {
+        NOT_VERIFIED => 0,
+        VERIFIED => 1,
+        BEST_EFFORT => 3,
+    };
+}
 our $BuildOptions_NOT_VERIFIED = 0;
 our $BuildOptions_VERIFIED = 1;
 our $BuildOptions_BEST_EFFORT = 3;
 
-# Enum: BuildOptions::MachineType
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::MachineType
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::MachineType;
+    use constant {
+        UNSPECIFIED => 0,
+        N1_HIGHCPU_8 => 1,
+        N1_HIGHCPU_32 => 2,
+        E2_HIGHCPU_8 => 5,
+        E2_HIGHCPU_32 => 6,
+        E2_MEDIUM => 7,
+        E2_STANDARD_2 => 11,
+    };
+}
 our $BuildOptions_UNSPECIFIED = 0;
 our $BuildOptions_N1_HIGHCPU_8 = 1;
 our $BuildOptions_N1_HIGHCPU_32 = 2;
@@ -3226,16 +3342,42 @@ our $BuildOptions_E2_HIGHCPU_32 = 6;
 our $BuildOptions_E2_MEDIUM = 7;
 our $BuildOptions_E2_STANDARD_2 = 11;
 
-# Enum: BuildOptions::SubstitutionOption
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::SubstitutionOption
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::SubstitutionOption;
+    use constant {
+        MUST_MATCH => 0,
+        ALLOW_LOOSE => 1,
+    };
+}
 our $BuildOptions_MUST_MATCH = 0;
 our $BuildOptions_ALLOW_LOOSE = 1;
 
-# Enum: BuildOptions::LogStreamingOption
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LogStreamingOption
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LogStreamingOption;
+    use constant {
+        STREAM_DEFAULT => 0,
+        STREAM_ON => 1,
+        STREAM_OFF => 2,
+    };
+}
 our $BuildOptions_STREAM_DEFAULT = 0;
 our $BuildOptions_STREAM_ON = 1;
 our $BuildOptions_STREAM_OFF = 2;
 
-# Enum: BuildOptions::LoggingMode
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LoggingMode
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LoggingMode;
+    use constant {
+        LOGGING_UNSPECIFIED => 0,
+        LEGACY => 1,
+        GCS_ONLY => 2,
+        STACKDRIVER_ONLY => 3,
+        CLOUD_LOGGING_ONLY => 5,
+        NONE => 4,
+    };
+}
 our $BuildOptions_LOGGING_UNSPECIFIED = 0;
 our $BuildOptions_LEGACY = 1;
 our $BuildOptions_GCS_ONLY = 2;
@@ -3243,7 +3385,15 @@ our $BuildOptions_STACKDRIVER_ONLY = 3;
 our $BuildOptions_CLOUD_LOGGING_ONLY = 5;
 our $BuildOptions_NONE = 4;
 
-# Enum: BuildOptions::DefaultLogsBucketBehavior
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::DefaultLogsBucketBehavior
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::DefaultLogsBucketBehavior;
+    use constant {
+        DEFAULT_LOGS_BUCKET_BEHAVIOR_UNSPECIFIED => 0,
+        REGIONAL_USER_OWNED_BUCKET => 1,
+        LEGACY_BUCKET => 2,
+    };
+}
 our $BuildOptions_DEFAULT_LOGS_BUCKET_BEHAVIOR_UNSPECIFIED = 0;
 our $BuildOptions_REGIONAL_USER_OWNED_BUCKET = 1;
 our $BuildOptions_LEGACY_BUCKET = 2;
@@ -3291,7 +3441,18 @@ our $BuildOptions_LEGACY_BUCKET = 2;
     # Field: private_pool_v1_config Type: 11 (.google.devtools.cloudbuild.v1.PrivatePoolV1Config)
     # Field: etag Type: 9 ()
 
-# Enum: WorkerPool::State
+# Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::WorkerPool::State
+{
+    package Google::Devtools::Cloudbuild::V1::Cloudbuild::WorkerPool::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        RUNNING => 2,
+        DELETING => 3,
+        DELETED => 4,
+        UPDATING => 5,
+    };
+}
 our $WorkerPool_STATE_UNSPECIFIED = 0;
 our $WorkerPool_CREATING = 1;
 our $WorkerPool_RUNNING = 2;
@@ -3360,22 +3521,6 @@ our $WorkerPool_UPDATING = 5;
 
 # === Service Client: Google::Devtools::Cloudbuild::V1::Cloudbuild::CloudBuildClient ===
 package Google::Devtools::Cloudbuild::V1::Cloudbuild::CloudBuildClient;
-
-=pod
-
-=head2 Service Client: Google::Devtools::Cloudbuild::V1::Cloudbuild::CloudBuildClient
-
-Client stub representing the remote C<CloudBuild> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devtools.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3671,11 +3816,127 @@ Google::Devtools::Cloudbuild::V1::Cloudbuild - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devtools::Cloudbuild::V1::Cloudbuild::CloudBuildClient->new();
+    my $resp   = $client->create_build($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/cloudbuild/v1/cloudbuild.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devtools::Cloudbuild::V1::Cloudbuild::CloudBuildClient
+
+gRPC client stub for C<google.devtools.cloudbuild.v1.CloudBuild> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devtools::Cloudbuild::V1::Cloudbuild::CloudBuildClient->new(
+        target      => 'devtools.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_build>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.CreateBuild>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::CreateBuildRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_build>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.GetBuild>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::GetBuildRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build> object.
+
+=item * B<list_builds>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.ListBuilds>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ListBuildsRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ListBuildsResponse> object.
+
+=item * B<cancel_build>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.CancelBuild>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::CancelBuildRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build> object.
+
+=item * B<retry_build>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.RetryBuild>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::RetryBuildRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<approve_build>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.ApproveBuild>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ApproveBuildRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_build_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.CreateBuildTrigger>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::CreateBuildTriggerRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildTrigger> object.
+
+=item * B<get_build_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.GetBuildTrigger>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::GetBuildTriggerRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildTrigger> object.
+
+=item * B<list_build_triggers>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.ListBuildTriggers>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ListBuildTriggersRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ListBuildTriggersResponse> object.
+
+=item * B<delete_build_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.DeleteBuildTrigger>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::DeleteBuildTriggerRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_build_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.UpdateBuildTrigger>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::UpdateBuildTriggerRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildTrigger> object.
+
+=item * B<run_build_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.RunBuildTrigger>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::RunBuildTriggerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<receive_trigger_webhook>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.ReceiveTriggerWebhook>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ReceiveTriggerWebhookRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ReceiveTriggerWebhookResponse> object.
+
+=item * B<create_worker_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.CreateWorkerPool>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::CreateWorkerPoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_worker_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.GetWorkerPool>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::GetWorkerPoolRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WorkerPool> object.
+
+=item * B<delete_worker_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.DeleteWorkerPool>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::DeleteWorkerPoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_worker_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.UpdateWorkerPool>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::UpdateWorkerPoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_worker_pools>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.ListWorkerPools>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ListWorkerPoolsRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ListWorkerPoolsResponse> object.
+
+=item * B<get_default_service_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v1.CloudBuild.GetDefaultServiceAccount>.
+Accepts a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::GetDefaultServiceAccountRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V1::Cloudbuild::DefaultServiceAccount> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -3845,15 +4106,17 @@ build.
 
 =back
 
-=head3 Enum: StorageSource::SourceFetcher
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::StorageSource::SourceFetcher
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::StorageSource::SourceFetcher> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::StorageSource::SourceFetcher::SOURCE_FETCHER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SOURCE_FETCHER_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::StorageSource::SourceFetcher::SOURCE_FETCHER_UNSPECIFIED> => C<0>
 
-=item * C<GSUTIL> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::StorageSource::SourceFetcher::GSUTIL> => C<1>
 
-=item * C<GCS_FETCHER> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::StorageSource::SourceFetcher::GCS_FETCHER> => C<2>
 
 =back
 
@@ -4862,29 +5125,31 @@ executing user steps.
 
 =back
 
-=head3 Enum: Build::Status
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status::STATUS_UNKNOWN>).
 
 =over 4
 
-=item * C<STATUS_UNKNOWN> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status::STATUS_UNKNOWN> => C<0>
 
-=item * C<PENDING> => C<10>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status::PENDING> => C<10>
 
-=item * C<QUEUED> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status::QUEUED> => C<1>
 
-=item * C<WORKING> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status::WORKING> => C<2>
 
-=item * C<SUCCESS> => C<3>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status::SUCCESS> => C<3>
 
-=item * C<FAILURE> => C<4>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status::FAILURE> => C<4>
 
-=item * C<INTERNAL_ERROR> => C<5>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status::INTERNAL_ERROR> => C<5>
 
-=item * C<TIMEOUT> => C<6>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status::TIMEOUT> => C<6>
 
-=item * C<CANCELLED> => C<7>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status::CANCELLED> => C<7>
 
-=item * C<EXPIRED> => C<9>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Build::Status::EXPIRED> => C<9>
 
 =back
 
@@ -5170,19 +5435,21 @@ The hash value.
 
 =back
 
-=head3 Enum: Hash::HashType
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::Hash::HashType
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Hash::HashType> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Hash::HashType::NONE>).
 
 =over 4
 
-=item * C<NONE> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Hash::HashType::NONE> => C<0>
 
-=item * C<SHA256> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Hash::HashType::SHA256> => C<1>
 
-=item * C<MD5> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Hash::HashType::MD5> => C<2>
 
-=item * C<GO_MODULE_H1> => C<3>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Hash::HashType::GO_MODULE_H1> => C<3>
 
-=item * C<SHA512> => C<4>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::Hash::HashType::SHA512> => C<4>
 
 =back
 
@@ -5527,19 +5794,21 @@ Output only. Result of manual approval for this Build.
 
 =back
 
-=head3 Enum: BuildApproval::State
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildApproval::State
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildApproval::State> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildApproval::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildApproval::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildApproval::State::PENDING> => C<1>
 
-=item * C<APPROVED> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildApproval::State::APPROVED> => C<2>
 
-=item * C<REJECTED> => C<3>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildApproval::State::REJECTED> => C<3>
 
-=item * C<CANCELLED> => C<5>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildApproval::State::CANCELLED> => C<5>
 
 =back
 
@@ -5610,15 +5879,17 @@ approved this Build.
 
 =back
 
-=head3 Enum: ApprovalResult::Decision
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::ApprovalResult::Decision
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ApprovalResult::Decision> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ApprovalResult::Decision::DECISION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DECISION_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ApprovalResult::Decision::DECISION_UNSPECIFIED> => C<0>
 
-=item * C<APPROVED> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ApprovalResult::Decision::APPROVED> => C<1>
 
-=item * C<REJECTED> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::ApprovalResult::Decision::REJECTED> => C<2>
 
 =back
 
@@ -5732,19 +6003,21 @@ Format:
 
 =back
 
-=head3 Enum: GitFileSource::RepoType
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::GitFileSource::RepoType
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::GitFileSource::RepoType> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::GitFileSource::RepoType::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::GitFileSource::RepoType::UNKNOWN> => C<0>
 
-=item * C<CLOUD_SOURCE_REPOSITORIES> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::GitFileSource::RepoType::CLOUD_SOURCE_REPOSITORIES> => C<1>
 
-=item * C<GITHUB> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::GitFileSource::RepoType::GITHUB> => C<2>
 
-=item * C<BITBUCKET_SERVER> => C<3>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::GitFileSource::RepoType::BITBUCKET_SERVER> => C<3>
 
-=item * C<GITLAB> => C<4>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::GitFileSource::RepoType::GITLAB> => C<4>
 
 =back
 
@@ -5991,17 +6264,19 @@ Filter to match changes in refs like branches, tags.
 
 =back
 
-=head3 Enum: RepositoryEventConfig::RepositoryType
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::RepositoryEventConfig::RepositoryType
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::RepositoryEventConfig::RepositoryType> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::RepositoryEventConfig::RepositoryType::REPOSITORY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REPOSITORY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::RepositoryEventConfig::RepositoryType::REPOSITORY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GITHUB> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::RepositoryEventConfig::RepositoryType::GITHUB> => C<1>
 
-=item * C<GITHUB_ENTERPRISE> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::RepositoryEventConfig::RepositoryType::GITHUB_ENTERPRISE> => C<2>
 
-=item * C<GITLAB_ENTERPRISE> => C<3>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::RepositoryEventConfig::RepositoryType::GITLAB_ENTERPRISE> => C<3>
 
 =back
 
@@ -6091,19 +6366,21 @@ Only populated on get requests.
 
 =back
 
-=head3 Enum: PubsubConfig::State
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::PubsubConfig::State
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::PubsubConfig::State> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::PubsubConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::PubsubConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<OK> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::PubsubConfig::State::OK> => C<1>
 
-=item * C<SUBSCRIPTION_DELETED> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::PubsubConfig::State::SUBSCRIPTION_DELETED> => C<2>
 
-=item * C<TOPIC_DELETED> => C<3>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::PubsubConfig::State::TOPIC_DELETED> => C<3>
 
-=item * C<SUBSCRIPTION_MISCONFIGURED> => C<4>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::PubsubConfig::State::SUBSCRIPTION_MISCONFIGURED> => C<4>
 
 =back
 
@@ -6133,15 +6410,17 @@ Only populated on get requests.
 
 =back
 
-=head3 Enum: WebhookConfig::State
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::WebhookConfig::State
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WebhookConfig::State> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WebhookConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WebhookConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<OK> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WebhookConfig::State::OK> => C<1>
 
-=item * C<SECRET_DELETED> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WebhookConfig::State::SECRET_DELETED> => C<2>
 
 =back
 
@@ -6186,15 +6465,17 @@ If true, branches that do NOT match the git_ref will trigger a build.
 
 =back
 
-=head3 Enum: PullRequestFilter::CommentControl
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::PullRequestFilter::CommentControl
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::PullRequestFilter::CommentControl> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::PullRequestFilter::CommentControl::COMMENTS_DISABLED>).
 
 =over 4
 
-=item * C<COMMENTS_DISABLED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::PullRequestFilter::CommentControl::COMMENTS_DISABLED> => C<0>
 
-=item * C<COMMENTS_ENABLED> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::PullRequestFilter::CommentControl::COMMENTS_ENABLED> => C<1>
 
-=item * C<COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::PullRequestFilter::CommentControl::COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY> => C<2>
 
 =back
 
@@ -6586,87 +6867,99 @@ Output only. Worker release resolved from the release channel.
 
 =back
 
-=head3 Enum: BuildOptions::VerifyOption
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::VerifyOption
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::VerifyOption> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::VerifyOption::NOT_VERIFIED>).
 
 =over 4
 
-=item * C<NOT_VERIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::VerifyOption::NOT_VERIFIED> => C<0>
 
-=item * C<VERIFIED> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::VerifyOption::VERIFIED> => C<1>
 
-=item * C<BEST_EFFORT> => C<3>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::VerifyOption::BEST_EFFORT> => C<3>
 
 =back
 
-=head3 Enum: BuildOptions::MachineType
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::MachineType
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::MachineType> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::MachineType::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::MachineType::UNSPECIFIED> => C<0>
 
-=item * C<N1_HIGHCPU_8> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::MachineType::N1_HIGHCPU_8> => C<1>
 
-=item * C<N1_HIGHCPU_32> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::MachineType::N1_HIGHCPU_32> => C<2>
 
-=item * C<E2_HIGHCPU_8> => C<5>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::MachineType::E2_HIGHCPU_8> => C<5>
 
-=item * C<E2_HIGHCPU_32> => C<6>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::MachineType::E2_HIGHCPU_32> => C<6>
 
-=item * C<E2_MEDIUM> => C<7>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::MachineType::E2_MEDIUM> => C<7>
 
-=item * C<E2_STANDARD_2> => C<11>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::MachineType::E2_STANDARD_2> => C<11>
 
 =back
 
-=head3 Enum: BuildOptions::SubstitutionOption
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::SubstitutionOption
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::SubstitutionOption> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::SubstitutionOption::MUST_MATCH>).
 
 =over 4
 
-=item * C<MUST_MATCH> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::SubstitutionOption::MUST_MATCH> => C<0>
 
-=item * C<ALLOW_LOOSE> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::SubstitutionOption::ALLOW_LOOSE> => C<1>
 
 =back
 
-=head3 Enum: BuildOptions::LogStreamingOption
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LogStreamingOption
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LogStreamingOption> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LogStreamingOption::STREAM_DEFAULT>).
 
 =over 4
 
-=item * C<STREAM_DEFAULT> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LogStreamingOption::STREAM_DEFAULT> => C<0>
 
-=item * C<STREAM_ON> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LogStreamingOption::STREAM_ON> => C<1>
 
-=item * C<STREAM_OFF> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LogStreamingOption::STREAM_OFF> => C<2>
 
 =back
 
-=head3 Enum: BuildOptions::LoggingMode
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LoggingMode
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LoggingMode> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LoggingMode::LOGGING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOGGING_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LoggingMode::LOGGING_UNSPECIFIED> => C<0>
 
-=item * C<LEGACY> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LoggingMode::LEGACY> => C<1>
 
-=item * C<GCS_ONLY> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LoggingMode::GCS_ONLY> => C<2>
 
-=item * C<STACKDRIVER_ONLY> => C<3>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LoggingMode::STACKDRIVER_ONLY> => C<3>
 
-=item * C<CLOUD_LOGGING_ONLY> => C<5>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LoggingMode::CLOUD_LOGGING_ONLY> => C<5>
 
-=item * C<NONE> => C<4>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::LoggingMode::NONE> => C<4>
 
 =back
 
-=head3 Enum: BuildOptions::DefaultLogsBucketBehavior
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::DefaultLogsBucketBehavior
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::DefaultLogsBucketBehavior> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::DefaultLogsBucketBehavior::DEFAULT_LOGS_BUCKET_BEHAVIOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEFAULT_LOGS_BUCKET_BEHAVIOR_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::DefaultLogsBucketBehavior::DEFAULT_LOGS_BUCKET_BEHAVIOR_UNSPECIFIED> => C<0>
 
-=item * C<REGIONAL_USER_OWNED_BUCKET> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::DefaultLogsBucketBehavior::REGIONAL_USER_OWNED_BUCKET> => C<1>
 
-=item * C<LEGACY_BUCKET> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::BuildOptions::DefaultLogsBucketBehavior::LEGACY_BUCKET> => C<2>
 
 =back
 
@@ -6934,21 +7227,23 @@ proceeding.
 
 =back
 
-=head3 Enum: WorkerPool::State
+=head3 Enum: Google::Devtools::Cloudbuild::V1::Cloudbuild::WorkerPool::State
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WorkerPool::State> (e.g. C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WorkerPool::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WorkerPool::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WorkerPool::State::CREATING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WorkerPool::State::RUNNING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WorkerPool::State::DELETING> => C<3>
 
-=item * C<DELETED> => C<4>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WorkerPool::State::DELETED> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Devtools::Cloudbuild::V1::Cloudbuild::WorkerPool::State::UPDATING> => C<5>
 
 =back
 

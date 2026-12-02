@@ -315,6 +315,39 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Advisorynotifications::V1::Service::NotificationView ===
+{
+    package Google::Cloud::Advisorynotifications::V1::Service::NotificationView;
+    use constant {
+        NOTIFICATION_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Advisorynotifications::V1::Service::LocalizationState ===
+{
+    package Google::Cloud::Advisorynotifications::V1::Service::LocalizationState;
+    use constant {
+        LOCALIZATION_STATE_UNSPECIFIED => 0,
+        LOCALIZATION_STATE_NOT_APPLICABLE => 1,
+        LOCALIZATION_STATE_PENDING => 2,
+        LOCALIZATION_STATE_COMPLETED => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Advisorynotifications::V1::Service::NotificationType ===
+{
+    package Google::Cloud::Advisorynotifications::V1::Service::NotificationType;
+    use constant {
+        NOTIFICATION_TYPE_UNSPECIFIED => 0,
+        NOTIFICATION_TYPE_SECURITY_PRIVACY_ADVISORY => 1,
+        NOTIFICATION_TYPE_SENSITIVE_ACTIONS => 2,
+        NOTIFICATION_TYPE_SECURITY_MSA => 3,
+        NOTIFICATION_TYPE_THREAT_HORIZONS => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Advisorynotifications::V1::Service::Notification ===
@@ -391,22 +424,6 @@ EOF
 
 # === Service Client: Google::Cloud::Advisorynotifications::V1::Service::AdvisoryNotificationsServiceClient ===
 package Google::Cloud::Advisorynotifications::V1::Service::AdvisoryNotificationsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Advisorynotifications::V1::Service::AdvisoryNotificationsServiceClient
-
-Client stub representing the remote C<AdvisoryNotificationsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<advisorynotifications.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -510,11 +527,102 @@ Google::Cloud::Advisorynotifications::V1::Service - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Advisorynotifications::V1::Service::AdvisoryNotificationsServiceClient->new();
+    my $resp   = $client->list_notifications($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/advisorynotifications/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Advisorynotifications::V1::Service::AdvisoryNotificationsServiceClient
+
+gRPC client stub for C<google.cloud.advisorynotifications.v1.AdvisoryNotificationsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Advisorynotifications::V1::Service::AdvisoryNotificationsServiceClient->new(
+        target      => 'advisorynotifications.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_notifications>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.advisorynotifications.v1.AdvisoryNotificationsService.ListNotifications>.
+Accepts a C<Google::Cloud::Advisorynotifications::V1::Service::ListNotificationsRequest> object (or hashref) and returns a C<Google::Cloud::Advisorynotifications::V1::Service::ListNotificationsResponse> object.
+
+=item * B<get_notification>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.advisorynotifications.v1.AdvisoryNotificationsService.GetNotification>.
+Accepts a C<Google::Cloud::Advisorynotifications::V1::Service::GetNotificationRequest> object (or hashref) and returns a C<Google::Cloud::Advisorynotifications::V1::Service::Notification> object.
+
+=item * B<get_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.advisorynotifications.v1.AdvisoryNotificationsService.GetSettings>.
+Accepts a C<Google::Cloud::Advisorynotifications::V1::Service::GetSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Advisorynotifications::V1::Service::Settings> object.
+
+=item * B<update_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.advisorynotifications.v1.AdvisoryNotificationsService.UpdateSettings>.
+Accepts a C<Google::Cloud::Advisorynotifications::V1::Service::UpdateSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Advisorynotifications::V1::Service::Settings> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Advisorynotifications::V1::Service::NotificationView
+
+Enum values are exposed as constants in C<Google::Cloud::Advisorynotifications::V1::Service::NotificationView> (e.g. C<Google::Cloud::Advisorynotifications::V1::Service::NotificationView::NOTIFICATION_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Advisorynotifications::V1::Service::NotificationView::NOTIFICATION_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Advisorynotifications::V1::Service::NotificationView::BASIC> => C<1>
+
+=item * C<Google::Cloud::Advisorynotifications::V1::Service::NotificationView::FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Advisorynotifications::V1::Service::LocalizationState
+
+Enum values are exposed as constants in C<Google::Cloud::Advisorynotifications::V1::Service::LocalizationState> (e.g. C<Google::Cloud::Advisorynotifications::V1::Service::LocalizationState::LOCALIZATION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Advisorynotifications::V1::Service::LocalizationState::LOCALIZATION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Advisorynotifications::V1::Service::LocalizationState::LOCALIZATION_STATE_NOT_APPLICABLE> => C<1>
+
+=item * C<Google::Cloud::Advisorynotifications::V1::Service::LocalizationState::LOCALIZATION_STATE_PENDING> => C<2>
+
+=item * C<Google::Cloud::Advisorynotifications::V1::Service::LocalizationState::LOCALIZATION_STATE_COMPLETED> => C<3>
+
+=back
+
+=head2 Google::Cloud::Advisorynotifications::V1::Service::NotificationType
+
+Enum values are exposed as constants in C<Google::Cloud::Advisorynotifications::V1::Service::NotificationType> (e.g. C<Google::Cloud::Advisorynotifications::V1::Service::NotificationType::NOTIFICATION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Advisorynotifications::V1::Service::NotificationType::NOTIFICATION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Advisorynotifications::V1::Service::NotificationType::NOTIFICATION_TYPE_SECURITY_PRIVACY_ADVISORY> => C<1>
+
+=item * C<Google::Cloud::Advisorynotifications::V1::Service::NotificationType::NOTIFICATION_TYPE_SENSITIVE_ACTIONS> => C<2>
+
+=item * C<Google::Cloud::Advisorynotifications::V1::Service::NotificationType::NOTIFICATION_TYPE_SECURITY_MSA> => C<3>
+
+=item * C<Google::Cloud::Advisorynotifications::V1::Service::NotificationType::NOTIFICATION_TYPE_THREAT_HORIZONS> => C<4>
+
+=back
 
 =head1 MESSAGES
 

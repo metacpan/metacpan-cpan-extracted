@@ -359,7 +359,18 @@ EOF
     # Field: alias Type: 9 ()
     # Field: state Type: 14 (.google.cloud.oracledatabase.v1.GoldengateConnectionAssignmentProperties.State)
 
-# Enum: GoldengateConnectionAssignmentProperties::State
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GoldengateConnectionAssignmentProperties::State
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GoldengateConnectionAssignmentProperties::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        FAILED => 3,
+        UPDATING => 4,
+        DELETING => 5,
+    };
+}
 our $GoldengateConnectionAssignmentProperties_STATE_UNSPECIFIED = 0;
 our $GoldengateConnectionAssignmentProperties_CREATING = 1;
 our $GoldengateConnectionAssignmentProperties_ACTIVE = 2;
@@ -397,7 +408,14 @@ our $GoldengateConnectionAssignmentProperties_DELETING = 5;
     # Field: name Type: 9 ()
     # Field: type Type: 14 (.google.cloud.oracledatabase.v1.TestGoldengateConnectionAssignmentRequest.TestType)
 
-# Enum: TestGoldengateConnectionAssignmentRequest::TestType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentRequest::TestType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentRequest::TestType;
+    use constant {
+        TEST_TYPE_UNSPECIFIED => 0,
+        DEFAULT => 1,
+    };
+}
 our $TestGoldengateConnectionAssignmentRequest_TEST_TYPE_UNSPECIFIED = 0;
 our $TestGoldengateConnectionAssignmentRequest_DEFAULT = 1;
 
@@ -414,7 +432,16 @@ our $TestGoldengateConnectionAssignmentRequest_DEFAULT = 1;
     # Field: error Type: 11 (.google.cloud.oracledatabase.v1.TestConnectionAssignmentError)
     # Field: errors Type: 11 (.google.cloud.oracledatabase.v1.TestConnectionAssignmentError)
 
-# Enum: TestGoldengateConnectionAssignmentResponse::ResultType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentResponse::ResultType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentResponse::ResultType;
+    use constant {
+        RESULT_TYPE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+        TIMED_OUT => 3,
+    };
+}
 our $TestGoldengateConnectionAssignmentResponse_RESULT_TYPE_UNSPECIFIED = 0;
 our $TestGoldengateConnectionAssignmentResponse_SUCCEEDED = 1;
 our $TestGoldengateConnectionAssignmentResponse_FAILED = 2;
@@ -570,21 +597,23 @@ Output only. The lifecycle state of the connection assignment.
 
 =back
 
-=head3 Enum: GoldengateConnectionAssignmentProperties::State
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GoldengateConnectionAssignmentProperties::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GoldengateConnectionAssignmentProperties::State> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GoldengateConnectionAssignmentProperties::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GoldengateConnectionAssignmentProperties::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GoldengateConnectionAssignmentProperties::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GoldengateConnectionAssignmentProperties::State::ACTIVE> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GoldengateConnectionAssignmentProperties::State::FAILED> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GoldengateConnectionAssignmentProperties::State::UPDATING> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GoldengateConnectionAssignmentProperties::State::DELETING> => C<5>
 
 =back
 
@@ -769,13 +798,15 @@ The only type actually supported is DEFAULT.
 
 =back
 
-=head3 Enum: TestGoldengateConnectionAssignmentRequest::TestType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentRequest::TestType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentRequest::TestType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentRequest::TestType::TEST_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TEST_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentRequest::TestType::TEST_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DEFAULT> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentRequest::TestType::DEFAULT> => C<1>
 
 =back
 
@@ -846,17 +877,19 @@ List of test connection assignment error objects.
 
 =back
 
-=head3 Enum: TestGoldengateConnectionAssignmentResponse::ResultType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentResponse::ResultType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentResponse::ResultType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentResponse::ResultType::RESULT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESULT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentResponse::ResultType::RESULT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentResponse::ResultType::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentResponse::ResultType::FAILED> => C<2>
 
-=item * C<TIMED_OUT> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentResponse::ResultType::TIMED_OUT> => C<3>
 
 =back
 

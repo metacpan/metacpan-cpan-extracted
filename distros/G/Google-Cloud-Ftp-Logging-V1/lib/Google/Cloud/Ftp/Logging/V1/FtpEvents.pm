@@ -239,7 +239,17 @@ EOF
     # Field: transfer_details Type: 11 (.google.cloud.ftp.logging.v1.FtpEvent.TransferDetails)
     # Field: summary Type: 9 ()
 
-# Enum: FtpEvent::EventType
+# Enum: Google::Cloud::Ftp::Logging::V1::FtpEvents::FtpEvent::EventType
+{
+    package Google::Cloud::Ftp::Logging::V1::FtpEvents::FtpEvent::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        AUTH_ATTEMPT => 1,
+        SESSION_END => 2,
+        COMMAND_EXECUTION => 3,
+        FILE_TRANSFER => 4,
+    };
+}
 our $FtpEvent_EVENT_TYPE_UNSPECIFIED = 0;
 our $FtpEvent_AUTH_ATTEMPT = 1;
 our $FtpEvent_SESSION_END = 2;
@@ -374,19 +384,21 @@ Human-readable summary string for quick scanning in Cloud Logging Explorer.
 
 =back
 
-=head3 Enum: FtpEvent::EventType
+=head3 Enum: Google::Cloud::Ftp::Logging::V1::FtpEvents::FtpEvent::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Ftp::Logging::V1::FtpEvents::FtpEvent::EventType> (e.g. C<Google::Cloud::Ftp::Logging::V1::FtpEvents::FtpEvent::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ftp::Logging::V1::FtpEvents::FtpEvent::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUTH_ATTEMPT> => C<1>
+=item * C<Google::Cloud::Ftp::Logging::V1::FtpEvents::FtpEvent::EventType::AUTH_ATTEMPT> => C<1>
 
-=item * C<SESSION_END> => C<2>
+=item * C<Google::Cloud::Ftp::Logging::V1::FtpEvents::FtpEvent::EventType::SESSION_END> => C<2>
 
-=item * C<COMMAND_EXECUTION> => C<3>
+=item * C<Google::Cloud::Ftp::Logging::V1::FtpEvents::FtpEvent::EventType::COMMAND_EXECUTION> => C<3>
 
-=item * C<FILE_TRANSFER> => C<4>
+=item * C<Google::Cloud::Ftp::Logging::V1::FtpEvents::FtpEvent::EventType::FILE_TRANSFER> => C<4>
 
 =back
 

@@ -202,22 +202,6 @@ EOF
 # === Service Client: Google::Cloud::Apihub::V1::DiscoveryService::ApiHubDiscoveryClient ===
 package Google::Cloud::Apihub::V1::DiscoveryService::ApiHubDiscoveryClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Apihub::V1::DiscoveryService::ApiHubDiscoveryClient
-
-Client stub representing the remote C<ApiHubDiscovery> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<apihub.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -319,11 +303,52 @@ Google::Cloud::Apihub::V1::DiscoveryService - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Apihub::V1::DiscoveryService::ApiHubDiscoveryClient->new();
+    my $resp   = $client->list_discovered_api_observations($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apihub/v1/discovery_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Apihub::V1::DiscoveryService::ApiHubDiscoveryClient
+
+gRPC client stub for C<google.cloud.apihub.v1.ApiHubDiscovery> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Apihub::V1::DiscoveryService::ApiHubDiscoveryClient->new(
+        target      => 'apihub.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_discovered_api_observations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubDiscovery.ListDiscoveredApiObservations>.
+Accepts a C<Google::Cloud::Apihub::V1::DiscoveryService::ListDiscoveredApiObservationsRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::DiscoveryService::ListDiscoveredApiObservationsResponse> object.
+
+=item * B<get_discovered_api_observation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubDiscovery.GetDiscoveredApiObservation>.
+Accepts a C<Google::Cloud::Apihub::V1::DiscoveryService::GetDiscoveredApiObservationRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation> object.
+
+=item * B<list_discovered_api_operations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubDiscovery.ListDiscoveredApiOperations>.
+Accepts a C<Google::Cloud::Apihub::V1::DiscoveryService::ListDiscoveredApiOperationsRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::DiscoveryService::ListDiscoveredApiOperationsResponse> object.
+
+=item * B<get_discovered_api_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubDiscovery.GetDiscoveredApiOperation>.
+Accepts a C<Google::Cloud::Apihub::V1::DiscoveryService::GetDiscoveredApiOperationRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiOperation> object.
+
+=back
 
 =head1 MESSAGES
 

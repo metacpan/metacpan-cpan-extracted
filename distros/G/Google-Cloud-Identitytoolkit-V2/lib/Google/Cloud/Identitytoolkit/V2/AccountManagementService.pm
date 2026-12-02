@@ -181,22 +181,6 @@ EOF
 # === Service Client: Google::Cloud::Identitytoolkit::V2::AccountManagementService::AccountManagementServiceClient ===
 package Google::Cloud::Identitytoolkit::V2::AccountManagementService::AccountManagementServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Identitytoolkit::V2::AccountManagementService::AccountManagementServiceClient
-
-Client stub representing the remote C<AccountManagementService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<identitytoolkit.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -286,11 +270,47 @@ Google::Cloud::Identitytoolkit::V2::AccountManagementService - Compiled Protocol
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Identitytoolkit::V2::AccountManagementService::AccountManagementServiceClient->new();
+    my $resp   = $client->finalize_mfa_enrollment($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/identitytoolkit/v2/account_management_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Identitytoolkit::V2::AccountManagementService::AccountManagementServiceClient
+
+gRPC client stub for C<google.cloud.identitytoolkit.v2.AccountManagementService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Identitytoolkit::V2::AccountManagementService::AccountManagementServiceClient->new(
+        target      => 'identitytoolkit.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<finalize_mfa_enrollment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.identitytoolkit.v2.AccountManagementService.FinalizeMfaEnrollment>.
+Accepts a C<Google::Cloud::Identitytoolkit::V2::AccountManagementService::FinalizeMfaEnrollmentRequest> object (or hashref) and returns a C<Google::Cloud::Identitytoolkit::V2::AccountManagementService::FinalizeMfaEnrollmentResponse> object.
+
+=item * B<start_mfa_enrollment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.identitytoolkit.v2.AccountManagementService.StartMfaEnrollment>.
+Accepts a C<Google::Cloud::Identitytoolkit::V2::AccountManagementService::StartMfaEnrollmentRequest> object (or hashref) and returns a C<Google::Cloud::Identitytoolkit::V2::AccountManagementService::StartMfaEnrollmentResponse> object.
+
+=item * B<withdraw_mfa>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.identitytoolkit.v2.AccountManagementService.WithdrawMfa>.
+Accepts a C<Google::Cloud::Identitytoolkit::V2::AccountManagementService::WithdrawMfaRequest> object (or hashref) and returns a C<Google::Cloud::Identitytoolkit::V2::AccountManagementService::WithdrawMfaResponse> object.
+
+=back
 
 =head1 MESSAGES
 

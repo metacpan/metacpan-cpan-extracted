@@ -300,22 +300,6 @@ EOF
 # === Service Client: Google::Cloud::Video::Transcoder::V1::Services::TranscoderServiceClient ===
 package Google::Cloud::Video::Transcoder::V1::Services::TranscoderServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Video::Transcoder::V1::Services::TranscoderServiceClient
-
-Client stub representing the remote C<TranscoderService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<video.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -468,11 +452,72 @@ Google::Cloud::Video::Transcoder::V1::Services - Compiled Protocol Buffers messa
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Video::Transcoder::V1::Services::TranscoderServiceClient->new();
+    my $resp   = $client->create_job($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/video/transcoder/v1/services.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Video::Transcoder::V1::Services::TranscoderServiceClient
+
+gRPC client stub for C<google.cloud.video.transcoder.v1.TranscoderService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Video::Transcoder::V1::Services::TranscoderServiceClient->new(
+        target      => 'video.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.transcoder.v1.TranscoderService.CreateJob>.
+Accepts a C<Google::Cloud::Video::Transcoder::V1::Services::CreateJobRequest> object (or hashref) and returns a C<Google::Cloud::Video::Transcoder::V1::Resources::Job> object.
+
+=item * B<list_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.transcoder.v1.TranscoderService.ListJobs>.
+Accepts a C<Google::Cloud::Video::Transcoder::V1::Services::ListJobsRequest> object (or hashref) and returns a C<Google::Cloud::Video::Transcoder::V1::Services::ListJobsResponse> object.
+
+=item * B<get_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.transcoder.v1.TranscoderService.GetJob>.
+Accepts a C<Google::Cloud::Video::Transcoder::V1::Services::GetJobRequest> object (or hashref) and returns a C<Google::Cloud::Video::Transcoder::V1::Resources::Job> object.
+
+=item * B<delete_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.transcoder.v1.TranscoderService.DeleteJob>.
+Accepts a C<Google::Cloud::Video::Transcoder::V1::Services::DeleteJobRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_job_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.transcoder.v1.TranscoderService.CreateJobTemplate>.
+Accepts a C<Google::Cloud::Video::Transcoder::V1::Services::CreateJobTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Video::Transcoder::V1::Resources::JobTemplate> object.
+
+=item * B<list_job_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.transcoder.v1.TranscoderService.ListJobTemplates>.
+Accepts a C<Google::Cloud::Video::Transcoder::V1::Services::ListJobTemplatesRequest> object (or hashref) and returns a C<Google::Cloud::Video::Transcoder::V1::Services::ListJobTemplatesResponse> object.
+
+=item * B<get_job_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.transcoder.v1.TranscoderService.GetJobTemplate>.
+Accepts a C<Google::Cloud::Video::Transcoder::V1::Services::GetJobTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Video::Transcoder::V1::Resources::JobTemplate> object.
+
+=item * B<delete_job_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.transcoder.v1.TranscoderService.DeleteJobTemplate>.
+Accepts a C<Google::Cloud::Video::Transcoder::V1::Services::DeleteJobTemplateRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

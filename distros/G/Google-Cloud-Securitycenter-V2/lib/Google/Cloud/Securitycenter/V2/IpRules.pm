@@ -123,7 +123,15 @@ EOF
     # Field: destination_ip_ranges Type: 9 ()
     # Field: exposed_services Type: 9 ()
 
-# Enum: IpRules::Direction
+# Enum: Google::Cloud::Securitycenter::V2::IpRules::IpRules::Direction
+{
+    package Google::Cloud::Securitycenter::V2::IpRules::IpRules::Direction;
+    use constant {
+        DIRECTION_UNSPECIFIED => 0,
+        INGRESS => 1,
+        EGRESS => 2,
+    };
+}
 our $IpRules_DIRECTION_UNSPECIFIED = 0;
 our $IpRules_INGRESS = 1;
 our $IpRules_EGRESS = 2;
@@ -234,15 +242,17 @@ https://www.iana.org/assignments/service-names-port-numbers/service-names-port-n
 
 =back
 
-=head3 Enum: IpRules::Direction
+=head3 Enum: Google::Cloud::Securitycenter::V2::IpRules::IpRules::Direction
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::IpRules::IpRules::Direction> (e.g. C<Google::Cloud::Securitycenter::V2::IpRules::IpRules::Direction::DIRECTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIRECTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::IpRules::IpRules::Direction::DIRECTION_UNSPECIFIED> => C<0>
 
-=item * C<INGRESS> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::IpRules::IpRules::Direction::INGRESS> => C<1>
 
-=item * C<EGRESS> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::IpRules::IpRules::Direction::EGRESS> => C<2>
 
 =back
 

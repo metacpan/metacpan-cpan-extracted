@@ -270,22 +270,6 @@ EOF
 # === Service Client: Google::Cloud::Oslogin::V1::Oslogin::OsLoginServiceClient ===
 package Google::Cloud::Oslogin::V1::Oslogin::OsLoginServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Oslogin::V1::Oslogin::OsLoginServiceClient
-
-Client stub representing the remote C<OsLoginService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<oslogin.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -426,11 +410,67 @@ Google::Cloud::Oslogin::V1::Oslogin - Compiled Protocol Buffers messages for goo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Oslogin::V1::Oslogin::OsLoginServiceClient->new();
+    my $resp   = $client->create_ssh_public_key($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/oslogin/v1/oslogin.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Oslogin::V1::Oslogin::OsLoginServiceClient
+
+gRPC client stub for C<google.cloud.oslogin.v1.OsLoginService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Oslogin::V1::Oslogin::OsLoginServiceClient->new(
+        target      => 'oslogin.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_ssh_public_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oslogin.v1.OsLoginService.CreateSshPublicKey>.
+Accepts a C<Google::Cloud::Oslogin::V1::Oslogin::CreateSshPublicKeyRequest> object (or hashref) and returns a C<Google::Cloud::Oslogin::Common::Common::SshPublicKey> object.
+
+=item * B<delete_posix_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oslogin.v1.OsLoginService.DeletePosixAccount>.
+Accepts a C<Google::Cloud::Oslogin::V1::Oslogin::DeletePosixAccountRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<delete_ssh_public_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oslogin.v1.OsLoginService.DeleteSshPublicKey>.
+Accepts a C<Google::Cloud::Oslogin::V1::Oslogin::DeleteSshPublicKeyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_login_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oslogin.v1.OsLoginService.GetLoginProfile>.
+Accepts a C<Google::Cloud::Oslogin::V1::Oslogin::GetLoginProfileRequest> object (or hashref) and returns a C<Google::Cloud::Oslogin::V1::Oslogin::LoginProfile> object.
+
+=item * B<get_ssh_public_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oslogin.v1.OsLoginService.GetSshPublicKey>.
+Accepts a C<Google::Cloud::Oslogin::V1::Oslogin::GetSshPublicKeyRequest> object (or hashref) and returns a C<Google::Cloud::Oslogin::Common::Common::SshPublicKey> object.
+
+=item * B<import_ssh_public_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oslogin.v1.OsLoginService.ImportSshPublicKey>.
+Accepts a C<Google::Cloud::Oslogin::V1::Oslogin::ImportSshPublicKeyRequest> object (or hashref) and returns a C<Google::Cloud::Oslogin::V1::Oslogin::ImportSshPublicKeyResponse> object.
+
+=item * B<update_ssh_public_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oslogin.v1.OsLoginService.UpdateSshPublicKey>.
+Accepts a C<Google::Cloud::Oslogin::V1::Oslogin::UpdateSshPublicKeyRequest> object (or hashref) and returns a C<Google::Cloud::Oslogin::Common::Common::SshPublicKey> object.
+
+=back
 
 =head1 MESSAGES
 

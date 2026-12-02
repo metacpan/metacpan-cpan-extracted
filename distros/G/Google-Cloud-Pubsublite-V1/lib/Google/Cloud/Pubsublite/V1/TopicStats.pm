@@ -195,22 +195,6 @@ EOF
 # === Service Client: Google::Cloud::Pubsublite::V1::TopicStats::TopicStatsServiceClient ===
 package Google::Cloud::Pubsublite::V1::TopicStats::TopicStatsServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Pubsublite::V1::TopicStats::TopicStatsServiceClient
-
-Client stub representing the remote C<TopicStatsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<pubsublite.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -300,11 +284,47 @@ Google::Cloud::Pubsublite::V1::TopicStats - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Pubsublite::V1::TopicStats::TopicStatsServiceClient->new();
+    my $resp   = $client->compute_message_stats($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/pubsublite/v1/topic_stats.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Pubsublite::V1::TopicStats::TopicStatsServiceClient
+
+gRPC client stub for C<google.cloud.pubsublite.v1.TopicStatsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Pubsublite::V1::TopicStats::TopicStatsServiceClient->new(
+        target      => 'pubsublite.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<compute_message_stats>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.TopicStatsService.ComputeMessageStats>.
+Accepts a C<Google::Cloud::Pubsublite::V1::TopicStats::ComputeMessageStatsRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::TopicStats::ComputeMessageStatsResponse> object.
+
+=item * B<compute_head_cursor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.TopicStatsService.ComputeHeadCursor>.
+Accepts a C<Google::Cloud::Pubsublite::V1::TopicStats::ComputeHeadCursorRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::TopicStats::ComputeHeadCursorResponse> object.
+
+=item * B<compute_time_cursor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.TopicStatsService.ComputeTimeCursor>.
+Accepts a C<Google::Cloud::Pubsublite::V1::TopicStats::ComputeTimeCursorRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::TopicStats::ComputeTimeCursorResponse> object.
+
+=back
 
 =head1 MESSAGES
 

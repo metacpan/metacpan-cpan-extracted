@@ -1069,7 +1069,17 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Saas::State
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas::State
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STATE_TYPE_UNSPECIFIED => 0,
+        STATE_ACTIVE => 1,
+        STATE_RUNNING => 2,
+        STATE_FAILED => 3,
+    };
+}
 our $Saas_STATE_UNSPECIFIED = 0;
 our $Saas_STATE_TYPE_UNSPECIFIED = 0;
 our $Saas_STATE_ACTIVE = 1;
@@ -1108,7 +1118,15 @@ our $Saas_STATE_FAILED = 3;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: delete_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: UnitKind::BoundaryType
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitKind::BoundaryType
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitKind::BoundaryType;
+    use constant {
+        BOUNDARY_TYPE_UNSPECIFIED => 0,
+        BOUNDARY_TYPE_TENANT_PROJECT => 1,
+        BOUNDARY_TYPE_MANAGED_PROJECT => 2,
+    };
+}
 our $UnitKind_BOUNDARY_TYPE_UNSPECIFIED = 0;
 our $UnitKind_BOUNDARY_TYPE_TENANT_PROJECT = 1;
 our $UnitKind_BOUNDARY_TYPE_MANAGED_PROJECT = 2;
@@ -1142,7 +1160,19 @@ our $UnitKind_BOUNDARY_TYPE_MANAGED_PROJECT = 2;
     # Field: satisfies_pzs Type: 8 ()
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: Unit::UnitState
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::UnitState
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::UnitState;
+    use constant {
+        UNIT_STATE_UNSPECIFIED => 0,
+        UNIT_STATE_NOT_PROVISIONED => 1,
+        UNIT_STATE_PROVISIONING => 2,
+        UNIT_STATE_UPDATING => 3,
+        UNIT_STATE_DEPROVISIONING => 4,
+        UNIT_STATE_READY => 5,
+        UNIT_STATE_ERROR => 6,
+    };
+}
 our $Unit_UNIT_STATE_UNSPECIFIED = 0;
 our $Unit_UNIT_STATE_NOT_PROVISIONED = 1;
 our $Unit_UNIT_STATE_PROVISIONING = 2;
@@ -1151,12 +1181,29 @@ our $Unit_UNIT_STATE_DEPROVISIONING = 4;
 our $Unit_UNIT_STATE_READY = 5;
 our $Unit_UNIT_STATE_ERROR = 6;
 
-# Enum: Unit::ManagementMode
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::ManagementMode
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::ManagementMode;
+    use constant {
+        MANAGEMENT_MODE_UNSPECIFIED => 0,
+        MANAGEMENT_MODE_USER => 1,
+        MANAGEMENT_MODE_SYSTEM => 2,
+    };
+}
 our $Unit_MANAGEMENT_MODE_UNSPECIFIED = 0;
 our $Unit_MANAGEMENT_MODE_USER = 1;
 our $Unit_MANAGEMENT_MODE_SYSTEM = 2;
 
-# Enum: Unit::SystemManagedState
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::SystemManagedState
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::SystemManagedState;
+    use constant {
+        SYSTEM_MANAGED_STATE_UNSPECIFIED => 0,
+        SYSTEM_MANAGED_STATE_ACTIVE => 1,
+        SYSTEM_MANAGED_STATE_INACTIVE => 2,
+        SYSTEM_MANAGED_STATE_DECOMMISSIONED => 3,
+    };
+}
 our $Unit_SYSTEM_MANAGED_STATE_UNSPECIFIED = 0;
 our $Unit_SYSTEM_MANAGED_STATE_ACTIVE = 1;
 our $Unit_SYSTEM_MANAGED_STATE_INACTIVE = 2;
@@ -1191,7 +1238,19 @@ our $Unit_SYSTEM_MANAGED_STATE_DECOMMISSIONED = 3;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: delete_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: UnitOperation::UnitOperationState
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation::UnitOperationState
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation::UnitOperationState;
+    use constant {
+        UNIT_OPERATION_STATE_UNKNOWN => 0,
+        UNIT_OPERATION_STATE_PENDING => 1,
+        UNIT_OPERATION_STATE_SCHEDULED => 2,
+        UNIT_OPERATION_STATE_RUNNING => 4,
+        UNIT_OPERATION_STATE_SUCCEEDED => 5,
+        UNIT_OPERATION_STATE_FAILED => 6,
+        UNIT_OPERATION_STATE_CANCELLED => 7,
+    };
+}
 our $UnitOperation_UNIT_OPERATION_STATE_UNKNOWN = 0;
 our $UnitOperation_UNIT_OPERATION_STATE_PENDING = 1;
 our $UnitOperation_UNIT_OPERATION_STATE_SCHEDULED = 2;
@@ -1444,19 +1503,21 @@ Changes to a resource made by the service should refresh this value.
 
 =back
 
-=head3 Enum: Saas::State
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas::State
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas::State> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STATE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas::State::STATE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STATE_ACTIVE> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas::State::STATE_ACTIVE> => C<1>
 
-=item * C<STATE_RUNNING> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas::State::STATE_RUNNING> => C<2>
 
-=item * C<STATE_FAILED> => C<3>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas::State::STATE_FAILED> => C<3>
 
 =back
 
@@ -1718,15 +1779,17 @@ Output only. The timestamp when the resource was marked for deletion
 
 =back
 
-=head3 Enum: UnitKind::BoundaryType
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitKind::BoundaryType
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitKind::BoundaryType> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitKind::BoundaryType::BOUNDARY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BOUNDARY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitKind::BoundaryType::BOUNDARY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BOUNDARY_TYPE_TENANT_PROJECT> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitKind::BoundaryType::BOUNDARY_TYPE_TENANT_PROJECT> => C<1>
 
-=item * C<BOUNDARY_TYPE_MANAGED_PROJECT> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitKind::BoundaryType::BOUNDARY_TYPE_MANAGED_PROJECT> => C<2>
 
 =back
 
@@ -1938,49 +2001,55 @@ Output only. Reserved for future use.
 
 =back
 
-=head3 Enum: Unit::UnitState
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::UnitState
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::UnitState> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::UnitState::UNIT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNIT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::UnitState::UNIT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<UNIT_STATE_NOT_PROVISIONED> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::UnitState::UNIT_STATE_NOT_PROVISIONED> => C<1>
 
-=item * C<UNIT_STATE_PROVISIONING> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::UnitState::UNIT_STATE_PROVISIONING> => C<2>
 
-=item * C<UNIT_STATE_UPDATING> => C<3>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::UnitState::UNIT_STATE_UPDATING> => C<3>
 
-=item * C<UNIT_STATE_DEPROVISIONING> => C<4>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::UnitState::UNIT_STATE_DEPROVISIONING> => C<4>
 
-=item * C<UNIT_STATE_READY> => C<5>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::UnitState::UNIT_STATE_READY> => C<5>
 
-=item * C<UNIT_STATE_ERROR> => C<6>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::UnitState::UNIT_STATE_ERROR> => C<6>
 
 =back
 
-=head3 Enum: Unit::ManagementMode
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::ManagementMode
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::ManagementMode> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::ManagementMode::MANAGEMENT_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MANAGEMENT_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::ManagementMode::MANAGEMENT_MODE_UNSPECIFIED> => C<0>
 
-=item * C<MANAGEMENT_MODE_USER> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::ManagementMode::MANAGEMENT_MODE_USER> => C<1>
 
-=item * C<MANAGEMENT_MODE_SYSTEM> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::ManagementMode::MANAGEMENT_MODE_SYSTEM> => C<2>
 
 =back
 
-=head3 Enum: Unit::SystemManagedState
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::SystemManagedState
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::SystemManagedState> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::SystemManagedState::SYSTEM_MANAGED_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SYSTEM_MANAGED_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::SystemManagedState::SYSTEM_MANAGED_STATE_UNSPECIFIED> => C<0>
 
-=item * C<SYSTEM_MANAGED_STATE_ACTIVE> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::SystemManagedState::SYSTEM_MANAGED_STATE_ACTIVE> => C<1>
 
-=item * C<SYSTEM_MANAGED_STATE_INACTIVE> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::SystemManagedState::SYSTEM_MANAGED_STATE_INACTIVE> => C<2>
 
-=item * C<SYSTEM_MANAGED_STATE_DECOMMISSIONED> => C<3>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit::SystemManagedState::SYSTEM_MANAGED_STATE_DECOMMISSIONED> => C<3>
 
 =back
 
@@ -2192,23 +2261,25 @@ Output only. The timestamp when the resource was marked for deletion
 
 =back
 
-=head3 Enum: UnitOperation::UnitOperationState
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation::UnitOperationState
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation::UnitOperationState> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation::UnitOperationState::UNIT_OPERATION_STATE_UNKNOWN>).
 
 =over 4
 
-=item * C<UNIT_OPERATION_STATE_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation::UnitOperationState::UNIT_OPERATION_STATE_UNKNOWN> => C<0>
 
-=item * C<UNIT_OPERATION_STATE_PENDING> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation::UnitOperationState::UNIT_OPERATION_STATE_PENDING> => C<1>
 
-=item * C<UNIT_OPERATION_STATE_SCHEDULED> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation::UnitOperationState::UNIT_OPERATION_STATE_SCHEDULED> => C<2>
 
-=item * C<UNIT_OPERATION_STATE_RUNNING> => C<4>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation::UnitOperationState::UNIT_OPERATION_STATE_RUNNING> => C<4>
 
-=item * C<UNIT_OPERATION_STATE_SUCCEEDED> => C<5>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation::UnitOperationState::UNIT_OPERATION_STATE_SUCCEEDED> => C<5>
 
-=item * C<UNIT_OPERATION_STATE_FAILED> => C<6>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation::UnitOperationState::UNIT_OPERATION_STATE_FAILED> => C<6>
 
-=item * C<UNIT_OPERATION_STATE_CANCELLED> => C<7>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation::UnitOperationState::UNIT_OPERATION_STATE_CANCELLED> => C<7>
 
 =back
 

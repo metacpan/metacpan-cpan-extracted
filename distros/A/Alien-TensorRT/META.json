@@ -1,0 +1,67 @@
+{
+   "abstract" : "Find NVIDIA TensorRT and CUDA runtime libraries for Perl",
+   "author" : [
+      "C.J. Collier <cjac@google.com>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Alien-TensorRT",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "Alien::Build::MM" : "0.32"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "Alien::Build::MM" : "0.32",
+            "ExtUtils::MakeMaker" : "6.52"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Alien::Base" : "0.038",
+            "Alien::Build" : "0.25"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::Alien" : "0",
+            "Test::More" : "0.96"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/PDLPorters/Alien-TensorRT/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/PDLPorters/Alien-TensorRT.git",
+         "web" : "https://github.com/PDLPorters/Alien-TensorRT"
+      }
+   },
+   "version" : "0.011",
+   "x_alienfile" : {
+      "generated_by" : "Alien::Build::MM version 2.88",
+      "requires" : {
+         "share" : {},
+         "system" : {}
+      }
+   },
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

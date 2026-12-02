@@ -17,7 +17,7 @@ use Google::Bigtable::Admin::V2::Table;
 use Google::Bigtable::Admin::V2::BigtableInstanceAdmin;
 use Google::Bigtable::Admin::V2::BigtableTableAdmin;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

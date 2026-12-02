@@ -203,6 +203,36 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Notebooks::V2::Instance::State ===
+{
+    package Google::Cloud::Notebooks::V2::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STARTING => 1,
+        PROVISIONING => 2,
+        ACTIVE => 3,
+        STOPPING => 4,
+        STOPPED => 5,
+        DELETED => 6,
+        UPGRADING => 7,
+        INITIALIZING => 8,
+        SUSPENDING => 9,
+        SUSPENDED => 10,
+    };
+}
+
+# === Enum: Google::Cloud::Notebooks::V2::Instance::HealthState ===
+{
+    package Google::Cloud::Notebooks::V2::Instance::HealthState;
+    use constant {
+        HEALTH_STATE_UNSPECIFIED => 0,
+        HEALTHY => 1,
+        UNHEALTHY => 2,
+        AGENT_NOT_INSTALLED => 3,
+        AGENT_NOT_RUNNING => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry ===
@@ -217,13 +247,30 @@ EOF
     # Field: action Type: 14 (.google.cloud.notebooks.v2.UpgradeHistoryEntry.Action)
     # Field: target_version Type: 9 ()
 
-# Enum: UpgradeHistoryEntry::State
+# Enum: Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::State
+{
+    package Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STARTED => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+    };
+}
 our $UpgradeHistoryEntry_STATE_UNSPECIFIED = 0;
 our $UpgradeHistoryEntry_STARTED = 1;
 our $UpgradeHistoryEntry_SUCCEEDED = 2;
 our $UpgradeHistoryEntry_FAILED = 3;
 
-# Enum: UpgradeHistoryEntry::Action
+# Enum: Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::Action
+{
+    package Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        UPGRADE => 1,
+        ROLLBACK => 2,
+    };
+}
 our $UpgradeHistoryEntry_ACTION_UNSPECIFIED = 0;
 our $UpgradeHistoryEntry_UPGRADE = 1;
 our $UpgradeHistoryEntry_ROLLBACK = 2;
@@ -281,6 +328,56 @@ Google::Cloud::Notebooks::V2::Instance - Compiled Protocol Buffers messages for 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/notebooks/v2/instance.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Notebooks::V2::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V2::Instance::State> (e.g. C<Google::Cloud::Notebooks::V2::Instance::State::STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::State::STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::State::STARTING> => C<1>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::State::PROVISIONING> => C<2>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::State::ACTIVE> => C<3>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::State::STOPPING> => C<4>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::State::STOPPED> => C<5>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::State::DELETED> => C<6>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::State::UPGRADING> => C<7>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::State::INITIALIZING> => C<8>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::State::SUSPENDING> => C<9>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::State::SUSPENDED> => C<10>
+
+=back
+
+=head2 Google::Cloud::Notebooks::V2::Instance::HealthState
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V2::Instance::HealthState> (e.g. C<Google::Cloud::Notebooks::V2::Instance::HealthState::HEALTH_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::HealthState::HEALTH_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::HealthState::HEALTHY> => C<1>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::HealthState::UNHEALTHY> => C<2>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::HealthState::AGENT_NOT_INSTALLED> => C<3>
+
+=item * C<Google::Cloud::Notebooks::V2::Instance::HealthState::AGENT_NOT_RUNNING> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -351,29 +448,33 @@ Optional. Target VM Version, like m63.
 
 =back
 
-=head3 Enum: UpgradeHistoryEntry::State
+=head3 Enum: Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::State
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::State> (e.g. C<Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STARTED> => C<1>
+=item * C<Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::State::STARTED> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::State::FAILED> => C<3>
 
 =back
 
-=head3 Enum: UpgradeHistoryEntry::Action
+=head3 Enum: Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::Action
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::Action> (e.g. C<Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::Action::ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::Action::ACTION_UNSPECIFIED> => C<0>
 
-=item * C<UPGRADE> => C<1>
+=item * C<Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::Action::UPGRADE> => C<1>
 
-=item * C<ROLLBACK> => C<2>
+=item * C<Google::Cloud::Notebooks::V2::Instance::UpgradeHistoryEntry::Action::ROLLBACK> => C<2>
 
 =back
 

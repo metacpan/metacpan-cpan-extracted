@@ -184,6 +184,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Grafeas::V1::Package::Architecture ===
+{
+    package Grafeas::V1::Package::Architecture;
+    use constant {
+        ARCHITECTURE_UNSPECIFIED => 0,
+        X86 => 1,
+        X64 => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Grafeas::V1::Package::Distribution ===
@@ -234,7 +244,16 @@ EOF
     # Field: kind Type: 14 (.grafeas.v1.Version.VersionKind)
     # Field: full_name Type: 9 ()
 
-# Enum: Version::VersionKind
+# Enum: Grafeas::V1::Package::Version::VersionKind
+{
+    package Grafeas::V1::Package::Version::VersionKind;
+    use constant {
+        VERSION_KIND_UNSPECIFIED => 0,
+        NORMAL => 1,
+        MINIMUM => 2,
+        MAXIMUM => 3,
+    };
+}
 our $Version_VERSION_KIND_UNSPECIFIED = 0;
 our $Version_NORMAL = 1;
 our $Version_MINIMUM = 2;
@@ -276,6 +295,22 @@ Grafeas::V1::Package - Compiled Protocol Buffers messages for grafeas/v1/package
 Auto-generated L<Protobuf> message classes compiled from C<grafeas/v1/package.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Grafeas::V1::Package::Architecture
+
+Enum values are exposed as constants in C<Grafeas::V1::Package::Architecture> (e.g. C<Grafeas::V1::Package::Architecture::ARCHITECTURE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Grafeas::V1::Package::Architecture::ARCHITECTURE_UNSPECIFIED> => C<0>
+
+=item * C<Grafeas::V1::Package::Architecture::X86> => C<1>
+
+=item * C<Grafeas::V1::Package::Architecture::X64> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -562,17 +597,19 @@ Human readable version string. This string is of the form
 
 =back
 
-=head3 Enum: Version::VersionKind
+=head3 Enum: Grafeas::V1::Package::Version::VersionKind
+
+Enum values are exposed as constants in C<Grafeas::V1::Package::Version::VersionKind> (e.g. C<Grafeas::V1::Package::Version::VersionKind::VERSION_KIND_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VERSION_KIND_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Package::Version::VersionKind::VERSION_KIND_UNSPECIFIED> => C<0>
 
-=item * C<NORMAL> => C<1>
+=item * C<Grafeas::V1::Package::Version::VersionKind::NORMAL> => C<1>
 
-=item * C<MINIMUM> => C<2>
+=item * C<Grafeas::V1::Package::Version::VersionKind::MINIMUM> => C<2>
 
-=item * C<MAXIMUM> => C<3>
+=item * C<Grafeas::V1::Package::Version::VersionKind::MAXIMUM> => C<3>
 
 =back
 

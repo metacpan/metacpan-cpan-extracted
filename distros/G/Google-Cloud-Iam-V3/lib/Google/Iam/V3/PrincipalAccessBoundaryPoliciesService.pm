@@ -320,22 +320,6 @@ EOF
 # === Service Client: Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::PrincipalAccessBoundaryPoliciesClient ===
 package Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::PrincipalAccessBoundaryPoliciesClient;
 
-=pod
-
-=head2 Service Client: Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::PrincipalAccessBoundaryPoliciesClient
-
-Client stub representing the remote C<PrincipalAccessBoundaryPolicies> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<iam.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -464,11 +448,62 @@ Google::Iam::V3::PrincipalAccessBoundaryPoliciesService - Compiled Protocol Buff
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::PrincipalAccessBoundaryPoliciesClient->new();
+    my $resp   = $client->create_principal_access_boundary_policy($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/iam/v3/principal_access_boundary_policies_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::PrincipalAccessBoundaryPoliciesClient
+
+gRPC client stub for C<google.iam.v3.PrincipalAccessBoundaryPolicies> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::PrincipalAccessBoundaryPoliciesClient->new(
+        target      => 'iam.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_principal_access_boundary_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.PrincipalAccessBoundaryPolicies.CreatePrincipalAccessBoundaryPolicy>.
+Accepts a C<Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::CreatePrincipalAccessBoundaryPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_principal_access_boundary_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.PrincipalAccessBoundaryPolicies.GetPrincipalAccessBoundaryPolicy>.
+Accepts a C<Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::GetPrincipalAccessBoundaryPolicyRequest> object (or hashref) and returns a C<Google::Iam::V3::PrincipalAccessBoundaryPolicyResources::PrincipalAccessBoundaryPolicy> object.
+
+=item * B<update_principal_access_boundary_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.PrincipalAccessBoundaryPolicies.UpdatePrincipalAccessBoundaryPolicy>.
+Accepts a C<Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::UpdatePrincipalAccessBoundaryPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_principal_access_boundary_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.PrincipalAccessBoundaryPolicies.DeletePrincipalAccessBoundaryPolicy>.
+Accepts a C<Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::DeletePrincipalAccessBoundaryPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_principal_access_boundary_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.PrincipalAccessBoundaryPolicies.ListPrincipalAccessBoundaryPolicies>.
+Accepts a C<Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::ListPrincipalAccessBoundaryPoliciesRequest> object (or hashref) and returns a C<Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::ListPrincipalAccessBoundaryPoliciesResponse> object.
+
+=item * B<search_principal_access_boundary_policy_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.PrincipalAccessBoundaryPolicies.SearchPrincipalAccessBoundaryPolicyBindings>.
+Accepts a C<Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::SearchPrincipalAccessBoundaryPolicyBindingsRequest> object (or hashref) and returns a C<Google::Iam::V3::PrincipalAccessBoundaryPoliciesService::SearchPrincipalAccessBoundaryPolicyBindingsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

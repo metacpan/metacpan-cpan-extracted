@@ -2140,6 +2140,53 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Visionai::V1::Platform::ModelType ===
+{
+    package Google::Cloud::Visionai::V1::Platform::ModelType;
+    use constant {
+        MODEL_TYPE_UNSPECIFIED => 0,
+        IMAGE_CLASSIFICATION => 1,
+        OBJECT_DETECTION => 2,
+        VIDEO_CLASSIFICATION => 3,
+        VIDEO_OBJECT_TRACKING => 4,
+        VIDEO_ACTION_RECOGNITION => 5,
+        OCCUPANCY_COUNTING => 6,
+        PERSON_BLUR => 7,
+        VERTEX_CUSTOM => 8,
+        PRODUCT_RECOGNIZER => 9,
+        TAG_RECOGNIZER => 10,
+        SYNTH_ID => 15,
+    };
+}
+
+# === Enum: Google::Cloud::Visionai::V1::Platform::AcceleratorType ===
+{
+    package Google::Cloud::Visionai::V1::Platform::AcceleratorType;
+    use constant {
+        ACCELERATOR_TYPE_UNSPECIFIED => 0,
+        NVIDIA_TESLA_K80 => 1,
+        NVIDIA_TESLA_P100 => 2,
+        NVIDIA_TESLA_V100 => 3,
+        NVIDIA_TESLA_P4 => 4,
+        NVIDIA_TESLA_T4 => 5,
+        NVIDIA_TESLA_A100 => 8,
+        TPU_V2 => 6,
+        TPU_V3 => 7,
+    };
+}
+
+# === Enum: Google::Cloud::Visionai::V1::Platform::DataType ===
+{
+    package Google::Cloud::Visionai::V1::Platform::DataType;
+    use constant {
+        DATA_TYPE_UNSPECIFIED => 0,
+        VIDEO => 1,
+        IMAGE => 3,
+        PROTO => 2,
+        PLACEHOLDER => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Visionai::V1::Platform::DeleteApplicationInstancesResponse ===
@@ -2369,7 +2416,23 @@ EOF
     # Field: state Type: 14 (.google.cloud.visionai.v1.Application.State)
     # Field: billing_mode Type: 14 (.google.cloud.visionai.v1.Application.BillingMode)
 
-# Enum: Application::State
+# Enum: Google::Cloud::Visionai::V1::Platform::Application::State
+{
+    package Google::Cloud::Visionai::V1::Platform::Application::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATED => 1,
+        DEPLOYING => 2,
+        DEPLOYED => 3,
+        UNDEPLOYING => 4,
+        DELETED => 5,
+        ERROR => 6,
+        CREATING => 7,
+        UPDATING => 8,
+        DELETING => 9,
+        FIXING => 10,
+    };
+}
 our $Application_STATE_UNSPECIFIED = 0;
 our $Application_CREATED = 1;
 our $Application_DEPLOYING = 2;
@@ -2382,7 +2445,15 @@ our $Application_UPDATING = 8;
 our $Application_DELETING = 9;
 our $Application_FIXING = 10;
 
-# Enum: Application::BillingMode
+# Enum: Google::Cloud::Visionai::V1::Platform::Application::BillingMode
+{
+    package Google::Cloud::Visionai::V1::Platform::Application::BillingMode;
+    use constant {
+        BILLING_MODE_UNSPECIFIED => 0,
+        PAYG => 1,
+        MONTHLY => 2,
+    };
+}
 our $Application_BILLING_MODE_UNSPECIFIED = 0;
 our $Application_PAYG = 1;
 our $Application_MONTHLY = 2;
@@ -2424,13 +2495,39 @@ our $Application_MONTHLY = 2;
     # Field: output_resources Type: 11 (.google.cloud.visionai.v1.Instance.OutputResource)
     # Field: state Type: 14 (.google.cloud.visionai.v1.Instance.State)
 
-# Enum: Instance::InstanceType
+# Enum: Google::Cloud::Visionai::V1::Platform::Instance::InstanceType
+{
+    package Google::Cloud::Visionai::V1::Platform::Instance::InstanceType;
+    use constant {
+        INSTANCE_TYPE_UNSPECIFIED => 0,
+        STREAMING_PREDICTION => 1,
+        BATCH_PREDICTION => 2,
+        ONLINE_PREDICTION => 3,
+    };
+}
 our $Instance_INSTANCE_TYPE_UNSPECIFIED = 0;
 our $Instance_STREAMING_PREDICTION = 1;
 our $Instance_BATCH_PREDICTION = 2;
 our $Instance_ONLINE_PREDICTION = 3;
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Visionai::V1::Platform::Instance::State
+{
+    package Google::Cloud::Visionai::V1::Platform::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        CREATED => 2,
+        DEPLOYING => 3,
+        DEPLOYED => 4,
+        UNDEPLOYING => 5,
+        DELETED => 6,
+        ERROR => 7,
+        UPDATING => 8,
+        DELETING => 9,
+        FIXING => 10,
+        FINISHED => 11,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_CREATING = 1;
 our $Instance_CREATED = 2;
@@ -2467,13 +2564,32 @@ our $Instance_FINISHED = 11;
     # Field: supports_post_processing Type: 8 ()
     # Field: supported_instance_types Type: 14 (.google.cloud.visionai.v1.Instance.InstanceType)
 
-# Enum: Processor::ProcessorType
+# Enum: Google::Cloud::Visionai::V1::Platform::Processor::ProcessorType
+{
+    package Google::Cloud::Visionai::V1::Platform::Processor::ProcessorType;
+    use constant {
+        PROCESSOR_TYPE_UNSPECIFIED => 0,
+        PRETRAINED => 1,
+        CUSTOM => 2,
+        CONNECTOR => 3,
+    };
+}
 our $Processor_PROCESSOR_TYPE_UNSPECIFIED = 0;
 our $Processor_PRETRAINED = 1;
 our $Processor_CUSTOM = 2;
 our $Processor_CONNECTOR = 3;
 
-# Enum: Processor::ProcessorState
+# Enum: Google::Cloud::Visionai::V1::Platform::Processor::ProcessorState
+{
+    package Google::Cloud::Visionai::V1::Platform::Processor::ProcessorState;
+    use constant {
+        PROCESSOR_STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        FAILED => 4,
+    };
+}
 our $Processor_PROCESSOR_STATE_UNSPECIFIED = 0;
 our $Processor_CREATING = 1;
 our $Processor_ACTIVE = 2;
@@ -2495,7 +2611,16 @@ our $Processor_FAILED = 4;
     # Field: additional_info Type: 11 (.google.cloud.visionai.v1.CustomProcessorSourceInfo.AdditionalInfoEntry)
     # Field: model_schema Type: 11 (.google.cloud.visionai.v1.CustomProcessorSourceInfo.ModelSchema)
 
-# Enum: CustomProcessorSourceInfo::SourceType
+# Enum: Google::Cloud::Visionai::V1::Platform::CustomProcessorSourceInfo::SourceType
+{
+    package Google::Cloud::Visionai::V1::Platform::CustomProcessorSourceInfo::SourceType;
+    use constant {
+        SOURCE_TYPE_UNSPECIFIED => 0,
+        VERTEX_AUTOML => 1,
+        VERTEX_CUSTOM => 2,
+        PRODUCT_RECOGNIZER => 3,
+    };
+}
 our $CustomProcessorSourceInfo_SOURCE_TYPE_UNSPECIFIED = 0;
 our $CustomProcessorSourceInfo_VERTEX_AUTOML = 1;
 our $CustomProcessorSourceInfo_VERTEX_CUSTOM = 2;
@@ -2556,7 +2681,15 @@ our $CustomProcessorSourceInfo_PRODUCT_RECOGNIZER = 3;
     # Field: person_blur_type Type: 14 (.google.cloud.visionai.v1.PersonBlurConfig.PersonBlurType)
     # Field: faces_only Type: 8 ()
 
-# Enum: PersonBlurConfig::PersonBlurType
+# Enum: Google::Cloud::Visionai::V1::Platform::PersonBlurConfig::PersonBlurType
+{
+    package Google::Cloud::Visionai::V1::Platform::PersonBlurConfig::PersonBlurType;
+    use constant {
+        PERSON_BLUR_TYPE_UNSPECIFIED => 0,
+        FULL_OCCULUSION => 1,
+        BLUR_FILTER => 2,
+    };
+}
 our $PersonBlurConfig_PERSON_BLUR_TYPE_UNSPECIFIED = 0;
 our $PersonBlurConfig_FULL_OCCULUSION = 1;
 our $PersonBlurConfig_BLUR_FILTER = 2;
@@ -2648,22 +2781,6 @@ our $PersonBlurConfig_BLUR_FILTER = 2;
 
 # === Service Client: Google::Cloud::Visionai::V1::Platform::AppPlatformClient ===
 package Google::Cloud::Visionai::V1::Platform::AppPlatformClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Visionai::V1::Platform::AppPlatformClient
-
-Client stub representing the remote C<AppPlatform> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<visionai.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3046,11 +3163,240 @@ Google::Cloud::Visionai::V1::Platform - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Visionai::V1::Platform::AppPlatformClient->new();
+    my $resp   = $client->list_applications($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/visionai/v1/platform.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Visionai::V1::Platform::AppPlatformClient
+
+gRPC client stub for C<google.cloud.visionai.v1.AppPlatform> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Visionai::V1::Platform::AppPlatformClient->new(
+        target      => 'visionai.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_applications>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.ListApplications>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::ListApplicationsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Platform::ListApplicationsResponse> object.
+
+=item * B<get_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.GetApplication>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::GetApplicationRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Platform::Application> object.
+
+=item * B<create_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.CreateApplication>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::CreateApplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.UpdateApplication>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::UpdateApplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.DeleteApplication>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::DeleteApplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<deploy_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.DeployApplication>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::DeployApplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<undeploy_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.UndeployApplication>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::UndeployApplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<add_application_stream_input>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.AddApplicationStreamInput>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::AddApplicationStreamInputRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<remove_application_stream_input>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.RemoveApplicationStreamInput>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::RemoveApplicationStreamInputRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_application_stream_input>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.UpdateApplicationStreamInput>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::UpdateApplicationStreamInputRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.ListInstances>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Platform::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.GetInstance>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Platform::Instance> object.
+
+=item * B<create_application_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.CreateApplicationInstances>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::CreateApplicationInstancesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_application_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.DeleteApplicationInstances>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::DeleteApplicationInstancesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_application_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.UpdateApplicationInstances>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::UpdateApplicationInstancesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_drafts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.ListDrafts>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::ListDraftsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Platform::ListDraftsResponse> object.
+
+=item * B<get_draft>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.GetDraft>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::GetDraftRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Platform::Draft> object.
+
+=item * B<create_draft>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.CreateDraft>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::CreateDraftRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_draft>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.UpdateDraft>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::UpdateDraftRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_draft>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.DeleteDraft>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::DeleteDraftRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_processors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.ListProcessors>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::ListProcessorsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Platform::ListProcessorsResponse> object.
+
+=item * B<list_prebuilt_processors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.ListPrebuiltProcessors>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::ListPrebuiltProcessorsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Platform::ListPrebuiltProcessorsResponse> object.
+
+=item * B<get_processor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.GetProcessor>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::GetProcessorRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Platform::Processor> object.
+
+=item * B<create_processor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.CreateProcessor>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::CreateProcessorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_processor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.UpdateProcessor>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::UpdateProcessorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_processor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.AppPlatform.DeleteProcessor>.
+Accepts a C<Google::Cloud::Visionai::V1::Platform::DeleteProcessorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Visionai::V1::Platform::ModelType
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Platform::ModelType> (e.g. C<Google::Cloud::Visionai::V1::Platform::ModelType::MODEL_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Visionai::V1::Platform::ModelType::MODEL_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::ModelType::IMAGE_CLASSIFICATION> => C<1>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::ModelType::OBJECT_DETECTION> => C<2>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::ModelType::VIDEO_CLASSIFICATION> => C<3>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::ModelType::VIDEO_OBJECT_TRACKING> => C<4>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::ModelType::VIDEO_ACTION_RECOGNITION> => C<5>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::ModelType::OCCUPANCY_COUNTING> => C<6>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::ModelType::PERSON_BLUR> => C<7>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::ModelType::VERTEX_CUSTOM> => C<8>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::ModelType::PRODUCT_RECOGNIZER> => C<9>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::ModelType::TAG_RECOGNIZER> => C<10>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::ModelType::SYNTH_ID> => C<15>
+
+=back
+
+=head2 Google::Cloud::Visionai::V1::Platform::AcceleratorType
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Platform::AcceleratorType> (e.g. C<Google::Cloud::Visionai::V1::Platform::AcceleratorType::ACCELERATOR_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Visionai::V1::Platform::AcceleratorType::ACCELERATOR_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::AcceleratorType::NVIDIA_TESLA_K80> => C<1>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::AcceleratorType::NVIDIA_TESLA_P100> => C<2>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::AcceleratorType::NVIDIA_TESLA_V100> => C<3>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::AcceleratorType::NVIDIA_TESLA_P4> => C<4>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::AcceleratorType::NVIDIA_TESLA_T4> => C<5>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::AcceleratorType::NVIDIA_TESLA_A100> => C<8>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::AcceleratorType::TPU_V2> => C<6>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::AcceleratorType::TPU_V3> => C<7>
+
+=back
+
+=head2 Google::Cloud::Visionai::V1::Platform::DataType
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Platform::DataType> (e.g. C<Google::Cloud::Visionai::V1::Platform::DataType::DATA_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Visionai::V1::Platform::DataType::DATA_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::DataType::VIDEO> => C<1>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::DataType::IMAGE> => C<3>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::DataType::PROTO> => C<2>
+
+=item * C<Google::Cloud::Visionai::V1::Platform::DataType::PLACEHOLDER> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -4365,43 +4711,47 @@ Billing mode of the application.
 
 =back
 
-=head3 Enum: Application::State
+=head3 Enum: Google::Cloud::Visionai::V1::Platform::Application::State
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Platform::Application::State> (e.g. C<Google::Cloud::Visionai::V1::Platform::Application::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATED> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::State::CREATED> => C<1>
 
-=item * C<DEPLOYING> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::State::DEPLOYING> => C<2>
 
-=item * C<DEPLOYED> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::State::DEPLOYED> => C<3>
 
-=item * C<UNDEPLOYING> => C<4>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::State::UNDEPLOYING> => C<4>
 
-=item * C<DELETED> => C<5>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::State::DELETED> => C<5>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::State::ERROR> => C<6>
 
-=item * C<CREATING> => C<7>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::State::CREATING> => C<7>
 
-=item * C<UPDATING> => C<8>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::State::UPDATING> => C<8>
 
-=item * C<DELETING> => C<9>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::State::DELETING> => C<9>
 
-=item * C<FIXING> => C<10>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::State::FIXING> => C<10>
 
 =back
 
-=head3 Enum: Application::BillingMode
+=head3 Enum: Google::Cloud::Visionai::V1::Platform::Application::BillingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Platform::Application::BillingMode> (e.g. C<Google::Cloud::Visionai::V1::Platform::Application::BillingMode::BILLING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BILLING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::BillingMode::BILLING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<PAYG> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::BillingMode::PAYG> => C<1>
 
-=item * C<MONTHLY> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Platform::Application::BillingMode::MONTHLY> => C<2>
 
 =back
 
@@ -4625,47 +4975,51 @@ State of the instance.
 
 =back
 
-=head3 Enum: Instance::InstanceType
+=head3 Enum: Google::Cloud::Visionai::V1::Platform::Instance::InstanceType
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Platform::Instance::InstanceType> (e.g. C<Google::Cloud::Visionai::V1::Platform::Instance::InstanceType::INSTANCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INSTANCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::InstanceType::INSTANCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STREAMING_PREDICTION> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::InstanceType::STREAMING_PREDICTION> => C<1>
 
-=item * C<BATCH_PREDICTION> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::InstanceType::BATCH_PREDICTION> => C<2>
 
-=item * C<ONLINE_PREDICTION> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::InstanceType::ONLINE_PREDICTION> => C<3>
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Visionai::V1::Platform::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Platform::Instance::State> (e.g. C<Google::Cloud::Visionai::V1::Platform::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::State::CREATING> => C<1>
 
-=item * C<CREATED> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::State::CREATED> => C<2>
 
-=item * C<DEPLOYING> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::State::DEPLOYING> => C<3>
 
-=item * C<DEPLOYED> => C<4>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::State::DEPLOYED> => C<4>
 
-=item * C<UNDEPLOYING> => C<5>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::State::UNDEPLOYING> => C<5>
 
-=item * C<DELETED> => C<6>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::State::DELETED> => C<6>
 
-=item * C<ERROR> => C<7>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::State::ERROR> => C<7>
 
-=item * C<UPDATING> => C<8>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::State::UPDATING> => C<8>
 
-=item * C<DELETING> => C<9>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::State::DELETING> => C<9>
 
-=item * C<FIXING> => C<10>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::State::FIXING> => C<10>
 
-=item * C<FINISHED> => C<11>
+=item * C<Google::Cloud::Visionai::V1::Platform::Instance::State::FINISHED> => C<11>
 
 =back
 
@@ -4798,33 +5152,37 @@ STREAMING_PREDICTION.
 
 =back
 
-=head3 Enum: Processor::ProcessorType
+=head3 Enum: Google::Cloud::Visionai::V1::Platform::Processor::ProcessorType
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorType> (e.g. C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorType::PROCESSOR_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROCESSOR_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorType::PROCESSOR_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PRETRAINED> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorType::PRETRAINED> => C<1>
 
-=item * C<CUSTOM> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorType::CUSTOM> => C<2>
 
-=item * C<CONNECTOR> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorType::CONNECTOR> => C<3>
 
 =back
 
-=head3 Enum: Processor::ProcessorState
+=head3 Enum: Google::Cloud::Visionai::V1::Platform::Processor::ProcessorState
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorState> (e.g. C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorState::PROCESSOR_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROCESSOR_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorState::PROCESSOR_STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorState::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorState::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorState::DELETING> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Visionai::V1::Platform::Processor::ProcessorState::FAILED> => C<4>
 
 =back
 
@@ -4915,17 +5273,19 @@ creation will fail.
 
 =back
 
-=head3 Enum: CustomProcessorSourceInfo::SourceType
+=head3 Enum: Google::Cloud::Visionai::V1::Platform::CustomProcessorSourceInfo::SourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Platform::CustomProcessorSourceInfo::SourceType> (e.g. C<Google::Cloud::Visionai::V1::Platform::CustomProcessorSourceInfo::SourceType::SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Platform::CustomProcessorSourceInfo::SourceType::SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<VERTEX_AUTOML> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Platform::CustomProcessorSourceInfo::SourceType::VERTEX_AUTOML> => C<1>
 
-=item * C<VERTEX_CUSTOM> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Platform::CustomProcessorSourceInfo::SourceType::VERTEX_CUSTOM> => C<2>
 
-=item * C<PRODUCT_RECOGNIZER> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Platform::CustomProcessorSourceInfo::SourceType::PRODUCT_RECOGNIZER> => C<3>
 
 =back
 
@@ -5224,15 +5584,17 @@ Whether only blur faces other than the whole object in the processor.
 
 =back
 
-=head3 Enum: PersonBlurConfig::PersonBlurType
+=head3 Enum: Google::Cloud::Visionai::V1::Platform::PersonBlurConfig::PersonBlurType
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Platform::PersonBlurConfig::PersonBlurType> (e.g. C<Google::Cloud::Visionai::V1::Platform::PersonBlurConfig::PersonBlurType::PERSON_BLUR_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PERSON_BLUR_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Platform::PersonBlurConfig::PersonBlurType::PERSON_BLUR_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FULL_OCCULUSION> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Platform::PersonBlurConfig::PersonBlurType::FULL_OCCULUSION> => C<1>
 
-=item * C<BLUR_FILTER> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Platform::PersonBlurConfig::PersonBlurType::BLUR_FILTER> => C<2>
 
 =back
 

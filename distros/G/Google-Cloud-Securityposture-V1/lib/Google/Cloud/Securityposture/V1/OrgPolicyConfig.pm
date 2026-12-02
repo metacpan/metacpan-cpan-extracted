@@ -188,13 +188,30 @@ EOF
     # Field: description Type: 9 ()
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: CustomConstraint::MethodType
+# Enum: Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::MethodType
+{
+    package Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::MethodType;
+    use constant {
+        METHOD_TYPE_UNSPECIFIED => 0,
+        CREATE => 1,
+        UPDATE => 2,
+        DELETE => 3,
+    };
+}
 our $CustomConstraint_METHOD_TYPE_UNSPECIFIED = 0;
 our $CustomConstraint_CREATE = 1;
 our $CustomConstraint_UPDATE = 2;
 our $CustomConstraint_DELETE = 3;
 
-# Enum: CustomConstraint::ActionType
+# Enum: Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::ActionType
+{
+    package Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::ActionType;
+    use constant {
+        ACTION_TYPE_UNSPECIFIED => 0,
+        ALLOW => 1,
+        DENY => 2,
+    };
+}
 our $CustomConstraint_ACTION_TYPE_UNSPECIFIED = 0;
 our $CustomConstraint_ALLOW = 1;
 our $CustomConstraint_DENY = 2;
@@ -381,29 +398,33 @@ represents the last time that the `CreateCustomConstraint` or
 
 =back
 
-=head3 Enum: CustomConstraint::MethodType
+=head3 Enum: Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::MethodType
+
+Enum values are exposed as constants in C<Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::MethodType> (e.g. C<Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::MethodType::METHOD_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<METHOD_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::MethodType::METHOD_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CREATE> => C<1>
+=item * C<Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::MethodType::CREATE> => C<1>
 
-=item * C<UPDATE> => C<2>
+=item * C<Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::MethodType::UPDATE> => C<2>
 
-=item * C<DELETE> => C<3>
+=item * C<Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::MethodType::DELETE> => C<3>
 
 =back
 
-=head3 Enum: CustomConstraint::ActionType
+=head3 Enum: Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::ActionType
+
+Enum values are exposed as constants in C<Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::ActionType> (e.g. C<Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::ActionType::ACTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::ActionType::ACTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::ActionType::ALLOW> => C<1>
 
-=item * C<DENY> => C<2>
+=item * C<Google::Cloud::Securityposture::V1::OrgPolicyConfig::CustomConstraint::ActionType::DENY> => C<2>
 
 =back
 

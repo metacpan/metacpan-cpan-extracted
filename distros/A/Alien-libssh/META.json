@@ -26,6 +26,8 @@
             "Alien::Build" : "2.00",
             "Alien::Build::MM" : "2.00",
             "Alien::Build::Plugin::Build::CMake" : "0.99",
+            "Capture::Tiny" : "0",
+            "ExtUtils::CBuilder" : "0",
             "ExtUtils::MakeMaker" : "6.52",
             "File::ShareDir::Install" : "0.06",
             "Path::Tiny" : "0"
@@ -46,15 +48,18 @@
       },
       "test" : {
          "requires" : {
+            "Capture::Tiny" : "0",
+            "ExtUtils::CBuilder" : "0",
             "Test2::V0" : "0",
-            "Test::Alien" : "0"
+            "Test::Alien" : "0",
+            "version" : "0.77"
          }
       }
    },
    "provides" : {
       "Alien::libssh" : {
          "file" : "lib/Alien/libssh.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       }
    },
    "release_status" : "stable",
@@ -69,7 +74,7 @@
          "web" : "https://github.com/Getty/p5-alien-libssh"
       }
    },
-   "version" : "0.003",
+   "version" : "0.004",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.040001"
@@ -99,7 +104,7 @@
          {
             "class" : "Dist::Zilla::Plugin::GatherAgentContext",
             "name" : "@Author::GETTY/GatherAgentContext",
-            "version" : "0.002"
+            "version" : "0.003"
          },
          {
             "class" : "Dist::Zilla::Plugin::ManifestSkip",
@@ -152,19 +157,24 @@
             "version" : "6.040"
          },
          {
-            "class" : "Dist::Zilla::Plugin::ConfirmRelease",
-            "name" : "@Author::GETTY/@Filter/ConfirmRelease",
-            "version" : "6.040"
-         },
-         {
             "class" : "Dist::Zilla::Plugin::UploadToCPAN",
             "name" : "@Author::GETTY/@Filter/UploadToCPAN",
             "version" : "6.040"
          },
          {
+            "class" : "Dist::Zilla::Plugin::Author::GETTY::InstallCheck",
+            "name" : "@Author::GETTY/Author::GETTY::InstallCheck",
+            "version" : "0.330"
+         },
+         {
+            "class" : "Dist::Zilla::Plugin::ConfirmRelease",
+            "name" : "@Author::GETTY/ConfirmRelease",
+            "version" : "6.040"
+         },
+         {
             "class" : "Dist::Zilla::Plugin::LicenseFile",
             "name" : "@Author::GETTY/LicenseFile",
-            "version" : "0.002"
+            "version" : "0.003"
          },
          {
             "class" : "Dist::Zilla::Plugin::AlienBuild",
@@ -324,7 +334,7 @@
                      {
                         "class" : "Pod::Weaver::Section::Author::GETTY::Support",
                         "name" : "@GETTY/Support",
-                        "version" : "0.328"
+                        "version" : "0.330"
                      },
                      {
                         "class" : "Pod::Weaver::Section::GenerateSection",
@@ -339,7 +349,7 @@
                      {
                         "class" : "Pod::Weaver::Section::Author::GETTY::Legal",
                         "name" : "@GETTY/Legal",
-                        "version" : "0.328"
+                        "version" : "0.330"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::Transformer",
@@ -436,7 +446,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "0.003",
+                  "tag" : "0.004",
                   "tag_format" : "%v",
                   "tag_message" : "v%V"
                },
@@ -488,7 +498,8 @@
                   ],
                   "allow_dirty_match" : [
                      "(?^:^bin/)",
-                     "(?^:^lib/.*\\.pm$)"
+                     "(?^:^lib/.*\\.pm$)",
+                     "(?^:^script/)"
                   ],
                   "changelog" : "Changes"
                },
@@ -523,7 +534,7 @@
          {
             "class" : "Dist::Zilla::Plugin::Author::GETTY::GitHubRelease",
             "name" : "@Author::GETTY/Author::GETTY::GitHubRelease",
-            "version" : "0.328"
+            "version" : "0.330"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",

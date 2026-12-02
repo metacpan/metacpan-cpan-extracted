@@ -588,13 +588,32 @@ EOF
     # Field: variants Type: 11 (.google.cloud.retail.v2.Product)
     # Field: local_inventories Type: 11 (.google.cloud.retail.v2.LocalInventory)
 
-# Enum: Product::Type
+# Enum: Google::Cloud::Retail::V2::Product::Product::Type
+{
+    package Google::Cloud::Retail::V2::Product::Product::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        PRIMARY => 1,
+        VARIANT => 2,
+        COLLECTION => 3,
+    };
+}
 our $Product_TYPE_UNSPECIFIED = 0;
 our $Product_PRIMARY = 1;
 our $Product_VARIANT = 2;
 our $Product_COLLECTION = 3;
 
-# Enum: Product::Availability
+# Enum: Google::Cloud::Retail::V2::Product::Product::Availability
+{
+    package Google::Cloud::Retail::V2::Product::Product::Availability;
+    use constant {
+        AVAILABILITY_UNSPECIFIED => 0,
+        IN_STOCK => 1,
+        OUT_OF_STOCK => 2,
+        PREORDER => 3,
+        BACKORDER => 4,
+    };
+}
 our $Product_AVAILABILITY_UNSPECIFIED = 0;
 our $Product_IN_STOCK = 1;
 our $Product_OUT_OF_STOCK = 2;
@@ -1240,33 +1259,37 @@ APIs if fine-grained, high-volume updates are necessary.
 
 =back
 
-=head3 Enum: Product::Type
+=head3 Enum: Google::Cloud::Retail::V2::Product::Product::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Product::Product::Type> (e.g. C<Google::Cloud::Retail::V2::Product::Product::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Product::Product::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PRIMARY> => C<1>
+=item * C<Google::Cloud::Retail::V2::Product::Product::Type::PRIMARY> => C<1>
 
-=item * C<VARIANT> => C<2>
+=item * C<Google::Cloud::Retail::V2::Product::Product::Type::VARIANT> => C<2>
 
-=item * C<COLLECTION> => C<3>
+=item * C<Google::Cloud::Retail::V2::Product::Product::Type::COLLECTION> => C<3>
 
 =back
 
-=head3 Enum: Product::Availability
+=head3 Enum: Google::Cloud::Retail::V2::Product::Product::Availability
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Product::Product::Availability> (e.g. C<Google::Cloud::Retail::V2::Product::Product::Availability::AVAILABILITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AVAILABILITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Product::Product::Availability::AVAILABILITY_UNSPECIFIED> => C<0>
 
-=item * C<IN_STOCK> => C<1>
+=item * C<Google::Cloud::Retail::V2::Product::Product::Availability::IN_STOCK> => C<1>
 
-=item * C<OUT_OF_STOCK> => C<2>
+=item * C<Google::Cloud::Retail::V2::Product::Product::Availability::OUT_OF_STOCK> => C<2>
 
-=item * C<PREORDER> => C<3>
+=item * C<Google::Cloud::Retail::V2::Product::Product::Availability::PREORDER> => C<3>
 
-=item * C<BACKORDER> => C<4>
+=item * C<Google::Cloud::Retail::V2::Product::Product::Availability::BACKORDER> => C<4>
 
 =back
 

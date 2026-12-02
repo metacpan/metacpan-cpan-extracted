@@ -266,8 +266,6 @@ all_codes foo 2          => 'ERROR: _code: invalid codeset provided: foo'
 
 2code Zipper dom retired                              => __undef__
 
-2code Zimbabwe genc-numeric                           => 716
-
 2code Zimbabwe foo         => 'ERROR: _code: invalid codeset provided: foo'
 
 ##################

@@ -133,7 +133,21 @@ EOF
     # Field: status Type: 11 (.google.rpc.Status)
     # Field: error_cause Type: 14 (.google.cloud.datapipelines.logging.v1.RequestLogEntry.ErrorCause)
 
-# Enum: RequestLogEntry::RequestType
+# Enum: Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType
+{
+    package Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType;
+    use constant {
+        REQUEST_TYPE_UNSPECIFIED => 0,
+        CREATE_PIPELINE => 1,
+        UPDATE_PIPELINE => 2,
+        DELETE_PIPELINE => 3,
+        LIST_PIPELINES => 4,
+        GET_PIPELINE => 5,
+        STOP_PIPELINE => 6,
+        RUN_PIPELINE => 7,
+        LIST_JOBS => 8,
+    };
+}
 our $RequestLogEntry_REQUEST_TYPE_UNSPECIFIED = 0;
 our $RequestLogEntry_CREATE_PIPELINE = 1;
 our $RequestLogEntry_UPDATE_PIPELINE = 2;
@@ -144,7 +158,35 @@ our $RequestLogEntry_STOP_PIPELINE = 6;
 our $RequestLogEntry_RUN_PIPELINE = 7;
 our $RequestLogEntry_LIST_JOBS = 8;
 
-# Enum: RequestLogEntry::ErrorCause
+# Enum: Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause
+{
+    package Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause;
+    use constant {
+        ERROR_CAUSE_UNSPECIFIED => 0,
+        INVALID_REQUEST => 1,
+        PROJECT_NUMBER_NOT_FOUND => 2,
+        PIPELINE_ID_ALREADY_EXISTS => 3,
+        PIPELINE_QUOTA_ALLOCATION_FAILED => 4,
+        PIPELINE_NOT_FOUND => 5,
+        INVALID_PIPELINE_WORKLOAD => 6,
+        DATAFLOW_WORKER_SERVICE_ACCOUNT_PERMISSION_DENIED => 7,
+        CLOUD_SCHEDULER_SERVICE_ACCOUNT_PERMISSION_DENIED => 8,
+        INTERNAL_DATA_PIPELINES_SERVICE_ACCOUNT_ISSUE => 9,
+        CLOUD_SCHEDULER_INVALID_ARGUMENT => 10,
+        CLOUD_SCHEDULER_RESOURCE_EXHAUSTED => 11,
+        CLOUD_SCHEDULER_JOB_NOT_FOUND => 12,
+        OTHER_CLOUD_SCHEDULER_ISSUE => 13,
+        DATAFLOW_JOB_ALREADY_EXISTS => 14,
+        DATAFLOW_INVALID_ARGUMENT => 15,
+        DATAFLOW_RESOURCE_EXHAUSTED => 16,
+        DATAFLOW_JOB_NOT_FOUND => 17,
+        OTHER_DATAFLOW_ISSUE => 18,
+        DATABASE_ERROR => 19,
+        WRONG_PIPELINE_TYPE => 20,
+        INTERNAL_ERROR => 21,
+        PIPELINE_OR_PROJECT_NOT_FOUND => 22,
+    };
+}
 our $RequestLogEntry_ERROR_CAUSE_UNSPECIFIED = 0;
 our $RequestLogEntry_INVALID_REQUEST = 1;
 our $RequestLogEntry_PROJECT_NUMBER_NOT_FOUND = 2;
@@ -238,79 +280,83 @@ Cause of the error status.
 
 =back
 
-=head3 Enum: RequestLogEntry::RequestType
+=head3 Enum: Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType
+
+Enum values are exposed as constants in C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType> (e.g. C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType::REQUEST_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REQUEST_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType::REQUEST_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CREATE_PIPELINE> => C<1>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType::CREATE_PIPELINE> => C<1>
 
-=item * C<UPDATE_PIPELINE> => C<2>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType::UPDATE_PIPELINE> => C<2>
 
-=item * C<DELETE_PIPELINE> => C<3>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType::DELETE_PIPELINE> => C<3>
 
-=item * C<LIST_PIPELINES> => C<4>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType::LIST_PIPELINES> => C<4>
 
-=item * C<GET_PIPELINE> => C<5>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType::GET_PIPELINE> => C<5>
 
-=item * C<STOP_PIPELINE> => C<6>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType::STOP_PIPELINE> => C<6>
 
-=item * C<RUN_PIPELINE> => C<7>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType::RUN_PIPELINE> => C<7>
 
-=item * C<LIST_JOBS> => C<8>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::RequestType::LIST_JOBS> => C<8>
 
 =back
 
-=head3 Enum: RequestLogEntry::ErrorCause
+=head3 Enum: Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause
+
+Enum values are exposed as constants in C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause> (e.g. C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::ERROR_CAUSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_CAUSE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::ERROR_CAUSE_UNSPECIFIED> => C<0>
 
-=item * C<INVALID_REQUEST> => C<1>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::INVALID_REQUEST> => C<1>
 
-=item * C<PROJECT_NUMBER_NOT_FOUND> => C<2>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::PROJECT_NUMBER_NOT_FOUND> => C<2>
 
-=item * C<PIPELINE_ID_ALREADY_EXISTS> => C<3>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::PIPELINE_ID_ALREADY_EXISTS> => C<3>
 
-=item * C<PIPELINE_QUOTA_ALLOCATION_FAILED> => C<4>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::PIPELINE_QUOTA_ALLOCATION_FAILED> => C<4>
 
-=item * C<PIPELINE_NOT_FOUND> => C<5>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::PIPELINE_NOT_FOUND> => C<5>
 
-=item * C<INVALID_PIPELINE_WORKLOAD> => C<6>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::INVALID_PIPELINE_WORKLOAD> => C<6>
 
-=item * C<DATAFLOW_WORKER_SERVICE_ACCOUNT_PERMISSION_DENIED> => C<7>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::DATAFLOW_WORKER_SERVICE_ACCOUNT_PERMISSION_DENIED> => C<7>
 
-=item * C<CLOUD_SCHEDULER_SERVICE_ACCOUNT_PERMISSION_DENIED> => C<8>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::CLOUD_SCHEDULER_SERVICE_ACCOUNT_PERMISSION_DENIED> => C<8>
 
-=item * C<INTERNAL_DATA_PIPELINES_SERVICE_ACCOUNT_ISSUE> => C<9>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::INTERNAL_DATA_PIPELINES_SERVICE_ACCOUNT_ISSUE> => C<9>
 
-=item * C<CLOUD_SCHEDULER_INVALID_ARGUMENT> => C<10>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::CLOUD_SCHEDULER_INVALID_ARGUMENT> => C<10>
 
-=item * C<CLOUD_SCHEDULER_RESOURCE_EXHAUSTED> => C<11>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::CLOUD_SCHEDULER_RESOURCE_EXHAUSTED> => C<11>
 
-=item * C<CLOUD_SCHEDULER_JOB_NOT_FOUND> => C<12>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::CLOUD_SCHEDULER_JOB_NOT_FOUND> => C<12>
 
-=item * C<OTHER_CLOUD_SCHEDULER_ISSUE> => C<13>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::OTHER_CLOUD_SCHEDULER_ISSUE> => C<13>
 
-=item * C<DATAFLOW_JOB_ALREADY_EXISTS> => C<14>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::DATAFLOW_JOB_ALREADY_EXISTS> => C<14>
 
-=item * C<DATAFLOW_INVALID_ARGUMENT> => C<15>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::DATAFLOW_INVALID_ARGUMENT> => C<15>
 
-=item * C<DATAFLOW_RESOURCE_EXHAUSTED> => C<16>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::DATAFLOW_RESOURCE_EXHAUSTED> => C<16>
 
-=item * C<DATAFLOW_JOB_NOT_FOUND> => C<17>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::DATAFLOW_JOB_NOT_FOUND> => C<17>
 
-=item * C<OTHER_DATAFLOW_ISSUE> => C<18>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::OTHER_DATAFLOW_ISSUE> => C<18>
 
-=item * C<DATABASE_ERROR> => C<19>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::DATABASE_ERROR> => C<19>
 
-=item * C<WRONG_PIPELINE_TYPE> => C<20>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::WRONG_PIPELINE_TYPE> => C<20>
 
-=item * C<INTERNAL_ERROR> => C<21>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::INTERNAL_ERROR> => C<21>
 
-=item * C<PIPELINE_OR_PROJECT_NOT_FOUND> => C<22>
+=item * C<Google::Cloud::Datapipelines::Logging::V1::Logging::RequestLogEntry::ErrorCause::PIPELINE_OR_PROJECT_NOT_FOUND> => C<22>
 
 =back
 

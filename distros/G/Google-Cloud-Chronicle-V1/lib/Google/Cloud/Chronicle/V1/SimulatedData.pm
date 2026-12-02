@@ -47,6 +47,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Chronicle::V1::SimulatedData::SimulatedDataVisibility ===
+{
+    package Google::Cloud::Chronicle::V1::SimulatedData::SimulatedDataVisibility;
+    use constant {
+        SIMULATED_DATA_VISIBILITY_UNSPECIFIED => 0,
+        SIMULATED_DATA_INCLUDED => 1,
+        SIMULATED_DATA_EXCLUDED => 2,
+    };
+}
+
 # Message definitions
 
 1;
@@ -64,6 +74,22 @@ Google::Cloud::Chronicle::V1::SimulatedData - Compiled Protocol Buffers messages
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/simulated_data.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Chronicle::V1::SimulatedData::SimulatedDataVisibility
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::SimulatedData::SimulatedDataVisibility> (e.g. C<Google::Cloud::Chronicle::V1::SimulatedData::SimulatedDataVisibility::SIMULATED_DATA_VISIBILITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::SimulatedData::SimulatedDataVisibility::SIMULATED_DATA_VISIBILITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::SimulatedData::SimulatedDataVisibility::SIMULATED_DATA_INCLUDED> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::SimulatedData::SimulatedDataVisibility::SIMULATED_DATA_EXCLUDED> => C<2>
+
+=back
 
 =head1 SEE ALSO
 

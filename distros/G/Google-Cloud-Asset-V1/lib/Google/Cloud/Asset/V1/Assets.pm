@@ -971,7 +971,17 @@ EOF
     # Field: prior_asset_state Type: 14 (.google.cloud.asset.v1.TemporalAsset.PriorAssetState)
     # Field: prior_asset Type: 11 (.google.cloud.asset.v1.Asset)
 
-# Enum: TemporalAsset::PriorAssetState
+# Enum: Google::Cloud::Asset::V1::Assets::TemporalAsset::PriorAssetState
+{
+    package Google::Cloud::Asset::V1::Assets::TemporalAsset::PriorAssetState;
+    use constant {
+        PRIOR_ASSET_STATE_UNSPECIFIED => 0,
+        PRESENT => 1,
+        INVALID => 2,
+        DOES_NOT_EXIST => 3,
+        DELETED => 4,
+    };
+}
 our $TemporalAsset_PRIOR_ASSET_STATE_UNSPECIFIED = 0;
 our $TemporalAsset_PRESENT = 1;
 our $TemporalAsset_INVALID = 2;
@@ -1113,7 +1123,16 @@ our $TemporalAsset_DELETED = 4;
     # Fields for ConditionEvaluation
     # Field: evaluation_value Type: 14 (.google.cloud.asset.v1.ConditionEvaluation.EvaluationValue)
 
-# Enum: ConditionEvaluation::EvaluationValue
+# Enum: Google::Cloud::Asset::V1::Assets::ConditionEvaluation::EvaluationValue
+{
+    package Google::Cloud::Asset::V1::Assets::ConditionEvaluation::EvaluationValue;
+    use constant {
+        EVALUATION_VALUE_UNSPECIFIED => 0,
+        TRUE => 1,
+        FALSE => 2,
+        CONDITIONAL => 3,
+    };
+}
 our $ConditionEvaluation_EVALUATION_VALUE_UNSPECIFIED = 0;
 our $ConditionEvaluation_TRUE = 1;
 our $ConditionEvaluation_FALSE = 2;
@@ -1210,19 +1229,21 @@ Currently this is only set for responses in Real-Time Feed.
 
 =back
 
-=head3 Enum: TemporalAsset::PriorAssetState
+=head3 Enum: Google::Cloud::Asset::V1::Assets::TemporalAsset::PriorAssetState
+
+Enum values are exposed as constants in C<Google::Cloud::Asset::V1::Assets::TemporalAsset::PriorAssetState> (e.g. C<Google::Cloud::Asset::V1::Assets::TemporalAsset::PriorAssetState::PRIOR_ASSET_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PRIOR_ASSET_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Asset::V1::Assets::TemporalAsset::PriorAssetState::PRIOR_ASSET_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PRESENT> => C<1>
+=item * C<Google::Cloud::Asset::V1::Assets::TemporalAsset::PriorAssetState::PRESENT> => C<1>
 
-=item * C<INVALID> => C<2>
+=item * C<Google::Cloud::Asset::V1::Assets::TemporalAsset::PriorAssetState::INVALID> => C<2>
 
-=item * C<DOES_NOT_EXIST> => C<3>
+=item * C<Google::Cloud::Asset::V1::Assets::TemporalAsset::PriorAssetState::DOES_NOT_EXIST> => C<3>
 
-=item * C<DELETED> => C<4>
+=item * C<Google::Cloud::Asset::V1::Assets::TemporalAsset::PriorAssetState::DELETED> => C<4>
 
 =back
 
@@ -2428,17 +2449,19 @@ The evaluation result.
 
 =back
 
-=head3 Enum: ConditionEvaluation::EvaluationValue
+=head3 Enum: Google::Cloud::Asset::V1::Assets::ConditionEvaluation::EvaluationValue
+
+Enum values are exposed as constants in C<Google::Cloud::Asset::V1::Assets::ConditionEvaluation::EvaluationValue> (e.g. C<Google::Cloud::Asset::V1::Assets::ConditionEvaluation::EvaluationValue::EVALUATION_VALUE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVALUATION_VALUE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Asset::V1::Assets::ConditionEvaluation::EvaluationValue::EVALUATION_VALUE_UNSPECIFIED> => C<0>
 
-=item * C<TRUE> => C<1>
+=item * C<Google::Cloud::Asset::V1::Assets::ConditionEvaluation::EvaluationValue::TRUE> => C<1>
 
-=item * C<FALSE> => C<2>
+=item * C<Google::Cloud::Asset::V1::Assets::ConditionEvaluation::EvaluationValue::FALSE> => C<2>
 
-=item * C<CONDITIONAL> => C<3>
+=item * C<Google::Cloud::Asset::V1::Assets::ConditionEvaluation::EvaluationValue::CONDITIONAL> => C<3>
 
 =back
 

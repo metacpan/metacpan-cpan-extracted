@@ -963,6 +963,19 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Vision::V1::ImageAnnotator::Likelihood ===
+{
+    package Google::Cloud::Vision::V1::ImageAnnotator::Likelihood;
+    use constant {
+        UNKNOWN => 0,
+        VERY_UNLIKELY => 1,
+        UNLIKELY => 2,
+        POSSIBLE => 3,
+        LIKELY => 4,
+        VERY_LIKELY => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Vision::V1::ImageAnnotator::Feature ===
@@ -971,7 +984,25 @@ EOF
     # Field: max_results Type: 5 ()
     # Field: model Type: 9 ()
 
-# Enum: Feature::Type
+# Enum: Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type
+{
+    package Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        FACE_DETECTION => 1,
+        LANDMARK_DETECTION => 2,
+        LOGO_DETECTION => 3,
+        LABEL_DETECTION => 4,
+        TEXT_DETECTION => 5,
+        DOCUMENT_TEXT_DETECTION => 11,
+        SAFE_SEARCH_DETECTION => 6,
+        IMAGE_PROPERTIES => 7,
+        CROP_HINTS => 9,
+        WEB_DETECTION => 10,
+        PRODUCT_SEARCH => 12,
+        OBJECT_LOCALIZATION => 19,
+    };
+}
 our $Feature_TYPE_UNSPECIFIED = 0;
 our $Feature_FACE_DETECTION = 1;
 our $Feature_LANDMARK_DETECTION = 2;
@@ -1222,7 +1253,17 @@ our $Feature_OBJECT_LOCALIZATION = 19;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: OperationMetadata::State
+# Enum: Google::Cloud::Vision::V1::ImageAnnotator::OperationMetadata::State
+{
+    package Google::Cloud::Vision::V1::ImageAnnotator::OperationMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATED => 1,
+        RUNNING => 2,
+        DONE => 3,
+        CANCELLED => 4,
+    };
+}
 our $OperationMetadata_STATE_UNSPECIFIED = 0;
 our $OperationMetadata_CREATED = 1;
 our $OperationMetadata_RUNNING = 2;
@@ -1231,22 +1272,6 @@ our $OperationMetadata_CANCELLED = 4;
 
 # === Service Client: Google::Cloud::Vision::V1::ImageAnnotator::ImageAnnotatorClient ===
 package Google::Cloud::Vision::V1::ImageAnnotator::ImageAnnotatorClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Vision::V1::ImageAnnotator::ImageAnnotatorClient
-
-Client stub representing the remote C<ImageAnnotator> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<vision.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1349,11 +1374,74 @@ Google::Cloud::Vision::V1::ImageAnnotator - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Vision::V1::ImageAnnotator::ImageAnnotatorClient->new();
+    my $resp   = $client->batch_annotate_images($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/vision/v1/image_annotator.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Vision::V1::ImageAnnotator::ImageAnnotatorClient
+
+gRPC client stub for C<google.cloud.vision.v1.ImageAnnotator> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Vision::V1::ImageAnnotator::ImageAnnotatorClient->new(
+        target      => 'vision.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<batch_annotate_images>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ImageAnnotator.BatchAnnotateImages>.
+Accepts a C<Google::Cloud::Vision::V1::ImageAnnotator::BatchAnnotateImagesRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ImageAnnotator::BatchAnnotateImagesResponse> object.
+
+=item * B<batch_annotate_files>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ImageAnnotator.BatchAnnotateFiles>.
+Accepts a C<Google::Cloud::Vision::V1::ImageAnnotator::BatchAnnotateFilesRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ImageAnnotator::BatchAnnotateFilesResponse> object.
+
+=item * B<async_batch_annotate_images>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ImageAnnotator.AsyncBatchAnnotateImages>.
+Accepts a C<Google::Cloud::Vision::V1::ImageAnnotator::AsyncBatchAnnotateImagesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<async_batch_annotate_files>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ImageAnnotator.AsyncBatchAnnotateFiles>.
+Accepts a C<Google::Cloud::Vision::V1::ImageAnnotator::AsyncBatchAnnotateFilesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Vision::V1::ImageAnnotator::Likelihood
+
+Enum values are exposed as constants in C<Google::Cloud::Vision::V1::ImageAnnotator::Likelihood> (e.g. C<Google::Cloud::Vision::V1::ImageAnnotator::Likelihood::UNKNOWN>).
+
+=over 4
+
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Likelihood::UNKNOWN> => C<0>
+
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Likelihood::VERY_UNLIKELY> => C<1>
+
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Likelihood::UNLIKELY> => C<2>
+
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Likelihood::POSSIBLE> => C<3>
+
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Likelihood::LIKELY> => C<4>
+
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Likelihood::VERY_LIKELY> => C<5>
+
+=back
 
 =head1 MESSAGES
 
@@ -1393,35 +1481,37 @@ support "builtin/weekly" for the bleeding edge release updated weekly.
 
 =back
 
-=head3 Enum: Feature::Type
+=head3 Enum: Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type> (e.g. C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FACE_DETECTION> => C<1>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::FACE_DETECTION> => C<1>
 
-=item * C<LANDMARK_DETECTION> => C<2>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::LANDMARK_DETECTION> => C<2>
 
-=item * C<LOGO_DETECTION> => C<3>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::LOGO_DETECTION> => C<3>
 
-=item * C<LABEL_DETECTION> => C<4>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::LABEL_DETECTION> => C<4>
 
-=item * C<TEXT_DETECTION> => C<5>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::TEXT_DETECTION> => C<5>
 
-=item * C<DOCUMENT_TEXT_DETECTION> => C<11>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::DOCUMENT_TEXT_DETECTION> => C<11>
 
-=item * C<SAFE_SEARCH_DETECTION> => C<6>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::SAFE_SEARCH_DETECTION> => C<6>
 
-=item * C<IMAGE_PROPERTIES> => C<7>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::IMAGE_PROPERTIES> => C<7>
 
-=item * C<CROP_HINTS> => C<9>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::CROP_HINTS> => C<9>
 
-=item * C<WEB_DETECTION> => C<10>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::WEB_DETECTION> => C<10>
 
-=item * C<PRODUCT_SEARCH> => C<12>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::PRODUCT_SEARCH> => C<12>
 
-=item * C<OBJECT_LOCALIZATION> => C<19>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::Feature::Type::OBJECT_LOCALIZATION> => C<19>
 
 =back
 
@@ -2844,19 +2934,21 @@ The time when the operation result was last updated.
 
 =back
 
-=head3 Enum: OperationMetadata::State
+=head3 Enum: Google::Cloud::Vision::V1::ImageAnnotator::OperationMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vision::V1::ImageAnnotator::OperationMetadata::State> (e.g. C<Google::Cloud::Vision::V1::ImageAnnotator::OperationMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::OperationMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATED> => C<1>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::OperationMetadata::State::CREATED> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::OperationMetadata::State::RUNNING> => C<2>
 
-=item * C<DONE> => C<3>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::OperationMetadata::State::DONE> => C<3>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Cloud::Vision::V1::ImageAnnotator::OperationMetadata::State::CANCELLED> => C<4>
 
 =back
 

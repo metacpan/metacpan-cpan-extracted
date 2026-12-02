@@ -76,6 +76,42 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceEncryptionStatus ===
+{
+    package Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceEncryptionStatus;
+    use constant {
+        ENCRYPTION_UNSPECIFIED => 0,
+        ENCRYPTION_UNSUPPORTED => 1,
+        UNENCRYPTED => 2,
+        ENCRYPTED => 3,
+    };
+}
+
+# === Enum: Google::Identity::Accesscontextmanager::Type::DeviceResources::OsType ===
+{
+    package Google::Identity::Accesscontextmanager::Type::DeviceResources::OsType;
+    use constant {
+        OS_UNSPECIFIED => 0,
+        DESKTOP_MAC => 1,
+        DESKTOP_WINDOWS => 2,
+        DESKTOP_LINUX => 3,
+        DESKTOP_CHROME_OS => 6,
+        ANDROID => 4,
+        IOS => 5,
+    };
+}
+
+# === Enum: Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceManagementLevel ===
+{
+    package Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceManagementLevel;
+    use constant {
+        MANAGEMENT_UNSPECIFIED => 0,
+        NONE => 1,
+        BASIC => 2,
+        COMPLETE => 3,
+    };
+}
+
 # Message definitions
 
 1;
@@ -93,6 +129,62 @@ Google::Identity::Accesscontextmanager::Type::DeviceResources - Compiled Protoco
 Auto-generated L<Protobuf> message classes compiled from C<google/identity/accesscontextmanager/type/device_resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceEncryptionStatus
+
+Enum values are exposed as constants in C<Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceEncryptionStatus> (e.g. C<Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceEncryptionStatus::ENCRYPTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceEncryptionStatus::ENCRYPTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceEncryptionStatus::ENCRYPTION_UNSUPPORTED> => C<1>
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceEncryptionStatus::UNENCRYPTED> => C<2>
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceEncryptionStatus::ENCRYPTED> => C<3>
+
+=back
+
+=head2 Google::Identity::Accesscontextmanager::Type::DeviceResources::OsType
+
+Enum values are exposed as constants in C<Google::Identity::Accesscontextmanager::Type::DeviceResources::OsType> (e.g. C<Google::Identity::Accesscontextmanager::Type::DeviceResources::OsType::OS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::OsType::OS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::OsType::DESKTOP_MAC> => C<1>
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::OsType::DESKTOP_WINDOWS> => C<2>
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::OsType::DESKTOP_LINUX> => C<3>
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::OsType::DESKTOP_CHROME_OS> => C<6>
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::OsType::ANDROID> => C<4>
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::OsType::IOS> => C<5>
+
+=back
+
+=head2 Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceManagementLevel
+
+Enum values are exposed as constants in C<Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceManagementLevel> (e.g. C<Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceManagementLevel::MANAGEMENT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceManagementLevel::MANAGEMENT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceManagementLevel::NONE> => C<1>
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceManagementLevel::BASIC> => C<2>
+
+=item * C<Google::Identity::Accesscontextmanager::Type::DeviceResources::DeviceManagementLevel::COMPLETE> => C<3>
+
+=back
 
 =head1 SEE ALSO
 

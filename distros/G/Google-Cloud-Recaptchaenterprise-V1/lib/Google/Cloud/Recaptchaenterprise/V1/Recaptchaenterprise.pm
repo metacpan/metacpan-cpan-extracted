@@ -2556,6 +2556,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ChallengeType ===
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ChallengeType;
+    use constant {
+        CHALLENGE_TYPE_UNSPECIFIED => 0,
+        CHALLENGE_TYPE_VISUAL => 1,
+        CHALLENGE_TYPE_AUDIO => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::CreateAssessmentRequest ===
@@ -2570,7 +2580,31 @@ EOF
     # Field: value Type: 1 ()
     # Field: event_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: TransactionEvent::TransactionEventType
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType;
+    use constant {
+        TRANSACTION_EVENT_TYPE_UNSPECIFIED => 0,
+        MERCHANT_APPROVE => 1,
+        MERCHANT_DENY => 2,
+        MANUAL_REVIEW => 3,
+        AUTHORIZATION => 4,
+        AUTHORIZATION_DECLINE => 5,
+        PAYMENT_CAPTURE => 6,
+        PAYMENT_CAPTURE_DECLINE => 7,
+        CANCEL => 8,
+        CHARGEBACK_INQUIRY => 9,
+        CHARGEBACK_ALERT => 10,
+        FRAUD_NOTIFICATION => 11,
+        CHARGEBACK => 12,
+        CHARGEBACK_REPRESENTMENT => 13,
+        CHARGEBACK_REVERSE => 14,
+        REFUND_REQUEST => 15,
+        REFUND_DECLINE => 16,
+        REFUND => 17,
+        REFUND_REVERSE => 18,
+    };
+}
 our $TransactionEvent_TRANSACTION_EVENT_TYPE_UNSPECIFIED = 0;
 our $TransactionEvent_MERCHANT_APPROVE = 1;
 our $TransactionEvent_MERCHANT_DENY = 2;
@@ -2606,14 +2640,44 @@ our $TransactionEvent_REFUND_REVERSE = 18;
     # Field: transaction_event Type: 11 (.google.cloud.recaptchaenterprise.v1.TransactionEvent)
     # Field: phone_authentication_event Type: 11 (.google.cloud.recaptchaenterprise.v1.PhoneAuthenticationEvent)
 
-# Enum: AnnotateAssessmentRequest::Annotation
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Annotation
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Annotation;
+    use constant {
+        ANNOTATION_UNSPECIFIED => 0,
+        LEGITIMATE => 1,
+        FRAUDULENT => 2,
+        PASSWORD_CORRECT => 3,
+        PASSWORD_INCORRECT => 4,
+    };
+}
 our $AnnotateAssessmentRequest_ANNOTATION_UNSPECIFIED = 0;
 our $AnnotateAssessmentRequest_LEGITIMATE = 1;
 our $AnnotateAssessmentRequest_FRAUDULENT = 2;
 our $AnnotateAssessmentRequest_PASSWORD_CORRECT = 3;
 our $AnnotateAssessmentRequest_PASSWORD_INCORRECT = 4;
 
-# Enum: AnnotateAssessmentRequest::Reason
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason;
+    use constant {
+        REASON_UNSPECIFIED => 0,
+        CHARGEBACK => 1,
+        CHARGEBACK_FRAUD => 8,
+        CHARGEBACK_DISPUTE => 9,
+        REFUND => 10,
+        REFUND_FRAUD => 11,
+        TRANSACTION_ACCEPTED => 12,
+        TRANSACTION_DECLINED => 13,
+        PAYMENT_HEURISTICS => 2,
+        INITIATED_TWO_FACTOR => 7,
+        PASSED_TWO_FACTOR => 3,
+        FAILED_TWO_FACTOR => 4,
+        CORRECT_PASSWORD => 5,
+        INCORRECT_PASSWORD => 6,
+        SOCIAL_SPAM => 14,
+    };
+}
 our $AnnotateAssessmentRequest_REASON_UNSPECIFIED = 0;
 our $AnnotateAssessmentRequest_CHARGEBACK = 1;
 our $AnnotateAssessmentRequest_CHARGEBACK_FRAUD = 8;
@@ -2647,7 +2711,22 @@ our $AnnotateAssessmentRequest_SOCIAL_SPAM = 14;
     # Field: latest_verification_result Type: 14 (.google.cloud.recaptchaenterprise.v1.AccountVerificationInfo.Result)
     # Field: username Type: 9 ()
 
-# Enum: AccountVerificationInfo::Result
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result;
+    use constant {
+        RESULT_UNSPECIFIED => 0,
+        SUCCESS_USER_VERIFIED => 1,
+        ERROR_USER_NOT_VERIFIED => 2,
+        ERROR_SITE_ONBOARDING_INCOMPLETE => 3,
+        ERROR_RECIPIENT_NOT_ALLOWED => 4,
+        ERROR_RECIPIENT_ABUSE_LIMIT_EXHAUSTED => 5,
+        ERROR_CRITICAL_INTERNAL => 6,
+        ERROR_CUSTOMER_QUOTA_EXHAUSTED => 7,
+        ERROR_VERIFICATION_BYPASSED => 8,
+        ERROR_VERDICT_MISMATCH => 9,
+    };
+}
 our $AccountVerificationInfo_RESULT_UNSPECIFIED = 0;
 our $AccountVerificationInfo_SUCCESS_USER_VERIFIED = 1;
 our $AccountVerificationInfo_ERROR_USER_NOT_VERIFIED = 2;
@@ -2701,7 +2780,15 @@ our $AccountVerificationInfo_ERROR_VERDICT_MISMATCH = 9;
     # Field: user_info Type: 11 (.google.cloud.recaptchaenterprise.v1.UserInfo)
     # Field: fraud_prevention Type: 14 (.google.cloud.recaptchaenterprise.v1.Event.FraudPrevention)
 
-# Enum: Event::FraudPrevention
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Event::FraudPrevention
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Event::FraudPrevention;
+    use constant {
+        FRAUD_PREVENTION_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $Event_FRAUD_PREVENTION_UNSPECIFIED = 0;
 our $Event_ENABLED = 1;
 our $Event_DISABLED = 2;
@@ -2743,7 +2830,20 @@ our $Event_DISABLED = 2;
     # Field: challenge Type: 14 (.google.cloud.recaptchaenterprise.v1.RiskAnalysis.Challenge)
     # Field: verified_bots Type: 11 (.google.cloud.recaptchaenterprise.v1.Bot)
 
-# Enum: RiskAnalysis::ClassificationReason
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason;
+    use constant {
+        CLASSIFICATION_REASON_UNSPECIFIED => 0,
+        AUTOMATION => 1,
+        UNEXPECTED_ENVIRONMENT => 2,
+        TOO_MUCH_TRAFFIC => 3,
+        UNEXPECTED_USAGE_PATTERNS => 4,
+        LOW_CONFIDENCE_SCORE => 5,
+        SUSPECTED_CARDING => 6,
+        SUSPECTED_CHARGEBACK => 7,
+    };
+}
 our $RiskAnalysis_CLASSIFICATION_REASON_UNSPECIFIED = 0;
 our $RiskAnalysis_AUTOMATION = 1;
 our $RiskAnalysis_UNEXPECTED_ENVIRONMENT = 2;
@@ -2753,7 +2853,16 @@ our $RiskAnalysis_LOW_CONFIDENCE_SCORE = 5;
 our $RiskAnalysis_SUSPECTED_CARDING = 6;
 our $RiskAnalysis_SUSPECTED_CHARGEBACK = 7;
 
-# Enum: RiskAnalysis::Challenge
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::Challenge
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::Challenge;
+    use constant {
+        CHALLENGE_UNSPECIFIED => 0,
+        NOCAPTCHA => 1,
+        PASSED => 2,
+        FAILED => 3,
+    };
+}
 our $RiskAnalysis_CHALLENGE_UNSPECIFIED = 0;
 our $RiskAnalysis_NOCAPTCHA = 1;
 our $RiskAnalysis_PASSED = 2;
@@ -2764,7 +2873,16 @@ our $RiskAnalysis_FAILED = 3;
     # Field: name Type: 9 ()
     # Field: bot_type Type: 14 (.google.cloud.recaptchaenterprise.v1.Bot.BotType)
 
-# Enum: Bot::BotType
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Bot::BotType
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Bot::BotType;
+    use constant {
+        BOT_TYPE_UNSPECIFIED => 0,
+        AI_AGENT => 1,
+        CONTENT_SCRAPER => 2,
+        SEARCH_INDEXER => 3,
+    };
+}
 our $Bot_BOT_TYPE_UNSPECIFIED = 0;
 our $Bot_AI_AGENT = 1;
 our $Bot_CONTENT_SCRAPER = 2;
@@ -2780,7 +2898,22 @@ our $Bot_SEARCH_INDEXER = 3;
     # Field: ios_bundle_id Type: 9 ()
     # Field: action Type: 9 ()
 
-# Enum: TokenProperties::InvalidReason
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason;
+    use constant {
+        INVALID_REASON_UNSPECIFIED => 0,
+        UNKNOWN_INVALID_REASON => 1,
+        MALFORMED => 2,
+        EXPIRED => 3,
+        DUPE => 4,
+        MISSING => 5,
+        BROWSER_ERROR => 6,
+        UNEXPECTED_ACTION => 7,
+        KEY_MISMATCH => 8,
+        DOMAIN_MISMATCH => 9,
+    };
+}
 our $TokenProperties_INVALID_REASON_UNSPECIFIED = 0;
 our $TokenProperties_UNKNOWN_INVALID_REASON = 1;
 our $TokenProperties_MALFORMED = 2;
@@ -2810,7 +2943,14 @@ our $TokenProperties_DOMAIN_MISMATCH = 9;
     # Field: risk Type: 2 ()
     # Field: reasons Type: 14 (.google.cloud.recaptchaenterprise.v1.SmsTollFraudVerdict.SmsTollFraudReason)
 
-# Enum: SmsTollFraudVerdict::SmsTollFraudReason
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::SmsTollFraudVerdict::SmsTollFraudReason
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::SmsTollFraudVerdict::SmsTollFraudReason;
+    use constant {
+        SMS_TOLL_FRAUD_REASON_UNSPECIFIED => 0,
+        INVALID_PHONE_NUMBER => 1,
+    };
+}
 our $SmsTollFraudVerdict_SMS_TOLL_FRAUD_REASON_UNSPECIFIED = 0;
 our $SmsTollFraudVerdict_INVALID_PHONE_NUMBER = 1;
 
@@ -2823,7 +2963,17 @@ our $SmsTollFraudVerdict_INVALID_PHONE_NUMBER = 1;
     # Field: labels Type: 14 (.google.cloud.recaptchaenterprise.v1.AccountDefenderAssessment.AccountDefenderLabel)
     # Field: account_takeover_verdict Type: 11 (.google.cloud.recaptchaenterprise.v1.AccountDefenderAssessment.AccountTakeoverVerdict)
 
-# Enum: AccountDefenderAssessment::AccountDefenderLabel
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountDefenderAssessment::AccountDefenderLabel
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountDefenderAssessment::AccountDefenderLabel;
+    use constant {
+        ACCOUNT_DEFENDER_LABEL_UNSPECIFIED => 0,
+        PROFILE_MATCH => 1,
+        SUSPICIOUS_LOGIN_ACTIVITY => 2,
+        SUSPICIOUS_ACCOUNT_CREATION => 3,
+        RELATED_ACCOUNTS_NUMBER_HIGH => 4,
+    };
+}
 our $AccountDefenderAssessment_ACCOUNT_DEFENDER_LABEL_UNSPECIFIED = 0;
 our $AccountDefenderAssessment_PROFILE_MATCH = 1;
 our $AccountDefenderAssessment_SUSPICIOUS_LOGIN_ACTIVITY = 2;
@@ -2939,7 +3089,15 @@ our $AccountDefenderAssessment_RELATED_ACCOUNTS_NUMBER_HIGH = 4;
     # Field: testing_score Type: 2 ()
     # Field: testing_challenge Type: 14 (.google.cloud.recaptchaenterprise.v1.TestingOptions.TestingChallenge)
 
-# Enum: TestingOptions::TestingChallenge
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TestingOptions::TestingChallenge
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TestingOptions::TestingChallenge;
+    use constant {
+        TESTING_CHALLENGE_UNSPECIFIED => 0,
+        NOCAPTCHA => 1,
+        UNSOLVABLE_CHALLENGE => 2,
+    };
+}
 our $TestingOptions_TESTING_CHALLENGE_UNSPECIFIED = 0;
 our $TestingOptions_NOCAPTCHA = 1;
 our $TestingOptions_UNSOLVABLE_CHALLENGE = 2;
@@ -2953,14 +3111,33 @@ our $TestingOptions_UNSOLVABLE_CHALLENGE = 2;
     # Field: challenge_security_preference Type: 14 (.google.cloud.recaptchaenterprise.v1.WebKeySettings.ChallengeSecurityPreference)
     # Field: challenge_settings Type: 11 (.google.cloud.recaptchaenterprise.v1.WebKeySettings.ChallengeSettings)
 
-# Enum: WebKeySettings::IntegrationType
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::IntegrationType
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::IntegrationType;
+    use constant {
+        INTEGRATION_TYPE_UNSPECIFIED => 0,
+        SCORE => 1,
+        CHECKBOX => 2,
+        INVISIBLE => 3,
+        POLICY_BASED_CHALLENGE => 5,
+    };
+}
 our $WebKeySettings_INTEGRATION_TYPE_UNSPECIFIED = 0;
 our $WebKeySettings_SCORE = 1;
 our $WebKeySettings_CHECKBOX = 2;
 our $WebKeySettings_INVISIBLE = 3;
 our $WebKeySettings_POLICY_BASED_CHALLENGE = 5;
 
-# Enum: WebKeySettings::ChallengeSecurityPreference
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::ChallengeSecurityPreference
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::ChallengeSecurityPreference;
+    use constant {
+        CHALLENGE_SECURITY_PREFERENCE_UNSPECIFIED => 0,
+        USABILITY => 1,
+        BALANCE => 2,
+        SECURITY => 3,
+    };
+}
 our $WebKeySettings_CHALLENGE_SECURITY_PREFERENCE_UNSPECIFIED = 0;
 our $WebKeySettings_USABILITY = 1;
 our $WebKeySettings_BALANCE = 2;
@@ -3105,14 +3282,34 @@ our $WebKeySettings_SECURITY = 3;
     # Field: waf_service Type: 14 (.google.cloud.recaptchaenterprise.v1.WafSettings.WafService)
     # Field: waf_feature Type: 14 (.google.cloud.recaptchaenterprise.v1.WafSettings.WafFeature)
 
-# Enum: WafSettings::WafFeature
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafFeature
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafFeature;
+    use constant {
+        WAF_FEATURE_UNSPECIFIED => 0,
+        CHALLENGE_PAGE => 1,
+        SESSION_TOKEN => 2,
+        ACTION_TOKEN => 3,
+        EXPRESS => 5,
+    };
+}
 our $WafSettings_WAF_FEATURE_UNSPECIFIED = 0;
 our $WafSettings_CHALLENGE_PAGE = 1;
 our $WafSettings_SESSION_TOKEN = 2;
 our $WafSettings_ACTION_TOKEN = 3;
 our $WafSettings_EXPRESS = 5;
 
-# Enum: WafSettings::WafService
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafService
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafService;
+    use constant {
+        WAF_SERVICE_UNSPECIFIED => 0,
+        CA => 1,
+        FASTLY => 3,
+        CLOUDFLARE => 4,
+        AKAMAI => 5,
+    };
+}
 our $WafSettings_WAF_SERVICE_UNSPECIFIED = 0;
 our $WafSettings_CA = 1;
 our $WafSettings_FASTLY = 3;
@@ -3136,7 +3333,14 @@ our $WafSettings_AKAMAI = 5;
     # Field: ip Type: 9 ()
     # Field: override_type Type: 14 (.google.cloud.recaptchaenterprise.v1.IpOverrideData.OverrideType)
 
-# Enum: IpOverrideData::OverrideType
+# Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::IpOverrideData::OverrideType
+{
+    package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::IpOverrideData::OverrideType;
+    use constant {
+        OVERRIDE_TYPE_UNSPECIFIED => 0,
+        ALLOW => 1,
+    };
+}
 our $IpOverrideData_OVERRIDE_TYPE_UNSPECIFIED = 0;
 our $IpOverrideData_ALLOW = 1;
 
@@ -3183,22 +3387,6 @@ our $IpOverrideData_ALLOW = 1;
 
 # === Service Client: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RecaptchaEnterpriseServiceClient ===
 package Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RecaptchaEnterpriseServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RecaptchaEnterpriseServiceClient
-
-Client stub representing the remote C<RecaptchaEnterpriseService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<recaptchaenterprise.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3560,11 +3748,168 @@ Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise - Compiled Protocol 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RecaptchaEnterpriseServiceClient->new();
+    my $resp   = $client->create_assessment($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/recaptchaenterprise/v1/recaptchaenterprise.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RecaptchaEnterpriseServiceClient
+
+gRPC client stub for C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RecaptchaEnterpriseServiceClient->new(
+        target      => 'recaptchaenterprise.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_assessment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.CreateAssessment>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::CreateAssessmentRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Assessment> object.
+
+=item * B<annotate_assessment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.AnnotateAssessment>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentResponse> object.
+
+=item * B<create_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.CreateKey>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::CreateKeyRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Key> object.
+
+=item * B<list_keys>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.ListKeys>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ListKeysRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ListKeysResponse> object.
+
+=item * B<retrieve_legacy_secret_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.RetrieveLegacySecretKey>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RetrieveLegacySecretKeyRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RetrieveLegacySecretKeyResponse> object.
+
+=item * B<get_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.GetKey>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::GetKeyRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Key> object.
+
+=item * B<update_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.UpdateKey>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::UpdateKeyRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Key> object.
+
+=item * B<delete_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.DeleteKey>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::DeleteKeyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<migrate_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.MigrateKey>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::MigrateKeyRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Key> object.
+
+=item * B<add_ip_override>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.AddIpOverride>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AddIpOverrideRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AddIpOverrideResponse> object.
+
+=item * B<remove_ip_override>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.RemoveIpOverride>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RemoveIpOverrideRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RemoveIpOverrideResponse> object.
+
+=item * B<list_ip_overrides>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.ListIpOverrides>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ListIpOverridesRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ListIpOverridesResponse> object.
+
+=item * B<get_metrics>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.GetMetrics>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::GetMetricsRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Metrics> object.
+
+=item * B<get_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.GetPolicy>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::GetPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Policy> object.
+
+=item * B<update_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.UpdatePolicy>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::UpdatePolicyRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Policy> object.
+
+=item * B<create_firewall_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.CreateFirewallPolicy>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::CreateFirewallPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::FirewallPolicy> object.
+
+=item * B<list_firewall_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.ListFirewallPolicies>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ListFirewallPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ListFirewallPoliciesResponse> object.
+
+=item * B<get_firewall_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.GetFirewallPolicy>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::GetFirewallPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::FirewallPolicy> object.
+
+=item * B<update_firewall_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.UpdateFirewallPolicy>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::UpdateFirewallPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::FirewallPolicy> object.
+
+=item * B<delete_firewall_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.DeleteFirewallPolicy>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::DeleteFirewallPolicyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<reorder_firewall_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.ReorderFirewallPolicies>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ReorderFirewallPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ReorderFirewallPoliciesResponse> object.
+
+=item * B<list_related_account_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.ListRelatedAccountGroups>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ListRelatedAccountGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ListRelatedAccountGroupsResponse> object.
+
+=item * B<list_related_account_group_memberships>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.ListRelatedAccountGroupMemberships>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ListRelatedAccountGroupMembershipsRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ListRelatedAccountGroupMembershipsResponse> object.
+
+=item * B<search_related_account_group_memberships>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recaptchaenterprise.v1.RecaptchaEnterpriseService.SearchRelatedAccountGroupMemberships>.
+Accepts a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::SearchRelatedAccountGroupMembershipsRequest> object (or hashref) and returns a C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::SearchRelatedAccountGroupMembershipsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ChallengeType
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ChallengeType> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ChallengeType::CHALLENGE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ChallengeType::CHALLENGE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ChallengeType::CHALLENGE_TYPE_VISUAL> => C<1>
+
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::ChallengeType::CHALLENGE_TYPE_AUDIO> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -3634,47 +3979,49 @@ to be the time of the API call.
 
 =back
 
-=head3 Enum: TransactionEvent::TransactionEventType
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::TRANSACTION_EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRANSACTION_EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::TRANSACTION_EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MERCHANT_APPROVE> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::MERCHANT_APPROVE> => C<1>
 
-=item * C<MERCHANT_DENY> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::MERCHANT_DENY> => C<2>
 
-=item * C<MANUAL_REVIEW> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::MANUAL_REVIEW> => C<3>
 
-=item * C<AUTHORIZATION> => C<4>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::AUTHORIZATION> => C<4>
 
-=item * C<AUTHORIZATION_DECLINE> => C<5>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::AUTHORIZATION_DECLINE> => C<5>
 
-=item * C<PAYMENT_CAPTURE> => C<6>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::PAYMENT_CAPTURE> => C<6>
 
-=item * C<PAYMENT_CAPTURE_DECLINE> => C<7>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::PAYMENT_CAPTURE_DECLINE> => C<7>
 
-=item * C<CANCEL> => C<8>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::CANCEL> => C<8>
 
-=item * C<CHARGEBACK_INQUIRY> => C<9>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::CHARGEBACK_INQUIRY> => C<9>
 
-=item * C<CHARGEBACK_ALERT> => C<10>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::CHARGEBACK_ALERT> => C<10>
 
-=item * C<FRAUD_NOTIFICATION> => C<11>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::FRAUD_NOTIFICATION> => C<11>
 
-=item * C<CHARGEBACK> => C<12>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::CHARGEBACK> => C<12>
 
-=item * C<CHARGEBACK_REPRESENTMENT> => C<13>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::CHARGEBACK_REPRESENTMENT> => C<13>
 
-=item * C<CHARGEBACK_REVERSE> => C<14>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::CHARGEBACK_REVERSE> => C<14>
 
-=item * C<REFUND_REQUEST> => C<15>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::REFUND_REQUEST> => C<15>
 
-=item * C<REFUND_DECLINE> => C<16>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::REFUND_DECLINE> => C<16>
 
-=item * C<REFUND> => C<17>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::REFUND> => C<17>
 
-=item * C<REFUND_REVERSE> => C<18>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TransactionEvent::TransactionEventType::REFUND_REVERSE> => C<18>
 
 =back
 
@@ -3768,55 +4115,59 @@ provide phone authentication details for fraud detection purposes.
 
 =back
 
-=head3 Enum: AnnotateAssessmentRequest::Annotation
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Annotation
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Annotation> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Annotation::ANNOTATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ANNOTATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Annotation::ANNOTATION_UNSPECIFIED> => C<0>
 
-=item * C<LEGITIMATE> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Annotation::LEGITIMATE> => C<1>
 
-=item * C<FRAUDULENT> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Annotation::FRAUDULENT> => C<2>
 
-=item * C<PASSWORD_CORRECT> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Annotation::PASSWORD_CORRECT> => C<3>
 
-=item * C<PASSWORD_INCORRECT> => C<4>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Annotation::PASSWORD_INCORRECT> => C<4>
 
 =back
 
-=head3 Enum: AnnotateAssessmentRequest::Reason
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::REASON_UNSPECIFIED> => C<0>
 
-=item * C<CHARGEBACK> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::CHARGEBACK> => C<1>
 
-=item * C<CHARGEBACK_FRAUD> => C<8>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::CHARGEBACK_FRAUD> => C<8>
 
-=item * C<CHARGEBACK_DISPUTE> => C<9>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::CHARGEBACK_DISPUTE> => C<9>
 
-=item * C<REFUND> => C<10>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::REFUND> => C<10>
 
-=item * C<REFUND_FRAUD> => C<11>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::REFUND_FRAUD> => C<11>
 
-=item * C<TRANSACTION_ACCEPTED> => C<12>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::TRANSACTION_ACCEPTED> => C<12>
 
-=item * C<TRANSACTION_DECLINED> => C<13>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::TRANSACTION_DECLINED> => C<13>
 
-=item * C<PAYMENT_HEURISTICS> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::PAYMENT_HEURISTICS> => C<2>
 
-=item * C<INITIATED_TWO_FACTOR> => C<7>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::INITIATED_TWO_FACTOR> => C<7>
 
-=item * C<PASSED_TWO_FACTOR> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::PASSED_TWO_FACTOR> => C<3>
 
-=item * C<FAILED_TWO_FACTOR> => C<4>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::FAILED_TWO_FACTOR> => C<4>
 
-=item * C<CORRECT_PASSWORD> => C<5>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::CORRECT_PASSWORD> => C<5>
 
-=item * C<INCORRECT_PASSWORD> => C<6>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::INCORRECT_PASSWORD> => C<6>
 
-=item * C<SOCIAL_SPAM> => C<14>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AnnotateAssessmentRequest::Reason::SOCIAL_SPAM> => C<14>
 
 =back
 
@@ -3903,29 +4254,31 @@ should now provide the `account_id` field in `event.user_info`.
 
 =back
 
-=head3 Enum: AccountVerificationInfo::Result
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result::RESULT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESULT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result::RESULT_UNSPECIFIED> => C<0>
 
-=item * C<SUCCESS_USER_VERIFIED> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result::SUCCESS_USER_VERIFIED> => C<1>
 
-=item * C<ERROR_USER_NOT_VERIFIED> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result::ERROR_USER_NOT_VERIFIED> => C<2>
 
-=item * C<ERROR_SITE_ONBOARDING_INCOMPLETE> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result::ERROR_SITE_ONBOARDING_INCOMPLETE> => C<3>
 
-=item * C<ERROR_RECIPIENT_NOT_ALLOWED> => C<4>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result::ERROR_RECIPIENT_NOT_ALLOWED> => C<4>
 
-=item * C<ERROR_RECIPIENT_ABUSE_LIMIT_EXHAUSTED> => C<5>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result::ERROR_RECIPIENT_ABUSE_LIMIT_EXHAUSTED> => C<5>
 
-=item * C<ERROR_CRITICAL_INTERNAL> => C<6>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result::ERROR_CRITICAL_INTERNAL> => C<6>
 
-=item * C<ERROR_CUSTOMER_QUOTA_EXHAUSTED> => C<7>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result::ERROR_CUSTOMER_QUOTA_EXHAUSTED> => C<7>
 
-=item * C<ERROR_VERIFICATION_BYPASSED> => C<8>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result::ERROR_VERIFICATION_BYPASSED> => C<8>
 
-=item * C<ERROR_VERDICT_MISMATCH> => C<9>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountVerificationInfo::Result::ERROR_VERDICT_MISMATCH> => C<9>
 
 =back
 
@@ -4203,15 +4556,17 @@ Optional. The Fraud Prevention setting for this assessment.
 
 =back
 
-=head3 Enum: Event::FraudPrevention
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Event::FraudPrevention
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Event::FraudPrevention> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Event::FraudPrevention::FRAUD_PREVENTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FRAUD_PREVENTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Event::FraudPrevention::FRAUD_PREVENTION_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Event::FraudPrevention::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Event::FraudPrevention::DISABLED> => C<2>
 
 =back
 
@@ -4445,39 +4800,43 @@ detected in the event.
 
 =back
 
-=head3 Enum: RiskAnalysis::ClassificationReason
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason::CLASSIFICATION_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLASSIFICATION_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason::CLASSIFICATION_REASON_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATION> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason::AUTOMATION> => C<1>
 
-=item * C<UNEXPECTED_ENVIRONMENT> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason::UNEXPECTED_ENVIRONMENT> => C<2>
 
-=item * C<TOO_MUCH_TRAFFIC> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason::TOO_MUCH_TRAFFIC> => C<3>
 
-=item * C<UNEXPECTED_USAGE_PATTERNS> => C<4>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason::UNEXPECTED_USAGE_PATTERNS> => C<4>
 
-=item * C<LOW_CONFIDENCE_SCORE> => C<5>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason::LOW_CONFIDENCE_SCORE> => C<5>
 
-=item * C<SUSPECTED_CARDING> => C<6>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason::SUSPECTED_CARDING> => C<6>
 
-=item * C<SUSPECTED_CHARGEBACK> => C<7>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::ClassificationReason::SUSPECTED_CHARGEBACK> => C<7>
 
 =back
 
-=head3 Enum: RiskAnalysis::Challenge
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::Challenge
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::Challenge> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::Challenge::CHALLENGE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CHALLENGE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::Challenge::CHALLENGE_UNSPECIFIED> => C<0>
 
-=item * C<NOCAPTCHA> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::Challenge::NOCAPTCHA> => C<1>
 
-=item * C<PASSED> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::Challenge::PASSED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::RiskAnalysis::Challenge::FAILED> => C<3>
 
 =back
 
@@ -4529,17 +4888,19 @@ Optional. Enumerated field representing the type of bot.
 
 =back
 
-=head3 Enum: Bot::BotType
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Bot::BotType
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Bot::BotType> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Bot::BotType::BOT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BOT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Bot::BotType::BOT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AI_AGENT> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Bot::BotType::AI_AGENT> => C<1>
 
-=item * C<CONTENT_SCRAPER> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Bot::BotType::CONTENT_SCRAPER> => C<2>
 
-=item * C<SEARCH_INDEXER> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::Bot::BotType::SEARCH_INDEXER> => C<3>
 
 =back
 
@@ -4602,29 +4963,31 @@ Output only. Action name provided at token generation.
 
 =back
 
-=head3 Enum: TokenProperties::InvalidReason
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason::INVALID_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INVALID_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason::INVALID_REASON_UNSPECIFIED> => C<0>
 
-=item * C<UNKNOWN_INVALID_REASON> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason::UNKNOWN_INVALID_REASON> => C<1>
 
-=item * C<MALFORMED> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason::MALFORMED> => C<2>
 
-=item * C<EXPIRED> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason::EXPIRED> => C<3>
 
-=item * C<DUPE> => C<4>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason::DUPE> => C<4>
 
-=item * C<MISSING> => C<5>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason::MISSING> => C<5>
 
-=item * C<BROWSER_ERROR> => C<6>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason::BROWSER_ERROR> => C<6>
 
-=item * C<UNEXPECTED_ACTION> => C<7>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason::UNEXPECTED_ACTION> => C<7>
 
-=item * C<KEY_MISMATCH> => C<8>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason::KEY_MISMATCH> => C<8>
 
-=item * C<DOMAIN_MISMATCH> => C<9>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TokenProperties::InvalidReason::DOMAIN_MISMATCH> => C<9>
 
 =back
 
@@ -4725,13 +5088,15 @@ Output only. Reasons contributing to the SMS toll fraud verdict.
 
 =back
 
-=head3 Enum: SmsTollFraudVerdict::SmsTollFraudReason
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::SmsTollFraudVerdict::SmsTollFraudReason
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::SmsTollFraudVerdict::SmsTollFraudReason> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::SmsTollFraudVerdict::SmsTollFraudReason::SMS_TOLL_FRAUD_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SMS_TOLL_FRAUD_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::SmsTollFraudVerdict::SmsTollFraudReason::SMS_TOLL_FRAUD_REASON_UNSPECIFIED> => C<0>
 
-=item * C<INVALID_PHONE_NUMBER> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::SmsTollFraudVerdict::SmsTollFraudReason::INVALID_PHONE_NUMBER> => C<1>
 
 =back
 
@@ -4777,19 +5142,21 @@ Output only. Account takeover risk assessment for this request.
 
 =back
 
-=head3 Enum: AccountDefenderAssessment::AccountDefenderLabel
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountDefenderAssessment::AccountDefenderLabel
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountDefenderAssessment::AccountDefenderLabel> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountDefenderAssessment::AccountDefenderLabel::ACCOUNT_DEFENDER_LABEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCOUNT_DEFENDER_LABEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountDefenderAssessment::AccountDefenderLabel::ACCOUNT_DEFENDER_LABEL_UNSPECIFIED> => C<0>
 
-=item * C<PROFILE_MATCH> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountDefenderAssessment::AccountDefenderLabel::PROFILE_MATCH> => C<1>
 
-=item * C<SUSPICIOUS_LOGIN_ACTIVITY> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountDefenderAssessment::AccountDefenderLabel::SUSPICIOUS_LOGIN_ACTIVITY> => C<2>
 
-=item * C<SUSPICIOUS_ACCOUNT_CREATION> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountDefenderAssessment::AccountDefenderLabel::SUSPICIOUS_ACCOUNT_CREATION> => C<3>
 
-=item * C<RELATED_ACCOUNTS_NUMBER_HIGH> => C<4>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::AccountDefenderAssessment::AccountDefenderLabel::RELATED_ACCOUNTS_NUMBER_HIGH> => C<4>
 
 =back
 
@@ -5358,15 +5725,17 @@ unsolvable challenge if CHALLENGE.
 
 =back
 
-=head3 Enum: TestingOptions::TestingChallenge
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TestingOptions::TestingChallenge
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TestingOptions::TestingChallenge> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TestingOptions::TestingChallenge::TESTING_CHALLENGE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TESTING_CHALLENGE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TestingOptions::TestingChallenge::TESTING_CHALLENGE_UNSPECIFIED> => C<0>
 
-=item * C<NOCAPTCHA> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TestingOptions::TestingChallenge::NOCAPTCHA> => C<1>
 
-=item * C<UNSOLVABLE_CHALLENGE> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::TestingOptions::TestingChallenge::UNSOLVABLE_CHALLENGE> => C<2>
 
 =back
 
@@ -5428,33 +5797,37 @@ Optional. Challenge settings.
 
 =back
 
-=head3 Enum: WebKeySettings::IntegrationType
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::IntegrationType
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::IntegrationType> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::IntegrationType::INTEGRATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INTEGRATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::IntegrationType::INTEGRATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SCORE> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::IntegrationType::SCORE> => C<1>
 
-=item * C<CHECKBOX> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::IntegrationType::CHECKBOX> => C<2>
 
-=item * C<INVISIBLE> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::IntegrationType::INVISIBLE> => C<3>
 
-=item * C<POLICY_BASED_CHALLENGE> => C<5>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::IntegrationType::POLICY_BASED_CHALLENGE> => C<5>
 
 =back
 
-=head3 Enum: WebKeySettings::ChallengeSecurityPreference
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::ChallengeSecurityPreference
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::ChallengeSecurityPreference> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::ChallengeSecurityPreference::CHALLENGE_SECURITY_PREFERENCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CHALLENGE_SECURITY_PREFERENCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::ChallengeSecurityPreference::CHALLENGE_SECURITY_PREFERENCE_UNSPECIFIED> => C<0>
 
-=item * C<USABILITY> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::ChallengeSecurityPreference::USABILITY> => C<1>
 
-=item * C<BALANCE> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::ChallengeSecurityPreference::BALANCE> => C<2>
 
-=item * C<SECURITY> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WebKeySettings::ChallengeSecurityPreference::SECURITY> => C<3>
 
 =back
 
@@ -6224,35 +6597,39 @@ enabled.
 
 =back
 
-=head3 Enum: WafSettings::WafFeature
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafFeature
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafFeature> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafFeature::WAF_FEATURE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WAF_FEATURE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafFeature::WAF_FEATURE_UNSPECIFIED> => C<0>
 
-=item * C<CHALLENGE_PAGE> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafFeature::CHALLENGE_PAGE> => C<1>
 
-=item * C<SESSION_TOKEN> => C<2>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafFeature::SESSION_TOKEN> => C<2>
 
-=item * C<ACTION_TOKEN> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafFeature::ACTION_TOKEN> => C<3>
 
-=item * C<EXPRESS> => C<5>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafFeature::EXPRESS> => C<5>
 
 =back
 
-=head3 Enum: WafSettings::WafService
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafService
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafService> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafService::WAF_SERVICE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WAF_SERVICE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafService::WAF_SERVICE_UNSPECIFIED> => C<0>
 
-=item * C<CA> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafService::CA> => C<1>
 
-=item * C<FASTLY> => C<3>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafService::FASTLY> => C<3>
 
-=item * C<CLOUDFLARE> => C<4>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafService::CLOUDFLARE> => C<4>
 
-=item * C<AKAMAI> => C<5>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::WafSettings::WafService::AKAMAI> => C<5>
 
 =back
 
@@ -6343,13 +6720,15 @@ Required. Describes the type of IP override.
 
 =back
 
-=head3 Enum: IpOverrideData::OverrideType
+=head3 Enum: Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::IpOverrideData::OverrideType
+
+Enum values are exposed as constants in C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::IpOverrideData::OverrideType> (e.g. C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::IpOverrideData::OverrideType::OVERRIDE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OVERRIDE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::IpOverrideData::OverrideType::OVERRIDE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Cloud::Recaptchaenterprise::V1::Recaptchaenterprise::IpOverrideData::OverrideType::ALLOW> => C<1>
 
 =back
 

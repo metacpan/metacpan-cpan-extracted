@@ -14,7 +14,7 @@ use Google::Cloud::Policysimulator::V1::Explanations;
 use Google::Cloud::Policysimulator::V1::Orgpolicy;
 use Google::Cloud::Policysimulator::V1::Simulator;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

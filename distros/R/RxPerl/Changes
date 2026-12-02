@@ -1,5 +1,11 @@
 Revision history for Perl extension RxPerl
 
+v6.30.0 2026-12-02T09:49:21Z
+
+    - BREAKING fix: op_first will emit error is source is empty (like rxjs)
+    - BREAKING fix: op_distinct will discern between undef and '' and keep refs passing through alive
+    - fixed a lot of bugs and memory leaks found by Claude (see repository for more)
+
 v6.29.8 2024-08-27T23:01:33Z
 
     - fixed memory leak of rx_subject, which was affecting many operators

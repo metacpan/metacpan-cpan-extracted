@@ -1,7 +1,7 @@
 ####################################################################
 #
 #     This file was generated using XDR::Parse version v1.0.1
-#                   and LibVirt version v12.9.0
+#                   and LibVirt version v12.10.0
 #
 #      Don't edit this file, use the source template instead
 #
@@ -16,7 +16,7 @@ use experimental 'signatures';
 use Future::AsyncAwait;
 use Object::Pad;
 
-class Sys::Async::Virt::Connection::Factory v0.6.9;
+class Sys::Async::Virt::Connection::Factory v0.6.10;
 
 use Carp qw(croak);
 use Log::Any qw($log);
@@ -82,7 +82,7 @@ Sys::Async::Virt::Connection::Factory - Class for
 
 =head1 VERSION
 
-v0.6.9
+v0.6.10
 
 =head1 SYNOPSIS
 

@@ -308,6 +308,27 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListSyntaxType ===
+{
+    package Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListSyntaxType;
+    use constant {
+        REFERENCE_LIST_SYNTAX_TYPE_UNSPECIFIED => 0,
+        REFERENCE_LIST_SYNTAX_TYPE_PLAIN_TEXT_STRING => 1,
+        REFERENCE_LIST_SYNTAX_TYPE_REGEX => 2,
+        REFERENCE_LIST_SYNTAX_TYPE_CIDR => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListView ===
+{
+    package Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListView;
+    use constant {
+        REFERENCE_LIST_VIEW_UNSPECIFIED => 0,
+        REFERENCE_LIST_VIEW_BASIC => 1,
+        REFERENCE_LIST_VIEW_FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Chronicle::V1::ReferenceList::ScopeInfo ===
@@ -380,22 +401,6 @@ EOF
 
 # === Service Client: Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListServiceClient ===
 package Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListServiceClient
-
-Client stub representing the remote C<ReferenceListService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -509,11 +514,89 @@ Google::Cloud::Chronicle::V1::ReferenceList - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListServiceClient->new();
+    my $resp   = $client->get_reference_list($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/reference_list.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.ReferenceListService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_reference_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.ReferenceListService.GetReferenceList>.
+Accepts a C<Google::Cloud::Chronicle::V1::ReferenceList::GetReferenceListRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceList> object.
+
+=item * B<list_reference_lists>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.ReferenceListService.ListReferenceLists>.
+Accepts a C<Google::Cloud::Chronicle::V1::ReferenceList::ListReferenceListsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::ReferenceList::ListReferenceListsResponse> object.
+
+=item * B<create_reference_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.ReferenceListService.CreateReferenceList>.
+Accepts a C<Google::Cloud::Chronicle::V1::ReferenceList::CreateReferenceListRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceList> object.
+
+=item * B<update_reference_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.ReferenceListService.UpdateReferenceList>.
+Accepts a C<Google::Cloud::Chronicle::V1::ReferenceList::UpdateReferenceListRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceList> object.
+
+=item * B<verify_reference_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.ReferenceListService.VerifyReferenceList>.
+Accepts a C<Google::Cloud::Chronicle::V1::ReferenceList::VerifyReferenceListRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::ReferenceList::VerifyReferenceListResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListSyntaxType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListSyntaxType> (e.g. C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListSyntaxType::REFERENCE_LIST_SYNTAX_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListSyntaxType::REFERENCE_LIST_SYNTAX_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListSyntaxType::REFERENCE_LIST_SYNTAX_TYPE_PLAIN_TEXT_STRING> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListSyntaxType::REFERENCE_LIST_SYNTAX_TYPE_REGEX> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListSyntaxType::REFERENCE_LIST_SYNTAX_TYPE_CIDR> => C<3>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListView
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListView> (e.g. C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListView::REFERENCE_LIST_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListView::REFERENCE_LIST_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListView::REFERENCE_LIST_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::ReferenceList::ReferenceListView::REFERENCE_LIST_VIEW_FULL> => C<2>
+
+=back
 
 =head1 MESSAGES
 

@@ -124,7 +124,19 @@ EOF
     # Field: service_directory Type: 9 ()
     # Field: name Type: 9 ()
 
-# Enum: RuntimeConfig::State
+# Enum: Google::Cloud::Connectors::V1::Runtime::RuntimeConfig::State
+{
+    package Google::Cloud::Connectors::V1::Runtime::RuntimeConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        INACTIVE => 1,
+        ACTIVATING => 2,
+        ACTIVE => 3,
+        CREATING => 4,
+        DELETING => 5,
+        UPDATING => 6,
+    };
+}
 our $RuntimeConfig_STATE_UNSPECIFIED = 0;
 our $RuntimeConfig_INACTIVE = 1;
 our $RuntimeConfig_ACTIVATING = 2;
@@ -270,23 +282,25 @@ Format: projects/{project}/locations/{location}/runtimeConfig
 
 =back
 
-=head3 Enum: RuntimeConfig::State
+=head3 Enum: Google::Cloud::Connectors::V1::Runtime::RuntimeConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::Runtime::RuntimeConfig::State> (e.g. C<Google::Cloud::Connectors::V1::Runtime::RuntimeConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Connectors::V1::Runtime::RuntimeConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<INACTIVE> => C<1>
+=item * C<Google::Cloud::Connectors::V1::Runtime::RuntimeConfig::State::INACTIVE> => C<1>
 
-=item * C<ACTIVATING> => C<2>
+=item * C<Google::Cloud::Connectors::V1::Runtime::RuntimeConfig::State::ACTIVATING> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Connectors::V1::Runtime::RuntimeConfig::State::ACTIVE> => C<3>
 
-=item * C<CREATING> => C<4>
+=item * C<Google::Cloud::Connectors::V1::Runtime::RuntimeConfig::State::CREATING> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Connectors::V1::Runtime::RuntimeConfig::State::DELETING> => C<5>
 
-=item * C<UPDATING> => C<6>
+=item * C<Google::Cloud::Connectors::V1::Runtime::RuntimeConfig::State::UPDATING> => C<6>
 
 =back
 

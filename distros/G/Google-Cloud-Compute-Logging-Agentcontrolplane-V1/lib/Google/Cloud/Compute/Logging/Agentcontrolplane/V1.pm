@@ -7,7 +7,7 @@ use Protobuf;
 use Google::Api::Common;
 use Google::Compute::Logging::Agentcontrolplane::V1::Logs;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Compute::Logging::Agentcontrolplane::V1
 
 __END__

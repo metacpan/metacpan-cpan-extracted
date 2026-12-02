@@ -284,7 +284,18 @@ EOF
     # Field: encryption_state Type: 14 (.google.cloud.netapp.v1.BackupVault.EncryptionState)
     # Field: backups_crypto_key_version Type: 9 ()
 
-# Enum: BackupVault::State
+# Enum: Google::Cloud::Netapp::V1::BackupVault::BackupVault::State
+{
+    package Google::Cloud::Netapp::V1::BackupVault::BackupVault::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+        ERROR => 4,
+        UPDATING => 5,
+    };
+}
 our $BackupVault_STATE_UNSPECIFIED = 0;
 our $BackupVault_CREATING = 1;
 our $BackupVault_READY = 2;
@@ -292,12 +303,30 @@ our $BackupVault_DELETING = 3;
 our $BackupVault_ERROR = 4;
 our $BackupVault_UPDATING = 5;
 
-# Enum: BackupVault::BackupVaultType
+# Enum: Google::Cloud::Netapp::V1::BackupVault::BackupVault::BackupVaultType
+{
+    package Google::Cloud::Netapp::V1::BackupVault::BackupVault::BackupVaultType;
+    use constant {
+        BACKUP_VAULT_TYPE_UNSPECIFIED => 0,
+        IN_REGION => 1,
+        CROSS_REGION => 2,
+    };
+}
 our $BackupVault_BACKUP_VAULT_TYPE_UNSPECIFIED = 0;
 our $BackupVault_IN_REGION = 1;
 our $BackupVault_CROSS_REGION = 2;
 
-# Enum: BackupVault::EncryptionState
+# Enum: Google::Cloud::Netapp::V1::BackupVault::BackupVault::EncryptionState
+{
+    package Google::Cloud::Netapp::V1::BackupVault::BackupVault::EncryptionState;
+    use constant {
+        ENCRYPTION_STATE_UNSPECIFIED => 0,
+        ENCRYPTION_STATE_PENDING => 1,
+        ENCRYPTION_STATE_COMPLETED => 2,
+        ENCRYPTION_STATE_IN_PROGRESS => 3,
+        ENCRYPTION_STATE_FAILED => 4,
+    };
+}
 our $BackupVault_ENCRYPTION_STATE_UNSPECIFIED = 0;
 our $BackupVault_ENCRYPTION_STATE_PENDING = 1;
 our $BackupVault_ENCRYPTION_STATE_COMPLETED = 2;
@@ -485,49 +514,55 @@ Format:
 
 =back
 
-=head3 Enum: BackupVault::State
+=head3 Enum: Google::Cloud::Netapp::V1::BackupVault::BackupVault::State
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::State> (e.g. C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::State::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::State::DELETING> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::State::ERROR> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::State::UPDATING> => C<5>
 
 =back
 
-=head3 Enum: BackupVault::BackupVaultType
+=head3 Enum: Google::Cloud::Netapp::V1::BackupVault::BackupVault::BackupVaultType
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::BackupVaultType> (e.g. C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::BackupVaultType::BACKUP_VAULT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKUP_VAULT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::BackupVaultType::BACKUP_VAULT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IN_REGION> => C<1>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::BackupVaultType::IN_REGION> => C<1>
 
-=item * C<CROSS_REGION> => C<2>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::BackupVaultType::CROSS_REGION> => C<2>
 
 =back
 
-=head3 Enum: BackupVault::EncryptionState
+=head3 Enum: Google::Cloud::Netapp::V1::BackupVault::BackupVault::EncryptionState
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::EncryptionState> (e.g. C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::EncryptionState::ENCRYPTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENCRYPTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::EncryptionState::ENCRYPTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENCRYPTION_STATE_PENDING> => C<1>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::EncryptionState::ENCRYPTION_STATE_PENDING> => C<1>
 
-=item * C<ENCRYPTION_STATE_COMPLETED> => C<2>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::EncryptionState::ENCRYPTION_STATE_COMPLETED> => C<2>
 
-=item * C<ENCRYPTION_STATE_IN_PROGRESS> => C<3>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::EncryptionState::ENCRYPTION_STATE_IN_PROGRESS> => C<3>
 
-=item * C<ENCRYPTION_STATE_FAILED> => C<4>
+=item * C<Google::Cloud::Netapp::V1::BackupVault::BackupVault::EncryptionState::ENCRYPTION_STATE_FAILED> => C<4>
 
 =back
 

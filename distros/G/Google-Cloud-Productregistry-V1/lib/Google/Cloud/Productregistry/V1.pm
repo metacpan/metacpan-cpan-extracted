@@ -16,7 +16,7 @@ use Google::Cloud::Productregistry::V1::LogicalProductVariant;
 use Google::Cloud::Productregistry::V1::LogicalProduct;
 use Google::Cloud::Productregistry::V1::CloudProductRegistryReadService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

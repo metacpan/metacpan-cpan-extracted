@@ -359,24 +359,59 @@ EOF
     # Field: unique Type: 8 ()
     # Field: search_index_options Type: 11 (.google.firestore.admin.v1.Index.SearchIndexOptions)
 
-# Enum: Index::QueryScope
+# Enum: Google::Firestore::Admin::V1::Index::Index::QueryScope
+{
+    package Google::Firestore::Admin::V1::Index::Index::QueryScope;
+    use constant {
+        QUERY_SCOPE_UNSPECIFIED => 0,
+        COLLECTION => 1,
+        COLLECTION_GROUP => 2,
+        COLLECTION_RECURSIVE => 3,
+    };
+}
 our $Index_QUERY_SCOPE_UNSPECIFIED = 0;
 our $Index_COLLECTION = 1;
 our $Index_COLLECTION_GROUP = 2;
 our $Index_COLLECTION_RECURSIVE = 3;
 
-# Enum: Index::ApiScope
+# Enum: Google::Firestore::Admin::V1::Index::Index::ApiScope
+{
+    package Google::Firestore::Admin::V1::Index::Index::ApiScope;
+    use constant {
+        ANY_API => 0,
+        DATASTORE_MODE_API => 1,
+        MONGODB_COMPATIBLE_API => 2,
+    };
+}
 our $Index_ANY_API = 0;
 our $Index_DATASTORE_MODE_API = 1;
 our $Index_MONGODB_COMPATIBLE_API = 2;
 
-# Enum: Index::State
+# Enum: Google::Firestore::Admin::V1::Index::Index::State
+{
+    package Google::Firestore::Admin::V1::Index::Index::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        NEEDS_REPAIR => 3,
+    };
+}
 our $Index_STATE_UNSPECIFIED = 0;
 our $Index_CREATING = 1;
 our $Index_READY = 2;
 our $Index_NEEDS_REPAIR = 3;
 
-# Enum: Index::Density
+# Enum: Google::Firestore::Admin::V1::Index::Index::Density
+{
+    package Google::Firestore::Admin::V1::Index::Index::Density;
+    use constant {
+        DENSITY_UNSPECIFIED => 0,
+        SPARSE_ALL => 1,
+        SPARSE_ANY => 2,
+        DENSE => 3,
+    };
+}
 our $Index_DENSITY_UNSPECIFIED = 0;
 our $Index_SPARSE_ALL = 1;
 our $Index_SPARSE_ANY = 2;
@@ -523,57 +558,65 @@ MONGODB_COMPATIBLE_API ApiScope.
 
 =back
 
-=head3 Enum: Index::QueryScope
+=head3 Enum: Google::Firestore::Admin::V1::Index::Index::QueryScope
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Index::Index::QueryScope> (e.g. C<Google::Firestore::Admin::V1::Index::Index::QueryScope::QUERY_SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<QUERY_SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::Admin::V1::Index::Index::QueryScope::QUERY_SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<COLLECTION> => C<1>
+=item * C<Google::Firestore::Admin::V1::Index::Index::QueryScope::COLLECTION> => C<1>
 
-=item * C<COLLECTION_GROUP> => C<2>
+=item * C<Google::Firestore::Admin::V1::Index::Index::QueryScope::COLLECTION_GROUP> => C<2>
 
-=item * C<COLLECTION_RECURSIVE> => C<3>
+=item * C<Google::Firestore::Admin::V1::Index::Index::QueryScope::COLLECTION_RECURSIVE> => C<3>
 
 =back
 
-=head3 Enum: Index::ApiScope
+=head3 Enum: Google::Firestore::Admin::V1::Index::Index::ApiScope
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Index::Index::ApiScope> (e.g. C<Google::Firestore::Admin::V1::Index::Index::ApiScope::ANY_API>).
 
 =over 4
 
-=item * C<ANY_API> => C<0>
+=item * C<Google::Firestore::Admin::V1::Index::Index::ApiScope::ANY_API> => C<0>
 
-=item * C<DATASTORE_MODE_API> => C<1>
+=item * C<Google::Firestore::Admin::V1::Index::Index::ApiScope::DATASTORE_MODE_API> => C<1>
 
-=item * C<MONGODB_COMPATIBLE_API> => C<2>
+=item * C<Google::Firestore::Admin::V1::Index::Index::ApiScope::MONGODB_COMPATIBLE_API> => C<2>
 
 =back
 
-=head3 Enum: Index::State
+=head3 Enum: Google::Firestore::Admin::V1::Index::Index::State
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Index::Index::State> (e.g. C<Google::Firestore::Admin::V1::Index::Index::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::Admin::V1::Index::Index::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Firestore::Admin::V1::Index::Index::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Firestore::Admin::V1::Index::Index::State::READY> => C<2>
 
-=item * C<NEEDS_REPAIR> => C<3>
+=item * C<Google::Firestore::Admin::V1::Index::Index::State::NEEDS_REPAIR> => C<3>
 
 =back
 
-=head3 Enum: Index::Density
+=head3 Enum: Google::Firestore::Admin::V1::Index::Index::Density
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Index::Index::Density> (e.g. C<Google::Firestore::Admin::V1::Index::Index::Density::DENSITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DENSITY_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::Admin::V1::Index::Index::Density::DENSITY_UNSPECIFIED> => C<0>
 
-=item * C<SPARSE_ALL> => C<1>
+=item * C<Google::Firestore::Admin::V1::Index::Index::Density::SPARSE_ALL> => C<1>
 
-=item * C<SPARSE_ANY> => C<2>
+=item * C<Google::Firestore::Admin::V1::Index::Index::Density::SPARSE_ANY> => C<2>
 
-=item * C<DENSE> => C<3>
+=item * C<Google::Firestore::Admin::V1::Index::Index::Density::DENSE> => C<3>
 
 =back
 

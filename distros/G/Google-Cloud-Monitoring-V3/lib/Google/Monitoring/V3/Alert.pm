@@ -884,13 +884,31 @@ EOF
     # Field: alert_strategy Type: 11 (.google.monitoring.v3.AlertPolicy.AlertStrategy)
     # Field: severity Type: 14 (.google.monitoring.v3.AlertPolicy.Severity)
 
-# Enum: AlertPolicy::ConditionCombinerType
+# Enum: Google::Monitoring::V3::Alert::AlertPolicy::ConditionCombinerType
+{
+    package Google::Monitoring::V3::Alert::AlertPolicy::ConditionCombinerType;
+    use constant {
+        COMBINE_UNSPECIFIED => 0,
+        AND => 1,
+        OR => 2,
+        AND_WITH_MATCHING_RESOURCE => 3,
+    };
+}
 our $AlertPolicy_COMBINE_UNSPECIFIED = 0;
 our $AlertPolicy_AND = 1;
 our $AlertPolicy_OR = 2;
 our $AlertPolicy_AND_WITH_MATCHING_RESOURCE = 3;
 
-# Enum: AlertPolicy::Severity
+# Enum: Google::Monitoring::V3::Alert::AlertPolicy::Severity
+{
+    package Google::Monitoring::V3::Alert::AlertPolicy::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        CRITICAL => 1,
+        ERROR => 2,
+        WARNING => 3,
+    };
+}
 our $AlertPolicy_SEVERITY_UNSPECIFIED = 0;
 our $AlertPolicy_CRITICAL = 1;
 our $AlertPolicy_ERROR = 2;
@@ -1093,31 +1111,35 @@ displayed on the Incident detail page and in notifications.
 
 =back
 
-=head3 Enum: AlertPolicy::ConditionCombinerType
+=head3 Enum: Google::Monitoring::V3::Alert::AlertPolicy::ConditionCombinerType
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::Alert::AlertPolicy::ConditionCombinerType> (e.g. C<Google::Monitoring::V3::Alert::AlertPolicy::ConditionCombinerType::COMBINE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMBINE_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::V3::Alert::AlertPolicy::ConditionCombinerType::COMBINE_UNSPECIFIED> => C<0>
 
-=item * C<AND> => C<1>
+=item * C<Google::Monitoring::V3::Alert::AlertPolicy::ConditionCombinerType::AND> => C<1>
 
-=item * C<OR> => C<2>
+=item * C<Google::Monitoring::V3::Alert::AlertPolicy::ConditionCombinerType::OR> => C<2>
 
-=item * C<AND_WITH_MATCHING_RESOURCE> => C<3>
+=item * C<Google::Monitoring::V3::Alert::AlertPolicy::ConditionCombinerType::AND_WITH_MATCHING_RESOURCE> => C<3>
 
 =back
 
-=head3 Enum: AlertPolicy::Severity
+=head3 Enum: Google::Monitoring::V3::Alert::AlertPolicy::Severity
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::Alert::AlertPolicy::Severity> (e.g. C<Google::Monitoring::V3::Alert::AlertPolicy::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::V3::Alert::AlertPolicy::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<CRITICAL> => C<1>
+=item * C<Google::Monitoring::V3::Alert::AlertPolicy::Severity::CRITICAL> => C<1>
 
-=item * C<ERROR> => C<2>
+=item * C<Google::Monitoring::V3::Alert::AlertPolicy::Severity::ERROR> => C<2>
 
-=item * C<WARNING> => C<3>
+=item * C<Google::Monitoring::V3::Alert::AlertPolicy::Severity::WARNING> => C<3>
 
 =back
 

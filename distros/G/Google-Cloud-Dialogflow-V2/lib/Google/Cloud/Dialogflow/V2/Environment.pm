@@ -372,7 +372,16 @@ EOF
     # Field: text_to_speech_settings Type: 11 (.google.cloud.dialogflow.v2.TextToSpeechSettings)
     # Field: fulfillment Type: 11 (.google.cloud.dialogflow.v2.Fulfillment)
 
-# Enum: Environment::State
+# Enum: Google::Cloud::Dialogflow::V2::Environment::Environment::State
+{
+    package Google::Cloud::Dialogflow::V2::Environment::Environment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STOPPED => 1,
+        LOADING => 2,
+        RUNNING => 3,
+    };
+}
 our $Environment_STATE_UNSPECIFIED = 0;
 our $Environment_STOPPED = 1;
 our $Environment_LOADING = 2;
@@ -430,22 +439,6 @@ our $Environment_RUNNING = 3;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::Environment::EnvironmentsClient ===
 package Google::Cloud::Dialogflow::V2::Environment::EnvironmentsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::Environment::EnvironmentsClient
-
-Client stub representing the remote C<Environments> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -575,11 +568,62 @@ Google::Cloud::Dialogflow::V2::Environment - Compiled Protocol Buffers messages 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::Environment::EnvironmentsClient->new();
+    my $resp   = $client->list_environments($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/environment.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::Environment::EnvironmentsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.Environments> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::Environment::EnvironmentsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_environments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Environments.ListEnvironments>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Environment::ListEnvironmentsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Environment::ListEnvironmentsResponse> object.
+
+=item * B<get_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Environments.GetEnvironment>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Environment::GetEnvironmentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Environment::Environment> object.
+
+=item * B<create_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Environments.CreateEnvironment>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Environment::CreateEnvironmentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Environment::Environment> object.
+
+=item * B<update_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Environments.UpdateEnvironment>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Environment::UpdateEnvironmentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Environment::Environment> object.
+
+=item * B<delete_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Environments.DeleteEnvironment>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Environment::DeleteEnvironmentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_environment_history>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Environments.GetEnvironmentHistory>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Environment::GetEnvironmentHistoryRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Environment::EnvironmentHistory> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -669,17 +713,19 @@ Optional. The fulfillment settings to use for this environment.
 
 =back
 
-=head3 Enum: Environment::State
+=head3 Enum: Google::Cloud::Dialogflow::V2::Environment::Environment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Environment::Environment::State> (e.g. C<Google::Cloud::Dialogflow::V2::Environment::Environment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Environment::Environment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STOPPED> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Environment::Environment::State::STOPPED> => C<1>
 
-=item * C<LOADING> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Environment::Environment::State::LOADING> => C<2>
 
-=item * C<RUNNING> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Environment::Environment::State::RUNNING> => C<3>
 
 =back
 

@@ -449,7 +449,16 @@ EOF
     # Fields for BatchGetDocumentsMetadataResponse
     # Field: documents_metadata Type: 11 (.google.cloud.discoveryengine.v1.BatchGetDocumentsMetadataResponse.DocumentMetadata)
 
-# Enum: BatchGetDocumentsMetadataResponse::State
+# Enum: Google::Cloud::Discoveryengine::V1::DocumentService::BatchGetDocumentsMetadataResponse::State
+{
+    package Google::Cloud::Discoveryengine::V1::DocumentService::BatchGetDocumentsMetadataResponse::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        INDEXED => 1,
+        NOT_IN_TARGET_SITE => 2,
+        NOT_IN_INDEX => 3,
+    };
+}
 our $BatchGetDocumentsMetadataResponse_STATE_UNSPECIFIED = 0;
 our $BatchGetDocumentsMetadataResponse_INDEXED = 1;
 our $BatchGetDocumentsMetadataResponse_NOT_IN_TARGET_SITE = 2;
@@ -457,22 +466,6 @@ our $BatchGetDocumentsMetadataResponse_NOT_IN_INDEX = 3;
 
 # === Service Client: Google::Cloud::Discoveryengine::V1::DocumentService::DocumentServiceClient ===
 package Google::Cloud::Discoveryengine::V1::DocumentService::DocumentServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::DocumentService::DocumentServiceClient
-
-Client stub representing the remote C<DocumentService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -625,11 +618,72 @@ Google::Cloud::Discoveryengine::V1::DocumentService - Compiled Protocol Buffers 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::DocumentService::DocumentServiceClient->new();
+    my $resp   = $client->get_document($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/document_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::DocumentService::DocumentServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.DocumentService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::DocumentService::DocumentServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.DocumentService.GetDocument>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::DocumentService::GetDocumentRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Document::Document> object.
+
+=item * B<list_documents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.DocumentService.ListDocuments>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::DocumentService::ListDocumentsRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::DocumentService::ListDocumentsResponse> object.
+
+=item * B<create_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.DocumentService.CreateDocument>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::DocumentService::CreateDocumentRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Document::Document> object.
+
+=item * B<update_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.DocumentService.UpdateDocument>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::DocumentService::UpdateDocumentRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Document::Document> object.
+
+=item * B<delete_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.DocumentService.DeleteDocument>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::DocumentService::DeleteDocumentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<import_documents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.DocumentService.ImportDocuments>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ImportConfig::ImportDocumentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<purge_documents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.DocumentService.PurgeDocuments>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::PurgeConfig::PurgeDocumentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<batch_get_documents_metadata>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.DocumentService.BatchGetDocumentsMetadata>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::DocumentService::BatchGetDocumentsMetadataRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::DocumentService::BatchGetDocumentsMetadataResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -915,17 +969,19 @@ The metadata of the [Document][google.cloud.discoveryengine.v1.Document]s.
 
 =back
 
-=head3 Enum: BatchGetDocumentsMetadataResponse::State
+=head3 Enum: Google::Cloud::Discoveryengine::V1::DocumentService::BatchGetDocumentsMetadataResponse::State
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::DocumentService::BatchGetDocumentsMetadataResponse::State> (e.g. C<Google::Cloud::Discoveryengine::V1::DocumentService::BatchGetDocumentsMetadataResponse::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::DocumentService::BatchGetDocumentsMetadataResponse::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<INDEXED> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::DocumentService::BatchGetDocumentsMetadataResponse::State::INDEXED> => C<1>
 
-=item * C<NOT_IN_TARGET_SITE> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::DocumentService::BatchGetDocumentsMetadataResponse::State::NOT_IN_TARGET_SITE> => C<2>
 
-=item * C<NOT_IN_INDEX> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::DocumentService::BatchGetDocumentsMetadataResponse::State::NOT_IN_INDEX> => C<3>
 
 =back
 

@@ -76,7 +76,21 @@ EOF
     # Field: id Type: 12 ()
     # Field: string_id Type: 9 ()
 
-# Enum: Id::Namespace
+# Enum: Google::Backstory::Id::Id::Namespace
+{
+    package Google::Backstory::Id::Id::Namespace;
+    use constant {
+        NORMALIZED_TELEMETRY => 0,
+        RAW_TELEMETRY => 1,
+        RULE_DETECTIONS => 2,
+        UPPERCASE => 3,
+        MACHINE_INTELLIGENCE => 4,
+        SECURITY_COMMAND_CENTER => 5,
+        UNSPECIFIED => 6,
+        SOAR_ALERT => 7,
+        VIRUS_TOTAL => 8,
+    };
+}
 our $Id_NORMALIZED_TELEMETRY = 0;
 our $Id_RAW_TELEMETRY = 1;
 our $Id_RULE_DETECTIONS = 2;
@@ -161,27 +175,29 @@ Ex. detection id of the form de_aaaaaaaa-aaaa...
 
 =back
 
-=head3 Enum: Id::Namespace
+=head3 Enum: Google::Backstory::Id::Id::Namespace
+
+Enum values are exposed as constants in C<Google::Backstory::Id::Id::Namespace> (e.g. C<Google::Backstory::Id::Id::Namespace::NORMALIZED_TELEMETRY>).
 
 =over 4
 
-=item * C<NORMALIZED_TELEMETRY> => C<0>
+=item * C<Google::Backstory::Id::Id::Namespace::NORMALIZED_TELEMETRY> => C<0>
 
-=item * C<RAW_TELEMETRY> => C<1>
+=item * C<Google::Backstory::Id::Id::Namespace::RAW_TELEMETRY> => C<1>
 
-=item * C<RULE_DETECTIONS> => C<2>
+=item * C<Google::Backstory::Id::Id::Namespace::RULE_DETECTIONS> => C<2>
 
-=item * C<UPPERCASE> => C<3>
+=item * C<Google::Backstory::Id::Id::Namespace::UPPERCASE> => C<3>
 
-=item * C<MACHINE_INTELLIGENCE> => C<4>
+=item * C<Google::Backstory::Id::Id::Namespace::MACHINE_INTELLIGENCE> => C<4>
 
-=item * C<SECURITY_COMMAND_CENTER> => C<5>
+=item * C<Google::Backstory::Id::Id::Namespace::SECURITY_COMMAND_CENTER> => C<5>
 
-=item * C<UNSPECIFIED> => C<6>
+=item * C<Google::Backstory::Id::Id::Namespace::UNSPECIFIED> => C<6>
 
-=item * C<SOAR_ALERT> => C<7>
+=item * C<Google::Backstory::Id::Id::Namespace::SOAR_ALERT> => C<7>
 
-=item * C<VIRUS_TOTAL> => C<8>
+=item * C<Google::Backstory::Id::Id::Namespace::VIRUS_TOTAL> => C<8>
 
 =back
 

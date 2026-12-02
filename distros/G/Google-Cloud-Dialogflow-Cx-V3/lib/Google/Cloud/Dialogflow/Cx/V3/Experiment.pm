@@ -494,7 +494,17 @@ EOF
     # Field: experiment_length Type: 11 (.google.protobuf.Duration)
     # Field: variants_history Type: 11 (.google.cloud.dialogflow.cx.v3.VariantsHistory)
 
-# Enum: Experiment::State
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment::State
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        DRAFT => 1,
+        RUNNING => 2,
+        DONE => 3,
+        ROLLOUT_FAILED => 4,
+    };
+}
 our $Experiment_STATE_UNSPECIFIED = 0;
 our $Experiment_DRAFT = 1;
 our $Experiment_RUNNING = 2;
@@ -561,22 +571,6 @@ our $Experiment_ROLLOUT_FAILED = 4;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Experiment::ExperimentsClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Experiment::ExperimentsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Experiment::ExperimentsClient
-
-Client stub representing the remote C<Experiments> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -719,11 +713,67 @@ Google::Cloud::Dialogflow::Cx::V3::Experiment - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Experiment::ExperimentsClient->new();
+    my $resp   = $client->list_experiments($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/experiment.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Experiment::ExperimentsClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Experiments> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Experiment::ExperimentsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_experiments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Experiments.ListExperiments>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::ListExperimentsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::ListExperimentsResponse> object.
+
+=item * B<get_experiment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Experiments.GetExperiment>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::GetExperimentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment> object.
+
+=item * B<create_experiment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Experiments.CreateExperiment>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::CreateExperimentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment> object.
+
+=item * B<update_experiment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Experiments.UpdateExperiment>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::UpdateExperimentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment> object.
+
+=item * B<delete_experiment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Experiments.DeleteExperiment>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::DeleteExperimentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<start_experiment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Experiments.StartExperiment>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::StartExperimentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment> object.
+
+=item * B<stop_experiment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Experiments.StopExperiment>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::StopExperimentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -842,19 +892,21 @@ The history of updates to the experiment variants.
 
 =back
 
-=head3 Enum: Experiment::State
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment::State> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<DRAFT> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment::State::DRAFT> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment::State::RUNNING> => C<2>
 
-=item * C<DONE> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment::State::DONE> => C<3>
 
-=item * C<ROLLOUT_FAILED> => C<4>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Experiment::Experiment::State::ROLLOUT_FAILED> => C<4>
 
 =back
 

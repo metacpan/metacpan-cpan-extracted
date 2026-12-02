@@ -7,7 +7,7 @@ use Protobuf;
 use Google::Api::Common;
 use Google::Search::Partnerdataingestion::Logging::V1::Platformlog;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Search::Partnerdataingestion::Logging::V1
 
 __END__

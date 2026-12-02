@@ -7,7 +7,7 @@ package Locale::Codes::LangExt;
 
 # This file was automatically generated.  Any changes to this file will
 # be lost the next time 'gen_mods' is run.
-#    Generated on: Tue Sep  1 12:13:46 EDT 2026
+#    Generated on: Tue Dec  1 14:12:49 EST 2026
 
 use strict;
 use warnings;
@@ -15,7 +15,7 @@ require 5.006;
 use Exporter qw(import);
 
 our($VERSION,@EXPORT);
-$VERSION   = '3.91';
+$VERSION   = '3.92';
 
 ################################################################################
 use if $] >= 5.027007, 'deprecate';

@@ -1991,18 +1991,43 @@ EOF
     # Field: worker_flexible_config Type: 11 (.google.cloud.dataproc.v1.FlexibleInstanceGroupConfig)
     # Field: secondary_worker_flexible_config Type: 11 (.google.cloud.dataproc.v1.FlexibleInstanceGroupConfig)
 
-# Enum: ClusterConfig::ClusterType
+# Enum: Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterType
+{
+    package Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterType;
+    use constant {
+        CLUSTER_TYPE_UNSPECIFIED => 0,
+        STANDARD => 1,
+        SINGLE_NODE => 2,
+        ZERO_SCALE => 3,
+    };
+}
 our $ClusterConfig_CLUSTER_TYPE_UNSPECIFIED = 0;
 our $ClusterConfig_STANDARD = 1;
 our $ClusterConfig_SINGLE_NODE = 2;
 our $ClusterConfig_ZERO_SCALE = 3;
 
-# Enum: ClusterConfig::ClusterTier
+# Enum: Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterTier
+{
+    package Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterTier;
+    use constant {
+        CLUSTER_TIER_UNSPECIFIED => 0,
+        CLUSTER_TIER_STANDARD => 1,
+        CLUSTER_TIER_PREMIUM => 2,
+    };
+}
 our $ClusterConfig_CLUSTER_TIER_UNSPECIFIED = 0;
 our $ClusterConfig_CLUSTER_TIER_STANDARD = 1;
 our $ClusterConfig_CLUSTER_TIER_PREMIUM = 2;
 
-# Enum: ClusterConfig::Engine
+# Enum: Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::Engine
+{
+    package Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::Engine;
+    use constant {
+        ENGINE_UNSPECIFIED => 0,
+        DEFAULT => 1,
+        LIGHTNING => 2,
+    };
+}
 our $ClusterConfig_ENGINE_UNSPECIFIED = 0;
 our $ClusterConfig_DEFAULT = 1;
 our $ClusterConfig_LIGHTNING = 2;
@@ -2050,7 +2075,16 @@ our $ClusterConfig_LIGHTNING = 2;
     # Field: confidential_instance_config Type: 11 (.google.cloud.dataproc.v1.ConfidentialInstanceConfig)
     # Field: resource_manager_tags Type: 11 (.google.cloud.dataproc.v1.GceClusterConfig.ResourceManagerTagsEntry)
 
-# Enum: GceClusterConfig::PrivateIpv6GoogleAccess
+# Enum: Google::Cloud::Dataproc::V1::Clusters::GceClusterConfig::PrivateIpv6GoogleAccess
+{
+    package Google::Cloud::Dataproc::V1::Clusters::GceClusterConfig::PrivateIpv6GoogleAccess;
+    use constant {
+        PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED => 0,
+        INHERIT_FROM_SUBNETWORK => 1,
+        OUTBOUND => 2,
+        BIDIRECTIONAL => 3,
+    };
+}
 our $GceClusterConfig_PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED = 0;
 our $GceClusterConfig_INHERIT_FROM_SUBNETWORK = 1;
 our $GceClusterConfig_OUTBOUND = 2;
@@ -2060,7 +2094,14 @@ our $GceClusterConfig_BIDIRECTIONAL = 3;
     # Fields for MultiZoneConfig
     # Field: target_shape Type: 14 (.google.cloud.dataproc.v1.MultiZoneConfig.TargetShape)
 
-# Enum: MultiZoneConfig::TargetShape
+# Enum: Google::Cloud::Dataproc::V1::Clusters::MultiZoneConfig::TargetShape
+{
+    package Google::Cloud::Dataproc::V1::Clusters::MultiZoneConfig::TargetShape;
+    use constant {
+        TARGET_SHAPE_UNSPECIFIED => 0,
+        ANY => 1,
+    };
+}
 our $MultiZoneConfig_TARGET_SHAPE_UNSPECIFIED = 0;
 our $MultiZoneConfig_ANY = 1;
 
@@ -2079,7 +2120,16 @@ our $MultiZoneConfig_ANY = 1;
     # Field: enable_confidential_compute Type: 8 ()
     # Field: confidential_instance_type Type: 14 (.google.cloud.dataproc.v1.ConfidentialInstanceConfig.ConfidentialInstanceType)
 
-# Enum: ConfidentialInstanceConfig::ConfidentialInstanceType
+# Enum: Google::Cloud::Dataproc::V1::Clusters::ConfidentialInstanceConfig::ConfidentialInstanceType
+{
+    package Google::Cloud::Dataproc::V1::Clusters::ConfidentialInstanceConfig::ConfidentialInstanceType;
+    use constant {
+        CONFIDENTIAL_INSTANCE_TYPE_UNSPECIFIED => 0,
+        SEV => 1,
+        SEV_SNP => 2,
+        TDX => 3,
+    };
+}
 our $ConfidentialInstanceConfig_CONFIDENTIAL_INSTANCE_TYPE_UNSPECIFIED = 0;
 our $ConfidentialInstanceConfig_SEV = 1;
 our $ConfidentialInstanceConfig_SEV_SNP = 2;
@@ -2102,7 +2152,16 @@ our $ConfidentialInstanceConfig_TDX = 3;
     # Field: instance_flexibility_policy Type: 11 (.google.cloud.dataproc.v1.InstanceFlexibilityPolicy)
     # Field: startup_config Type: 11 (.google.cloud.dataproc.v1.StartupConfig)
 
-# Enum: InstanceGroupConfig::Preemptibility
+# Enum: Google::Cloud::Dataproc::V1::Clusters::InstanceGroupConfig::Preemptibility
+{
+    package Google::Cloud::Dataproc::V1::Clusters::InstanceGroupConfig::Preemptibility;
+    use constant {
+        PREEMPTIBILITY_UNSPECIFIED => 0,
+        NON_PREEMPTIBLE => 1,
+        PREEMPTIBLE => 2,
+        SPOT => 3,
+    };
+}
 our $InstanceGroupConfig_PREEMPTIBILITY_UNSPECIFIED = 0;
 our $InstanceGroupConfig_NON_PREEMPTIBLE = 1;
 our $InstanceGroupConfig_PREEMPTIBLE = 2;
@@ -2138,7 +2197,15 @@ our $InstanceGroupConfig_SPOT = 3;
     # Field: boot_disk_size_gb Type: 5 ()
     # Field: hardware_class Type: 14 (.google.cloud.dataproc.v1.FlexibleInstanceGroupConfig.HardwareClass)
 
-# Enum: FlexibleInstanceGroupConfig::HardwareClass
+# Enum: Google::Cloud::Dataproc::V1::Clusters::FlexibleInstanceGroupConfig::HardwareClass
+{
+    package Google::Cloud::Dataproc::V1::Clusters::FlexibleInstanceGroupConfig::HardwareClass;
+    use constant {
+        HARDWARE_CLASS_UNSPECIFIED => 0,
+        STANDARD => 1,
+        PERFORMANCE => 2,
+    };
+}
 our $FlexibleInstanceGroupConfig_HARDWARE_CLASS_UNSPECIFIED = 0;
 our $FlexibleInstanceGroupConfig_STANDARD = 1;
 our $FlexibleInstanceGroupConfig_PERFORMANCE = 2;
@@ -2165,7 +2232,17 @@ our $FlexibleInstanceGroupConfig_PERFORMANCE = 2;
     # Field: provisioned_iops Type: 3 ()
     # Field: provisioned_throughput Type: 3 ()
 
-# Enum: AttachedDiskConfig::DiskType
+# Enum: Google::Cloud::Dataproc::V1::Clusters::AttachedDiskConfig::DiskType
+{
+    package Google::Cloud::Dataproc::V1::Clusters::AttachedDiskConfig::DiskType;
+    use constant {
+        DISK_TYPE_UNSPECIFIED => 0,
+        HYPERDISK_BALANCED => 1,
+        HYPERDISK_EXTREME => 2,
+        HYPERDISK_ML => 3,
+        HYPERDISK_THROUGHPUT => 4,
+    };
+}
 our $AttachedDiskConfig_DISK_TYPE_UNSPECIFIED = 0;
 our $AttachedDiskConfig_HYPERDISK_BALANCED = 1;
 our $AttachedDiskConfig_HYPERDISK_EXTREME = 2;
@@ -2184,7 +2261,14 @@ our $AttachedDiskConfig_HYPERDISK_THROUGHPUT = 4;
     # Field: node_group_config Type: 11 (.google.cloud.dataproc.v1.InstanceGroupConfig)
     # Field: labels Type: 11 (.google.cloud.dataproc.v1.NodeGroup.LabelsEntry)
 
-# Enum: NodeGroup::Role
+# Enum: Google::Cloud::Dataproc::V1::Clusters::NodeGroup::Role
+{
+    package Google::Cloud::Dataproc::V1::Clusters::NodeGroup::Role;
+    use constant {
+        ROLE_UNSPECIFIED => 0,
+        DRIVER => 1,
+    };
+}
 our $NodeGroup_ROLE_UNSPECIFIED = 0;
 our $NodeGroup_DRIVER = 1;
 
@@ -2200,7 +2284,23 @@ our $NodeGroup_DRIVER = 1;
     # Field: state_start_time Type: 11 (.google.protobuf.Timestamp)
     # Field: substate Type: 14 (.google.cloud.dataproc.v1.ClusterStatus.Substate)
 
-# Enum: ClusterStatus::State
+# Enum: Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State
+{
+    package Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State;
+    use constant {
+        UNKNOWN => 0,
+        CREATING => 1,
+        RUNNING => 2,
+        ERROR => 3,
+        ERROR_DUE_TO_UPDATE => 9,
+        DELETING => 4,
+        UPDATING => 5,
+        STOPPING => 6,
+        STOPPED => 7,
+        STARTING => 8,
+        REPAIRING => 10,
+    };
+}
 our $ClusterStatus_UNKNOWN = 0;
 our $ClusterStatus_CREATING = 1;
 our $ClusterStatus_RUNNING = 2;
@@ -2213,7 +2313,15 @@ our $ClusterStatus_STOPPED = 7;
 our $ClusterStatus_STARTING = 8;
 our $ClusterStatus_REPAIRING = 10;
 
-# Enum: ClusterStatus::Substate
+# Enum: Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::Substate
+{
+    package Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::Substate;
+    use constant {
+        UNSPECIFIED => 0,
+        UNHEALTHY => 1,
+        STALE_STATUS => 2,
+    };
+}
 our $ClusterStatus_UNSPECIFIED = 0;
 our $ClusterStatus_UNHEALTHY = 1;
 our $ClusterStatus_STALE_STATUS = 2;
@@ -2274,7 +2382,21 @@ our $ClusterStatus_STALE_STATUS = 2;
     # Fields for DataprocMetricConfig
     # Field: metrics Type: 11 (.google.cloud.dataproc.v1.DataprocMetricConfig.Metric)
 
-# Enum: DataprocMetricConfig::MetricSource
+# Enum: Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource
+{
+    package Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource;
+    use constant {
+        METRIC_SOURCE_UNSPECIFIED => 0,
+        MONITORING_AGENT_DEFAULTS => 1,
+        HDFS => 2,
+        SPARK => 3,
+        YARN => 4,
+        SPARK_HISTORY_SERVER => 5,
+        HIVESERVER2 => 6,
+        HIVEMETASTORE => 7,
+        FLINK => 8,
+    };
+}
 our $DataprocMetricConfig_METRIC_SOURCE_UNSPECIFIED = 0;
 our $DataprocMetricConfig_MONITORING_AGENT_DEFAULTS = 1;
 our $DataprocMetricConfig_HDFS = 2;
@@ -2357,7 +2479,15 @@ our $DataprocMetricConfig_FLINK = 8;
     # Field: jobs Type: 9 ()
     # Field: yarn_application_ids Type: 9 ()
 
-# Enum: DiagnoseClusterRequest::TarballAccess
+# Enum: Google::Cloud::Dataproc::V1::Clusters::DiagnoseClusterRequest::TarballAccess
+{
+    package Google::Cloud::Dataproc::V1::Clusters::DiagnoseClusterRequest::TarballAccess;
+    use constant {
+        TARBALL_ACCESS_UNSPECIFIED => 0,
+        GOOGLE_CLOUD_SUPPORT => 1,
+        GOOGLE_DATAPROC_DIAGNOSE => 2,
+    };
+}
 our $DiagnoseClusterRequest_TARBALL_ACCESS_UNSPECIFIED = 0;
 our $DiagnoseClusterRequest_GOOGLE_CLOUD_SUPPORT = 1;
 our $DiagnoseClusterRequest_GOOGLE_DATAPROC_DIAGNOSE = 2;
@@ -2372,7 +2502,16 @@ our $DiagnoseClusterRequest_GOOGLE_DATAPROC_DIAGNOSE = 2;
     # Field: key Type: 9 ()
     # Field: values Type: 9 ()
 
-# Enum: ReservationAffinity::Type
+# Enum: Google::Cloud::Dataproc::V1::Clusters::ReservationAffinity::Type
+{
+    package Google::Cloud::Dataproc::V1::Clusters::ReservationAffinity::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        NO_RESERVATION => 1,
+        ANY_RESERVATION => 2,
+        SPECIFIC_RESERVATION => 3,
+    };
+}
 our $ReservationAffinity_TYPE_UNSPECIFIED = 0;
 our $ReservationAffinity_NO_RESERVATION = 1;
 our $ReservationAffinity_ANY_RESERVATION = 2;
@@ -2380,22 +2519,6 @@ our $ReservationAffinity_SPECIFIC_RESERVATION = 3;
 
 # === Service Client: Google::Cloud::Dataproc::V1::Clusters::ClusterControllerClient ===
 package Google::Cloud::Dataproc::V1::Clusters::ClusterControllerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dataproc::V1::Clusters::ClusterControllerClient
-
-Client stub representing the remote C<ClusterController> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataproc.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2551,11 +2674,72 @@ Google::Cloud::Dataproc::V1::Clusters - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataproc::V1::Clusters::ClusterControllerClient->new();
+    my $resp   = $client->create_cluster($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataproc/v1/clusters.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataproc::V1::Clusters::ClusterControllerClient
+
+gRPC client stub for C<google.cloud.dataproc.v1.ClusterController> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataproc::V1::Clusters::ClusterControllerClient->new(
+        target      => 'dataproc.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.ClusterController.CreateCluster>.
+Accepts a C<Google::Cloud::Dataproc::V1::Clusters::CreateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.ClusterController.UpdateCluster>.
+Accepts a C<Google::Cloud::Dataproc::V1::Clusters::UpdateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<stop_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.ClusterController.StopCluster>.
+Accepts a C<Google::Cloud::Dataproc::V1::Clusters::StopClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.ClusterController.StartCluster>.
+Accepts a C<Google::Cloud::Dataproc::V1::Clusters::StartClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.ClusterController.DeleteCluster>.
+Accepts a C<Google::Cloud::Dataproc::V1::Clusters::DeleteClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.ClusterController.GetCluster>.
+Accepts a C<Google::Cloud::Dataproc::V1::Clusters::GetClusterRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::Clusters::Cluster> object.
+
+=item * B<list_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.ClusterController.ListClusters>.
+Accepts a C<Google::Cloud::Dataproc::V1::Clusters::ListClustersRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::Clusters::ListClustersResponse> object.
+
+=item * B<diagnose_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.ClusterController.DiagnoseCluster>.
+Accepts a C<Google::Cloud::Dataproc::V1::Clusters::DiagnoseClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2876,41 +3060,47 @@ secondary workers are used in an HO cluster, they must be configured using
 
 =back
 
-=head3 Enum: ClusterConfig::ClusterType
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterType> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterType::CLUSTER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLUSTER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterType::CLUSTER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterType::STANDARD> => C<1>
 
-=item * C<SINGLE_NODE> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterType::SINGLE_NODE> => C<2>
 
-=item * C<ZERO_SCALE> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterType::ZERO_SCALE> => C<3>
 
 =back
 
-=head3 Enum: ClusterConfig::ClusterTier
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterTier
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterTier> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterTier::CLUSTER_TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLUSTER_TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterTier::CLUSTER_TIER_UNSPECIFIED> => C<0>
 
-=item * C<CLUSTER_TIER_STANDARD> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterTier::CLUSTER_TIER_STANDARD> => C<1>
 
-=item * C<CLUSTER_TIER_PREMIUM> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::ClusterTier::CLUSTER_TIER_PREMIUM> => C<2>
 
 =back
 
-=head3 Enum: ClusterConfig::Engine
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::Engine
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::Engine> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::Engine::ENGINE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENGINE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::Engine::ENGINE_UNSPECIFIED> => C<0>
 
-=item * C<DEFAULT> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::Engine::DEFAULT> => C<1>
 
-=item * C<LIGHTNING> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterConfig::Engine::LIGHTNING> => C<2>
 
 =back
 
@@ -3264,17 +3454,19 @@ to add to all instances (see [Use secure tags]
 
 =back
 
-=head3 Enum: GceClusterConfig::PrivateIpv6GoogleAccess
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::GceClusterConfig::PrivateIpv6GoogleAccess
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::GceClusterConfig::PrivateIpv6GoogleAccess> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::GceClusterConfig::PrivateIpv6GoogleAccess::PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::GceClusterConfig::PrivateIpv6GoogleAccess::PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED> => C<0>
 
-=item * C<INHERIT_FROM_SUBNETWORK> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::GceClusterConfig::PrivateIpv6GoogleAccess::INHERIT_FROM_SUBNETWORK> => C<1>
 
-=item * C<OUTBOUND> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::GceClusterConfig::PrivateIpv6GoogleAccess::OUTBOUND> => C<2>
 
-=item * C<BIDIRECTIONAL> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::GceClusterConfig::PrivateIpv6GoogleAccess::BIDIRECTIONAL> => C<3>
 
 =back
 
@@ -3297,13 +3489,15 @@ Optional. The distribution shape of the nodes in the multi-zonal cluster.
 
 =back
 
-=head3 Enum: MultiZoneConfig::TargetShape
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::MultiZoneConfig::TargetShape
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::MultiZoneConfig::TargetShape> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::MultiZoneConfig::TargetShape::TARGET_SHAPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TARGET_SHAPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::MultiZoneConfig::TargetShape::TARGET_SHAPE_UNSPECIFIED> => C<0>
 
-=item * C<ANY> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::MultiZoneConfig::TargetShape::ANY> => C<1>
 
 =back
 
@@ -3393,17 +3587,19 @@ Optional. Defines the type of Confidential Compute technology to use.
 
 =back
 
-=head3 Enum: ConfidentialInstanceConfig::ConfidentialInstanceType
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::ConfidentialInstanceConfig::ConfidentialInstanceType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::ConfidentialInstanceConfig::ConfidentialInstanceType> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::ConfidentialInstanceConfig::ConfidentialInstanceType::CONFIDENTIAL_INSTANCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONFIDENTIAL_INSTANCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ConfidentialInstanceConfig::ConfidentialInstanceType::CONFIDENTIAL_INSTANCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SEV> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ConfidentialInstanceConfig::ConfidentialInstanceType::SEV> => C<1>
 
-=item * C<SEV_SNP> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ConfidentialInstanceConfig::ConfidentialInstanceType::SEV_SNP> => C<2>
 
-=item * C<TDX> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ConfidentialInstanceConfig::ConfidentialInstanceType::TDX> => C<3>
 
 =back
 
@@ -3566,17 +3762,19 @@ create and update process.
 
 =back
 
-=head3 Enum: InstanceGroupConfig::Preemptibility
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::InstanceGroupConfig::Preemptibility
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::InstanceGroupConfig::Preemptibility> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::InstanceGroupConfig::Preemptibility::PREEMPTIBILITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PREEMPTIBILITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::InstanceGroupConfig::Preemptibility::PREEMPTIBILITY_UNSPECIFIED> => C<0>
 
-=item * C<NON_PREEMPTIBLE> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::InstanceGroupConfig::Preemptibility::NON_PREEMPTIBLE> => C<1>
 
-=item * C<PREEMPTIBLE> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::InstanceGroupConfig::Preemptibility::PREEMPTIBLE> => C<2>
 
-=item * C<SPOT> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::InstanceGroupConfig::Preemptibility::SPOT> => C<3>
 
 =back
 
@@ -3751,15 +3949,17 @@ specification and is not currently mutable via update masks.
 
 =back
 
-=head3 Enum: FlexibleInstanceGroupConfig::HardwareClass
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::FlexibleInstanceGroupConfig::HardwareClass
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::FlexibleInstanceGroupConfig::HardwareClass> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::FlexibleInstanceGroupConfig::HardwareClass::HARDWARE_CLASS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HARDWARE_CLASS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::FlexibleInstanceGroupConfig::HardwareClass::HARDWARE_CLASS_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::FlexibleInstanceGroupConfig::HardwareClass::STANDARD> => C<1>
 
-=item * C<PERFORMANCE> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::FlexibleInstanceGroupConfig::HardwareClass::PERFORMANCE> => C<2>
 
 =back
 
@@ -3924,19 +4124,21 @@ https://cloud.google.com/compute/docs/disks/hyperdisks#hyperdisk-features
 
 =back
 
-=head3 Enum: AttachedDiskConfig::DiskType
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::AttachedDiskConfig::DiskType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::AttachedDiskConfig::DiskType> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::AttachedDiskConfig::DiskType::DISK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::AttachedDiskConfig::DiskType::DISK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<HYPERDISK_BALANCED> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::AttachedDiskConfig::DiskType::HYPERDISK_BALANCED> => C<1>
 
-=item * C<HYPERDISK_EXTREME> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::AttachedDiskConfig::DiskType::HYPERDISK_EXTREME> => C<2>
 
-=item * C<HYPERDISK_ML> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::AttachedDiskConfig::DiskType::HYPERDISK_ML> => C<3>
 
-=item * C<HYPERDISK_THROUGHPUT> => C<4>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::AttachedDiskConfig::DiskType::HYPERDISK_THROUGHPUT> => C<4>
 
 =back
 
@@ -4014,13 +4216,15 @@ Optional. Node group labels.
 
 =back
 
-=head3 Enum: NodeGroup::Role
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::NodeGroup::Role
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::NodeGroup::Role> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::NodeGroup::Role::ROLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::NodeGroup::Role::ROLE_UNSPECIFIED> => C<0>
 
-=item * C<DRIVER> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::NodeGroup::Role::DRIVER> => C<1>
 
 =back
 
@@ -4093,43 +4297,47 @@ status reported by the agent.
 
 =back
 
-=head3 Enum: ClusterStatus::State
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State::UNKNOWN> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State::CREATING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State::RUNNING> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State::ERROR> => C<3>
 
-=item * C<ERROR_DUE_TO_UPDATE> => C<9>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State::ERROR_DUE_TO_UPDATE> => C<9>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State::DELETING> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State::UPDATING> => C<5>
 
-=item * C<STOPPING> => C<6>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State::STOPPING> => C<6>
 
-=item * C<STOPPED> => C<7>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State::STOPPED> => C<7>
 
-=item * C<STARTING> => C<8>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State::STARTING> => C<8>
 
-=item * C<REPAIRING> => C<10>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::State::REPAIRING> => C<10>
 
 =back
 
-=head3 Enum: ClusterStatus::Substate
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::Substate
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::Substate> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::Substate::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::Substate::UNSPECIFIED> => C<0>
 
-=item * C<UNHEALTHY> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::Substate::UNHEALTHY> => C<1>
 
-=item * C<STALE_STATUS> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ClusterStatus::Substate::STALE_STATUS> => C<2>
 
 =back
 
@@ -4497,27 +4705,29 @@ Required. Metrics sources to enable.
 
 =back
 
-=head3 Enum: DataprocMetricConfig::MetricSource
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource::METRIC_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<METRIC_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource::METRIC_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<MONITORING_AGENT_DEFAULTS> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource::MONITORING_AGENT_DEFAULTS> => C<1>
 
-=item * C<HDFS> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource::HDFS> => C<2>
 
-=item * C<SPARK> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource::SPARK> => C<3>
 
-=item * C<YARN> => C<4>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource::YARN> => C<4>
 
-=item * C<SPARK_HISTORY_SERVER> => C<5>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource::SPARK_HISTORY_SERVER> => C<5>
 
-=item * C<HIVESERVER2> => C<6>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource::HIVESERVER2> => C<6>
 
-=item * C<HIVEMETASTORE> => C<7>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource::HIVEMETASTORE> => C<7>
 
-=item * C<FLINK> => C<8>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::DataprocMetricConfig::MetricSource::FLINK> => C<8>
 
 =back
 
@@ -5049,15 +5259,17 @@ performed.
 
 =back
 
-=head3 Enum: DiagnoseClusterRequest::TarballAccess
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::DiagnoseClusterRequest::TarballAccess
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::DiagnoseClusterRequest::TarballAccess> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::DiagnoseClusterRequest::TarballAccess::TARBALL_ACCESS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TARBALL_ACCESS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::DiagnoseClusterRequest::TarballAccess::TARBALL_ACCESS_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_CLOUD_SUPPORT> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::DiagnoseClusterRequest::TarballAccess::GOOGLE_CLOUD_SUPPORT> => C<1>
 
-=item * C<GOOGLE_DATAPROC_DIAGNOSE> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::DiagnoseClusterRequest::TarballAccess::GOOGLE_DATAPROC_DIAGNOSE> => C<2>
 
 =back
 
@@ -5111,17 +5323,19 @@ Optional. Corresponds to the label values of reservation resource.
 
 =back
 
-=head3 Enum: ReservationAffinity::Type
+=head3 Enum: Google::Cloud::Dataproc::V1::Clusters::ReservationAffinity::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Clusters::ReservationAffinity::Type> (e.g. C<Google::Cloud::Dataproc::V1::Clusters::ReservationAffinity::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ReservationAffinity::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NO_RESERVATION> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ReservationAffinity::Type::NO_RESERVATION> => C<1>
 
-=item * C<ANY_RESERVATION> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ReservationAffinity::Type::ANY_RESERVATION> => C<2>
 
-=item * C<SPECIFIC_RESERVATION> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Clusters::ReservationAffinity::Type::SPECIFIC_RESERVATION> => C<3>
 
 =back
 

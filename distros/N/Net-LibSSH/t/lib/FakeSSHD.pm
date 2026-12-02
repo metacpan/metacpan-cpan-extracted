@@ -24,6 +24,17 @@ use POSIX qw(SIGTERM);
 
 my $BINARY;    # compiled once per process
 
+# libssh built as a static library calls pthread_create (ssh_socket_connect_
+# proxyjump), and its libssh.pc names only -lssh -lcrypto -lz. Where the thread
+# functions live outside libc -- glibc before 2.34, FreeBSD, OpenBSD -- the
+# link of the fake server ends in "undefined symbol: pthread_create". The XS
+# module gets away with it because perl is itself linked with the thread
+# library; a stand-alone program is not. "-pthread" after the libraries is
+# understood by gcc and clang, which every one of those systems has.
+sub _thread_flags {
+    return $^O eq 'MSWin32' ? [] : [ '-pthread' ];
+}
+
 sub _binary {
     return $BINARY if defined $BINARY;
 
@@ -42,6 +53,7 @@ sub _binary {
         split(' ', Alien::libssh->cflags),
         '-o', $out, $src,
         split(' ', Alien::libssh->libs),
+        @{ _thread_flags() },
     );
     system(@cmd) == 0 or die "cannot compile fake-sshd.c: @cmd\n";
     return $BINARY = $out;

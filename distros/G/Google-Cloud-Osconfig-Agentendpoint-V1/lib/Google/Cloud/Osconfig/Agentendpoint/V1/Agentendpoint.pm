@@ -374,22 +374,6 @@ EOF
 # === Service Client: Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::AgentEndpointServiceClient ===
 package Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::AgentEndpointServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::AgentEndpointServiceClient
-
-Client stub representing the remote C<AgentEndpointService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<osconfig.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -529,11 +513,67 @@ Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint - Compiled Protocol Bu
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::AgentEndpointServiceClient->new();
+    my $resp   = $client->receive_task_notification($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/osconfig/agentendpoint/v1/agentendpoint.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::AgentEndpointServiceClient
+
+gRPC client stub for C<google.cloud.osconfig.agentendpoint.v1.AgentEndpointService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::AgentEndpointServiceClient->new(
+        target      => 'osconfig.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<receive_task_notification>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.agentendpoint.v1.AgentEndpointService.ReceiveTaskNotification>.
+Accepts a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::ReceiveTaskNotificationRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::ReceiveTaskNotificationResponse> object.
+
+=item * B<start_next_task>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.agentendpoint.v1.AgentEndpointService.StartNextTask>.
+Accepts a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::StartNextTaskRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::StartNextTaskResponse> object.
+
+=item * B<report_task_progress>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.agentendpoint.v1.AgentEndpointService.ReportTaskProgress>.
+Accepts a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::ReportTaskProgressRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::ReportTaskProgressResponse> object.
+
+=item * B<report_task_complete>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.agentendpoint.v1.AgentEndpointService.ReportTaskComplete>.
+Accepts a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::ReportTaskCompleteRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::ReportTaskCompleteResponse> object.
+
+=item * B<register_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.agentendpoint.v1.AgentEndpointService.RegisterAgent>.
+Accepts a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::RegisterAgentRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::RegisterAgentResponse> object.
+
+=item * B<report_inventory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.agentendpoint.v1.AgentEndpointService.ReportInventory>.
+Accepts a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::ReportInventoryRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::ReportInventoryResponse> object.
+
+=item * B<report_vm_inventory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.agentendpoint.v1.AgentEndpointService.ReportVmInventory>.
+Accepts a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::ReportVmInventoryRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint::ReportVmInventoryResponse> object.
+
+=back
 
 =head1 MESSAGES
 

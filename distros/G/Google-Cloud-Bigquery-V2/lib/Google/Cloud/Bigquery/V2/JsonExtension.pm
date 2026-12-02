@@ -43,6 +43,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Bigquery::V2::JsonExtension::JsonExtension ===
+{
+    package Google::Cloud::Bigquery::V2::JsonExtension::JsonExtension;
+    use constant {
+        JSON_EXTENSION_UNSPECIFIED => 0,
+        GEOJSON => 1,
+    };
+}
+
 # Message definitions
 
 1;
@@ -60,6 +69,20 @@ Google::Cloud::Bigquery::V2::JsonExtension - Compiled Protocol Buffers messages 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/v2/json_extension.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Bigquery::V2::JsonExtension::JsonExtension
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JsonExtension::JsonExtension> (e.g. C<Google::Cloud::Bigquery::V2::JsonExtension::JsonExtension::JSON_EXTENSION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::V2::JsonExtension::JsonExtension::JSON_EXTENSION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Bigquery::V2::JsonExtension::JsonExtension::GEOJSON> => C<1>
+
+=back
 
 =head1 SEE ALSO
 

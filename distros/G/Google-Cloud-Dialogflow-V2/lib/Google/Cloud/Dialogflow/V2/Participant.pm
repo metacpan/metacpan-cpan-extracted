@@ -2176,6 +2176,23 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason ===
+{
+    package Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason;
+    use constant {
+        DATASTORE_RESPONSE_REASON_UNSPECIFIED => 0,
+        NONE => 1,
+        SEARCH_OUT_OF_QUOTA => 2,
+        SEARCH_EMPTY_RESULTS => 3,
+        ANSWER_GENERATION_GEN_AI_DISABLED => 4,
+        ANSWER_GENERATION_OUT_OF_QUOTA => 5,
+        ANSWER_GENERATION_ERROR => 6,
+        ANSWER_GENERATION_NOT_ENOUGH_INFO => 7,
+        ANSWER_GENERATION_RAI_FAILED => 8,
+        ANSWER_GENERATION_NOT_GROUNDED => 9,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dialogflow::V2::Participant::Participant ===
@@ -2187,13 +2204,33 @@ EOF
     # Field: documents_metadata_filters Type: 11 (.google.cloud.dialogflow.v2.Participant.DocumentsMetadataFiltersEntry)
     # Field: agent_desktop_source Type: 14 (.google.cloud.dialogflow.v2.Participant.AgentDesktopSource)
 
-# Enum: Participant::Role
+# Enum: Google::Cloud::Dialogflow::V2::Participant::Participant::Role
+{
+    package Google::Cloud::Dialogflow::V2::Participant::Participant::Role;
+    use constant {
+        ROLE_UNSPECIFIED => 0,
+        HUMAN_AGENT => 1,
+        AUTOMATED_AGENT => 2,
+        END_USER => 3,
+    };
+}
 our $Participant_ROLE_UNSPECIFIED = 0;
 our $Participant_HUMAN_AGENT = 1;
 our $Participant_AUTOMATED_AGENT = 2;
 our $Participant_END_USER = 3;
 
-# Enum: Participant::AgentDesktopSource
+# Enum: Google::Cloud::Dialogflow::V2::Participant::Participant::AgentDesktopSource
+{
+    package Google::Cloud::Dialogflow::V2::Participant::Participant::AgentDesktopSource;
+    use constant {
+        AGENT_DESKTOP_SOURCE_UNSPECIFIED => 0,
+        LIVE_PERSON => 1,
+        GENESYS_CLOUD => 2,
+        TWILIO => 3,
+        SALESFORCE => 4,
+        OTHER => 8,
+    };
+}
 our $Participant_AGENT_DESKTOP_SOURCE_UNSPECIFIED = 0;
 our $Participant_LIVE_PERSON = 1;
 our $Participant_GENESYS_CLOUD = 2;
@@ -2384,7 +2421,15 @@ our $Participant_OTHER = 8;
     # Field: cx_current_page Type: 9 ()
     # Field: call_companion_auth_code Type: 12 ()
 
-# Enum: AutomatedAgentReply::AutomatedAgentReplyType
+# Enum: Google::Cloud::Dialogflow::V2::Participant::AutomatedAgentReply::AutomatedAgentReplyType
+{
+    package Google::Cloud::Dialogflow::V2::Participant::AutomatedAgentReply::AutomatedAgentReplyType;
+    use constant {
+        AUTOMATED_AGENT_REPLY_TYPE_UNSPECIFIED => 0,
+        PARTIAL => 1,
+        FINAL => 2,
+    };
+}
 our $AutomatedAgentReply_AUTOMATED_AGENT_REPLY_TYPE_UNSPECIFIED = 0;
 our $AutomatedAgentReply_PARTIAL = 1;
 our $AutomatedAgentReply_FINAL = 2;
@@ -2457,7 +2502,16 @@ our $AutomatedAgentReply_FINAL = 2;
     # Field: action Type: 14 (.google.cloud.dialogflow.v2.SuggestionInput.Action)
     # Field: send_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: SuggestionInput::Action
+# Enum: Google::Cloud::Dialogflow::V2::Participant::SuggestionInput::Action
+{
+    package Google::Cloud::Dialogflow::V2::Participant::SuggestionInput::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        CANCEL => 1,
+        REVISE => 2,
+        CONFIRM => 3,
+    };
+}
 our $SuggestionInput_ACTION_UNSPECIFIED = 0;
 our $SuggestionInput_CANCEL = 1;
 our $SuggestionInput_REVISE = 2;
@@ -2511,7 +2565,23 @@ our $SuggestionInput_CONFIRM = 3;
     # Field: query_generation_debug_info Type: 11 (.google.cloud.dialogflow.v2.KnowledgeAssistDebugInfo.QueryGenerationDebugInfo)
     # Field: ces_debug_info Type: 11 (.google.protobuf.Struct)
 
-# Enum: KnowledgeAssistDebugInfo::QueryGenerationFailureReason
+# Enum: Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason
+{
+    package Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason;
+    use constant {
+        QUERY_GENERATION_FAILURE_REASON_UNSPECIFIED => 0,
+        QUERY_GENERATION_OUT_OF_QUOTA => 1,
+        QUERY_GENERATION_FAILED => 2,
+        QUERY_GENERATION_NO_QUERY_GENERATED => 3,
+        QUERY_GENERATION_RAI_FAILED => 4,
+        NOT_IN_ALLOWLIST => 5,
+        QUERY_GENERATION_QUERY_REDACTED => 6,
+        QUERY_GENERATION_LLM_RESPONSE_PARSE_FAILED => 10,
+        QUERY_GENERATION_EMPTY_CONVERSATION => 11,
+        QUERY_GENERATION_EMPTY_LAST_MESSAGE => 12,
+        QUERY_GENERATION_TRIGGERING_EVENT_CONDITION_NOT_MET => 13,
+    };
+}
 our $KnowledgeAssistDebugInfo_QUERY_GENERATION_FAILURE_REASON_UNSPECIFIED = 0;
 our $KnowledgeAssistDebugInfo_QUERY_GENERATION_OUT_OF_QUOTA = 1;
 our $KnowledgeAssistDebugInfo_QUERY_GENERATION_FAILED = 2;
@@ -2524,7 +2594,16 @@ our $KnowledgeAssistDebugInfo_QUERY_GENERATION_EMPTY_CONVERSATION = 11;
 our $KnowledgeAssistDebugInfo_QUERY_GENERATION_EMPTY_LAST_MESSAGE = 12;
 our $KnowledgeAssistDebugInfo_QUERY_GENERATION_TRIGGERING_EVENT_CONDITION_NOT_MET = 13;
 
-# Enum: KnowledgeAssistDebugInfo::QueryCategorizationFailureReason
+# Enum: Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryCategorizationFailureReason
+{
+    package Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryCategorizationFailureReason;
+    use constant {
+        QUERY_CATEGORIZATION_FAILURE_REASON_UNSPECIFIED => 0,
+        QUERY_CATEGORIZATION_INVALID_CONFIG => 1,
+        QUERY_CATEGORIZATION_RESULT_NOT_FOUND => 2,
+        QUERY_CATEGORIZATION_FAILED => 3,
+    };
+}
 our $KnowledgeAssistDebugInfo_QUERY_CATEGORIZATION_FAILURE_REASON_UNSPECIFIED = 0;
 our $KnowledgeAssistDebugInfo_QUERY_CATEGORIZATION_INVALID_CONFIG = 1;
 our $KnowledgeAssistDebugInfo_QUERY_CATEGORIZATION_RESULT_NOT_FOUND = 2;
@@ -2572,22 +2651,6 @@ our $KnowledgeAssistDebugInfo_QUERY_CATEGORIZATION_FAILED = 3;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::Participant::ParticipantsClient ===
 package Google::Cloud::Dialogflow::V2::Participant::ParticipantsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::Participant::ParticipantsClient
-
-Client stub representing the remote C<Participants> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2795,11 +2858,122 @@ Google::Cloud::Dialogflow::V2::Participant - Compiled Protocol Buffers messages 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::Participant::ParticipantsClient->new();
+    my $resp   = $client->create_participant($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/participant.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::Participant::ParticipantsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.Participants> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::Participant::ParticipantsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_participant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Participants.CreateParticipant>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Participant::CreateParticipantRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::Participant> object.
+
+=item * B<get_participant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Participants.GetParticipant>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Participant::GetParticipantRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::Participant> object.
+
+=item * B<list_participants>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Participants.ListParticipants>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Participant::ListParticipantsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::ListParticipantsResponse> object.
+
+=item * B<update_participant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Participants.UpdateParticipant>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Participant::UpdateParticipantRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::Participant> object.
+
+=item * B<analyze_content>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Participants.AnalyzeContent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Participant::AnalyzeContentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::AnalyzeContentResponse> object.
+
+=item * B<streaming_analyze_content>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Participants.StreamingAnalyzeContent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Participant::StreamingAnalyzeContentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::StreamingAnalyzeContentResponse> object.
+
+=item * B<bidi_streaming_analyze_content>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Participants.BidiStreamingAnalyzeContent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Participant::BidiStreamingAnalyzeContentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::BidiStreamingAnalyzeContentResponse> object.
+
+=item * B<streaming_reactive_companion_suggestions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Participants.StreamingReactiveCompanionSuggestions>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Participant::StreamingReactiveCompanionSuggestionsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::StreamingReactiveCompanionSuggestionsResponse> object.
+
+=item * B<suggest_articles>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Participants.SuggestArticles>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Participant::SuggestArticlesRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::SuggestArticlesResponse> object.
+
+=item * B<suggest_faq_answers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Participants.SuggestFaqAnswers>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Participant::SuggestFaqAnswersRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::SuggestFaqAnswersResponse> object.
+
+=item * B<suggest_smart_replies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Participants.SuggestSmartReplies>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Participant::SuggestSmartRepliesRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::SuggestSmartRepliesResponse> object.
+
+=item * B<suggest_knowledge_assist>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Participants.SuggestKnowledgeAssist>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Participant::SuggestKnowledgeAssistRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::SuggestKnowledgeAssistResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason> (e.g. C<Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason::DATASTORE_RESPONSE_REASON_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason::DATASTORE_RESPONSE_REASON_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason::NONE> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason::SEARCH_OUT_OF_QUOTA> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason::SEARCH_EMPTY_RESULTS> => C<3>
+
+=item * C<Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason::ANSWER_GENERATION_GEN_AI_DISABLED> => C<4>
+
+=item * C<Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason::ANSWER_GENERATION_OUT_OF_QUOTA> => C<5>
+
+=item * C<Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason::ANSWER_GENERATION_ERROR> => C<6>
+
+=item * C<Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason::ANSWER_GENERATION_NOT_ENOUGH_INFO> => C<7>
+
+=item * C<Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason::ANSWER_GENERATION_RAI_FAILED> => C<8>
+
+=item * C<Google::Cloud::Dialogflow::V2::Participant::DatastoreResponseReason::ANSWER_GENERATION_NOT_GROUNDED> => C<9>
+
+=back
 
 =head1 MESSAGES
 
@@ -2918,35 +3092,39 @@ will be supported.
 
 =back
 
-=head3 Enum: Participant::Role
+=head3 Enum: Google::Cloud::Dialogflow::V2::Participant::Participant::Role
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Participant::Participant::Role> (e.g. C<Google::Cloud::Dialogflow::V2::Participant::Participant::Role::ROLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::Participant::Role::ROLE_UNSPECIFIED> => C<0>
 
-=item * C<HUMAN_AGENT> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::Participant::Role::HUMAN_AGENT> => C<1>
 
-=item * C<AUTOMATED_AGENT> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::Participant::Role::AUTOMATED_AGENT> => C<2>
 
-=item * C<END_USER> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::Participant::Role::END_USER> => C<3>
 
 =back
 
-=head3 Enum: Participant::AgentDesktopSource
+=head3 Enum: Google::Cloud::Dialogflow::V2::Participant::Participant::AgentDesktopSource
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Participant::Participant::AgentDesktopSource> (e.g. C<Google::Cloud::Dialogflow::V2::Participant::Participant::AgentDesktopSource::AGENT_DESKTOP_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AGENT_DESKTOP_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::Participant::AgentDesktopSource::AGENT_DESKTOP_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<LIVE_PERSON> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::Participant::AgentDesktopSource::LIVE_PERSON> => C<1>
 
-=item * C<GENESYS_CLOUD> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::Participant::AgentDesktopSource::GENESYS_CLOUD> => C<2>
 
-=item * C<TWILIO> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::Participant::AgentDesktopSource::TWILIO> => C<3>
 
-=item * C<SALESFORCE> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::Participant::AgentDesktopSource::SALESFORCE> => C<4>
 
-=item * C<OTHER> => C<8>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::Participant::AgentDesktopSource::OTHER> => C<8>
 
 =back
 
@@ -4191,15 +4369,17 @@ The auth code for accessing Call Companion UI.
 
 =back
 
-=head3 Enum: AutomatedAgentReply::AutomatedAgentReplyType
+=head3 Enum: Google::Cloud::Dialogflow::V2::Participant::AutomatedAgentReply::AutomatedAgentReplyType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Participant::AutomatedAgentReply::AutomatedAgentReplyType> (e.g. C<Google::Cloud::Dialogflow::V2::Participant::AutomatedAgentReply::AutomatedAgentReplyType::AUTOMATED_AGENT_REPLY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTOMATED_AGENT_REPLY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::AutomatedAgentReply::AutomatedAgentReplyType::AUTOMATED_AGENT_REPLY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PARTIAL> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::AutomatedAgentReply::AutomatedAgentReplyType::PARTIAL> => C<1>
 
-=item * C<FINAL> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::AutomatedAgentReply::AutomatedAgentReplyType::FINAL> => C<2>
 
 =back
 
@@ -4605,17 +4785,19 @@ corresponding tool call result so that it can be identified.
 
 =back
 
-=head3 Enum: SuggestionInput::Action
+=head3 Enum: Google::Cloud::Dialogflow::V2::Participant::SuggestionInput::Action
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Participant::SuggestionInput::Action> (e.g. C<Google::Cloud::Dialogflow::V2::Participant::SuggestionInput::Action::ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::SuggestionInput::Action::ACTION_UNSPECIFIED> => C<0>
 
-=item * C<CANCEL> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::SuggestionInput::Action::CANCEL> => C<1>
 
-=item * C<REVISE> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::SuggestionInput::Action::REVISE> => C<2>
 
-=item * C<CONFIRM> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::SuggestionInput::Action::CONFIRM> => C<3>
 
 =back
 
@@ -4907,45 +5089,49 @@ Debug information from CES runtime API.
 
 =back
 
-=head3 Enum: KnowledgeAssistDebugInfo::QueryGenerationFailureReason
+=head3 Enum: Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason> (e.g. C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason::QUERY_GENERATION_FAILURE_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<QUERY_GENERATION_FAILURE_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason::QUERY_GENERATION_FAILURE_REASON_UNSPECIFIED> => C<0>
 
-=item * C<QUERY_GENERATION_OUT_OF_QUOTA> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason::QUERY_GENERATION_OUT_OF_QUOTA> => C<1>
 
-=item * C<QUERY_GENERATION_FAILED> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason::QUERY_GENERATION_FAILED> => C<2>
 
-=item * C<QUERY_GENERATION_NO_QUERY_GENERATED> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason::QUERY_GENERATION_NO_QUERY_GENERATED> => C<3>
 
-=item * C<QUERY_GENERATION_RAI_FAILED> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason::QUERY_GENERATION_RAI_FAILED> => C<4>
 
-=item * C<NOT_IN_ALLOWLIST> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason::NOT_IN_ALLOWLIST> => C<5>
 
-=item * C<QUERY_GENERATION_QUERY_REDACTED> => C<6>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason::QUERY_GENERATION_QUERY_REDACTED> => C<6>
 
-=item * C<QUERY_GENERATION_LLM_RESPONSE_PARSE_FAILED> => C<10>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason::QUERY_GENERATION_LLM_RESPONSE_PARSE_FAILED> => C<10>
 
-=item * C<QUERY_GENERATION_EMPTY_CONVERSATION> => C<11>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason::QUERY_GENERATION_EMPTY_CONVERSATION> => C<11>
 
-=item * C<QUERY_GENERATION_EMPTY_LAST_MESSAGE> => C<12>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason::QUERY_GENERATION_EMPTY_LAST_MESSAGE> => C<12>
 
-=item * C<QUERY_GENERATION_TRIGGERING_EVENT_CONDITION_NOT_MET> => C<13>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryGenerationFailureReason::QUERY_GENERATION_TRIGGERING_EVENT_CONDITION_NOT_MET> => C<13>
 
 =back
 
-=head3 Enum: KnowledgeAssistDebugInfo::QueryCategorizationFailureReason
+=head3 Enum: Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryCategorizationFailureReason
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryCategorizationFailureReason> (e.g. C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryCategorizationFailureReason::QUERY_CATEGORIZATION_FAILURE_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<QUERY_CATEGORIZATION_FAILURE_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryCategorizationFailureReason::QUERY_CATEGORIZATION_FAILURE_REASON_UNSPECIFIED> => C<0>
 
-=item * C<QUERY_CATEGORIZATION_INVALID_CONFIG> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryCategorizationFailureReason::QUERY_CATEGORIZATION_INVALID_CONFIG> => C<1>
 
-=item * C<QUERY_CATEGORIZATION_RESULT_NOT_FOUND> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryCategorizationFailureReason::QUERY_CATEGORIZATION_RESULT_NOT_FOUND> => C<2>
 
-=item * C<QUERY_CATEGORIZATION_FAILED> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Participant::KnowledgeAssistDebugInfo::QueryCategorizationFailureReason::QUERY_CATEGORIZATION_FAILED> => C<3>
 
 =back
 

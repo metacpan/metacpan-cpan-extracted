@@ -19,7 +19,7 @@ use lib grep { -d } map { "$Bin/../$_" } qw(lib lib/perl5);
 # Kept apart from what the options become, so that the usage text goes on
 # offering these however the programme was called.
 my %default = (
-	'to' => $ENV{'DMARC_TEST_TO'} || 'nigel@example.org',
+	'to' => $ENV{'DMARC_TEST_TO'} || 'test@example.org',
 	'from' => $ENV{'DMARC_TEST_FROM'} || 'alerts@example.org',
 	'domain' => $ENV{'DMARC_TEST_DOMAIN'} || 'example.org',
 	'selector' => $ENV{'DMARC_TEST_SELECTOR'} || 'selector1',
@@ -67,7 +67,14 @@ usage(2) if(unusable_address($opt{'to'}) || unusable_address($opt{'from'}));
 
 my $host = hostname();
 my $token = sprintf('%s-%d', $host, time());
-my $now = strftime('%Y-%m-%d %H:%M:%S %z', localtime());
+my @then = localtime();
+my $now = strftime('%Y-%m-%d %H:%M:%S %z', @then);
+# The Date: header has the form RFC 5322 gives, with English names whatever
+# the locale is.
+my $date = sprintf('%s, %02d %s %04d %02d:%02d:%02d %s',
+	(qw(Sun Mon Tue Wed Thu Fri Sat))[$then[6]], $then[3],
+	(qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec))[$then[4]], $then[5] + 1900,
+	@then[2, 1, 0], strftime('%z', @then));
 
 # Sending unsigned from the signing path is a mistake worth stopping: the
 # whole point is to see a signature arrive.  --plain asks for it deliberately.
@@ -110,7 +117,7 @@ my $message = join('',
 	"From: $opt{'from'}\n",
 	"To: $opt{'to'}\n",
 	"Subject: $subject\n",
-	"Date: $now\n",
+	"Date: $date\n",
 	"Message-ID: <$token\@$host>\n",
 	"MIME-Version: 1.0\n",
 	"Content-Type: text/plain; charset=utf-8\n",
@@ -137,10 +144,15 @@ if($opt{'dry-run'}) {
 	exit(0);
 }
 
+# A sendmail that leaves before reading the message must be a failure that is
+# reported, not a SIGPIPE.  A handler, so that sendmail does not inherit it.
+local $SIG{'PIPE'} = sub { };
+
 open(my $sendmail, '|-', $opt{'sendmail'}, '-t', '-f', $opt{'from'})
 	or fail "Cannot run $opt{'sendmail'}: $!\n";
-print $sendmail $wire;
-unless(close($sendmail)) {
+$sendmail->autoflush(1);
+my $written = print {$sendmail} $wire;
+unless(close($sendmail) && $written) {
 	fail "sendmail reported a failure; the message was not delivered.\n";
 }
 
@@ -288,7 +300,7 @@ the message can be found again among others.
 
 =item B<--to> ADDR (C<-t>)
 
-Where to send it.  Default C<DMARC_TEST_TO>, or C<nigel@example.org>.  It is
+Where to send it.  Default C<DMARC_TEST_TO>, or C<test@example.org>.  It is
 written into the message's C<To:> header, so an address holding a space or a
 control character, or beginning with a C<->, is refused, as C<--from> is.
 
@@ -395,5 +407,15 @@ attempted and failed.
 
 L<Mail::Send::DKIM>, the signer, and C<mail-dkim>, the sendmail front end that
 C<dmarc-weekly.sh> sends its alerts through.
+
+=head1 AUTHOR
+
+Nigel Horne, C<< <njh at nigelhorne.com> >>
+
+=head1 LICENCE
+
+Copyright 2026 Nigel Horne.
+
+GNU General Public License, version 2, as in the F<LICENSE> file.
 
 =cut

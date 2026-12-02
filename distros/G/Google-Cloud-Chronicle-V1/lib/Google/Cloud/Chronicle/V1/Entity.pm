@@ -365,22 +365,6 @@ EOF
 # === Service Client: Google::Cloud::Chronicle::V1::Entity::EntityServiceClient ===
 package Google::Cloud::Chronicle::V1::Entity::EntityServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::Entity::EntityServiceClient
-
-Client stub representing the remote C<EntityService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -496,11 +480,57 @@ Google::Cloud::Chronicle::V1::Entity - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::Entity::EntityServiceClient->new();
+    my $resp   = $client->get_watchlist($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/entity.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::Entity::EntityServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.EntityService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::Entity::EntityServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_watchlist>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.EntityService.GetWatchlist>.
+Accepts a C<Google::Cloud::Chronicle::V1::Entity::GetWatchlistRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Entity::Watchlist> object.
+
+=item * B<list_watchlists>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.EntityService.ListWatchlists>.
+Accepts a C<Google::Cloud::Chronicle::V1::Entity::ListWatchlistsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Entity::ListWatchlistsResponse> object.
+
+=item * B<create_watchlist>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.EntityService.CreateWatchlist>.
+Accepts a C<Google::Cloud::Chronicle::V1::Entity::CreateWatchlistRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Entity::Watchlist> object.
+
+=item * B<update_watchlist>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.EntityService.UpdateWatchlist>.
+Accepts a C<Google::Cloud::Chronicle::V1::Entity::UpdateWatchlistRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Entity::Watchlist> object.
+
+=item * B<delete_watchlist>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.EntityService.DeleteWatchlist>.
+Accepts a C<Google::Cloud::Chronicle::V1::Entity::DeleteWatchlistRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -66,7 +66,16 @@ EOF
     # Field: reason Type: 14 (.google.cloud.support.v2.Escalation.Reason)
     # Field: justification Type: 9 ()
 
-# Enum: Escalation::Reason
+# Enum: Google::Cloud::Support::V2::Escalation::Escalation::Reason
+{
+    package Google::Cloud::Support::V2::Escalation::Escalation::Reason;
+    use constant {
+        REASON_UNSPECIFIED => 0,
+        RESOLUTION_TIME => 1,
+        TECHNICAL_EXPERTISE => 2,
+        BUSINESS_IMPACT => 3,
+    };
+}
 our $Escalation_REASON_UNSPECIFIED = 0;
 our $Escalation_RESOLUTION_TIME = 1;
 our $Escalation_TECHNICAL_EXPERTISE = 2;
@@ -134,17 +143,19 @@ Provides additional context on why the case is being escalated.
 
 =back
 
-=head3 Enum: Escalation::Reason
+=head3 Enum: Google::Cloud::Support::V2::Escalation::Escalation::Reason
+
+Enum values are exposed as constants in C<Google::Cloud::Support::V2::Escalation::Escalation::Reason> (e.g. C<Google::Cloud::Support::V2::Escalation::Escalation::Reason::REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Support::V2::Escalation::Escalation::Reason::REASON_UNSPECIFIED> => C<0>
 
-=item * C<RESOLUTION_TIME> => C<1>
+=item * C<Google::Cloud::Support::V2::Escalation::Escalation::Reason::RESOLUTION_TIME> => C<1>
 
-=item * C<TECHNICAL_EXPERTISE> => C<2>
+=item * C<Google::Cloud::Support::V2::Escalation::Escalation::Reason::TECHNICAL_EXPERTISE> => C<2>
 
-=item * C<BUSINESS_IMPACT> => C<3>
+=item * C<Google::Cloud::Support::V2::Escalation::Escalation::Reason::BUSINESS_IMPACT> => C<3>
 
 =back
 

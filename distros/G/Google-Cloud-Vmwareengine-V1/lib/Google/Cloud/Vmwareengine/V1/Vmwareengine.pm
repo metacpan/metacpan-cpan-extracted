@@ -3895,22 +3895,6 @@ EOF
 # === Service Client: Google::Cloud::Vmwareengine::V1::Vmwareengine::VmwareEngineClient ===
 package Google::Cloud::Vmwareengine::V1::Vmwareengine::VmwareEngineClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Vmwareengine::V1::Vmwareengine::VmwareEngineClient
-
-Client stub representing the remote C<VmwareEngine> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<vmwareengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -4923,11 +4907,402 @@ Google::Cloud::Vmwareengine::V1::Vmwareengine - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Vmwareengine::V1::Vmwareengine::VmwareEngineClient->new();
+    my $resp   = $client->list_private_clouds($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/vmwareengine/v1/vmwareengine.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Vmwareengine::V1::Vmwareengine::VmwareEngineClient
+
+gRPC client stub for C<google.cloud.vmwareengine.v1.VmwareEngine> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Vmwareengine::V1::Vmwareengine::VmwareEngineClient->new(
+        target      => 'vmwareengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_private_clouds>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListPrivateClouds>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListPrivateCloudsRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListPrivateCloudsResponse> object.
+
+=item * B<get_private_cloud>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetPrivateCloud>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetPrivateCloudRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud> object.
+
+=item * B<create_private_cloud>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.CreatePrivateCloud>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::CreatePrivateCloudRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_private_cloud>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UpdatePrivateCloud>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UpdatePrivateCloudRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_private_cloud>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.DeletePrivateCloud>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::DeletePrivateCloudRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<undelete_private_cloud>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UndeletePrivateCloud>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UndeletePrivateCloudRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListClusters>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListClustersRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListClustersResponse> object.
+
+=item * B<get_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetCluster>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetClusterRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Cluster> object.
+
+=item * B<create_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.CreateCluster>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::CreateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UpdateCluster>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UpdateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.DeleteCluster>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::DeleteClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_nodes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListNodes>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListNodesRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListNodesResponse> object.
+
+=item * B<get_node>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetNode>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetNodeRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Node> object.
+
+=item * B<list_external_addresses>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListExternalAddresses>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListExternalAddressesRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListExternalAddressesResponse> object.
+
+=item * B<fetch_network_policy_external_addresses>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.FetchNetworkPolicyExternalAddresses>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::FetchNetworkPolicyExternalAddressesRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::FetchNetworkPolicyExternalAddressesResponse> object.
+
+=item * B<get_external_address>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetExternalAddress>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetExternalAddressRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAddress> object.
+
+=item * B<create_external_address>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.CreateExternalAddress>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::CreateExternalAddressRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_external_address>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UpdateExternalAddress>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UpdateExternalAddressRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_external_address>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.DeleteExternalAddress>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::DeleteExternalAddressRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_subnets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListSubnets>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListSubnetsRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListSubnetsResponse> object.
+
+=item * B<get_subnet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetSubnet>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetSubnetRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet> object.
+
+=item * B<update_subnet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UpdateSubnet>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UpdateSubnetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_external_access_rules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListExternalAccessRules>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListExternalAccessRulesRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListExternalAccessRulesResponse> object.
+
+=item * B<get_external_access_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetExternalAccessRule>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetExternalAccessRuleRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule> object.
+
+=item * B<create_external_access_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.CreateExternalAccessRule>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::CreateExternalAccessRuleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_external_access_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UpdateExternalAccessRule>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UpdateExternalAccessRuleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_external_access_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.DeleteExternalAccessRule>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::DeleteExternalAccessRuleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_logging_servers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListLoggingServers>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListLoggingServersRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListLoggingServersResponse> object.
+
+=item * B<get_logging_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetLoggingServer>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetLoggingServerRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer> object.
+
+=item * B<create_logging_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.CreateLoggingServer>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::CreateLoggingServerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_logging_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UpdateLoggingServer>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UpdateLoggingServerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_logging_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.DeleteLoggingServer>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::DeleteLoggingServerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_node_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListNodeTypes>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListNodeTypesRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListNodeTypesResponse> object.
+
+=item * B<get_node_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetNodeType>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetNodeTypeRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType> object.
+
+=item * B<show_nsx_credentials>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ShowNsxCredentials>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ShowNsxCredentialsRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Credentials> object.
+
+=item * B<show_vcenter_credentials>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ShowVcenterCredentials>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ShowVcenterCredentialsRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Credentials> object.
+
+=item * B<reset_nsx_credentials>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ResetNsxCredentials>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ResetNsxCredentialsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reset_vcenter_credentials>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ResetVcenterCredentials>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ResetVcenterCredentialsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_dns_forwarding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetDnsForwarding>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetDnsForwardingRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::DnsForwarding> object.
+
+=item * B<update_dns_forwarding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UpdateDnsForwarding>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UpdateDnsForwardingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_network_peering>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetNetworkPeering>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetNetworkPeeringRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering> object.
+
+=item * B<list_network_peerings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListNetworkPeerings>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListNetworkPeeringsRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListNetworkPeeringsResponse> object.
+
+=item * B<create_network_peering>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.CreateNetworkPeering>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::CreateNetworkPeeringRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_network_peering>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.DeleteNetworkPeering>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::DeleteNetworkPeeringRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_network_peering>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UpdateNetworkPeering>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UpdateNetworkPeeringRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_peering_routes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListPeeringRoutes>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListPeeringRoutesRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListPeeringRoutesResponse> object.
+
+=item * B<create_hcx_activation_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.CreateHcxActivationKey>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::CreateHcxActivationKeyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_hcx_activation_keys>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListHcxActivationKeys>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListHcxActivationKeysRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListHcxActivationKeysResponse> object.
+
+=item * B<get_hcx_activation_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetHcxActivationKey>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetHcxActivationKeyRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::HcxActivationKey> object.
+
+=item * B<get_network_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetNetworkPolicy>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetNetworkPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPolicy> object.
+
+=item * B<list_network_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListNetworkPolicies>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListNetworkPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListNetworkPoliciesResponse> object.
+
+=item * B<create_network_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.CreateNetworkPolicy>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::CreateNetworkPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_network_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UpdateNetworkPolicy>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UpdateNetworkPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_network_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.DeleteNetworkPolicy>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::DeleteNetworkPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_management_dns_zone_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListManagementDnsZoneBindings>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListManagementDnsZoneBindingsRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListManagementDnsZoneBindingsResponse> object.
+
+=item * B<get_management_dns_zone_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetManagementDnsZoneBinding>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetManagementDnsZoneBindingRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ManagementDnsZoneBinding> object.
+
+=item * B<create_management_dns_zone_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.CreateManagementDnsZoneBinding>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::CreateManagementDnsZoneBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_management_dns_zone_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UpdateManagementDnsZoneBinding>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UpdateManagementDnsZoneBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_management_dns_zone_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.DeleteManagementDnsZoneBinding>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::DeleteManagementDnsZoneBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<repair_management_dns_zone_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.RepairManagementDnsZoneBinding>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::RepairManagementDnsZoneBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_vmware_engine_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.CreateVmwareEngineNetwork>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::CreateVmwareEngineNetworkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_vmware_engine_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UpdateVmwareEngineNetwork>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UpdateVmwareEngineNetworkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_vmware_engine_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.DeleteVmwareEngineNetwork>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::DeleteVmwareEngineNetworkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_vmware_engine_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetVmwareEngineNetwork>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetVmwareEngineNetworkRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork> object.
+
+=item * B<list_vmware_engine_networks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListVmwareEngineNetworks>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListVmwareEngineNetworksRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListVmwareEngineNetworksResponse> object.
+
+=item * B<create_private_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.CreatePrivateConnection>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::CreatePrivateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_private_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetPrivateConnection>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetPrivateConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection> object.
+
+=item * B<list_private_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListPrivateConnections>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListPrivateConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListPrivateConnectionsResponse> object.
+
+=item * B<update_private_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.UpdatePrivateConnection>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::UpdatePrivateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_private_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.DeletePrivateConnection>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::DeletePrivateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_private_connection_peering_routes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.ListPrivateConnectionPeeringRoutes>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListPrivateConnectionPeeringRoutesRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::ListPrivateConnectionPeeringRoutesResponse> object.
+
+=item * B<grant_dns_bind_permission>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GrantDnsBindPermission>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GrantDnsBindPermissionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_dns_bind_permission>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.GetDnsBindPermission>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::GetDnsBindPermissionRequest> object (or hashref) and returns a C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::DnsBindPermission> object.
+
+=item * B<revoke_dns_bind_permission>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmwareengine.v1.VmwareEngine.RevokeDnsBindPermission>.
+Accepts a C<Google::Cloud::Vmwareengine::V1::Vmwareengine::RevokeDnsBindPermissionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

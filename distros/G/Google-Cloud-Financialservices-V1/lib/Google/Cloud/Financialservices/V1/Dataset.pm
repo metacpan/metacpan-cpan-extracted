@@ -243,7 +243,17 @@ EOF
     # Field: date_range Type: 11 (.google.type.Interval)
     # Field: time_zone Type: 11 (.google.type.TimeZone)
 
-# Enum: Dataset::State
+# Enum: Google::Cloud::Financialservices::V1::Dataset::Dataset::State
+{
+    package Google::Cloud::Financialservices::V1::Dataset::Dataset::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $Dataset_STATE_UNSPECIFIED = 0;
 our $Dataset_CREATING = 1;
 our $Dataset_ACTIVE = 2;
@@ -397,19 +407,21 @@ The timezone of the data, default will act as UTC.
 
 =back
 
-=head3 Enum: Dataset::State
+=head3 Enum: Google::Cloud::Financialservices::V1::Dataset::Dataset::State
+
+Enum values are exposed as constants in C<Google::Cloud::Financialservices::V1::Dataset::Dataset::State> (e.g. C<Google::Cloud::Financialservices::V1::Dataset::Dataset::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Financialservices::V1::Dataset::Dataset::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Financialservices::V1::Dataset::Dataset::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Financialservices::V1::Dataset::Dataset::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Financialservices::V1::Dataset::Dataset::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Financialservices::V1::Dataset::Dataset::State::DELETING> => C<4>
 
 =back
 

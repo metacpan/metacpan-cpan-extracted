@@ -353,7 +353,16 @@ EOF
     # Field: iac_source Type: 14 (.google.cloud.designcenter.v1.IACSource)
     # Field: application_parameters Type: 11 (.google.cloud.designcenter.v1.Parameter)
 
-# Enum: CatalogTemplateRevision::State
+# Enum: Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplateRevision::State
+{
+    package Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplateRevision::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        VALIDATING => 1,
+        ACTIVE => 2,
+        INVALID => 3,
+    };
+}
 our $CatalogTemplateRevision_STATE_UNSPECIFIED = 0;
 our $CatalogTemplateRevision_VALIDATING = 1;
 our $CatalogTemplateRevision_ACTIVE = 2;
@@ -745,17 +754,19 @@ Optional. The values provided for the input variables.
 
 =back
 
-=head3 Enum: CatalogTemplateRevision::State
+=head3 Enum: Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplateRevision::State
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplateRevision::State> (e.g. C<Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplateRevision::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplateRevision::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<VALIDATING> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplateRevision::State::VALIDATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplateRevision::State::ACTIVE> => C<2>
 
-=item * C<INVALID> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplateRevision::State::INVALID> => C<3>
 
 =back
 

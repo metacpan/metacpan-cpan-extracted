@@ -2,15 +2,16 @@ package RxPerl::Subscription;
 use strict;
 use warnings;
 
+use Hash::Ordered;
 use Scalar::Util 'blessed', 'reftype', 'weaken';
 
-our $VERSION = "v6.29.8";
+our $VERSION = "v6.30.0";
 
 sub new {
     my ($class) = @_;
 
     my $self = {
-        # the 'subrefs' key will be created by autovivification
+        # the 'subrefs' key will be created later
         closed => 0,
         subscribers => [],
     };
@@ -73,12 +74,12 @@ sub _add_to_subscribers {
 sub _cleanup_base_subrefs {
     my ($self) = @_;
 
-    $self->{subrefs} or return;
+    my $subrefs = $self->{subrefs} or return;
 
-    foreach my $key (keys %{ $self->{subrefs} }) {
-        my $item = $self->{subrefs}{$key};
+    foreach my $key ($subrefs->keys) {
+        my $item = $subrefs->get($key);
         if (defined blessed($item) and $item->isa('RxPerl::Subscription') and $item->{closed}) {
-            delete $self->{subrefs}{$key};
+            $subrefs->delete($key);
         }
     }
 }
@@ -91,7 +92,8 @@ sub add {
 
     if (! $self->{closed}) {
         $self->_cleanup_base_subrefs;
-        $self->{subrefs}{$_} = $_ foreach @subrefs;
+        my $subrefs = $self->{subrefs} //= Hash::Ordered->new;
+        $subrefs->set("$_", $_) foreach @subrefs;
     } else {
         $self->_execute_item(\@subrefs);
     }
@@ -109,7 +111,8 @@ sub unsubscribe {
 
     $self->{subscribers} = [];
 
-    $self->_execute_item(delete $self->{subrefs});
+    my $subrefs = delete $self->{subrefs} or return;
+    $self->_execute_item([$subrefs->values]);
 }
 
 1;

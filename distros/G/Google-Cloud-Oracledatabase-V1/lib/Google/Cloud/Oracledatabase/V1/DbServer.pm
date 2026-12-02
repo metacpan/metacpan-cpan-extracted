@@ -131,7 +131,18 @@ EOF
     # Field: state Type: 14 (.google.cloud.oracledatabase.v1.DbServerProperties.State)
     # Field: db_node_ids Type: 9 ()
 
-# Enum: DbServerProperties::State
+# Enum: Google::Cloud::Oracledatabase::V1::DbServer::DbServerProperties::State
+{
+    package Google::Cloud::Oracledatabase::V1::DbServer::DbServerProperties::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        AVAILABLE => 2,
+        UNAVAILABLE => 3,
+        DELETING => 4,
+        DELETED => 5,
+    };
+}
 our $DbServerProperties_STATE_UNSPECIFIED = 0;
 our $DbServerProperties_CREATING = 1;
 our $DbServerProperties_AVAILABLE = 2;
@@ -281,21 +292,23 @@ Output only. OCID of database nodes associated with the database server.
 
 =back
 
-=head3 Enum: DbServerProperties::State
+=head3 Enum: Google::Cloud::Oracledatabase::V1::DbServer::DbServerProperties::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::DbServer::DbServerProperties::State> (e.g. C<Google::Cloud::Oracledatabase::V1::DbServer::DbServerProperties::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::DbServer::DbServerProperties::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::DbServer::DbServerProperties::State::CREATING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::DbServer::DbServerProperties::State::AVAILABLE> => C<2>
 
-=item * C<UNAVAILABLE> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::DbServer::DbServerProperties::State::UNAVAILABLE> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::DbServer::DbServerProperties::State::DELETING> => C<4>
 
-=item * C<DELETED> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::DbServer::DbServerProperties::State::DELETED> => C<5>
 
 =back
 

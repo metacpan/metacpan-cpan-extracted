@@ -1806,6 +1806,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Bigquery::V2::JobStats::ReservationEdition ===
+{
+    package Google::Cloud::Bigquery::V2::JobStats::ReservationEdition;
+    use constant {
+        RESERVATION_EDITION_UNSPECIFIED => 0,
+        STANDARD => 1,
+        ENTERPRISE => 2,
+        ENTERPRISE_PLUS => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Bigquery::V2::JobStats::ExplainQueryStep ===
@@ -1847,7 +1858,15 @@ EOF
     # Field: slot_ms Type: 11 (.google.protobuf.Int64Value)
     # Field: compute_mode Type: 14 (.google.cloud.bigquery.v2.ExplainQueryStage.ComputeMode)
 
-# Enum: ExplainQueryStage::ComputeMode
+# Enum: Google::Cloud::Bigquery::V2::JobStats::ExplainQueryStage::ComputeMode
+{
+    package Google::Cloud::Bigquery::V2::JobStats::ExplainQueryStage::ComputeMode;
+    use constant {
+        COMPUTE_MODE_UNSPECIFIED => 0,
+        BIGQUERY => 1,
+        BI_ENGINE => 2,
+    };
+}
 our $ExplainQueryStage_COMPUTE_MODE_UNSPECIFIED = 0;
 our $ExplainQueryStage_BIGQUERY = 1;
 our $ExplainQueryStage_BI_ENGINE = 2;
@@ -1881,7 +1900,19 @@ our $ExplainQueryStage_BI_ENGINE = 2;
     # Field: code Type: 14 (.google.cloud.bigquery.v2.BiEngineReason.Code)
     # Field: message Type: 9 ()
 
-# Enum: BiEngineReason::Code
+# Enum: Google::Cloud::Bigquery::V2::JobStats::BiEngineReason::Code
+{
+    package Google::Cloud::Bigquery::V2::JobStats::BiEngineReason::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        NO_RESERVATION => 1,
+        INSUFFICIENT_RESERVATION => 2,
+        UNSUPPORTED_SQL_TEXT => 4,
+        INPUT_TOO_LARGE => 5,
+        OTHER_REASON => 6,
+        TABLE_EXCLUDED => 7,
+    };
+}
 our $BiEngineReason_CODE_UNSPECIFIED = 0;
 our $BiEngineReason_NO_RESERVATION = 1;
 our $BiEngineReason_INSUFFICIENT_RESERVATION = 2;
@@ -1896,13 +1927,32 @@ our $BiEngineReason_TABLE_EXCLUDED = 7;
     # Field: acceleration_mode Type: 14 (.google.cloud.bigquery.v2.BiEngineStatistics.BiEngineAccelerationMode)
     # Field: bi_engine_reasons Type: 11 (.google.cloud.bigquery.v2.BiEngineReason)
 
-# Enum: BiEngineStatistics::BiEngineMode
+# Enum: Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineMode
+{
+    package Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineMode;
+    use constant {
+        ACCELERATION_MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        PARTIAL => 2,
+        FULL => 3,
+    };
+}
 our $BiEngineStatistics_ACCELERATION_MODE_UNSPECIFIED = 0;
 our $BiEngineStatistics_DISABLED = 1;
 our $BiEngineStatistics_PARTIAL = 2;
 our $BiEngineStatistics_FULL = 3;
 
-# Enum: BiEngineStatistics::BiEngineAccelerationMode
+# Enum: Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineAccelerationMode
+{
+    package Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineAccelerationMode;
+    use constant {
+        BI_ENGINE_ACCELERATION_MODE_UNSPECIFIED => 0,
+        BI_ENGINE_DISABLED => 1,
+        PARTIAL_INPUT => 2,
+        FULL_INPUT => 3,
+        FULL_QUERY => 4,
+    };
+}
 our $BiEngineStatistics_BI_ENGINE_ACCELERATION_MODE_UNSPECIFIED = 0;
 our $BiEngineStatistics_BI_ENGINE_DISABLED = 1;
 our $BiEngineStatistics_PARTIAL_INPUT = 2;
@@ -1916,7 +1966,34 @@ our $BiEngineStatistics_FULL_QUERY = 4;
     # Field: base_table Type: 11 (.google.cloud.bigquery.v2.TableReference)
     # Field: index_name Type: 9 ()
 
-# Enum: IndexUnusedReason::Code
+# Enum: Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code
+{
+    package Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        INDEX_CONFIG_NOT_AVAILABLE => 1,
+        PENDING_INDEX_CREATION => 2,
+        BASE_TABLE_TRUNCATED => 3,
+        INDEX_CONFIG_MODIFIED => 4,
+        TIME_TRAVEL_QUERY => 5,
+        NO_PRUNING_POWER => 6,
+        UNINDEXED_SEARCH_FIELDS => 7,
+        UNSUPPORTED_SEARCH_PATTERN => 8,
+        OPTIMIZED_WITH_MATERIALIZED_VIEW => 9,
+        SECURED_BY_DATA_MASKING => 11,
+        MISMATCHED_TEXT_ANALYZER => 12,
+        BASE_TABLE_TOO_SMALL => 13,
+        BASE_TABLE_TOO_LARGE => 14,
+        ESTIMATED_PERFORMANCE_GAIN_TOO_LOW => 15,
+        COLUMN_METADATA_INDEX_NOT_USED => 21,
+        NOT_SUPPORTED_IN_STANDARD_EDITION => 17,
+        INDEX_SUPPRESSED_BY_FUNCTION_OPTION => 18,
+        QUERY_CACHE_HIT => 19,
+        STALE_INDEX => 20,
+        INTERNAL_ERROR => 10,
+        OTHER_REASON => 16,
+    };
+}
 our $IndexUnusedReason_CODE_UNSPECIFIED = 0;
 our $IndexUnusedReason_INDEX_CONFIG_NOT_AVAILABLE = 1;
 our $IndexUnusedReason_PENDING_INDEX_CREATION = 2;
@@ -1959,7 +2036,16 @@ our $IndexUnusedReason_OTHER_REASON = 16;
     # Field: index_unused_reasons Type: 11 (.google.cloud.bigquery.v2.IndexUnusedReason)
     # Field: index_pruning_stats Type: 11 (.google.cloud.bigquery.v2.IndexPruningStats)
 
-# Enum: SearchStatistics::IndexUsageMode
+# Enum: Google::Cloud::Bigquery::V2::JobStats::SearchStatistics::IndexUsageMode
+{
+    package Google::Cloud::Bigquery::V2::JobStats::SearchStatistics::IndexUsageMode;
+    use constant {
+        INDEX_USAGE_MODE_UNSPECIFIED => 0,
+        UNUSED => 1,
+        PARTIALLY_USED => 2,
+        FULLY_USED => 4,
+    };
+}
 our $SearchStatistics_INDEX_USAGE_MODE_UNSPECIFIED = 0;
 our $SearchStatistics_UNUSED = 1;
 our $SearchStatistics_PARTIALLY_USED = 2;
@@ -1971,7 +2057,16 @@ our $SearchStatistics_FULLY_USED = 4;
     # Field: index_unused_reasons Type: 11 (.google.cloud.bigquery.v2.IndexUnusedReason)
     # Field: stored_columns_usages Type: 11 (.google.cloud.bigquery.v2.StoredColumnsUsage)
 
-# Enum: VectorSearchStatistics::IndexUsageMode
+# Enum: Google::Cloud::Bigquery::V2::JobStats::VectorSearchStatistics::IndexUsageMode
+{
+    package Google::Cloud::Bigquery::V2::JobStats::VectorSearchStatistics::IndexUsageMode;
+    use constant {
+        INDEX_USAGE_MODE_UNSPECIFIED => 0,
+        UNUSED => 1,
+        PARTIALLY_USED => 2,
+        FULLY_USED => 4,
+    };
+}
 our $VectorSearchStatistics_INDEX_USAGE_MODE_UNSPECIFIED = 0;
 our $VectorSearchStatistics_UNUSED = 1;
 our $VectorSearchStatistics_PARTIALLY_USED = 2;
@@ -1999,7 +2094,15 @@ our $VectorSearchStatistics_FULLY_USED = 4;
     # Field: last_incremental_row_time Type: 11 (.google.protobuf.Timestamp)
     # Field: incremental_row_count Type: 3 ()
 
-# Enum: IncrementalResultStats::DisabledReason
+# Enum: Google::Cloud::Bigquery::V2::JobStats::IncrementalResultStats::DisabledReason
+{
+    package Google::Cloud::Bigquery::V2::JobStats::IncrementalResultStats::DisabledReason;
+    use constant {
+        DISABLED_REASON_UNSPECIFIED => 0,
+        OTHER => 1,
+        UNSUPPORTED_OPERATOR => 2,
+    };
+}
 our $IncrementalResultStats_DISABLED_REASON_UNSPECIFIED = 0;
 our $IncrementalResultStats_OTHER = 1;
 our $IncrementalResultStats_UNSUPPORTED_OPERATOR = 2;
@@ -2058,7 +2161,16 @@ our $IncrementalResultStats_UNSUPPORTED_OPERATOR = 2;
     # Field: object_storage_bytes_read Type: 3 ()
     # Field: cache_bytes_read Type: 3 ()
 
-# Enum: ObjectStorageStats::CloudProvider
+# Enum: Google::Cloud::Bigquery::V2::JobStats::ObjectStorageStats::CloudProvider
+{
+    package Google::Cloud::Bigquery::V2::JobStats::ObjectStorageStats::CloudProvider;
+    use constant {
+        CLOUD_PROVIDER_UNSPECIFIED => 0,
+        GCP => 1,
+        AWS => 2,
+        AZURE => 3,
+    };
+}
 our $ObjectStorageStats_CLOUD_PROVIDER_UNSPECIFIED = 0;
 our $ObjectStorageStats_GCP = 1;
 our $ObjectStorageStats_AWS = 2;
@@ -2093,7 +2205,15 @@ our $ObjectStorageStats_AZURE = 3;
     # Field: training_type Type: 14 (.google.cloud.bigquery.v2.MlStatistics.TrainingType)
     # Field: hparam_trials Type: 11 (.google.cloud.bigquery.v2.Model.HparamTuningTrial)
 
-# Enum: MlStatistics::TrainingType
+# Enum: Google::Cloud::Bigquery::V2::JobStats::MlStatistics::TrainingType
+{
+    package Google::Cloud::Bigquery::V2::JobStats::MlStatistics::TrainingType;
+    use constant {
+        TRAINING_TYPE_UNSPECIFIED => 0,
+        SINGLE_TRAINING => 1,
+        HPARAM_TUNING => 2,
+    };
+}
 our $MlStatistics_TRAINING_TYPE_UNSPECIFIED = 0;
 our $MlStatistics_SINGLE_TRAINING = 1;
 our $MlStatistics_HPARAM_TUNING = 2;
@@ -2103,7 +2223,15 @@ our $MlStatistics_HPARAM_TUNING = 2;
     # Field: evaluation_kind Type: 14 (.google.cloud.bigquery.v2.ScriptStatistics.EvaluationKind)
     # Field: stack_frames Type: 11 (.google.cloud.bigquery.v2.ScriptStatistics.ScriptStackFrame)
 
-# Enum: ScriptStatistics::EvaluationKind
+# Enum: Google::Cloud::Bigquery::V2::JobStats::ScriptStatistics::EvaluationKind
+{
+    package Google::Cloud::Bigquery::V2::JobStats::ScriptStatistics::EvaluationKind;
+    use constant {
+        EVALUATION_KIND_UNSPECIFIED => 0,
+        STATEMENT => 1,
+        EXPRESSION => 2,
+    };
+}
 our $ScriptStatistics_EVALUATION_KIND_UNSPECIFIED = 0;
 our $ScriptStatistics_STATEMENT = 1;
 our $ScriptStatistics_EXPRESSION = 2;
@@ -2151,12 +2279,29 @@ our $ScriptStatistics_EXPRESSION = 2;
     # Field: dml_mode Type: 14 (.google.cloud.bigquery.v2.DmlStats.DmlMode)
     # Field: fine_grained_dml_unused_reason Type: 14 (.google.cloud.bigquery.v2.DmlStats.FineGrainedDmlUnusedReason)
 
-# Enum: DmlStats::DmlMode
+# Enum: Google::Cloud::Bigquery::V2::JobStats::DmlStats::DmlMode
+{
+    package Google::Cloud::Bigquery::V2::JobStats::DmlStats::DmlMode;
+    use constant {
+        DML_MODE_UNSPECIFIED => 0,
+        COARSE_GRAINED_DML => 1,
+        FINE_GRAINED_DML => 2,
+    };
+}
 our $DmlStats_DML_MODE_UNSPECIFIED = 0;
 our $DmlStats_COARSE_GRAINED_DML = 1;
 our $DmlStats_FINE_GRAINED_DML = 2;
 
-# Enum: DmlStats::FineGrainedDmlUnusedReason
+# Enum: Google::Cloud::Bigquery::V2::JobStats::DmlStats::FineGrainedDmlUnusedReason
+{
+    package Google::Cloud::Bigquery::V2::JobStats::DmlStats::FineGrainedDmlUnusedReason;
+    use constant {
+        FINE_GRAINED_DML_UNUSED_REASON_UNSPECIFIED => 0,
+        MAX_PARTITION_SIZE_EXCEEDED => 1,
+        TABLE_NOT_ENROLLED => 2,
+        DML_IN_MULTI_STATEMENT_TRANSACTION => 3,
+    };
+}
 our $DmlStats_FINE_GRAINED_DML_UNUSED_REASON_UNSPECIFIED = 0;
 our $DmlStats_MAX_PARTITION_SIZE_EXCEEDED = 1;
 our $DmlStats_TABLE_NOT_ENROLLED = 2;
@@ -2229,7 +2374,24 @@ our $DmlStats_DML_IN_MULTI_STATEMENT_TRANSACTION = 3;
     # Field: estimated_bytes_saved Type: 3 ()
     # Field: rejected_reason Type: 14 (.google.cloud.bigquery.v2.MaterializedView.RejectedReason)
 
-# Enum: MaterializedView::RejectedReason
+# Enum: Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason
+{
+    package Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason;
+    use constant {
+        REJECTED_REASON_UNSPECIFIED => 0,
+        NO_DATA => 1,
+        COST => 2,
+        BASE_TABLE_TRUNCATED => 3,
+        BASE_TABLE_DATA_CHANGE => 4,
+        BASE_TABLE_PARTITION_EXPIRATION_CHANGE => 5,
+        BASE_TABLE_EXPIRED_PARTITION => 6,
+        BASE_TABLE_INCOMPATIBLE_METADATA_CHANGE => 7,
+        TIME_ZONE => 8,
+        OUT_OF_TIME_TRAVEL_WINDOW => 9,
+        BASE_TABLE_FINE_GRAINED_SECURITY_POLICY => 10,
+        BASE_TABLE_TOO_STALE => 11,
+    };
+}
 our $MaterializedView_REJECTED_REASON_UNSPECIFIED = 0;
 our $MaterializedView_NO_DATA = 1;
 our $MaterializedView_COST = 2;
@@ -2258,7 +2420,16 @@ our $MaterializedView_BASE_TABLE_TOO_STALE = 11;
     # Field: table_type Type: 9 ()
     # Field: pruning_stats Type: 11 (.google.cloud.bigquery.v2.PruningStats)
 
-# Enum: TableMetadataCacheUsage::UnusedReason
+# Enum: Google::Cloud::Bigquery::V2::JobStats::TableMetadataCacheUsage::UnusedReason
+{
+    package Google::Cloud::Bigquery::V2::JobStats::TableMetadataCacheUsage::UnusedReason;
+    use constant {
+        UNUSED_REASON_UNSPECIFIED => 0,
+        EXCEEDED_MAX_STALENESS => 1,
+        METADATA_CACHING_NOT_ENABLED => 3,
+        OTHER_REASON => 2,
+    };
+}
 our $TableMetadataCacheUsage_UNUSED_REASON_UNSPECIFIED = 0;
 our $TableMetadataCacheUsage_EXCEEDED_MAX_STALENESS = 1;
 our $TableMetadataCacheUsage_METADATA_CACHING_NOT_ENABLED = 3;
@@ -2302,6 +2473,24 @@ Google::Cloud::Bigquery::V2::JobStats - Compiled Protocol Buffers messages for g
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/v2/job_stats.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Bigquery::V2::JobStats::ReservationEdition
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::ReservationEdition> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::ReservationEdition::RESERVATION_EDITION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ReservationEdition::RESERVATION_EDITION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ReservationEdition::STANDARD> => C<1>
+
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ReservationEdition::ENTERPRISE> => C<2>
+
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ReservationEdition::ENTERPRISE_PLUS> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -2530,15 +2719,17 @@ Output only. Compute mode for this stage.
 
 =back
 
-=head3 Enum: ExplainQueryStage::ComputeMode
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::ExplainQueryStage::ComputeMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::ExplainQueryStage::ComputeMode> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::ExplainQueryStage::ComputeMode::COMPUTE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPUTE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ExplainQueryStage::ComputeMode::COMPUTE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<BIGQUERY> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ExplainQueryStage::ComputeMode::BIGQUERY> => C<1>
 
-=item * C<BI_ENGINE> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ExplainQueryStage::ComputeMode::BI_ENGINE> => C<2>
 
 =back
 
@@ -2716,23 +2907,25 @@ acceleration.
 
 =back
 
-=head3 Enum: BiEngineReason::Code
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::BiEngineReason::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::BiEngineReason::Code> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::BiEngineReason::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineReason::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<NO_RESERVATION> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineReason::Code::NO_RESERVATION> => C<1>
 
-=item * C<INSUFFICIENT_RESERVATION> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineReason::Code::INSUFFICIENT_RESERVATION> => C<2>
 
-=item * C<UNSUPPORTED_SQL_TEXT> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineReason::Code::UNSUPPORTED_SQL_TEXT> => C<4>
 
-=item * C<INPUT_TOO_LARGE> => C<5>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineReason::Code::INPUT_TOO_LARGE> => C<5>
 
-=item * C<OTHER_REASON> => C<6>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineReason::Code::OTHER_REASON> => C<6>
 
-=item * C<TABLE_EXCLUDED> => C<7>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineReason::Code::TABLE_EXCLUDED> => C<7>
 
 =back
 
@@ -2771,33 +2964,37 @@ In case the full query was accelerated, this field is not populated.
 
 =back
 
-=head3 Enum: BiEngineStatistics::BiEngineMode
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineMode> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineMode::ACCELERATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCELERATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineMode::ACCELERATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineMode::DISABLED> => C<1>
 
-=item * C<PARTIAL> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineMode::PARTIAL> => C<2>
 
-=item * C<FULL> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineMode::FULL> => C<3>
 
 =back
 
-=head3 Enum: BiEngineStatistics::BiEngineAccelerationMode
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineAccelerationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineAccelerationMode> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineAccelerationMode::BI_ENGINE_ACCELERATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BI_ENGINE_ACCELERATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineAccelerationMode::BI_ENGINE_ACCELERATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<BI_ENGINE_DISABLED> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineAccelerationMode::BI_ENGINE_DISABLED> => C<1>
 
-=item * C<PARTIAL_INPUT> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineAccelerationMode::PARTIAL_INPUT> => C<2>
 
-=item * C<FULL_INPUT> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineAccelerationMode::FULL_INPUT> => C<3>
 
-=item * C<FULL_QUERY> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::BiEngineStatistics::BiEngineAccelerationMode::FULL_QUERY> => C<4>
 
 =back
 
@@ -2841,53 +3038,55 @@ Specifies the name of the unused search index, if available.
 
 =back
 
-=head3 Enum: IndexUnusedReason::Code
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<INDEX_CONFIG_NOT_AVAILABLE> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::INDEX_CONFIG_NOT_AVAILABLE> => C<1>
 
-=item * C<PENDING_INDEX_CREATION> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::PENDING_INDEX_CREATION> => C<2>
 
-=item * C<BASE_TABLE_TRUNCATED> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::BASE_TABLE_TRUNCATED> => C<3>
 
-=item * C<INDEX_CONFIG_MODIFIED> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::INDEX_CONFIG_MODIFIED> => C<4>
 
-=item * C<TIME_TRAVEL_QUERY> => C<5>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::TIME_TRAVEL_QUERY> => C<5>
 
-=item * C<NO_PRUNING_POWER> => C<6>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::NO_PRUNING_POWER> => C<6>
 
-=item * C<UNINDEXED_SEARCH_FIELDS> => C<7>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::UNINDEXED_SEARCH_FIELDS> => C<7>
 
-=item * C<UNSUPPORTED_SEARCH_PATTERN> => C<8>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::UNSUPPORTED_SEARCH_PATTERN> => C<8>
 
-=item * C<OPTIMIZED_WITH_MATERIALIZED_VIEW> => C<9>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::OPTIMIZED_WITH_MATERIALIZED_VIEW> => C<9>
 
-=item * C<SECURED_BY_DATA_MASKING> => C<11>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::SECURED_BY_DATA_MASKING> => C<11>
 
-=item * C<MISMATCHED_TEXT_ANALYZER> => C<12>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::MISMATCHED_TEXT_ANALYZER> => C<12>
 
-=item * C<BASE_TABLE_TOO_SMALL> => C<13>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::BASE_TABLE_TOO_SMALL> => C<13>
 
-=item * C<BASE_TABLE_TOO_LARGE> => C<14>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::BASE_TABLE_TOO_LARGE> => C<14>
 
-=item * C<ESTIMATED_PERFORMANCE_GAIN_TOO_LOW> => C<15>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::ESTIMATED_PERFORMANCE_GAIN_TOO_LOW> => C<15>
 
-=item * C<COLUMN_METADATA_INDEX_NOT_USED> => C<21>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::COLUMN_METADATA_INDEX_NOT_USED> => C<21>
 
-=item * C<NOT_SUPPORTED_IN_STANDARD_EDITION> => C<17>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::NOT_SUPPORTED_IN_STANDARD_EDITION> => C<17>
 
-=item * C<INDEX_SUPPRESSED_BY_FUNCTION_OPTION> => C<18>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::INDEX_SUPPRESSED_BY_FUNCTION_OPTION> => C<18>
 
-=item * C<QUERY_CACHE_HIT> => C<19>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::QUERY_CACHE_HIT> => C<19>
 
-=item * C<STALE_INDEX> => C<20>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::STALE_INDEX> => C<20>
 
-=item * C<INTERNAL_ERROR> => C<10>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::INTERNAL_ERROR> => C<10>
 
-=item * C<OTHER_REASON> => C<16>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IndexUnusedReason::Code::OTHER_REASON> => C<16>
 
 =back
 
@@ -2993,17 +3192,19 @@ for that table.
 
 =back
 
-=head3 Enum: SearchStatistics::IndexUsageMode
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::SearchStatistics::IndexUsageMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::SearchStatistics::IndexUsageMode> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::SearchStatistics::IndexUsageMode::INDEX_USAGE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INDEX_USAGE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::SearchStatistics::IndexUsageMode::INDEX_USAGE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<UNUSED> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::SearchStatistics::IndexUsageMode::UNUSED> => C<1>
 
-=item * C<PARTIALLY_USED> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::SearchStatistics::IndexUsageMode::PARTIALLY_USED> => C<2>
 
-=item * C<FULLY_USED> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::SearchStatistics::IndexUsageMode::FULLY_USED> => C<4>
 
 =back
 
@@ -3041,17 +3242,19 @@ used in the query.
 
 =back
 
-=head3 Enum: VectorSearchStatistics::IndexUsageMode
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::VectorSearchStatistics::IndexUsageMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::VectorSearchStatistics::IndexUsageMode> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::VectorSearchStatistics::IndexUsageMode::INDEX_USAGE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INDEX_USAGE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::VectorSearchStatistics::IndexUsageMode::INDEX_USAGE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<UNUSED> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::VectorSearchStatistics::IndexUsageMode::UNUSED> => C<1>
 
-=item * C<PARTIALLY_USED> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::VectorSearchStatistics::IndexUsageMode::PARTIALLY_USED> => C<2>
 
-=item * C<FULLY_USED> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::VectorSearchStatistics::IndexUsageMode::FULLY_USED> => C<4>
 
 =back
 
@@ -3186,15 +3389,17 @@ completion.
 
 =back
 
-=head3 Enum: IncrementalResultStats::DisabledReason
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::IncrementalResultStats::DisabledReason
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::IncrementalResultStats::DisabledReason> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::IncrementalResultStats::DisabledReason::DISABLED_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISABLED_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IncrementalResultStats::DisabledReason::DISABLED_REASON_UNSPECIFIED> => C<0>
 
-=item * C<OTHER> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IncrementalResultStats::DisabledReason::OTHER> => C<1>
 
-=item * C<UNSUPPORTED_OPERATOR> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::IncrementalResultStats::DisabledReason::UNSUPPORTED_OPERATOR> => C<2>
 
 =back
 
@@ -3673,17 +3878,19 @@ object storage read.
 
 =back
 
-=head3 Enum: ObjectStorageStats::CloudProvider
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::ObjectStorageStats::CloudProvider
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::ObjectStorageStats::CloudProvider> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::ObjectStorageStats::CloudProvider::CLOUD_PROVIDER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLOUD_PROVIDER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ObjectStorageStats::CloudProvider::CLOUD_PROVIDER_UNSPECIFIED> => C<0>
 
-=item * C<GCP> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ObjectStorageStats::CloudProvider::GCP> => C<1>
 
-=item * C<AWS> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ObjectStorageStats::CloudProvider::AWS> => C<2>
 
-=item * C<AZURE> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ObjectStorageStats::CloudProvider::AZURE> => C<3>
 
 =back
 
@@ -3855,15 +4062,17 @@ sorted by trial_id.
 
 =back
 
-=head3 Enum: MlStatistics::TrainingType
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::MlStatistics::TrainingType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::MlStatistics::TrainingType> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::MlStatistics::TrainingType::TRAINING_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRAINING_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MlStatistics::TrainingType::TRAINING_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SINGLE_TRAINING> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MlStatistics::TrainingType::SINGLE_TRAINING> => C<1>
 
-=item * C<HPARAM_TUNING> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MlStatistics::TrainingType::HPARAM_TUNING> => C<2>
 
 =back
 
@@ -3893,15 +4102,17 @@ is first, the primary script is last. Never empty.
 
 =back
 
-=head3 Enum: ScriptStatistics::EvaluationKind
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::ScriptStatistics::EvaluationKind
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::ScriptStatistics::EvaluationKind> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::ScriptStatistics::EvaluationKind::EVALUATION_KIND_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVALUATION_KIND_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ScriptStatistics::EvaluationKind::EVALUATION_KIND_UNSPECIFIED> => C<0>
 
-=item * C<STATEMENT> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ScriptStatistics::EvaluationKind::STATEMENT> => C<1>
 
-=item * C<EXPRESSION> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::ScriptStatistics::EvaluationKind::EXPRESSION> => C<2>
 
 =back
 
@@ -4164,29 +4375,33 @@ Output only. Reason for disabling fine-grained DML if applicable.
 
 =back
 
-=head3 Enum: DmlStats::DmlMode
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::DmlStats::DmlMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::DmlStats::DmlMode> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::DmlStats::DmlMode::DML_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DML_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::DmlStats::DmlMode::DML_MODE_UNSPECIFIED> => C<0>
 
-=item * C<COARSE_GRAINED_DML> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::DmlStats::DmlMode::COARSE_GRAINED_DML> => C<1>
 
-=item * C<FINE_GRAINED_DML> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::DmlStats::DmlMode::FINE_GRAINED_DML> => C<2>
 
 =back
 
-=head3 Enum: DmlStats::FineGrainedDmlUnusedReason
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::DmlStats::FineGrainedDmlUnusedReason
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::DmlStats::FineGrainedDmlUnusedReason> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::DmlStats::FineGrainedDmlUnusedReason::FINE_GRAINED_DML_UNUSED_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FINE_GRAINED_DML_UNUSED_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::DmlStats::FineGrainedDmlUnusedReason::FINE_GRAINED_DML_UNUSED_REASON_UNSPECIFIED> => C<0>
 
-=item * C<MAX_PARTITION_SIZE_EXCEEDED> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::DmlStats::FineGrainedDmlUnusedReason::MAX_PARTITION_SIZE_EXCEEDED> => C<1>
 
-=item * C<TABLE_NOT_ENROLLED> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::DmlStats::FineGrainedDmlUnusedReason::TABLE_NOT_ENROLLED> => C<2>
 
-=item * C<DML_IN_MULTI_STATEMENT_TRANSACTION> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::DmlStats::FineGrainedDmlUnusedReason::DML_IN_MULTI_STATEMENT_TRANSACTION> => C<3>
 
 =back
 
@@ -4576,33 +4791,35 @@ for the query.
 
 =back
 
-=head3 Enum: MaterializedView::RejectedReason
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::REJECTED_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REJECTED_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::REJECTED_REASON_UNSPECIFIED> => C<0>
 
-=item * C<NO_DATA> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::NO_DATA> => C<1>
 
-=item * C<COST> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::COST> => C<2>
 
-=item * C<BASE_TABLE_TRUNCATED> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::BASE_TABLE_TRUNCATED> => C<3>
 
-=item * C<BASE_TABLE_DATA_CHANGE> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::BASE_TABLE_DATA_CHANGE> => C<4>
 
-=item * C<BASE_TABLE_PARTITION_EXPIRATION_CHANGE> => C<5>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::BASE_TABLE_PARTITION_EXPIRATION_CHANGE> => C<5>
 
-=item * C<BASE_TABLE_EXPIRED_PARTITION> => C<6>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::BASE_TABLE_EXPIRED_PARTITION> => C<6>
 
-=item * C<BASE_TABLE_INCOMPATIBLE_METADATA_CHANGE> => C<7>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::BASE_TABLE_INCOMPATIBLE_METADATA_CHANGE> => C<7>
 
-=item * C<TIME_ZONE> => C<8>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::TIME_ZONE> => C<8>
 
-=item * C<OUT_OF_TIME_TRAVEL_WINDOW> => C<9>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::OUT_OF_TIME_TRAVEL_WINDOW> => C<9>
 
-=item * C<BASE_TABLE_FINE_GRAINED_SECURITY_POLICY> => C<10>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::BASE_TABLE_FINE_GRAINED_SECURITY_POLICY> => C<10>
 
-=item * C<BASE_TABLE_TOO_STALE> => C<11>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::MaterializedView::RejectedReason::BASE_TABLE_TOO_STALE> => C<11>
 
 =back
 
@@ -4688,17 +4905,19 @@ The column metadata index pruning statistics.
 
 =back
 
-=head3 Enum: TableMetadataCacheUsage::UnusedReason
+=head3 Enum: Google::Cloud::Bigquery::V2::JobStats::TableMetadataCacheUsage::UnusedReason
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobStats::TableMetadataCacheUsage::UnusedReason> (e.g. C<Google::Cloud::Bigquery::V2::JobStats::TableMetadataCacheUsage::UnusedReason::UNUSED_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNUSED_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::TableMetadataCacheUsage::UnusedReason::UNUSED_REASON_UNSPECIFIED> => C<0>
 
-=item * C<EXCEEDED_MAX_STALENESS> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::TableMetadataCacheUsage::UnusedReason::EXCEEDED_MAX_STALENESS> => C<1>
 
-=item * C<METADATA_CACHING_NOT_ENABLED> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::TableMetadataCacheUsage::UnusedReason::METADATA_CACHING_NOT_ENABLED> => C<3>
 
-=item * C<OTHER_REASON> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobStats::TableMetadataCacheUsage::UnusedReason::OTHER_REASON> => C<2>
 
 =back
 

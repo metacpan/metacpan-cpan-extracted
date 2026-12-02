@@ -286,7 +286,22 @@ EOF
     # Field: single_region_keys Type: 11 (.google.cloud.discoveryengine.v1.SingleRegionKey)
     # Field: notebooklm_state Type: 14 (.google.cloud.discoveryengine.v1.CmekConfig.NotebookLMState)
 
-# Enum: CmekConfig::State
+# Enum: Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State
+{
+    package Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        KEY_ISSUE => 3,
+        DELETING => 4,
+        DELETE_FAILED => 7,
+        UNUSABLE => 5,
+        ACTIVE_ROTATING => 6,
+        DELETED => 8,
+        EXPIRED => 9,
+    };
+}
 our $CmekConfig_STATE_UNSPECIFIED = 0;
 our $CmekConfig_CREATING = 1;
 our $CmekConfig_ACTIVE = 2;
@@ -298,7 +313,16 @@ our $CmekConfig_ACTIVE_ROTATING = 6;
 our $CmekConfig_DELETED = 8;
 our $CmekConfig_EXPIRED = 9;
 
-# Enum: CmekConfig::NotebookLMState
+# Enum: Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::NotebookLMState
+{
+    package Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::NotebookLMState;
+    use constant {
+        NOTEBOOK_LM_STATE_UNSPECIFIED => 0,
+        NOTEBOOK_LM_NOT_READY => 1,
+        NOTEBOOK_LM_READY => 2,
+        NOTEBOOK_LM_NOT_ENABLED => 3,
+    };
+}
 our $CmekConfig_NOTEBOOK_LM_STATE_UNSPECIFIED = 0;
 our $CmekConfig_NOTEBOOK_LM_NOT_READY = 1;
 our $CmekConfig_NOTEBOOK_LM_READY = 2;
@@ -328,22 +352,6 @@ our $CmekConfig_NOTEBOOK_LM_NOT_ENABLED = 3;
 
 # === Service Client: Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfigServiceClient ===
 package Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfigServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfigServiceClient
-
-Client stub representing the remote C<CmekConfigService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -445,11 +453,52 @@ Google::Cloud::Discoveryengine::V1::CmekConfigService - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfigServiceClient->new();
+    my $resp   = $client->update_cmek_config($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/cmek_config_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfigServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.CmekConfigService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfigServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<update_cmek_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.CmekConfigService.UpdateCmekConfig>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::CmekConfigService::UpdateCmekConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_cmek_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.CmekConfigService.GetCmekConfig>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::CmekConfigService::GetCmekConfigRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig> object.
+
+=item * B<list_cmek_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.CmekConfigService.ListCmekConfigs>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::CmekConfigService::ListCmekConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::CmekConfigService::ListCmekConfigsResponse> object.
+
+=item * B<delete_cmek_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.CmekConfigService.DeleteCmekConfig>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::CmekConfigService::DeleteCmekConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -589,43 +638,47 @@ Output only. Whether the NotebookLM Corpus is ready to be used.
 
 =back
 
-=head3 Enum: CmekConfig::State
+=head3 Enum: Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State> (e.g. C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State::ACTIVE> => C<2>
 
-=item * C<KEY_ISSUE> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State::KEY_ISSUE> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State::DELETING> => C<4>
 
-=item * C<DELETE_FAILED> => C<7>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State::DELETE_FAILED> => C<7>
 
-=item * C<UNUSABLE> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State::UNUSABLE> => C<5>
 
-=item * C<ACTIVE_ROTATING> => C<6>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State::ACTIVE_ROTATING> => C<6>
 
-=item * C<DELETED> => C<8>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State::DELETED> => C<8>
 
-=item * C<EXPIRED> => C<9>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::State::EXPIRED> => C<9>
 
 =back
 
-=head3 Enum: CmekConfig::NotebookLMState
+=head3 Enum: Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::NotebookLMState
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::NotebookLMState> (e.g. C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::NotebookLMState::NOTEBOOK_LM_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NOTEBOOK_LM_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::NotebookLMState::NOTEBOOK_LM_STATE_UNSPECIFIED> => C<0>
 
-=item * C<NOTEBOOK_LM_NOT_READY> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::NotebookLMState::NOTEBOOK_LM_NOT_READY> => C<1>
 
-=item * C<NOTEBOOK_LM_READY> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::NotebookLMState::NOTEBOOK_LM_READY> => C<2>
 
-=item * C<NOTEBOOK_LM_NOT_ENABLED> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::CmekConfigService::CmekConfig::NotebookLMState::NOTEBOOK_LM_NOT_ENABLED> => C<3>
 
 =back
 

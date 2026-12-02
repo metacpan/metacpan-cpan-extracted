@@ -125,7 +125,18 @@ EOF
     # Field: duplicate_check_result Type: 11 (.google.cloud.dialogflow.v2.AgentCoachingInstruction.DuplicateCheckResult)
     # Field: triggering_event Type: 14 (.google.cloud.dialogflow.v2.AgentCoachingInstruction.TriggerEvent)
 
-# Enum: AgentCoachingInstruction::TriggerEvent
+# Enum: Google::Cloud::Dialogflow::V2::AgentCoachingInstruction::AgentCoachingInstruction::TriggerEvent
+{
+    package Google::Cloud::Dialogflow::V2::AgentCoachingInstruction::AgentCoachingInstruction::TriggerEvent;
+    use constant {
+        TRIGGER_EVENT_UNSPECIFIED => 0,
+        END_OF_UTTERANCE => 1,
+        MANUAL_CALL => 2,
+        CUSTOMER_MESSAGE => 3,
+        AGENT_MESSAGE => 4,
+        TOOL_CALL_COMPLETION => 5,
+    };
+}
 our $AgentCoachingInstruction_TRIGGER_EVENT_UNSPECIFIED = 0;
 our $AgentCoachingInstruction_END_OF_UTTERANCE = 1;
 our $AgentCoachingInstruction_MANUAL_CALL = 2;
@@ -235,21 +246,23 @@ trigger_event.
 
 =back
 
-=head3 Enum: AgentCoachingInstruction::TriggerEvent
+=head3 Enum: Google::Cloud::Dialogflow::V2::AgentCoachingInstruction::AgentCoachingInstruction::TriggerEvent
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::AgentCoachingInstruction::AgentCoachingInstruction::TriggerEvent> (e.g. C<Google::Cloud::Dialogflow::V2::AgentCoachingInstruction::AgentCoachingInstruction::TriggerEvent::TRIGGER_EVENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRIGGER_EVENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::AgentCoachingInstruction::AgentCoachingInstruction::TriggerEvent::TRIGGER_EVENT_UNSPECIFIED> => C<0>
 
-=item * C<END_OF_UTTERANCE> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::AgentCoachingInstruction::AgentCoachingInstruction::TriggerEvent::END_OF_UTTERANCE> => C<1>
 
-=item * C<MANUAL_CALL> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::AgentCoachingInstruction::AgentCoachingInstruction::TriggerEvent::MANUAL_CALL> => C<2>
 
-=item * C<CUSTOMER_MESSAGE> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::AgentCoachingInstruction::AgentCoachingInstruction::TriggerEvent::CUSTOMER_MESSAGE> => C<3>
 
-=item * C<AGENT_MESSAGE> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::AgentCoachingInstruction::AgentCoachingInstruction::TriggerEvent::AGENT_MESSAGE> => C<4>
 
-=item * C<TOOL_CALL_COMPLETION> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::AgentCoachingInstruction::AgentCoachingInstruction::TriggerEvent::TOOL_CALL_COMPLETION> => C<5>
 
 =back
 

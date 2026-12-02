@@ -1141,6 +1141,77 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Netapp::V1::Volume::Protocols ===
+{
+    package Google::Cloud::Netapp::V1::Volume::Protocols;
+    use constant {
+        PROTOCOLS_UNSPECIFIED => 0,
+        NFSV3 => 1,
+        NFSV4 => 2,
+        SMB => 3,
+        ISCSI => 4,
+        NVME => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Volume::AccessType ===
+{
+    package Google::Cloud::Netapp::V1::Volume::AccessType;
+    use constant {
+        ACCESS_TYPE_UNSPECIFIED => 0,
+        READ_ONLY => 1,
+        READ_WRITE => 2,
+        READ_NONE => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Volume::SMBSettings ===
+{
+    package Google::Cloud::Netapp::V1::Volume::SMBSettings;
+    use constant {
+        SMB_SETTINGS_UNSPECIFIED => 0,
+        ENCRYPT_DATA => 1,
+        BROWSABLE => 2,
+        CHANGE_NOTIFY => 3,
+        NON_BROWSABLE => 4,
+        OPLOCKS => 5,
+        SHOW_SNAPSHOT => 6,
+        SHOW_PREVIOUS_VERSIONS => 7,
+        ACCESS_BASED_ENUMERATION => 8,
+        CONTINUOUSLY_AVAILABLE => 9,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Volume::SplitState ===
+{
+    package Google::Cloud::Netapp::V1::Volume::SplitState;
+    use constant {
+        SPLIT_STATE_UNSPECIFIED => 0,
+        SPLIT_STATE_NOT_SPLITTING => 1,
+        SPLIT_STATE_IN_PROGRESS => 2,
+        SPLIT_STATE_FAILED => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Volume::SecurityStyle ===
+{
+    package Google::Cloud::Netapp::V1::Volume::SecurityStyle;
+    use constant {
+        SECURITY_STYLE_UNSPECIFIED => 0,
+        NTFS => 1,
+        UNIX => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Volume::RestrictedAction ===
+{
+    package Google::Cloud::Netapp::V1::Volume::RestrictedAction;
+    use constant {
+        RESTRICTED_ACTION_UNSPECIFIED => 0,
+        DELETE => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Netapp::V1::Volume::ListVolumesRequest ===
@@ -1262,7 +1333,22 @@ EOF
     # Field: large_capacity_config Type: 11 (.google.cloud.netapp.v1.LargeCapacityConfig)
     # Field: clone_details Type: 11 (.google.cloud.netapp.v1.Volume.CloneDetails)
 
-# Enum: Volume::State
+# Enum: Google::Cloud::Netapp::V1::Volume::Volume::State
+{
+    package Google::Cloud::Netapp::V1::Volume::Volume::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        READY => 1,
+        CREATING => 2,
+        DELETING => 3,
+        UPDATING => 4,
+        RESTORING => 5,
+        DISABLED => 6,
+        ERROR => 7,
+        PREPARING => 8,
+        READ_ONLY => 9,
+    };
+}
 our $Volume_STATE_UNSPECIFIED = 0;
 our $Volume_READY = 1;
 our $Volume_CREATING = 2;
@@ -1298,7 +1384,16 @@ our $Volume_READ_ONLY = 9;
     # Field: squash_mode Type: 14 (.google.cloud.netapp.v1.SimpleExportPolicyRule.SquashMode)
     # Field: anon_uid Type: 3 ()
 
-# Enum: SimpleExportPolicyRule::SquashMode
+# Enum: Google::Cloud::Netapp::V1::Volume::SimpleExportPolicyRule::SquashMode
+{
+    package Google::Cloud::Netapp::V1::Volume::SimpleExportPolicyRule::SquashMode;
+    use constant {
+        SQUASH_MODE_UNSPECIFIED => 0,
+        NO_ROOT_SQUASH => 1,
+        ROOT_SQUASH => 2,
+        ALL_SQUASH => 3,
+    };
+}
 our $SimpleExportPolicyRule_SQUASH_MODE_UNSPECIFIED = 0;
 our $SimpleExportPolicyRule_NO_ROOT_SQUASH = 1;
 our $SimpleExportPolicyRule_ROOT_SQUASH = 2;
@@ -1363,7 +1458,15 @@ our $SimpleExportPolicyRule_ALL_SQUASH = 3;
     # Field: cooling_threshold_days Type: 5 ()
     # Field: hot_tier_bypass_mode_enabled Type: 8 ()
 
-# Enum: TieringPolicy::TierAction
+# Enum: Google::Cloud::Netapp::V1::Volume::TieringPolicy::TierAction
+{
+    package Google::Cloud::Netapp::V1::Volume::TieringPolicy::TierAction;
+    use constant {
+        TIER_ACTION_UNSPECIFIED => 0,
+        ENABLED => 1,
+        PAUSED => 2,
+    };
+}
 our $TieringPolicy_TIER_ACTION_UNSPECIFIED = 0;
 our $TieringPolicy_ENABLED = 1;
 our $TieringPolicy_PAUSED = 2;
@@ -1382,7 +1485,17 @@ our $TieringPolicy_PAUSED = 2;
     # Field: hybrid_replication_type Type: 14 (.google.cloud.netapp.v1.HybridReplicationParameters.VolumeHybridReplicationType)
     # Field: large_volume_constituent_count Type: 5 ()
 
-# Enum: HybridReplicationParameters::VolumeHybridReplicationType
+# Enum: Google::Cloud::Netapp::V1::Volume::HybridReplicationParameters::VolumeHybridReplicationType
+{
+    package Google::Cloud::Netapp::V1::Volume::HybridReplicationParameters::VolumeHybridReplicationType;
+    use constant {
+        VOLUME_HYBRID_REPLICATION_TYPE_UNSPECIFIED => 0,
+        MIGRATION => 1,
+        CONTINUOUS_REPLICATION => 2,
+        ONPREM_REPLICATION => 3,
+        REVERSE_ONPREM_REPLICATION => 4,
+    };
+}
 our $HybridReplicationParameters_VOLUME_HYBRID_REPLICATION_TYPE_UNSPECIFIED = 0;
 our $HybridReplicationParameters_MIGRATION = 1;
 our $HybridReplicationParameters_CONTINUOUS_REPLICATION = 2;
@@ -1403,7 +1516,17 @@ our $HybridReplicationParameters_REVERSE_ONPREM_REPLICATION = 4;
     # Field: passphrase Type: 9 ()
     # Field: state_details Type: 9 ()
 
-# Enum: CacheParameters::CacheState
+# Enum: Google::Cloud::Netapp::V1::Volume::CacheParameters::CacheState
+{
+    package Google::Cloud::Netapp::V1::Volume::CacheParameters::CacheState;
+    use constant {
+        CACHE_STATE_UNSPECIFIED => 0,
+        PENDING_CLUSTER_PEERING => 1,
+        PENDING_SVM_PEERING => 2,
+        PEERED => 3,
+        ERROR => 4,
+    };
+}
 our $CacheParameters_CACHE_STATE_UNSPECIFIED = 0;
 our $CacheParameters_PENDING_CLUSTER_PEERING = 1;
 our $CacheParameters_PENDING_SVM_PEERING = 2;
@@ -1417,7 +1540,17 @@ our $CacheParameters_ERROR = 4;
     # Field: cifs_change_notify_enabled Type: 8 ()
     # Field: cache_pre_populate_state Type: 14 (.google.cloud.netapp.v1.CacheConfig.CachePrePopulateState)
 
-# Enum: CacheConfig::CachePrePopulateState
+# Enum: Google::Cloud::Netapp::V1::Volume::CacheConfig::CachePrePopulateState
+{
+    package Google::Cloud::Netapp::V1::Volume::CacheConfig::CachePrePopulateState;
+    use constant {
+        CACHE_PRE_POPULATE_STATE_UNSPECIFIED => 0,
+        NOT_NEEDED => 1,
+        IN_PROGRESS => 2,
+        COMPLETE => 3,
+        ERROR => 4,
+    };
+}
 our $CacheConfig_CACHE_PRE_POPULATE_STATE_UNSPECIFIED = 0;
 our $CacheConfig_NOT_NEEDED = 1;
 our $CacheConfig_IN_PROGRESS = 2;
@@ -1523,6 +1656,114 @@ Google::Cloud::Netapp::V1::Volume - Compiled Protocol Buffers messages for googl
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/netapp/v1/volume.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Netapp::V1::Volume::Protocols
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Volume::Protocols> (e.g. C<Google::Cloud::Netapp::V1::Volume::Protocols::PROTOCOLS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Volume::Protocols::PROTOCOLS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::Protocols::NFSV3> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::Protocols::NFSV4> => C<2>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::Protocols::SMB> => C<3>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::Protocols::ISCSI> => C<4>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::Protocols::NVME> => C<5>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Volume::AccessType
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Volume::AccessType> (e.g. C<Google::Cloud::Netapp::V1::Volume::AccessType::ACCESS_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Volume::AccessType::ACCESS_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::AccessType::READ_ONLY> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::AccessType::READ_WRITE> => C<2>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::AccessType::READ_NONE> => C<3>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Volume::SMBSettings
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Volume::SMBSettings> (e.g. C<Google::Cloud::Netapp::V1::Volume::SMBSettings::SMB_SETTINGS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SMBSettings::SMB_SETTINGS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SMBSettings::ENCRYPT_DATA> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SMBSettings::BROWSABLE> => C<2>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SMBSettings::CHANGE_NOTIFY> => C<3>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SMBSettings::NON_BROWSABLE> => C<4>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SMBSettings::OPLOCKS> => C<5>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SMBSettings::SHOW_SNAPSHOT> => C<6>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SMBSettings::SHOW_PREVIOUS_VERSIONS> => C<7>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SMBSettings::ACCESS_BASED_ENUMERATION> => C<8>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SMBSettings::CONTINUOUSLY_AVAILABLE> => C<9>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Volume::SplitState
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Volume::SplitState> (e.g. C<Google::Cloud::Netapp::V1::Volume::SplitState::SPLIT_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SplitState::SPLIT_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SplitState::SPLIT_STATE_NOT_SPLITTING> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SplitState::SPLIT_STATE_IN_PROGRESS> => C<2>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SplitState::SPLIT_STATE_FAILED> => C<3>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Volume::SecurityStyle
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Volume::SecurityStyle> (e.g. C<Google::Cloud::Netapp::V1::Volume::SecurityStyle::SECURITY_STYLE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SecurityStyle::SECURITY_STYLE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SecurityStyle::NTFS> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::SecurityStyle::UNIX> => C<2>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Volume::RestrictedAction
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Volume::RestrictedAction> (e.g. C<Google::Cloud::Netapp::V1::Volume::RestrictedAction::RESTRICTED_ACTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Volume::RestrictedAction::RESTRICTED_ACTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Volume::RestrictedAction::DELETE> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -2202,29 +2443,31 @@ the clone.
 
 =back
 
-=head3 Enum: Volume::State
+=head3 Enum: Google::Cloud::Netapp::V1::Volume::Volume::State
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Volume::Volume::State> (e.g. C<Google::Cloud::Netapp::V1::Volume::Volume::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Volume::Volume::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Volume::Volume::State::READY> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Volume::Volume::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Netapp::V1::Volume::Volume::State::DELETING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Netapp::V1::Volume::Volume::State::UPDATING> => C<4>
 
-=item * C<RESTORING> => C<5>
+=item * C<Google::Cloud::Netapp::V1::Volume::Volume::State::RESTORING> => C<5>
 
-=item * C<DISABLED> => C<6>
+=item * C<Google::Cloud::Netapp::V1::Volume::Volume::State::DISABLED> => C<6>
 
-=item * C<ERROR> => C<7>
+=item * C<Google::Cloud::Netapp::V1::Volume::Volume::State::ERROR> => C<7>
 
-=item * C<PREPARING> => C<8>
+=item * C<Google::Cloud::Netapp::V1::Volume::Volume::State::PREPARING> => C<8>
 
-=item * C<READ_ONLY> => C<9>
+=item * C<Google::Cloud::Netapp::V1::Volume::Volume::State::READ_ONLY> => C<9>
 
 =back
 
@@ -2375,17 +2618,19 @@ Optional. An integer representing the anonymous user ID. Range is 0 to
 
 =back
 
-=head3 Enum: SimpleExportPolicyRule::SquashMode
+=head3 Enum: Google::Cloud::Netapp::V1::Volume::SimpleExportPolicyRule::SquashMode
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Volume::SimpleExportPolicyRule::SquashMode> (e.g. C<Google::Cloud::Netapp::V1::Volume::SimpleExportPolicyRule::SquashMode::SQUASH_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQUASH_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Volume::SimpleExportPolicyRule::SquashMode::SQUASH_MODE_UNSPECIFIED> => C<0>
 
-=item * C<NO_ROOT_SQUASH> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Volume::SimpleExportPolicyRule::SquashMode::NO_ROOT_SQUASH> => C<1>
 
-=item * C<ROOT_SQUASH> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Volume::SimpleExportPolicyRule::SquashMode::ROOT_SQUASH> => C<2>
 
-=item * C<ALL_SQUASH> => C<3>
+=item * C<Google::Cloud::Netapp::V1::Volume::SimpleExportPolicyRule::SquashMode::ALL_SQUASH> => C<3>
 
 =back
 
@@ -2711,15 +2956,17 @@ is false. This is only applicable to Flex service level.
 
 =back
 
-=head3 Enum: TieringPolicy::TierAction
+=head3 Enum: Google::Cloud::Netapp::V1::Volume::TieringPolicy::TierAction
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Volume::TieringPolicy::TierAction> (e.g. C<Google::Cloud::Netapp::V1::Volume::TieringPolicy::TierAction::TIER_ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIER_ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Volume::TieringPolicy::TierAction::TIER_ACTION_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Volume::TieringPolicy::TierAction::ENABLED> => C<1>
 
-=item * C<PAUSED> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Volume::TieringPolicy::TierAction::PAUSED> => C<2>
 
 =back
 
@@ -2805,19 +3052,21 @@ Optional. Constituent volume count for large volume.
 
 =back
 
-=head3 Enum: HybridReplicationParameters::VolumeHybridReplicationType
+=head3 Enum: Google::Cloud::Netapp::V1::Volume::HybridReplicationParameters::VolumeHybridReplicationType
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Volume::HybridReplicationParameters::VolumeHybridReplicationType> (e.g. C<Google::Cloud::Netapp::V1::Volume::HybridReplicationParameters::VolumeHybridReplicationType::VOLUME_HYBRID_REPLICATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VOLUME_HYBRID_REPLICATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Volume::HybridReplicationParameters::VolumeHybridReplicationType::VOLUME_HYBRID_REPLICATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MIGRATION> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Volume::HybridReplicationParameters::VolumeHybridReplicationType::MIGRATION> => C<1>
 
-=item * C<CONTINUOUS_REPLICATION> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Volume::HybridReplicationParameters::VolumeHybridReplicationType::CONTINUOUS_REPLICATION> => C<2>
 
-=item * C<ONPREM_REPLICATION> => C<3>
+=item * C<Google::Cloud::Netapp::V1::Volume::HybridReplicationParameters::VolumeHybridReplicationType::ONPREM_REPLICATION> => C<3>
 
-=item * C<REVERSE_ONPREM_REPLICATION> => C<4>
+=item * C<Google::Cloud::Netapp::V1::Volume::HybridReplicationParameters::VolumeHybridReplicationType::REVERSE_ONPREM_REPLICATION> => C<4>
 
 =back
 
@@ -2902,19 +3151,21 @@ Output only. Detailed description of the current cache state.
 
 =back
 
-=head3 Enum: CacheParameters::CacheState
+=head3 Enum: Google::Cloud::Netapp::V1::Volume::CacheParameters::CacheState
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Volume::CacheParameters::CacheState> (e.g. C<Google::Cloud::Netapp::V1::Volume::CacheParameters::CacheState::CACHE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CACHE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Volume::CacheParameters::CacheState::CACHE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING_CLUSTER_PEERING> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Volume::CacheParameters::CacheState::PENDING_CLUSTER_PEERING> => C<1>
 
-=item * C<PENDING_SVM_PEERING> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Volume::CacheParameters::CacheState::PENDING_SVM_PEERING> => C<2>
 
-=item * C<PEERED> => C<3>
+=item * C<Google::Cloud::Netapp::V1::Volume::CacheParameters::CacheState::PEERED> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Netapp::V1::Volume::CacheParameters::CacheState::ERROR> => C<4>
 
 =back
 
@@ -2957,19 +3208,21 @@ prepopulation is progressing.
 
 =back
 
-=head3 Enum: CacheConfig::CachePrePopulateState
+=head3 Enum: Google::Cloud::Netapp::V1::Volume::CacheConfig::CachePrePopulateState
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Volume::CacheConfig::CachePrePopulateState> (e.g. C<Google::Cloud::Netapp::V1::Volume::CacheConfig::CachePrePopulateState::CACHE_PRE_POPULATE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CACHE_PRE_POPULATE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Volume::CacheConfig::CachePrePopulateState::CACHE_PRE_POPULATE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<NOT_NEEDED> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Volume::CacheConfig::CachePrePopulateState::NOT_NEEDED> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Volume::CacheConfig::CachePrePopulateState::IN_PROGRESS> => C<2>
 
-=item * C<COMPLETE> => C<3>
+=item * C<Google::Cloud::Netapp::V1::Volume::CacheConfig::CachePrePopulateState::COMPLETE> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Netapp::V1::Volume::CacheConfig::CachePrePopulateState::ERROR> => C<4>
 
 =back
 

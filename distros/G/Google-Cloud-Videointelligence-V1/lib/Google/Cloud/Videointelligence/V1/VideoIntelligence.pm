@@ -892,6 +892,47 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature ===
+{
+    package Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature;
+    use constant {
+        FEATURE_UNSPECIFIED => 0,
+        LABEL_DETECTION => 1,
+        SHOT_CHANGE_DETECTION => 2,
+        EXPLICIT_CONTENT_DETECTION => 3,
+        FACE_DETECTION => 4,
+        SPEECH_TRANSCRIPTION => 6,
+        TEXT_DETECTION => 7,
+        OBJECT_TRACKING => 9,
+        LOGO_RECOGNITION => 12,
+        PERSON_DETECTION => 14,
+    };
+}
+
+# === Enum: Google::Cloud::Videointelligence::V1::VideoIntelligence::LabelDetectionMode ===
+{
+    package Google::Cloud::Videointelligence::V1::VideoIntelligence::LabelDetectionMode;
+    use constant {
+        LABEL_DETECTION_MODE_UNSPECIFIED => 0,
+        SHOT_MODE => 1,
+        FRAME_MODE => 2,
+        SHOT_AND_FRAME_MODE => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Videointelligence::V1::VideoIntelligence::Likelihood ===
+{
+    package Google::Cloud::Videointelligence::V1::VideoIntelligence::Likelihood;
+    use constant {
+        LIKELIHOOD_UNSPECIFIED => 0,
+        VERY_UNLIKELY => 1,
+        UNLIKELY => 2,
+        POSSIBLE => 3,
+        LIKELY => 4,
+        VERY_LIKELY => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Videointelligence::V1::VideoIntelligence::AnnotateVideoRequest ===
@@ -1171,22 +1212,6 @@ EOF
 # === Service Client: Google::Cloud::Videointelligence::V1::VideoIntelligence::VideoIntelligenceServiceClient ===
 package Google::Cloud::Videointelligence::V1::VideoIntelligence::VideoIntelligenceServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Videointelligence::V1::VideoIntelligence::VideoIntelligenceServiceClient
-
-Client stub representing the remote C<VideoIntelligenceService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<videointelligence.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1250,11 +1275,103 @@ Google::Cloud::Videointelligence::V1::VideoIntelligence - Compiled Protocol Buff
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Videointelligence::V1::VideoIntelligence::VideoIntelligenceServiceClient->new();
+    my $resp   = $client->annotate_video($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/videointelligence/v1/video_intelligence.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Videointelligence::V1::VideoIntelligence::VideoIntelligenceServiceClient
+
+gRPC client stub for C<google.cloud.videointelligence.v1.VideoIntelligenceService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Videointelligence::V1::VideoIntelligence::VideoIntelligenceServiceClient->new(
+        target      => 'videointelligence.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<annotate_video>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.videointelligence.v1.VideoIntelligenceService.AnnotateVideo>.
+Accepts a C<Google::Cloud::Videointelligence::V1::VideoIntelligence::AnnotateVideoRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature
+
+Enum values are exposed as constants in C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature> (e.g. C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature::FEATURE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature::FEATURE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature::LABEL_DETECTION> => C<1>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature::SHOT_CHANGE_DETECTION> => C<2>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature::EXPLICIT_CONTENT_DETECTION> => C<3>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature::FACE_DETECTION> => C<4>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature::SPEECH_TRANSCRIPTION> => C<6>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature::TEXT_DETECTION> => C<7>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature::OBJECT_TRACKING> => C<9>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature::LOGO_RECOGNITION> => C<12>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Feature::PERSON_DETECTION> => C<14>
+
+=back
+
+=head2 Google::Cloud::Videointelligence::V1::VideoIntelligence::LabelDetectionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Videointelligence::V1::VideoIntelligence::LabelDetectionMode> (e.g. C<Google::Cloud::Videointelligence::V1::VideoIntelligence::LabelDetectionMode::LABEL_DETECTION_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::LabelDetectionMode::LABEL_DETECTION_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::LabelDetectionMode::SHOT_MODE> => C<1>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::LabelDetectionMode::FRAME_MODE> => C<2>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::LabelDetectionMode::SHOT_AND_FRAME_MODE> => C<3>
+
+=back
+
+=head2 Google::Cloud::Videointelligence::V1::VideoIntelligence::Likelihood
+
+Enum values are exposed as constants in C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Likelihood> (e.g. C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Likelihood::LIKELIHOOD_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Likelihood::LIKELIHOOD_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Likelihood::VERY_UNLIKELY> => C<1>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Likelihood::UNLIKELY> => C<2>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Likelihood::POSSIBLE> => C<3>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Likelihood::LIKELY> => C<4>
+
+=item * C<Google::Cloud::Videointelligence::V1::VideoIntelligence::Likelihood::VERY_LIKELY> => C<5>
+
+=back
 
 =head1 MESSAGES
 

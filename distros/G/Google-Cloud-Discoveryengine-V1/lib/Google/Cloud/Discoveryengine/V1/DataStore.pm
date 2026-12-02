@@ -511,14 +511,32 @@ EOF
     # Field: configurable_billing_approach_update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: data_protection_policy Type: 11 (.google.cloud.discoveryengine.v1.DataProtectionPolicy)
 
-# Enum: DataStore::ContentConfig
+# Enum: Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ContentConfig
+{
+    package Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ContentConfig;
+    use constant {
+        CONTENT_CONFIG_UNSPECIFIED => 0,
+        NO_CONTENT => 1,
+        CONTENT_REQUIRED => 2,
+        PUBLIC_WEBSITE => 3,
+        GOOGLE_WORKSPACE => 4,
+    };
+}
 our $DataStore_CONTENT_CONFIG_UNSPECIFIED = 0;
 our $DataStore_NO_CONTENT = 1;
 our $DataStore_CONTENT_REQUIRED = 2;
 our $DataStore_PUBLIC_WEBSITE = 3;
 our $DataStore_GOOGLE_WORKSPACE = 4;
 
-# Enum: DataStore::ConfigurableBillingApproach
+# Enum: Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ConfigurableBillingApproach
+{
+    package Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ConfigurableBillingApproach;
+    use constant {
+        CONFIGURABLE_BILLING_APPROACH_UNSPECIFIED => 0,
+        CONFIGURABLE_SUBSCRIPTION_INDEXING_CORE => 1,
+        CONFIGURABLE_CONSUMPTION_EMBEDDING => 2,
+    };
+}
 our $DataStore_CONFIGURABLE_BILLING_APPROACH_UNSPECIFIED = 0;
 our $DataStore_CONFIGURABLE_SUBSCRIPTION_INDEXING_CORE = 1;
 our $DataStore_CONFIGURABLE_CONSUMPTION_EMBEDDING = 2;
@@ -532,7 +550,15 @@ our $DataStore_CONFIGURABLE_CONSUMPTION_EMBEDDING = 2;
     # Fields for NaturalLanguageQueryUnderstandingConfig
     # Field: mode Type: 14 (.google.cloud.discoveryengine.v1.NaturalLanguageQueryUnderstandingConfig.Mode)
 
-# Enum: NaturalLanguageQueryUnderstandingConfig::Mode
+# Enum: Google::Cloud::Discoveryengine::V1::DataStore::NaturalLanguageQueryUnderstandingConfig::Mode
+{
+    package Google::Cloud::Discoveryengine::V1::DataStore::NaturalLanguageQueryUnderstandingConfig::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        ENABLED => 2,
+    };
+}
 our $NaturalLanguageQueryUnderstandingConfig_MODE_UNSPECIFIED = 0;
 our $NaturalLanguageQueryUnderstandingConfig_DISABLED = 1;
 our $NaturalLanguageQueryUnderstandingConfig_ENABLED = 2;
@@ -544,7 +570,22 @@ our $NaturalLanguageQueryUnderstandingConfig_ENABLED = 2;
     # Field: super_admin_service_account Type: 9 ()
     # Field: super_admin_email_address Type: 9 ()
 
-# Enum: WorkspaceConfig::Type
+# Enum: Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type
+{
+    package Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        GOOGLE_DRIVE => 1,
+        GOOGLE_MAIL => 2,
+        GOOGLE_SITES => 3,
+        GOOGLE_CALENDAR => 4,
+        GOOGLE_CHAT => 5,
+        GOOGLE_GROUPS => 6,
+        GOOGLE_KEEP => 7,
+        GOOGLE_PEOPLE => 8,
+        GOOGLE_WORKSPACE => 9,
+    };
+}
 our $WorkspaceConfig_TYPE_UNSPECIFIED = 0;
 our $WorkspaceConfig_GOOGLE_DRIVE = 1;
 our $WorkspaceConfig_GOOGLE_MAIL = 2;
@@ -817,31 +858,35 @@ Optional. Specifies the data protection policy for the data store.
 
 =back
 
-=head3 Enum: DataStore::ContentConfig
+=head3 Enum: Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ContentConfig
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ContentConfig> (e.g. C<Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ContentConfig::CONTENT_CONFIG_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONTENT_CONFIG_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ContentConfig::CONTENT_CONFIG_UNSPECIFIED> => C<0>
 
-=item * C<NO_CONTENT> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ContentConfig::NO_CONTENT> => C<1>
 
-=item * C<CONTENT_REQUIRED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ContentConfig::CONTENT_REQUIRED> => C<2>
 
-=item * C<PUBLIC_WEBSITE> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ContentConfig::PUBLIC_WEBSITE> => C<3>
 
-=item * C<GOOGLE_WORKSPACE> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ContentConfig::GOOGLE_WORKSPACE> => C<4>
 
 =back
 
-=head3 Enum: DataStore::ConfigurableBillingApproach
+=head3 Enum: Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ConfigurableBillingApproach
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ConfigurableBillingApproach> (e.g. C<Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ConfigurableBillingApproach::CONFIGURABLE_BILLING_APPROACH_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONFIGURABLE_BILLING_APPROACH_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ConfigurableBillingApproach::CONFIGURABLE_BILLING_APPROACH_UNSPECIFIED> => C<0>
 
-=item * C<CONFIGURABLE_SUBSCRIPTION_INDEXING_CORE> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ConfigurableBillingApproach::CONFIGURABLE_SUBSCRIPTION_INDEXING_CORE> => C<1>
 
-=item * C<CONFIGURABLE_CONSUMPTION_EMBEDDING> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::DataStore::ConfigurableBillingApproach::CONFIGURABLE_CONSUMPTION_EMBEDDING> => C<2>
 
 =back
 
@@ -889,15 +934,17 @@ behavior defaults to
 
 =back
 
-=head3 Enum: NaturalLanguageQueryUnderstandingConfig::Mode
+=head3 Enum: Google::Cloud::Discoveryengine::V1::DataStore::NaturalLanguageQueryUnderstandingConfig::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::DataStore::NaturalLanguageQueryUnderstandingConfig::Mode> (e.g. C<Google::Cloud::Discoveryengine::V1::DataStore::NaturalLanguageQueryUnderstandingConfig::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::NaturalLanguageQueryUnderstandingConfig::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::NaturalLanguageQueryUnderstandingConfig::Mode::DISABLED> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::NaturalLanguageQueryUnderstandingConfig::Mode::ENABLED> => C<2>
 
 =back
 
@@ -943,29 +990,31 @@ connector data ingestion.
 
 =back
 
-=head3 Enum: WorkspaceConfig::Type
+=head3 Enum: Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type> (e.g. C<Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_DRIVE> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type::GOOGLE_DRIVE> => C<1>
 
-=item * C<GOOGLE_MAIL> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type::GOOGLE_MAIL> => C<2>
 
-=item * C<GOOGLE_SITES> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type::GOOGLE_SITES> => C<3>
 
-=item * C<GOOGLE_CALENDAR> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type::GOOGLE_CALENDAR> => C<4>
 
-=item * C<GOOGLE_CHAT> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type::GOOGLE_CHAT> => C<5>
 
-=item * C<GOOGLE_GROUPS> => C<6>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type::GOOGLE_GROUPS> => C<6>
 
-=item * C<GOOGLE_KEEP> => C<7>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type::GOOGLE_KEEP> => C<7>
 
-=item * C<GOOGLE_PEOPLE> => C<8>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type::GOOGLE_PEOPLE> => C<8>
 
-=item * C<GOOGLE_WORKSPACE> => C<9>
+=item * C<Google::Cloud::Discoveryengine::V1::DataStore::WorkspaceConfig::Type::GOOGLE_WORKSPACE> => C<9>
 
 =back
 

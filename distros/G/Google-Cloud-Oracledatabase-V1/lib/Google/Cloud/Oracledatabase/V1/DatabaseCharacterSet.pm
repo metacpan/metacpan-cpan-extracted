@@ -114,7 +114,15 @@ EOF
     # Field: character_set_type Type: 14 (.google.cloud.oracledatabase.v1.DatabaseCharacterSet.CharacterSetType)
     # Field: character_set Type: 9 ()
 
-# Enum: DatabaseCharacterSet::CharacterSetType
+# Enum: Google::Cloud::Oracledatabase::V1::DatabaseCharacterSet::DatabaseCharacterSet::CharacterSetType
+{
+    package Google::Cloud::Oracledatabase::V1::DatabaseCharacterSet::DatabaseCharacterSet::CharacterSetType;
+    use constant {
+        CHARACTER_SET_TYPE_UNSPECIFIED => 0,
+        DATABASE => 1,
+        NATIONAL => 2,
+    };
+}
 our $DatabaseCharacterSet_CHARACTER_SET_TYPE_UNSPECIFIED = 0;
 our $DatabaseCharacterSet_DATABASE = 1;
 our $DatabaseCharacterSet_NATIONAL = 2;
@@ -202,15 +210,17 @@ resource name.
 
 =back
 
-=head3 Enum: DatabaseCharacterSet::CharacterSetType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::DatabaseCharacterSet::DatabaseCharacterSet::CharacterSetType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::DatabaseCharacterSet::DatabaseCharacterSet::CharacterSetType> (e.g. C<Google::Cloud::Oracledatabase::V1::DatabaseCharacterSet::DatabaseCharacterSet::CharacterSetType::CHARACTER_SET_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CHARACTER_SET_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::DatabaseCharacterSet::DatabaseCharacterSet::CharacterSetType::CHARACTER_SET_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DATABASE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::DatabaseCharacterSet::DatabaseCharacterSet::CharacterSetType::DATABASE> => C<1>
 
-=item * C<NATIONAL> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::DatabaseCharacterSet::DatabaseCharacterSet::CharacterSetType::NATIONAL> => C<2>
 
 =back
 

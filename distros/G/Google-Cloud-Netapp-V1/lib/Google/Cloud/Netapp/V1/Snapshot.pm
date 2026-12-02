@@ -206,7 +206,19 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: labels Type: 11 (.google.cloud.netapp.v1.Snapshot.LabelsEntry)
 
-# Enum: Snapshot::State
+# Enum: Google::Cloud::Netapp::V1::Snapshot::Snapshot::State
+{
+    package Google::Cloud::Netapp::V1::Snapshot::Snapshot::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        READY => 1,
+        CREATING => 2,
+        DELETING => 3,
+        UPDATING => 4,
+        DISABLED => 5,
+        ERROR => 6,
+    };
+}
 our $Snapshot_STATE_UNSPECIFIED = 0;
 our $Snapshot_READY = 1;
 our $Snapshot_CREATING = 2;
@@ -484,23 +496,25 @@ Resource labels to represent user provided metadata.
 
 =back
 
-=head3 Enum: Snapshot::State
+=head3 Enum: Google::Cloud::Netapp::V1::Snapshot::Snapshot::State
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Snapshot::Snapshot::State> (e.g. C<Google::Cloud::Netapp::V1::Snapshot::Snapshot::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Snapshot::Snapshot::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Snapshot::Snapshot::State::READY> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Snapshot::Snapshot::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Netapp::V1::Snapshot::Snapshot::State::DELETING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Netapp::V1::Snapshot::Snapshot::State::UPDATING> => C<4>
 
-=item * C<DISABLED> => C<5>
+=item * C<Google::Cloud::Netapp::V1::Snapshot::Snapshot::State::DISABLED> => C<5>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Cloud::Netapp::V1::Snapshot::Snapshot::State::ERROR> => C<6>
 
 =back
 

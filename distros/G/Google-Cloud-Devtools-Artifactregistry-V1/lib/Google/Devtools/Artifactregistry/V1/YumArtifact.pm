@@ -117,7 +117,15 @@ EOF
     # Field: package_type Type: 14 (.google.devtools.artifactregistry.v1.YumArtifact.PackageType)
     # Field: architecture Type: 9 ()
 
-# Enum: YumArtifact::PackageType
+# Enum: Google::Devtools::Artifactregistry::V1::YumArtifact::YumArtifact::PackageType
+{
+    package Google::Devtools::Artifactregistry::V1::YumArtifact::YumArtifact::PackageType;
+    use constant {
+        PACKAGE_TYPE_UNSPECIFIED => 0,
+        BINARY => 1,
+        SOURCE => 2,
+    };
+}
 our $YumArtifact_PACKAGE_TYPE_UNSPECIFIED = 0;
 our $YumArtifact_BINARY = 1;
 our $YumArtifact_SOURCE = 2;
@@ -220,15 +228,17 @@ Output only. Operating system architecture of the artifact.
 
 =back
 
-=head3 Enum: YumArtifact::PackageType
+=head3 Enum: Google::Devtools::Artifactregistry::V1::YumArtifact::YumArtifact::PackageType
+
+Enum values are exposed as constants in C<Google::Devtools::Artifactregistry::V1::YumArtifact::YumArtifact::PackageType> (e.g. C<Google::Devtools::Artifactregistry::V1::YumArtifact::YumArtifact::PackageType::PACKAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PACKAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Artifactregistry::V1::YumArtifact::YumArtifact::PackageType::PACKAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BINARY> => C<1>
+=item * C<Google::Devtools::Artifactregistry::V1::YumArtifact::YumArtifact::PackageType::BINARY> => C<1>
 
-=item * C<SOURCE> => C<2>
+=item * C<Google::Devtools::Artifactregistry::V1::YumArtifact::YumArtifact::PackageType::SOURCE> => C<2>
 
 =back
 

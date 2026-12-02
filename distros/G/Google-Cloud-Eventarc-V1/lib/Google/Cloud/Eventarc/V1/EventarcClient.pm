@@ -10,20 +10,20 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Cloud::Eventarc::V1::LoggingConfig;
 use Google::Cloud::Eventarc::V1::Discovery;
-use Google::Cloud::Eventarc::V1::NetworkConfig;
+use Google::Cloud::Eventarc::V1::LoggingConfig;
 use Google::Cloud::Eventarc::V1::GoogleChannelConfig;
 use Google::Cloud::Eventarc::V1::ChannelConnection;
 use Google::Cloud::Eventarc::V1::Enrollment;
 use Google::Cloud::Eventarc::V1::Channel;
-use Google::Cloud::Eventarc::V1::Pipeline;
+use Google::Cloud::Eventarc::V1::NetworkConfig;
 use Google::Cloud::Eventarc::V1::MessageBus;
+use Google::Cloud::Eventarc::V1::Pipeline;
 use Google::Cloud::Eventarc::V1::GoogleApiSource;
 use Google::Cloud::Eventarc::V1::Trigger;
 use Google::Cloud::Eventarc::V1::Eventarc;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

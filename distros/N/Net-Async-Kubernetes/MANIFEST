@@ -12,6 +12,7 @@
 .claude/skills/nak-runtime/SKILL.md
 .claude/skills/nak-testing/SKILL.md
 .claude/skills/perl-net-async-kubernetes/SKILL.md
+.github/workflows/ci.yml
 .gitignore
 .worktreeinclude
 CLAUDE.md
@@ -37,11 +38,11 @@ misc/agent-context/.claude/agents/nak-pod-writer.md
 misc/agent-context/.claude/agents/nak-release-manager.md
 misc/agent-context/.claude/agents/nak-test-writer.md
 misc/agent-context/.claude/agents/nak-worker.md
+misc/agent-context/.claude/rules/.local.agent-delegation.md
+misc/agent-context/.claude/rules/.local.board-karr.md
 misc/agent-context/.claude/rules/.local.engineering-discipline.md
-misc/agent-context/.claude/rules/.local.getty-agent-delegation.md
 misc/agent-context/.claude/rules/.local.getty-cpan-release.md
-misc/agent-context/.claude/rules/.local.getty-publish-gate.md
-misc/agent-context/.claude/rules/.local.karr-coordination.md
+misc/agent-context/.claude/rules/.local.publish-gate.md
 misc/agent-context/.claude/rules/nak-rules.md
 misc/agent-context/.claude/skilletor.json
 misc/agent-context/.claude/skilletor.lock.json
@@ -51,6 +52,8 @@ misc/agent-context/.claude/skills/getty-perl-core/SKILL.md
 misc/agent-context/.claude/skills/getty-perl-core/references/dbic.md
 misc/agent-context/.claude/skills/getty-perl-pod/SKILL.md
 misc/agent-context/.claude/skills/getty-perl-release-author-getty/SKILL.md
+misc/agent-context/.claude/skills/getty-perl-release-author-getty/references/bundle-options.md
+misc/agent-context/.claude/skills/getty-perl-release-author-getty/references/license.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/SKILL.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/references/cards.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/references/claims.md
@@ -65,6 +68,10 @@ misc/agent-context/.claude/skills/nak-hazards/SKILL.md
 misc/agent-context/.claude/skills/nak-runtime/SKILL.md
 misc/agent-context/.claude/skills/nak-testing/SKILL.md
 misc/agent-context/.claude/skills/perl-io-async-future/SKILL.md
+misc/agent-context/.claude/skills/perl-io-async-future/references/async-await.md
+misc/agent-context/.claude/skills/perl-io-async-future/references/composition.md
+misc/agent-context/.claude/skills/perl-io-async-future/references/connect-reconnect.md
+misc/agent-context/.claude/skills/perl-io-async-future/references/notifier.md
 misc/agent-context/.claude/skills/perl-io-k8s-kubernetes-classes/SKILL.md
 misc/agent-context/.claude/skills/perl-kubernetes-rest/SKILL.md
 misc/agent-context/.claude/skills/perl-net-async-kubernetes/SKILL.md
@@ -124,6 +131,8 @@ t/49-log-bytes.t
 t/50-port-forward-data.t
 t/51-port-forward-listen.t
 t/52-list-paging.t
+t/53-mock-warnings-field-validation.t
+t/54-mock-watcher-warnings.t
 t/author-pod-syntax.t
 t/lib/FakeWebSocketClient.pm
 t/lib/Gizmo.pm

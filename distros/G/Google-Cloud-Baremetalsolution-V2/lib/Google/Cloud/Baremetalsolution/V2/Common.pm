@@ -54,6 +54,27 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Baremetalsolution::V2::Common::VolumePerformanceTier ===
+{
+    package Google::Cloud::Baremetalsolution::V2::Common::VolumePerformanceTier;
+    use constant {
+        VOLUME_PERFORMANCE_TIER_UNSPECIFIED => 0,
+        VOLUME_PERFORMANCE_TIER_SHARED => 1,
+        VOLUME_PERFORMANCE_TIER_ASSIGNED => 2,
+        VOLUME_PERFORMANCE_TIER_HT => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Baremetalsolution::V2::Common::WorkloadProfile ===
+{
+    package Google::Cloud::Baremetalsolution::V2::Common::WorkloadProfile;
+    use constant {
+        WORKLOAD_PROFILE_UNSPECIFIED => 0,
+        WORKLOAD_PROFILE_GENERIC => 1,
+        WORKLOAD_PROFILE_HANA => 2,
+    };
+}
+
 # Message definitions
 
 1;
@@ -71,6 +92,38 @@ Google::Cloud::Baremetalsolution::V2::Common - Compiled Protocol Buffers message
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/baremetalsolution/v2/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Baremetalsolution::V2::Common::VolumePerformanceTier
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Common::VolumePerformanceTier> (e.g. C<Google::Cloud::Baremetalsolution::V2::Common::VolumePerformanceTier::VOLUME_PERFORMANCE_TIER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Baremetalsolution::V2::Common::VolumePerformanceTier::VOLUME_PERFORMANCE_TIER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Baremetalsolution::V2::Common::VolumePerformanceTier::VOLUME_PERFORMANCE_TIER_SHARED> => C<1>
+
+=item * C<Google::Cloud::Baremetalsolution::V2::Common::VolumePerformanceTier::VOLUME_PERFORMANCE_TIER_ASSIGNED> => C<2>
+
+=item * C<Google::Cloud::Baremetalsolution::V2::Common::VolumePerformanceTier::VOLUME_PERFORMANCE_TIER_HT> => C<3>
+
+=back
+
+=head2 Google::Cloud::Baremetalsolution::V2::Common::WorkloadProfile
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Common::WorkloadProfile> (e.g. C<Google::Cloud::Baremetalsolution::V2::Common::WorkloadProfile::WORKLOAD_PROFILE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Baremetalsolution::V2::Common::WorkloadProfile::WORKLOAD_PROFILE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Baremetalsolution::V2::Common::WorkloadProfile::WORKLOAD_PROFILE_GENERIC> => C<1>
+
+=item * C<Google::Cloud::Baremetalsolution::V2::Common::WorkloadProfile::WORKLOAD_PROFILE_HANA> => C<2>
+
+=back
 
 =head1 SEE ALSO
 

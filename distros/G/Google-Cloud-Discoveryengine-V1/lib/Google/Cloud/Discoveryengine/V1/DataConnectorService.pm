@@ -211,22 +211,6 @@ EOF
 # === Service Client: Google::Cloud::Discoveryengine::V1::DataConnectorService::DataConnectorServiceClient ===
 package Google::Cloud::Discoveryengine::V1::DataConnectorService::DataConnectorServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::DataConnectorService::DataConnectorServiceClient
-
-Client stub representing the remote C<DataConnectorService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -316,11 +300,47 @@ Google::Cloud::Discoveryengine::V1::DataConnectorService - Compiled Protocol Buf
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::DataConnectorService::DataConnectorServiceClient->new();
+    my $resp   = $client->set_up_data_connector($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/data_connector_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::DataConnectorService::DataConnectorServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.DataConnectorService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::DataConnectorService::DataConnectorServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<set_up_data_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.DataConnectorService.SetUpDataConnector>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::DataConnectorService::SetUpDataConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_data_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.DataConnectorService.GetDataConnector>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::DataConnectorService::GetDataConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector> object.
+
+=item * B<update_data_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.DataConnectorService.UpdateDataConnector>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::DataConnectorService::UpdateDataConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector> object.
+
+=back
 
 =head1 MESSAGES
 

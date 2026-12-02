@@ -307,7 +307,15 @@ EOF
     # Field: include_renditions Type: 11 (.google.cloud.video.stitcher.v1.RenditionFilter)
     # Field: bitrate_order Type: 14 (.google.cloud.video.stitcher.v1.ManifestOptions.OrderPolicy)
 
-# Enum: ManifestOptions::OrderPolicy
+# Enum: Google::Cloud::Video::Stitcher::V1::Sessions::ManifestOptions::OrderPolicy
+{
+    package Google::Cloud::Video::Stitcher::V1::Sessions::ManifestOptions::OrderPolicy;
+    use constant {
+        ORDER_POLICY_UNSPECIFIED => 0,
+        ASCENDING => 1,
+        DESCENDING => 2,
+    };
+}
 our $ManifestOptions_ORDER_POLICY_UNSPECIFIED = 0;
 our $ManifestOptions_ASCENDING = 1;
 our $ManifestOptions_DESCENDING = 2;
@@ -663,15 +671,17 @@ renditions by bitrate according to the ordering policy.
 
 =back
 
-=head3 Enum: ManifestOptions::OrderPolicy
+=head3 Enum: Google::Cloud::Video::Stitcher::V1::Sessions::ManifestOptions::OrderPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Stitcher::V1::Sessions::ManifestOptions::OrderPolicy> (e.g. C<Google::Cloud::Video::Stitcher::V1::Sessions::ManifestOptions::OrderPolicy::ORDER_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ORDER_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Stitcher::V1::Sessions::ManifestOptions::OrderPolicy::ORDER_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<ASCENDING> => C<1>
+=item * C<Google::Cloud::Video::Stitcher::V1::Sessions::ManifestOptions::OrderPolicy::ASCENDING> => C<1>
 
-=item * C<DESCENDING> => C<2>
+=item * C<Google::Cloud::Video::Stitcher::V1::Sessions::ManifestOptions::OrderPolicy::DESCENDING> => C<2>
 
 =back
 

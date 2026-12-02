@@ -2,7 +2,7 @@ package RxPerl::Subscriber;
 use strict;
 use warnings;
 
-our $VERSION = "v6.29.8";
+our $VERSION = "v6.30.0";
 
 sub next {
     my $self = shift;

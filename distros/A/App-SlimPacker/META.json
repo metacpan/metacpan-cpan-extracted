@@ -34,7 +34,7 @@
          "requires" : {
             "App::FatPacker" : "0",
             "Module::CoreList" : "3.07",
-            "PPI" : "0",
+            "PPI" : "1.277",
             "perl" : "5.010"
          }
       },
@@ -53,6 +53,6 @@
          "url" : "https://github.com/nicomen/App-SlimPacker"
       }
    },
-   "version" : "0.10",
+   "version" : "0.12",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -749,7 +749,19 @@ EOF
     # Field: filter Type: 11 (.google.cloud.gkebackup.v1.Restore.Filter)
     # Field: volume_data_restore_policy_overrides Type: 11 (.google.cloud.gkebackup.v1.VolumeDataRestorePolicyOverride)
 
-# Enum: Restore::State
+# Enum: Google::Cloud::Gkebackup::V1::Restore::Restore::State
+{
+    package Google::Cloud::Gkebackup::V1::Restore::Restore::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        IN_PROGRESS => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        DELETING => 5,
+        VALIDATING => 6,
+    };
+}
 our $Restore_STATE_UNSPECIFIED = 0;
 our $Restore_CREATING = 1;
 our $Restore_IN_PROGRESS = 2;
@@ -774,18 +786,46 @@ our $Restore_VALIDATING = 6;
     # Field: volume_data_restore_policy_bindings Type: 11 (.google.cloud.gkebackup.v1.RestoreConfig.VolumeDataRestorePolicyBinding)
     # Field: restore_order Type: 11 (.google.cloud.gkebackup.v1.RestoreConfig.RestoreOrder)
 
-# Enum: RestoreConfig::VolumeDataRestorePolicy
+# Enum: Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::VolumeDataRestorePolicy
+{
+    package Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::VolumeDataRestorePolicy;
+    use constant {
+        VOLUME_DATA_RESTORE_POLICY_UNSPECIFIED => 0,
+        RESTORE_VOLUME_DATA_FROM_BACKUP => 1,
+        REUSE_VOLUME_HANDLE_FROM_BACKUP => 2,
+        NO_VOLUME_DATA_RESTORATION => 3,
+    };
+}
 our $RestoreConfig_VOLUME_DATA_RESTORE_POLICY_UNSPECIFIED = 0;
 our $RestoreConfig_RESTORE_VOLUME_DATA_FROM_BACKUP = 1;
 our $RestoreConfig_REUSE_VOLUME_HANDLE_FROM_BACKUP = 2;
 our $RestoreConfig_NO_VOLUME_DATA_RESTORATION = 3;
 
-# Enum: RestoreConfig::ClusterResourceConflictPolicy
+# Enum: Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::ClusterResourceConflictPolicy
+{
+    package Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::ClusterResourceConflictPolicy;
+    use constant {
+        CLUSTER_RESOURCE_CONFLICT_POLICY_UNSPECIFIED => 0,
+        USE_EXISTING_VERSION => 1,
+        USE_BACKUP_VERSION => 2,
+    };
+}
 our $RestoreConfig_CLUSTER_RESOURCE_CONFLICT_POLICY_UNSPECIFIED = 0;
 our $RestoreConfig_USE_EXISTING_VERSION = 1;
 our $RestoreConfig_USE_BACKUP_VERSION = 2;
 
-# Enum: RestoreConfig::NamespacedResourceRestoreMode
+# Enum: Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::NamespacedResourceRestoreMode
+{
+    package Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::NamespacedResourceRestoreMode;
+    use constant {
+        NAMESPACED_RESOURCE_RESTORE_MODE_UNSPECIFIED => 0,
+        DELETE_AND_RESTORE => 1,
+        FAIL_ON_CONFLICT => 2,
+        MERGE_SKIP_ON_CONFLICT => 3,
+        MERGE_REPLACE_VOLUME_ON_CONFLICT => 4,
+        MERGE_REPLACE_ON_CONFLICT => 5,
+    };
+}
 our $RestoreConfig_NAMESPACED_RESOURCE_RESTORE_MODE_UNSPECIFIED = 0;
 our $RestoreConfig_DELETE_AND_RESTORE = 1;
 our $RestoreConfig_FAIL_ON_CONFLICT = 2;
@@ -1007,23 +1047,25 @@ the Restore Config for override-scoped resources.
 
 =back
 
-=head3 Enum: Restore::State
+=head3 Enum: Google::Cloud::Gkebackup::V1::Restore::Restore::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::V1::Restore::Restore::State> (e.g. C<Google::Cloud::Gkebackup::V1::Restore::Restore::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::Restore::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::Restore::State::CREATING> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::Restore::State::IN_PROGRESS> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::Restore::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::Restore::State::FAILED> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::Restore::State::DELETING> => C<5>
 
-=item * C<VALIDATING> => C<6>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::Restore::State::VALIDATING> => C<6>
 
 =back
 
@@ -1144,47 +1186,53 @@ Optional. RestoreOrder contains custom ordering to use on a Restore.
 
 =back
 
-=head3 Enum: RestoreConfig::VolumeDataRestorePolicy
+=head3 Enum: Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::VolumeDataRestorePolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::VolumeDataRestorePolicy> (e.g. C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::VolumeDataRestorePolicy::VOLUME_DATA_RESTORE_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VOLUME_DATA_RESTORE_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::VolumeDataRestorePolicy::VOLUME_DATA_RESTORE_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<RESTORE_VOLUME_DATA_FROM_BACKUP> => C<1>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::VolumeDataRestorePolicy::RESTORE_VOLUME_DATA_FROM_BACKUP> => C<1>
 
-=item * C<REUSE_VOLUME_HANDLE_FROM_BACKUP> => C<2>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::VolumeDataRestorePolicy::REUSE_VOLUME_HANDLE_FROM_BACKUP> => C<2>
 
-=item * C<NO_VOLUME_DATA_RESTORATION> => C<3>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::VolumeDataRestorePolicy::NO_VOLUME_DATA_RESTORATION> => C<3>
 
 =back
 
-=head3 Enum: RestoreConfig::ClusterResourceConflictPolicy
+=head3 Enum: Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::ClusterResourceConflictPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::ClusterResourceConflictPolicy> (e.g. C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::ClusterResourceConflictPolicy::CLUSTER_RESOURCE_CONFLICT_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLUSTER_RESOURCE_CONFLICT_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::ClusterResourceConflictPolicy::CLUSTER_RESOURCE_CONFLICT_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<USE_EXISTING_VERSION> => C<1>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::ClusterResourceConflictPolicy::USE_EXISTING_VERSION> => C<1>
 
-=item * C<USE_BACKUP_VERSION> => C<2>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::ClusterResourceConflictPolicy::USE_BACKUP_VERSION> => C<2>
 
 =back
 
-=head3 Enum: RestoreConfig::NamespacedResourceRestoreMode
+=head3 Enum: Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::NamespacedResourceRestoreMode
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::NamespacedResourceRestoreMode> (e.g. C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::NamespacedResourceRestoreMode::NAMESPACED_RESOURCE_RESTORE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NAMESPACED_RESOURCE_RESTORE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::NamespacedResourceRestoreMode::NAMESPACED_RESOURCE_RESTORE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DELETE_AND_RESTORE> => C<1>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::NamespacedResourceRestoreMode::DELETE_AND_RESTORE> => C<1>
 
-=item * C<FAIL_ON_CONFLICT> => C<2>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::NamespacedResourceRestoreMode::FAIL_ON_CONFLICT> => C<2>
 
-=item * C<MERGE_SKIP_ON_CONFLICT> => C<3>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::NamespacedResourceRestoreMode::MERGE_SKIP_ON_CONFLICT> => C<3>
 
-=item * C<MERGE_REPLACE_VOLUME_ON_CONFLICT> => C<4>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::NamespacedResourceRestoreMode::MERGE_REPLACE_VOLUME_ON_CONFLICT> => C<4>
 
-=item * C<MERGE_REPLACE_ON_CONFLICT> => C<5>
+=item * C<Google::Cloud::Gkebackup::V1::Restore::RestoreConfig::NamespacedResourceRestoreMode::MERGE_REPLACE_ON_CONFLICT> => C<5>
 
 =back
 

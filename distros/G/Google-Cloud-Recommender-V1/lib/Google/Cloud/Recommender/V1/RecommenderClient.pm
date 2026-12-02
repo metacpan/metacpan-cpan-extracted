@@ -10,13 +10,13 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Cloud::Recommender::V1::Recommendation;
-use Google::Cloud::Recommender::V1::InsightTypeConfig;
 use Google::Cloud::Recommender::V1::RecommenderConfig;
 use Google::Cloud::Recommender::V1::Insight;
+use Google::Cloud::Recommender::V1::InsightTypeConfig;
+use Google::Cloud::Recommender::V1::Recommendation;
 use Google::Cloud::Recommender::V1::RecommenderService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

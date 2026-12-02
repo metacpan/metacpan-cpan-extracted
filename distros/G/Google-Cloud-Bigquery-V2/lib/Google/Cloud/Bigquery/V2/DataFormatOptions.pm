@@ -66,7 +66,16 @@ EOF
     # Field: use_int64_timestamp Type: 8 ()
     # Field: timestamp_output_format Type: 14 (.google.cloud.bigquery.v2.DataFormatOptions.TimestampOutputFormat)
 
-# Enum: DataFormatOptions::TimestampOutputFormat
+# Enum: Google::Cloud::Bigquery::V2::DataFormatOptions::DataFormatOptions::TimestampOutputFormat
+{
+    package Google::Cloud::Bigquery::V2::DataFormatOptions::DataFormatOptions::TimestampOutputFormat;
+    use constant {
+        TIMESTAMP_OUTPUT_FORMAT_UNSPECIFIED => 0,
+        FLOAT64 => 1,
+        INT64 => 2,
+        ISO8601_STRING => 3,
+    };
+}
 our $DataFormatOptions_TIMESTAMP_OUTPUT_FORMAT_UNSPECIFIED = 0;
 our $DataFormatOptions_FLOAT64 = 1;
 our $DataFormatOptions_INT64 = 2;
@@ -135,17 +144,19 @@ as compared to the existing `use_int64_timestamp` option.
 
 =back
 
-=head3 Enum: DataFormatOptions::TimestampOutputFormat
+=head3 Enum: Google::Cloud::Bigquery::V2::DataFormatOptions::DataFormatOptions::TimestampOutputFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::DataFormatOptions::DataFormatOptions::TimestampOutputFormat> (e.g. C<Google::Cloud::Bigquery::V2::DataFormatOptions::DataFormatOptions::TimestampOutputFormat::TIMESTAMP_OUTPUT_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIMESTAMP_OUTPUT_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::DataFormatOptions::DataFormatOptions::TimestampOutputFormat::TIMESTAMP_OUTPUT_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<FLOAT64> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::DataFormatOptions::DataFormatOptions::TimestampOutputFormat::FLOAT64> => C<1>
 
-=item * C<INT64> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::DataFormatOptions::DataFormatOptions::TimestampOutputFormat::INT64> => C<2>
 
-=item * C<ISO8601_STRING> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::DataFormatOptions::DataFormatOptions::TimestampOutputFormat::ISO8601_STRING> => C<3>
 
 =back
 

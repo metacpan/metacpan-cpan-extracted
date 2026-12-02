@@ -371,22 +371,6 @@ EOF
 # === Service Client: Google::Cloud::Run::V2::Task::TasksClient ===
 package Google::Cloud::Run::V2::Task::TasksClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Run::V2::Task::TasksClient
-
-Client stub representing the remote C<Tasks> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<run.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -460,11 +444,42 @@ Google::Cloud::Run::V2::Task - Compiled Protocol Buffers messages for google/clo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Run::V2::Task::TasksClient->new();
+    my $resp   = $client->get_task($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/run/v2/task.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Run::V2::Task::TasksClient
+
+gRPC client stub for C<google.cloud.run.v2.Tasks> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Run::V2::Task::TasksClient->new(
+        target      => 'run.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_task>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Tasks.GetTask>.
+Accepts a C<Google::Cloud::Run::V2::Task::GetTaskRequest> object (or hashref) and returns a C<Google::Cloud::Run::V2::Task::Task> object.
+
+=item * B<list_tasks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Tasks.ListTasks>.
+Accepts a C<Google::Cloud::Run::V2::Task::ListTasksRequest> object (or hashref) and returns a C<Google::Cloud::Run::V2::Task::ListTasksResponse> object.
+
+=back
 
 =head1 MESSAGES
 

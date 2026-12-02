@@ -282,7 +282,18 @@ EOF
     # Field: approver Type: 9 ()
     # Field: etag Type: 9 ()
 
-# Enum: ChangeRequest::State
+# Enum: Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::State
+{
+    package Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        NEW => 1,
+        APPROVED => 2,
+        REJECTED => 3,
+        EXPIRED => 4,
+        REVOKED => 5,
+    };
+}
 our $ChangeRequest_STATE_UNSPECIFIED = 0;
 our $ChangeRequest_NEW = 1;
 our $ChangeRequest_APPROVED = 2;
@@ -290,7 +301,28 @@ our $ChangeRequest_REJECTED = 3;
 our $ChangeRequest_EXPIRED = 4;
 our $ChangeRequest_REVOKED = 5;
 
-# Enum: ChangeRequest::ChangeType
+# Enum: Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType
+{
+    package Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType;
+    use constant {
+        CHANGE_TYPE_UNSPECIFIED => 0,
+        CREATE_ENTRY => 1,
+        UPDATE_ENTRY => 2,
+        DELETE_ENTRY => 3,
+        CREATE_ENTRY_LINK => 4,
+        DELETE_ENTRY_LINK => 5,
+        CREATE_GLOSSARY => 7,
+        UPDATE_GLOSSARY => 8,
+        DELETE_GLOSSARY => 9,
+        CREATE_GLOSSARY_CATEGORY => 10,
+        UPDATE_GLOSSARY_CATEGORY => 11,
+        DELETE_GLOSSARY_CATEGORY => 13,
+        CREATE_GLOSSARY_TERM => 14,
+        UPDATE_GLOSSARY_TERM => 15,
+        DELETE_GLOSSARY_TERM => 17,
+        REQUEST_DATA_PRODUCT_ACCESS => 33,
+    };
+}
 our $ChangeRequest_CHANGE_TYPE_UNSPECIFIED = 0;
 our $ChangeRequest_CREATE_ENTRY = 1;
 our $ChangeRequest_UPDATE_ENTRY = 2;
@@ -542,59 +574,63 @@ before proceeding.
 
 =back
 
-=head3 Enum: ChangeRequest::State
+=head3 Enum: Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::State> (e.g. C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<NEW> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::State::NEW> => C<1>
 
-=item * C<APPROVED> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::State::APPROVED> => C<2>
 
-=item * C<REJECTED> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::State::REJECTED> => C<3>
 
-=item * C<EXPIRED> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::State::EXPIRED> => C<4>
 
-=item * C<REVOKED> => C<5>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::State::REVOKED> => C<5>
 
 =back
 
-=head3 Enum: ChangeRequest::ChangeType
+=head3 Enum: Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType> (e.g. C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::CHANGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CHANGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::CHANGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CREATE_ENTRY> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::CREATE_ENTRY> => C<1>
 
-=item * C<UPDATE_ENTRY> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::UPDATE_ENTRY> => C<2>
 
-=item * C<DELETE_ENTRY> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::DELETE_ENTRY> => C<3>
 
-=item * C<CREATE_ENTRY_LINK> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::CREATE_ENTRY_LINK> => C<4>
 
-=item * C<DELETE_ENTRY_LINK> => C<5>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::DELETE_ENTRY_LINK> => C<5>
 
-=item * C<CREATE_GLOSSARY> => C<7>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::CREATE_GLOSSARY> => C<7>
 
-=item * C<UPDATE_GLOSSARY> => C<8>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::UPDATE_GLOSSARY> => C<8>
 
-=item * C<DELETE_GLOSSARY> => C<9>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::DELETE_GLOSSARY> => C<9>
 
-=item * C<CREATE_GLOSSARY_CATEGORY> => C<10>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::CREATE_GLOSSARY_CATEGORY> => C<10>
 
-=item * C<UPDATE_GLOSSARY_CATEGORY> => C<11>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::UPDATE_GLOSSARY_CATEGORY> => C<11>
 
-=item * C<DELETE_GLOSSARY_CATEGORY> => C<13>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::DELETE_GLOSSARY_CATEGORY> => C<13>
 
-=item * C<CREATE_GLOSSARY_TERM> => C<14>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::CREATE_GLOSSARY_TERM> => C<14>
 
-=item * C<UPDATE_GLOSSARY_TERM> => C<15>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::UPDATE_GLOSSARY_TERM> => C<15>
 
-=item * C<DELETE_GLOSSARY_TERM> => C<17>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::DELETE_GLOSSARY_TERM> => C<17>
 
-=item * C<REQUEST_DATA_PRODUCT_ACCESS> => C<33>
+=item * C<Google::Cloud::Dataplex::V1::ApprovalWorkflow::ChangeRequest::ChangeType::REQUEST_DATA_PRODUCT_ACCESS> => C<33>
 
 =back
 

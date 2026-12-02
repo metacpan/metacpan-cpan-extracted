@@ -302,7 +302,15 @@ EOF
     # Field: parent_span_id Type: 6 ()
     # Field: labels Type: 11 (.google.devtools.cloudtrace.v1.TraceSpan.LabelsEntry)
 
-# Enum: TraceSpan::SpanKind
+# Enum: Google::Devtools::Cloudtrace::V1::Trace::TraceSpan::SpanKind
+{
+    package Google::Devtools::Cloudtrace::V1::Trace::TraceSpan::SpanKind;
+    use constant {
+        SPAN_KIND_UNSPECIFIED => 0,
+        RPC_SERVER => 1,
+        RPC_CLIENT => 2,
+    };
+}
 our $TraceSpan_SPAN_KIND_UNSPECIFIED = 0;
 our $TraceSpan_RPC_SERVER = 1;
 our $TraceSpan_RPC_CLIENT = 2;
@@ -318,7 +326,16 @@ our $TraceSpan_RPC_CLIENT = 2;
     # Field: filter Type: 9 ()
     # Field: order_by Type: 9 ()
 
-# Enum: ListTracesRequest::ViewType
+# Enum: Google::Devtools::Cloudtrace::V1::Trace::ListTracesRequest::ViewType
+{
+    package Google::Devtools::Cloudtrace::V1::Trace::ListTracesRequest::ViewType;
+    use constant {
+        VIEW_TYPE_UNSPECIFIED => 0,
+        MINIMAL => 1,
+        ROOTSPAN => 2,
+        COMPLETE => 3,
+    };
+}
 our $ListTracesRequest_VIEW_TYPE_UNSPECIFIED = 0;
 our $ListTracesRequest_MINIMAL = 1;
 our $ListTracesRequest_ROOTSPAN = 2;
@@ -341,22 +358,6 @@ our $ListTracesRequest_COMPLETE = 3;
 
 # === Service Client: Google::Devtools::Cloudtrace::V1::Trace::TraceServiceClient ===
 package Google::Devtools::Cloudtrace::V1::Trace::TraceServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Devtools::Cloudtrace::V1::Trace::TraceServiceClient
-
-Client stub representing the remote C<TraceService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devtools.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -446,11 +447,47 @@ Google::Devtools::Cloudtrace::V1::Trace - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devtools::Cloudtrace::V1::Trace::TraceServiceClient->new();
+    my $resp   = $client->list_traces($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/cloudtrace/v1/trace.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devtools::Cloudtrace::V1::Trace::TraceServiceClient
+
+gRPC client stub for C<google.devtools.cloudtrace.v1.TraceService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devtools::Cloudtrace::V1::Trace::TraceServiceClient->new(
+        target      => 'devtools.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_traces>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudtrace.v1.TraceService.ListTraces>.
+Accepts a C<Google::Devtools::Cloudtrace::V1::Trace::ListTracesRequest> object (or hashref) and returns a C<Google::Devtools::Cloudtrace::V1::Trace::ListTracesResponse> object.
+
+=item * B<get_trace>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudtrace.v1.TraceService.GetTrace>.
+Accepts a C<Google::Devtools::Cloudtrace::V1::Trace::GetTraceRequest> object (or hashref) and returns a C<Google::Devtools::Cloudtrace::V1::Trace::Trace> object.
+
+=item * B<patch_traces>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudtrace.v1.TraceService.PatchTraces>.
+Accepts a C<Google::Devtools::Cloudtrace::V1::Trace::PatchTracesRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -607,15 +644,17 @@ Predefined labels include:
 
 =back
 
-=head3 Enum: TraceSpan::SpanKind
+=head3 Enum: Google::Devtools::Cloudtrace::V1::Trace::TraceSpan::SpanKind
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudtrace::V1::Trace::TraceSpan::SpanKind> (e.g. C<Google::Devtools::Cloudtrace::V1::Trace::TraceSpan::SpanKind::SPAN_KIND_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SPAN_KIND_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudtrace::V1::Trace::TraceSpan::SpanKind::SPAN_KIND_UNSPECIFIED> => C<0>
 
-=item * C<RPC_SERVER> => C<1>
+=item * C<Google::Devtools::Cloudtrace::V1::Trace::TraceSpan::SpanKind::RPC_SERVER> => C<1>
 
-=item * C<RPC_CLIENT> => C<2>
+=item * C<Google::Devtools::Cloudtrace::V1::Trace::TraceSpan::SpanKind::RPC_CLIENT> => C<2>
 
 =back
 
@@ -727,17 +766,19 @@ Only one sort field is permitted.
 
 =back
 
-=head3 Enum: ListTracesRequest::ViewType
+=head3 Enum: Google::Devtools::Cloudtrace::V1::Trace::ListTracesRequest::ViewType
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudtrace::V1::Trace::ListTracesRequest::ViewType> (e.g. C<Google::Devtools::Cloudtrace::V1::Trace::ListTracesRequest::ViewType::VIEW_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VIEW_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudtrace::V1::Trace::ListTracesRequest::ViewType::VIEW_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MINIMAL> => C<1>
+=item * C<Google::Devtools::Cloudtrace::V1::Trace::ListTracesRequest::ViewType::MINIMAL> => C<1>
 
-=item * C<ROOTSPAN> => C<2>
+=item * C<Google::Devtools::Cloudtrace::V1::Trace::ListTracesRequest::ViewType::ROOTSPAN> => C<2>
 
-=item * C<COMPLETE> => C<3>
+=item * C<Google::Devtools::Cloudtrace::V1::Trace::ListTracesRequest::ViewType::COMPLETE> => C<3>
 
 =back
 

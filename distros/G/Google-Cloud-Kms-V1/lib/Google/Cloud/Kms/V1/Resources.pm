@@ -1269,6 +1269,38 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Kms::V1::Resources::ProtectionLevel ===
+{
+    package Google::Cloud::Kms::V1::Resources::ProtectionLevel;
+    use constant {
+        PROTECTION_LEVEL_UNSPECIFIED => 0,
+        SOFTWARE => 1,
+        HSM => 2,
+        EXTERNAL => 3,
+        EXTERNAL_VPC => 4,
+        HSM_SINGLE_TENANT => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Kms::V1::Resources::AccessReason ===
+{
+    package Google::Cloud::Kms::V1::Resources::AccessReason;
+    use constant {
+        REASON_UNSPECIFIED => 0,
+        CUSTOMER_INITIATED_SUPPORT => 1,
+        GOOGLE_INITIATED_SERVICE => 2,
+        THIRD_PARTY_DATA_REQUEST => 3,
+        GOOGLE_INITIATED_REVIEW => 4,
+        CUSTOMER_INITIATED_ACCESS => 5,
+        GOOGLE_INITIATED_SYSTEM_OPERATION => 6,
+        REASON_NOT_EXPECTED => 7,
+        MODIFIED_CUSTOMER_INITIATED_ACCESS => 8,
+        MODIFIED_GOOGLE_INITIATED_SYSTEM_OPERATION => 9,
+        GOOGLE_RESPONSE_TO_PRODUCTION_ALERT => 10,
+        CUSTOMER_AUTHORIZED_WORKFLOW_SERVICING => 11,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Kms::V1::Resources::KeyRing ===
@@ -1291,7 +1323,20 @@ EOF
     # Field: crypto_key_backend Type: 9 ()
     # Field: key_access_justifications_policy Type: 11 (.google.cloud.kms.v1.KeyAccessJustificationsPolicy)
 
-# Enum: CryptoKey::CryptoKeyPurpose
+# Enum: Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose
+{
+    package Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose;
+    use constant {
+        CRYPTO_KEY_PURPOSE_UNSPECIFIED => 0,
+        ENCRYPT_DECRYPT => 1,
+        ASYMMETRIC_SIGN => 5,
+        ASYMMETRIC_DECRYPT => 6,
+        RAW_ENCRYPT_DECRYPT => 7,
+        MAC => 9,
+        KEY_ENCAPSULATION => 10,
+        AES_WRAPPING => 11,
+    };
+}
 our $CryptoKey_CRYPTO_KEY_PURPOSE_UNSPECIFIED = 0;
 our $CryptoKey_ENCRYPT_DECRYPT = 1;
 our $CryptoKey_ASYMMETRIC_SIGN = 5;
@@ -1312,7 +1357,16 @@ our $CryptoKey_AES_WRAPPING = 11;
     # Field: content Type: 12 ()
     # Field: cert_chains Type: 11 (.google.cloud.kms.v1.KeyOperationAttestation.CertificateChains)
 
-# Enum: KeyOperationAttestation::AttestationFormat
+# Enum: Google::Cloud::Kms::V1::Resources::KeyOperationAttestation::AttestationFormat
+{
+    package Google::Cloud::Kms::V1::Resources::KeyOperationAttestation::AttestationFormat;
+    use constant {
+        ATTESTATION_FORMAT_UNSPECIFIED => 0,
+        CAVIUM_V1_COMPRESSED => 3,
+        CAVIUM_V2_COMPRESSED => 4,
+        CAVIUM_V209 => 5,
+    };
+}
 our $KeyOperationAttestation_ATTESTATION_FORMAT_UNSPECIFIED = 0;
 our $KeyOperationAttestation_CAVIUM_V1_COMPRESSED = 3;
 our $KeyOperationAttestation_CAVIUM_V2_COMPRESSED = 4;
@@ -1339,7 +1393,60 @@ our $KeyOperationAttestation_CAVIUM_V209 = 5;
     # Field: trusted_wrapping_enabled Type: 8 ()
     # Field: hsm_trusted Type: 8 ()
 
-# Enum: CryptoKeyVersion::CryptoKeyVersionAlgorithm
+# Enum: Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm
+{
+    package Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm;
+    use constant {
+        CRYPTO_KEY_VERSION_ALGORITHM_UNSPECIFIED => 0,
+        GOOGLE_SYMMETRIC_ENCRYPTION => 1,
+        AES_128_GCM => 41,
+        AES_256_GCM => 19,
+        AES_128_CBC => 42,
+        AES_256_CBC => 43,
+        AES_128_CTR => 44,
+        AES_256_CTR => 45,
+        RSA_SIGN_PSS_2048_SHA256 => 2,
+        RSA_SIGN_PSS_3072_SHA256 => 3,
+        RSA_SIGN_PSS_4096_SHA256 => 4,
+        RSA_SIGN_PSS_4096_SHA512 => 15,
+        RSA_SIGN_PKCS1_2048_SHA256 => 5,
+        RSA_SIGN_PKCS1_3072_SHA256 => 6,
+        RSA_SIGN_PKCS1_4096_SHA256 => 7,
+        RSA_SIGN_PKCS1_4096_SHA512 => 16,
+        RSA_SIGN_RAW_PKCS1_2048 => 28,
+        RSA_SIGN_RAW_PKCS1_3072 => 29,
+        RSA_SIGN_RAW_PKCS1_4096 => 30,
+        RSA_DECRYPT_OAEP_2048_SHA256 => 8,
+        RSA_DECRYPT_OAEP_3072_SHA256 => 9,
+        RSA_DECRYPT_OAEP_4096_SHA256 => 10,
+        RSA_DECRYPT_OAEP_4096_SHA512 => 17,
+        RSA_DECRYPT_OAEP_2048_SHA1 => 37,
+        RSA_DECRYPT_OAEP_3072_SHA1 => 38,
+        RSA_DECRYPT_OAEP_4096_SHA1 => 39,
+        EC_SIGN_P256_SHA256 => 12,
+        EC_SIGN_P384_SHA384 => 13,
+        EC_SIGN_SECP256K1_SHA256 => 31,
+        EC_SIGN_ED25519 => 40,
+        HMAC_SHA256 => 32,
+        HMAC_SHA1 => 33,
+        HMAC_SHA384 => 34,
+        HMAC_SHA512 => 35,
+        HMAC_SHA224 => 36,
+        EXTERNAL_SYMMETRIC_ENCRYPTION => 18,
+        ML_KEM_768 => 47,
+        ML_KEM_1024 => 48,
+        KEM_XWING => 63,
+        PQ_SIGN_ML_DSA_44 => 68,
+        PQ_SIGN_ML_DSA_65 => 56,
+        PQ_SIGN_ML_DSA_87 => 69,
+        PQ_SIGN_SLH_DSA_SHA2_128S => 57,
+        PQ_SIGN_HASH_SLH_DSA_SHA2_128S_SHA256 => 60,
+        PQ_SIGN_ML_DSA_44_EXTERNAL_MU => 70,
+        PQ_SIGN_ML_DSA_65_EXTERNAL_MU => 67,
+        PQ_SIGN_ML_DSA_87_EXTERNAL_MU => 71,
+        AES_256_KWP => 73,
+    };
+}
 our $CryptoKeyVersion_CRYPTO_KEY_VERSION_ALGORITHM_UNSPECIFIED = 0;
 our $CryptoKeyVersion_GOOGLE_SYMMETRIC_ENCRYPTION = 1;
 our $CryptoKeyVersion_AES_128_GCM = 41;
@@ -1389,7 +1496,23 @@ our $CryptoKeyVersion_PQ_SIGN_ML_DSA_65_EXTERNAL_MU = 67;
 our $CryptoKeyVersion_PQ_SIGN_ML_DSA_87_EXTERNAL_MU = 71;
 our $CryptoKeyVersion_AES_256_KWP = 73;
 
-# Enum: CryptoKeyVersion::CryptoKeyVersionState
+# Enum: Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState
+{
+    package Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState;
+    use constant {
+        CRYPTO_KEY_VERSION_STATE_UNSPECIFIED => 0,
+        PENDING_GENERATION => 5,
+        ENABLED => 1,
+        DISABLED => 2,
+        DESTROYED => 3,
+        DESTROY_SCHEDULED => 4,
+        PENDING_IMPORT => 6,
+        IMPORT_FAILED => 7,
+        GENERATION_FAILED => 8,
+        PENDING_EXTERNAL_DESTRUCTION => 9,
+        EXTERNAL_DESTRUCTION_FAILED => 10,
+    };
+}
 our $CryptoKeyVersion_CRYPTO_KEY_VERSION_STATE_UNSPECIFIED = 0;
 our $CryptoKeyVersion_PENDING_GENERATION = 5;
 our $CryptoKeyVersion_ENABLED = 1;
@@ -1402,7 +1525,14 @@ our $CryptoKeyVersion_GENERATION_FAILED = 8;
 our $CryptoKeyVersion_PENDING_EXTERNAL_DESTRUCTION = 9;
 our $CryptoKeyVersion_EXTERNAL_DESTRUCTION_FAILED = 10;
 
-# Enum: CryptoKeyVersion::CryptoKeyVersionView
+# Enum: Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionView
+{
+    package Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionView;
+    use constant {
+        CRYPTO_KEY_VERSION_VIEW_UNSPECIFIED => 0,
+        FULL => 1,
+    };
+}
 our $CryptoKeyVersion_CRYPTO_KEY_VERSION_VIEW_UNSPECIFIED = 0;
 our $CryptoKeyVersion_FULL = 1;
 
@@ -1421,7 +1551,17 @@ our $CryptoKeyVersion_FULL = 1;
     # Field: public_key_format Type: 14 (.google.cloud.kms.v1.PublicKey.PublicKeyFormat)
     # Field: public_key Type: 11 (.google.cloud.kms.v1.ChecksummedData)
 
-# Enum: PublicKey::PublicKeyFormat
+# Enum: Google::Cloud::Kms::V1::Resources::PublicKey::PublicKeyFormat
+{
+    package Google::Cloud::Kms::V1::Resources::PublicKey::PublicKeyFormat;
+    use constant {
+        PUBLIC_KEY_FORMAT_UNSPECIFIED => 0,
+        PEM => 1,
+        DER => 2,
+        NIST_PQC => 3,
+        XWING_RAW_BYTES => 4,
+    };
+}
 our $PublicKey_PUBLIC_KEY_FORMAT_UNSPECIFIED = 0;
 our $PublicKey_PEM = 1;
 our $PublicKey_DER = 2;
@@ -1443,7 +1583,22 @@ our $PublicKey_XWING_RAW_BYTES = 4;
     # Field: attestation Type: 11 (.google.cloud.kms.v1.KeyOperationAttestation)
     # Field: crypto_key_backend Type: 9 ()
 
-# Enum: ImportJob::ImportMethod
+# Enum: Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod
+{
+    package Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod;
+    use constant {
+        IMPORT_METHOD_UNSPECIFIED => 0,
+        RSA_OAEP_3072_SHA1_AES_256 => 1,
+        RSA_OAEP_4096_SHA1_AES_256 => 2,
+        RSA_OAEP_3072_SHA256_AES_256 => 3,
+        RSA_OAEP_4096_SHA256_AES_256 => 4,
+        RSA_OAEP_3072_SHA256 => 5,
+        RSA_OAEP_4096_SHA256 => 6,
+        HPKE_KEM_ML_KEM_768_HKDF_SHA256_AES_256_GCM => 8,
+        HPKE_KEM_ML_KEM_1024_HKDF_SHA256_AES_256_GCM => 9,
+        HPKE_KEM_XWING_HKDF_SHA256_AES_256_GCM => 10,
+    };
+}
 our $ImportJob_IMPORT_METHOD_UNSPECIFIED = 0;
 our $ImportJob_RSA_OAEP_3072_SHA1_AES_256 = 1;
 our $ImportJob_RSA_OAEP_4096_SHA1_AES_256 = 2;
@@ -1455,7 +1610,16 @@ our $ImportJob_HPKE_KEM_ML_KEM_768_HKDF_SHA256_AES_256_GCM = 8;
 our $ImportJob_HPKE_KEM_ML_KEM_1024_HKDF_SHA256_AES_256_GCM = 9;
 our $ImportJob_HPKE_KEM_XWING_HKDF_SHA256_AES_256_GCM = 10;
 
-# Enum: ImportJob::ImportJobState
+# Enum: Google::Cloud::Kms::V1::Resources::ImportJob::ImportJobState
+{
+    package Google::Cloud::Kms::V1::Resources::ImportJob::ImportJobState;
+    use constant {
+        IMPORT_JOB_STATE_UNSPECIFIED => 0,
+        PENDING_GENERATION => 1,
+        ACTIVE => 2,
+        EXPIRED => 3,
+    };
+}
 our $ImportJob_IMPORT_JOB_STATE_UNSPECIFIED = 0;
 our $ImportJob_PENDING_GENERATION = 1;
 our $ImportJob_ACTIVE = 2;
@@ -1512,6 +1676,60 @@ Google::Cloud::Kms::V1::Resources - Compiled Protocol Buffers messages for googl
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/kms/v1/resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Kms::V1::Resources::ProtectionLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::Resources::ProtectionLevel> (e.g. C<Google::Cloud::Kms::V1::Resources::ProtectionLevel::PROTECTION_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Kms::V1::Resources::ProtectionLevel::PROTECTION_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Kms::V1::Resources::ProtectionLevel::SOFTWARE> => C<1>
+
+=item * C<Google::Cloud::Kms::V1::Resources::ProtectionLevel::HSM> => C<2>
+
+=item * C<Google::Cloud::Kms::V1::Resources::ProtectionLevel::EXTERNAL> => C<3>
+
+=item * C<Google::Cloud::Kms::V1::Resources::ProtectionLevel::EXTERNAL_VPC> => C<4>
+
+=item * C<Google::Cloud::Kms::V1::Resources::ProtectionLevel::HSM_SINGLE_TENANT> => C<5>
+
+=back
+
+=head2 Google::Cloud::Kms::V1::Resources::AccessReason
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::Resources::AccessReason> (e.g. C<Google::Cloud::Kms::V1::Resources::AccessReason::REASON_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Kms::V1::Resources::AccessReason::REASON_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Kms::V1::Resources::AccessReason::CUSTOMER_INITIATED_SUPPORT> => C<1>
+
+=item * C<Google::Cloud::Kms::V1::Resources::AccessReason::GOOGLE_INITIATED_SERVICE> => C<2>
+
+=item * C<Google::Cloud::Kms::V1::Resources::AccessReason::THIRD_PARTY_DATA_REQUEST> => C<3>
+
+=item * C<Google::Cloud::Kms::V1::Resources::AccessReason::GOOGLE_INITIATED_REVIEW> => C<4>
+
+=item * C<Google::Cloud::Kms::V1::Resources::AccessReason::CUSTOMER_INITIATED_ACCESS> => C<5>
+
+=item * C<Google::Cloud::Kms::V1::Resources::AccessReason::GOOGLE_INITIATED_SYSTEM_OPERATION> => C<6>
+
+=item * C<Google::Cloud::Kms::V1::Resources::AccessReason::REASON_NOT_EXPECTED> => C<7>
+
+=item * C<Google::Cloud::Kms::V1::Resources::AccessReason::MODIFIED_CUSTOMER_INITIATED_ACCESS> => C<8>
+
+=item * C<Google::Cloud::Kms::V1::Resources::AccessReason::MODIFIED_GOOGLE_INITIATED_SYSTEM_OPERATION> => C<9>
+
+=item * C<Google::Cloud::Kms::V1::Resources::AccessReason::GOOGLE_RESPONSE_TO_PRODUCTION_ALERT> => C<10>
+
+=item * C<Google::Cloud::Kms::V1::Resources::AccessReason::CUSTOMER_AUTHORIZED_WORKFLOW_SERVICING> => C<11>
+
+=back
 
 =head1 MESSAGES
 
@@ -1709,25 +1927,27 @@ operations will fail.
 
 =back
 
-=head3 Enum: CryptoKey::CryptoKeyPurpose
+=head3 Enum: Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose> (e.g. C<Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose::CRYPTO_KEY_PURPOSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CRYPTO_KEY_PURPOSE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose::CRYPTO_KEY_PURPOSE_UNSPECIFIED> => C<0>
 
-=item * C<ENCRYPT_DECRYPT> => C<1>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose::ENCRYPT_DECRYPT> => C<1>
 
-=item * C<ASYMMETRIC_SIGN> => C<5>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose::ASYMMETRIC_SIGN> => C<5>
 
-=item * C<ASYMMETRIC_DECRYPT> => C<6>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose::ASYMMETRIC_DECRYPT> => C<6>
 
-=item * C<RAW_ENCRYPT_DECRYPT> => C<7>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose::RAW_ENCRYPT_DECRYPT> => C<7>
 
-=item * C<MAC> => C<9>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose::MAC> => C<9>
 
-=item * C<KEY_ENCAPSULATION> => C<10>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose::KEY_ENCAPSULATION> => C<10>
 
-=item * C<AES_WRAPPING> => C<11>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKey::CryptoKeyPurpose::AES_WRAPPING> => C<11>
 
 =back
 
@@ -1805,17 +2025,19 @@ Output only. The certificate chains needed to validate the attestation
 
 =back
 
-=head3 Enum: KeyOperationAttestation::AttestationFormat
+=head3 Enum: Google::Cloud::Kms::V1::Resources::KeyOperationAttestation::AttestationFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::Resources::KeyOperationAttestation::AttestationFormat> (e.g. C<Google::Cloud::Kms::V1::Resources::KeyOperationAttestation::AttestationFormat::ATTESTATION_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ATTESTATION_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::Resources::KeyOperationAttestation::AttestationFormat::ATTESTATION_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<CAVIUM_V1_COMPRESSED> => C<3>
+=item * C<Google::Cloud::Kms::V1::Resources::KeyOperationAttestation::AttestationFormat::CAVIUM_V1_COMPRESSED> => C<3>
 
-=item * C<CAVIUM_V2_COMPRESSED> => C<4>
+=item * C<Google::Cloud::Kms::V1::Resources::KeyOperationAttestation::AttestationFormat::CAVIUM_V2_COMPRESSED> => C<4>
 
-=item * C<CAVIUM_V209> => C<5>
+=item * C<Google::Cloud::Kms::V1::Resources::KeyOperationAttestation::AttestationFormat::CAVIUM_V209> => C<5>
 
 =back
 
@@ -2002,143 +2224,149 @@ protection level
 
 =back
 
-=head3 Enum: CryptoKeyVersion::CryptoKeyVersionAlgorithm
+=head3 Enum: Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm> (e.g. C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::CRYPTO_KEY_VERSION_ALGORITHM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CRYPTO_KEY_VERSION_ALGORITHM_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::CRYPTO_KEY_VERSION_ALGORITHM_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_SYMMETRIC_ENCRYPTION> => C<1>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::GOOGLE_SYMMETRIC_ENCRYPTION> => C<1>
 
-=item * C<AES_128_GCM> => C<41>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::AES_128_GCM> => C<41>
 
-=item * C<AES_256_GCM> => C<19>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::AES_256_GCM> => C<19>
 
-=item * C<AES_128_CBC> => C<42>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::AES_128_CBC> => C<42>
 
-=item * C<AES_256_CBC> => C<43>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::AES_256_CBC> => C<43>
 
-=item * C<AES_128_CTR> => C<44>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::AES_128_CTR> => C<44>
 
-=item * C<AES_256_CTR> => C<45>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::AES_256_CTR> => C<45>
 
-=item * C<RSA_SIGN_PSS_2048_SHA256> => C<2>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_SIGN_PSS_2048_SHA256> => C<2>
 
-=item * C<RSA_SIGN_PSS_3072_SHA256> => C<3>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_SIGN_PSS_3072_SHA256> => C<3>
 
-=item * C<RSA_SIGN_PSS_4096_SHA256> => C<4>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_SIGN_PSS_4096_SHA256> => C<4>
 
-=item * C<RSA_SIGN_PSS_4096_SHA512> => C<15>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_SIGN_PSS_4096_SHA512> => C<15>
 
-=item * C<RSA_SIGN_PKCS1_2048_SHA256> => C<5>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_SIGN_PKCS1_2048_SHA256> => C<5>
 
-=item * C<RSA_SIGN_PKCS1_3072_SHA256> => C<6>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_SIGN_PKCS1_3072_SHA256> => C<6>
 
-=item * C<RSA_SIGN_PKCS1_4096_SHA256> => C<7>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_SIGN_PKCS1_4096_SHA256> => C<7>
 
-=item * C<RSA_SIGN_PKCS1_4096_SHA512> => C<16>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_SIGN_PKCS1_4096_SHA512> => C<16>
 
-=item * C<RSA_SIGN_RAW_PKCS1_2048> => C<28>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_SIGN_RAW_PKCS1_2048> => C<28>
 
-=item * C<RSA_SIGN_RAW_PKCS1_3072> => C<29>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_SIGN_RAW_PKCS1_3072> => C<29>
 
-=item * C<RSA_SIGN_RAW_PKCS1_4096> => C<30>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_SIGN_RAW_PKCS1_4096> => C<30>
 
-=item * C<RSA_DECRYPT_OAEP_2048_SHA256> => C<8>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_DECRYPT_OAEP_2048_SHA256> => C<8>
 
-=item * C<RSA_DECRYPT_OAEP_3072_SHA256> => C<9>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_DECRYPT_OAEP_3072_SHA256> => C<9>
 
-=item * C<RSA_DECRYPT_OAEP_4096_SHA256> => C<10>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_DECRYPT_OAEP_4096_SHA256> => C<10>
 
-=item * C<RSA_DECRYPT_OAEP_4096_SHA512> => C<17>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_DECRYPT_OAEP_4096_SHA512> => C<17>
 
-=item * C<RSA_DECRYPT_OAEP_2048_SHA1> => C<37>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_DECRYPT_OAEP_2048_SHA1> => C<37>
 
-=item * C<RSA_DECRYPT_OAEP_3072_SHA1> => C<38>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_DECRYPT_OAEP_3072_SHA1> => C<38>
 
-=item * C<RSA_DECRYPT_OAEP_4096_SHA1> => C<39>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::RSA_DECRYPT_OAEP_4096_SHA1> => C<39>
 
-=item * C<EC_SIGN_P256_SHA256> => C<12>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::EC_SIGN_P256_SHA256> => C<12>
 
-=item * C<EC_SIGN_P384_SHA384> => C<13>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::EC_SIGN_P384_SHA384> => C<13>
 
-=item * C<EC_SIGN_SECP256K1_SHA256> => C<31>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::EC_SIGN_SECP256K1_SHA256> => C<31>
 
-=item * C<EC_SIGN_ED25519> => C<40>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::EC_SIGN_ED25519> => C<40>
 
-=item * C<HMAC_SHA256> => C<32>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::HMAC_SHA256> => C<32>
 
-=item * C<HMAC_SHA1> => C<33>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::HMAC_SHA1> => C<33>
 
-=item * C<HMAC_SHA384> => C<34>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::HMAC_SHA384> => C<34>
 
-=item * C<HMAC_SHA512> => C<35>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::HMAC_SHA512> => C<35>
 
-=item * C<HMAC_SHA224> => C<36>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::HMAC_SHA224> => C<36>
 
-=item * C<EXTERNAL_SYMMETRIC_ENCRYPTION> => C<18>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::EXTERNAL_SYMMETRIC_ENCRYPTION> => C<18>
 
-=item * C<ML_KEM_768> => C<47>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::ML_KEM_768> => C<47>
 
-=item * C<ML_KEM_1024> => C<48>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::ML_KEM_1024> => C<48>
 
-=item * C<KEM_XWING> => C<63>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::KEM_XWING> => C<63>
 
-=item * C<PQ_SIGN_ML_DSA_44> => C<68>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::PQ_SIGN_ML_DSA_44> => C<68>
 
-=item * C<PQ_SIGN_ML_DSA_65> => C<56>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::PQ_SIGN_ML_DSA_65> => C<56>
 
-=item * C<PQ_SIGN_ML_DSA_87> => C<69>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::PQ_SIGN_ML_DSA_87> => C<69>
 
-=item * C<PQ_SIGN_SLH_DSA_SHA2_128S> => C<57>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::PQ_SIGN_SLH_DSA_SHA2_128S> => C<57>
 
-=item * C<PQ_SIGN_HASH_SLH_DSA_SHA2_128S_SHA256> => C<60>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::PQ_SIGN_HASH_SLH_DSA_SHA2_128S_SHA256> => C<60>
 
-=item * C<PQ_SIGN_ML_DSA_44_EXTERNAL_MU> => C<70>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::PQ_SIGN_ML_DSA_44_EXTERNAL_MU> => C<70>
 
-=item * C<PQ_SIGN_ML_DSA_65_EXTERNAL_MU> => C<67>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::PQ_SIGN_ML_DSA_65_EXTERNAL_MU> => C<67>
 
-=item * C<PQ_SIGN_ML_DSA_87_EXTERNAL_MU> => C<71>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::PQ_SIGN_ML_DSA_87_EXTERNAL_MU> => C<71>
 
-=item * C<AES_256_KWP> => C<73>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionAlgorithm::AES_256_KWP> => C<73>
 
 =back
 
-=head3 Enum: CryptoKeyVersion::CryptoKeyVersionState
+=head3 Enum: Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState> (e.g. C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState::CRYPTO_KEY_VERSION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CRYPTO_KEY_VERSION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState::CRYPTO_KEY_VERSION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING_GENERATION> => C<5>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState::PENDING_GENERATION> => C<5>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState::DISABLED> => C<2>
 
-=item * C<DESTROYED> => C<3>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState::DESTROYED> => C<3>
 
-=item * C<DESTROY_SCHEDULED> => C<4>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState::DESTROY_SCHEDULED> => C<4>
 
-=item * C<PENDING_IMPORT> => C<6>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState::PENDING_IMPORT> => C<6>
 
-=item * C<IMPORT_FAILED> => C<7>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState::IMPORT_FAILED> => C<7>
 
-=item * C<GENERATION_FAILED> => C<8>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState::GENERATION_FAILED> => C<8>
 
-=item * C<PENDING_EXTERNAL_DESTRUCTION> => C<9>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState::PENDING_EXTERNAL_DESTRUCTION> => C<9>
 
-=item * C<EXTERNAL_DESTRUCTION_FAILED> => C<10>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionState::EXTERNAL_DESTRUCTION_FAILED> => C<10>
 
 =back
 
-=head3 Enum: CryptoKeyVersion::CryptoKeyVersionView
+=head3 Enum: Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionView
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionView> (e.g. C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionView::CRYPTO_KEY_VERSION_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CRYPTO_KEY_VERSION_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionView::CRYPTO_KEY_VERSION_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<FULL> => C<1>
+=item * C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion::CryptoKeyVersionView::FULL> => C<1>
 
 =back
 
@@ -2264,19 +2492,21 @@ according to the
 
 =back
 
-=head3 Enum: PublicKey::PublicKeyFormat
+=head3 Enum: Google::Cloud::Kms::V1::Resources::PublicKey::PublicKeyFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::Resources::PublicKey::PublicKeyFormat> (e.g. C<Google::Cloud::Kms::V1::Resources::PublicKey::PublicKeyFormat::PUBLIC_KEY_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PUBLIC_KEY_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::Resources::PublicKey::PublicKeyFormat::PUBLIC_KEY_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<PEM> => C<1>
+=item * C<Google::Cloud::Kms::V1::Resources::PublicKey::PublicKeyFormat::PEM> => C<1>
 
-=item * C<DER> => C<2>
+=item * C<Google::Cloud::Kms::V1::Resources::PublicKey::PublicKeyFormat::DER> => C<2>
 
-=item * C<NIST_PQC> => C<3>
+=item * C<Google::Cloud::Kms::V1::Resources::PublicKey::PublicKeyFormat::NIST_PQC> => C<3>
 
-=item * C<XWING_RAW_BYTES> => C<4>
+=item * C<Google::Cloud::Kms::V1::Resources::PublicKey::PublicKeyFormat::XWING_RAW_BYTES> => C<4>
 
 =back
 
@@ -2428,43 +2658,47 @@ in the future. Supported resources:
 
 =back
 
-=head3 Enum: ImportJob::ImportMethod
+=head3 Enum: Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod> (e.g. C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod::IMPORT_METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IMPORT_METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod::IMPORT_METHOD_UNSPECIFIED> => C<0>
 
-=item * C<RSA_OAEP_3072_SHA1_AES_256> => C<1>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod::RSA_OAEP_3072_SHA1_AES_256> => C<1>
 
-=item * C<RSA_OAEP_4096_SHA1_AES_256> => C<2>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod::RSA_OAEP_4096_SHA1_AES_256> => C<2>
 
-=item * C<RSA_OAEP_3072_SHA256_AES_256> => C<3>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod::RSA_OAEP_3072_SHA256_AES_256> => C<3>
 
-=item * C<RSA_OAEP_4096_SHA256_AES_256> => C<4>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod::RSA_OAEP_4096_SHA256_AES_256> => C<4>
 
-=item * C<RSA_OAEP_3072_SHA256> => C<5>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod::RSA_OAEP_3072_SHA256> => C<5>
 
-=item * C<RSA_OAEP_4096_SHA256> => C<6>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod::RSA_OAEP_4096_SHA256> => C<6>
 
-=item * C<HPKE_KEM_ML_KEM_768_HKDF_SHA256_AES_256_GCM> => C<8>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod::HPKE_KEM_ML_KEM_768_HKDF_SHA256_AES_256_GCM> => C<8>
 
-=item * C<HPKE_KEM_ML_KEM_1024_HKDF_SHA256_AES_256_GCM> => C<9>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod::HPKE_KEM_ML_KEM_1024_HKDF_SHA256_AES_256_GCM> => C<9>
 
-=item * C<HPKE_KEM_XWING_HKDF_SHA256_AES_256_GCM> => C<10>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportMethod::HPKE_KEM_XWING_HKDF_SHA256_AES_256_GCM> => C<10>
 
 =back
 
-=head3 Enum: ImportJob::ImportJobState
+=head3 Enum: Google::Cloud::Kms::V1::Resources::ImportJob::ImportJobState
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportJobState> (e.g. C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportJobState::IMPORT_JOB_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IMPORT_JOB_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportJobState::IMPORT_JOB_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING_GENERATION> => C<1>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportJobState::PENDING_GENERATION> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportJobState::ACTIVE> => C<2>
 
-=item * C<EXPIRED> => C<3>
+=item * C<Google::Cloud::Kms::V1::Resources::ImportJob::ImportJobState::EXPIRED> => C<3>
 
 =back
 

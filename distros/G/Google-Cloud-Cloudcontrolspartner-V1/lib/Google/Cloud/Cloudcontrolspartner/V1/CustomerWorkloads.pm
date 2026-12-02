@@ -186,7 +186,19 @@ EOF
     # Field: location Type: 9 ()
     # Field: partner Type: 14 (.google.cloud.cloudcontrolspartner.v1.Workload.Partner)
 
-# Enum: Workload::Partner
+# Enum: Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload::Partner
+{
+    package Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload::Partner;
+    use constant {
+        PARTNER_UNSPECIFIED => 0,
+        PARTNER_LOCAL_CONTROLS_BY_S3NS => 1,
+        PARTNER_SOVEREIGN_CONTROLS_BY_T_SYSTEMS => 2,
+        PARTNER_SOVEREIGN_CONTROLS_BY_SIA_MINSAIT => 3,
+        PARTNER_SOVEREIGN_CONTROLS_BY_PSN => 4,
+        PARTNER_SOVEREIGN_CONTROLS_BY_CNTXT => 6,
+        PARTNER_SOVEREIGN_CONTROLS_BY_CNTXT_NO_EKM => 7,
+    };
+}
 our $Workload_PARTNER_UNSPECIFIED = 0;
 our $Workload_PARTNER_LOCAL_CONTROLS_BY_S3NS = 1;
 our $Workload_PARTNER_SOVEREIGN_CONTROLS_BY_T_SYSTEMS = 2;
@@ -224,7 +236,15 @@ our $Workload_PARTNER_SOVEREIGN_CONTROLS_BY_CNTXT_NO_EKM = 7;
     # Field: completion_time Type: 11 (.google.protobuf.Timestamp)
     # Field: completion_state Type: 14 (.google.cloud.cloudcontrolspartner.v1.CompletionState)
 
-# Enum: WorkloadOnboardingStep::Step
+# Enum: Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::WorkloadOnboardingStep::Step
+{
+    package Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::WorkloadOnboardingStep::Step;
+    use constant {
+        STEP_UNSPECIFIED => 0,
+        EKM_PROVISIONED => 1,
+        SIGNED_ACCESS_APPROVAL_CONFIGURED => 2,
+    };
+}
 our $WorkloadOnboardingStep_STEP_UNSPECIFIED = 0;
 our $WorkloadOnboardingStep_EKM_PROVISIONED = 1;
 our $WorkloadOnboardingStep_SIGNED_ACCESS_APPROVAL_CONFIGURED = 2;
@@ -337,23 +357,25 @@ Partner associated with this workload.
 
 =back
 
-=head3 Enum: Workload::Partner
+=head3 Enum: Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload::Partner
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload::Partner> (e.g. C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload::Partner::PARTNER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PARTNER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload::Partner::PARTNER_UNSPECIFIED> => C<0>
 
-=item * C<PARTNER_LOCAL_CONTROLS_BY_S3NS> => C<1>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload::Partner::PARTNER_LOCAL_CONTROLS_BY_S3NS> => C<1>
 
-=item * C<PARTNER_SOVEREIGN_CONTROLS_BY_T_SYSTEMS> => C<2>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload::Partner::PARTNER_SOVEREIGN_CONTROLS_BY_T_SYSTEMS> => C<2>
 
-=item * C<PARTNER_SOVEREIGN_CONTROLS_BY_SIA_MINSAIT> => C<3>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload::Partner::PARTNER_SOVEREIGN_CONTROLS_BY_SIA_MINSAIT> => C<3>
 
-=item * C<PARTNER_SOVEREIGN_CONTROLS_BY_PSN> => C<4>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload::Partner::PARTNER_SOVEREIGN_CONTROLS_BY_PSN> => C<4>
 
-=item * C<PARTNER_SOVEREIGN_CONTROLS_BY_CNTXT> => C<6>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload::Partner::PARTNER_SOVEREIGN_CONTROLS_BY_CNTXT> => C<6>
 
-=item * C<PARTNER_SOVEREIGN_CONTROLS_BY_CNTXT_NO_EKM> => C<7>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload::Partner::PARTNER_SOVEREIGN_CONTROLS_BY_CNTXT_NO_EKM> => C<7>
 
 =back
 
@@ -507,15 +529,17 @@ Output only. The completion state of the onboarding step.
 
 =back
 
-=head3 Enum: WorkloadOnboardingStep::Step
+=head3 Enum: Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::WorkloadOnboardingStep::Step
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::WorkloadOnboardingStep::Step> (e.g. C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::WorkloadOnboardingStep::Step::STEP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STEP_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::WorkloadOnboardingStep::Step::STEP_UNSPECIFIED> => C<0>
 
-=item * C<EKM_PROVISIONED> => C<1>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::WorkloadOnboardingStep::Step::EKM_PROVISIONED> => C<1>
 
-=item * C<SIGNED_ACCESS_APPROVAL_CONFIGURED> => C<2>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::WorkloadOnboardingStep::Step::SIGNED_ACCESS_APPROVAL_CONFIGURED> => C<2>
 
 =back
 

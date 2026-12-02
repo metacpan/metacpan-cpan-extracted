@@ -64,7 +64,16 @@ EOF
     # Field: state Type: 14 (.google.cloud.securitycenter.v1.RunAssetDiscoveryResponse.State)
     # Field: duration Type: 11 (.google.protobuf.Duration)
 
-# Enum: RunAssetDiscoveryResponse::State
+# Enum: Google::Cloud::Securitycenter::V1::RunAssetDiscoveryResponse::RunAssetDiscoveryResponse::State
+{
+    package Google::Cloud::Securitycenter::V1::RunAssetDiscoveryResponse::RunAssetDiscoveryResponse::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        COMPLETED => 1,
+        SUPERSEDED => 2,
+        TERMINATED => 3,
+    };
+}
 our $RunAssetDiscoveryResponse_STATE_UNSPECIFIED = 0;
 our $RunAssetDiscoveryResponse_COMPLETED = 1;
 our $RunAssetDiscoveryResponse_SUPERSEDED = 2;
@@ -131,17 +140,19 @@ The duration between asset discovery run start and end
 
 =back
 
-=head3 Enum: RunAssetDiscoveryResponse::State
+=head3 Enum: Google::Cloud::Securitycenter::V1::RunAssetDiscoveryResponse::RunAssetDiscoveryResponse::State
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V1::RunAssetDiscoveryResponse::RunAssetDiscoveryResponse::State> (e.g. C<Google::Cloud::Securitycenter::V1::RunAssetDiscoveryResponse::RunAssetDiscoveryResponse::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V1::RunAssetDiscoveryResponse::RunAssetDiscoveryResponse::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<COMPLETED> => C<1>
+=item * C<Google::Cloud::Securitycenter::V1::RunAssetDiscoveryResponse::RunAssetDiscoveryResponse::State::COMPLETED> => C<1>
 
-=item * C<SUPERSEDED> => C<2>
+=item * C<Google::Cloud::Securitycenter::V1::RunAssetDiscoveryResponse::RunAssetDiscoveryResponse::State::SUPERSEDED> => C<2>
 
-=item * C<TERMINATED> => C<3>
+=item * C<Google::Cloud::Securitycenter::V1::RunAssetDiscoveryResponse::RunAssetDiscoveryResponse::State::TERMINATED> => C<3>
 
 =back
 

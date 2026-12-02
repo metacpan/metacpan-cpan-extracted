@@ -644,14 +644,35 @@ EOF
     # Field: external_runtime_options Type: 11 (.google.cloud.bigquery.v2.ExternalRuntimeOptions)
     # Field: build_status Type: 11 (.google.cloud.bigquery.v2.RoutineBuildStatus)
 
-# Enum: Routine::RoutineType
+# Enum: Google::Cloud::Bigquery::V2::Routine::Routine::RoutineType
+{
+    package Google::Cloud::Bigquery::V2::Routine::Routine::RoutineType;
+    use constant {
+        ROUTINE_TYPE_UNSPECIFIED => 0,
+        SCALAR_FUNCTION => 1,
+        PROCEDURE => 2,
+        TABLE_VALUED_FUNCTION => 3,
+        AGGREGATE_FUNCTION => 4,
+    };
+}
 our $Routine_ROUTINE_TYPE_UNSPECIFIED = 0;
 our $Routine_SCALAR_FUNCTION = 1;
 our $Routine_PROCEDURE = 2;
 our $Routine_TABLE_VALUED_FUNCTION = 3;
 our $Routine_AGGREGATE_FUNCTION = 4;
 
-# Enum: Routine::Language
+# Enum: Google::Cloud::Bigquery::V2::Routine::Routine::Language
+{
+    package Google::Cloud::Bigquery::V2::Routine::Routine::Language;
+    use constant {
+        LANGUAGE_UNSPECIFIED => 0,
+        SQL => 1,
+        JAVASCRIPT => 2,
+        PYTHON => 3,
+        JAVA => 4,
+        SCALA => 5,
+    };
+}
 our $Routine_LANGUAGE_UNSPECIFIED = 0;
 our $Routine_SQL = 1;
 our $Routine_JAVASCRIPT = 2;
@@ -659,17 +680,40 @@ our $Routine_PYTHON = 3;
 our $Routine_JAVA = 4;
 our $Routine_SCALA = 5;
 
-# Enum: Routine::DeterminismLevel
+# Enum: Google::Cloud::Bigquery::V2::Routine::Routine::DeterminismLevel
+{
+    package Google::Cloud::Bigquery::V2::Routine::Routine::DeterminismLevel;
+    use constant {
+        DETERMINISM_LEVEL_UNSPECIFIED => 0,
+        DETERMINISTIC => 1,
+        NOT_DETERMINISTIC => 2,
+    };
+}
 our $Routine_DETERMINISM_LEVEL_UNSPECIFIED = 0;
 our $Routine_DETERMINISTIC = 1;
 our $Routine_NOT_DETERMINISTIC = 2;
 
-# Enum: Routine::SecurityMode
+# Enum: Google::Cloud::Bigquery::V2::Routine::Routine::SecurityMode
+{
+    package Google::Cloud::Bigquery::V2::Routine::Routine::SecurityMode;
+    use constant {
+        SECURITY_MODE_UNSPECIFIED => 0,
+        DEFINER => 1,
+        INVOKER => 2,
+    };
+}
 our $Routine_SECURITY_MODE_UNSPECIFIED = 0;
 our $Routine_DEFINER = 1;
 our $Routine_INVOKER = 2;
 
-# Enum: Routine::DataGovernanceType
+# Enum: Google::Cloud::Bigquery::V2::Routine::Routine::DataGovernanceType
+{
+    package Google::Cloud::Bigquery::V2::Routine::Routine::DataGovernanceType;
+    use constant {
+        DATA_GOVERNANCE_TYPE_UNSPECIFIED => 0,
+        DATA_MASKING => 1,
+    };
+}
 our $Routine_DATA_GOVERNANCE_TYPE_UNSPECIFIED = 0;
 our $Routine_DATA_MASKING = 1;
 
@@ -708,7 +752,16 @@ our $Routine_DATA_MASKING = 1;
     # Field: build_duration Type: 11 (.google.protobuf.Duration)
     # Field: image_size_bytes Type: 3 ()
 
-# Enum: RoutineBuildStatus::BuildState
+# Enum: Google::Cloud::Bigquery::V2::Routine::RoutineBuildStatus::BuildState
+{
+    package Google::Cloud::Bigquery::V2::Routine::RoutineBuildStatus::BuildState;
+    use constant {
+        BUILD_STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+    };
+}
 our $RoutineBuildStatus_BUILD_STATE_UNSPECIFIED = 0;
 our $RoutineBuildStatus_IN_PROGRESS = 1;
 our $RoutineBuildStatus_SUCCEEDED = 2;
@@ -754,22 +807,6 @@ our $RoutineBuildStatus_FAILED = 3;
 
 # === Service Client: Google::Cloud::Bigquery::V2::Routine::RoutineServiceClient ===
 package Google::Cloud::Bigquery::V2::Routine::RoutineServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::V2::Routine::RoutineServiceClient
-
-Client stub representing the remote C<RoutineService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -886,11 +923,57 @@ Google::Cloud::Bigquery::V2::Routine - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::V2::Routine::RoutineServiceClient->new();
+    my $resp   = $client->get_routine($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/v2/routine.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::V2::Routine::RoutineServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.v2.RoutineService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::V2::Routine::RoutineServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_routine>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.RoutineService.GetRoutine>.
+Accepts a C<Google::Cloud::Bigquery::V2::Routine::GetRoutineRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Routine::Routine> object.
+
+=item * B<insert_routine>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.RoutineService.InsertRoutine>.
+Accepts a C<Google::Cloud::Bigquery::V2::Routine::InsertRoutineRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Routine::Routine> object.
+
+=item * B<update_routine>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.RoutineService.UpdateRoutine>.
+Accepts a C<Google::Cloud::Bigquery::V2::Routine::UpdateRoutineRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Routine::Routine> object.
+
+=item * B<delete_routine>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.RoutineService.DeleteRoutine>.
+Accepts a C<Google::Cloud::Bigquery::V2::Routine::DeleteRoutineRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_routines>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.RoutineService.ListRoutines>.
+Accepts a C<Google::Cloud::Bigquery::V2::Routine::ListRoutinesRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Routine::ListRoutinesResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1109,71 +1192,81 @@ to Python UDFs.
 
 =back
 
-=head3 Enum: Routine::RoutineType
+=head3 Enum: Google::Cloud::Bigquery::V2::Routine::Routine::RoutineType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Routine::Routine::RoutineType> (e.g. C<Google::Cloud::Bigquery::V2::Routine::Routine::RoutineType::ROUTINE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROUTINE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::RoutineType::ROUTINE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SCALAR_FUNCTION> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::RoutineType::SCALAR_FUNCTION> => C<1>
 
-=item * C<PROCEDURE> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::RoutineType::PROCEDURE> => C<2>
 
-=item * C<TABLE_VALUED_FUNCTION> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::RoutineType::TABLE_VALUED_FUNCTION> => C<3>
 
-=item * C<AGGREGATE_FUNCTION> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::RoutineType::AGGREGATE_FUNCTION> => C<4>
 
 =back
 
-=head3 Enum: Routine::Language
+=head3 Enum: Google::Cloud::Bigquery::V2::Routine::Routine::Language
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Routine::Routine::Language> (e.g. C<Google::Cloud::Bigquery::V2::Routine::Routine::Language::LANGUAGE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LANGUAGE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::Language::LANGUAGE_UNSPECIFIED> => C<0>
 
-=item * C<SQL> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::Language::SQL> => C<1>
 
-=item * C<JAVASCRIPT> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::Language::JAVASCRIPT> => C<2>
 
-=item * C<PYTHON> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::Language::PYTHON> => C<3>
 
-=item * C<JAVA> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::Language::JAVA> => C<4>
 
-=item * C<SCALA> => C<5>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::Language::SCALA> => C<5>
 
 =back
 
-=head3 Enum: Routine::DeterminismLevel
+=head3 Enum: Google::Cloud::Bigquery::V2::Routine::Routine::DeterminismLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Routine::Routine::DeterminismLevel> (e.g. C<Google::Cloud::Bigquery::V2::Routine::Routine::DeterminismLevel::DETERMINISM_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DETERMINISM_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::DeterminismLevel::DETERMINISM_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<DETERMINISTIC> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::DeterminismLevel::DETERMINISTIC> => C<1>
 
-=item * C<NOT_DETERMINISTIC> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::DeterminismLevel::NOT_DETERMINISTIC> => C<2>
 
 =back
 
-=head3 Enum: Routine::SecurityMode
+=head3 Enum: Google::Cloud::Bigquery::V2::Routine::Routine::SecurityMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Routine::Routine::SecurityMode> (e.g. C<Google::Cloud::Bigquery::V2::Routine::Routine::SecurityMode::SECURITY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SECURITY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::SecurityMode::SECURITY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DEFINER> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::SecurityMode::DEFINER> => C<1>
 
-=item * C<INVOKER> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::SecurityMode::INVOKER> => C<2>
 
 =back
 
-=head3 Enum: Routine::DataGovernanceType
+=head3 Enum: Google::Cloud::Bigquery::V2::Routine::Routine::DataGovernanceType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Routine::Routine::DataGovernanceType> (e.g. C<Google::Cloud::Bigquery::V2::Routine::Routine::DataGovernanceType::DATA_GOVERNANCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_GOVERNANCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::DataGovernanceType::DATA_GOVERNANCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DATA_MASKING> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Routine::Routine::DataGovernanceType::DATA_MASKING> => C<1>
 
 =back
 
@@ -1402,17 +1495,19 @@ succeeds.
 
 =back
 
-=head3 Enum: RoutineBuildStatus::BuildState
+=head3 Enum: Google::Cloud::Bigquery::V2::Routine::RoutineBuildStatus::BuildState
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Routine::RoutineBuildStatus::BuildState> (e.g. C<Google::Cloud::Bigquery::V2::Routine::RoutineBuildStatus::BuildState::BUILD_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BUILD_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Routine::RoutineBuildStatus::BuildState::BUILD_STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Routine::RoutineBuildStatus::BuildState::IN_PROGRESS> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Routine::RoutineBuildStatus::BuildState::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Routine::RoutineBuildStatus::BuildState::FAILED> => C<3>
 
 =back
 

@@ -774,6 +774,48 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Parallelstore::V1::Parallelstore::TransferType ===
+{
+    package Google::Cloud::Parallelstore::V1::Parallelstore::TransferType;
+    use constant {
+        TRANSFER_TYPE_UNSPECIFIED => 0,
+        IMPORT => 1,
+        EXPORT => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Parallelstore::V1::Parallelstore::FileStripeLevel ===
+{
+    package Google::Cloud::Parallelstore::V1::Parallelstore::FileStripeLevel;
+    use constant {
+        FILE_STRIPE_LEVEL_UNSPECIFIED => 0,
+        FILE_STRIPE_LEVEL_MIN => 1,
+        FILE_STRIPE_LEVEL_BALANCED => 2,
+        FILE_STRIPE_LEVEL_MAX => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Parallelstore::V1::Parallelstore::DirectoryStripeLevel ===
+{
+    package Google::Cloud::Parallelstore::V1::Parallelstore::DirectoryStripeLevel;
+    use constant {
+        DIRECTORY_STRIPE_LEVEL_UNSPECIFIED => 0,
+        DIRECTORY_STRIPE_LEVEL_MIN => 1,
+        DIRECTORY_STRIPE_LEVEL_BALANCED => 2,
+        DIRECTORY_STRIPE_LEVEL_MAX => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Parallelstore::V1::Parallelstore::DeploymentType ===
+{
+    package Google::Cloud::Parallelstore::V1::Parallelstore::DeploymentType;
+    use constant {
+        DEPLOYMENT_TYPE_UNSPECIFIED => 0,
+        SCRATCH => 1,
+        PERSISTENT => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Parallelstore::V1::Parallelstore::Instance ===
@@ -794,7 +836,19 @@ EOF
     # Field: directory_stripe_level Type: 14 (.google.cloud.parallelstore.v1.DirectoryStripeLevel)
     # Field: deployment_type Type: 14 (.google.cloud.parallelstore.v1.DeploymentType)
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Parallelstore::V1::Parallelstore::Instance::State
+{
+    package Google::Cloud::Parallelstore::V1::Parallelstore::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        FAILED => 4,
+        UPGRADING => 5,
+        REPAIRING => 6,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_CREATING = 1;
 our $Instance_ACTIVE = 2;
@@ -809,17 +863,41 @@ our $Instance_REPAIRING = 6;
     # Field: gid Type: 14 (.google.cloud.parallelstore.v1.TransferMetadataOptions.Gid)
     # Field: mode Type: 14 (.google.cloud.parallelstore.v1.TransferMetadataOptions.Mode)
 
-# Enum: TransferMetadataOptions::Uid
+# Enum: Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Uid
+{
+    package Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Uid;
+    use constant {
+        UID_UNSPECIFIED => 0,
+        UID_SKIP => 1,
+        UID_NUMBER_PRESERVE => 2,
+    };
+}
 our $TransferMetadataOptions_UID_UNSPECIFIED = 0;
 our $TransferMetadataOptions_UID_SKIP = 1;
 our $TransferMetadataOptions_UID_NUMBER_PRESERVE = 2;
 
-# Enum: TransferMetadataOptions::Gid
+# Enum: Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Gid
+{
+    package Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Gid;
+    use constant {
+        GID_UNSPECIFIED => 0,
+        GID_SKIP => 1,
+        GID_NUMBER_PRESERVE => 2,
+    };
+}
 our $TransferMetadataOptions_GID_UNSPECIFIED = 0;
 our $TransferMetadataOptions_GID_SKIP = 1;
 our $TransferMetadataOptions_GID_NUMBER_PRESERVE = 2;
 
-# Enum: TransferMetadataOptions::Mode
+# Enum: Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Mode
+{
+    package Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        MODE_SKIP => 1,
+        MODE_PRESERVE => 2,
+    };
+}
 our $TransferMetadataOptions_MODE_UNSPECIFIED = 0;
 our $TransferMetadataOptions_MODE_SKIP = 1;
 our $TransferMetadataOptions_MODE_PRESERVE = 2;
@@ -967,22 +1045,6 @@ our $TransferMetadataOptions_MODE_PRESERVE = 2;
 # === Service Client: Google::Cloud::Parallelstore::V1::Parallelstore::ParallelstoreClient ===
 package Google::Cloud::Parallelstore::V1::Parallelstore::ParallelstoreClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Parallelstore::V1::Parallelstore::ParallelstoreClient
-
-Client stub representing the remote C<Parallelstore> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<parallelstore.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1124,11 +1186,129 @@ Google::Cloud::Parallelstore::V1::Parallelstore - Compiled Protocol Buffers mess
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Parallelstore::V1::Parallelstore::ParallelstoreClient->new();
+    my $resp   = $client->list_instances($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/parallelstore/v1/parallelstore.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Parallelstore::V1::Parallelstore::ParallelstoreClient
+
+gRPC client stub for C<google.cloud.parallelstore.v1.Parallelstore> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Parallelstore::V1::Parallelstore::ParallelstoreClient->new(
+        target      => 'parallelstore.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parallelstore.v1.Parallelstore.ListInstances>.
+Accepts a C<Google::Cloud::Parallelstore::V1::Parallelstore::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Parallelstore::V1::Parallelstore::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parallelstore.v1.Parallelstore.GetInstance>.
+Accepts a C<Google::Cloud::Parallelstore::V1::Parallelstore::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Parallelstore::V1::Parallelstore::Instance> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parallelstore.v1.Parallelstore.CreateInstance>.
+Accepts a C<Google::Cloud::Parallelstore::V1::Parallelstore::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parallelstore.v1.Parallelstore.UpdateInstance>.
+Accepts a C<Google::Cloud::Parallelstore::V1::Parallelstore::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parallelstore.v1.Parallelstore.DeleteInstance>.
+Accepts a C<Google::Cloud::Parallelstore::V1::Parallelstore::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_data>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parallelstore.v1.Parallelstore.ImportData>.
+Accepts a C<Google::Cloud::Parallelstore::V1::Parallelstore::ImportDataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_data>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parallelstore.v1.Parallelstore.ExportData>.
+Accepts a C<Google::Cloud::Parallelstore::V1::Parallelstore::ExportDataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Parallelstore::V1::Parallelstore::TransferType
+
+Enum values are exposed as constants in C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferType> (e.g. C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferType::TRANSFER_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferType::TRANSFER_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferType::IMPORT> => C<1>
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferType::EXPORT> => C<2>
+
+=back
+
+=head2 Google::Cloud::Parallelstore::V1::Parallelstore::FileStripeLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Parallelstore::V1::Parallelstore::FileStripeLevel> (e.g. C<Google::Cloud::Parallelstore::V1::Parallelstore::FileStripeLevel::FILE_STRIPE_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::FileStripeLevel::FILE_STRIPE_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::FileStripeLevel::FILE_STRIPE_LEVEL_MIN> => C<1>
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::FileStripeLevel::FILE_STRIPE_LEVEL_BALANCED> => C<2>
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::FileStripeLevel::FILE_STRIPE_LEVEL_MAX> => C<3>
+
+=back
+
+=head2 Google::Cloud::Parallelstore::V1::Parallelstore::DirectoryStripeLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Parallelstore::V1::Parallelstore::DirectoryStripeLevel> (e.g. C<Google::Cloud::Parallelstore::V1::Parallelstore::DirectoryStripeLevel::DIRECTORY_STRIPE_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::DirectoryStripeLevel::DIRECTORY_STRIPE_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::DirectoryStripeLevel::DIRECTORY_STRIPE_LEVEL_MIN> => C<1>
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::DirectoryStripeLevel::DIRECTORY_STRIPE_LEVEL_BALANCED> => C<2>
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::DirectoryStripeLevel::DIRECTORY_STRIPE_LEVEL_MAX> => C<3>
+
+=back
+
+=head2 Google::Cloud::Parallelstore::V1::Parallelstore::DeploymentType
+
+Enum values are exposed as constants in C<Google::Cloud::Parallelstore::V1::Parallelstore::DeploymentType> (e.g. C<Google::Cloud::Parallelstore::V1::Parallelstore::DeploymentType::DEPLOYMENT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::DeploymentType::DEPLOYMENT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::DeploymentType::SCRATCH> => C<1>
+
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::DeploymentType::PERSISTENT> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1265,23 +1445,25 @@ are:
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Parallelstore::V1::Parallelstore::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Parallelstore::V1::Parallelstore::Instance::State> (e.g. C<Google::Cloud::Parallelstore::V1::Parallelstore::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::Instance::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::Instance::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::Instance::State::DELETING> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::Instance::State::FAILED> => C<4>
 
-=item * C<UPGRADING> => C<5>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::Instance::State::UPGRADING> => C<5>
 
-=item * C<REPAIRING> => C<6>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::Instance::State::REPAIRING> => C<6>
 
 =back
 
@@ -1315,39 +1497,45 @@ Optional. The mode preservation behavior.
 
 =back
 
-=head3 Enum: TransferMetadataOptions::Uid
+=head3 Enum: Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Uid
+
+Enum values are exposed as constants in C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Uid> (e.g. C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Uid::UID_UNSPECIFIED>).
 
 =over 4
 
-=item * C<UID_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Uid::UID_UNSPECIFIED> => C<0>
 
-=item * C<UID_SKIP> => C<1>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Uid::UID_SKIP> => C<1>
 
-=item * C<UID_NUMBER_PRESERVE> => C<2>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Uid::UID_NUMBER_PRESERVE> => C<2>
 
 =back
 
-=head3 Enum: TransferMetadataOptions::Gid
+=head3 Enum: Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Gid
+
+Enum values are exposed as constants in C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Gid> (e.g. C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Gid::GID_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GID_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Gid::GID_UNSPECIFIED> => C<0>
 
-=item * C<GID_SKIP> => C<1>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Gid::GID_SKIP> => C<1>
 
-=item * C<GID_NUMBER_PRESERVE> => C<2>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Gid::GID_NUMBER_PRESERVE> => C<2>
 
 =back
 
-=head3 Enum: TransferMetadataOptions::Mode
+=head3 Enum: Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Mode> (e.g. C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<MODE_SKIP> => C<1>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Mode::MODE_SKIP> => C<1>
 
-=item * C<MODE_PRESERVE> => C<2>
+=item * C<Google::Cloud::Parallelstore::V1::Parallelstore::TransferMetadataOptions::Mode::MODE_PRESERVE> => C<2>
 
 =back
 

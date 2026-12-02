@@ -23,7 +23,7 @@ use Mojo::DOM;
 use lib "./internal";
 
 our $VERSION;
-$VERSION='3.91';
+$VERSION='3.92';
 
 # Some required executables
 my @exe     = qw( wget xls2csv );
@@ -720,7 +720,7 @@ sub _country_name {
       $in = _read_file('url'       => $country_iana_url,
                        'type'      => 'html',
                        'as_list'   => 0,
-                       'html_strip' => [ qw(a span) ],
+                       'html_strip' => [ qw(a span img) ],
                       );
 
       # Look for a table who's first row has the header:
@@ -737,8 +737,9 @@ sub _country_name {
          my @row = get_row("iana",\$in);
          return ()  if (! @row);
 
-         my($dom,$type,$tmp) = @row;
-         next  unless ($type eq "country-code"  &&
+         my($dom,$status,$type,$tmp) = @row;
+	 next  unless ($status eq 'Active');
+         next  unless ($type eq "Country Code"  &&
                        $dom =~ /^\.[a-z][a-z]/);
 
          $dom     =~ s/^\.//;
@@ -1691,7 +1692,7 @@ use warnings;
 use utf8;
 
 our(\$VERSION);
-\$VERSION='3.91';
+\$VERSION='3.92';
 
 \$Locale::Codes::Data{'$type'}{'id'} = '$ID';
 

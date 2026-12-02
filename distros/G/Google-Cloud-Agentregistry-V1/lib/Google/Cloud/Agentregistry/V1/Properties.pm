@@ -64,7 +64,16 @@ EOF
     # Field: url Type: 9 ()
     # Field: protocol_binding Type: 14 (.google.cloud.agentregistry.v1.Interface.ProtocolBinding)
 
-# Enum: Interface::ProtocolBinding
+# Enum: Google::Cloud::Agentregistry::V1::Properties::Interface::ProtocolBinding
+{
+    package Google::Cloud::Agentregistry::V1::Properties::Interface::ProtocolBinding;
+    use constant {
+        PROTOCOL_BINDING_UNSPECIFIED => 0,
+        JSONRPC => 1,
+        GRPC => 2,
+        HTTP_JSON => 3,
+    };
+}
 our $Interface_PROTOCOL_BINDING_UNSPECIFIED = 0;
 our $Interface_JSONRPC = 1;
 our $Interface_GRPC = 2;
@@ -131,17 +140,19 @@ Required. The protocol binding of the interface.
 
 =back
 
-=head3 Enum: Interface::ProtocolBinding
+=head3 Enum: Google::Cloud::Agentregistry::V1::Properties::Interface::ProtocolBinding
+
+Enum values are exposed as constants in C<Google::Cloud::Agentregistry::V1::Properties::Interface::ProtocolBinding> (e.g. C<Google::Cloud::Agentregistry::V1::Properties::Interface::ProtocolBinding::PROTOCOL_BINDING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROTOCOL_BINDING_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Agentregistry::V1::Properties::Interface::ProtocolBinding::PROTOCOL_BINDING_UNSPECIFIED> => C<0>
 
-=item * C<JSONRPC> => C<1>
+=item * C<Google::Cloud::Agentregistry::V1::Properties::Interface::ProtocolBinding::JSONRPC> => C<1>
 
-=item * C<GRPC> => C<2>
+=item * C<Google::Cloud::Agentregistry::V1::Properties::Interface::ProtocolBinding::GRPC> => C<2>
 
-=item * C<HTTP_JSON> => C<3>
+=item * C<Google::Cloud::Agentregistry::V1::Properties::Interface::ProtocolBinding::HTTP_JSON> => C<3>
 
 =back
 

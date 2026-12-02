@@ -280,7 +280,15 @@ EOF
     # Field: key_algorithm Type: 14 (.google.cloud.certificatemanager.v1.CertificateIssuanceConfig.KeyAlgorithm)
     # Field: tags Type: 11 (.google.cloud.certificatemanager.v1.CertificateIssuanceConfig.TagsEntry)
 
-# Enum: CertificateIssuanceConfig::KeyAlgorithm
+# Enum: Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::CertificateIssuanceConfig::KeyAlgorithm
+{
+    package Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::CertificateIssuanceConfig::KeyAlgorithm;
+    use constant {
+        KEY_ALGORITHM_UNSPECIFIED => 0,
+        RSA_2048 => 1,
+        ECDSA_P256 => 4,
+    };
+}
 our $CertificateIssuanceConfig_KEY_ALGORITHM_UNSPECIFIED = 0;
 our $CertificateIssuanceConfig_RSA_2048 = 1;
 our $CertificateIssuanceConfig_ECDSA_P256 = 4;
@@ -580,15 +588,17 @@ resource. For example:
 
 =back
 
-=head3 Enum: CertificateIssuanceConfig::KeyAlgorithm
+=head3 Enum: Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::CertificateIssuanceConfig::KeyAlgorithm
+
+Enum values are exposed as constants in C<Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::CertificateIssuanceConfig::KeyAlgorithm> (e.g. C<Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::CertificateIssuanceConfig::KeyAlgorithm::KEY_ALGORITHM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KEY_ALGORITHM_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::CertificateIssuanceConfig::KeyAlgorithm::KEY_ALGORITHM_UNSPECIFIED> => C<0>
 
-=item * C<RSA_2048> => C<1>
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::CertificateIssuanceConfig::KeyAlgorithm::RSA_2048> => C<1>
 
-=item * C<ECDSA_P256> => C<4>
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::CertificateIssuanceConfig::KeyAlgorithm::ECDSA_P256> => C<4>
 
 =back
 

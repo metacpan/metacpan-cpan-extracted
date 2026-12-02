@@ -942,6 +942,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Talent::V4::JobService::JobView ===
+{
+    package Google::Cloud::Talent::V4::JobService::JobView;
+    use constant {
+        JOB_VIEW_UNSPECIFIED => 0,
+        JOB_VIEW_ID_ONLY => 1,
+        JOB_VIEW_MINIMAL => 2,
+        JOB_VIEW_SMALL => 3,
+        JOB_VIEW_FULL => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Talent::V4::JobService::CreateJobRequest ===
@@ -995,12 +1007,32 @@ EOF
     # Field: keyword_match_mode Type: 14 (.google.cloud.talent.v4.SearchJobsRequest.KeywordMatchMode)
     # Field: relevance_threshold Type: 14 (.google.cloud.talent.v4.SearchJobsRequest.RelevanceThreshold)
 
-# Enum: SearchJobsRequest::SearchMode
+# Enum: Google::Cloud::Talent::V4::JobService::SearchJobsRequest::SearchMode
+{
+    package Google::Cloud::Talent::V4::JobService::SearchJobsRequest::SearchMode;
+    use constant {
+        SEARCH_MODE_UNSPECIFIED => 0,
+        JOB_SEARCH => 1,
+        FEATURED_JOB_SEARCH => 2,
+    };
+}
 our $SearchJobsRequest_SEARCH_MODE_UNSPECIFIED = 0;
 our $SearchJobsRequest_JOB_SEARCH = 1;
 our $SearchJobsRequest_FEATURED_JOB_SEARCH = 2;
 
-# Enum: SearchJobsRequest::DiversificationLevel
+# Enum: Google::Cloud::Talent::V4::JobService::SearchJobsRequest::DiversificationLevel
+{
+    package Google::Cloud::Talent::V4::JobService::SearchJobsRequest::DiversificationLevel;
+    use constant {
+        DIVERSIFICATION_LEVEL_UNSPECIFIED => 0,
+        DISABLED => 1,
+        SIMPLE => 2,
+        ONE_PER_COMPANY => 3,
+        TWO_PER_COMPANY => 4,
+        MAX_THREE_PER_COMPANY => 6,
+        DIVERSIFY_BY_LOOSER_SIMILARITY => 5,
+    };
+}
 our $SearchJobsRequest_DIVERSIFICATION_LEVEL_UNSPECIFIED = 0;
 our $SearchJobsRequest_DISABLED = 1;
 our $SearchJobsRequest_SIMPLE = 2;
@@ -1009,13 +1041,32 @@ our $SearchJobsRequest_TWO_PER_COMPANY = 4;
 our $SearchJobsRequest_MAX_THREE_PER_COMPANY = 6;
 our $SearchJobsRequest_DIVERSIFY_BY_LOOSER_SIMILARITY = 5;
 
-# Enum: SearchJobsRequest::KeywordMatchMode
+# Enum: Google::Cloud::Talent::V4::JobService::SearchJobsRequest::KeywordMatchMode
+{
+    package Google::Cloud::Talent::V4::JobService::SearchJobsRequest::KeywordMatchMode;
+    use constant {
+        KEYWORD_MATCH_MODE_UNSPECIFIED => 0,
+        KEYWORD_MATCH_DISABLED => 1,
+        KEYWORD_MATCH_ALL => 2,
+        KEYWORD_MATCH_TITLE_ONLY => 3,
+    };
+}
 our $SearchJobsRequest_KEYWORD_MATCH_MODE_UNSPECIFIED = 0;
 our $SearchJobsRequest_KEYWORD_MATCH_DISABLED = 1;
 our $SearchJobsRequest_KEYWORD_MATCH_ALL = 2;
 our $SearchJobsRequest_KEYWORD_MATCH_TITLE_ONLY = 3;
 
-# Enum: SearchJobsRequest::RelevanceThreshold
+# Enum: Google::Cloud::Talent::V4::JobService::SearchJobsRequest::RelevanceThreshold
+{
+    package Google::Cloud::Talent::V4::JobService::SearchJobsRequest::RelevanceThreshold;
+    use constant {
+        RELEVANCE_THRESHOLD_UNSPECIFIED => 0,
+        LOWEST => 1,
+        LOW => 2,
+        MEDIUM => 3,
+        HIGH => 4,
+    };
+}
 our $SearchJobsRequest_RELEVANCE_THRESHOLD_UNSPECIFIED = 0;
 our $SearchJobsRequest_LOWEST = 1;
 our $SearchJobsRequest_LOW = 2;
@@ -1068,22 +1119,6 @@ our $SearchJobsRequest_HIGH = 4;
 
 # === Service Client: Google::Cloud::Talent::V4::JobService::JobServiceClient ===
 package Google::Cloud::Talent::V4::JobService::JobServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Talent::V4::JobService::JobServiceClient
-
-Client stub representing the remote C<JobService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<talent.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1263,11 +1298,102 @@ Google::Cloud::Talent::V4::JobService - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Talent::V4::JobService::JobServiceClient->new();
+    my $resp   = $client->create_job($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/talent/v4/job_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Talent::V4::JobService::JobServiceClient
+
+gRPC client stub for C<google.cloud.talent.v4.JobService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Talent::V4::JobService::JobServiceClient->new(
+        target      => 'talent.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.JobService.CreateJob>.
+Accepts a C<Google::Cloud::Talent::V4::JobService::CreateJobRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::Job::Job> object.
+
+=item * B<batch_create_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.JobService.BatchCreateJobs>.
+Accepts a C<Google::Cloud::Talent::V4::JobService::BatchCreateJobsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.JobService.GetJob>.
+Accepts a C<Google::Cloud::Talent::V4::JobService::GetJobRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::Job::Job> object.
+
+=item * B<update_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.JobService.UpdateJob>.
+Accepts a C<Google::Cloud::Talent::V4::JobService::UpdateJobRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::Job::Job> object.
+
+=item * B<batch_update_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.JobService.BatchUpdateJobs>.
+Accepts a C<Google::Cloud::Talent::V4::JobService::BatchUpdateJobsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.JobService.DeleteJob>.
+Accepts a C<Google::Cloud::Talent::V4::JobService::DeleteJobRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<batch_delete_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.JobService.BatchDeleteJobs>.
+Accepts a C<Google::Cloud::Talent::V4::JobService::BatchDeleteJobsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.JobService.ListJobs>.
+Accepts a C<Google::Cloud::Talent::V4::JobService::ListJobsRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::JobService::ListJobsResponse> object.
+
+=item * B<search_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.JobService.SearchJobs>.
+Accepts a C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::JobService::SearchJobsResponse> object.
+
+=item * B<search_jobs_for_alert>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.JobService.SearchJobsForAlert>.
+Accepts a C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::JobService::SearchJobsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Talent::V4::JobService::JobView
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::JobService::JobView> (e.g. C<Google::Cloud::Talent::V4::JobService::JobView::JOB_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Talent::V4::JobService::JobView::JOB_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Talent::V4::JobService::JobView::JOB_VIEW_ID_ONLY> => C<1>
+
+=item * C<Google::Cloud::Talent::V4::JobService::JobView::JOB_VIEW_MINIMAL> => C<2>
+
+=item * C<Google::Cloud::Talent::V4::JobService::JobView::JOB_VIEW_SMALL> => C<3>
+
+=item * C<Google::Cloud::Talent::V4::JobService::JobView::JOB_VIEW_FULL> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -1839,65 +1965,73 @@ comprehensive coverage of relevant information.
 
 =back
 
-=head3 Enum: SearchJobsRequest::SearchMode
+=head3 Enum: Google::Cloud::Talent::V4::JobService::SearchJobsRequest::SearchMode
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::SearchMode> (e.g. C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::SearchMode::SEARCH_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEARCH_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::SearchMode::SEARCH_MODE_UNSPECIFIED> => C<0>
 
-=item * C<JOB_SEARCH> => C<1>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::SearchMode::JOB_SEARCH> => C<1>
 
-=item * C<FEATURED_JOB_SEARCH> => C<2>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::SearchMode::FEATURED_JOB_SEARCH> => C<2>
 
 =back
 
-=head3 Enum: SearchJobsRequest::DiversificationLevel
+=head3 Enum: Google::Cloud::Talent::V4::JobService::SearchJobsRequest::DiversificationLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::DiversificationLevel> (e.g. C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::DiversificationLevel::DIVERSIFICATION_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIVERSIFICATION_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::DiversificationLevel::DIVERSIFICATION_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::DiversificationLevel::DISABLED> => C<1>
 
-=item * C<SIMPLE> => C<2>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::DiversificationLevel::SIMPLE> => C<2>
 
-=item * C<ONE_PER_COMPANY> => C<3>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::DiversificationLevel::ONE_PER_COMPANY> => C<3>
 
-=item * C<TWO_PER_COMPANY> => C<4>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::DiversificationLevel::TWO_PER_COMPANY> => C<4>
 
-=item * C<MAX_THREE_PER_COMPANY> => C<6>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::DiversificationLevel::MAX_THREE_PER_COMPANY> => C<6>
 
-=item * C<DIVERSIFY_BY_LOOSER_SIMILARITY> => C<5>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::DiversificationLevel::DIVERSIFY_BY_LOOSER_SIMILARITY> => C<5>
 
 =back
 
-=head3 Enum: SearchJobsRequest::KeywordMatchMode
+=head3 Enum: Google::Cloud::Talent::V4::JobService::SearchJobsRequest::KeywordMatchMode
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::KeywordMatchMode> (e.g. C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::KeywordMatchMode::KEYWORD_MATCH_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KEYWORD_MATCH_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::KeywordMatchMode::KEYWORD_MATCH_MODE_UNSPECIFIED> => C<0>
 
-=item * C<KEYWORD_MATCH_DISABLED> => C<1>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::KeywordMatchMode::KEYWORD_MATCH_DISABLED> => C<1>
 
-=item * C<KEYWORD_MATCH_ALL> => C<2>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::KeywordMatchMode::KEYWORD_MATCH_ALL> => C<2>
 
-=item * C<KEYWORD_MATCH_TITLE_ONLY> => C<3>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::KeywordMatchMode::KEYWORD_MATCH_TITLE_ONLY> => C<3>
 
 =back
 
-=head3 Enum: SearchJobsRequest::RelevanceThreshold
+=head3 Enum: Google::Cloud::Talent::V4::JobService::SearchJobsRequest::RelevanceThreshold
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::RelevanceThreshold> (e.g. C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::RelevanceThreshold::RELEVANCE_THRESHOLD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RELEVANCE_THRESHOLD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::RelevanceThreshold::RELEVANCE_THRESHOLD_UNSPECIFIED> => C<0>
 
-=item * C<LOWEST> => C<1>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::RelevanceThreshold::LOWEST> => C<1>
 
-=item * C<LOW> => C<2>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::RelevanceThreshold::LOW> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::RelevanceThreshold::MEDIUM> => C<3>
 
-=item * C<HIGH> => C<4>
+=item * C<Google::Cloud::Talent::V4::JobService::SearchJobsRequest::RelevanceThreshold::HIGH> => C<4>
 
 =back
 

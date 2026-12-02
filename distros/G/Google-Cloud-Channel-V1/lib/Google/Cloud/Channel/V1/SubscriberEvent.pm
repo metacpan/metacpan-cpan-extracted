@@ -113,7 +113,15 @@ EOF
     # Field: customer Type: 9 ()
     # Field: event_type Type: 14 (.google.cloud.channel.v1.CustomerEvent.Type)
 
-# Enum: CustomerEvent::Type
+# Enum: Google::Cloud::Channel::V1::SubscriberEvent::CustomerEvent::Type
+{
+    package Google::Cloud::Channel::V1::SubscriberEvent::CustomerEvent::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        PRIMARY_DOMAIN_CHANGED => 1,
+        PRIMARY_DOMAIN_VERIFIED => 2,
+    };
+}
 our $CustomerEvent_TYPE_UNSPECIFIED = 0;
 our $CustomerEvent_PRIMARY_DOMAIN_CHANGED = 1;
 our $CustomerEvent_PRIMARY_DOMAIN_VERIFIED = 2;
@@ -123,7 +131,25 @@ our $CustomerEvent_PRIMARY_DOMAIN_VERIFIED = 2;
     # Field: entitlement Type: 9 ()
     # Field: event_type Type: 14 (.google.cloud.channel.v1.EntitlementEvent.Type)
 
-# Enum: EntitlementEvent::Type
+# Enum: Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type
+{
+    package Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        CREATED => 1,
+        PRICE_PLAN_SWITCHED => 3,
+        COMMITMENT_CHANGED => 4,
+        RENEWED => 5,
+        SUSPENDED => 6,
+        ACTIVATED => 7,
+        CANCELLED => 8,
+        SKU_CHANGED => 9,
+        RENEWAL_SETTING_CHANGED => 10,
+        PAID_SERVICE_STARTED => 11,
+        LICENSE_ASSIGNMENT_CHANGED => 12,
+        LICENSE_CAP_CHANGED => 13,
+    };
+}
 our $EntitlementEvent_TYPE_UNSPECIFIED = 0;
 our $EntitlementEvent_CREATED = 1;
 our $EntitlementEvent_PRICE_PLAN_SWITCHED = 3;
@@ -205,15 +231,17 @@ Type of event which happened for the customer.
 
 =back
 
-=head3 Enum: CustomerEvent::Type
+=head3 Enum: Google::Cloud::Channel::V1::SubscriberEvent::CustomerEvent::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::SubscriberEvent::CustomerEvent::Type> (e.g. C<Google::Cloud::Channel::V1::SubscriberEvent::CustomerEvent::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::CustomerEvent::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PRIMARY_DOMAIN_CHANGED> => C<1>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::CustomerEvent::Type::PRIMARY_DOMAIN_CHANGED> => C<1>
 
-=item * C<PRIMARY_DOMAIN_VERIFIED> => C<2>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::CustomerEvent::Type::PRIMARY_DOMAIN_VERIFIED> => C<2>
 
 =back
 
@@ -242,35 +270,37 @@ Type of event which happened for the entitlement.
 
 =back
 
-=head3 Enum: EntitlementEvent::Type
+=head3 Enum: Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type> (e.g. C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CREATED> => C<1>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::CREATED> => C<1>
 
-=item * C<PRICE_PLAN_SWITCHED> => C<3>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::PRICE_PLAN_SWITCHED> => C<3>
 
-=item * C<COMMITMENT_CHANGED> => C<4>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::COMMITMENT_CHANGED> => C<4>
 
-=item * C<RENEWED> => C<5>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::RENEWED> => C<5>
 
-=item * C<SUSPENDED> => C<6>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::SUSPENDED> => C<6>
 
-=item * C<ACTIVATED> => C<7>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::ACTIVATED> => C<7>
 
-=item * C<CANCELLED> => C<8>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::CANCELLED> => C<8>
 
-=item * C<SKU_CHANGED> => C<9>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::SKU_CHANGED> => C<9>
 
-=item * C<RENEWAL_SETTING_CHANGED> => C<10>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::RENEWAL_SETTING_CHANGED> => C<10>
 
-=item * C<PAID_SERVICE_STARTED> => C<11>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::PAID_SERVICE_STARTED> => C<11>
 
-=item * C<LICENSE_ASSIGNMENT_CHANGED> => C<12>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::LICENSE_ASSIGNMENT_CHANGED> => C<12>
 
-=item * C<LICENSE_CAP_CHANGED> => C<13>
+=item * C<Google::Cloud::Channel::V1::SubscriberEvent::EntitlementEvent::Type::LICENSE_CAP_CHANGED> => C<13>
 
 =back
 

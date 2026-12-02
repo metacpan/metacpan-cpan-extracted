@@ -1,42 +1,42 @@
 #ifdef __GNUC__
- #if __GNUC__ >= 5
-  #define IF_HAVE_GCC_5(X) X
- #endif
+    #if __GNUC__ >= 5
+        #define IF_HAVE_GCC_5(X) X
+    #endif
 
- #if (__GNUC__ == 4 && __GNUC_MINOR__ >= 6) || __GNUC__ >= 5
-  #define PRAGMA_GCC_(X) _Pragma(#X)
-  #define PRAGMA_GCC(X) PRAGMA_GCC_(GCC X)
- #endif
+    #if (__GNUC__ == 4 && __GNUC_MINOR__ >= 6) || __GNUC__ >= 5
+        #define PRAGMA_GCC_(X) _Pragma(#X)
+        #define PRAGMA_GCC(X) PRAGMA_GCC_(GCC X)
+    #endif
 #endif
 
 #ifndef IF_HAVE_GCC_5
- #define IF_HAVE_GCC_5(X)
+    #define IF_HAVE_GCC_5(X)
 #endif
 
 #ifndef PRAGMA_GCC
- #define PRAGMA_GCC(X)
+    #define PRAGMA_GCC(X)
 #endif
 
 #ifdef DEVEL
- #define WARNINGS_RESET PRAGMA_GCC(diagnostic pop)
- #define WARNINGS_ENABLEW(X) PRAGMA_GCC(diagnostic error #X)
- #define WARNINGS_ENABLE \
-    WARNINGS_ENABLEW(-Wall) \
-    WARNINGS_ENABLEW(-Wextra) \
-    WARNINGS_ENABLEW(-Wundef) \
-    WARNINGS_ENABLEW(-Wshadow) \
-    WARNINGS_ENABLEW(-Wbad-function-cast) \
-    WARNINGS_ENABLEW(-Wcast-align) \
-    WARNINGS_ENABLEW(-Wwrite-strings) \
-    WARNINGS_ENABLEW(-Wstrict-prototypes) \
-    WARNINGS_ENABLEW(-Wmissing-prototypes) \
-    WARNINGS_ENABLEW(-Winline) \
-    WARNINGS_ENABLEW(-Wdisabled-optimization) \
-    IF_HAVE_GCC_5(WARNINGS_ENABLEW(-Wnested-externs))
+    #define WARNINGS_RESET PRAGMA_GCC(diagnostic pop)
+    #define WARNINGS_ENABLEW(X) PRAGMA_GCC(diagnostic error #X)
+    #define WARNINGS_ENABLE \
+        WARNINGS_ENABLEW(-Wall) \
+        WARNINGS_ENABLEW(-Wextra) \
+        WARNINGS_ENABLEW(-Wundef) \
+        WARNINGS_ENABLEW(-Wshadow) \
+        WARNINGS_ENABLEW(-Wbad-function-cast) \
+        WARNINGS_ENABLEW(-Wcast-align) \
+        WARNINGS_ENABLEW(-Wwrite-strings) \
+        WARNINGS_ENABLEW(-Wstrict-prototypes) \
+        WARNINGS_ENABLEW(-Wmissing-prototypes) \
+        WARNINGS_ENABLEW(-Winline) \
+        WARNINGS_ENABLEW(-Wdisabled-optimization) \
+        IF_HAVE_GCC_5(WARNINGS_ENABLEW(-Wnested-externs))
 
 #else
- #define WARNINGS_RESET
- #define WARNINGS_ENABLE
+    #define WARNINGS_RESET
+    #define WARNINGS_ENABLE
 #endif
 
 #define PERL_NO_GET_CONTEXT
@@ -50,21 +50,27 @@
 #include <string.h>
 
 #ifdef DEVEL
-#undef NDEBUG
-#include <assert.h>
+    #undef NDEBUG
+    #include <assert.h>
 #endif
 
 WARNINGS_ENABLE
 
-#define X_FN_NAME distance_bytes
+#define X_FN_NAME(W) distance_bytes_ ## W
 #define X_IS_CONTINUATION(X) 0
 #define X_LENGTH(P, P_END) ((P_END) - (P))
 #define X_CHARBYTES(X, Y) 1
 #define X_CHAR_EQ(PX, NX, PY, NY) (*(PX) == *(PY))
 #include "xedistance.h"
 
-// work around perl core bug https://github.com/Perl/perl5/issues/25120
-#undef UTF8_SAFE_SKIP
+#ifndef PERL_VERSION_GE
+    #define PERL_VERSION_GE(REV, VER, SUB) 0
+#endif
+
+#if !PERL_VERSION_GE(5, 45, 6)
+    // work around perl core bug https://github.com/Perl/perl5/issues/25120
+    #undef UTF8_SAFE_SKIP
+#endif
 
 #ifndef UTF8_SAFE_SKIP
 static size_t utf8_skip(pTHX_ const char *p, const char *p_end) {
@@ -78,7 +84,7 @@ static size_t utf8_skip(pTHX_ const char *p, const char *p_end) {
 #define UTF8_SAFE_SKIP(P, P_END) utf8_skip(aTHX_ P, P_END)
 #endif
 
-#define X_FN_NAME distance_utf8
+#define X_FN_NAME(W) distance_utf8_ ## W
 #define X_IS_CONTINUATION(C) UTF8_IS_CONTINUATION(C)
 #define X_LENGTH(P, P_END) utf8_length((const unsigned char *)(P), (const unsigned char *)(P_END))
 #define X_CHARBYTES(P, P_END) UTF8_SAFE_SKIP(P, P_END)
@@ -100,7 +106,7 @@ dl_distance(SV *from, SV *to)
         const char *pv_to = SvPV(to, to_len);
         switch (from_is_utf8 << 1 | (from_is_utf8 == !!SvUTF8(to))) {
             case 0 << 1 | 1:
-                RETVAL = distance_bytes(aTHX_ pv_from, pv_from + from_len, pv_to, pv_to + to_len);
+                RETVAL = distance_bytes_main(aTHX_ pv_from, pv_from + from_len, pv_to, pv_to + to_len);
                 break;
             case 0 << 1 | 0:
                 from = newSVpvn_flags(pv_from, from_len, SVs_TEMP);
@@ -113,7 +119,7 @@ dl_distance(SV *from, SV *to)
                 pv_to = SvPVX_const(to);
             }
             case 1 << 1 | 1:
-                RETVAL = distance_utf8(aTHX_ pv_from, pv_from + from_len, pv_to, pv_to + to_len);
+                RETVAL = distance_utf8_main(aTHX_ pv_from, pv_from + from_len, pv_to, pv_to + to_len);
                 break;
         }
         if (RETVAL == SIZE_MAX) {

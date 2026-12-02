@@ -1,0 +1,16 @@
+Revision history for Infisical::SDK
+
+0.002  2026-12-01
+    - Secrets: delete, which deletes a secret by name and returns it.
+    - list and get always include secret imports.
+
+0.001  2026-12-01
+    - First release.
+    - Universal Auth login, with credentials read from the environment when
+      not passed.
+    - Secrets: create, update, get by name, and list a folder, against the
+      v4 secrets API.
+    - list merges secret imports, removes duplicate keys from recursive
+      listings, and can export the result to %ENV.
+    - Exception hierarchy under Infisical::SDK::Error, and automatic retries
+      for rate-limited requests and temporary network errors.

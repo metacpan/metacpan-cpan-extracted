@@ -1250,12 +1250,28 @@ EOF
     # Field: ingested_context_references Type: 11 (.google.cloud.dialogflow.v2.Conversation.IngestedContextReferencesEntry)
     # Field: initial_generator_contexts Type: 11 (.google.cloud.dialogflow.v2.Conversation.InitialGeneratorContextsEntry)
 
-# Enum: Conversation::LifecycleState
+# Enum: Google::Cloud::Dialogflow::V2::Conversation::Conversation::LifecycleState
+{
+    package Google::Cloud::Dialogflow::V2::Conversation::Conversation::LifecycleState;
+    use constant {
+        LIFECYCLE_STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        COMPLETED => 2,
+    };
+}
 our $Conversation_LIFECYCLE_STATE_UNSPECIFIED = 0;
 our $Conversation_IN_PROGRESS = 1;
 our $Conversation_COMPLETED = 2;
 
-# Enum: Conversation::ConversationStage
+# Enum: Google::Cloud::Dialogflow::V2::Conversation::Conversation::ConversationStage
+{
+    package Google::Cloud::Dialogflow::V2::Conversation::Conversation::ConversationStage;
+    use constant {
+        CONVERSATION_STAGE_UNSPECIFIED => 0,
+        VIRTUAL_AGENT_STAGE => 1,
+        HUMAN_ASSIST_STAGE => 2,
+    };
+}
 our $Conversation_CONVERSATION_STAGE_UNSPECIFIED = 0;
 our $Conversation_VIRTUAL_AGENT_STAGE = 1;
 our $Conversation_HUMAN_ASSIST_STAGE = 2;
@@ -1365,7 +1381,15 @@ our $Conversation_HUMAN_ASSIST_STAGE = 2;
     # Field: search_config Type: 11 (.google.cloud.dialogflow.v2.SearchKnowledgeRequest.SearchConfig)
     # Field: exact_search Type: 8 ()
 
-# Enum: SearchKnowledgeRequest::QuerySource
+# Enum: Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeRequest::QuerySource
+{
+    package Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeRequest::QuerySource;
+    use constant {
+        QUERY_SOURCE_UNSPECIFIED => 0,
+        AGENT_QUERY => 1,
+        SUGGESTED_QUERY => 2,
+    };
+}
 our $SearchKnowledgeRequest_QUERY_SOURCE_UNSPECIFIED = 0;
 our $SearchKnowledgeRequest_AGENT_QUERY = 1;
 our $SearchKnowledgeRequest_SUGGESTED_QUERY = 2;
@@ -1391,7 +1415,18 @@ our $SearchKnowledgeRequest_SUGGESTED_QUERY = 2;
     # Field: answer_sources Type: 11 (.google.cloud.dialogflow.v2.SearchKnowledgeAnswer.AnswerSource)
     # Field: answer_record Type: 9 ()
 
-# Enum: SearchKnowledgeAnswer::AnswerType
+# Enum: Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeAnswer::AnswerType
+{
+    package Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeAnswer::AnswerType;
+    use constant {
+        ANSWER_TYPE_UNSPECIFIED => 0,
+        FAQ => 1,
+        GENERATIVE => 2,
+        INTENT => 3,
+        PLAYBOOK => 4,
+        EVENT => 5,
+    };
+}
 our $SearchKnowledgeAnswer_ANSWER_TYPE_UNSPECIFIED = 0;
 our $SearchKnowledgeAnswer_FAQ = 1;
 our $SearchKnowledgeAnswer_GENERATIVE = 2;
@@ -1407,22 +1442,6 @@ our $SearchKnowledgeAnswer_EVENT = 5;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::Conversation::ConversationsClient ===
 package Google::Cloud::Dialogflow::V2::Conversation::ConversationsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::Conversation::ConversationsClient
-
-Client stub representing the remote C<Conversations> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1617,11 +1636,87 @@ Google::Cloud::Dialogflow::V2::Conversation - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::Conversation::ConversationsClient->new();
+    my $resp   = $client->create_conversation($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/conversation.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::Conversation::ConversationsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.Conversations> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::Conversation::ConversationsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Conversations.CreateConversation>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Conversation::CreateConversationRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Conversation::Conversation> object.
+
+=item * B<list_conversations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Conversations.ListConversations>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Conversation::ListConversationsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Conversation::ListConversationsResponse> object.
+
+=item * B<get_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Conversations.GetConversation>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Conversation::GetConversationRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Conversation::Conversation> object.
+
+=item * B<complete_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Conversations.CompleteConversation>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Conversation::CompleteConversationRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Conversation::Conversation> object.
+
+=item * B<ingest_context_references>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Conversations.IngestContextReferences>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Conversation::IngestContextReferencesRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Conversation::IngestContextReferencesResponse> object.
+
+=item * B<list_messages>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Conversations.ListMessages>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Conversation::ListMessagesRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Conversation::ListMessagesResponse> object.
+
+=item * B<suggest_conversation_summary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Conversations.SuggestConversationSummary>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Conversation::SuggestConversationSummaryRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Conversation::SuggestConversationSummaryResponse> object.
+
+=item * B<generate_stateless_summary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Conversations.GenerateStatelessSummary>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Conversation::GenerateStatelessSummaryRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Conversation::GenerateStatelessSummaryResponse> object.
+
+=item * B<generate_stateless_suggestion>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Conversations.GenerateStatelessSuggestion>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Conversation::GenerateStatelessSuggestionRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Conversation::GenerateStatelessSuggestionResponse> object.
+
+=item * B<search_knowledge>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Conversations.SearchKnowledge>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeResponse> object.
+
+=item * B<generate_suggestions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Conversations.GenerateSuggestions>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Conversation::GenerateSuggestionsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Participant::GenerateSuggestionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1730,27 +1825,31 @@ value.
 
 =back
 
-=head3 Enum: Conversation::LifecycleState
+=head3 Enum: Google::Cloud::Dialogflow::V2::Conversation::Conversation::LifecycleState
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Conversation::Conversation::LifecycleState> (e.g. C<Google::Cloud::Dialogflow::V2::Conversation::Conversation::LifecycleState::LIFECYCLE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LIFECYCLE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::Conversation::LifecycleState::LIFECYCLE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::Conversation::LifecycleState::IN_PROGRESS> => C<1>
 
-=item * C<COMPLETED> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::Conversation::LifecycleState::COMPLETED> => C<2>
 
 =back
 
-=head3 Enum: Conversation::ConversationStage
+=head3 Enum: Google::Cloud::Dialogflow::V2::Conversation::Conversation::ConversationStage
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Conversation::Conversation::ConversationStage> (e.g. C<Google::Cloud::Dialogflow::V2::Conversation::Conversation::ConversationStage::CONVERSATION_STAGE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONVERSATION_STAGE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::Conversation::ConversationStage::CONVERSATION_STAGE_UNSPECIFIED> => C<0>
 
-=item * C<VIRTUAL_AGENT_STAGE> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::Conversation::ConversationStage::VIRTUAL_AGENT_STAGE> => C<1>
 
-=item * C<HUMAN_ASSIST_STAGE> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::Conversation::ConversationStage::HUMAN_ASSIST_STAGE> => C<2>
 
 =back
 
@@ -2419,15 +2518,17 @@ Optional. Whether to search the query exactly without query rewrite.
 
 =back
 
-=head3 Enum: SearchKnowledgeRequest::QuerySource
+=head3 Enum: Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeRequest::QuerySource
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeRequest::QuerySource> (e.g. C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeRequest::QuerySource::QUERY_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<QUERY_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeRequest::QuerySource::QUERY_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<AGENT_QUERY> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeRequest::QuerySource::AGENT_QUERY> => C<1>
 
-=item * C<SUGGESTED_QUERY> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeRequest::QuerySource::SUGGESTED_QUERY> => C<2>
 
 =back
 
@@ -2545,21 +2646,23 @@ Records/<Answer Record ID>`
 
 =back
 
-=head3 Enum: SearchKnowledgeAnswer::AnswerType
+=head3 Enum: Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeAnswer::AnswerType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeAnswer::AnswerType> (e.g. C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeAnswer::AnswerType::ANSWER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ANSWER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeAnswer::AnswerType::ANSWER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FAQ> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeAnswer::AnswerType::FAQ> => C<1>
 
-=item * C<GENERATIVE> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeAnswer::AnswerType::GENERATIVE> => C<2>
 
-=item * C<INTENT> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeAnswer::AnswerType::INTENT> => C<3>
 
-=item * C<PLAYBOOK> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeAnswer::AnswerType::PLAYBOOK> => C<4>
 
-=item * C<EVENT> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::Conversation::SearchKnowledgeAnswer::AnswerType::EVENT> => C<5>
 
 =back
 

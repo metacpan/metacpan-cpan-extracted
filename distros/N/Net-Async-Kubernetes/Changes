@@ -1,5 +1,18 @@
 Revision history for Net-Async-Kubernetes
 
+0.013     2026-12-01 15:18:13Z
+ - Requires IO::K8s 1.113.
+ - The Warning headers of an API response reach the new on_warning
+   callback: the response headers are handed on from the HTTP and the
+   streaming transport, so a dropped field or a deprecated API is no
+   longer lost. A watch delivers the warnings of a stream that was
+   accepted, not only of a rejected one. Needs Kubernetes::REST 1.113.
+ - New attribute field_validation (Strict, Warn or Ignore) and a
+   fieldValidation option on create, update, update_status, patch and
+   patch_status, sent as the fieldValidation query parameter, as in
+   Kubernetes::REST. ensure sends the client default with its create and
+   update.
+
 0.012     2026-10-30 22:33:35Z
  - The skill perl-net-async-kubernetes ships in .claude/skills/ for
    projects that call Net::Async::Kubernetes: install it with skilletor as

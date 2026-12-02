@@ -317,6 +317,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Resourcemanager::V3::TagKeys::Purpose ===
+{
+    package Google::Cloud::Resourcemanager::V3::TagKeys::Purpose;
+    use constant {
+        PURPOSE_UNSPECIFIED => 0,
+        GCE_FIREWALL => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Resourcemanager::V3::TagKeys::TagKey ===
@@ -379,22 +388,6 @@ EOF
 
 # === Service Client: Google::Cloud::Resourcemanager::V3::TagKeys::TagKeysClient ===
 package Google::Cloud::Resourcemanager::V3::TagKeys::TagKeysClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Resourcemanager::V3::TagKeys::TagKeysClient
-
-Client stub representing the remote C<TagKeys> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<resourcemanager.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -563,11 +556,91 @@ Google::Cloud::Resourcemanager::V3::TagKeys - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Resourcemanager::V3::TagKeys::TagKeysClient->new();
+    my $resp   = $client->list_tag_keys($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/resourcemanager/v3/tag_keys.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Resourcemanager::V3::TagKeys::TagKeysClient
+
+gRPC client stub for C<google.cloud.resourcemanager.v3.TagKeys> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Resourcemanager::V3::TagKeys::TagKeysClient->new(
+        target      => 'resourcemanager.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_tag_keys>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagKeys.ListTagKeys>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagKeys::ListTagKeysRequest> object (or hashref) and returns a C<Google::Cloud::Resourcemanager::V3::TagKeys::ListTagKeysResponse> object.
+
+=item * B<get_tag_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagKeys.GetTagKey>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagKeys::GetTagKeyRequest> object (or hashref) and returns a C<Google::Cloud::Resourcemanager::V3::TagKeys::TagKey> object.
+
+=item * B<get_namespaced_tag_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagKeys.GetNamespacedTagKey>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagKeys::GetNamespacedTagKeyRequest> object (or hashref) and returns a C<Google::Cloud::Resourcemanager::V3::TagKeys::TagKey> object.
+
+=item * B<create_tag_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagKeys.CreateTagKey>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagKeys::CreateTagKeyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_tag_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagKeys.UpdateTagKey>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagKeys::UpdateTagKeyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_tag_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagKeys.DeleteTagKey>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagKeys::DeleteTagKeyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagKeys.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagKeys.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagKeys.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Resourcemanager::V3::TagKeys::Purpose
+
+Enum values are exposed as constants in C<Google::Cloud::Resourcemanager::V3::TagKeys::Purpose> (e.g. C<Google::Cloud::Resourcemanager::V3::TagKeys::Purpose::PURPOSE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Resourcemanager::V3::TagKeys::Purpose::PURPOSE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Resourcemanager::V3::TagKeys::Purpose::GCE_FIREWALL> => C<1>
+
+=back
 
 =head1 MESSAGES
 

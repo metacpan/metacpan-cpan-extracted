@@ -611,6 +611,31 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Monitoring::V3::Uptime::UptimeCheckRegion ===
+{
+    package Google::Monitoring::V3::Uptime::UptimeCheckRegion;
+    use constant {
+        REGION_UNSPECIFIED => 0,
+        USA => 1,
+        EUROPE => 2,
+        SOUTH_AMERICA => 3,
+        ASIA_PACIFIC => 4,
+        USA_OREGON => 5,
+        USA_IOWA => 6,
+        USA_VIRGINIA => 7,
+    };
+}
+
+# === Enum: Google::Monitoring::V3::Uptime::GroupResourceType ===
+{
+    package Google::Monitoring::V3::Uptime::GroupResourceType;
+    use constant {
+        RESOURCE_TYPE_UNSPECIFIED => 0,
+        INSTANCE => 1,
+        AWS_ELB_LOAD_BALANCER => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Monitoring::V3::Uptime::InternalChecker ===
@@ -622,7 +647,15 @@ EOF
     # Field: peer_project_id Type: 9 ()
     # Field: state Type: 14 (.google.monitoring.v3.InternalChecker.State)
 
-# Enum: InternalChecker::State
+# Enum: Google::Monitoring::V3::Uptime::InternalChecker::State
+{
+    package Google::Monitoring::V3::Uptime::InternalChecker::State;
+    use constant {
+        UNSPECIFIED => 0,
+        CREATING => 1,
+        RUNNING => 2,
+    };
+}
 our $InternalChecker_UNSPECIFIED = 0;
 our $InternalChecker_CREATING = 1;
 our $InternalChecker_RUNNING = 2;
@@ -649,7 +682,15 @@ our $InternalChecker_RUNNING = 2;
     # Field: internal_checkers Type: 11 (.google.monitoring.v3.InternalChecker)
     # Field: user_labels Type: 11 (.google.monitoring.v3.UptimeCheckConfig.UserLabelsEntry)
 
-# Enum: UptimeCheckConfig::CheckerType
+# Enum: Google::Monitoring::V3::Uptime::UptimeCheckConfig::CheckerType
+{
+    package Google::Monitoring::V3::Uptime::UptimeCheckConfig::CheckerType;
+    use constant {
+        CHECKER_TYPE_UNSPECIFIED => 0,
+        STATIC_IP_CHECKERS => 1,
+        VPC_CHECKERS => 3,
+    };
+}
 our $UptimeCheckConfig_CHECKER_TYPE_UNSPECIFIED = 0;
 our $UptimeCheckConfig_STATIC_IP_CHECKERS = 1;
 our $UptimeCheckConfig_VPC_CHECKERS = 3;
@@ -696,6 +737,46 @@ Google::Monitoring::V3::Uptime - Compiled Protocol Buffers messages for google/m
 Auto-generated L<Protobuf> message classes compiled from C<google/monitoring/v3/uptime.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Monitoring::V3::Uptime::UptimeCheckRegion
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::Uptime::UptimeCheckRegion> (e.g. C<Google::Monitoring::V3::Uptime::UptimeCheckRegion::REGION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Monitoring::V3::Uptime::UptimeCheckRegion::REGION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Monitoring::V3::Uptime::UptimeCheckRegion::USA> => C<1>
+
+=item * C<Google::Monitoring::V3::Uptime::UptimeCheckRegion::EUROPE> => C<2>
+
+=item * C<Google::Monitoring::V3::Uptime::UptimeCheckRegion::SOUTH_AMERICA> => C<3>
+
+=item * C<Google::Monitoring::V3::Uptime::UptimeCheckRegion::ASIA_PACIFIC> => C<4>
+
+=item * C<Google::Monitoring::V3::Uptime::UptimeCheckRegion::USA_OREGON> => C<5>
+
+=item * C<Google::Monitoring::V3::Uptime::UptimeCheckRegion::USA_IOWA> => C<6>
+
+=item * C<Google::Monitoring::V3::Uptime::UptimeCheckRegion::USA_VIRGINIA> => C<7>
+
+=back
+
+=head2 Google::Monitoring::V3::Uptime::GroupResourceType
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::Uptime::GroupResourceType> (e.g. C<Google::Monitoring::V3::Uptime::GroupResourceType::RESOURCE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Monitoring::V3::Uptime::GroupResourceType::RESOURCE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Monitoring::V3::Uptime::GroupResourceType::INSTANCE> => C<1>
+
+=item * C<Google::Monitoring::V3::Uptime::GroupResourceType::AWS_ELB_LOAD_BALANCER> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -758,15 +839,17 @@ The current operational state of the internal checker.
 
 =back
 
-=head3 Enum: InternalChecker::State
+=head3 Enum: Google::Monitoring::V3::Uptime::InternalChecker::State
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::Uptime::InternalChecker::State> (e.g. C<Google::Monitoring::V3::Uptime::InternalChecker::State::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::V3::Uptime::InternalChecker::State::UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Monitoring::V3::Uptime::InternalChecker::State::CREATING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Monitoring::V3::Uptime::InternalChecker::State::RUNNING> => C<2>
 
 =back
 
@@ -938,15 +1021,17 @@ dashes. Keys must begin with a letter.
 
 =back
 
-=head3 Enum: UptimeCheckConfig::CheckerType
+=head3 Enum: Google::Monitoring::V3::Uptime::UptimeCheckConfig::CheckerType
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::Uptime::UptimeCheckConfig::CheckerType> (e.g. C<Google::Monitoring::V3::Uptime::UptimeCheckConfig::CheckerType::CHECKER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CHECKER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::V3::Uptime::UptimeCheckConfig::CheckerType::CHECKER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STATIC_IP_CHECKERS> => C<1>
+=item * C<Google::Monitoring::V3::Uptime::UptimeCheckConfig::CheckerType::STATIC_IP_CHECKERS> => C<1>
 
-=item * C<VPC_CHECKERS> => C<3>
+=item * C<Google::Monitoring::V3::Uptime::UptimeCheckConfig::CheckerType::VPC_CHECKERS> => C<3>
 
 =back
 

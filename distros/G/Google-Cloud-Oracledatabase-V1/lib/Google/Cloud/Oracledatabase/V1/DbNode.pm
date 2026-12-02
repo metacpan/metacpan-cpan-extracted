@@ -131,7 +131,22 @@ EOF
     # Field: total_cpu_core_count Type: 5 ()
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: DbNodeProperties::State
+# Enum: Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State
+{
+    package Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        AVAILABLE => 2,
+        UPDATING => 3,
+        STOPPING => 4,
+        STOPPED => 5,
+        STARTING => 6,
+        TERMINATING => 7,
+        TERMINATED => 8,
+        FAILED => 9,
+    };
+}
 our $DbNodeProperties_STATE_UNSPECIFIED = 0;
 our $DbNodeProperties_PROVISIONING = 1;
 our $DbNodeProperties_AVAILABLE = 2;
@@ -272,29 +287,31 @@ Output only. The date and time that the database node was created.
 
 =back
 
-=head3 Enum: DbNodeProperties::State
+=head3 Enum: Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State> (e.g. C<Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State::PROVISIONING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State::AVAILABLE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State::UPDATING> => C<3>
 
-=item * C<STOPPING> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State::STOPPING> => C<4>
 
-=item * C<STOPPED> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State::STOPPED> => C<5>
 
-=item * C<STARTING> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State::STARTING> => C<6>
 
-=item * C<TERMINATING> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State::TERMINATING> => C<7>
 
-=item * C<TERMINATED> => C<8>
+=item * C<Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State::TERMINATED> => C<8>
 
-=item * C<FAILED> => C<9>
+=item * C<Google::Cloud::Oracledatabase::V1::DbNode::DbNodeProperties::State::FAILED> => C<9>
 
 =back
 

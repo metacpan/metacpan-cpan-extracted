@@ -195,7 +195,17 @@ EOF
     # Field: uid Type: 9 ()
     # Field: state Type: 14 (.google.cloud.apphub.v1.Service.State)
 
-# Enum: Service::State
+# Enum: Google::Cloud::Apphub::V1::Service::Service::State
+{
+    package Google::Cloud::Apphub::V1::Service::Service::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        DETACHED => 4,
+    };
+}
 our $Service_STATE_UNSPECIFIED = 0;
 our $Service_CREATING = 1;
 our $Service_ACTIVE = 2;
@@ -347,19 +357,21 @@ Output only. Service state.
 
 =back
 
-=head3 Enum: Service::State
+=head3 Enum: Google::Cloud::Apphub::V1::Service::Service::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apphub::V1::Service::Service::State> (e.g. C<Google::Cloud::Apphub::V1::Service::Service::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apphub::V1::Service::Service::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Apphub::V1::Service::Service::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Apphub::V1::Service::Service::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Apphub::V1::Service::Service::State::DELETING> => C<3>
 
-=item * C<DETACHED> => C<4>
+=item * C<Google::Cloud::Apphub::V1::Service::Service::State::DETACHED> => C<4>
 
 =back
 

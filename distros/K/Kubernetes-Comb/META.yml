@@ -16,67 +16,67 @@ name: Kubernetes-Comb
 provides:
   Kubernetes::Comb:
     file: lib/Kubernetes/Comb.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::CRD:
     file: lib/Kubernetes/Comb/CRD.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::CRD::Comb:
     file: lib/Kubernetes/Comb/CRD/Comb.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::CRD::CombCondition:
     file: lib/Kubernetes/Comb/CRD/CombCondition.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::CRD::CombEndpoint:
     file: lib/Kubernetes/Comb/CRD/CombEndpoint.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::CRD::CombResource:
     file: lib/Kubernetes/Comb/CRD/CombResource.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::CRD::CombSpec:
     file: lib/Kubernetes/Comb/CRD/CombSpec.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::CRD::CombStatus:
     file: lib/Kubernetes/Comb/CRD/CombStatus.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::CRD::CombUpstreamStatus:
     file: lib/Kubernetes/Comb/CRD/CombUpstreamStatus.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::Client::Async:
     file: lib/Kubernetes/Comb/Client/Async.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::Client::Sync:
     file: lib/Kubernetes/Comb/Client/Sync.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::Endpoint:
     file: lib/Kubernetes/Comb/Endpoint.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::Role::Client:
     file: lib/Kubernetes/Comb/Role/Client.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::Role::Static:
     file: lib/Kubernetes/Comb/Role/Static.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::Role::Upstream:
     file: lib/Kubernetes/Comb/Role/Upstream.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::Static:
     file: lib/Kubernetes/Comb/Static.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::Upstream::K8s:
     file: lib/Kubernetes/Comb/Upstream/K8s.pm
-    version: '0.002'
+    version: '0.003'
   Kubernetes::Comb::Upstream::Static:
     file: lib/Kubernetes/Comb/Upstream/Static.pm
-    version: '0.002'
+    version: '0.003'
 recommends:
   Future::AsyncAwait: '0'
   IO::Async: '0'
-  Net::Async::Kubernetes: '0.009'
+  Net::Async::Kubernetes: '0.013'
 requires:
   Future: '0'
-  IO::K8s: '1.109'
+  IO::K8s: '1.113'
   JSON::MaybeXS: '0'
-  Kubernetes::REST: '1.109'
+  Kubernetes::REST: '1.113'
   Module::Runtime: '0'
   Moo: '0'
   Path::Tiny: '0'
@@ -89,7 +89,7 @@ resources:
   bugtracker: https://github.com/Getty/p5-kubernetes-comb/issues
   homepage: https://github.com/Getty/p5-kubernetes-comb
   repository: https://github.com/Getty/p5-kubernetes-comb.git
-version: '0.002'
+version: '0.003'
 x_Dist_Zilla:
   perl:
     version: '5.040001'
@@ -113,7 +113,7 @@ x_Dist_Zilla:
     -
       class: Dist::Zilla::Plugin::GatherAgentContext
       name: '@Author::GETTY/GatherAgentContext'
-      version: '0.002'
+      version: '0.003'
     -
       class: Dist::Zilla::Plugin::ManifestSkip
       name: '@Author::GETTY/@Filter/ManifestSkip'
@@ -154,17 +154,21 @@ x_Dist_Zilla:
       name: '@Author::GETTY/@Filter/TestRelease'
       version: '6.040'
     -
-      class: Dist::Zilla::Plugin::ConfirmRelease
-      name: '@Author::GETTY/@Filter/ConfirmRelease'
-      version: '6.040'
-    -
       class: Dist::Zilla::Plugin::UploadToCPAN
       name: '@Author::GETTY/@Filter/UploadToCPAN'
       version: '6.040'
     -
+      class: Dist::Zilla::Plugin::Author::GETTY::InstallCheck
+      name: '@Author::GETTY/Author::GETTY::InstallCheck'
+      version: '0.330'
+    -
+      class: Dist::Zilla::Plugin::ConfirmRelease
+      name: '@Author::GETTY/ConfirmRelease'
+      version: '6.040'
+    -
       class: Dist::Zilla::Plugin::LicenseFile
       name: '@Author::GETTY/LicenseFile'
-      version: '0.002'
+      version: '0.003'
     -
       class: Dist::Zilla::Plugin::MetaConfig
       name: '@Author::GETTY/MetaConfig'
@@ -288,9 +292,9 @@ x_Dist_Zilla:
               name: '@GETTY/postlude'
               version: '4.022'
             -
-              class: Pod::Weaver::Section::GenerateSection
+              class: Pod::Weaver::Section::Author::GETTY::Support
               name: '@GETTY/Support'
-              version: '4.022'
+              version: '0.330'
             -
               class: Pod::Weaver::Section::GenerateSection
               name: '@GETTY/Contributing'
@@ -302,7 +306,7 @@ x_Dist_Zilla:
             -
               class: Pod::Weaver::Section::Author::GETTY::Legal
               name: '@GETTY/Legal'
-              version: '0.328'
+              version: '0.330'
             -
               class: Pod::Weaver::Plugin::Transformer
               name: '@GETTY/List'
@@ -373,7 +377,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: '0.002'
+          tag: '0.003'
           tag_format: '%v'
           tag_message: v%V
         Dist::Zilla::Role::Git::Repo:
@@ -414,6 +418,7 @@ x_Dist_Zilla:
           allow_dirty_match:
             - (?^:^bin/)
             - (?^:^lib/.*\.pm$)
+            - (?^:^script/)
           changelog: Changes
         Dist::Zilla::Role::Git::Repo:
           git_version: 2.47.3
@@ -435,9 +440,9 @@ x_Dist_Zilla:
       name: '@Author::GETTY/Git::Push'
       version: '2.052'
     -
-      class: Dist::Zilla::Plugin::GitHub::CreateRelease
-      name: '@Author::GETTY/GitHub::CreateRelease'
-      version: '0.0012'
+      class: Dist::Zilla::Plugin::Author::GETTY::GitHubRelease
+      name: '@Author::GETTY/Author::GETTY::GitHubRelease'
+      version: '0.330'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':InstallModules'

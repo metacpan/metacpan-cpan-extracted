@@ -42,6 +42,19 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Grafeas::V1::Severity::Severity ===
+{
+    package Grafeas::V1::Severity::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        MINIMAL => 1,
+        LOW => 2,
+        MEDIUM => 3,
+        HIGH => 4,
+        CRITICAL => 5,
+    };
+}
+
 # Message definitions
 
 1;
@@ -59,6 +72,28 @@ Grafeas::V1::Severity - Compiled Protocol Buffers messages for grafeas/v1/severi
 Auto-generated L<Protobuf> message classes compiled from C<grafeas/v1/severity.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Grafeas::V1::Severity::Severity
+
+Enum values are exposed as constants in C<Grafeas::V1::Severity::Severity> (e.g. C<Grafeas::V1::Severity::Severity::SEVERITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Grafeas::V1::Severity::Severity::SEVERITY_UNSPECIFIED> => C<0>
+
+=item * C<Grafeas::V1::Severity::Severity::MINIMAL> => C<1>
+
+=item * C<Grafeas::V1::Severity::Severity::LOW> => C<2>
+
+=item * C<Grafeas::V1::Severity::Severity::MEDIUM> => C<3>
+
+=item * C<Grafeas::V1::Severity::Severity::HIGH> => C<4>
+
+=item * C<Grafeas::V1::Severity::Severity::CRITICAL> => C<5>
+
+=back
 
 =head1 SEE ALSO
 

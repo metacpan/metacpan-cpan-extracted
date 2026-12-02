@@ -24,7 +24,7 @@ our @EXPORT_OK = qw(
 
 our %EXPORT_TAGS = ( all => [@EXPORT_OK] );
 
-our $VERSION = '2.6.0';
+our $VERSION = '2.7.1';
 
 ########################################################################
 sub _class_to_dist {

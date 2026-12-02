@@ -190,7 +190,16 @@ EOF
     # Field: message_request_dispatched Type: 11 (.google.cloud.eventarc.logging.v1.PipelineActivity.MessageRequestDispatched)
     # Field: message_response_received Type: 11 (.google.cloud.eventarc.logging.v1.PipelineActivity.MessageResponseReceived)
 
-# Enum: PipelineActivity::PayloadFormat
+# Enum: Google::Cloud::Eventarc::Logging::V1::PipelineActivity::PipelineActivity::PayloadFormat
+{
+    package Google::Cloud::Eventarc::Logging::V1::PipelineActivity::PipelineActivity::PayloadFormat;
+    use constant {
+        PAYLOAD_FORMAT_UNSPECIFIED => 0,
+        JSON => 1,
+        PROTO => 2,
+        AVRO => 3,
+    };
+}
 our $PipelineActivity_PAYLOAD_FORMAT_UNSPECIFIED = 0;
 our $PipelineActivity_JSON = 1;
 our $PipelineActivity_PROTO = 2;
@@ -301,17 +310,19 @@ destination.
 
 =back
 
-=head3 Enum: PipelineActivity::PayloadFormat
+=head3 Enum: Google::Cloud::Eventarc::Logging::V1::PipelineActivity::PipelineActivity::PayloadFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Eventarc::Logging::V1::PipelineActivity::PipelineActivity::PayloadFormat> (e.g. C<Google::Cloud::Eventarc::Logging::V1::PipelineActivity::PipelineActivity::PayloadFormat::PAYLOAD_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PAYLOAD_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Eventarc::Logging::V1::PipelineActivity::PipelineActivity::PayloadFormat::PAYLOAD_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<JSON> => C<1>
+=item * C<Google::Cloud::Eventarc::Logging::V1::PipelineActivity::PipelineActivity::PayloadFormat::JSON> => C<1>
 
-=item * C<PROTO> => C<2>
+=item * C<Google::Cloud::Eventarc::Logging::V1::PipelineActivity::PipelineActivity::PayloadFormat::PROTO> => C<2>
 
-=item * C<AVRO> => C<3>
+=item * C<Google::Cloud::Eventarc::Logging::V1::PipelineActivity::PipelineActivity::PayloadFormat::AVRO> => C<3>
 
 =back
 

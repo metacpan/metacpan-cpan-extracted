@@ -6,7 +6,7 @@ liveman - «живое руководство». Утилита для конв�
 # SYNOPSIS
 
 ```sh
-liveman [-h] [--man] [-A pkg [license]] [-w] [-o][-c][-f][-s][-a] [<files> ...]
+liveman [-h] [--man] [-A pkg [license]] [-u] [-w|-W] [-o][-c][-f][-p|-y] [-a] [<files> ...]
 ```
 
 # DESCRIPTION
@@ -31,12 +31,12 @@ liveman [-h] [--man] [-A pkg [license]] [-w] [-o][-c][-f][-s][-a] [<files> ...]
 
 Показать справку и выйти.
 
-**-v**, **--version**
+**--version**
 
 Показать версию и выйти.
 
 ```perl
-`perl $ENV{PROJECT_DIR}/script/liveman -v` # ~> ^\d+\.\d+$
+`perl $ENV{PROJECT_DIR}/script/liveman --version` # ~> ^\d+\.\d+$
 ```
 
 **--man**
@@ -54,6 +54,10 @@ liveman [-h] [--man] [-A pkg [license]] [-w] [-o][-c][-f][-s][-a] [<files> ...]
 **-p**, **--prove**
 
 Использовать для тестов утилиту `prove`, а не `yath`.
+
+**-y**, **--yath**
+
+Использовать для тестов утилиту `yath`, а не `prove`.
 
 **-o**, **--open**
 
@@ -75,16 +79,34 @@ liveman [-h] [--man] [-A pkg [license]] [-w] [-o][-c][-f][-s][-a] [<files> ...]
 
 Добавить разделы функций в `*.md` из `*.pm` и завершиться.
 
+**-u**, **--update**
+
+Создать или обновить `livemanrc.md` (секцию `# OPTIONS`).
+
+Он создаётся со всеми известными опциями, если файла нет; иначе в него дописываются недостающие опции.
+
 **-A**, **--new** PACKAGE \[LICENSE]
 
 Создать новый репозиторий.
 
-* *PACKAGE* — это имя нового пакета, например, `Aion::View`.
-* *LICENSE* — это имя лицензии, например, GPLv3 или perl_5.
+* *PACKAGE* – это имя нового пакета, например, `Aion::View`.
+* *LICENSE* – это имя лицензии, например, GPLv3 или perl_5.
 
-**-V**, **--with-version**
+**-v**, **--with-version**
 
 Добавляет версию в `requires` выводимым `-D`/`--cpanfile` и `-d`/`--diff-cpanfile`
+
+**-V**, **--without-version**
+
+Запрещает версию в `requires` выводимым `-D`/`--cpanfile` и `-d`/`--diff-cpanfile`
+
+**-w**, **--with-diff**
+
+Генерировать тесты с хелперами `String::Diff`/`Data::Dumper`/`Term::ANSIColor` (диффы в диагностике).
+
+**-W**, **--without-diff**
+
+Генерировать тесты без хелперов `String::Diff`/`Data::Dumper`/`Term::ANSIColor`. Утверждения – обычные `Test::More` (`is`, `like`, `ok`) без diff-диагностики.
 
 **-D**, **--cpanfile**
 

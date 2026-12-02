@@ -189,22 +189,6 @@ EOF
 # === Service Client: Google::Cloud::Pubsublite::V1::Publisher::PublisherServiceClient ===
 package Google::Cloud::Pubsublite::V1::Publisher::PublisherServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Pubsublite::V1::Publisher::PublisherServiceClient
-
-Client stub representing the remote C<PublisherService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<pubsublite.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -267,11 +251,37 @@ Google::Cloud::Pubsublite::V1::Publisher - Compiled Protocol Buffers messages fo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Pubsublite::V1::Publisher::PublisherServiceClient->new();
+    my $resp   = $client->publish($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/pubsublite/v1/publisher.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Pubsublite::V1::Publisher::PublisherServiceClient
+
+gRPC client stub for C<google.cloud.pubsublite.v1.PublisherService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Pubsublite::V1::Publisher::PublisherServiceClient->new(
+        target      => 'pubsublite.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<publish>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.PublisherService.Publish>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Publisher::PublishRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Publisher::PublishResponse> object.
+
+=back
 
 =head1 MESSAGES
 

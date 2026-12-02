@@ -1,5 +1,9 @@
 Revision history for Linux-Epoll
 
+0.022     2026-12-01 13:54:28+01:00 Europe/Brussels
+          - Avoid using alloca
+          - Use more C99
+
 0.021     2026-11-28 21:51:55+01:00 Europe/Brussels
           - Force POSIX definition of strerror_r
 

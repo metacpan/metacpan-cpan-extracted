@@ -280,7 +280,18 @@ EOF
     # Field: state Type: 14 (.google.cloud.ids.v1.Endpoint.State)
     # Field: traffic_logs Type: 8 ()
 
-# Enum: Endpoint::Severity
+# Enum: Google::Cloud::Ids::V1::Ids::Endpoint::Severity
+{
+    package Google::Cloud::Ids::V1::Ids::Endpoint::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        INFORMATIONAL => 1,
+        LOW => 2,
+        MEDIUM => 3,
+        HIGH => 4,
+        CRITICAL => 5,
+    };
+}
 our $Endpoint_SEVERITY_UNSPECIFIED = 0;
 our $Endpoint_INFORMATIONAL = 1;
 our $Endpoint_LOW = 2;
@@ -288,7 +299,16 @@ our $Endpoint_MEDIUM = 3;
 our $Endpoint_HIGH = 4;
 our $Endpoint_CRITICAL = 5;
 
-# Enum: Endpoint::State
+# Enum: Google::Cloud::Ids::V1::Ids::Endpoint::State
+{
+    package Google::Cloud::Ids::V1::Ids::Endpoint::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+    };
+}
 our $Endpoint_STATE_UNSPECIFIED = 0;
 our $Endpoint_CREATING = 1;
 our $Endpoint_READY = 2;
@@ -336,22 +356,6 @@ our $Endpoint_DELETING = 3;
 
 # === Service Client: Google::Cloud::Ids::V1::Ids::IDSClient ===
 package Google::Cloud::Ids::V1::Ids::IDSClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Ids::V1::Ids::IDSClient
-
-Client stub representing the remote C<IDS> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<ids.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -455,11 +459,52 @@ Google::Cloud::Ids::V1::Ids - Compiled Protocol Buffers messages for google/clou
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Ids::V1::Ids::IDSClient->new();
+    my $resp   = $client->list_endpoints($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/ids/v1/ids.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Ids::V1::Ids::IDSClient
+
+gRPC client stub for C<google.cloud.ids.v1.IDS> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Ids::V1::Ids::IDSClient->new(
+        target      => 'ids.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_endpoints>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ids.v1.IDS.ListEndpoints>.
+Accepts a C<Google::Cloud::Ids::V1::Ids::ListEndpointsRequest> object (or hashref) and returns a C<Google::Cloud::Ids::V1::Ids::ListEndpointsResponse> object.
+
+=item * B<get_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ids.v1.IDS.GetEndpoint>.
+Accepts a C<Google::Cloud::Ids::V1::Ids::GetEndpointRequest> object (or hashref) and returns a C<Google::Cloud::Ids::V1::Ids::Endpoint> object.
+
+=item * B<create_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ids.v1.IDS.CreateEndpoint>.
+Accepts a C<Google::Cloud::Ids::V1::Ids::CreateEndpointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ids.v1.IDS.DeleteEndpoint>.
+Accepts a C<Google::Cloud::Ids::V1::Ids::DeleteEndpointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -543,35 +588,39 @@ Whether the endpoint should report traffic logs in addition to threat logs.
 
 =back
 
-=head3 Enum: Endpoint::Severity
+=head3 Enum: Google::Cloud::Ids::V1::Ids::Endpoint::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Ids::V1::Ids::Endpoint::Severity> (e.g. C<Google::Cloud::Ids::V1::Ids::Endpoint::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ids::V1::Ids::Endpoint::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<INFORMATIONAL> => C<1>
+=item * C<Google::Cloud::Ids::V1::Ids::Endpoint::Severity::INFORMATIONAL> => C<1>
 
-=item * C<LOW> => C<2>
+=item * C<Google::Cloud::Ids::V1::Ids::Endpoint::Severity::LOW> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Ids::V1::Ids::Endpoint::Severity::MEDIUM> => C<3>
 
-=item * C<HIGH> => C<4>
+=item * C<Google::Cloud::Ids::V1::Ids::Endpoint::Severity::HIGH> => C<4>
 
-=item * C<CRITICAL> => C<5>
+=item * C<Google::Cloud::Ids::V1::Ids::Endpoint::Severity::CRITICAL> => C<5>
 
 =back
 
-=head3 Enum: Endpoint::State
+=head3 Enum: Google::Cloud::Ids::V1::Ids::Endpoint::State
+
+Enum values are exposed as constants in C<Google::Cloud::Ids::V1::Ids::Endpoint::State> (e.g. C<Google::Cloud::Ids::V1::Ids::Endpoint::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ids::V1::Ids::Endpoint::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Ids::V1::Ids::Endpoint::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Ids::V1::Ids::Endpoint::State::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Ids::V1::Ids::Endpoint::State::DELETING> => C<3>
 
 =back
 

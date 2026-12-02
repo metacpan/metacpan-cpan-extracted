@@ -75,7 +75,18 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: CommonOperationMetadata::State
+# Enum: Google::Cloud::Documentai::V1::OperationMetadata::CommonOperationMetadata::State
+{
+    package Google::Cloud::Documentai::V1::OperationMetadata::CommonOperationMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        CANCELLING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        CANCELLED => 5,
+    };
+}
 our $CommonOperationMetadata_STATE_UNSPECIFIED = 0;
 our $CommonOperationMetadata_RUNNING = 1;
 our $CommonOperationMetadata_CANCELLING = 2;
@@ -164,21 +175,23 @@ The last update time of the operation.
 
 =back
 
-=head3 Enum: CommonOperationMetadata::State
+=head3 Enum: Google::Cloud::Documentai::V1::OperationMetadata::CommonOperationMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Documentai::V1::OperationMetadata::CommonOperationMetadata::State> (e.g. C<Google::Cloud::Documentai::V1::OperationMetadata::CommonOperationMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Documentai::V1::OperationMetadata::CommonOperationMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Documentai::V1::OperationMetadata::CommonOperationMetadata::State::RUNNING> => C<1>
 
-=item * C<CANCELLING> => C<2>
+=item * C<Google::Cloud::Documentai::V1::OperationMetadata::CommonOperationMetadata::State::CANCELLING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Documentai::V1::OperationMetadata::CommonOperationMetadata::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Documentai::V1::OperationMetadata::CommonOperationMetadata::State::FAILED> => C<4>
 
-=item * C<CANCELLED> => C<5>
+=item * C<Google::Cloud::Documentai::V1::OperationMetadata::CommonOperationMetadata::State::CANCELLED> => C<5>
 
 =back
 

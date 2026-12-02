@@ -976,6 +976,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::KeyRevocationActionType ===
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::KeyRevocationActionType;
+    use constant {
+        KEY_REVOCATION_ACTION_TYPE_UNSPECIFIED => 0,
+        NONE => 1,
+        STOP => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Backupdr::V1::BackupvaultGce::ComputeInstanceBackupProperties ===
@@ -1023,7 +1033,16 @@ EOF
     # Field: service_accounts Type: 11 (.google.cloud.backupdr.v1.ServiceAccount)
     # Field: tags Type: 11 (.google.cloud.backupdr.v1.Tags)
 
-# Enum: ComputeInstanceRestoreProperties::InstancePrivateIpv6GoogleAccess
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::ComputeInstanceRestoreProperties::InstancePrivateIpv6GoogleAccess
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::ComputeInstanceRestoreProperties::InstancePrivateIpv6GoogleAccess;
+    use constant {
+        INSTANCE_PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED => 0,
+        INHERIT_FROM_SUBNETWORK => 1,
+        ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE => 2,
+        ENABLE_BIDIRECTIONAL_ACCESS_TO_GOOGLE => 3,
+    };
+}
 our $ComputeInstanceRestoreProperties_INSTANCE_PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED = 0;
 our $ComputeInstanceRestoreProperties_INHERIT_FROM_SUBNETWORK = 1;
 our $ComputeInstanceRestoreProperties_ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE = 2;
@@ -1095,17 +1114,41 @@ our $ComputeInstanceRestoreProperties_ENABLE_BIDIRECTIONAL_ACCESS_TO_GOOGLE = 3;
     # Field: nic_type Type: 14 (.google.cloud.backupdr.v1.NetworkInterface.NicType)
     # Field: network_attachment Type: 9 ()
 
-# Enum: NetworkInterface::StackType
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::StackType
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::StackType;
+    use constant {
+        STACK_TYPE_UNSPECIFIED => 0,
+        IPV4_ONLY => 1,
+        IPV4_IPV6 => 2,
+    };
+}
 our $NetworkInterface_STACK_TYPE_UNSPECIFIED = 0;
 our $NetworkInterface_IPV4_ONLY = 1;
 our $NetworkInterface_IPV4_IPV6 = 2;
 
-# Enum: NetworkInterface::Ipv6AccessType
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::Ipv6AccessType
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::Ipv6AccessType;
+    use constant {
+        UNSPECIFIED_IPV6_ACCESS_TYPE => 0,
+        INTERNAL => 1,
+        EXTERNAL => 2,
+    };
+}
 our $NetworkInterface_UNSPECIFIED_IPV6_ACCESS_TYPE = 0;
 our $NetworkInterface_INTERNAL = 1;
 our $NetworkInterface_EXTERNAL = 2;
 
-# Enum: NetworkInterface::NicType
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::NicType
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::NicType;
+    use constant {
+        NIC_TYPE_UNSPECIFIED => 0,
+        VIRTIO_NET => 1,
+        GVNIC => 2,
+    };
+}
 our $NetworkInterface_NIC_TYPE_UNSPECIFIED = 0;
 our $NetworkInterface_VIRTIO_NET = 1;
 our $NetworkInterface_GVNIC = 2;
@@ -1114,7 +1157,15 @@ our $NetworkInterface_GVNIC = 2;
     # Fields for NetworkPerformanceConfig
     # Field: total_egress_bandwidth_tier Type: 14 (.google.cloud.backupdr.v1.NetworkPerformanceConfig.Tier)
 
-# Enum: NetworkPerformanceConfig::Tier
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkPerformanceConfig::Tier
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkPerformanceConfig::Tier;
+    use constant {
+        TIER_UNSPECIFIED => 0,
+        DEFAULT => 1,
+        TIER_1 => 2,
+    };
+}
 our $NetworkPerformanceConfig_TIER_UNSPECIFIED = 0;
 our $NetworkPerformanceConfig_DEFAULT = 1;
 our $NetworkPerformanceConfig_TIER_1 = 2;
@@ -1130,12 +1181,28 @@ our $NetworkPerformanceConfig_TIER_1 = 2;
     # Field: public_ptr_domain_name Type: 9 ()
     # Field: network_tier Type: 14 (.google.cloud.backupdr.v1.AccessConfig.NetworkTier)
 
-# Enum: AccessConfig::AccessType
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::AccessType
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::AccessType;
+    use constant {
+        ACCESS_TYPE_UNSPECIFIED => 0,
+        ONE_TO_ONE_NAT => 1,
+        DIRECT_IPV6 => 2,
+    };
+}
 our $AccessConfig_ACCESS_TYPE_UNSPECIFIED = 0;
 our $AccessConfig_ONE_TO_ONE_NAT = 1;
 our $AccessConfig_DIRECT_IPV6 = 2;
 
-# Enum: AccessConfig::NetworkTier
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::NetworkTier
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::NetworkTier;
+    use constant {
+        NETWORK_TIER_UNSPECIFIED => 0,
+        PREMIUM => 1,
+        STANDARD => 2,
+    };
+}
 our $AccessConfig_NETWORK_TIER_UNSPECIFIED = 0;
 our $AccessConfig_PREMIUM = 1;
 our $AccessConfig_STANDARD = 2;
@@ -1155,7 +1222,16 @@ our $AccessConfig_STANDARD = 2;
     # Field: key Type: 9 ()
     # Field: values Type: 9 ()
 
-# Enum: AllocationAffinity::Type
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AllocationAffinity::Type
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::AllocationAffinity::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        NO_RESERVATION => 1,
+        ANY_RESERVATION => 2,
+        SPECIFIC_RESERVATION => 3,
+    };
+}
 our $AllocationAffinity_TYPE_UNSPECIFIED = 0;
 our $AllocationAffinity_NO_RESERVATION = 1;
 our $AllocationAffinity_ANY_RESERVATION = 2;
@@ -1172,17 +1248,41 @@ our $AllocationAffinity_SPECIFIC_RESERVATION = 3;
     # Field: instance_termination_action Type: 14 (.google.cloud.backupdr.v1.Scheduling.InstanceTerminationAction)
     # Field: local_ssd_recovery_timeout Type: 11 (.google.cloud.backupdr.v1.SchedulingDuration)
 
-# Enum: Scheduling::OnHostMaintenance
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::OnHostMaintenance
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::OnHostMaintenance;
+    use constant {
+        ON_HOST_MAINTENANCE_UNSPECIFIED => 0,
+        TERMINATE => 1,
+        MIGRATE => 1000,
+    };
+}
 our $Scheduling_ON_HOST_MAINTENANCE_UNSPECIFIED = 0;
 our $Scheduling_TERMINATE = 1;
 our $Scheduling_MIGRATE = 1000;
 
-# Enum: Scheduling::ProvisioningModel
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::ProvisioningModel
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::ProvisioningModel;
+    use constant {
+        PROVISIONING_MODEL_UNSPECIFIED => 0,
+        STANDARD => 1,
+        SPOT => 2,
+    };
+}
 our $Scheduling_PROVISIONING_MODEL_UNSPECIFIED = 0;
 our $Scheduling_STANDARD = 1;
 our $Scheduling_SPOT = 2;
 
-# Enum: Scheduling::InstanceTerminationAction
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::InstanceTerminationAction
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::InstanceTerminationAction;
+    use constant {
+        INSTANCE_TERMINATION_ACTION_UNSPECIFIED => 0,
+        DELETE => 1,
+        STOP => 2,
+    };
+}
 our $Scheduling_INSTANCE_TERMINATION_ACTION_UNSPECIFIED = 0;
 our $Scheduling_DELETE = 1;
 our $Scheduling_STOP = 2;
@@ -1221,25 +1321,59 @@ our $Scheduling_STOP = 2;
     # Field: disk_type Type: 9 ()
     # Field: type Type: 14 (.google.cloud.backupdr.v1.AttachedDisk.DiskType)
 
-# Enum: AttachedDisk::DiskType
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskType
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskType;
+    use constant {
+        DISK_TYPE_UNSPECIFIED => 0,
+        SCRATCH => 1,
+        PERSISTENT => 2,
+    };
+}
 our $AttachedDisk_DISK_TYPE_UNSPECIFIED = 0;
 our $AttachedDisk_SCRATCH = 1;
 our $AttachedDisk_PERSISTENT = 2;
 
-# Enum: AttachedDisk::DiskMode
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskMode
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskMode;
+    use constant {
+        DISK_MODE_UNSPECIFIED => 0,
+        READ_WRITE => 1,
+        READ_ONLY => 2,
+        LOCKED => 3,
+    };
+}
 our $AttachedDisk_DISK_MODE_UNSPECIFIED = 0;
 our $AttachedDisk_READ_WRITE = 1;
 our $AttachedDisk_READ_ONLY = 2;
 our $AttachedDisk_LOCKED = 3;
 
-# Enum: AttachedDisk::DiskInterface
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskInterface
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskInterface;
+    use constant {
+        DISK_INTERFACE_UNSPECIFIED => 0,
+        SCSI => 1,
+        NVME => 2,
+        NVDIMM => 3,
+        ISCSI => 4,
+    };
+}
 our $AttachedDisk_DISK_INTERFACE_UNSPECIFIED = 0;
 our $AttachedDisk_SCSI = 1;
 our $AttachedDisk_NVME = 2;
 our $AttachedDisk_NVDIMM = 3;
 our $AttachedDisk_ISCSI = 4;
 
-# Enum: AttachedDisk::DiskSavedState
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskSavedState
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskSavedState;
+    use constant {
+        DISK_SAVED_STATE_UNSPECIFIED => 0,
+        PRESERVED => 1,
+    };
+}
 our $AttachedDisk_DISK_SAVED_STATE_UNSPECIFIED = 0;
 our $AttachedDisk_PRESERVED = 1;
 
@@ -1247,7 +1381,27 @@ our $AttachedDisk_PRESERVED = 1;
     # Fields for GuestOsFeature
     # Field: type Type: 14 (.google.cloud.backupdr.v1.GuestOsFeature.FeatureType)
 
-# Enum: GuestOsFeature::FeatureType
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType;
+    use constant {
+        FEATURE_TYPE_UNSPECIFIED => 0,
+        VIRTIO_SCSI_MULTIQUEUE => 1,
+        WINDOWS => 2,
+        MULTI_IP_SUBNET => 3,
+        UEFI_COMPATIBLE => 4,
+        SECURE_BOOT => 5,
+        GVNIC => 6,
+        SEV_CAPABLE => 7,
+        BARE_METAL_LINUX_COMPATIBLE => 8,
+        SUSPEND_RESUME_COMPATIBLE => 9,
+        SEV_LIVE_MIGRATABLE => 10,
+        SEV_SNP_CAPABLE => 11,
+        TDX_CAPABLE => 12,
+        IDPF => 13,
+        SEV_LIVE_MIGRATABLE_V2 => 14,
+    };
+}
 our $GuestOsFeature_FEATURE_TYPE_UNSPECIFIED = 0;
 our $GuestOsFeature_VIRTIO_SCSI_MULTIQUEUE = 1;
 our $GuestOsFeature_WINDOWS = 2;
@@ -1300,6 +1454,22 @@ Google::Cloud::Backupdr::V1::BackupvaultGce - Compiled Protocol Buffers messages
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/backupdr/v1/backupvault_gce.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Backupdr::V1::BackupvaultGce::KeyRevocationActionType
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::KeyRevocationActionType> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::KeyRevocationActionType::KEY_REVOCATION_ACTION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::KeyRevocationActionType::KEY_REVOCATION_ACTION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::KeyRevocationActionType::NONE> => C<1>
+
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::KeyRevocationActionType::STOP> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1613,17 +1783,19 @@ during instance creation.
 
 =back
 
-=head3 Enum: ComputeInstanceRestoreProperties::InstancePrivateIpv6GoogleAccess
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::ComputeInstanceRestoreProperties::InstancePrivateIpv6GoogleAccess
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::ComputeInstanceRestoreProperties::InstancePrivateIpv6GoogleAccess> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::ComputeInstanceRestoreProperties::InstancePrivateIpv6GoogleAccess::INSTANCE_PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INSTANCE_PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::ComputeInstanceRestoreProperties::InstancePrivateIpv6GoogleAccess::INSTANCE_PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED> => C<0>
 
-=item * C<INHERIT_FROM_SUBNETWORK> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::ComputeInstanceRestoreProperties::InstancePrivateIpv6GoogleAccess::INHERIT_FROM_SUBNETWORK> => C<1>
 
-=item * C<ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::ComputeInstanceRestoreProperties::InstancePrivateIpv6GoogleAccess::ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE> => C<2>
 
-=item * C<ENABLE_BIDIRECTIONAL_ACCESS_TO_GOOGLE> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::ComputeInstanceRestoreProperties::InstancePrivateIpv6GoogleAccess::ENABLE_BIDIRECTIONAL_ACCESS_TO_GOOGLE> => C<3>
 
 =back
 
@@ -2008,39 +2180,45 @@ projects/{project_number}/regions/{region_name}/networkAttachments/{network_atta
 
 =back
 
-=head3 Enum: NetworkInterface::StackType
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::StackType
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::StackType> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::StackType::STACK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STACK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::StackType::STACK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IPV4_ONLY> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::StackType::IPV4_ONLY> => C<1>
 
-=item * C<IPV4_IPV6> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::StackType::IPV4_IPV6> => C<2>
 
 =back
 
-=head3 Enum: NetworkInterface::Ipv6AccessType
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::Ipv6AccessType
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::Ipv6AccessType> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::Ipv6AccessType::UNSPECIFIED_IPV6_ACCESS_TYPE>).
 
 =over 4
 
-=item * C<UNSPECIFIED_IPV6_ACCESS_TYPE> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::Ipv6AccessType::UNSPECIFIED_IPV6_ACCESS_TYPE> => C<0>
 
-=item * C<INTERNAL> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::Ipv6AccessType::INTERNAL> => C<1>
 
-=item * C<EXTERNAL> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::Ipv6AccessType::EXTERNAL> => C<2>
 
 =back
 
-=head3 Enum: NetworkInterface::NicType
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::NicType
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::NicType> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::NicType::NIC_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NIC_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::NicType::NIC_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<VIRTIO_NET> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::NicType::VIRTIO_NET> => C<1>
 
-=item * C<GVNIC> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkInterface::NicType::GVNIC> => C<2>
 
 =back
 
@@ -2062,15 +2240,17 @@ Optional. The tier of the total egress bandwidth.
 
 =back
 
-=head3 Enum: NetworkPerformanceConfig::Tier
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkPerformanceConfig::Tier
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkPerformanceConfig::Tier> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkPerformanceConfig::Tier::TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkPerformanceConfig::Tier::TIER_UNSPECIFIED> => C<0>
 
-=item * C<DEFAULT> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkPerformanceConfig::Tier::DEFAULT> => C<1>
 
-=item * C<TIER_1> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::NetworkPerformanceConfig::Tier::TIER_1> => C<2>
 
 =back
 
@@ -2140,27 +2320,31 @@ access
 
 =back
 
-=head3 Enum: AccessConfig::AccessType
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::AccessType
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::AccessType> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::AccessType::ACCESS_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCESS_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::AccessType::ACCESS_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ONE_TO_ONE_NAT> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::AccessType::ONE_TO_ONE_NAT> => C<1>
 
-=item * C<DIRECT_IPV6> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::AccessType::DIRECT_IPV6> => C<2>
 
 =back
 
-=head3 Enum: AccessConfig::NetworkTier
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::NetworkTier
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::NetworkTier> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::NetworkTier::NETWORK_TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NETWORK_TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::NetworkTier::NETWORK_TIER_UNSPECIFIED> => C<0>
 
-=item * C<PREMIUM> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::NetworkTier::PREMIUM> => C<1>
 
-=item * C<STANDARD> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AccessConfig::NetworkTier::STANDARD> => C<2>
 
 =back
 
@@ -2239,17 +2423,19 @@ Optional. Corresponds to the label values of a reservation resource.
 
 =back
 
-=head3 Enum: AllocationAffinity::Type
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AllocationAffinity::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::AllocationAffinity::Type> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::AllocationAffinity::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AllocationAffinity::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NO_RESERVATION> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AllocationAffinity::Type::NO_RESERVATION> => C<1>
 
-=item * C<ANY_RESERVATION> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AllocationAffinity::Type::ANY_RESERVATION> => C<2>
 
-=item * C<SPECIFIC_RESERVATION> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AllocationAffinity::Type::SPECIFIC_RESERVATION> => C<3>
 
 =back
 
@@ -2319,39 +2505,45 @@ hour.
 
 =back
 
-=head3 Enum: Scheduling::OnHostMaintenance
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::OnHostMaintenance
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::OnHostMaintenance> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::OnHostMaintenance::ON_HOST_MAINTENANCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ON_HOST_MAINTENANCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::OnHostMaintenance::ON_HOST_MAINTENANCE_UNSPECIFIED> => C<0>
 
-=item * C<TERMINATE> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::OnHostMaintenance::TERMINATE> => C<1>
 
-=item * C<MIGRATE> => C<1000>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::OnHostMaintenance::MIGRATE> => C<1000>
 
 =back
 
-=head3 Enum: Scheduling::ProvisioningModel
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::ProvisioningModel
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::ProvisioningModel> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::ProvisioningModel::PROVISIONING_MODEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROVISIONING_MODEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::ProvisioningModel::PROVISIONING_MODEL_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::ProvisioningModel::STANDARD> => C<1>
 
-=item * C<SPOT> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::ProvisioningModel::SPOT> => C<2>
 
 =back
 
-=head3 Enum: Scheduling::InstanceTerminationAction
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::InstanceTerminationAction
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::InstanceTerminationAction> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::InstanceTerminationAction::INSTANCE_TERMINATION_ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INSTANCE_TERMINATION_ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::InstanceTerminationAction::INSTANCE_TERMINATION_ACTION_UNSPECIFIED> => C<0>
 
-=item * C<DELETE> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::InstanceTerminationAction::DELETE> => C<1>
 
-=item * C<STOP> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::Scheduling::InstanceTerminationAction::STOP> => C<2>
 
 =back
 
@@ -2549,55 +2741,63 @@ Optional. Specifies the type of the disk.
 
 =back
 
-=head3 Enum: AttachedDisk::DiskType
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskType
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskType> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskType::DISK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskType::DISK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SCRATCH> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskType::SCRATCH> => C<1>
 
-=item * C<PERSISTENT> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskType::PERSISTENT> => C<2>
 
 =back
 
-=head3 Enum: AttachedDisk::DiskMode
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskMode
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskMode> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskMode::DISK_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISK_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskMode::DISK_MODE_UNSPECIFIED> => C<0>
 
-=item * C<READ_WRITE> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskMode::READ_WRITE> => C<1>
 
-=item * C<READ_ONLY> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskMode::READ_ONLY> => C<2>
 
-=item * C<LOCKED> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskMode::LOCKED> => C<3>
 
 =back
 
-=head3 Enum: AttachedDisk::DiskInterface
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskInterface
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskInterface> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskInterface::DISK_INTERFACE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISK_INTERFACE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskInterface::DISK_INTERFACE_UNSPECIFIED> => C<0>
 
-=item * C<SCSI> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskInterface::SCSI> => C<1>
 
-=item * C<NVME> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskInterface::NVME> => C<2>
 
-=item * C<NVDIMM> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskInterface::NVDIMM> => C<3>
 
-=item * C<ISCSI> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskInterface::ISCSI> => C<4>
 
 =back
 
-=head3 Enum: AttachedDisk::DiskSavedState
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskSavedState
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskSavedState> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskSavedState::DISK_SAVED_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISK_SAVED_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskSavedState::DISK_SAVED_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PRESERVED> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::AttachedDisk::DiskSavedState::PRESERVED> => C<1>
 
 =back
 
@@ -2619,39 +2819,41 @@ The ID of a supported feature.
 
 =back
 
-=head3 Enum: GuestOsFeature::FeatureType
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::FEATURE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FEATURE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::FEATURE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<VIRTIO_SCSI_MULTIQUEUE> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::VIRTIO_SCSI_MULTIQUEUE> => C<1>
 
-=item * C<WINDOWS> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::WINDOWS> => C<2>
 
-=item * C<MULTI_IP_SUBNET> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::MULTI_IP_SUBNET> => C<3>
 
-=item * C<UEFI_COMPATIBLE> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::UEFI_COMPATIBLE> => C<4>
 
-=item * C<SECURE_BOOT> => C<5>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::SECURE_BOOT> => C<5>
 
-=item * C<GVNIC> => C<6>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::GVNIC> => C<6>
 
-=item * C<SEV_CAPABLE> => C<7>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::SEV_CAPABLE> => C<7>
 
-=item * C<BARE_METAL_LINUX_COMPATIBLE> => C<8>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::BARE_METAL_LINUX_COMPATIBLE> => C<8>
 
-=item * C<SUSPEND_RESUME_COMPATIBLE> => C<9>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::SUSPEND_RESUME_COMPATIBLE> => C<9>
 
-=item * C<SEV_LIVE_MIGRATABLE> => C<10>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::SEV_LIVE_MIGRATABLE> => C<10>
 
-=item * C<SEV_SNP_CAPABLE> => C<11>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::SEV_SNP_CAPABLE> => C<11>
 
-=item * C<TDX_CAPABLE> => C<12>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::TDX_CAPABLE> => C<12>
 
-=item * C<IDPF> => C<13>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::IDPF> => C<13>
 
-=item * C<SEV_LIVE_MIGRATABLE_V2> => C<14>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultGce::GuestOsFeature::FeatureType::SEV_LIVE_MIGRATABLE_V2> => C<14>
 
 =back
 

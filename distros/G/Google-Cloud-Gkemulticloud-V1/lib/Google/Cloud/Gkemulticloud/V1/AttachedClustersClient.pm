@@ -18,7 +18,7 @@ use Google::Cloud::Gkemulticloud::V1::AttachedService;
 use Google::Cloud::Gkemulticloud::V1::AwsService;
 use Google::Cloud::Gkemulticloud::V1::AzureService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

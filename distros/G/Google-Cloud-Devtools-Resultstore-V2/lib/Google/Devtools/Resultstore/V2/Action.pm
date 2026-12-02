@@ -365,6 +365,29 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Devtools::Resultstore::V2::Action::ExecutionStrategy ===
+{
+    package Google::Devtools::Resultstore::V2::Action::ExecutionStrategy;
+    use constant {
+        EXECUTION_STRATEGY_UNSPECIFIED => 0,
+        OTHER_ENVIRONMENT => 1,
+        REMOTE_SERVICE => 2,
+        LOCAL_PARALLEL => 3,
+        LOCAL_SEQUENTIAL => 4,
+    };
+}
+
+# === Enum: Google::Devtools::Resultstore::V2::Action::TestCaching ===
+{
+    package Google::Devtools::Resultstore::V2::Action::TestCaching;
+    use constant {
+        TEST_CACHING_UNSPECIFIED => 0,
+        LOCAL_CACHE_HIT => 1,
+        REMOTE_CACHE_HIT => 2,
+        CACHE_MISS => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Devtools::Resultstore::V2::Action::Action ===
@@ -479,6 +502,42 @@ Google::Devtools::Resultstore::V2::Action - Compiled Protocol Buffers messages f
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/resultstore/v2/action.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Devtools::Resultstore::V2::Action::ExecutionStrategy
+
+Enum values are exposed as constants in C<Google::Devtools::Resultstore::V2::Action::ExecutionStrategy> (e.g. C<Google::Devtools::Resultstore::V2::Action::ExecutionStrategy::EXECUTION_STRATEGY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Resultstore::V2::Action::ExecutionStrategy::EXECUTION_STRATEGY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Resultstore::V2::Action::ExecutionStrategy::OTHER_ENVIRONMENT> => C<1>
+
+=item * C<Google::Devtools::Resultstore::V2::Action::ExecutionStrategy::REMOTE_SERVICE> => C<2>
+
+=item * C<Google::Devtools::Resultstore::V2::Action::ExecutionStrategy::LOCAL_PARALLEL> => C<3>
+
+=item * C<Google::Devtools::Resultstore::V2::Action::ExecutionStrategy::LOCAL_SEQUENTIAL> => C<4>
+
+=back
+
+=head2 Google::Devtools::Resultstore::V2::Action::TestCaching
+
+Enum values are exposed as constants in C<Google::Devtools::Resultstore::V2::Action::TestCaching> (e.g. C<Google::Devtools::Resultstore::V2::Action::TestCaching::TEST_CACHING_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Resultstore::V2::Action::TestCaching::TEST_CACHING_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Resultstore::V2::Action::TestCaching::LOCAL_CACHE_HIT> => C<1>
+
+=item * C<Google::Devtools::Resultstore::V2::Action::TestCaching::REMOTE_CACHE_HIT> => C<2>
+
+=item * C<Google::Devtools::Resultstore::V2::Action::TestCaching::CACHE_MISS> => C<3>
+
+=back
 
 =head1 MESSAGES
 

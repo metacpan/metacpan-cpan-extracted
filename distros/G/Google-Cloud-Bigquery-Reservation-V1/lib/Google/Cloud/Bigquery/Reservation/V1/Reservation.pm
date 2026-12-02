@@ -1609,6 +1609,27 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Bigquery::Reservation::V1::Reservation::Edition ===
+{
+    package Google::Cloud::Bigquery::Reservation::V1::Reservation::Edition;
+    use constant {
+        EDITION_UNSPECIFIED => 0,
+        STANDARD => 1,
+        ENTERPRISE => 2,
+        ENTERPRISE_PLUS => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Bigquery::Reservation::V1::Reservation::FailoverMode ===
+{
+    package Google::Cloud::Bigquery::Reservation::V1::Reservation::FailoverMode;
+    use constant {
+        FAILOVER_MODE_UNSPECIFIED => 0,
+        SOFT => 1,
+        HARD => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation ===
@@ -1633,7 +1654,16 @@ EOF
     # Field: scheduling_policy Type: 11 (.google.cloud.bigquery.reservation.v1.SchedulingPolicy)
     # Field: reservation_group_path Type: 9 ()
 
-# Enum: Reservation::ScalingMode
+# Enum: Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation::ScalingMode
+{
+    package Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation::ScalingMode;
+    use constant {
+        SCALING_MODE_UNSPECIFIED => 0,
+        AUTOSCALE_ONLY => 1,
+        IDLE_SLOTS_ONLY => 2,
+        ALL_SLOTS => 3,
+    };
+}
 our $Reservation_SCALING_MODE_UNSPECIFIED = 0;
 our $Reservation_AUTOSCALE_ONLY = 1;
 our $Reservation_IDLE_SLOTS_ONLY = 2;
@@ -1665,7 +1695,22 @@ our $Reservation_ALL_SLOTS = 3;
     # Field: edition Type: 14 (.google.cloud.bigquery.reservation.v1.Edition)
     # Field: is_flat_rate Type: 8 ()
 
-# Enum: CapacityCommitment::CommitmentPlan
+# Enum: Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan
+{
+    package Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan;
+    use constant {
+        COMMITMENT_PLAN_UNSPECIFIED => 0,
+        FLEX => 3,
+        FLEX_FLAT_RATE => 7,
+        TRIAL => 5,
+        MONTHLY => 2,
+        MONTHLY_FLAT_RATE => 8,
+        ANNUAL => 4,
+        ANNUAL_FLAT_RATE => 9,
+        THREE_YEAR => 10,
+        NONE => 6,
+    };
+}
 our $CapacityCommitment_COMMITMENT_PLAN_UNSPECIFIED = 0;
 our $CapacityCommitment_FLEX = 3;
 our $CapacityCommitment_FLEX_FLAT_RATE = 7;
@@ -1677,7 +1722,16 @@ our $CapacityCommitment_ANNUAL_FLAT_RATE = 9;
 our $CapacityCommitment_THREE_YEAR = 10;
 our $CapacityCommitment_NONE = 6;
 
-# Enum: CapacityCommitment::State
+# Enum: Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::State
+{
+    package Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        ACTIVE => 2,
+        FAILED => 3,
+    };
+}
 our $CapacityCommitment_STATE_UNSPECIFIED = 0;
 our $CapacityCommitment_PENDING = 1;
 our $CapacityCommitment_ACTIVE = 2;
@@ -1808,7 +1862,22 @@ our $CapacityCommitment_FAILED = 3;
     # Field: precedence Type: 3 ()
     # Field: condition Type: 11 (.google.type.Expr)
 
-# Enum: Assignment::JobType
+# Enum: Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType
+{
+    package Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType;
+    use constant {
+        JOB_TYPE_UNSPECIFIED => 0,
+        PIPELINE => 1,
+        QUERY => 2,
+        ML_EXTERNAL => 3,
+        BACKGROUND => 4,
+        CONTINUOUS => 6,
+        BACKGROUND_CHANGE_DATA_CAPTURE => 7,
+        BACKGROUND_COLUMN_METADATA_INDEX => 8,
+        BACKGROUND_SEARCH_INDEX_REFRESH => 9,
+        AUTOMATIC_MATERIALIZED_VIEW_REFRESH => 10,
+    };
+}
 our $Assignment_JOB_TYPE_UNSPECIFIED = 0;
 our $Assignment_PIPELINE = 1;
 our $Assignment_QUERY = 2;
@@ -1820,7 +1889,15 @@ our $Assignment_BACKGROUND_COLUMN_METADATA_INDEX = 8;
 our $Assignment_BACKGROUND_SEARCH_INDEX_REFRESH = 9;
 our $Assignment_AUTOMATIC_MATERIALIZED_VIEW_REFRESH = 10;
 
-# Enum: Assignment::State
+# Enum: Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::State
+{
+    package Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        ACTIVE => 2,
+    };
+}
 our $Assignment_STATE_UNSPECIFIED = 0;
 our $Assignment_PENDING = 1;
 our $Assignment_ACTIVE = 2;
@@ -1905,22 +1982,6 @@ our $Assignment_ACTIVE = 2;
 
 # === Service Client: Google::Cloud::Bigquery::Reservation::V1::Reservation::ReservationServiceClient ===
 package Google::Cloud::Bigquery::Reservation::V1::Reservation::ReservationServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::Reservation::V1::Reservation::ReservationServiceClient
-
-Client stub representing the remote C<ReservationService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2362,11 +2423,214 @@ Google::Cloud::Bigquery::Reservation::V1::Reservation - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::Reservation::V1::Reservation::ReservationServiceClient->new();
+    my $resp   = $client->create_reservation($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/reservation/v1/reservation.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::Reservation::V1::Reservation::ReservationServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.reservation.v1.ReservationService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::Reservation::V1::Reservation::ReservationServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_reservation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.CreateReservation>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CreateReservationRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation> object.
+
+=item * B<list_reservations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.ListReservations>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::ListReservationsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::ListReservationsResponse> object.
+
+=item * B<get_reservation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.GetReservation>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::GetReservationRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation> object.
+
+=item * B<delete_reservation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.DeleteReservation>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::DeleteReservationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_reservation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.UpdateReservation>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::UpdateReservationRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation> object.
+
+=item * B<failover_reservation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.FailoverReservation>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::FailoverReservationRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation> object.
+
+=item * B<create_capacity_commitment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.CreateCapacityCommitment>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CreateCapacityCommitmentRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment> object.
+
+=item * B<list_capacity_commitments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.ListCapacityCommitments>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::ListCapacityCommitmentsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::ListCapacityCommitmentsResponse> object.
+
+=item * B<get_capacity_commitment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.GetCapacityCommitment>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::GetCapacityCommitmentRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment> object.
+
+=item * B<delete_capacity_commitment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.DeleteCapacityCommitment>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::DeleteCapacityCommitmentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_capacity_commitment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.UpdateCapacityCommitment>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::UpdateCapacityCommitmentRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment> object.
+
+=item * B<split_capacity_commitment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.SplitCapacityCommitment>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::SplitCapacityCommitmentRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::SplitCapacityCommitmentResponse> object.
+
+=item * B<merge_capacity_commitments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.MergeCapacityCommitments>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::MergeCapacityCommitmentsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment> object.
+
+=item * B<create_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.CreateAssignment>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CreateAssignmentRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment> object.
+
+=item * B<list_assignments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.ListAssignments>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::ListAssignmentsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::ListAssignmentsResponse> object.
+
+=item * B<delete_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.DeleteAssignment>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::DeleteAssignmentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<search_assignments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.SearchAssignments>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::SearchAssignmentsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::SearchAssignmentsResponse> object.
+
+=item * B<search_all_assignments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.SearchAllAssignments>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::SearchAllAssignmentsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::SearchAllAssignmentsResponse> object.
+
+=item * B<move_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.MoveAssignment>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::MoveAssignmentRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment> object.
+
+=item * B<update_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.UpdateAssignment>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::UpdateAssignmentRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment> object.
+
+=item * B<get_bi_reservation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.GetBiReservation>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::GetBiReservationRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::BiReservation> object.
+
+=item * B<update_bi_reservation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.UpdateBiReservation>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::UpdateBiReservationRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::BiReservation> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<create_reservation_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.CreateReservationGroup>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CreateReservationGroupRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::ReservationGroup> object.
+
+=item * B<get_reservation_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.GetReservationGroup>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::GetReservationGroupRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::ReservationGroup> object.
+
+=item * B<delete_reservation_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.DeleteReservationGroup>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::DeleteReservationGroupRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_reservation_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.ListReservationGroups>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::ListReservationGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::ListReservationGroupsResponse> object.
+
+=item * B<update_reservation_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.reservation.v1.ReservationService.UpdateReservationGroup>.
+Accepts a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::UpdateReservationGroupRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Reservation::V1::Reservation::ReservationGroup> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Bigquery::Reservation::V1::Reservation::Edition
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Edition> (e.g. C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Edition::EDITION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Edition::EDITION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Edition::STANDARD> => C<1>
+
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Edition::ENTERPRISE> => C<2>
+
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Edition::ENTERPRISE_PLUS> => C<3>
+
+=back
+
+=head2 Google::Cloud::Bigquery::Reservation::V1::Reservation::FailoverMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Reservation::V1::Reservation::FailoverMode> (e.g. C<Google::Cloud::Bigquery::Reservation::V1::Reservation::FailoverMode::FAILOVER_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::FailoverMode::FAILOVER_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::FailoverMode::SOFT> => C<1>
+
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::FailoverMode::HARD> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -2606,17 +2870,19 @@ reservation group path is ["group-1", "group-2", "group-3"].
 
 =back
 
-=head3 Enum: Reservation::ScalingMode
+=head3 Enum: Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation::ScalingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation::ScalingMode> (e.g. C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation::ScalingMode::SCALING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCALING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation::ScalingMode::SCALING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOSCALE_ONLY> => C<1>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation::ScalingMode::AUTOSCALE_ONLY> => C<1>
 
-=item * C<IDLE_SLOTS_ONLY> => C<2>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation::ScalingMode::IDLE_SLOTS_ONLY> => C<2>
 
-=item * C<ALL_SLOTS> => C<3>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Reservation::ScalingMode::ALL_SLOTS> => C<3>
 
 =back
 
@@ -2808,43 +3074,47 @@ it's an edition commitment.
 
 =back
 
-=head3 Enum: CapacityCommitment::CommitmentPlan
+=head3 Enum: Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan> (e.g. C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan::COMMITMENT_PLAN_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMMITMENT_PLAN_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan::COMMITMENT_PLAN_UNSPECIFIED> => C<0>
 
-=item * C<FLEX> => C<3>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan::FLEX> => C<3>
 
-=item * C<FLEX_FLAT_RATE> => C<7>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan::FLEX_FLAT_RATE> => C<7>
 
-=item * C<TRIAL> => C<5>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan::TRIAL> => C<5>
 
-=item * C<MONTHLY> => C<2>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan::MONTHLY> => C<2>
 
-=item * C<MONTHLY_FLAT_RATE> => C<8>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan::MONTHLY_FLAT_RATE> => C<8>
 
-=item * C<ANNUAL> => C<4>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan::ANNUAL> => C<4>
 
-=item * C<ANNUAL_FLAT_RATE> => C<9>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan::ANNUAL_FLAT_RATE> => C<9>
 
-=item * C<THREE_YEAR> => C<10>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan::THREE_YEAR> => C<10>
 
-=item * C<NONE> => C<6>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::CommitmentPlan::NONE> => C<6>
 
 =back
 
-=head3 Enum: CapacityCommitment::State
+=head3 Enum: Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::State> (e.g. C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::State::PENDING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::State::ACTIVE> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::CapacityCommitment::State::FAILED> => C<3>
 
 =back
 
@@ -3555,41 +3825,45 @@ Supported variables will be added later.
 
 =back
 
-=head3 Enum: Assignment::JobType
+=head3 Enum: Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType> (e.g. C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType::JOB_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<JOB_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType::JOB_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PIPELINE> => C<1>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType::PIPELINE> => C<1>
 
-=item * C<QUERY> => C<2>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType::QUERY> => C<2>
 
-=item * C<ML_EXTERNAL> => C<3>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType::ML_EXTERNAL> => C<3>
 
-=item * C<BACKGROUND> => C<4>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType::BACKGROUND> => C<4>
 
-=item * C<CONTINUOUS> => C<6>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType::CONTINUOUS> => C<6>
 
-=item * C<BACKGROUND_CHANGE_DATA_CAPTURE> => C<7>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType::BACKGROUND_CHANGE_DATA_CAPTURE> => C<7>
 
-=item * C<BACKGROUND_COLUMN_METADATA_INDEX> => C<8>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType::BACKGROUND_COLUMN_METADATA_INDEX> => C<8>
 
-=item * C<BACKGROUND_SEARCH_INDEX_REFRESH> => C<9>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType::BACKGROUND_SEARCH_INDEX_REFRESH> => C<9>
 
-=item * C<AUTOMATIC_MATERIALIZED_VIEW_REFRESH> => C<10>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::JobType::AUTOMATIC_MATERIALIZED_VIEW_REFRESH> => C<10>
 
 =back
 
-=head3 Enum: Assignment::State
+=head3 Enum: Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::State> (e.g. C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::State::PENDING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Bigquery::Reservation::V1::Reservation::Assignment::State::ACTIVE> => C<2>
 
 =back
 

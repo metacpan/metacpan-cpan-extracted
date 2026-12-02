@@ -2398,6 +2398,28 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dataplex::V1::Catalog::EntryView ===
+{
+    package Google::Cloud::Dataplex::V1::Catalog::EntryView;
+    use constant {
+        ENTRY_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+        CUSTOM => 3,
+        ALL => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Dataplex::V1::Catalog::TransferStatus ===
+{
+    package Google::Cloud::Dataplex::V1::Catalog::TransferStatus;
+    use constant {
+        TRANSFER_STATUS_UNSPECIFIED => 0,
+        TRANSFER_STATUS_MIGRATED => 1,
+        TRANSFER_STATUS_TRANSFERRED => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dataplex::V1::Catalog::AspectType ===
@@ -2415,7 +2437,14 @@ EOF
     # Field: metadata_template Type: 11 (.google.cloud.dataplex.v1.AspectType.MetadataTemplate)
     # Field: transfer_status Type: 14 (.google.cloud.dataplex.v1.TransferStatus)
 
-# Enum: AspectType::DataClassification
+# Enum: Google::Cloud::Dataplex::V1::Catalog::AspectType::DataClassification
+{
+    package Google::Cloud::Dataplex::V1::Catalog::AspectType::DataClassification;
+    use constant {
+        DATA_CLASSIFICATION_UNSPECIFIED => 0,
+        METADATA_AND_DATA => 1,
+    };
+}
 our $AspectType_DATA_CLASSIFICATION_UNSPECIFIED = 0;
 our $AspectType_METADATA_AND_DATA = 1;
 
@@ -2731,7 +2760,15 @@ our $AspectType_METADATA_AND_DATA = 1;
     # Field: export_result Type: 11 (.google.cloud.dataplex.v1.MetadataJob.ExportJobResult)
     # Field: status Type: 11 (.google.cloud.dataplex.v1.MetadataJob.Status)
 
-# Enum: MetadataJob::Type
+# Enum: Google::Cloud::Dataplex::V1::Catalog::MetadataJob::Type
+{
+    package Google::Cloud::Dataplex::V1::Catalog::MetadataJob::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        IMPORT => 1,
+        EXPORT => 2,
+    };
+}
 our $MetadataJob_TYPE_UNSPECIFIED = 0;
 our $MetadataJob_IMPORT = 1;
 our $MetadataJob_EXPORT = 2;
@@ -2770,7 +2807,15 @@ our $MetadataJob_EXPORT = 2;
     # Field: page_size Type: 5 ()
     # Field: page_token Type: 9 ()
 
-# Enum: LookupEntryLinksRequest::EntryMode
+# Enum: Google::Cloud::Dataplex::V1::Catalog::LookupEntryLinksRequest::EntryMode
+{
+    package Google::Cloud::Dataplex::V1::Catalog::LookupEntryLinksRequest::EntryMode;
+    use constant {
+        ENTRY_MODE_UNSPECIFIED => 0,
+        SOURCE => 1,
+        TARGET => 2,
+    };
+}
 our $LookupEntryLinksRequest_ENTRY_MODE_UNSPECIFIED = 0;
 our $LookupEntryLinksRequest_SOURCE = 1;
 our $LookupEntryLinksRequest_TARGET = 2;
@@ -2832,22 +2877,6 @@ our $LookupEntryLinksRequest_TARGET = 2;
 
 # === Service Client: Google::Cloud::Dataplex::V1::Catalog::CatalogServiceClient ===
 package Google::Cloud::Dataplex::V1::Catalog::CatalogServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dataplex::V1::Catalog::CatalogServiceClient
-
-Client stub representing the remote C<CatalogService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataplex.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3393,11 +3422,256 @@ Google::Cloud::Dataplex::V1::Catalog - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataplex::V1::Catalog::CatalogServiceClient->new();
+    my $resp   = $client->create_entry_type($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataplex/v1/catalog.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataplex::V1::Catalog::CatalogServiceClient
+
+gRPC client stub for C<google.cloud.dataplex.v1.CatalogService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataplex::V1::Catalog::CatalogServiceClient->new(
+        target      => 'dataplex.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_entry_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.CreateEntryType>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::CreateEntryTypeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_entry_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.UpdateEntryType>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::UpdateEntryTypeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_entry_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.DeleteEntryType>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::DeleteEntryTypeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_entry_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.ListEntryTypes>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::ListEntryTypesRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::ListEntryTypesResponse> object.
+
+=item * B<get_entry_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.GetEntryType>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::GetEntryTypeRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::EntryType> object.
+
+=item * B<create_aspect_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.CreateAspectType>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::CreateAspectTypeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_aspect_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.UpdateAspectType>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::UpdateAspectTypeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_aspect_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.DeleteAspectType>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::DeleteAspectTypeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_aspect_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.ListAspectTypes>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::ListAspectTypesRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::ListAspectTypesResponse> object.
+
+=item * B<get_aspect_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.GetAspectType>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::GetAspectTypeRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::AspectType> object.
+
+=item * B<create_entry_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.CreateEntryGroup>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::CreateEntryGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_entry_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.UpdateEntryGroup>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::UpdateEntryGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_entry_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.DeleteEntryGroup>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::DeleteEntryGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_entry_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.ListEntryGroups>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::ListEntryGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::ListEntryGroupsResponse> object.
+
+=item * B<get_entry_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.GetEntryGroup>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::GetEntryGroupRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::EntryGroup> object.
+
+=item * B<create_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.CreateEntry>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::CreateEntryRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::Entry> object.
+
+=item * B<update_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.UpdateEntry>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::UpdateEntryRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::Entry> object.
+
+=item * B<delete_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.DeleteEntry>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::DeleteEntryRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::Entry> object.
+
+=item * B<list_entries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.ListEntries>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::ListEntriesRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::ListEntriesResponse> object.
+
+=item * B<get_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.GetEntry>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::GetEntryRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::Entry> object.
+
+=item * B<lookup_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.LookupEntry>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::LookupEntryRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::Entry> object.
+
+=item * B<modify_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.ModifyEntry>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::ModifyEntryRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::Entry> object.
+
+=item * B<search_entries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.SearchEntries>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::SearchEntriesRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::SearchEntriesResponse> object.
+
+=item * B<create_metadata_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.CreateMetadataJob>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::CreateMetadataJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_metadata_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.GetMetadataJob>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::GetMetadataJobRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::MetadataJob> object.
+
+=item * B<list_metadata_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.ListMetadataJobs>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::ListMetadataJobsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::ListMetadataJobsResponse> object.
+
+=item * B<cancel_metadata_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.CancelMetadataJob>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::CancelMetadataJobRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_entry_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.CreateEntryLink>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::CreateEntryLinkRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::EntryLink> object.
+
+=item * B<update_entry_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.UpdateEntryLink>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::UpdateEntryLinkRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::EntryLink> object.
+
+=item * B<delete_entry_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.DeleteEntryLink>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::DeleteEntryLinkRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::EntryLink> object.
+
+=item * B<lookup_entry_links>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.LookupEntryLinks>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::LookupEntryLinksRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::LookupEntryLinksResponse> object.
+
+=item * B<lookup_context>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.LookupContext>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::LookupContextRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::LookupContextResponse> object.
+
+=item * B<get_entry_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.GetEntryLink>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::GetEntryLinkRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::EntryLink> object.
+
+=item * B<create_metadata_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.CreateMetadataFeed>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::CreateMetadataFeedRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_metadata_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.GetMetadataFeed>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::GetMetadataFeedRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::MetadataFeed> object.
+
+=item * B<list_metadata_feeds>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.ListMetadataFeeds>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::ListMetadataFeedsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Catalog::ListMetadataFeedsResponse> object.
+
+=item * B<delete_metadata_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.DeleteMetadataFeed>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::DeleteMetadataFeedRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_metadata_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CatalogService.UpdateMetadataFeed>.
+Accepts a C<Google::Cloud::Dataplex::V1::Catalog::UpdateMetadataFeedRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dataplex::V1::Catalog::EntryView
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Catalog::EntryView> (e.g. C<Google::Cloud::Dataplex::V1::Catalog::EntryView::ENTRY_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dataplex::V1::Catalog::EntryView::ENTRY_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dataplex::V1::Catalog::EntryView::BASIC> => C<1>
+
+=item * C<Google::Cloud::Dataplex::V1::Catalog::EntryView::FULL> => C<2>
+
+=item * C<Google::Cloud::Dataplex::V1::Catalog::EntryView::CUSTOM> => C<3>
+
+=item * C<Google::Cloud::Dataplex::V1::Catalog::EntryView::ALL> => C<4>
+
+=back
+
+=head2 Google::Cloud::Dataplex::V1::Catalog::TransferStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Catalog::TransferStatus> (e.g. C<Google::Cloud::Dataplex::V1::Catalog::TransferStatus::TRANSFER_STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dataplex::V1::Catalog::TransferStatus::TRANSFER_STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dataplex::V1::Catalog::TransferStatus::TRANSFER_STATUS_MIGRATED> => C<1>
+
+=item * C<Google::Cloud::Dataplex::V1::Catalog::TransferStatus::TRANSFER_STATUS_TRANSFERRED> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -3491,13 +3765,15 @@ unspecified for Aspect Types created from Dataplex API.
 
 =back
 
-=head3 Enum: AspectType::DataClassification
+=head3 Enum: Google::Cloud::Dataplex::V1::Catalog::AspectType::DataClassification
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Catalog::AspectType::DataClassification> (e.g. C<Google::Cloud::Dataplex::V1::Catalog::AspectType::DataClassification::DATA_CLASSIFICATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_CLASSIFICATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Catalog::AspectType::DataClassification::DATA_CLASSIFICATION_UNSPECIFIED> => C<0>
 
-=item * C<METADATA_AND_DATA> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Catalog::AspectType::DataClassification::METADATA_AND_DATA> => C<1>
 
 =back
 
@@ -5435,15 +5711,17 @@ Output only. Metadata job status.
 
 =back
 
-=head3 Enum: MetadataJob::Type
+=head3 Enum: Google::Cloud::Dataplex::V1::Catalog::MetadataJob::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Catalog::MetadataJob::Type> (e.g. C<Google::Cloud::Dataplex::V1::Catalog::MetadataJob::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Catalog::MetadataJob::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IMPORT> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Catalog::MetadataJob::Type::IMPORT> => C<1>
 
-=item * C<EXPORT> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Catalog::MetadataJob::Type::EXPORT> => C<2>
 
 =back
 
@@ -5658,15 +5936,17 @@ provided the page token.
 
 =back
 
-=head3 Enum: LookupEntryLinksRequest::EntryMode
+=head3 Enum: Google::Cloud::Dataplex::V1::Catalog::LookupEntryLinksRequest::EntryMode
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Catalog::LookupEntryLinksRequest::EntryMode> (e.g. C<Google::Cloud::Dataplex::V1::Catalog::LookupEntryLinksRequest::EntryMode::ENTRY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENTRY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Catalog::LookupEntryLinksRequest::EntryMode::ENTRY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<SOURCE> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Catalog::LookupEntryLinksRequest::EntryMode::SOURCE> => C<1>
 
-=item * C<TARGET> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Catalog::LookupEntryLinksRequest::EntryMode::TARGET> => C<2>
 
 =back
 

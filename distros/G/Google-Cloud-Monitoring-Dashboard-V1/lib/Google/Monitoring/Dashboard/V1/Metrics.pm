@@ -203,6 +203,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Monitoring::Dashboard::V1::Metrics::SparkChartType ===
+{
+    package Google::Monitoring::Dashboard::V1::Metrics::SparkChartType;
+    use constant {
+        SPARK_CHART_TYPE_UNSPECIFIED => 0,
+        SPARK_LINE => 1,
+        SPARK_BAR => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Monitoring::Dashboard::V1::Metrics::TimeSeriesQuery ===
@@ -238,17 +248,41 @@ EOF
     # Field: direction Type: 14 (.google.monitoring.dashboard.v1.Threshold.Direction)
     # Field: target_axis Type: 14 (.google.monitoring.dashboard.v1.Threshold.TargetAxis)
 
-# Enum: Threshold::Color
+# Enum: Google::Monitoring::Dashboard::V1::Metrics::Threshold::Color
+{
+    package Google::Monitoring::Dashboard::V1::Metrics::Threshold::Color;
+    use constant {
+        COLOR_UNSPECIFIED => 0,
+        YELLOW => 4,
+        RED => 6,
+    };
+}
 our $Threshold_COLOR_UNSPECIFIED = 0;
 our $Threshold_YELLOW = 4;
 our $Threshold_RED = 6;
 
-# Enum: Threshold::Direction
+# Enum: Google::Monitoring::Dashboard::V1::Metrics::Threshold::Direction
+{
+    package Google::Monitoring::Dashboard::V1::Metrics::Threshold::Direction;
+    use constant {
+        DIRECTION_UNSPECIFIED => 0,
+        ABOVE => 1,
+        BELOW => 2,
+    };
+}
 our $Threshold_DIRECTION_UNSPECIFIED = 0;
 our $Threshold_ABOVE = 1;
 our $Threshold_BELOW = 2;
 
-# Enum: Threshold::TargetAxis
+# Enum: Google::Monitoring::Dashboard::V1::Metrics::Threshold::TargetAxis
+{
+    package Google::Monitoring::Dashboard::V1::Metrics::Threshold::TargetAxis;
+    use constant {
+        TARGET_AXIS_UNSPECIFIED => 0,
+        Y1 => 1,
+        Y2 => 2,
+    };
+}
 our $Threshold_TARGET_AXIS_UNSPECIFIED = 0;
 our $Threshold_Y1 = 1;
 our $Threshold_Y2 = 2;
@@ -289,6 +323,22 @@ Google::Monitoring::Dashboard::V1::Metrics - Compiled Protocol Buffers messages 
 Auto-generated L<Protobuf> message classes compiled from C<google/monitoring/dashboard/v1/metrics.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Monitoring::Dashboard::V1::Metrics::SparkChartType
+
+Enum values are exposed as constants in C<Google::Monitoring::Dashboard::V1::Metrics::SparkChartType> (e.g. C<Google::Monitoring::Dashboard::V1::Metrics::SparkChartType::SPARK_CHART_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Monitoring::Dashboard::V1::Metrics::SparkChartType::SPARK_CHART_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Monitoring::Dashboard::V1::Metrics::SparkChartType::SPARK_LINE> => C<1>
+
+=item * C<Google::Monitoring::Dashboard::V1::Metrics::SparkChartType::SPARK_BAR> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -491,39 +541,45 @@ allowed in a Scorecard.
 
 =back
 
-=head3 Enum: Threshold::Color
+=head3 Enum: Google::Monitoring::Dashboard::V1::Metrics::Threshold::Color
+
+Enum values are exposed as constants in C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::Color> (e.g. C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::Color::COLOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COLOR_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::Color::COLOR_UNSPECIFIED> => C<0>
 
-=item * C<YELLOW> => C<4>
+=item * C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::Color::YELLOW> => C<4>
 
-=item * C<RED> => C<6>
+=item * C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::Color::RED> => C<6>
 
 =back
 
-=head3 Enum: Threshold::Direction
+=head3 Enum: Google::Monitoring::Dashboard::V1::Metrics::Threshold::Direction
+
+Enum values are exposed as constants in C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::Direction> (e.g. C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::Direction::DIRECTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIRECTION_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::Direction::DIRECTION_UNSPECIFIED> => C<0>
 
-=item * C<ABOVE> => C<1>
+=item * C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::Direction::ABOVE> => C<1>
 
-=item * C<BELOW> => C<2>
+=item * C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::Direction::BELOW> => C<2>
 
 =back
 
-=head3 Enum: Threshold::TargetAxis
+=head3 Enum: Google::Monitoring::Dashboard::V1::Metrics::Threshold::TargetAxis
+
+Enum values are exposed as constants in C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::TargetAxis> (e.g. C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::TargetAxis::TARGET_AXIS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TARGET_AXIS_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::TargetAxis::TARGET_AXIS_UNSPECIFIED> => C<0>
 
-=item * C<Y1> => C<1>
+=item * C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::TargetAxis::Y1> => C<1>
 
-=item * C<Y2> => C<2>
+=item * C<Google::Monitoring::Dashboard::V1::Metrics::Threshold::TargetAxis::Y2> => C<2>
 
 =back
 

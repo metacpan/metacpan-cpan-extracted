@@ -1,6 +1,6 @@
 # -*- encoding: utf-8; indent-tabs-mode: nil -*-
 
-use 5.38.0;
+use 5.42.0;
 use utf8;
 use strict;
 use warnings;
@@ -11,7 +11,7 @@ use Arithmetic::PaperAndPencil::Action;
 use Arithmetic::PaperAndPencil::Char;
 use Arithmetic::PaperAndPencil::Label;
 
-class Arithmetic::PaperAndPencil 0.01;
+class Arithmetic::PaperAndPencil 0.02;
 
 use Arithmetic::PaperAndPencil::Number qw/max_unit adjust_sub/;
 
@@ -20,9 +20,13 @@ use Exporter 'import';
 use POSIX qw/floor ceil/;
 use List::Util qw/min max/;
 
-our $VERSION = 0.01;
+our $VERSION = 0.02;
 
 field @action;
+
+method nb_actions {
+  return 0+ @action;
+}
 
 method from_csv {
   my ($csv) = @_;
@@ -34,15 +38,60 @@ method from_csv {
   }
 }
 
-method csv {
-  my $result = join "\n", map { $_->csv } @action;
-  if (substr($result, -1, 1) ne "\n") {
-    $result .= "\n";
+sub chek_and_open(%param) {
+  if (exists $param{filehandle} and exists $param{pathname}) {
+    die "You cannot use parameters 'filehandle' and 'pathname' simultaneously";
   }
-  return $result;
+  if (exists $param{filemode} and not exists $param{pathname}) {
+    die "Parameter 'filemode' can be given only if parameter 'pathname' is used";
+  }
+  if (exists $param{filehandle}) {
+    return $param{filehandle};
+  }
+  if (not exists $param{pathname}) {
+    return '';
+  }
+  if (exists $param{filemode} and $param{filemode} ne 'a'
+                              and $param{filemode} ne 'w'
+                              and $param{filemode} ne '>'
+                              and $param{filemode} ne '>>') {
+    die "Parameter 'filemode': wrong value $param{filemode}";
+  }
+  my $fh;
+  if ( not exists $param{filemode} or $param{filemode} eq 'w' or $param{filemode} eq '>') {
+    open $fh, '>', $param{pathname}
+      or die "Unable to open $param{pathname}";
+  }
+  else {
+    open $fh, '>>', $param{pathname}
+      or die "Unable to open $param{pathname}";
+  }
+  return $fh;
+}
+
+method csv(%param) {
+  my $fh = chek_and_open(%param);
+  if ($fh eq '') {
+    my $result = join "\n", map { $_->csv } @action;
+    if (substr($result, -1, 1) ne "\n") {
+      $result .= "\n";
+    }
+    return $result;
+  }
+  else {
+    for my $action (@action) {
+      print $fh $action->csv, "\n";
+    }
+    if (exists $param{pathname}) {
+      close $fh
+        or die "Unable to close $param{pathname}";
+    }
+    return '';
+  }
 }
 
 method html(%param) {
+  my $fh     = chek_and_open(%param);
   my $lang   = $param{lang}   // 'fr';
   my $silent = $param{silent} // 0;
   my $level  = $param{level}  // 3;
@@ -108,6 +157,20 @@ method html(%param) {
     for my $c1 (0 .. l2p_col($c)) {
       $sheet[l2p_lin($l)][$c1] //= Arithmetic::PaperAndPencil::Char->space_char;
     }
+  }
+
+  my sub push_to_result($string) {
+    $result .= $string;
+  }
+  my sub push_to_fh($string) {
+    print $fh $string;
+  }
+  my $output_sub;
+  if ($fh eq '') {
+    $output_sub = \&push_to_result;
+  }
+  else {
+    $output_sub = \&push_to_fh;
   }
 
   for my $action (@action) {
@@ -369,7 +432,17 @@ method html(%param) {
         else {
           $line = "<talk>$line</talk>\n";
         }
-        $result .= $line;
+        # changing pseudo-HTML into proper HTML
+        $line =~ s/operation>/h1>/g;
+        if ($css->{talk}) {
+          $line =~ s!</talk>!</p>!g;
+          $line =~ s!<talk>!<p class='$css->{talk}'>!g;
+        }
+        else {
+          $line =~ s/talk>/p>/g;
+        }
+        $line =~ s/\h+$//gm;
+        $output_sub->($line);
       }
     }
 
@@ -381,8 +454,43 @@ method html(%param) {
         my $line1 = join('', map { $_->pseudo_html } @$line);
         $op .= $line1 . "\n";
       }
+      # simplyfing pseudo-HTML
+      $op =~ s{</underline><underline>}{}g;
+      $op =~ s{</strike><strike>}{}g;
+      $op =~ s{</write>(\h*)<write>}{$1}g;
+      $op =~ s{</read>(\h*)<read>}{$1}g;
+
+      # changing pseudo-HTML into proper HTML
+      if ($css->{underline}) {
+        $op =~ s!</underline>!</span>!g;
+        $op =~ s!<underline>!<span class='$css->{underline}'>!g;
+      }
+      else {
+        $op =~ s/underline>/u>/g;
+      }
+      # maybe I should replace all "strike" tags by "del"? or by "s"?
+      # see https://www.w3schools.com/tags/tag_strike.asp : <strike> is not supported in HTML5
+      if ($css->{strike}) {
+        $op =~ s!</strike>!</span>!g;
+        $op =~ s!<strike>!<span class='$css->{strike}'>!g;
+      }
+      if ($css->{read}) {
+        $op =~ s!</read>!</span>!g;
+        $op =~ s!<read>!<span class='$css->{read}'>!g;
+      }
+      else {
+        $op =~ s/read>/em>/g;
+      }
+      if ($css->{write}) {
+        $op =~ s!</write>!</span>!g;
+        $op =~ s!<write>!<span class='$css->{write}'>!g;
+      }
+      else {
+        $op =~ s/write>/strong>/g;
+      }
+      $op =~ s/\h+$//gm;
       if ($op ne '') {
-        $result .= "<pre>\n$op</pre>\n";
+        $output_sub->("<pre>\n$op</pre>\n");
       }
       # untagging written and read chars
       for my $line (@sheet) {
@@ -394,54 +502,271 @@ method html(%param) {
     }
   }
 
-  # simplyfing pseudo-HTML
-  $result =~ s{</underline><underline>}{}g;
-  $result =~ s{</strike><strike>}{}g;
-  $result =~ s{</write>(\h*)<write>}{$1}g;
-  $result =~ s{</read>(\h*)<read>}{$1}g;
+  if ($param{pathname}) {
+    close $fh
+      or die "Unable to close $param{pathname}";
+  }
+  return $result;
+}
 
-  # changing pseudo-HTML into proper HTML
-  $result =~ s/operation>/h1>/g;
-  if ($css->{talk}) {
-    $result =~ s!</talk>!</p>!g;
-    $result =~ s!<talk>!<p class='$css->{talk}'>!g;
-  }
-  else {
-    $result =~ s/talk>/p>/g;
-  }
-  if ($css->{underline}) {
-    $result =~ s!</underline>!</span>!g;
-    $result =~ s!<underline>!<span class='$css->{underline}'>!g;
-  }
-  else {
-    $result =~ s/underline>/u>/g;
-  }
-  # maybe I should replace all "strike" tags by "del"? or by "s"?
-  # see https://www.w3schools.com/tags/tag_strike.asp : <strike> is not supported in HTML5
-  if ($css->{strike}) {
-    $result =~ s!</strike>!</span>!g;
-    $result =~ s!<strike>!<span class='$css->{strike}'>!g;
-  }
-  if ($css->{read}) {
-    $result =~ s!</read>!</span>!g;
-    $result =~ s!<read>!<span class='$css->{read}'>!g;
-  }
-  else {
-    $result =~ s/read>/em>/g;
-  }
-  if ($css->{write}) {
-    $result =~ s!</write>!</span>!g;
-    $result =~ s!<write>!<span class='$css->{write}'>!g;
-  }
-  else {
-    $result =~ s/write>/strong>/g;
-  }
-  $result =~ s/\h+$//gm;
+method latex(%param) {
+  my $fh     = chek_and_open(%param);
+  my $lang   = $param{lang}   // 'fr';
+  my $silent = $param{silent} // 0;
+  my $level  = $param{level}  // 3;
+  my $dx     = $param{dx}     // '6';
+  my $dy     = $param{dy}     // '10';
+  my $suppress_header = $param{suppress_header} // 0;
+  my $talkative = 1 - $silent; # "silent" better for API, "talkative" better for programming
+  my $result    = '';
 
+  my sub push_to_result($string) {
+    $result .= $string;
+  }
+  my sub push_to_fh($string) {
+    print $fh $string;
+  }
+  my $output_sub;
+  if ($fh eq '') {
+    $output_sub = \&push_to_result;
+  }
+  else {
+    $output_sub = \&push_to_fh;
+  }
+
+  unless ($suppress_header) {
+    $output_sub->(<<'EOF');
+% -*- encoding: utf-8 -*-
+\documentclass[a4paper]{article}
+\usepackage{luamplib}
+\parindent=0mm
+\begin{document}
+EOF
+  }
+
+  my %chars = ();
+  my @lines = ();
+  my @hooks = ();
+  for my $action (@action) {
+
+    # Changing page
+    if ($action->label eq 'NXP01' or substr($action->label, 0, 3) eq 'TIT') {
+      %chars = ();
+      @lines = ();
+      @hooks = ();
+    }
+
+    # Drawing a vertical line
+    if ($action->label eq 'DRA01') {
+      if ($action->w1c != $action->w2c) {
+        die "The line is not vertical, starting at column ", $action->w1c, " and ending at column ", $action->w2c;
+      }
+      my $from = $action->w1l;
+      my $to   = $action->w1l;
+      if ($action->w2l < $from) {
+        $from =  $action->w2l;
+      }
+      if ($action->w2l > $to) {
+        $to =  $action->w2l;
+      }
+      push @lines, [ $action->w1c + .5, - $from + .5, $action->w1c + .5, - $to - .5 ];
+    }
+
+    # Drawing an horizontal line
+    if ($action->label eq 'DRA02') {
+      if ($action->w1l != $action->w2l) {
+        die "The line is not horizontal, starting at line ", $action->w1l, " and ending at line ", $action->w2l;
+      }
+      my $from = $action->w1c;
+      my $to   = $action->w1c;
+      if ($action->w2c < $from) {
+        $from =  $action->w2c;
+      }
+      if ($action->w2c > $to) {
+        $to =  $action->w2c;
+      }
+      push @lines, [ $from - .5, - $action->w1l - .5, $to + .5, - $action->w1l - .5 ];
+    }
+
+    # Drawing a hook
+    if ($action->label eq 'HOO01') {
+      if ($action->w1l != $action->w2l) {
+        die "The hook is not horizontal, starting at line ", $action->w1l, " and ending at line ", $action->w2l;
+      }
+      my $from = $action->w1c;
+      my $to   = $action->w1c;
+      if ($action->w2c < $from) {
+        $from =  $action->w2c;
+      }
+      if ($action->w2c > $to) {
+        $to =  $action->w2c;
+      }
+      push @hooks, [ $from - .5, - $action->w1l + .5, $to + .5, - $action->w1l + .5, $to + .5, -$action->w1l + .3 ];
+    }
+
+    # Drawing an oblique line top-left to bottom right
+    if ($action->label eq 'DRA03') {
+      if( $action->w2c - $action->w1c != $action->w2l - $action->w1l) {
+        die "The line is not 45-degree oblique";
+      }
+      my $x_from = $action->w1c;
+      my $x_to   = $action->w1c;
+      my $y_from = $action->w1l;
+      my $y_to   = $action->w1l;
+      if ($action->w2c < $x_from) { $x_from =  $action->w2c; }
+      if ($action->w2c > $x_to  ) { $x_to   =  $action->w2c; }
+      if ($action->w2l < $y_from) { $y_from =  $action->w2l; }
+      if ($action->w2l > $y_to  ) { $y_to   =  $action->w2l; }
+      push @lines, [ $x_from - .5, - $y_from + .5, $x_to + .5, - $y_to - .5 ];
+    }
+
+    # Drawing an oblique line bottom-left to top-right
+    if ($action->label eq 'DRA04') {
+      if ($action->w2c - $action->w1c != $action->w1l - $action->w2l) {
+        die "The line is not 45-degree oblique";
+      }
+      my $x_from = $action->w1c;
+      my $x_to   = $action->w1c;
+      my $y_from = $action->w1l;
+      my $y_to   = $action->w1l;
+      if ($action->w2c < $x_from) { $x_from =  $action->w2c; }
+      if ($action->w2c > $x_to  ) { $x_to   =  $action->w2c; }
+      if ($action->w2l > $y_from) { $y_from =  $action->w2l; }
+      if ($action->w2l < $y_to  ) { $y_to   =  $action->w2l; }
+      push @lines, [ $x_from - .5, - $y_from - .5, $x_to + .5, - $y_to + .5 ];
+    }
+
+    # Reading some digits
+    if ($action->r1val gt ' ') {
+      for my $i (0 .. length($action->r1val) - 1) {
+        my $x  = $action->r1c - length($action->r1val) + $i + 1;
+        $chars{- $action->r1l }{$x}->set_read(1);
+        if ($action->r1str) {
+          $chars{- $action->r1l }{$x}->set_strike(1);
+        }
+      }
+    }
+    if ($action->r2val gt ' ') {
+      for my $i (0 .. length($action->r2val) - 1) {
+        my $x  = $action->r2c - length($action->r2val) + $i + 1;
+        $chars{- $action->r2l }{$x}->set_read(1);
+        if ($action->r2str) {
+          $chars{- $action->r2l }{$x}->set_strike(1);
+        }
+      }
+    }
+
+    # Writing some digits
+    if ($action->w1val gt ' ') {
+      for my $i (0 .. length($action->w1val) - 1) {
+        my $x  = $action->w1c - length($action->w1val) + $i + 1;
+        my $ch = Arithmetic::PaperAndPencil::Char->new(char  => substr($action->w1val, $i, 1)
+                                                     , write => 1
+            );
+        $chars{- $action->w1l }{$x} = $ch;
+      }
+    }
+    if ($action->w2val gt ' ') {
+      for my $i (0 .. length($action->w2val) - 1) {
+        my $x = $action->w2c - length($action->w2val) + $i + 1;
+        my $ch = Arithmetic::PaperAndPencil::Char->new(char  => substr($action->w2val, $i, 1)
+                                                     , write => 1
+            );
+        $chars{- $action->w2l }{$x} = $ch;
+      }
+    }
+
+    # Erasing some digits
+    if ($action->label eq 'ERA01') {
+      if  ($action->w1l != $action->w2l) {
+        die "The chars are not horizontally aligned, starting at line ", $action->w1l, " and ending at line ", $action->w2l;
+      }
+      my $begin = $action->w1c;
+      my $end   = $action->w1c;
+      if ($action->w2c < $begin) {
+        $begin = $action->w2c;
+      }
+      if ($action->w2c >$end) {
+        $end = $action->w2c;
+      }
+      for my $x ($begin .. $end) {
+        delete $chars{-$action->w1l}{$x};
+      }
+    }
+
+    # Talking
+    if ($talkative or substr($action->label, 0, 3) eq 'TIT') {
+      my $line = Arithmetic::PaperAndPencil::Label::full_label($action->label
+                                                             , "\\textbf{@{[$action->val1]}}"
+                                                             , "\\textbf{@{[$action->val2]}}"
+                                                             , "\\textbf{@{[$action->val3]}}"
+                                                             , $lang);
+      if ($line) {
+        $line =~ s/ "/ ``/;
+        if (substr($action->label, 0, 3) eq 'TIT') {
+          $line = "\\section\{$line\}";
+        }
+        $output_sub->("$line\n\n");
+      }
+    }
+
+    # Showing the operation
+    if ($action->level <= $level) {
+      $output_sub->(<<"EOF");
+\\begin{mplibcode}
+beginfig(1);
+dx = $dx;
+dy = $dy;
+EOF
+      for my $y (sort { 0+ $a <=> 0+ $b } keys %chars) {
+        my $line = $chars{$y};
+        for my $x (sort { 0+ $a <=> 0+ $b } keys %$line) {
+          my $char   = $line->{$x};
+          my $strike = '';
+          if ($char->strike) {
+            $strike = "draw (($x - .4) * dx, $y * dy) -- (($x + .4) * dx, $y * dy);";
+          }
+          my $tex = sprintf("label(btex %s etex, (%d * dx, %d * dy));%s", $char->tex, $x, $y, $strike);
+          $tex =~ s/\s+$//;
+          $output_sub->("$tex\n");
+          $chars{$y}{$x}->set_write(0);
+          $chars{$y}{$x}->set_read( 0);
+        }
+      }
+      for my $line (@lines) {
+        my ($x_from, $y_from, $x_to, $y_to) = @$line;
+        $output_sub->("draw ($x_from * dx, $y_from * dy) -- ($x_to * dx, $y_to * dy);\n");
+      }
+      for my $hook (@hooks) {
+        my ($x_from, $y_from, $x_thru, $y_thru, $x_to, $y_to) = @$hook;
+        $output_sub->("draw ($x_from * dx, $y_from * dy) -- ($x_thru * dx, $y_thru * dy) -- ($x_to * dx, $y_to * dy);\n");
+      }
+      $output_sub->(<<"EOF");
+endfig;
+\\end{mplibcode}
+\\vspace{2mm}
+EOF
+    }
+  }
+
+  unless ($suppress_header) {
+    $output_sub->("\\end{document}\n");
+  }
+  if ($param{pathname}) {
+    close $fh
+      or die "Unable to close $param{pathname}";
+  }
   return $result;
 }
 
 method addition(@numbers) {
+  return $self->addition1( numbers => [ @numbers ], skip_zero => 0 );
+}
+
+method addition1(%param) {
+  my @numbers   = @{ $param{numbers} };
+  my $skip_zero = $param{skip_zero} // 0;
+
   if (@numbers == 0) {
     croak "The addition needs at least one number to add";
   }
@@ -482,7 +807,8 @@ method addition(@numbers) {
   for my $j (0 .. $max_length -1) {
     $total[$j] = { lin => $nb, col => -$j };
   }
-  my $result = $self->_adding(\@digits, \@total, 0, $radix);
+  my $result = $self->_adding(\@digits, \@total, 0, $radix, 0, $skip_zero);
+  $action[-1]->set_level(0);
   return Arithmetic::PaperAndPencil::Number->new(value => $result, radix => $radix);
 }
 
@@ -607,6 +933,48 @@ method multiplication(%param) {
                , val3  => $multiplier->radix
                );
   push(@action, $action);
+
+  # Multiplications with obvious results
+  if ($multiplier->value eq '0') {
+    $action = Arithmetic::PaperAndPencil::Action->new(level => 0
+                 , label => 'MUL02'
+                 , val1  => $multiplicand->value
+                 , val2  => '0'
+                 , val3  => '0'
+                 );
+    push(@action, $action);
+    return $multiplier;
+  }
+  if ($multiplicand->value eq '0') {
+    $action = Arithmetic::PaperAndPencil::Action->new(level => 0
+                 , label => 'MUL02'
+                 , val1  => $multiplier->value
+                 , val2  => '0'
+                 , val3  => '0'
+                 );
+    push(@action, $action);
+    return $multiplicand;
+  }
+  if ($multiplier->value eq '1') {
+    $action = Arithmetic::PaperAndPencil::Action->new(level => 0
+                 , label => 'MUL02'
+                 , val1  => $multiplicand->value
+                 , val2  => '1'
+                 , val3  => $multiplicand->value
+                 );
+    push(@action, $action);
+    return $multiplicand;
+  }
+  if ($multiplicand->value eq '1') {
+    $action = Arithmetic::PaperAndPencil::Action->new(level => 0
+                 , label => 'MUL02'
+                 , val1  => $multiplier->value
+                 , val2  => '1'
+                 , val3  => $multiplier->value
+                 );
+    push(@action, $action);
+    return $multiplier;
+  }
 
   # caching the partial products for prepared and shortcut multiplications
   my %mult_cache = (1 => $multiplicand);
@@ -950,6 +1318,7 @@ method division(%param) {
   my $type         = $param{type}           // 'std';
   my $result       = $param{result}         // 'quotient';
   my $mult_and_sub = $param{mult_and_sub}   // 'combined';
+  my $compact      = 0+ ($param{compact}    // '0');
 
   my Arithmetic::PaperAndPencil::Action $action;
   my $radix = $dividend->radix;
@@ -971,6 +1340,7 @@ method division(%param) {
   elsif ($type eq 'cheating') { $title = 'TIT10' ; }
   elsif ($type eq 'prepared') { $title = 'TIT11' ; $mult_and_sub = 'separate' }
   elsif ($type eq 'boat'    ) { $title = 'TIT12' ; }
+  elsif ($type eq 'iron'    ) { $title = 'TIT20' ; }
   if ($title eq '') {
     die "Division type '$type' unknown";
   }
@@ -1132,7 +1502,7 @@ method division(%param) {
         my $temp  = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $divisor_digit);
         $temp *= $act_quo;
         $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'MUL01'    , val3  => $temp->value
-                              , r1l => 1                            , r1c   => $col_q     , r1val => $act_quo->value           , val1 => $act_quo->value
+                              , r1l => 0                            , r1c   => $col_q     , r1val => $act_quo->value           , val1 => $act_quo->value
                               , r2l => $lines_below[$col_r - $i] - 1, r2c   => $col_r - $i, r2val => $divisor_digit, r2str => 1, val2 => $divisor_digit
                               );
         push(@action, $action);
@@ -1160,7 +1530,7 @@ method division(%param) {
         else {
           $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'SUB02'
                                                           , val1  => $rem_digit->value   , val2  => $adjusted_dividend->value
-                               , r1l => $lines_above[$col_r - $i] + 1, r1c => $col_r - $i, r1val => $adjusted_dividend->value, r1str => 1
+                               , r1l => $lines_above[$col_r - $i] + 1, r1c => $col_r - $i, r1val => $dividend_digit->value, r1str => 1
                                );
           push(@action, $action);
           my $label = 'WRI02';
@@ -1190,6 +1560,227 @@ method division(%param) {
     elsif ($result eq 'remainder') { return   Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $rem); }
     elsif ($result eq 'both'     ) { return ( Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $quotient)
                                             , Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $rem)); }
+  }
+  if ($type eq 'iron') {
+    my Arithmetic::PaperAndPencil::Number $dvr_up;     # called "rank" by K. Menninger's translator, but I prefer "divisor rounded up"
+    my Arithmetic::PaperAndPencil::Number $supplement; # called "supplement" by K. Menninger's translator, I adopt this instead of "complement"
+    my Arithmetic::PaperAndPencil::Number $quotient;
+    my Arithmetic::PaperAndPencil::Number $remainder = $dividend;
+
+    # computing the rounded-up divisor and its supplement
+    if ($divisor->chars == 1) {
+      $dvr_up     = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $divisor->value);
+      $supplement = $zero;
+    }
+    else {
+      $dvr_up     = $one + $divisor->carry($divisor->chars - 1);
+      $dvr_up     = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $dvr_up->value . '0' x ($divisor->chars - 1));
+      $supplement = $divisor->unit($divisor->chars - 1)->complement($divisor->chars - 1);
+    }
+    my $dvr_up_scale = $dvr_up->chars - 1;
+    $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'DIV08', val1 => $dvr_up->value);
+    push(@action, $action);
+    $action = Arithmetic::PaperAndPencil::Action->new(level => 2, label => 'SUB03', val1 => $dvr_up->value, val2 => $divisor->value, val3 => $supplement->value);
+    push(@action, $action);
+
+    # Splitting the supplement into single-digit numbers (scaled by a few zeroes)
+    my @supplement;
+    for my $pos (0 .. $supplement->chars - 1) {
+      my Arithmetic::PaperAndPencil::Number $digit = $supplement->carry($pos)->unit;
+      if ($digit->value ne '0') {
+        unshift @supplement, { digit => $digit, scale => $pos, scaled_value => $digit->value . '0' x $pos };
+      }
+    }
+
+    # display columns
+    my $c_factors = $dvr_up->chars;
+    my $c_times   = $c_factors + 2;
+    my $c_quo1    = $c_times   + $remainder->chars - $dvr_up->chars + 2;
+    my $c_plus    = $c_quo1    + 3;
+    my $c_dvd     = $c_plus    + $remainder->chars;
+    my $c_op      = $c_dvd     + 2;
+    my $c_dvr     = $c_op      + $dvr_up->chars + 1;
+    my $c_eq      = $c_dvr     + 2;
+    my $c_cand    = $c_eq      + $remainder->chars - $divisor->chars + 2;
+    my $c_quo     = $c_cand    + $remainder->chars - $divisor->chars + 3;
+    my $l         = 0;
+    my $last_l    = 0;
+    $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'WRI00', w1l => $l, w1c => $c_dvd, w1val => $remainder->value);
+    push(@action, $action);
+
+    while ($dvr_up <= $remainder) {
+      if ($compact && ($remainder ge $divisor)
+                   && ($remainder lt $dvr_up || substr($dvr_up->value, 0, 1) eq '1')) {
+        my $dvd_scale   = $remainder->chars - $divisor->chars;
+
+        # incrementing the quotient
+        my Arithmetic::PaperAndPencil::Number $q = $quotient->carry($dvd_scale);
+        my $old_value = $q->value;
+        $q += $one;
+        $action   = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'ADD01', val1 => $old_value, val2 => '1', val3 => $q->value, r1l => $last_l, r1c => $c_quo, r1val => $old_value);
+        push(@action, $action);
+        $quotient = $q << $dvd_scale;
+        $action   = Arithmetic::PaperAndPencil::Action->new(level => 5, label => 'DIV09', val1 => $quotient->value, w1l => $l + 1, w1c => $c_quo, w1val => $quotient->value);
+        push(@action, $action);
+
+        # subtracting the scaled divisor from the remainder
+        my Arithmetic::PaperAndPencil::Number $dvr_scaled = $divisor << $dvd_scale;
+        $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'WRI00', w1l => $l + 1, w1c => $c_dvd, w1val => $dvr_scaled->value );
+        push(@action, $action);
+        my $res = '';
+        $res = $self->_embedded_sub(basic_level => 4, l_hi => $l    , c_hi => $c_dvd, high => $remainder
+                                                    , l_lo => $l + 1, c_lo => $c_dvd, low  => $dvr_scaled
+                                                    , l_re => $l + 2, c_re => $c_dvd);
+        $remainder = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $res);
+
+        # make room for the next steps
+        $last_l = $l;
+        $l     += 2;
+      }
+      else {
+
+        my $dvd_scale;
+        if ($dvr_up lt $remainder) {
+          $dvd_scale = $remainder->chars - $dvr_up->chars;
+        }
+        else {
+          $dvd_scale = $remainder->chars - $dvr_up->chars - 1;
+        }
+        $action = Arithmetic::PaperAndPencil::Action->new(level => 7, label => 'WRI00', w1l => $l, w1c => $c_op, w1val => '÷'
+                                                                                      , w2l => $l, w2c => $c_eq, w2val => '=');
+        push(@action, $action);
+        $action = Arithmetic::PaperAndPencil::Action->new(level => 7, label => 'WRI00', w1l => $l, w1c => $c_dvr, w1val => $dvr_up->value);
+        push(@action, $action);
+
+        my Arithmetic::PaperAndPencil::Number $op1       = $remainder->carry($dvd_scale + $dvr_up->chars - 1);
+        my Arithmetic::PaperAndPencil::Number $op2       = $dvr_up   ->carry(             $dvr_up->chars - 1);
+        my Arithmetic::PaperAndPencil::Number $cand1     = $op1 / $op2;
+        my Arithmetic::PaperAndPencil::Number $candidate = $cand1 << $dvd_scale;
+        $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'DIV01'
+                      , val1 => $op1->value, r1l => $l, r1c => $c_dvd - $dvd_scale - $dvr_up->chars + 1, r1val => $op1->value
+                      , val2 => $op2->value, r2l => $l, r2c => $c_dvr              - $dvr_up->chars + 1, r2val => $op2->value
+                      , val3 => $cand1->value);
+        push(@action, $action);
+        $action = Arithmetic::PaperAndPencil::Action->new(level => 4, label => 'DIV09', val1 => $candidate->value, w1l => $l, w1c => $c_cand, w1val => $candidate->value);
+        push(@action, $action);
+        if ($l == 0) {
+          # initialise $quotient with $candidate
+          $quotient = $candidate;
+          $action   = Arithmetic::PaperAndPencil::Action->new(level => 4, label => 'WRI04', val1 => $quotient->value, w1l => $l, w1c => $c_quo, w1val => $quotient->value);
+          push(@action, $action);
+        }
+        else {
+          # add $candidate to $quotient
+          my @added;
+          my @total;
+          my @digit_list = reverse(split('', $quotient->value));
+          for my $i (0 .. $#digit_list) {
+            my $digit = $digit_list[$i];
+            $added[$i][0] = { lin => $last_l, col => $c_quo - $i, val => $digit};
+            $total[$i]    = { lin => $l     , col => $c_quo - $i};
+          }
+          @digit_list = reverse(split('', $candidate->value));
+          for my $i (0 .. $#digit_list) {
+            my $digit = $digit_list[$i];
+            $added[$i][1] = { lin => $l     , col => $c_dvd - $i, val => $digit};
+          }
+          $quotient = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $self->_adding(\@added, \@total, 3, $radix, 0, 1));
+          $action[-1]->set_level(4);
+        }
+        $last_l = $l;
+        $l++;
+        $op1 = $op2 * $cand1;
+        my Arithmetic::PaperAndPencil::Number $prdt = $op1 << ($dvd_scale + $dvr_up_scale);
+        $action = Arithmetic::PaperAndPencil::Action->new(level => 7, label => 'MUL01', val1 => $op2->value, val2 => $cand1->value, val3 => $op1->value
+                                 , w1l => $l, w1c => $c_factors, w1val => $dvr_up->value
+                                 , w2l => $l, w2c => $c_quo1   , w2val => $candidate->value
+                                 );
+        push(@action, $action);
+        $action = Arithmetic::PaperAndPencil::Action->new(level => 7, label => 'WRI00'
+                                 , w1l => $l, w1c => $c_times, w1val => '×'
+                                 , w2l => $l, w2c => $c_plus , w2val => '-'
+                                 );
+        push(@action, $action);
+        $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'DIV09', val1  => $prdt->value
+                                                        , w1l   => $l,  w1c => $c_dvd , w1val => $prdt->value
+                                 );
+        push(@action, $action);
+        my $rem = $self->_embedded_sub(basic_level => 3
+                                      , l_hi => $l - 1, c_hi => $c_dvd, high => $remainder
+                                      , l_lo => $l    , c_lo => $c_dvd, low  => $prdt
+                                      , l_re => $l + 1, c_re => $c_dvd
+                                      );
+        $action[-1]->set_level(4);
+        $l++;
+        $remainder = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $rem);
+        if (@supplement) {
+          my @added;
+          my @total;
+          my @digit_list = reverse(split('', $rem));
+          for my $i (0 .. $#digit_list) {
+            my $digit = $digit_list[$i];
+            $added[$i][0] = { lin => $l                  , col => $c_dvd - $i, val => $digit};
+            $total[$i]    = { lin => $l + @supplement + 1, col => $c_dvd - $i};
+          }
+          my $j = 0;
+          for my $supplement (@supplement) {
+            $l++;
+            $j++;
+            $op1    = $supplement->{digit} * $cand1;
+            $prdt   = $op1 << ($dvd_scale + $supplement->{scale});
+            $action = Arithmetic::PaperAndPencil::Action->new(level => 7, label => 'MUL01', val1 => $supplement->{digit}->value, val2 => $cand1->value, val3 => $op1->value
+                                     , w1l => $l, w1c => $c_factors, w1val => $supplement->{scaled_value}
+                                     , w2l => $l, w2c => $c_quo1   , w2val => $candidate->value
+                                     );
+            push(@action, $action);
+            $action = Arithmetic::PaperAndPencil::Action->new(level => 7, label => 'WRI00'
+                                     , w1l => $l, w1c => $c_times, w1val => '×'
+                                     , w2l => $l, w2c => $c_plus , w2val => '+'
+                                     );
+            push(@action, $action);
+            $action = Arithmetic::PaperAndPencil::Action->new(level => 5, label => 'DIV09', val1  => $prdt->value
+                                     , w1l => $l, w1c => $c_dvd, w1val => $prdt->value
+                                     );
+            push(@action, $action);
+            @digit_list = reverse(split('', $prdt->value));
+            for my $i (0 .. $#digit_list) {
+              my $digit = $digit_list[$i];
+              $added[$i][$j] = { lin => $l, col => $c_dvd - $i, val => $digit};
+            }
+          }
+          $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'DRA02', w1l => $l, w1c => $c_plus + 1, w2l => $l, w2c => $c_dvd);
+          push(@action, $action);
+          $remainder = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $self->_adding(\@added, \@total, 3, $radix, 0, 1));
+          $l++;
+        }
+      }
+      $action[-1]->set_level(3);
+
+    }
+
+    # final subtraction, if necessary
+    if ($divisor <= $remainder) {
+      $action[-1]->set_level(2);
+      my $old_value = $quotient->value;
+      $quotient += $one;
+      $action = Arithmetic::PaperAndPencil::Action->new(level => 4, label => 'ADD01'  , val1  => $old_value, val2 => '1', val3 => $quotient->value
+                   , r1l  => $last_l, r1c => $c_quo, r1val => $old_value
+                   , w1l  => $l + 1 , w1c => $c_quo, w1val => $quotient->value
+                );
+      push(@action, $action);
+      $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'WRI00', w1l => $l + 1, w1c => $c_dvd, w1val => $divisor->value );
+      push(@action, $action);
+      my $res = '';
+      $res = $self->_embedded_sub(basic_level => 4, l_hi => $l    , c_hi => $c_dvd, high => $remainder
+                                                  , l_lo => $l + 1, c_lo => $c_dvd, low  => $divisor
+                                                  , l_re => $l + 2, c_re => $c_dvd);
+      $remainder = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $res);
+    }
+
+    $action[-1]->set_level(0);
+    if    ($result eq 'quotient' ) { return   $quotient; }
+    elsif ($result eq 'remainder') { return   $remainder; }
+    elsif ($result eq 'both'     ) { return ( $quotient, $remainder); }
   }
 
 }
@@ -1270,6 +1861,10 @@ method square_root($number, %param) {
                   , w1l  => 1, w1c   => $col_first, w1val => $divisor->value
                 );
   push(@action, $action);
+  my $adjust_part_dvd = 0;
+  if ($divisor->chars == 2) {
+    $adjust_part_dvd = 1;
+  }
 
   my $zero = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => 0);
   my $one  = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => 1);
@@ -1283,8 +1878,9 @@ method square_root($number, %param) {
     $line_rem = 2;
   }
   for my $i (1 .. $nb_dig - 1) {
-    my $pos = 2 * ($nb_dig - $i);
-    my $two_digits = substr($number->value, - $pos, 2);
+    my $pos          = 2 * ($nb_dig - $i);
+    my $two_digits   = substr($number->value, - $pos, 2);
+    my $pos_dvd_part = $i - 2 * ($nb_dig - 1) - $adjust_part_dvd; # position of the partial dividend used to compute the first candidate quotient
     $action = Arithmetic::PaperAndPencil::Action->new(level => 3        , label => 'DIV04'   , val1  => $two_digits
                                                      , r1l  => 0        , r1c   => 2 - $pos  , r1val => $two_digits
                                                      , w1l  => $line_rem, w1c   => 2 - $pos  , w1val => $two_digits
@@ -1298,10 +1894,10 @@ method square_root($number, %param) {
     my Arithmetic::PaperAndPencil::Number $theo_quo = $part_dvd1 / $part_dvr1; # theoretical quotient first candidate
     my Arithmetic::PaperAndPencil::Number $act_quo;                            # actual quotient first candidate and then all successive candidates
     my $label;
-    if ($partial_number <= $divisor) {
+    if ($partial_number <= ($divisor << 1)) {
       $theo_quo = $zero;
       $act_quo  = $zero;
-      $divisor1 = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $divisor->value . '0');
+      $divisor1 = $divisor << 1;
     }
     elsif ($theo_quo->chars == 2) {
       $act_quo = max_unit($radix);
@@ -1313,8 +1909,8 @@ method square_root($number, %param) {
     my $too_much = 1; # we must loop with the next lower candidate
     if ($theo_quo->value eq '0') {
       $action = Arithmetic::PaperAndPencil::Action->new(level => 5, label => 'DIV01'
-                                         , val1 => $part_dvd1->value, r1l => $line_rem, r1c => - $pos         , r1val => $part_dvd1->value
-                                         , val2 => $part_dvr1->value, r2l => $line_div, r2c => 0              , r2val => $part_dvr1->value
+                                         , val1 => $part_dvd1->value, r1l => $line_rem, r1c => $pos_dvd_part  , r1val => $part_dvd1->value
+                                         , val2 => $part_dvr1->value, r2l => $line_div, r2c => 1              , r2val => $part_dvr1->value
                                          , val3 => '0'              , w1l => $line_div, w1c => $i + $col_first, w1val => '0');
       push(@action, $action);
       $too_much = 0; # no need to loop on candidate values, no need to execute the mult_and_sub routine
@@ -1322,8 +1918,8 @@ method square_root($number, %param) {
     }
     elsif ($theo_quo->value eq $act_quo->value) {
       $action = Arithmetic::PaperAndPencil::Action->new(level => 5, label => 'DIV01'
-                                         , val1 => $part_dvd1->value, r1l => $line_rem     , r1c => - $pos         , r1val => $part_dvd1->value
-                                         , val2 => $part_dvr1->value, r2l => $line_div     , r2c => 0              , r2val => $part_dvr1->value
+                                         , val1 => $part_dvd1->value, r1l => $line_rem     , r1c => $pos_dvd_part  , r1val => $part_dvd1->value
+                                         , val2 => $part_dvr1->value, r2l => $line_div     , r2c => 1              , r2val => $part_dvr1->value
                                          , val3 => $theo_quo->value , w1l => $line_div     , w1c => $i + $col_first, w1val => $act_quo  ->value
                                                                     , w2l  => $line_div + 1, w2c => $i + $col_first, w2val => $act_quo  ->value);
       push(@action, $action);
@@ -1331,8 +1927,8 @@ method square_root($number, %param) {
     else {
       $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'DIV01'
                                          , val1 => $part_dvd1->value, val2 => $part_dvr1->value, val3  => $theo_quo ->value
-                                         , r1l  => $line_rem        , r1c  => - $pos           , r1val => $part_dvd1->value
-                                         , r2l  => $line_div        , r2c  => 0                , r2val => $part_dvr1->value);
+                                         , r1l  => $line_rem        , r1c  => $pos_dvd_part    , r1val => $part_dvd1->value
+                                         , r2l  => $line_div        , r2c  => 1                , r2val => $part_dvr1->value);
       push(@action, $action);
       $action = Arithmetic::PaperAndPencil::Action->new(level => 5, label => $label
                                , val1 => $act_quo->value, w1l => $line_div, w1c  => $i + $col_first, w1val => $act_quo->value
@@ -1425,14 +2021,15 @@ method conversion(%param) {
   if    ($type eq 'mult'  ) { $title = 'TIT14' ; }
   elsif ($type eq 'Horner') { $title = 'TIT14' ; }
   elsif ($type eq 'div'   ) { $title = 'TIT16' ; }
-  else                      { die "Conversion type '$type' unknown, should be 'mult', 'Horner' or 'div'"; }
+  elsif ($type eq 'light' ) { $title = 'TIT21' ; }
+  else                      { die "Conversion type '$type' unknown, should be 'mult', 'Horner', 'light' or 'div'"; }
   if ($type eq 'div' and $div_type ne 'std'
                      and $div_type ne 'cheating'
                      and $div_type ne 'prepared') {
     die "Division type '$div_type' unknown, should be 'std', 'cheating' or 'prepared'";
   }
-  if ($type eq 'div' and $mult_and_sub ne 'combined'
-                     and $mult_and_sub ne 'separate') {
+  if (($type eq 'div' or $type eq 'light') and $mult_and_sub ne 'combined'
+                                           and $mult_and_sub ne 'separate') {
     die "Mult and sub type '$mult_and_sub' unknown, should be 'combined' or 'separate'";
   }
   if ($type eq 'div' and $div_type eq 'std') {
@@ -1443,6 +2040,13 @@ method conversion(%param) {
   }
   my Arithmetic::PaperAndPencil::Action $action;
   my $old_radix = $number->radix;
+  if ($type eq 'light' and $old_radix >= 2 * $radix) {
+    die "Light conversion only available if old radix ($old_radix) is less that two times the new radix ($radix)";
+  }
+  if ($type eq 'light' and $old_radix >= $radix and $mult_and_sub eq 'combined') {
+    # Light conversion can combine multiplication and subtraction only if old radix is less that the new radix
+    $mult_and_sub = 'separate';
+  }
 
   $action = Arithmetic::PaperAndPencil::Action->new(level => 9, label => $title, val1 => $number->value, val2 => $old_radix, val3 => $radix);
   push(@action, $action);
@@ -1456,7 +2060,7 @@ method conversion(%param) {
   my Arithmetic::PaperAndPencil::Number $new_radix;
   my $zero  = Arithmetic::PaperAndPencil::Number->new(radix => $old_radix, value => '0');
   my %mult_cache;
-  if ($type eq 'mult' || $type eq 'Horner') {
+  if ($type eq 'mult' || $type eq 'Horner' || $type eq 'light') {
     $self->_prep_conv($old_radix, $radix, \%conv_cache, basic_level => 2);
   }
   else {
@@ -1563,7 +2167,7 @@ method conversion(%param) {
         push(@action, $action);
         $action = Arithmetic::PaperAndPencil::Action->new(level => 9, label => 'CNV03'
                                                         , val1  => $result->value, val2  => substr($number->value, $op1 + 1)
-                                                        , w1l   => 1, w1c => 0   , w1val => $result->value);
+                                    , w1l => 1, w1c => 0, w1val => $result->value);
         push(@action, $action);
         $op = 0;
         $line = 1;
@@ -1572,6 +2176,100 @@ method conversion(%param) {
         $width = $result->chars;
       }
     }
+  }
+  elsif ($type eq 'light') {
+    my $l_nb  = 0;
+    my $c_nb  = 0;
+    my $c_min = 0; # 0 or -1 when drawing horizontal lines in additions or subtractions
+    my $res   = '';
+    my $adj   = abs($radix - $old_radix);
+    $action   = Arithmetic::PaperAndPencil::Action->new(level => 2, label => 'WRI00', w1l => $l_nb, w1c => $c_nb + $number->chars - 1, w1val => $number->value);
+    push(@action, $action);
+    my $too_much   = 1; # useless here, but required for the syntax
+    my $must_lower = 0;
+    my $old = substr($number->value, 0, 1);
+    my $adjust = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $adj);
+    my Arithmetic::PaperAndPencil::Number $nb_new = $conv_cache{$old};
+    if ($nb_new->value ne $old) {
+      $l_nb = 1;
+      $must_lower = 1;
+      $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'CNV02'
+                  , r1l => 0    , w1c => $c_nb, r1val => $old          , val1 => $old
+                  , w1l => $l_nb, w1c => $c_nb, w1val => $nb_new->value, val2 => $nb_new->value
+                  );
+      push(@action, $action);
+      $c_min = -1; # because we have converted a single_digit number into a 2-digit number
+    }
+
+    for my $c (1 .. $number->chars - 1) {
+      my Arithmetic::PaperAndPencil::Number $nb_old = $nb_new;
+      my $lowered = substr($number->value, $c, 1);
+      if ($must_lower) {
+        $action = Arithmetic::PaperAndPencil::Action->new(level => 4, label => 'DIV04'
+                                                        , val1  => $lowered
+                               , r1l => 0    , w1c => $c, r1val => $lowered
+                               , w1l => $l_nb, w1c => $c, w1val => $lowered
+                         );
+        push(@action, $action);
+      }
+      if ($old_radix > $radix) {
+        my Arithmetic::PaperAndPencil::Number $product;
+        $product = $self->_simple_mult(basic_level => 1
+                    , l_mr => 0        , c_mr => 0     , multiplier   => $adjust, hide_mr => 1
+                    , l_md => $l_nb    , c_md => $c - 1, multiplicand => $nb_old
+                    , l_pd => $l_nb + 1, c_pd => $c);
+        $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'DRA02', w1l => $l_nb + 1, w1c => $c_min, w2l => $l_nb + 1, w2c => $c);
+        push(@action, $action);
+        my @added;
+        my @total;
+        my $low_and_conv = $conv_cache{$lowered}->value;
+        my $hide         = 0;
+        if ($lowered ne $low_and_conv) {
+          $action = Arithmetic::PaperAndPencil::Action->new(level => 6, label => 'CNV02', val1 => $lowered, val2 => $low_and_conv);
+          push(@action, $action);
+          $hide = 1;
+        }
+        # Note: $low_and_conv may be a 2-digit string, but it does not matter, "_adding" will still work
+        # we just need to ensure that the value before conversion is not altered, so we hide the new value
+        $added[0][0] = { lin => $l_nb    , col => $c, val => $low_and_conv, hide => $hide };
+        $total[0]    = { lin => $l_nb + 2, col => $c };
+        for my $i (0 .. $nb_old->chars - 1) {
+          my $digit = substr($nb_old->value, $nb_old->chars - $i - 1, 1);
+          $added[$i + 1][0] = { lin => $l_nb    , col => $c - $i - 1, val => $digit };
+          $total[$i + 1]    = { lin => $l_nb + 2, col => $c - $i - 1 };
+        }
+        for my $i (0 .. $product->chars - 1) {
+          my $digit = substr($product->value, $product->chars - $i - 1, 1);
+          $added[$i][1] = { lin => $l_nb + 1, col => $c - $i, val => $digit };
+        }
+        $nb_new = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $self->_adding(\@added, \@total, 2, $radix));
+        $l_nb += 2;
+      }
+      elsif ($mult_and_sub eq 'separate') {
+        my $nb1 = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $nb_old->value . $lowered);
+        ($too_much, $res) = $self->_mult_and_sub(l_dd => $l_nb     , c_dd => $c - 1, dividend     => $nb1
+                                               , l_dr => $l_nb     , c_dr => $c    , divisor      => $nb_old
+                                               , l_qu => 0         , c_qu => 0     , quotient     => $adjust, hide_quo => 1
+                                               , l_re => $l_nb + 2 , c_re => $c    , basic_level  => 0
+                                               , l_pr => $l_nb + 1 , c_pr => $c    , mult_and_sub => $mult_and_sub);
+        $nb_new =  Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $res);
+        $l_nb += 2;
+      }
+      else {
+        my $nb1 = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $nb_old->value . $lowered);
+        ($too_much, $res) = $self->_mult_and_sub(l_dd => $l_nb     , c_dd => $c - 1, dividend     => $nb1
+                                               , l_dr => $l_nb     , c_dr => $c    , divisor      => $nb_old
+                                               , l_qu => 0         , c_qu => 0     , quotient     => $adjust, hide_quo => 1
+                                               , l_re => $l_nb + 1 , c_re => $c    , basic_level  => 0
+                                               , l_pr => 0         , c_pr => 0     , mult_and_sub => $mult_and_sub);
+        $nb_new =  Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $res);
+        $l_nb += 1;
+      }
+      $action[-1]->set_level(3);
+      $must_lower = 1;
+    }
+    $action[-1]->set_level(0);
+    return $nb_new;
   }
   else {
     my $op   = 0;
@@ -1695,7 +2393,7 @@ method gcd(%param) {
   return $first;
 }
 
-method _adding($digits, $pos, $basic_level, $radix, $striking = 0) {
+method _adding($digits, $pos, $basic_level, $radix, $striking = 0, $skip_zero = 0) {
   my @digits = @$digits;
   my @pos    = @$pos;
   my $action;
@@ -1706,17 +2404,23 @@ method _adding($digits, $pos, $basic_level, $radix, $striking = 0) {
   for my $i (0 .. $#digits) {
     my $l = $digits[$i];
     my @l = grep { $_ } @$l; # removing empty entries
+    if ($skip_zero) {
+      @l = grep { $_->{val} ne '0' } @l;
+    }
     if (0+ @l == 0) {
-      $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 3, label => 'WRI04' , val1  => $carry
-                                                       , w1l  => $pos[$i]{lin}, w1c => $pos[$i]{col}, w1val => $carry
+      my $digit = substr($carry, -1, 1);
+      $carry = substr($carry, 0, -1) || '0';
+      $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 3, label => 'WRI04' , val1  => $digit
+                                                       , w1l  => $pos[$i]{lin}, w1c => $pos[$i]{col}, w1val => $digit
                                                        );
       push(@action, $action);
-      $result = $carry . $result;
+      $result = $digit . $result;
     }
     elsif (0+ @l == 1 && $carry eq '0') {
+      my $r1val = ''; unless (@l == 0 or $l[0]{hide}) { $r1val = $l[0]{val}; }
       $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 3
                           , label => 'WRI04'                          , val1  => $l[0]{val}
-                          , r1l => $l[ 0  ]{lin}, r1c => $l[ 0  ]{col}, r1val => $l[0]{val}, r1str => $striking
+                          , r1l => $l[ 0  ]{lin}, r1c => $l[ 0  ]{col}, r1val => $r1val, r1str => $striking
                           , w1l => $pos[$i]{lin}, w1c => $pos[$i]{col}, w1val => $l[0]{val}
                           );
       push(@action, $action);
@@ -1725,12 +2429,14 @@ method _adding($digits, $pos, $basic_level, $radix, $striking = 0) {
     else {
       my $first;
       $sum = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $l[0]{val});
+      my $r1val = ''; unless (@l == 0 or $l[0]{hide}) { $r1val = $l[0]{val}; }
+      my $r2val = ''; unless (@l <= 1 or $l[1]{hide}) { $r2val = $l[1]{val}; }
       if ($carry eq '0') {
         $sum   += Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $l[1]{val});
         $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 6
                             , label => 'ADD01' , val1  => $l[0]{val}, val2  => $l[1]{val}, val3  => $sum->value
-                            , r1l => $l[0]{lin}, r1c   => $l[0]{col}, r1val => $l[0]{val}, r1str => $striking
-                            , r2l => $l[1]{lin}, r2c   => $l[1]{col}, r2val => $l[1]{val}, r2str => $striking
+                            , r1l => $l[0]{lin}, r1c   => $l[0]{col}, r1val => $r1val, r1str => $striking
+                            , r2l => $l[1]{lin}, r2c   => $l[1]{col}, r2val => $r2val, r2str => $striking
                             );
         $first = 2;
       }
@@ -1744,10 +2450,11 @@ method _adding($digits, $pos, $basic_level, $radix, $striking = 0) {
       }
       push(@action, $action);
       for my $j ($first .. $#l) {
+        my $r1val = ''; unless (@l <= $j or $l[$j]{hide}) { $r1val = $l[$j]{val}; }
         $sum   += Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $l[$j]{val});
         $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 6
                           , label => 'ADD02'    , val1 => $l[$j]{val}, val2  => $sum->value
-                          , r1l   => $l[$j]{lin}, r1c  => $l[$j]{col}, r1val => $l[$j]{val}, r1str => $striking
+                          , r1l   => $l[$j]{lin}, r1c  => $l[$j]{col}, r1val => $r1val, r1str => $striking
                           );
         push(@action, $action);
       }
@@ -2065,6 +2772,7 @@ method _simple_mult(%param) {
   my $c_pd         = $param{c_pd};
   my $multiplicand = $param{multiplicand};
   my $multiplier   = $param{multiplier};
+  my $hide_mr      = $param{hide_mr} // 0;
   my $result = '';
   my $radix  = $multiplier->radix;
   my $carry  = '0';
@@ -2074,9 +2782,13 @@ method _simple_mult(%param) {
   for my $i (0 .. $len1 - 1) {
     my $mul = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => substr($multiplicand->value, $len1 - $i - 1, 1));
     $pdt = $multiplier * $mul;
-    $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 6, label => 'MUL01'           , val3 => $pdt->value
-                                              , r1l => $l_mr, r1c => $c_mr     , r1val => $multiplier->value, val1 => $multiplier->value
-                                              , r2l => $l_md, r2c => $c_md - $i, r2val => $mul->value       , val2 => $mul->value
+    my $mr_val = $multiplier->value;
+    if ($hide_mr) {
+      $mr_val = '';
+    }
+    $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 6, label => 'MUL01'    , val3 => $pdt->value
+                                              , r1l => $l_mr, r1c => $c_mr     , r1val => $mr_val    , val1 => $multiplier->value
+                                              , r2l => $l_md, r2c => $c_md - $i, r2val => $mul->value, val2 => $mul->value
                                               );
     push(@action, $action);
     if ($carry ne '0') {
@@ -2295,6 +3007,7 @@ method _mult_and_sub(%param) {
   my $l_pr         = $param{l_pr};
   my $c_pr         = $param{c_pr};
   my $mult_and_sub = $param{mult_and_sub}  // 'combined';
+  my $hide_quo     = $param{hide_quo} // 0;
 
   my Arithmetic::PaperAndPencil::Action $action;
   my $radix    = $dividend->radix;
@@ -2306,7 +3019,7 @@ method _mult_and_sub(%param) {
     my Arithmetic::PaperAndPencil::Number $pdt;
     $pdt = $self->_simple_mult(basic_level => $basic_level + 1
                          , l_md => $l_dr, c_md => $c_dr, multiplicand => $divisor
-                         , l_mr => $l_qu, c_mr => $c_qu, multiplier   => $quotient
+                         , l_mr => $l_qu, c_mr => $c_qu, multiplier   => $quotient, hide_mr => $hide_quo
                          , l_pd => $l_pr, c_pd => $c_pr);
     if ($dividend < $pdt) {
       return (1, '');
@@ -2321,9 +3034,13 @@ method _mult_and_sub(%param) {
     my $divisor_digit = substr($divisor->value, -$i - 1, 1);
     my $temp  = Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $divisor_digit);
     $temp *= $quotient;
+    my $quo_val = $quotient->value;
+    if ($hide_quo) {
+      $quo_val = '';
+    }
     $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 6, label => 'MUL01', val3 => $temp->value
-                   , r1l => $l_qu, r1c => $c_qu     , r1val => $quotient->value, val1  => $quotient->value
-                   , r2l => $l_dr, r2c => $c_dr - $i, r2val => $divisor_digit  , val2  => $divisor_digit
+                   , r1l => $l_qu, r1c => $c_qu     , r1val => $quo_val      , val1  => $quotient->value
+                   , r2l => $l_dr, r2c => $c_dr - $i, r2val => $divisor_digit, val2  => $divisor_digit
                    );
     push(@action, $action);
     if ($carry ne '0') {
@@ -2342,20 +3059,49 @@ method _mult_and_sub(%param) {
       else {
         $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 6      , label => 'SUB02'
                                                         , val1  => $rem_digit->value     , val2  => $adjusted_dividend->value
-                                                        , r1l => $l_dd, r1c => $c_dd - $i, r1val => $adjusted_dividend->value
+                                                        , r1l => $l_dd, r1c => $c_dd - $i, r1val => $dividend_digit->value
                                                         );
         push(@action, $action);
-        $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 6, label => 'WRI04'   , val1  => $rem_digit->value
+        $carry = $adjusted_dividend->carry->value;
+        my Arithmetic::PaperAndPencil::Number $left_number = $dividend->carry($i + 1);
+        my $left_digits = $left_number->value;
+        my $label = 'WRI02';
+        my $val2  = $carry;
+        if ($carry eq '0' or $carry eq $left_digits) {
+          $label = 'WRI04';
+          $val2  = '';
+        }
+        $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 6, label => $label    , val1  => $rem_digit->value, val2 => $val2
                                                         , w1l   => $l_re           , w1c   => $c_re - $i, w1val => $rem_digit->value
                      );
         push(@action, $action);
         $rem   = $rem_digit->value . $rem;
+        if ($left_digits ne $carry) {
+          if ($carry eq '0') {
+            $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 6, label => 'WRI06'
+                                                            , val1  => $left_digits
+                       , w1l => $l_re, w1c => $c_re - $i - 1, w1val => $left_digits
+                       );
+            push(@action, $action);
+            $rem = $left_digits . $rem;
+          }
+          else {
+            my Arithmetic::PaperAndPencil::Number $left_number1 = $left_number - Arithmetic::PaperAndPencil::Number->new(radix => $radix, value => $carry);
+            my $left_digits1 = $left_number1->value;
+            $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 6, label => 'SUB01'
+                    , val1 => $carry, val2 => $left_digits1 , val3  => $left_digits
+                    , w1l  => $l_re , w1c  => $c_re - $i - 1, w1val => $left_digits1
+                    );
+            push(@action, $action);
+            $rem = $left_digits1 . $rem;
+          }
+        }
       }
     }
     else {
       $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 6      , label => 'SUB02'
                                                       , val1  => $rem_digit->value     , val2  => $adjusted_dividend->value
-                                                      , r1l => $l_dd, r1c => $c_dd - $i, r1val => $adjusted_dividend->value);
+                                                      , r1l => $l_dd, r1c => $c_dd - $i, r1val => $dividend_digit->value);
       push(@action, $action);
       my $label = 'WRI02';
       if ($adjusted_dividend->carry->value eq '0') {
@@ -2449,9 +3195,9 @@ method _embedded_div(%param) {
       my $too_much = 1; # we must loop with the next lower candidate
       if ($theo_quo->value eq '0') {
         $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 5, label => 'DIV01'
-                     , val1  => $part_dvd->value , r1l => $lin_d, r1c => $c_dd + $col_r   , r1val => $part_dvd->value
-                     , val2  => $divisor ->value , r2l => $l_dr , r2c => $c_dr + $len2 - 1, r2val => $divisor->value
-                     , val3  => '0'             , w1l => $l_qu , w1c => $c_qu            , w1val => '0');
+                     , val1  => $part_dvd->value , r1l => $lin_d, r1c => $c_dd - $len1 + $col_r    , r1val => $part_dvd->value
+                     , val2  => $divisor ->value , r2l => $l_dr , r2c => $c_dr - $len2 + 1 + $delta, r2val => $divisor->value
+                     , val3  => '0'              , w1l => $l_qu , w1c => $c_qu                     , w1val => '0');
         push(@action, $action);
         $too_much = 0; # no need to loop on candidate values, no need to execute the mult_and_sub routine
         $rem = $part_dvd->value;
@@ -2459,7 +3205,7 @@ method _embedded_div(%param) {
       elsif ($theo_quo->value eq $act_quo->value) {
         $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 5, label => 'DIV01'
                      , val1  => $part_dvd1->value, r1l => $lin_d, r1c => $c_dd - $len1 + $col_r - $delta, r1val => $part_dvd1->value
-                     , val2  => $part_dvr1->value, r2l => $l_dr , r2c => $c_dr - $len2 + 1      - $delta, r2val => $part_dvr1->value
+                     , val2  => $part_dvr1->value, r2l => $l_dr , r2c => $c_dr - $len2 + 1              , r2val => $part_dvr1->value
                      , val3  => $theo_quo ->value, w1l => $l_qu , w1c => $c_qu                          , w1val => $act_quo->value);
         push(@action, $action);
       }
@@ -2542,9 +3288,9 @@ method _embedded_div(%param) {
     while ($col_r <= $len1) {
       my $part_quo = max( grep { $mult_cache->{$_} <= $part_div } keys(%{$mult_cache}));
       $action = Arithmetic::PaperAndPencil::Action->new(level => $basic_level + 5, label => 'DIV01'
-                   , val1 => $part_div->value, r1l => $lin_d, r1c => $col_r       , r1val => $part_div->value
-                   , val2 => $divisor->value , r2l => $l_dr , r2c => $c_dr        , r2val => $divisor->value
-                   , val3 => $part_quo      , w1l => $l_qu , w1c => $c_qu + $n   , w1val => $part_quo);
+                   , val1 => $part_div->value, r1l => $lin_d, r1c => $c_dd + $col_r - $len1, r1val => $part_div->value
+                   , val2 => $divisor->value , r2l => $l_dr , r2c => $c_dr                 , r2val => $divisor->value
+                   , val3 => $part_quo       , w1l => $l_qu , w1c => $c_qu + $n            , w1val => $part_quo);
       push(@action, $action);
       $quotient .= $part_quo;
       if ($part_quo eq '0') {
@@ -2596,7 +3342,7 @@ Arithmetic::PaperAndPencil - simulating paper and pencil techniques for basic ar
 
 =head1 VERSION
 
-Version 0.01
+Version 0.02
 
 =head1 SYNOPSIS
 
@@ -2669,8 +3415,8 @@ but it will be correct.
 
 Humans can  detect situations where  the computation procedure  can be
 amended,  such as  a  multiplication where  the  multiplicand and  the
-multiplier contain many  "0" digits. The module does  not detect these
-cases and still uses the unaltered computation procedure.
+multiplier contain  many "0"  digits. The module  does not  detect all
+these cases and still uses the unaltered computation procedure.
 
 Human beings write their calculations on A4 paper (21 cm × 29,7 cm) or
 letter paper (21,6  cm × 27,9 cm). The module  writes its calculations
@@ -2694,6 +3440,10 @@ None.
 Creates an  empty paper sheet.  Or removes  the content of  an already
 existing paper sheet.
 
+=head2 nb_actions
+
+Gives the number of entries within the C<@action> attribute.
+
 =head2 from_csv
 
 Creates  a  paper  sheet  containing  the  operations  listed  in  the
@@ -2704,6 +3454,69 @@ parameter CSV string.
 Generates a string with a CSV format and listing all operations stored
 in the sheet  object. The opposite of C<from_csv>. This  string can be
 printed into a CSV file for later retrieval.
+
+Note: the documentation below applies nearly as is to methods C<html> and C<latex>.
+
+The parameters are the following:
+
+=over 4
+
+=item * C<filehandle>
+
+Filehandle into which the CSV lines are written.
+
+=item * C<pathname>
+
+Pahtname of the file into which the CSV lines are written.
+
+=item * C<filemode>
+
+How the file given in C<pathname>  is opened. Possible values are C<a>
+C<<< >> >>> (synonymous with C<a>), C<w> and C<< > >> (synonymous with
+C<w>). Default value is C<w>.
+
+=back
+
+If you hope  the operation sheet contains only a  few operations, call
+this method  with none of  these three  parameters. In this  case, the
+method feeds its return value with the CSV lines. Example:
+
+  my $operations = Arithmetic::PaperAndPencil->new;
+  my $myriad     = Arithmetic::PaperAndPencil::Number->new(value => '10000');
+  $myriad = $operations->conversion(number => $myriad, radix => 16);
+  open my $fh, '>', 'myriad.csv'
+      or die "opening 'myriad.csv': $!";
+  print $fh $operations->csv;
+  close $fh
+      or die "closing 'myriad.csv': $!";
+
+If you  fear that the  operation sheet contains many  operations, call
+the method with  parameter C<filehandle>. In this case,  the CSV lines
+are  written into  this filehandle  and  the method  returns an  empty
+string. Example:
+
+  my $operations = Arithmetic::PaperAndPencil->new;
+  my $googol     = Arithmetic::PaperAndPencil::Number->new(value => '1' . '0' x 100);
+  $googol = $operations->conversion(number => $googol, radix => 16);
+  open my $fh, '>', 'googol.csv'
+      or die "opening 'googol.csv': $!";
+  $operations->csv(filehandle => $fh);
+  close $fh
+      or die "closing 'googol.csv': $!";
+
+Alternately, you can  call the method with  parameter C<pathname> (and
+optionnally C<filemode>).  In this  case the file  is opened,  the CSV
+lines are written to it, the file  is closed and the method returns an
+empty string. Example:
+
+  my $operations = Arithmetic::PaperAndPencil->new;
+  my $googol     = Arithmetic::PaperAndPencil::Number->new(value => '1' . '0' x 100);
+  $googol = $operations->conversion(number => $googol, radix => 16);
+  $operations->csv(pathname => 'googol.csv');
+
+Calling the method with  both C<filehandle> and C<pathname> parameters
+triggers an error.  Calling the method with  parameter C<filemode> and
+without parameter C<pathname> also triggers an error.
 
 =head2 html
 
@@ -2717,6 +3530,10 @@ tags.
 The parameters are the following:
 
 =over 4
+
+=item * C<filehandle>, C<pathname>, C<filemode>
+
+See C<csv> method.
 
 =item * C<lang>
 
@@ -2748,6 +3565,44 @@ messages are formatted with C<< <p style='xxx'> >>.
 
 =back
 
+=head2 latex
+
+Generates a string or a file using the LATEX and METAPOST languages.
+
+The resulting  file can be  compiled with  a program including  both a
+LATEX and a METAPOST interpreters, such as C<lualuatex>.
+
+The parameters are the following:
+
+=over 4
+
+=item * C<filehandle>, C<pathname>, C<filemode>
+
+See C<csv> method.
+
+=item * C<lang>, C<silent>, C<level>
+
+See C<html> method.
+
+=item * C<suppress_header>
+
+When C<0> (default value),  the method outputs the C<\begin{document}>
+header and  the C<\end{document}>  footer. When  C<1>, the  header and
+footer are  not sent to the  output, which allows the  program to call
+method C<latex> several times for the same output file.
+
+=item * C<dx>, C<dy>
+
+Respectively horizontal size and vertical size  for a char cell in the
+METAPOST pictures.
+
+The syntax is checked by METAPOST.  So you can provide an integer such
+as C<6>,  a number  with a fractional  part such as  C<6.5> or  even a
+number with a length unit such as C<6mm>.
+
+
+=back
+
 =head1 ARITHMETIC METHODS
 
 All  these  methods   return  a  C<Arithmetic::PaperAndPencil::Number>
@@ -2761,6 +3616,25 @@ Simulates the addition  of two or more numbers. The  numbers are given
 as a  list variable  C<@list> or  a list  of scalar  variables C<$nb1,
 $nb2,  $nb3>.  This is  a  positional  parameter.  Each number  is  an
 instance of the C<Arithmetic::PaperAndPencil::Number> class.
+
+=head2 addition1
+
+The addition  method with  a different signature.  This method  uses a
+hashtable to simulate keyword parameters.
+
+The  first  keyword is  C<numbers>.  Its  value  is a  list  reference
+containing  the  C<Arithmetic::PaperAndPencil::Number> instances  that
+will be added.
+
+The  second keyword  is C<skip_zero>.  Its value  is a  boolean value,
+usually C<0>  or C<1>, controlling the  use of digits zero  within the
+numbers being  added. If  true, the elementary  additions such  as C<3
+plus 0, 3>  are skipped. If false, all elementary  additions are kept,
+even if they involve a zero digit.
+
+Syntax Example:
+
+  $sum = $operation->addition1(numbers => [ $nb1, $nb2, $nb3], skip_zero => 1);
 
 =head2 subtraction
 
@@ -2809,7 +3683,7 @@ multiplicand are processed left-to-right.
 This   parameter   has   no  use   with   C<'std'>,   C<'jalousie-A'>,
 C<'jalousie-B'> and C<'russian'> types.
 
-=item * C<mult-and-add>
+=item * C<mult_and_add>
 
 This parameter  is used with  the C<'boat'> type.  Value C<'separate'>
 (default value) means that in a first phase, the digits resulting from
@@ -2970,7 +3844,7 @@ stricken and the final product is written above the partial products.
 
 Acceptable  break from  reality: I  am not  sure the  explanation from
 I<Number Words and  Number Symbols> is authoritative. So  I have added
-two parameters, C<direction> and  C<mult-and-add>, to allow the module
+two parameters, C<direction> and  C<mult_and_add>, to allow the module
 user to choose which subvariant he prefers.
 
 =item * C<russian>
@@ -3005,7 +3879,7 @@ This string parameter  can be either C<"quotient">  (default value) or
 C<"remainder">,  or  C<"both">.  It  controls  which  value  is  (are)
 returned by the method to the main programme.
 
-=item * C<mult-and-sub>
+=item * C<mult_and_sub>
 
 This string parameter  can be either C<"combined">  (default value) or
 C<"separate">. It  controls the computation of  the successive partial
@@ -3044,7 +3918,7 @@ of the divisor with any  single-digit number. These when computing the
 intermediate  remainders,   instead  of   doing  a   multiplication  -
 subtraction combination,  the already known partial  product is simply
 copied from  the preparation  list then  subtracted from  the previous
-intermediate  remainder.  The  C<mult-and-sub> parameter  defaults  to
+intermediate  remainder.  The  C<mult_and_sub> parameter  defaults  to
 C<"separate"> for this division type.
 
 =item * C<boat>
@@ -3066,6 +3940,22 @@ C<cheating>  technique  above,  because  I  do  not  see  how  we  can
 "unstrike"  the digits  that  were stricken  with  the previous  digit
 candidate.
 
+=item * C<iron>
+
+The paper-and-pencil equivalent of the counting board "iron division"
+(or "ferrea divisio"), as shown by K. Menninger.
+
+Acceptable break from reality: this division algorithm is meant for an
+abacus  or a  counting board.  The set-up  used by  the module  is the
+pedagogical set-up  adopted by K.  Menninger to present  the algorithm
+within his book (with minor changes).
+
+The  "iron"   division  accepts   an  additional   boolean  parameter,
+C<compact>. Default value  is C<0> (false) and gives  an iron division
+as shown in Menninger's book. When true (C<1> for example), the module
+inserts a standard  subtraction when necessary in order  to obtain the
+result with fewer steps.
+
 =back
 
 =head2 square_root
@@ -3074,7 +3964,7 @@ Simulates the  extraction of the square  root of a number.  There is a
 single     positional     parameter,     an    instance     of     the
 C<Arithmetic::PaperAndPencil::Number> class.
 
-There is  an optional keyword parameter,  C<mult-and-sub>. Its purpose
+There is  an optional keyword parameter,  C<mult_and_sub>. Its purpose
 is the same as for division.  If set to C<'combined'> (default value),
 the  computing  of the  product  (candidate  digit times  divisor)  is
 combined with  the subtraction  from the partial  dividend. If  set to
@@ -3111,9 +4001,13 @@ zero (default value), no new pages are generated.
 A string  parameter specifying  which algorithm is  used to  convert a
 number. Values  C<'mult'> and C<'Horner'>  are synonymous and  use the
 cascading multiplication algorithm (or  Horner scheme). Value C<'div'>
-uses the cascading division algorithm.
+uses  the  cascading division  algorithm.  Value  C<'light'> uses  the
+cascading multiplication  algorithm with a  more compact setup.  It is
+available  only  if  the  origin   radix  is  less  than  the  doubled
+destination radix. For example, it is available for 2 → 10 conversions
+and for 19 → 10 conversions, but not for 20 → 10 conversions.
 
-=item * C<div-type>
+=item * C<div_type>
 
 A string parameter specifying which kind of division is used: C<'std'>
 (default value) uses  a standard division with  a full trial-and-error
@@ -3129,14 +4023,14 @@ C<'div'>.
 
 See  the  C<type>  parameter  for the  C<division>  method.  Yet,  the
 C<'boat'> value available for the C<type> parameter of the C<division>
-method  is   not  allowed  for   the  C<div-type>  parameter   of  the
+method  is   not  allowed  for   the  C<div_type>  parameter   of  the
 C<conversion> method.
 
-=item * C<mult-and-sub>
+=item * C<mult_and_sub>
 
-This parameter  is similar  to the  C<mult-and-sub> parameter  for the
+This parameter  is similar  to the  C<mult_and_sub> parameter  for the
 C<division> method, except that it is  useful only if the value of the
-C<div-type> parameter is C<'cheating'>.
+C<div_type> parameter is C<'cheating'>.
 
 The  parameter  controls the  computation  of  the successive  partial
 remainders with  a multiplication (quotient digit  times full divisor)
@@ -3146,15 +4040,20 @@ and the  subtraction are done  at the same  time, digit per  digit. If
 C<'separate'>,  the multiplication  is done  first in  full, then  the
 subtraction is done.
 
-If  the  C<div-type> parameter  is  C<'prepared'>,  this parameter  is
+If  the  C<div_type> parameter  is  C<'prepared'>,  this parameter  is
 ignored  and   the  multiplication   and  the  subtraction   are  done
 separately.
 
-If  the   C<div-type>  parameter  is  C<'std'>,   the  C<mult-and-sub>
+If  the   C<div_type>  parameter  is  C<'std'>,   the  C<mult_and_sub>
 parameter is  ignored and the  multiplication and the  subtraction are
 combined. The  reason for  this behaviour  is to  by-pass a  bug which
 would appear in cramped situations where several divisions are crammed
 side by side.
+
+The  C<mult_and_sub>  parameter  is   also  available  for  C<'light'>
+conversions, when the origin radix is less than the destination radix.
+For example,  it is available for  2 → 10  conversions and for 9  → 10
+conversions, but not for 11 → 10 conversions.
 
 =back
 
@@ -3175,7 +4074,7 @@ The first number used, instance of C<Arithmetic::PaperAndPencil::Number>.
 
 The second number used, instance of C<Arithmetic::PaperAndPencil::Number>.
 
-=item * C<div-type>
+=item * C<div_type>
 
 A string parameter specifying which kind of division is used: C<"std">
 (default value) uses  a standard division with  a full trial-and-error
@@ -3185,7 +4084,7 @@ digits is artificially reduced to a single iteration.
 
 See  the  C<type>  parameter  for the  C<division>  method.  Yet,  the
 C<"boat"> and C<"prepared"> values available for the C<type> parameter
-of  the  C<division>  method  are  not  allowed  for  the  C<div-type>
+of  the  C<division>  method  are  not  allowed  for  the  C<div_type>
 parameter of the C<gcd> method.
 
 =back
@@ -3200,6 +4099,12 @@ The  values  assigned  to  the   C<level>  attribute  are  not  always
 consistent and  they may lead to  awkward listings, in which  a boring
 part is  printed in whole  detail and  an interesting part  is printed
 without enough detail.
+
+The values  decribing which chars  are read  during an action  are not
+always right.  When the char is  crossed out (which is  visible in the
+generated HTML source),  the values are correct. But when  the char is
+not crossed  out (which does  not appear when rendering  the generated
+HTML source), the values may be wrong.
 
 =head1 SECURITY MATTERS
 
@@ -3223,11 +4128,33 @@ L<https://github.com/jforget/raku-Arithmetic-PaperAndPencil/blob/master/doc/Desc
 (or L<https://github.com/jforget/raku-Arithmetic-PaperAndPencil/blob/master/doc/Description-fr.md>
 if you speak French).
 
+=head2 Software
+
 Raku module similar to this one:
+L<https://raku.land/zef:jforget/Arithmetic::PaperAndPencil> or
 L<https://github.com/jforget/raku-Arithmetic-PaperAndPencil>
+
+Perl module based on the same idea, but fulfilling different needs:
+L<https://metacpan.org/pod/Math::GoldenBigMath>
 
 HP48 / HP49 programme dealing with divisions:
 L<https://www.hpcalc.org/details/5303>
+
+=head2 Books
+
+I<Zahlwort  und  Ziffer:  Eine   Kulturgeschichte  der  Zahlen>,  Karl
+Menninger, published  by Vanderhoeck & Ruprecht  Publishing Company, I
+do not know the ISBN.
+
+I<Number Words  and Number  Symbols, A  Cultural History  of Numbers>,
+Karl  Menninger,  published  by  Dover,  ISBN  0-486-27096-3,  english
+translation of the previous entry.
+
+I<Histoire d'Algorithmes, du  caillou à la puce>,  Jean-Luc Chabert et
+al, published by Belin, ISBN 2-7011-1346-6
+
+I<Seminumerical Algorithms (The Art  of Computer Programming, vol 2)>,
+Donald Knuth, published by Addison-Wesley, ISBN 0-201-03822-6.
 
 =head1 DEDICATION
 
@@ -3239,7 +4166,7 @@ concepts and features.
 
 =head1 AUTHOR
 
-jforget, C<< <J2N-FORGET at orange.fr> >>
+Jean Forget, C<< <J2N-FORGET at orange.fr> >>
 
 =head1 BUGS
 
@@ -3277,7 +4204,7 @@ L<https://metacpan.org/release/Arithmetic-PaperAndPencil>
 
 =head1 LICENSE AND COPYRIGHT
 
-This software is Copyright (c) 2024 by jforget.
+This software is Copyright (c) 2024, 2026 by Jean Forget.
 
 This is free software, licensed under:
 

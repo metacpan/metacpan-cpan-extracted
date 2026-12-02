@@ -359,22 +359,6 @@ EOF
 # === Service Client: Google::Cloud::Bigquery::V2::RowAccessPolicy::RowAccessPolicyServiceClient ===
 package Google::Cloud::Bigquery::V2::RowAccessPolicy::RowAccessPolicyServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::V2::RowAccessPolicy::RowAccessPolicyServiceClient
-
-Client stub representing the remote C<RowAccessPolicyService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -503,11 +487,62 @@ Google::Cloud::Bigquery::V2::RowAccessPolicy - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::V2::RowAccessPolicy::RowAccessPolicyServiceClient->new();
+    my $resp   = $client->list_row_access_policies($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/v2/row_access_policy.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::V2::RowAccessPolicy::RowAccessPolicyServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.v2.RowAccessPolicyService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::V2::RowAccessPolicy::RowAccessPolicyServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_row_access_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.RowAccessPolicyService.ListRowAccessPolicies>.
+Accepts a C<Google::Cloud::Bigquery::V2::RowAccessPolicy::ListRowAccessPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::RowAccessPolicy::ListRowAccessPoliciesResponse> object.
+
+=item * B<get_row_access_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.RowAccessPolicyService.GetRowAccessPolicy>.
+Accepts a C<Google::Cloud::Bigquery::V2::RowAccessPolicy::GetRowAccessPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::RowAccessPolicy::RowAccessPolicy> object.
+
+=item * B<create_row_access_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.RowAccessPolicyService.CreateRowAccessPolicy>.
+Accepts a C<Google::Cloud::Bigquery::V2::RowAccessPolicy::CreateRowAccessPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::RowAccessPolicy::RowAccessPolicy> object.
+
+=item * B<update_row_access_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.RowAccessPolicyService.UpdateRowAccessPolicy>.
+Accepts a C<Google::Cloud::Bigquery::V2::RowAccessPolicy::UpdateRowAccessPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::RowAccessPolicy::RowAccessPolicy> object.
+
+=item * B<delete_row_access_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.RowAccessPolicyService.DeleteRowAccessPolicy>.
+Accepts a C<Google::Cloud::Bigquery::V2::RowAccessPolicy::DeleteRowAccessPolicyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<batch_delete_row_access_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.RowAccessPolicyService.BatchDeleteRowAccessPolicies>.
+Accepts a C<Google::Cloud::Bigquery::V2::RowAccessPolicy::BatchDeleteRowAccessPoliciesRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

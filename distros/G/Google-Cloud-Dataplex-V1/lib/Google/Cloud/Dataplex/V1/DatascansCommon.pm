@@ -59,7 +59,16 @@ EOF
     # Fields for DataScanCatalogPublishingStatus
     # Field: state Type: 14 (.google.cloud.dataplex.v1.DataScanCatalogPublishingStatus.State)
 
-# Enum: DataScanCatalogPublishingStatus::State
+# Enum: Google::Cloud::Dataplex::V1::DatascansCommon::DataScanCatalogPublishingStatus::State
+{
+    package Google::Cloud::Dataplex::V1::DatascansCommon::DataScanCatalogPublishingStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+        SKIPPED => 3,
+    };
+}
 our $DataScanCatalogPublishingStatus_STATE_UNSPECIFIED = 0;
 our $DataScanCatalogPublishingStatus_SUCCEEDED = 1;
 our $DataScanCatalogPublishingStatus_FAILED = 2;
@@ -121,17 +130,19 @@ Output only. Execution state for publishing.
 
 =back
 
-=head3 Enum: DataScanCatalogPublishingStatus::State
+=head3 Enum: Google::Cloud::Dataplex::V1::DatascansCommon::DataScanCatalogPublishingStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::DatascansCommon::DataScanCatalogPublishingStatus::State> (e.g. C<Google::Cloud::Dataplex::V1::DatascansCommon::DataScanCatalogPublishingStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::DatascansCommon::DataScanCatalogPublishingStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::DatascansCommon::DataScanCatalogPublishingStatus::State::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::DatascansCommon::DataScanCatalogPublishingStatus::State::FAILED> => C<2>
 
-=item * C<SKIPPED> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::DatascansCommon::DataScanCatalogPublishingStatus::State::SKIPPED> => C<3>
 
 =back
 

@@ -1,5 +1,49 @@
 Revision history for Mail::Send::DKIM - Sign mail with DKIM, and summarise DMARC reports
 
+0.005.0	Tue Dec  1 12:46:31 PM EST 2026
+	[ Enhancements that may break backward compatability ]
+	- dmarc-summary no longer has built-in sending addresses: give them in
+	  DMARC_EXPECTED or with --ours
+	- dmarc-check-mail.pl sends to test@example.org unless --to or
+	  DMARC_TEST_TO says otherwise
+	- sign no longer signs with a selector or signing domain holding
+	  characters that do not belong in one
+	- dmarc-report exits 1, not 0, when it read no report at all
+
+	[ Enhancements ]
+	- dmarc-summary reads zipped reports, and looks in the archive before
+	  saying that reporting has stopped
+	- dmarc-summary warns when the newest report period it has seen ended more
+	  than --max-age days ago (3 by default), so that DMARC reporting which has
+	  silently stopped is noticed rather than summarised quietly
+
+	[ Security ]
+	- dmarc-summary skips reports that are, or expand to, too much to be one
+	- dmarc-report and dmarc-summary do not print control characters from
+	  reports or whois
+	- sign refuses keys of fewer than 1024 bits (RFC 8301)
+	- From: is oversigned, so that another cannot be added to a signed message
+	- sign returns undef, rather than a signature that does not cover From:,
+	  for a message that starts with a blank line
+
+	[ Bug Fixes ]
+	- dmarc-summary --no-whois did nothing
+	- dmarc-report skipped a report with namespace prefixes without a word,
+	  and called the run clean
+	- dmarc-check-mail.pl wrote a Date: header that is not in the RFC 5322
+	  form, and could be killed by SIGPIPE instead of exiting 1
+	- version and Socket are declared as prerequisites; the compression
+	  modules only the tests use, and Pod::Github, are no longer needed to
+	  install or run
+	- Windows is no longer in the CI matrix; perl 5.26 is
+	- The body is now signed with relaxed canonicalization, as documented,
+	  instead of simple
+	- The signature header is folded, instead of being one very long line
+	- send no longer returns a huge number, rather than sendmail's exit status
+	  or 1, when sendmail exits or is killed before the message is written to it
+	- The test of an installed copy no longer loses Mail::DKIM when the same
+	  directory in PERL5LIB also holds an installed Mail::Send::DKIM
+
 0.004.0	Fri Nov 20 11:52:28 AM EST 2026
 	[ Enhancements ]
 	- Added bin/dmarc-summary

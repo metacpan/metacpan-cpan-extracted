@@ -463,14 +463,41 @@ EOF
     # Field: complete_time Type: 11 (.google.protobuf.Timestamp)
     # Field: safety_ratings Type: 11 (.google.cloud.discoveryengine.v1.SafetyRating)
 
-# Enum: Answer::State
+# Enum: Google::Cloud::Discoveryengine::V1::Answer::Answer::State
+{
+    package Google::Cloud::Discoveryengine::V1::Answer::Answer::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        FAILED => 2,
+        SUCCEEDED => 3,
+        STREAMING => 4,
+    };
+}
 our $Answer_STATE_UNSPECIFIED = 0;
 our $Answer_IN_PROGRESS = 1;
 our $Answer_FAILED = 2;
 our $Answer_SUCCEEDED = 3;
 our $Answer_STREAMING = 4;
 
-# Enum: Answer::AnswerSkippedReason
+# Enum: Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason
+{
+    package Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason;
+    use constant {
+        ANSWER_SKIPPED_REASON_UNSPECIFIED => 0,
+        ADVERSARIAL_QUERY_IGNORED => 1,
+        NON_ANSWER_SEEKING_QUERY_IGNORED => 2,
+        OUT_OF_DOMAIN_QUERY_IGNORED => 3,
+        POTENTIAL_POLICY_VIOLATION => 4,
+        NO_RELEVANT_CONTENT => 5,
+        JAIL_BREAKING_QUERY_IGNORED => 6,
+        CUSTOMER_POLICY_VIOLATION => 7,
+        NON_ANSWER_SEEKING_QUERY_IGNORED_V2 => 8,
+        LOW_GROUNDED_ANSWER => 9,
+        USER_DEFINED_CLASSIFICATION_QUERY_IGNORED => 10,
+        UNHELPFUL_ANSWER => 11,
+    };
+}
 our $Answer_ANSWER_SKIPPED_REASON_UNSPECIFIED = 0;
 our $Answer_ADVERSARIAL_QUERY_IGNORED = 1;
 our $Answer_NON_ANSWER_SEEKING_QUERY_IGNORED = 2;
@@ -622,49 +649,53 @@ Optional. Safety ratings.
 
 =back
 
-=head3 Enum: Answer::State
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Answer::Answer::State
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Answer::Answer::State> (e.g. C<Google::Cloud::Discoveryengine::V1::Answer::Answer::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::State::IN_PROGRESS> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::State::FAILED> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::State::SUCCEEDED> => C<3>
 
-=item * C<STREAMING> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::State::STREAMING> => C<4>
 
 =back
 
-=head3 Enum: Answer::AnswerSkippedReason
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason> (e.g. C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::ANSWER_SKIPPED_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ANSWER_SKIPPED_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::ANSWER_SKIPPED_REASON_UNSPECIFIED> => C<0>
 
-=item * C<ADVERSARIAL_QUERY_IGNORED> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::ADVERSARIAL_QUERY_IGNORED> => C<1>
 
-=item * C<NON_ANSWER_SEEKING_QUERY_IGNORED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::NON_ANSWER_SEEKING_QUERY_IGNORED> => C<2>
 
-=item * C<OUT_OF_DOMAIN_QUERY_IGNORED> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::OUT_OF_DOMAIN_QUERY_IGNORED> => C<3>
 
-=item * C<POTENTIAL_POLICY_VIOLATION> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::POTENTIAL_POLICY_VIOLATION> => C<4>
 
-=item * C<NO_RELEVANT_CONTENT> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::NO_RELEVANT_CONTENT> => C<5>
 
-=item * C<JAIL_BREAKING_QUERY_IGNORED> => C<6>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::JAIL_BREAKING_QUERY_IGNORED> => C<6>
 
-=item * C<CUSTOMER_POLICY_VIOLATION> => C<7>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::CUSTOMER_POLICY_VIOLATION> => C<7>
 
-=item * C<NON_ANSWER_SEEKING_QUERY_IGNORED_V2> => C<8>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::NON_ANSWER_SEEKING_QUERY_IGNORED_V2> => C<8>
 
-=item * C<LOW_GROUNDED_ANSWER> => C<9>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::LOW_GROUNDED_ANSWER> => C<9>
 
-=item * C<USER_DEFINED_CLASSIFICATION_QUERY_IGNORED> => C<10>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::USER_DEFINED_CLASSIFICATION_QUERY_IGNORED> => C<10>
 
-=item * C<UNHELPFUL_ANSWER> => C<11>
+=item * C<Google::Cloud::Discoveryengine::V1::Answer::Answer::AnswerSkippedReason::UNHELPFUL_ANSWER> => C<11>
 
 =back
 

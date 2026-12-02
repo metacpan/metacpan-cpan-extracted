@@ -312,11 +312,29 @@ EOF
     # Field: uid Type: 9 ()
     # Field: state Type: 14 (.google.cloud.lustre.v1.Mirror.State)
 
-# Enum: Mirror::Direction
+# Enum: Google::Cloud::Lustre::V1::Mirror::Mirror::Direction
+{
+    package Google::Cloud::Lustre::V1::Mirror::Mirror::Direction;
+    use constant {
+        DIRECTION_UNSPECIFIED => 0,
+        FROM_CLOUD_STORAGE => 1,
+    };
+}
 our $Mirror_DIRECTION_UNSPECIFIED = 0;
 our $Mirror_FROM_CLOUD_STORAGE = 1;
 
-# Enum: Mirror::State
+# Enum: Google::Cloud::Lustre::V1::Mirror::Mirror::State
+{
+    package Google::Cloud::Lustre::V1::Mirror::Mirror::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        INITIAL_SYNC => 2,
+        DELETING => 3,
+        ACTIVE => 4,
+        SUSPENDED => 5,
+    };
+}
 our $Mirror_STATE_UNSPECIFIED = 0;
 our $Mirror_CREATING = 1;
 our $Mirror_INITIAL_SYNC = 2;
@@ -496,31 +514,35 @@ Output only. [Output only] The current state of the mirror.
 
 =back
 
-=head3 Enum: Mirror::Direction
+=head3 Enum: Google::Cloud::Lustre::V1::Mirror::Mirror::Direction
+
+Enum values are exposed as constants in C<Google::Cloud::Lustre::V1::Mirror::Mirror::Direction> (e.g. C<Google::Cloud::Lustre::V1::Mirror::Mirror::Direction::DIRECTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIRECTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Lustre::V1::Mirror::Mirror::Direction::DIRECTION_UNSPECIFIED> => C<0>
 
-=item * C<FROM_CLOUD_STORAGE> => C<1>
+=item * C<Google::Cloud::Lustre::V1::Mirror::Mirror::Direction::FROM_CLOUD_STORAGE> => C<1>
 
 =back
 
-=head3 Enum: Mirror::State
+=head3 Enum: Google::Cloud::Lustre::V1::Mirror::Mirror::State
+
+Enum values are exposed as constants in C<Google::Cloud::Lustre::V1::Mirror::Mirror::State> (e.g. C<Google::Cloud::Lustre::V1::Mirror::Mirror::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Lustre::V1::Mirror::Mirror::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Lustre::V1::Mirror::Mirror::State::CREATING> => C<1>
 
-=item * C<INITIAL_SYNC> => C<2>
+=item * C<Google::Cloud::Lustre::V1::Mirror::Mirror::State::INITIAL_SYNC> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Lustre::V1::Mirror::Mirror::State::DELETING> => C<3>
 
-=item * C<ACTIVE> => C<4>
+=item * C<Google::Cloud::Lustre::V1::Mirror::Mirror::State::ACTIVE> => C<4>
 
-=item * C<SUSPENDED> => C<5>
+=item * C<Google::Cloud::Lustre::V1::Mirror::Mirror::State::SUSPENDED> => C<5>
 
 =back
 

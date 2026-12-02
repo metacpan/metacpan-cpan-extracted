@@ -122,7 +122,16 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: last_editor Type: 9 ()
 
-# Enum: EventThreatDetectionCustomModule::EnablementState
+# Enum: Google::Cloud::Securitycenter::V1::EventThreatDetectionCustomModule::EventThreatDetectionCustomModule::EnablementState
+{
+    package Google::Cloud::Securitycenter::V1::EventThreatDetectionCustomModule::EventThreatDetectionCustomModule::EnablementState;
+    use constant {
+        ENABLEMENT_STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+        INHERITED => 3,
+    };
+}
 our $EventThreatDetectionCustomModule_ENABLEMENT_STATE_UNSPECIFIED = 0;
 our $EventThreatDetectionCustomModule_ENABLED = 1;
 our $EventThreatDetectionCustomModule_DISABLED = 2;
@@ -247,17 +256,19 @@ Output only. The editor the module was last updated by.
 
 =back
 
-=head3 Enum: EventThreatDetectionCustomModule::EnablementState
+=head3 Enum: Google::Cloud::Securitycenter::V1::EventThreatDetectionCustomModule::EventThreatDetectionCustomModule::EnablementState
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V1::EventThreatDetectionCustomModule::EventThreatDetectionCustomModule::EnablementState> (e.g. C<Google::Cloud::Securitycenter::V1::EventThreatDetectionCustomModule::EventThreatDetectionCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENABLEMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V1::EventThreatDetectionCustomModule::EventThreatDetectionCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Securitycenter::V1::EventThreatDetectionCustomModule::EventThreatDetectionCustomModule::EnablementState::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Securitycenter::V1::EventThreatDetectionCustomModule::EventThreatDetectionCustomModule::EnablementState::DISABLED> => C<2>
 
-=item * C<INHERITED> => C<3>
+=item * C<Google::Cloud::Securitycenter::V1::EventThreatDetectionCustomModule::EventThreatDetectionCustomModule::EnablementState::INHERITED> => C<3>
 
 =back
 

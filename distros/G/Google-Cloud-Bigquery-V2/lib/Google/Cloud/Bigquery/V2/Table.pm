@@ -804,7 +804,17 @@ EOF
     # Field: replication_status Type: 14 (.google.cloud.bigquery.v2.TableReplicationInfo.ReplicationStatus)
     # Field: replication_error Type: 11 (.google.cloud.bigquery.v2.ErrorProto)
 
-# Enum: TableReplicationInfo::ReplicationStatus
+# Enum: Google::Cloud::Bigquery::V2::Table::TableReplicationInfo::ReplicationStatus
+{
+    package Google::Cloud::Bigquery::V2::Table::TableReplicationInfo::ReplicationStatus;
+    use constant {
+        REPLICATION_STATUS_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        SOURCE_DELETED => 2,
+        PERMISSION_DENIED => 3,
+        UNSUPPORTED_CONFIGURATION => 4,
+    };
+}
 our $TableReplicationInfo_REPLICATION_STATUS_UNSPECIFIED = 0;
 our $TableReplicationInfo_ACTIVE = 1;
 our $TableReplicationInfo_SOURCE_DELETED = 2;
@@ -916,7 +926,16 @@ our $TableReplicationInfo_UNSUPPORTED_CONFIGURATION = 4;
     # Field: selected_fields Type: 9 ()
     # Field: view Type: 14 (.google.cloud.bigquery.v2.GetTableRequest.TableMetadataView)
 
-# Enum: GetTableRequest::TableMetadataView
+# Enum: Google::Cloud::Bigquery::V2::Table::GetTableRequest::TableMetadataView
+{
+    package Google::Cloud::Bigquery::V2::Table::GetTableRequest::TableMetadataView;
+    use constant {
+        TABLE_METADATA_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        STORAGE_STATS => 2,
+        FULL => 3,
+    };
+}
 our $GetTableRequest_TABLE_METADATA_VIEW_UNSPECIFIED = 0;
 our $GetTableRequest_BASIC = 1;
 our $GetTableRequest_STORAGE_STATS = 2;
@@ -980,22 +999,6 @@ our $GetTableRequest_FULL = 3;
 
 # === Service Client: Google::Cloud::Bigquery::V2::Table::TableServiceClient ===
 package Google::Cloud::Bigquery::V2::Table::TableServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::V2::Table::TableServiceClient
-
-Client stub representing the remote C<TableService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1125,11 +1128,62 @@ Google::Cloud::Bigquery::V2::Table - Compiled Protocol Buffers messages for goog
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::V2::Table::TableServiceClient->new();
+    my $resp   = $client->get_table($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/v2/table.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::V2::Table::TableServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.v2.TableService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::V2::Table::TableServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.TableService.GetTable>.
+Accepts a C<Google::Cloud::Bigquery::V2::Table::GetTableRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Table::Table> object.
+
+=item * B<insert_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.TableService.InsertTable>.
+Accepts a C<Google::Cloud::Bigquery::V2::Table::InsertTableRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Table::Table> object.
+
+=item * B<patch_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.TableService.PatchTable>.
+Accepts a C<Google::Cloud::Bigquery::V2::Table::UpdateOrPatchTableRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Table::Table> object.
+
+=item * B<update_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.TableService.UpdateTable>.
+Accepts a C<Google::Cloud::Bigquery::V2::Table::UpdateOrPatchTableRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Table::Table> object.
+
+=item * B<delete_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.TableService.DeleteTable>.
+Accepts a C<Google::Cloud::Bigquery::V2::Table::DeleteTableRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_tables>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.TableService.ListTables>.
+Accepts a C<Google::Cloud::Bigquery::V2::Table::ListTablesRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Table::TableList> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1181,19 +1235,21 @@ table replication.
 
 =back
 
-=head3 Enum: TableReplicationInfo::ReplicationStatus
+=head3 Enum: Google::Cloud::Bigquery::V2::Table::TableReplicationInfo::ReplicationStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Table::TableReplicationInfo::ReplicationStatus> (e.g. C<Google::Cloud::Bigquery::V2::Table::TableReplicationInfo::ReplicationStatus::REPLICATION_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REPLICATION_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Table::TableReplicationInfo::ReplicationStatus::REPLICATION_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Table::TableReplicationInfo::ReplicationStatus::ACTIVE> => C<1>
 
-=item * C<SOURCE_DELETED> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Table::TableReplicationInfo::ReplicationStatus::SOURCE_DELETED> => C<2>
 
-=item * C<PERMISSION_DENIED> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Table::TableReplicationInfo::ReplicationStatus::PERMISSION_DENIED> => C<3>
 
-=item * C<UNSUPPORTED_CONFIGURATION> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::Table::TableReplicationInfo::ReplicationStatus::UNSUPPORTED_CONFIGURATION> => C<4>
 
 =back
 
@@ -1885,17 +1941,19 @@ returned. By default, basic table information and storage statistics
 
 =back
 
-=head3 Enum: GetTableRequest::TableMetadataView
+=head3 Enum: Google::Cloud::Bigquery::V2::Table::GetTableRequest::TableMetadataView
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Table::GetTableRequest::TableMetadataView> (e.g. C<Google::Cloud::Bigquery::V2::Table::GetTableRequest::TableMetadataView::TABLE_METADATA_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TABLE_METADATA_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Table::GetTableRequest::TableMetadataView::TABLE_METADATA_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Table::GetTableRequest::TableMetadataView::BASIC> => C<1>
 
-=item * C<STORAGE_STATS> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Table::GetTableRequest::TableMetadataView::STORAGE_STATS> => C<2>
 
-=item * C<FULL> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Table::GetTableRequest::TableMetadataView::FULL> => C<3>
 
 =back
 

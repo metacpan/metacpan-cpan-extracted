@@ -120,22 +120,6 @@ EOF
 # === Service Client: Google::Cloud::Discoveryengine::V1::SessionService::SessionServiceClient ===
 package Google::Cloud::Discoveryengine::V1::SessionService::SessionServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::SessionService::SessionServiceClient
-
-Client stub representing the remote C<SessionService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -235,6 +219,48 @@ Google::Cloud::Discoveryengine::V1::SessionService - Compiled Protocol Buffers m
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/session_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::SessionService::SessionServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.SessionService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::SessionService::SessionServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SessionService.CreateSession>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::CreateSessionRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Session::Session> object.
+
+=item * B<delete_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SessionService.DeleteSession>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::DeleteSessionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SessionService.UpdateSession>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::UpdateSessionRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Session::Session> object.
+
+=item * B<get_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SessionService.GetSession>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::GetSessionRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Session::Session> object.
+
+=item * B<list_sessions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SessionService.ListSessions>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ListSessionsRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ListSessionsResponse> object.
+
+=back
 
 =head1 SEE ALSO
 

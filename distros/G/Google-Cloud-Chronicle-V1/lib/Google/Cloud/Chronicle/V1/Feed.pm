@@ -2731,6 +2731,98 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Chronicle::V1::Feed::URISourceType ===
+{
+    package Google::Cloud::Chronicle::V1::Feed::URISourceType;
+    use constant {
+        URI_SOURCE_TYPE_UNSPECIFIED => 0,
+        FILES => 1,
+        FOLDERS => 2,
+        FOLDERS_RECURSIVE => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::Feed::SourceDeletionOption ===
+{
+    package Google::Cloud::Chronicle::V1::Feed::SourceDeletionOption;
+    use constant {
+        SOURCE_DELETION_OPTION_UNSPECIFIED => 0,
+        SOURCE_DELETION_NEVER => 1,
+        SOURCE_DELETION_ON_SUCCESS => 2,
+        SOURCE_DELETION_ON_SUCCESS_FILES_ONLY => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::Feed::SourceDeletionOptionV2 ===
+{
+    package Google::Cloud::Chronicle::V1::Feed::SourceDeletionOptionV2;
+    use constant {
+        SOURCE_DELETION_OPTION_V2_UNSPECIFIED => 0,
+        NEVER => 1,
+        ON_SUCCESS => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::Feed::S3Region ===
+{
+    package Google::Cloud::Chronicle::V1::Feed::S3Region;
+    use constant {
+        S3_REGION_UNSPECIFIED => 0,
+        US_EAST_1 => 1,
+        US_EAST_2 => 2,
+        US_WEST_1 => 3,
+        US_WEST_2 => 4,
+        US_GOV_CLOUD => 5,
+        US_GOV_EAST_1 => 6,
+        EU_WEST_1 => 7,
+        EU_WEST_2 => 8,
+        EU_WEST_3 => 9,
+        EU_CENTRAL_1 => 10,
+        EU_NORTH_1 => 11,
+        EU_SOUTH_1 => 21,
+        AP_SOUTH_1 => 12,
+        AP_SOUTHEAST_1 => 13,
+        AP_SOUTHEAST_2 => 14,
+        AP_SOUTHEAST_3 => 22,
+        AP_NORTHEAST_1 => 15,
+        AP_NORTHEAST_2 => 16,
+        AP_NORTHEAST_3 => 23,
+        AP_EAST_1 => 24,
+        SA_EAST_1 => 17,
+        CN_NORTH_1 => 18,
+        CN_NORTHWEST_1 => 19,
+        CA_CENTRAL_1 => 20,
+        AF_SOUTH_1 => 25,
+        ME_SOUTH_1 => 26,
+        AP_SOUTH_2 => 27,
+        AP_SOUTHEAST_4 => 28,
+        CA_WEST_1 => 29,
+        EU_SOUTH_2 => 30,
+        EU_CENTRAL_2 => 31,
+        IL_CENTRAL_1 => 32,
+        ME_CENTRAL_1 => 33,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::Feed::SemanticType ===
+{
+    package Google::Cloud::Chronicle::V1::Feed::SemanticType;
+    use constant {
+        SEMANTIC_TYPE_UNSPECIFIED => 0,
+        BOOL => 1,
+        ENUM => 2,
+        KEY_VALUE_LIST => 3,
+        MAP_STRING_STRING => 4,
+        STRING => 5,
+        STRING_LIST => 6,
+        STRING_MULTILINE => 7,
+        STRING_MULTILINE_SECRET => 8,
+        STRING_SECRET => 9,
+        STRING_URI => 10,
+        STRING_URI_LIST => 11,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Chronicle::V1::Feed::FeedPack ===
@@ -2745,7 +2837,16 @@ EOF
     # Field: hidden Type: 8 ()
     # Field: pack_documentation Type: 9 ()
 
-# Enum: FeedPack::PackType
+# Enum: Google::Cloud::Chronicle::V1::Feed::FeedPack::PackType
+{
+    package Google::Cloud::Chronicle::V1::Feed::FeedPack::PackType;
+    use constant {
+        PACK_TYPE_UNSPECIFIED => 0,
+        PRODUCT_BASED => 1,
+        USECASE_BASED => 2,
+        ONBOARDING => 3,
+    };
+}
 our $FeedPack_PACK_TYPE_UNSPECIFIED = 0;
 our $FeedPack_PRODUCT_BASED = 1;
 our $FeedPack_USECASE_BASED = 2;
@@ -2774,7 +2875,18 @@ our $FeedPack_ONBOARDING = 3;
     # Field: failure_details Type: 11 (.google.cloud.chronicle.v1.FeedFailureDetails)
     # Field: reference_id Type: 9 ()
 
-# Enum: Feed::State
+# Enum: Google::Cloud::Chronicle::V1::Feed::Feed::State
+{
+    package Google::Cloud::Chronicle::V1::Feed::Feed::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        INACTIVE => 2,
+        RUNNING => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+    };
+}
 our $Feed_STATE_UNSPECIFIED = 0;
 our $Feed_ACTIVE = 1;
 our $Feed_INACTIVE = 2;
@@ -2879,7 +2991,33 @@ our $Feed_FAILED = 5;
     # Field: sts_migration_readiness Type: 14 (.google.cloud.chronicle.v1.FeedDetails.STSMigrationReadiness)
     # Field: last_v2_migration_attempt_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: FeedDetails::FeedSourceType
+# Enum: Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType
+{
+    package Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType;
+    use constant {
+        FEED_SOURCE_TYPE_UNSPECIFIED => 0,
+        GOOGLE_CLOUD_STORAGE => 1,
+        HTTP => 2,
+        SFTP => 3,
+        AMAZON_S3 => 4,
+        AZURE_BLOBSTORE => 5,
+        API => 6,
+        AMAZON_SQS => 7,
+        PUBSUB => 8,
+        AMAZON_KINESIS_FIREHOSE => 9,
+        WEBHOOK => 10,
+        HTTPS_PUSH_GOOGLE_CLOUD_PUBSUB => 11,
+        HTTPS_PUSH_AMAZON_KINESIS_FIREHOSE => 12,
+        HTTPS_PUSH_WEBHOOK => 13,
+        AZURE_EVENT_HUB => 17,
+        GOOGLE_CLOUD_STORAGE_V2 => 18,
+        AMAZON_S3_V2 => 19,
+        AMAZON_SQS_V2 => 20,
+        AZURE_BLOBSTORE_V2 => 21,
+        GOOGLE_CLOUD_STORAGE_EVENT_DRIVEN => 22,
+        CUSTOM_API => 23,
+    };
+}
 our $FeedDetails_FEED_SOURCE_TYPE_UNSPECIFIED = 0;
 our $FeedDetails_GOOGLE_CLOUD_STORAGE = 1;
 our $FeedDetails_HTTP = 2;
@@ -2902,7 +3040,16 @@ our $FeedDetails_AZURE_BLOBSTORE_V2 = 21;
 our $FeedDetails_GOOGLE_CLOUD_STORAGE_EVENT_DRIVEN = 22;
 our $FeedDetails_CUSTOM_API = 23;
 
-# Enum: FeedDetails::STSMigrationReadiness
+# Enum: Google::Cloud::Chronicle::V1::Feed::FeedDetails::STSMigrationReadiness
+{
+    package Google::Cloud::Chronicle::V1::Feed::FeedDetails::STSMigrationReadiness;
+    use constant {
+        STS_MIGRATION_READINESS_UNSPECIFIED => 0,
+        NOT_READY => 1,
+        READY => 2,
+        AUTH_RECONFIG_REQUIRED => 3,
+    };
+}
 our $FeedDetails_STS_MIGRATION_READINESS_UNSPECIFIED = 0;
 our $FeedDetails_NOT_READY = 1;
 our $FeedDetails_READY = 2;
@@ -2938,7 +3085,16 @@ our $FeedDetails_AUTH_RECONFIG_REQUIRED = 3;
     # Field: hostname Type: 9 ()
     # Field: api_type Type: 14 (.google.cloud.chronicle.v1.QualysScanSettings.ApiType)
 
-# Enum: QualysScanSettings::ApiType
+# Enum: Google::Cloud::Chronicle::V1::Feed::QualysScanSettings::ApiType
+{
+    package Google::Cloud::Chronicle::V1::Feed::QualysScanSettings::ApiType;
+    use constant {
+        API_TYPE_UNSPECIFIED => 0,
+        SCAN_SUMMARY_OUTPUT => 1,
+        SCAN_COMPLIANCE_OUTPUT => 2,
+        SCAN_COMPLIANCE_CONTROL_OUTPUT => 3,
+    };
+}
 our $QualysScanSettings_API_TYPE_UNSPECIFIED = 0;
 our $QualysScanSettings_SCAN_SUMMARY_OUTPUT = 1;
 our $QualysScanSettings_SCAN_COMPLIANCE_OUTPUT = 2;
@@ -3007,7 +3163,15 @@ our $QualysScanSettings_SCAN_COMPLIANCE_CONTROL_OUTPUT = 3;
     # Field: hostname Type: 9 ()
     # Field: ingestion_type Type: 14 (.google.cloud.chronicle.v1.CrowdStrikeDetectsSettings.IngestionType)
 
-# Enum: CrowdStrikeDetectsSettings::IngestionType
+# Enum: Google::Cloud::Chronicle::V1::Feed::CrowdStrikeDetectsSettings::IngestionType
+{
+    package Google::Cloud::Chronicle::V1::Feed::CrowdStrikeDetectsSettings::IngestionType;
+    use constant {
+        INGESTION_TYPE_UNSPECIFIED => 0,
+        BRING_ONLY_NEW_DETECTIONS => 1,
+        BRING_ALL_DETECTIONS => 2,
+    };
+}
 our $CrowdStrikeDetectsSettings_INGESTION_TYPE_UNSPECIFIED = 0;
 our $CrowdStrikeDetectsSettings_BRING_ONLY_NEW_DETECTIONS = 1;
 our $CrowdStrikeDetectsSettings_BRING_ALL_DETECTIONS = 2;
@@ -3018,7 +3182,15 @@ our $CrowdStrikeDetectsSettings_BRING_ALL_DETECTIONS = 2;
     # Field: hostname Type: 9 ()
     # Field: ingestion_type Type: 14 (.google.cloud.chronicle.v1.CrowdStrikeAlertsSettings.IngestionType)
 
-# Enum: CrowdStrikeAlertsSettings::IngestionType
+# Enum: Google::Cloud::Chronicle::V1::Feed::CrowdStrikeAlertsSettings::IngestionType
+{
+    package Google::Cloud::Chronicle::V1::Feed::CrowdStrikeAlertsSettings::IngestionType;
+    use constant {
+        INGESTION_TYPE_UNSPECIFIED => 0,
+        BRING_ALL_ALERTS => 1,
+        BRING_ONLY_NEW_ALERTS => 2,
+    };
+}
 our $CrowdStrikeAlertsSettings_INGESTION_TYPE_UNSPECIFIED = 0;
 our $CrowdStrikeAlertsSettings_BRING_ALL_ALERTS = 1;
 our $CrowdStrikeAlertsSettings_BRING_ONLY_NEW_ALERTS = 2;
@@ -3065,7 +3237,18 @@ our $CrowdStrikeAlertsSettings_BRING_ONLY_NEW_ALERTS = 2;
     # Field: hostname Type: 9 ()
     # Field: auth_endpoint Type: 9 ()
 
-# Enum: Office365Settings::ContentType
+# Enum: Google::Cloud::Chronicle::V1::Feed::Office365Settings::ContentType
+{
+    package Google::Cloud::Chronicle::V1::Feed::Office365Settings::ContentType;
+    use constant {
+        CONTENT_TYPE_UNSPECIFIED => 0,
+        AUDIT_AZURE_ACTIVE_DIRECTORY => 1,
+        AUDIT_EXCHANGE => 2,
+        AUDIT_SHARE_POINT => 3,
+        AUDIT_GENERAL => 4,
+        DLP_ALL => 5,
+    };
+}
 our $Office365Settings_CONTENT_TYPE_UNSPECIFIED = 0;
 our $Office365Settings_AUDIT_AZURE_ACTIVE_DIRECTORY = 1;
 our $Office365Settings_AUDIT_EXCHANGE = 2;
@@ -3194,7 +3377,15 @@ our $Office365Settings_DLP_ALL = 5;
     # Field: workspace_customer_id Type: 9 ()
     # Field: projection_type Type: 14 (.google.cloud.chronicle.v1.WorkspaceUsersSettings.ProjectionType)
 
-# Enum: WorkspaceUsersSettings::ProjectionType
+# Enum: Google::Cloud::Chronicle::V1::Feed::WorkspaceUsersSettings::ProjectionType
+{
+    package Google::Cloud::Chronicle::V1::Feed::WorkspaceUsersSettings::ProjectionType;
+    use constant {
+        PROJECTION_TYPE_UNSPECIFIED => 0,
+        BASIC_PROJECTION => 1,
+        FULL_PROJECTION => 2,
+    };
+}
 our $WorkspaceUsersSettings_PROJECTION_TYPE_UNSPECIFIED = 0;
 our $WorkspaceUsersSettings_BASIC_PROJECTION = 1;
 our $WorkspaceUsersSettings_FULL_PROJECTION = 2;
@@ -3304,7 +3495,16 @@ our $WorkspaceUsersSettings_FULL_PROJECTION = 2;
     # Field: authentication Type: 11 (.google.cloud.chronicle.v1.UsernameSecretAuth)
     # Field: api_type Type: 14 (.google.cloud.chronicle.v1.AWSIAMSettings.ApiType)
 
-# Enum: AWSIAMSettings::ApiType
+# Enum: Google::Cloud::Chronicle::V1::Feed::AWSIAMSettings::ApiType
+{
+    package Google::Cloud::Chronicle::V1::Feed::AWSIAMSettings::ApiType;
+    use constant {
+        API_TYPE_UNSPECIFIED => 0,
+        USERS => 1,
+        ROLES => 2,
+        GROUPS => 3,
+    };
+}
 our $AWSIAMSettings_API_TYPE_UNSPECIFIED = 0;
 our $AWSIAMSettings_USERS = 1;
 our $AWSIAMSettings_ROLES = 2;
@@ -3729,7 +3929,15 @@ our $AWSIAMSettings_GROUPS = 3;
     # Field: custom_headers Type: 11 (.google.cloud.chronicle.v1.HeaderKeyValue)
     # Field: max_requests_per_minute Type: 5 ()
 
-# Enum: CustomAPIRequestConfig::HttpMethod
+# Enum: Google::Cloud::Chronicle::V1::Feed::CustomAPIRequestConfig::HttpMethod
+{
+    package Google::Cloud::Chronicle::V1::Feed::CustomAPIRequestConfig::HttpMethod;
+    use constant {
+        HTTP_METHOD_UNSPECIFIED => 0,
+        GET => 1,
+        POST => 2,
+    };
+}
 our $CustomAPIRequestConfig_HTTP_METHOD_UNSPECIFIED = 0;
 our $CustomAPIRequestConfig_GET = 1;
 our $CustomAPIRequestConfig_POST = 2;
@@ -3755,22 +3963,6 @@ our $CustomAPIRequestConfig_POST = 2;
 
 # === Service Client: Google::Cloud::Chronicle::V1::Feed::FeedsServiceClient ===
 package Google::Cloud::Chronicle::V1::Feed::FeedsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::Feed::FeedsServiceClient
-
-Client stub representing the remote C<FeedsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -4004,11 +4196,258 @@ Google::Cloud::Chronicle::V1::Feed - Compiled Protocol Buffers messages for goog
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::Feed::FeedsServiceClient->new();
+    my $resp   = $client->fetch_service_account_for_customer($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/feed.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::Feed::FeedsServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.FeedsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::Feed::FeedsServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<fetch_service_account_for_customer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.FetchServiceAccountForCustomer>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::FetchServiceAccountForCustomerRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Feed::FeedServiceAccount> object.
+
+=item * B<create_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.CreateFeed>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::CreateFeedRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Feed::Feed> object.
+
+=item * B<get_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.GetFeed>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::GetFeedRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Feed::Feed> object.
+
+=item * B<delete_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.DeleteFeed>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::DeleteFeedRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<enable_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.EnableFeed>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::EnableFeedRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Feed::Feed> object.
+
+=item * B<disable_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.DisableFeed>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::DisableFeedRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Feed::Feed> object.
+
+=item * B<list_feeds>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.ListFeeds>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::ListFeedsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Feed::ListFeedsResponse> object.
+
+=item * B<list_feed_packs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.ListFeedPacks>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::ListFeedPacksRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Feed::ListFeedPacksResponse> object.
+
+=item * B<get_feed_pack>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.GetFeedPack>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::GetFeedPackRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Feed::FeedPack> object.
+
+=item * B<update_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.UpdateFeed>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::UpdateFeedRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Feed::Feed> object.
+
+=item * B<list_feed_source_type_schemas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.ListFeedSourceTypeSchemas>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::ListFeedSourceTypeSchemasRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Feed::ListFeedSourceTypeSchemasResponse> object.
+
+=item * B<list_log_type_schemas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.ListLogTypeSchemas>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::ListLogTypeSchemasRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Feed::ListLogTypeSchemasResponse> object.
+
+=item * B<import_push_logs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.ImportPushLogs>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::ImportPushLogsRequest> object (or hashref) and returns a C<Google::Api::Httpbody::HttpBody> object.
+
+=item * B<generate_secret>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeedsService.GenerateSecret>.
+Accepts a C<Google::Cloud::Chronicle::V1::Feed::GenerateSecretRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Feed::GenerateSecretResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Chronicle::V1::Feed::URISourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::URISourceType> (e.g. C<Google::Cloud::Chronicle::V1::Feed::URISourceType::URI_SOURCE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::URISourceType::URI_SOURCE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::URISourceType::FILES> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::URISourceType::FOLDERS> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::URISourceType::FOLDERS_RECURSIVE> => C<3>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::Feed::SourceDeletionOption
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::SourceDeletionOption> (e.g. C<Google::Cloud::Chronicle::V1::Feed::SourceDeletionOption::SOURCE_DELETION_OPTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SourceDeletionOption::SOURCE_DELETION_OPTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SourceDeletionOption::SOURCE_DELETION_NEVER> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SourceDeletionOption::SOURCE_DELETION_ON_SUCCESS> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SourceDeletionOption::SOURCE_DELETION_ON_SUCCESS_FILES_ONLY> => C<3>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::Feed::SourceDeletionOptionV2
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::SourceDeletionOptionV2> (e.g. C<Google::Cloud::Chronicle::V1::Feed::SourceDeletionOptionV2::SOURCE_DELETION_OPTION_V2_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SourceDeletionOptionV2::SOURCE_DELETION_OPTION_V2_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SourceDeletionOptionV2::NEVER> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SourceDeletionOptionV2::ON_SUCCESS> => C<2>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::Feed::S3Region
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::S3Region> (e.g. C<Google::Cloud::Chronicle::V1::Feed::S3Region::S3_REGION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::S3_REGION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::US_EAST_1> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::US_EAST_2> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::US_WEST_1> => C<3>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::US_WEST_2> => C<4>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::US_GOV_CLOUD> => C<5>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::US_GOV_EAST_1> => C<6>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::EU_WEST_1> => C<7>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::EU_WEST_2> => C<8>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::EU_WEST_3> => C<9>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::EU_CENTRAL_1> => C<10>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::EU_NORTH_1> => C<11>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::EU_SOUTH_1> => C<21>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::AP_SOUTH_1> => C<12>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::AP_SOUTHEAST_1> => C<13>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::AP_SOUTHEAST_2> => C<14>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::AP_SOUTHEAST_3> => C<22>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::AP_NORTHEAST_1> => C<15>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::AP_NORTHEAST_2> => C<16>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::AP_NORTHEAST_3> => C<23>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::AP_EAST_1> => C<24>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::SA_EAST_1> => C<17>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::CN_NORTH_1> => C<18>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::CN_NORTHWEST_1> => C<19>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::CA_CENTRAL_1> => C<20>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::AF_SOUTH_1> => C<25>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::ME_SOUTH_1> => C<26>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::AP_SOUTH_2> => C<27>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::AP_SOUTHEAST_4> => C<28>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::CA_WEST_1> => C<29>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::EU_SOUTH_2> => C<30>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::EU_CENTRAL_2> => C<31>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::IL_CENTRAL_1> => C<32>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::S3Region::ME_CENTRAL_1> => C<33>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::Feed::SemanticType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::SemanticType> (e.g. C<Google::Cloud::Chronicle::V1::Feed::SemanticType::SEMANTIC_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SemanticType::SEMANTIC_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SemanticType::BOOL> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SemanticType::ENUM> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SemanticType::KEY_VALUE_LIST> => C<3>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SemanticType::MAP_STRING_STRING> => C<4>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SemanticType::STRING> => C<5>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SemanticType::STRING_LIST> => C<6>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SemanticType::STRING_MULTILINE> => C<7>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SemanticType::STRING_MULTILINE_SECRET> => C<8>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SemanticType::STRING_SECRET> => C<9>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SemanticType::STRING_URI> => C<10>
+
+=item * C<Google::Cloud::Chronicle::V1::Feed::SemanticType::STRING_URI_LIST> => C<11>
+
+=back
 
 =head1 MESSAGES
 
@@ -4082,17 +4521,19 @@ Output only. Pack specific documentation in markdown format.
 
 =back
 
-=head3 Enum: FeedPack::PackType
+=head3 Enum: Google::Cloud::Chronicle::V1::Feed::FeedPack::PackType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::FeedPack::PackType> (e.g. C<Google::Cloud::Chronicle::V1::Feed::FeedPack::PackType::PACK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PACK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedPack::PackType::PACK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PRODUCT_BASED> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedPack::PackType::PRODUCT_BASED> => C<1>
 
-=item * C<USECASE_BASED> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedPack::PackType::USECASE_BASED> => C<2>
 
-=item * C<ONBOARDING> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedPack::PackType::ONBOARDING> => C<3>
 
 =back
 
@@ -4231,21 +4672,23 @@ feed.
 
 =back
 
-=head3 Enum: Feed::State
+=head3 Enum: Google::Cloud::Chronicle::V1::Feed::Feed::State
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::Feed::State> (e.g. C<Google::Cloud::Chronicle::V1::Feed::Feed::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Feed::Feed::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Feed::Feed::State::ACTIVE> => C<1>
 
-=item * C<INACTIVE> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Feed::Feed::State::INACTIVE> => C<2>
 
-=item * C<RUNNING> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::Feed::Feed::State::RUNNING> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Chronicle::V1::Feed::Feed::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Chronicle::V1::Feed::Feed::State::FAILED> => C<5>
 
 =back
 
@@ -4825,65 +5268,69 @@ Optional. The time of the last attempt to migrate the feed to STS V2.
 
 =back
 
-=head3 Enum: FeedDetails::FeedSourceType
+=head3 Enum: Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType> (e.g. C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::FEED_SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FEED_SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::FEED_SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_CLOUD_STORAGE> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::GOOGLE_CLOUD_STORAGE> => C<1>
 
-=item * C<HTTP> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::HTTP> => C<2>
 
-=item * C<SFTP> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::SFTP> => C<3>
 
-=item * C<AMAZON_S3> => C<4>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::AMAZON_S3> => C<4>
 
-=item * C<AZURE_BLOBSTORE> => C<5>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::AZURE_BLOBSTORE> => C<5>
 
-=item * C<API> => C<6>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::API> => C<6>
 
-=item * C<AMAZON_SQS> => C<7>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::AMAZON_SQS> => C<7>
 
-=item * C<PUBSUB> => C<8>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::PUBSUB> => C<8>
 
-=item * C<AMAZON_KINESIS_FIREHOSE> => C<9>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::AMAZON_KINESIS_FIREHOSE> => C<9>
 
-=item * C<WEBHOOK> => C<10>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::WEBHOOK> => C<10>
 
-=item * C<HTTPS_PUSH_GOOGLE_CLOUD_PUBSUB> => C<11>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::HTTPS_PUSH_GOOGLE_CLOUD_PUBSUB> => C<11>
 
-=item * C<HTTPS_PUSH_AMAZON_KINESIS_FIREHOSE> => C<12>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::HTTPS_PUSH_AMAZON_KINESIS_FIREHOSE> => C<12>
 
-=item * C<HTTPS_PUSH_WEBHOOK> => C<13>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::HTTPS_PUSH_WEBHOOK> => C<13>
 
-=item * C<AZURE_EVENT_HUB> => C<17>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::AZURE_EVENT_HUB> => C<17>
 
-=item * C<GOOGLE_CLOUD_STORAGE_V2> => C<18>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::GOOGLE_CLOUD_STORAGE_V2> => C<18>
 
-=item * C<AMAZON_S3_V2> => C<19>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::AMAZON_S3_V2> => C<19>
 
-=item * C<AMAZON_SQS_V2> => C<20>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::AMAZON_SQS_V2> => C<20>
 
-=item * C<AZURE_BLOBSTORE_V2> => C<21>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::AZURE_BLOBSTORE_V2> => C<21>
 
-=item * C<GOOGLE_CLOUD_STORAGE_EVENT_DRIVEN> => C<22>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::GOOGLE_CLOUD_STORAGE_EVENT_DRIVEN> => C<22>
 
-=item * C<CUSTOM_API> => C<23>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::FeedSourceType::CUSTOM_API> => C<23>
 
 =back
 
-=head3 Enum: FeedDetails::STSMigrationReadiness
+=head3 Enum: Google::Cloud::Chronicle::V1::Feed::FeedDetails::STSMigrationReadiness
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::STSMigrationReadiness> (e.g. C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::STSMigrationReadiness::STS_MIGRATION_READINESS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STS_MIGRATION_READINESS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::STSMigrationReadiness::STS_MIGRATION_READINESS_UNSPECIFIED> => C<0>
 
-=item * C<NOT_READY> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::STSMigrationReadiness::NOT_READY> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::STSMigrationReadiness::READY> => C<2>
 
-=item * C<AUTH_RECONFIG_REQUIRED> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::Feed::FeedDetails::STSMigrationReadiness::AUTH_RECONFIG_REQUIRED> => C<3>
 
 =back
 
@@ -5031,17 +5478,19 @@ Supported Qualys Scan api type.
 
 =back
 
-=head3 Enum: QualysScanSettings::ApiType
+=head3 Enum: Google::Cloud::Chronicle::V1::Feed::QualysScanSettings::ApiType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::QualysScanSettings::ApiType> (e.g. C<Google::Cloud::Chronicle::V1::Feed::QualysScanSettings::ApiType::API_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<API_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Feed::QualysScanSettings::ApiType::API_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SCAN_SUMMARY_OUTPUT> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Feed::QualysScanSettings::ApiType::SCAN_SUMMARY_OUTPUT> => C<1>
 
-=item * C<SCAN_COMPLIANCE_OUTPUT> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Feed::QualysScanSettings::ApiType::SCAN_COMPLIANCE_OUTPUT> => C<2>
 
-=item * C<SCAN_COMPLIANCE_CONTROL_OUTPUT> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::Feed::QualysScanSettings::ApiType::SCAN_COMPLIANCE_CONTROL_OUTPUT> => C<3>
 
 =back
 
@@ -5345,15 +5794,17 @@ Optional. Ingestion Type.
 
 =back
 
-=head3 Enum: CrowdStrikeDetectsSettings::IngestionType
+=head3 Enum: Google::Cloud::Chronicle::V1::Feed::CrowdStrikeDetectsSettings::IngestionType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::CrowdStrikeDetectsSettings::IngestionType> (e.g. C<Google::Cloud::Chronicle::V1::Feed::CrowdStrikeDetectsSettings::IngestionType::INGESTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INGESTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Feed::CrowdStrikeDetectsSettings::IngestionType::INGESTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BRING_ONLY_NEW_DETECTIONS> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Feed::CrowdStrikeDetectsSettings::IngestionType::BRING_ONLY_NEW_DETECTIONS> => C<1>
 
-=item * C<BRING_ALL_DETECTIONS> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Feed::CrowdStrikeDetectsSettings::IngestionType::BRING_ALL_DETECTIONS> => C<2>
 
 =back
 
@@ -5387,15 +5838,17 @@ Optional. Ingestion Type.
 
 =back
 
-=head3 Enum: CrowdStrikeAlertsSettings::IngestionType
+=head3 Enum: Google::Cloud::Chronicle::V1::Feed::CrowdStrikeAlertsSettings::IngestionType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::CrowdStrikeAlertsSettings::IngestionType> (e.g. C<Google::Cloud::Chronicle::V1::Feed::CrowdStrikeAlertsSettings::IngestionType::INGESTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INGESTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Feed::CrowdStrikeAlertsSettings::IngestionType::INGESTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BRING_ALL_ALERTS> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Feed::CrowdStrikeAlertsSettings::IngestionType::BRING_ALL_ALERTS> => C<1>
 
-=item * C<BRING_ONLY_NEW_ALERTS> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Feed::CrowdStrikeAlertsSettings::IngestionType::BRING_ONLY_NEW_ALERTS> => C<2>
 
 =back
 
@@ -5609,21 +6062,23 @@ API Auth Endpoint.
 
 =back
 
-=head3 Enum: Office365Settings::ContentType
+=head3 Enum: Google::Cloud::Chronicle::V1::Feed::Office365Settings::ContentType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::Office365Settings::ContentType> (e.g. C<Google::Cloud::Chronicle::V1::Feed::Office365Settings::ContentType::CONTENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONTENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Feed::Office365Settings::ContentType::CONTENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUDIT_AZURE_ACTIVE_DIRECTORY> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Feed::Office365Settings::ContentType::AUDIT_AZURE_ACTIVE_DIRECTORY> => C<1>
 
-=item * C<AUDIT_EXCHANGE> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Feed::Office365Settings::ContentType::AUDIT_EXCHANGE> => C<2>
 
-=item * C<AUDIT_SHARE_POINT> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::Feed::Office365Settings::ContentType::AUDIT_SHARE_POINT> => C<3>
 
-=item * C<AUDIT_GENERAL> => C<4>
+=item * C<Google::Cloud::Chronicle::V1::Feed::Office365Settings::ContentType::AUDIT_GENERAL> => C<4>
 
-=item * C<DLP_ALL> => C<5>
+=item * C<Google::Cloud::Chronicle::V1::Feed::Office365Settings::ContentType::DLP_ALL> => C<5>
 
 =back
 
@@ -6227,15 +6682,17 @@ Optional. Projection Type.
 
 =back
 
-=head3 Enum: WorkspaceUsersSettings::ProjectionType
+=head3 Enum: Google::Cloud::Chronicle::V1::Feed::WorkspaceUsersSettings::ProjectionType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::WorkspaceUsersSettings::ProjectionType> (e.g. C<Google::Cloud::Chronicle::V1::Feed::WorkspaceUsersSettings::ProjectionType::PROJECTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROJECTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Feed::WorkspaceUsersSettings::ProjectionType::PROJECTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BASIC_PROJECTION> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Feed::WorkspaceUsersSettings::ProjectionType::BASIC_PROJECTION> => C<1>
 
-=item * C<FULL_PROJECTION> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Feed::WorkspaceUsersSettings::ProjectionType::FULL_PROJECTION> => C<2>
 
 =back
 
@@ -6749,17 +7206,19 @@ Supported AWS IAM api type.
 
 =back
 
-=head3 Enum: AWSIAMSettings::ApiType
+=head3 Enum: Google::Cloud::Chronicle::V1::Feed::AWSIAMSettings::ApiType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::AWSIAMSettings::ApiType> (e.g. C<Google::Cloud::Chronicle::V1::Feed::AWSIAMSettings::ApiType::API_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<API_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Feed::AWSIAMSettings::ApiType::API_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<USERS> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Feed::AWSIAMSettings::ApiType::USERS> => C<1>
 
-=item * C<ROLES> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Feed::AWSIAMSettings::ApiType::ROLES> => C<2>
 
-=item * C<GROUPS> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::Feed::AWSIAMSettings::ApiType::GROUPS> => C<3>
 
 =back
 
@@ -9023,15 +9482,17 @@ third-party vendor's API rate limits.
 
 =back
 
-=head3 Enum: CustomAPIRequestConfig::HttpMethod
+=head3 Enum: Google::Cloud::Chronicle::V1::Feed::CustomAPIRequestConfig::HttpMethod
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Feed::CustomAPIRequestConfig::HttpMethod> (e.g. C<Google::Cloud::Chronicle::V1::Feed::CustomAPIRequestConfig::HttpMethod::HTTP_METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HTTP_METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Feed::CustomAPIRequestConfig::HttpMethod::HTTP_METHOD_UNSPECIFIED> => C<0>
 
-=item * C<GET> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Feed::CustomAPIRequestConfig::HttpMethod::GET> => C<1>
 
-=item * C<POST> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Feed::CustomAPIRequestConfig::HttpMethod::POST> => C<2>
 
 =back
 

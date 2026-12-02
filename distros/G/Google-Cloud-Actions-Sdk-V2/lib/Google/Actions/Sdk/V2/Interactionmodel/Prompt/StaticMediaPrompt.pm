@@ -120,17 +120,41 @@ EOF
     # Field: media_objects Type: 11 (.google.actions.sdk.v2.interactionmodel.prompt.MediaObject)
     # Field: repeat_mode Type: 14 (.google.actions.sdk.v2.interactionmodel.prompt.StaticMediaPrompt.RepeatMode)
 
-# Enum: StaticMediaPrompt::MediaType
+# Enum: Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::MediaType
+{
+    package Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::MediaType;
+    use constant {
+        MEDIA_TYPE_UNSPECIFIED => 0,
+        AUDIO => 1,
+        MEDIA_STATUS_ACK => 2,
+    };
+}
 our $StaticMediaPrompt_MEDIA_TYPE_UNSPECIFIED = 0;
 our $StaticMediaPrompt_AUDIO = 1;
 our $StaticMediaPrompt_MEDIA_STATUS_ACK = 2;
 
-# Enum: StaticMediaPrompt::OptionalMediaControls
+# Enum: Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::OptionalMediaControls
+{
+    package Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::OptionalMediaControls;
+    use constant {
+        OPTIONAL_MEDIA_CONTROLS_UNSPECIFIED => 0,
+        PAUSED => 1,
+        STOPPED => 2,
+    };
+}
 our $StaticMediaPrompt_OPTIONAL_MEDIA_CONTROLS_UNSPECIFIED = 0;
 our $StaticMediaPrompt_PAUSED = 1;
 our $StaticMediaPrompt_STOPPED = 2;
 
-# Enum: StaticMediaPrompt::RepeatMode
+# Enum: Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::RepeatMode
+{
+    package Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::RepeatMode;
+    use constant {
+        REPEAT_MODE_UNSPECIFIED => 0,
+        OFF => 1,
+        ALL => 2,
+    };
+}
 our $StaticMediaPrompt_REPEAT_MODE_UNSPECIFIED = 0;
 our $StaticMediaPrompt_OFF = 1;
 our $StaticMediaPrompt_ALL = 2;
@@ -232,39 +256,45 @@ Repeat mode for the list of Media Objects.
 
 =back
 
-=head3 Enum: StaticMediaPrompt::MediaType
+=head3 Enum: Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::MediaType
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::MediaType> (e.g. C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::MediaType::MEDIA_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MEDIA_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::MediaType::MEDIA_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUDIO> => C<1>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::MediaType::AUDIO> => C<1>
 
-=item * C<MEDIA_STATUS_ACK> => C<2>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::MediaType::MEDIA_STATUS_ACK> => C<2>
 
 =back
 
-=head3 Enum: StaticMediaPrompt::OptionalMediaControls
+=head3 Enum: Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::OptionalMediaControls
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::OptionalMediaControls> (e.g. C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::OptionalMediaControls::OPTIONAL_MEDIA_CONTROLS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPTIONAL_MEDIA_CONTROLS_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::OptionalMediaControls::OPTIONAL_MEDIA_CONTROLS_UNSPECIFIED> => C<0>
 
-=item * C<PAUSED> => C<1>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::OptionalMediaControls::PAUSED> => C<1>
 
-=item * C<STOPPED> => C<2>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::OptionalMediaControls::STOPPED> => C<2>
 
 =back
 
-=head3 Enum: StaticMediaPrompt::RepeatMode
+=head3 Enum: Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::RepeatMode
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::RepeatMode> (e.g. C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::RepeatMode::REPEAT_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REPEAT_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::RepeatMode::REPEAT_MODE_UNSPECIFIED> => C<0>
 
-=item * C<OFF> => C<1>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::RepeatMode::OFF> => C<1>
 
-=item * C<ALL> => C<2>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticMediaPrompt::StaticMediaPrompt::RepeatMode::ALL> => C<2>
 
 =back
 

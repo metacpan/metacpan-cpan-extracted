@@ -142,7 +142,17 @@ EOF
     # Field: ekm_solution Type: 14 (.google.cloud.cloudcontrolspartner.v1.EkmMetadata.EkmSolution)
     # Field: ekm_endpoint_uri Type: 9 ()
 
-# Enum: EkmMetadata::EkmSolution
+# Enum: Google::Cloud::Cloudcontrolspartner::V1::Partners::EkmMetadata::EkmSolution
+{
+    package Google::Cloud::Cloudcontrolspartner::V1::Partners::EkmMetadata::EkmSolution;
+    use constant {
+        EKM_SOLUTION_UNSPECIFIED => 0,
+        FORTANIX => 1,
+        FUTUREX => 2,
+        THALES => 3,
+        VIRTRU => 4,
+    };
+}
 our $EkmMetadata_EKM_SOLUTION_UNSPECIFIED = 0;
 our $EkmMetadata_FORTANIX = 1;
 our $EkmMetadata_FUTUREX = 2;
@@ -319,19 +329,21 @@ Assured Workload creation.
 
 =back
 
-=head3 Enum: EkmMetadata::EkmSolution
+=head3 Enum: Google::Cloud::Cloudcontrolspartner::V1::Partners::EkmMetadata::EkmSolution
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudcontrolspartner::V1::Partners::EkmMetadata::EkmSolution> (e.g. C<Google::Cloud::Cloudcontrolspartner::V1::Partners::EkmMetadata::EkmSolution::EKM_SOLUTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EKM_SOLUTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::Partners::EkmMetadata::EkmSolution::EKM_SOLUTION_UNSPECIFIED> => C<0>
 
-=item * C<FORTANIX> => C<1>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::Partners::EkmMetadata::EkmSolution::FORTANIX> => C<1>
 
-=item * C<FUTUREX> => C<2>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::Partners::EkmMetadata::EkmSolution::FUTUREX> => C<2>
 
-=item * C<THALES> => C<3>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::Partners::EkmMetadata::EkmSolution::THALES> => C<3>
 
-=item * C<VIRTRU> => C<4>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::Partners::EkmMetadata::EkmSolution::VIRTRU> => C<4>
 
 =back
 

@@ -290,22 +290,6 @@ EOF
 # === Service Client: Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::CloudProductRegistryReadServiceClient ===
 package Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::CloudProductRegistryReadServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::CloudProductRegistryReadServiceClient
-
-Client stub representing the remote C<CloudProductRegistryReadService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<productregistry.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -444,11 +428,67 @@ Google::Cloud::Productregistry::V1::CloudProductRegistryReadService - Compiled P
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::CloudProductRegistryReadServiceClient->new();
+    my $resp   = $client->get_product_suite($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/productregistry/v1/cloud_product_registry_read_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::CloudProductRegistryReadServiceClient
+
+gRPC client stub for C<google.cloud.productregistry.v1.CloudProductRegistryReadService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::CloudProductRegistryReadServiceClient->new(
+        target      => 'productregistry.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_product_suite>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.productregistry.v1.CloudProductRegistryReadService.GetProductSuite>.
+Accepts a C<Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::GetProductSuiteRequest> object (or hashref) and returns a C<Google::Cloud::Productregistry::V1::ProductSuite::ProductSuite> object.
+
+=item * B<list_product_suites>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.productregistry.v1.CloudProductRegistryReadService.ListProductSuites>.
+Accepts a C<Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::ListProductSuitesRequest> object (or hashref) and returns a C<Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::ListProductSuitesResponse> object.
+
+=item * B<get_logical_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.productregistry.v1.CloudProductRegistryReadService.GetLogicalProduct>.
+Accepts a C<Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::GetLogicalProductRequest> object (or hashref) and returns a C<Google::Cloud::Productregistry::V1::LogicalProduct::LogicalProduct> object.
+
+=item * B<list_logical_products>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.productregistry.v1.CloudProductRegistryReadService.ListLogicalProducts>.
+Accepts a C<Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::ListLogicalProductsRequest> object (or hashref) and returns a C<Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::ListLogicalProductsResponse> object.
+
+=item * B<get_logical_product_variant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.productregistry.v1.CloudProductRegistryReadService.GetLogicalProductVariant>.
+Accepts a C<Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::GetLogicalProductVariantRequest> object (or hashref) and returns a C<Google::Cloud::Productregistry::V1::LogicalProductVariant::LogicalProductVariant> object.
+
+=item * B<list_logical_product_variants>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.productregistry.v1.CloudProductRegistryReadService.ListLogicalProductVariants>.
+Accepts a C<Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::ListLogicalProductVariantsRequest> object (or hashref) and returns a C<Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::ListLogicalProductVariantsResponse> object.
+
+=item * B<lookup_entity>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.productregistry.v1.CloudProductRegistryReadService.LookupEntity>.
+Accepts a C<Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::LookupEntityRequest> object (or hashref) and returns a C<Google::Cloud::Productregistry::V1::CloudProductRegistryReadService::LookupEntityResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -172,7 +172,16 @@ EOF
     # Field: start_time Type: 11 (.google.protobuf.Timestamp)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Deployment::State
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Deployment::Deployment::State
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Deployment::Deployment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+    };
+}
 our $Deployment_STATE_UNSPECIFIED = 0;
 our $Deployment_RUNNING = 1;
 our $Deployment_SUCCEEDED = 2;
@@ -195,22 +204,6 @@ our $Deployment_FAILED = 3;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Deployment::DeploymentsClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Deployment::DeploymentsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Deployment::DeploymentsClient
-
-Client stub representing the remote C<Deployments> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -288,11 +281,42 @@ Google::Cloud::Dialogflow::Cx::V3::Deployment - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Deployment::DeploymentsClient->new();
+    my $resp   = $client->list_deployments($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/deployment.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Deployment::DeploymentsClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Deployments> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Deployment::DeploymentsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Deployments.ListDeployments>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Deployment::ListDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Deployment::ListDeploymentsResponse> object.
+
+=item * B<get_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Deployments.GetDeployment>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Deployment::GetDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Deployment::Deployment> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -351,17 +375,19 @@ End time of this deployment.
 
 =back
 
-=head3 Enum: Deployment::State
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Deployment::Deployment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Deployment::Deployment::State> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Deployment::Deployment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Deployment::Deployment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Deployment::Deployment::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Deployment::Deployment::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Deployment::Deployment::State::FAILED> => C<3>
 
 =back
 

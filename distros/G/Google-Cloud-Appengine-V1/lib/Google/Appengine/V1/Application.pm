@@ -194,13 +194,31 @@ EOF
     # Field: database_type Type: 14 (.google.appengine.v1.Application.DatabaseType)
     # Field: feature_settings Type: 11 (.google.appengine.v1.Application.FeatureSettings)
 
-# Enum: Application::ServingStatus
+# Enum: Google::Appengine::V1::Application::Application::ServingStatus
+{
+    package Google::Appengine::V1::Application::Application::ServingStatus;
+    use constant {
+        UNSPECIFIED => 0,
+        SERVING => 1,
+        USER_DISABLED => 2,
+        SYSTEM_DISABLED => 3,
+    };
+}
 our $Application_UNSPECIFIED = 0;
 our $Application_SERVING = 1;
 our $Application_USER_DISABLED = 2;
 our $Application_SYSTEM_DISABLED = 3;
 
-# Enum: Application::DatabaseType
+# Enum: Google::Appengine::V1::Application::Application::DatabaseType
+{
+    package Google::Appengine::V1::Application::Application::DatabaseType;
+    use constant {
+        DATABASE_TYPE_UNSPECIFIED => 0,
+        CLOUD_DATASTORE => 1,
+        CLOUD_FIRESTORE => 2,
+        CLOUD_DATASTORE_COMPATIBILITY => 3,
+    };
+}
 our $Application_DATABASE_TYPE_UNSPECIFIED = 0;
 our $Application_CLOUD_DATASTORE = 1;
 our $Application_CLOUD_FIRESTORE = 2;
@@ -383,31 +401,35 @@ The feature specific settings to be used in the application.
 
 =back
 
-=head3 Enum: Application::ServingStatus
+=head3 Enum: Google::Appengine::V1::Application::Application::ServingStatus
+
+Enum values are exposed as constants in C<Google::Appengine::V1::Application::Application::ServingStatus> (e.g. C<Google::Appengine::V1::Application::Application::ServingStatus::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Appengine::V1::Application::Application::ServingStatus::UNSPECIFIED> => C<0>
 
-=item * C<SERVING> => C<1>
+=item * C<Google::Appengine::V1::Application::Application::ServingStatus::SERVING> => C<1>
 
-=item * C<USER_DISABLED> => C<2>
+=item * C<Google::Appengine::V1::Application::Application::ServingStatus::USER_DISABLED> => C<2>
 
-=item * C<SYSTEM_DISABLED> => C<3>
+=item * C<Google::Appengine::V1::Application::Application::ServingStatus::SYSTEM_DISABLED> => C<3>
 
 =back
 
-=head3 Enum: Application::DatabaseType
+=head3 Enum: Google::Appengine::V1::Application::Application::DatabaseType
+
+Enum values are exposed as constants in C<Google::Appengine::V1::Application::Application::DatabaseType> (e.g. C<Google::Appengine::V1::Application::Application::DatabaseType::DATABASE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABASE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Appengine::V1::Application::Application::DatabaseType::DATABASE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_DATASTORE> => C<1>
+=item * C<Google::Appengine::V1::Application::Application::DatabaseType::CLOUD_DATASTORE> => C<1>
 
-=item * C<CLOUD_FIRESTORE> => C<2>
+=item * C<Google::Appengine::V1::Application::Application::DatabaseType::CLOUD_FIRESTORE> => C<2>
 
-=item * C<CLOUD_DATASTORE_COMPATIBILITY> => C<3>
+=item * C<Google::Appengine::V1::Application::Application::DatabaseType::CLOUD_DATASTORE_COMPATIBILITY> => C<3>
 
 =back
 

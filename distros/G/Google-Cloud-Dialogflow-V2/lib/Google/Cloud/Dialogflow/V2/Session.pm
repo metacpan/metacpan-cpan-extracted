@@ -940,7 +940,19 @@ EOF
     # Field: speech_end_offset Type: 11 (.google.protobuf.Duration)
     # Field: language_code Type: 9 ()
 
-# Enum: StreamingRecognitionResult::MessageType
+# Enum: Google::Cloud::Dialogflow::V2::Session::StreamingRecognitionResult::MessageType
+{
+    package Google::Cloud::Dialogflow::V2::Session::StreamingRecognitionResult::MessageType;
+    use constant {
+        MESSAGE_TYPE_UNSPECIFIED => 0,
+        TRANSCRIPT => 1,
+        DTMF_DIGITS => 3,
+        END_OF_SINGLE_UTTERANCE => 2,
+        PARTIAL_DTMF_DIGITS => 4,
+        SPEECH_ACTIVITY_BEGIN => 5,
+        SPEECH_ACTIVITY_END => 6,
+    };
+}
 our $StreamingRecognitionResult_MESSAGE_TYPE_UNSPECIFIED = 0;
 our $StreamingRecognitionResult_TRANSCRIPT = 1;
 our $StreamingRecognitionResult_DTMF_DIGITS = 3;
@@ -976,22 +988,6 @@ our $StreamingRecognitionResult_SPEECH_ACTIVITY_END = 6;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::Session::SessionsClient ===
 package Google::Cloud::Dialogflow::V2::Session::SessionsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::Session::SessionsClient
-
-Client stub representing the remote C<Sessions> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1069,11 +1065,42 @@ Google::Cloud::Dialogflow::V2::Session - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::Session::SessionsClient->new();
+    my $resp   = $client->detect_intent($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/session.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::Session::SessionsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.Sessions> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::Session::SessionsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<detect_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Sessions.DetectIntent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Session::DetectIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Session::DetectIntentResponse> object.
+
+=item * B<streaming_detect_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Sessions.StreamingDetectIntent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Session::StreamingDetectIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Session::StreamingDetectIntentResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1962,23 +1989,25 @@ Detected language code for the transcript.
 
 =back
 
-=head3 Enum: StreamingRecognitionResult::MessageType
+=head3 Enum: Google::Cloud::Dialogflow::V2::Session::StreamingRecognitionResult::MessageType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Session::StreamingRecognitionResult::MessageType> (e.g. C<Google::Cloud::Dialogflow::V2::Session::StreamingRecognitionResult::MessageType::MESSAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MESSAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Session::StreamingRecognitionResult::MessageType::MESSAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TRANSCRIPT> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Session::StreamingRecognitionResult::MessageType::TRANSCRIPT> => C<1>
 
-=item * C<DTMF_DIGITS> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Session::StreamingRecognitionResult::MessageType::DTMF_DIGITS> => C<3>
 
-=item * C<END_OF_SINGLE_UTTERANCE> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Session::StreamingRecognitionResult::MessageType::END_OF_SINGLE_UTTERANCE> => C<2>
 
-=item * C<PARTIAL_DTMF_DIGITS> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::Session::StreamingRecognitionResult::MessageType::PARTIAL_DTMF_DIGITS> => C<4>
 
-=item * C<SPEECH_ACTIVITY_BEGIN> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::Session::StreamingRecognitionResult::MessageType::SPEECH_ACTIVITY_BEGIN> => C<5>
 
-=item * C<SPEECH_ACTIVITY_END> => C<6>
+=item * C<Google::Cloud::Dialogflow::V2::Session::StreamingRecognitionResult::MessageType::SPEECH_ACTIVITY_END> => C<6>
 
 =back
 

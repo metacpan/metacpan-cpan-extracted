@@ -44,6 +44,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Bigquery::V2::FileSetSpecificationType::FileSetSpecType ===
+{
+    package Google::Cloud::Bigquery::V2::FileSetSpecificationType::FileSetSpecType;
+    use constant {
+        FILE_SET_SPEC_TYPE_FILE_SYSTEM_MATCH => 0,
+        FILE_SET_SPEC_TYPE_NEW_LINE_DELIMITED_MANIFEST => 1,
+    };
+}
+
 # Message definitions
 
 1;
@@ -61,6 +70,20 @@ Google::Cloud::Bigquery::V2::FileSetSpecificationType - Compiled Protocol Buffer
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/v2/file_set_specification_type.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Bigquery::V2::FileSetSpecificationType::FileSetSpecType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::FileSetSpecificationType::FileSetSpecType> (e.g. C<Google::Cloud::Bigquery::V2::FileSetSpecificationType::FileSetSpecType::FILE_SET_SPEC_TYPE_FILE_SYSTEM_MATCH>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::V2::FileSetSpecificationType::FileSetSpecType::FILE_SET_SPEC_TYPE_FILE_SYSTEM_MATCH> => C<0>
+
+=item * C<Google::Cloud::Bigquery::V2::FileSetSpecificationType::FileSetSpecType::FILE_SET_SPEC_TYPE_NEW_LINE_DELIMITED_MANIFEST> => C<1>
+
+=back
 
 =head1 SEE ALSO
 

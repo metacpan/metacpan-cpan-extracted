@@ -279,7 +279,16 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Assistant::WebGroundingType
+# Enum: Google::Cloud::Discoveryengine::V1::Assistant::Assistant::WebGroundingType
+{
+    package Google::Cloud::Discoveryengine::V1::Assistant::Assistant::WebGroundingType;
+    use constant {
+        WEB_GROUNDING_TYPE_UNSPECIFIED => 0,
+        WEB_GROUNDING_TYPE_DISABLED => 1,
+        WEB_GROUNDING_TYPE_GOOGLE_SEARCH => 2,
+        WEB_GROUNDING_TYPE_ENTERPRISE_WEB_SEARCH => 3,
+    };
+}
 our $Assistant_WEB_GROUNDING_TYPE_UNSPECIFIED = 0;
 our $Assistant_WEB_GROUNDING_TYPE_DISABLED = 1;
 our $Assistant_WEB_GROUNDING_TYPE_GOOGLE_SEARCH = 2;
@@ -421,17 +430,19 @@ updated.
 
 =back
 
-=head3 Enum: Assistant::WebGroundingType
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Assistant::Assistant::WebGroundingType
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Assistant::Assistant::WebGroundingType> (e.g. C<Google::Cloud::Discoveryengine::V1::Assistant::Assistant::WebGroundingType::WEB_GROUNDING_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WEB_GROUNDING_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Assistant::Assistant::WebGroundingType::WEB_GROUNDING_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<WEB_GROUNDING_TYPE_DISABLED> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Assistant::Assistant::WebGroundingType::WEB_GROUNDING_TYPE_DISABLED> => C<1>
 
-=item * C<WEB_GROUNDING_TYPE_GOOGLE_SEARCH> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Assistant::Assistant::WebGroundingType::WEB_GROUNDING_TYPE_GOOGLE_SEARCH> => C<2>
 
-=item * C<WEB_GROUNDING_TYPE_ENTERPRISE_WEB_SEARCH> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::Assistant::Assistant::WebGroundingType::WEB_GROUNDING_TYPE_ENTERPRISE_WEB_SEARCH> => C<3>
 
 =back
 

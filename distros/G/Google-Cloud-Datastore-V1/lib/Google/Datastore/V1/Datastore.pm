@@ -857,7 +857,15 @@ EOF
     # Field: mutations Type: 11 (.google.datastore.v1.Mutation)
     # Field: request_options Type: 11 (.google.datastore.v1.RequestOptions)
 
-# Enum: CommitRequest::Mode
+# Enum: Google::Datastore::V1::Datastore::CommitRequest::Mode
+{
+    package Google::Datastore::V1::Datastore::CommitRequest::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        TRANSACTIONAL => 1,
+        NON_TRANSACTIONAL => 2,
+    };
+}
 our $CommitRequest_MODE_UNSPECIFIED = 0;
 our $CommitRequest_TRANSACTIONAL = 1;
 our $CommitRequest_NON_TRANSACTIONAL = 2;
@@ -901,7 +909,15 @@ our $CommitRequest_NON_TRANSACTIONAL = 2;
     # Field: property_mask Type: 11 (.google.datastore.v1.PropertyMask)
     # Field: property_transforms Type: 11 (.google.datastore.v1.PropertyTransform)
 
-# Enum: Mutation::ConflictResolutionStrategy
+# Enum: Google::Datastore::V1::Datastore::Mutation::ConflictResolutionStrategy
+{
+    package Google::Datastore::V1::Datastore::Mutation::ConflictResolutionStrategy;
+    use constant {
+        STRATEGY_UNSPECIFIED => 0,
+        SERVER_VALUE => 1,
+        FAIL => 3,
+    };
+}
 our $Mutation_STRATEGY_UNSPECIFIED = 0;
 our $Mutation_SERVER_VALUE = 1;
 our $Mutation_FAIL = 3;
@@ -916,7 +932,14 @@ our $Mutation_FAIL = 3;
     # Field: append_missing_elements Type: 11 (.google.datastore.v1.ArrayValue)
     # Field: remove_all_from_array Type: 11 (.google.datastore.v1.ArrayValue)
 
-# Enum: PropertyTransform::ServerValue
+# Enum: Google::Datastore::V1::Datastore::PropertyTransform::ServerValue
+{
+    package Google::Datastore::V1::Datastore::PropertyTransform::ServerValue;
+    use constant {
+        SERVER_VALUE_UNSPECIFIED => 0,
+        REQUEST_TIME => 1,
+    };
+}
 our $PropertyTransform_SERVER_VALUE_UNSPECIFIED = 0;
 our $PropertyTransform_REQUEST_TIME = 1;
 
@@ -940,7 +963,15 @@ our $PropertyTransform_REQUEST_TIME = 1;
     # Field: new_transaction Type: 11 (.google.datastore.v1.TransactionOptions)
     # Field: read_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: ReadOptions::ReadConsistency
+# Enum: Google::Datastore::V1::Datastore::ReadOptions::ReadConsistency
+{
+    package Google::Datastore::V1::Datastore::ReadOptions::ReadConsistency;
+    use constant {
+        READ_CONSISTENCY_UNSPECIFIED => 0,
+        STRONG => 1,
+        EVENTUAL => 2,
+    };
+}
 our $ReadOptions_READ_CONSISTENCY_UNSPECIFIED = 0;
 our $ReadOptions_STRONG = 1;
 our $ReadOptions_EVENTUAL = 2;
@@ -956,22 +987,6 @@ our $ReadOptions_EVENTUAL = 2;
 
 # === Service Client: Google::Datastore::V1::Datastore::DatastoreClient ===
 package Google::Datastore::V1::Datastore::DatastoreClient;
-
-=pod
-
-=head2 Service Client: Google::Datastore::V1::Datastore::DatastoreClient
-
-Client stub representing the remote C<Datastore> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<datastore.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1127,11 +1142,72 @@ Google::Datastore::V1::Datastore - Compiled Protocol Buffers messages for google
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Datastore::V1::Datastore::DatastoreClient->new();
+    my $resp   = $client->lookup($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/datastore/v1/datastore.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Datastore::V1::Datastore::DatastoreClient
+
+gRPC client stub for C<google.datastore.v1.Datastore> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Datastore::V1::Datastore::DatastoreClient->new(
+        target      => 'datastore.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<lookup>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.v1.Datastore.Lookup>.
+Accepts a C<Google::Datastore::V1::Datastore::LookupRequest> object (or hashref) and returns a C<Google::Datastore::V1::Datastore::LookupResponse> object.
+
+=item * B<run_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.v1.Datastore.RunQuery>.
+Accepts a C<Google::Datastore::V1::Datastore::RunQueryRequest> object (or hashref) and returns a C<Google::Datastore::V1::Datastore::RunQueryResponse> object.
+
+=item * B<run_aggregation_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.v1.Datastore.RunAggregationQuery>.
+Accepts a C<Google::Datastore::V1::Datastore::RunAggregationQueryRequest> object (or hashref) and returns a C<Google::Datastore::V1::Datastore::RunAggregationQueryResponse> object.
+
+=item * B<begin_transaction>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.v1.Datastore.BeginTransaction>.
+Accepts a C<Google::Datastore::V1::Datastore::BeginTransactionRequest> object (or hashref) and returns a C<Google::Datastore::V1::Datastore::BeginTransactionResponse> object.
+
+=item * B<commit>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.v1.Datastore.Commit>.
+Accepts a C<Google::Datastore::V1::Datastore::CommitRequest> object (or hashref) and returns a C<Google::Datastore::V1::Datastore::CommitResponse> object.
+
+=item * B<rollback>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.v1.Datastore.Rollback>.
+Accepts a C<Google::Datastore::V1::Datastore::RollbackRequest> object (or hashref) and returns a C<Google::Datastore::V1::Datastore::RollbackResponse> object.
+
+=item * B<allocate_ids>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.v1.Datastore.AllocateIds>.
+Accepts a C<Google::Datastore::V1::Datastore::AllocateIdsRequest> object (or hashref) and returns a C<Google::Datastore::V1::Datastore::AllocateIdsResponse> object.
+
+=item * B<reserve_ids>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.v1.Datastore.ReserveIds>.
+Accepts a C<Google::Datastore::V1::Datastore::ReserveIdsRequest> object (or hashref) and returns a C<Google::Datastore::V1::Datastore::ReserveIdsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1667,15 +1743,17 @@ Optional. The options for this request.
 
 =back
 
-=head3 Enum: CommitRequest::Mode
+=head3 Enum: Google::Datastore::V1::Datastore::CommitRequest::Mode
+
+Enum values are exposed as constants in C<Google::Datastore::V1::Datastore::CommitRequest::Mode> (e.g. C<Google::Datastore::V1::Datastore::CommitRequest::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::V1::Datastore::CommitRequest::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<TRANSACTIONAL> => C<1>
+=item * C<Google::Datastore::V1::Datastore::CommitRequest::Mode::TRANSACTIONAL> => C<1>
 
-=item * C<NON_TRANSACTIONAL> => C<2>
+=item * C<Google::Datastore::V1::Datastore::CommitRequest::Mode::NON_TRANSACTIONAL> => C<2>
 
 =back
 
@@ -1907,15 +1985,17 @@ regardless of the property mask, in order, after the operation.
 
 =back
 
-=head3 Enum: Mutation::ConflictResolutionStrategy
+=head3 Enum: Google::Datastore::V1::Datastore::Mutation::ConflictResolutionStrategy
+
+Enum values are exposed as constants in C<Google::Datastore::V1::Datastore::Mutation::ConflictResolutionStrategy> (e.g. C<Google::Datastore::V1::Datastore::Mutation::ConflictResolutionStrategy::STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::V1::Datastore::Mutation::ConflictResolutionStrategy::STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<SERVER_VALUE> => C<1>
+=item * C<Google::Datastore::V1::Datastore::Mutation::ConflictResolutionStrategy::SERVER_VALUE> => C<1>
 
-=item * C<FAIL> => C<3>
+=item * C<Google::Datastore::V1::Datastore::Mutation::ConflictResolutionStrategy::FAIL> => C<3>
 
 =back
 
@@ -2033,13 +2113,15 @@ The corresponding transform result will be the null value.
 
 =back
 
-=head3 Enum: PropertyTransform::ServerValue
+=head3 Enum: Google::Datastore::V1::Datastore::PropertyTransform::ServerValue
+
+Enum values are exposed as constants in C<Google::Datastore::V1::Datastore::PropertyTransform::ServerValue> (e.g. C<Google::Datastore::V1::Datastore::PropertyTransform::ServerValue::SERVER_VALUE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SERVER_VALUE_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::V1::Datastore::PropertyTransform::ServerValue::SERVER_VALUE_UNSPECIFIED> => C<0>
 
-=item * C<REQUEST_TIME> => C<1>
+=item * C<Google::Datastore::V1::Datastore::PropertyTransform::ServerValue::REQUEST_TIME> => C<1>
 
 =back
 
@@ -2180,15 +2262,17 @@ minute timestamp within the past 7 days.
 
 =back
 
-=head3 Enum: ReadOptions::ReadConsistency
+=head3 Enum: Google::Datastore::V1::Datastore::ReadOptions::ReadConsistency
+
+Enum values are exposed as constants in C<Google::Datastore::V1::Datastore::ReadOptions::ReadConsistency> (e.g. C<Google::Datastore::V1::Datastore::ReadOptions::ReadConsistency::READ_CONSISTENCY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<READ_CONSISTENCY_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::V1::Datastore::ReadOptions::ReadConsistency::READ_CONSISTENCY_UNSPECIFIED> => C<0>
 
-=item * C<STRONG> => C<1>
+=item * C<Google::Datastore::V1::Datastore::ReadOptions::ReadConsistency::STRONG> => C<1>
 
-=item * C<EVENTUAL> => C<2>
+=item * C<Google::Datastore::V1::Datastore::ReadOptions::ReadConsistency::EVENTUAL> => C<2>
 
 =back
 

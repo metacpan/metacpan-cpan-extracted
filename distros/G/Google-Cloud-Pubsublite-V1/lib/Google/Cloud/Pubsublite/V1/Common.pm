@@ -342,7 +342,17 @@ EOF
     # Field: dead_letter_topic Type: 9 ()
     # Field: pubsub_config Type: 11 (.google.cloud.pubsublite.v1.ExportConfig.PubSubConfig)
 
-# Enum: ExportConfig::State
+# Enum: Google::Cloud::Pubsublite::V1::Common::ExportConfig::State
+{
+    package Google::Cloud::Pubsublite::V1::Common::ExportConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        PAUSED => 2,
+        PERMISSION_DENIED => 3,
+        NOT_FOUND => 4,
+    };
+}
 our $ExportConfig_STATE_UNSPECIFIED = 0;
 our $ExportConfig_ACTIVE = 1;
 our $ExportConfig_PAUSED = 2;
@@ -661,19 +671,21 @@ with this subscription to a Pub/Sub topic.
 
 =back
 
-=head3 Enum: ExportConfig::State
+=head3 Enum: Google::Cloud::Pubsublite::V1::Common::ExportConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Pubsublite::V1::Common::ExportConfig::State> (e.g. C<Google::Cloud::Pubsublite::V1::Common::ExportConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Pubsublite::V1::Common::ExportConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Pubsublite::V1::Common::ExportConfig::State::ACTIVE> => C<1>
 
-=item * C<PAUSED> => C<2>
+=item * C<Google::Cloud::Pubsublite::V1::Common::ExportConfig::State::PAUSED> => C<2>
 
-=item * C<PERMISSION_DENIED> => C<3>
+=item * C<Google::Cloud::Pubsublite::V1::Common::ExportConfig::State::PERMISSION_DENIED> => C<3>
 
-=item * C<NOT_FOUND> => C<4>
+=item * C<Google::Cloud::Pubsublite::V1::Common::ExportConfig::State::NOT_FOUND> => C<4>
 
 =back
 

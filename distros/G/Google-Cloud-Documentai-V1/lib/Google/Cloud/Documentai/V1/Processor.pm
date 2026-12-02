@@ -310,7 +310,21 @@ EOF
     # Field: satisfies_pzi Type: 8 ()
     # Field: gen_ai_model_info Type: 11 (.google.cloud.documentai.v1.ProcessorVersion.GenAiModelInfo)
 
-# Enum: ProcessorVersion::State
+# Enum: Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State
+{
+    package Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        DEPLOYED => 1,
+        DEPLOYING => 2,
+        UNDEPLOYED => 3,
+        UNDEPLOYING => 4,
+        CREATING => 5,
+        DELETING => 6,
+        FAILED => 7,
+        IMPORTING => 8,
+    };
+}
 our $ProcessorVersion_STATE_UNSPECIFIED = 0;
 our $ProcessorVersion_DEPLOYED = 1;
 our $ProcessorVersion_DEPLOYING = 2;
@@ -321,7 +335,15 @@ our $ProcessorVersion_DELETING = 6;
 our $ProcessorVersion_FAILED = 7;
 our $ProcessorVersion_IMPORTING = 8;
 
-# Enum: ProcessorVersion::ModelType
+# Enum: Google::Cloud::Documentai::V1::Processor::ProcessorVersion::ModelType
+{
+    package Google::Cloud::Documentai::V1::Processor::ProcessorVersion::ModelType;
+    use constant {
+        MODEL_TYPE_UNSPECIFIED => 0,
+        MODEL_TYPE_GENERATIVE => 1,
+        MODEL_TYPE_CUSTOM => 2,
+    };
+}
 our $ProcessorVersion_MODEL_TYPE_UNSPECIFIED = 0;
 our $ProcessorVersion_MODEL_TYPE_GENERATIVE = 1;
 our $ProcessorVersion_MODEL_TYPE_CUSTOM = 2;
@@ -345,7 +367,20 @@ our $ProcessorVersion_MODEL_TYPE_CUSTOM = 2;
     # Field: satisfies_pzs Type: 8 ()
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: Processor::State
+# Enum: Google::Cloud::Documentai::V1::Processor::Processor::State
+{
+    package Google::Cloud::Documentai::V1::Processor::Processor::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+        ENABLING => 3,
+        DISABLING => 4,
+        CREATING => 5,
+        FAILED => 6,
+        DELETING => 7,
+    };
+}
 our $Processor_STATE_UNSPECIFIED = 0;
 our $Processor_ENABLED = 1;
 our $Processor_DISABLED = 2;
@@ -498,39 +533,43 @@ versions.
 
 =back
 
-=head3 Enum: ProcessorVersion::State
+=head3 Enum: Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State
+
+Enum values are exposed as constants in C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State> (e.g. C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<DEPLOYED> => C<1>
+=item * C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State::DEPLOYED> => C<1>
 
-=item * C<DEPLOYING> => C<2>
+=item * C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State::DEPLOYING> => C<2>
 
-=item * C<UNDEPLOYED> => C<3>
+=item * C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State::UNDEPLOYED> => C<3>
 
-=item * C<UNDEPLOYING> => C<4>
+=item * C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State::UNDEPLOYING> => C<4>
 
-=item * C<CREATING> => C<5>
+=item * C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State::CREATING> => C<5>
 
-=item * C<DELETING> => C<6>
+=item * C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State::DELETING> => C<6>
 
-=item * C<FAILED> => C<7>
+=item * C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State::FAILED> => C<7>
 
-=item * C<IMPORTING> => C<8>
+=item * C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::State::IMPORTING> => C<8>
 
 =back
 
-=head3 Enum: ProcessorVersion::ModelType
+=head3 Enum: Google::Cloud::Documentai::V1::Processor::ProcessorVersion::ModelType
+
+Enum values are exposed as constants in C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::ModelType> (e.g. C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::ModelType::MODEL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODEL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::ModelType::MODEL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MODEL_TYPE_GENERATIVE> => C<1>
+=item * C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::ModelType::MODEL_TYPE_GENERATIVE> => C<1>
 
-=item * C<MODEL_TYPE_CUSTOM> => C<2>
+=item * C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion::ModelType::MODEL_TYPE_CUSTOM> => C<2>
 
 =back
 
@@ -642,25 +681,27 @@ Output only. Reserved for future use.
 
 =back
 
-=head3 Enum: Processor::State
+=head3 Enum: Google::Cloud::Documentai::V1::Processor::Processor::State
+
+Enum values are exposed as constants in C<Google::Cloud::Documentai::V1::Processor::Processor::State> (e.g. C<Google::Cloud::Documentai::V1::Processor::Processor::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Documentai::V1::Processor::Processor::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Documentai::V1::Processor::Processor::State::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Documentai::V1::Processor::Processor::State::DISABLED> => C<2>
 
-=item * C<ENABLING> => C<3>
+=item * C<Google::Cloud::Documentai::V1::Processor::Processor::State::ENABLING> => C<3>
 
-=item * C<DISABLING> => C<4>
+=item * C<Google::Cloud::Documentai::V1::Processor::Processor::State::DISABLING> => C<4>
 
-=item * C<CREATING> => C<5>
+=item * C<Google::Cloud::Documentai::V1::Processor::Processor::State::CREATING> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Documentai::V1::Processor::Processor::State::FAILED> => C<6>
 
-=item * C<DELETING> => C<7>
+=item * C<Google::Cloud::Documentai::V1::Processor::Processor::State::DELETING> => C<7>
 
 =back
 

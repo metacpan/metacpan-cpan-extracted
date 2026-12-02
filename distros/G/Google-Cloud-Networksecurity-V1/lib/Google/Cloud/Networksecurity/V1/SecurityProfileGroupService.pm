@@ -489,22 +489,6 @@ EOF
 # === Service Client: Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::SecurityProfileGroupServiceClient ===
 package Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::SecurityProfileGroupServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::SecurityProfileGroupServiceClient
-
-Client stub representing the remote C<SecurityProfileGroupService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networksecurity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -656,22 +640,6 @@ sub delete_security_profile {
 
 # === Service Client: Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::OrganizationSecurityProfileGroupServiceClient ===
 package Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::OrganizationSecurityProfileGroupServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::OrganizationSecurityProfileGroupServiceClient
-
-Client stub representing the remote C<OrganizationSecurityProfileGroupService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networksecurity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -852,11 +820,147 @@ Google::Cloud::Networksecurity::V1::SecurityProfileGroupService - Compiled Proto
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::SecurityProfileGroupServiceClient->new();
+    my $resp   = $client->list_security_profile_groups($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networksecurity/v1/security_profile_group_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::SecurityProfileGroupServiceClient
+
+gRPC client stub for C<google.cloud.networksecurity.v1.SecurityProfileGroupService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::SecurityProfileGroupServiceClient->new(
+        target      => 'networksecurity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_security_profile_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SecurityProfileGroupService.ListSecurityProfileGroups>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::ListSecurityProfileGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::ListSecurityProfileGroupsResponse> object.
+
+=item * B<get_security_profile_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SecurityProfileGroupService.GetSecurityProfileGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::GetSecurityProfileGroupRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfileGroup> object.
+
+=item * B<create_security_profile_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SecurityProfileGroupService.CreateSecurityProfileGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::CreateSecurityProfileGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_security_profile_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SecurityProfileGroupService.UpdateSecurityProfileGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::UpdateSecurityProfileGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_security_profile_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SecurityProfileGroupService.DeleteSecurityProfileGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::DeleteSecurityProfileGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_security_profiles>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SecurityProfileGroupService.ListSecurityProfiles>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::ListSecurityProfilesRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::ListSecurityProfilesResponse> object.
+
+=item * B<get_security_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SecurityProfileGroupService.GetSecurityProfile>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::GetSecurityProfileRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfile> object.
+
+=item * B<create_security_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SecurityProfileGroupService.CreateSecurityProfile>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::CreateSecurityProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_security_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SecurityProfileGroupService.UpdateSecurityProfile>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::UpdateSecurityProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_security_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SecurityProfileGroupService.DeleteSecurityProfile>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::DeleteSecurityProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head2 Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::OrganizationSecurityProfileGroupServiceClient
+
+gRPC client stub for C<google.cloud.networksecurity.v1.OrganizationSecurityProfileGroupService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::OrganizationSecurityProfileGroupServiceClient->new(
+        target      => 'networksecurity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_security_profile_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationSecurityProfileGroupService.ListSecurityProfileGroups>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::ListSecurityProfileGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::ListSecurityProfileGroupsResponse> object.
+
+=item * B<get_security_profile_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationSecurityProfileGroupService.GetSecurityProfileGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::GetSecurityProfileGroupRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfileGroup> object.
+
+=item * B<create_security_profile_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationSecurityProfileGroupService.CreateSecurityProfileGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::CreateSecurityProfileGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_security_profile_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationSecurityProfileGroupService.UpdateSecurityProfileGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::UpdateSecurityProfileGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_security_profile_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationSecurityProfileGroupService.DeleteSecurityProfileGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::DeleteSecurityProfileGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_security_profiles>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationSecurityProfileGroupService.ListSecurityProfiles>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::ListSecurityProfilesRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::ListSecurityProfilesResponse> object.
+
+=item * B<get_security_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationSecurityProfileGroupService.GetSecurityProfile>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::GetSecurityProfileRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfile> object.
+
+=item * B<create_security_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationSecurityProfileGroupService.CreateSecurityProfile>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::CreateSecurityProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_security_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationSecurityProfileGroupService.UpdateSecurityProfile>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::UpdateSecurityProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_security_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationSecurityProfileGroupService.DeleteSecurityProfile>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupService::DeleteSecurityProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

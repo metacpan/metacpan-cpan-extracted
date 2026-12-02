@@ -1,3 +1,21 @@
+Version 3.985006 (2026-12-02)
+
+  [ENHANCEMENTS]
+
+  * #707 ArubaCX: keep the VSX ISL out of multi-chassis LAGs, and match an
+    ISL name served with padding
+  * #708 ArubaCX: document that the class reads no vendor VRF or VXLAN
+    source
+  * #709 SNMPv3: say which option to change when a session cannot be
+    created, and list the protocols the installed Net-SNMP accepts (#515)
+  * #712 Nexus: reach VRF, VLAN and MST contexts over SNMPv2c by community
+    suffix
+
+  [BUG FIXES]
+
+  * #713 RapidCity: read BPDU guard from rcPortBpduGuardAdminEnabled, which
+    VOSS serves, before the obsolete rcPortBpduFilteringOperEnabled
+
 Version 3.985005 (2026-11-28)
 
   [ENHANCEMENTS]

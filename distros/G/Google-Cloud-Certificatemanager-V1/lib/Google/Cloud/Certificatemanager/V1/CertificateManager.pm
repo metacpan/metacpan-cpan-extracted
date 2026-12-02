@@ -1331,6 +1331,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Certificatemanager::V1::CertificateManager::ServingState ===
+{
+    package Google::Cloud::Certificatemanager::V1::CertificateManager::ServingState;
+    use constant {
+        SERVING_STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        PENDING => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Certificatemanager::V1::CertificateManager::ListCertificatesRequest ===
@@ -1492,7 +1502,16 @@ EOF
     # Field: used_by Type: 11 (.google.cloud.certificatemanager.v1.Certificate.UsedBy)
     # Field: tags Type: 11 (.google.cloud.certificatemanager.v1.Certificate.TagsEntry)
 
-# Enum: Certificate::Scope
+# Enum: Google::Cloud::Certificatemanager::V1::CertificateManager::Certificate::Scope
+{
+    package Google::Cloud::Certificatemanager::V1::CertificateManager::Certificate::Scope;
+    use constant {
+        DEFAULT => 0,
+        EDGE_CACHE => 1,
+        ALL_REGIONS => 2,
+        CLIENT_AUTH => 3,
+    };
+}
 our $Certificate_DEFAULT = 0;
 our $Certificate_EDGE_CACHE = 1;
 our $Certificate_ALL_REGIONS = 2;
@@ -1520,7 +1539,14 @@ our $Certificate_CLIENT_AUTH = 3;
     # Field: certificates Type: 9 ()
     # Field: state Type: 14 (.google.cloud.certificatemanager.v1.ServingState)
 
-# Enum: CertificateMapEntry::Matcher
+# Enum: Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateMapEntry::Matcher
+{
+    package Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateMapEntry::Matcher;
+    use constant {
+        MATCHER_UNSPECIFIED => 0,
+        PRIMARY => 1,
+    };
+}
 our $CertificateMapEntry_MATCHER_UNSPECIFIED = 0;
 our $CertificateMapEntry_PRIMARY = 1;
 
@@ -1536,29 +1562,21 @@ our $CertificateMapEntry_PRIMARY = 1;
     # Field: type Type: 14 (.google.cloud.certificatemanager.v1.DnsAuthorization.Type)
     # Field: tags Type: 11 (.google.cloud.certificatemanager.v1.DnsAuthorization.TagsEntry)
 
-# Enum: DnsAuthorization::Type
+# Enum: Google::Cloud::Certificatemanager::V1::CertificateManager::DnsAuthorization::Type
+{
+    package Google::Cloud::Certificatemanager::V1::CertificateManager::DnsAuthorization::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        FIXED_RECORD => 1,
+        PER_PROJECT_RECORD => 2,
+    };
+}
 our $DnsAuthorization_TYPE_UNSPECIFIED = 0;
 our $DnsAuthorization_FIXED_RECORD = 1;
 our $DnsAuthorization_PER_PROJECT_RECORD = 2;
 
 # === Service Client: Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateManagerClient ===
 package Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateManagerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateManagerClient
-
-Client stub representing the remote C<CertificateManager> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<certificatemanager.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2000,11 +2018,198 @@ Google::Cloud::Certificatemanager::V1::CertificateManager - Compiled Protocol Bu
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateManagerClient->new();
+    my $resp   = $client->list_certificates($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/certificatemanager/v1/certificate_manager.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateManagerClient
+
+gRPC client stub for C<google.cloud.certificatemanager.v1.CertificateManager> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateManagerClient->new(
+        target      => 'certificatemanager.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_certificates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.ListCertificates>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::ListCertificatesRequest> object (or hashref) and returns a C<Google::Cloud::Certificatemanager::V1::CertificateManager::ListCertificatesResponse> object.
+
+=item * B<get_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.GetCertificate>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::GetCertificateRequest> object (or hashref) and returns a C<Google::Cloud::Certificatemanager::V1::CertificateManager::Certificate> object.
+
+=item * B<create_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.CreateCertificate>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::CreateCertificateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.UpdateCertificate>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::UpdateCertificateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.DeleteCertificate>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::DeleteCertificateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_certificate_maps>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.ListCertificateMaps>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::ListCertificateMapsRequest> object (or hashref) and returns a C<Google::Cloud::Certificatemanager::V1::CertificateManager::ListCertificateMapsResponse> object.
+
+=item * B<get_certificate_map>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.GetCertificateMap>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::GetCertificateMapRequest> object (or hashref) and returns a C<Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateMap> object.
+
+=item * B<create_certificate_map>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.CreateCertificateMap>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::CreateCertificateMapRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_certificate_map>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.UpdateCertificateMap>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::UpdateCertificateMapRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_certificate_map>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.DeleteCertificateMap>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::DeleteCertificateMapRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_certificate_map_entries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.ListCertificateMapEntries>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::ListCertificateMapEntriesRequest> object (or hashref) and returns a C<Google::Cloud::Certificatemanager::V1::CertificateManager::ListCertificateMapEntriesResponse> object.
+
+=item * B<get_certificate_map_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.GetCertificateMapEntry>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::GetCertificateMapEntryRequest> object (or hashref) and returns a C<Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateMapEntry> object.
+
+=item * B<create_certificate_map_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.CreateCertificateMapEntry>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::CreateCertificateMapEntryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_certificate_map_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.UpdateCertificateMapEntry>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::UpdateCertificateMapEntryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_certificate_map_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.DeleteCertificateMapEntry>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::DeleteCertificateMapEntryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_dns_authorizations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.ListDnsAuthorizations>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::ListDnsAuthorizationsRequest> object (or hashref) and returns a C<Google::Cloud::Certificatemanager::V1::CertificateManager::ListDnsAuthorizationsResponse> object.
+
+=item * B<get_dns_authorization>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.GetDnsAuthorization>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::GetDnsAuthorizationRequest> object (or hashref) and returns a C<Google::Cloud::Certificatemanager::V1::CertificateManager::DnsAuthorization> object.
+
+=item * B<create_dns_authorization>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.CreateDnsAuthorization>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::CreateDnsAuthorizationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_dns_authorization>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.UpdateDnsAuthorization>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::UpdateDnsAuthorizationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_dns_authorization>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.DeleteDnsAuthorization>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateManager::DeleteDnsAuthorizationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_certificate_issuance_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.ListCertificateIssuanceConfigs>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::ListCertificateIssuanceConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::ListCertificateIssuanceConfigsResponse> object.
+
+=item * B<get_certificate_issuance_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.GetCertificateIssuanceConfig>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::GetCertificateIssuanceConfigRequest> object (or hashref) and returns a C<Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::CertificateIssuanceConfig> object.
+
+=item * B<create_certificate_issuance_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.CreateCertificateIssuanceConfig>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::CreateCertificateIssuanceConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_certificate_issuance_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.UpdateCertificateIssuanceConfig>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::UpdateCertificateIssuanceConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_certificate_issuance_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.DeleteCertificateIssuanceConfig>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::CertificateIssuanceConfig::DeleteCertificateIssuanceConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_trust_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.ListTrustConfigs>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::TrustConfig::ListTrustConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Certificatemanager::V1::TrustConfig::ListTrustConfigsResponse> object.
+
+=item * B<get_trust_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.GetTrustConfig>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::TrustConfig::GetTrustConfigRequest> object (or hashref) and returns a C<Google::Cloud::Certificatemanager::V1::TrustConfig::TrustConfig> object.
+
+=item * B<create_trust_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.CreateTrustConfig>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::TrustConfig::CreateTrustConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_trust_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.UpdateTrustConfig>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::TrustConfig::UpdateTrustConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_trust_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.certificatemanager.v1.CertificateManager.DeleteTrustConfig>.
+Accepts a C<Google::Cloud::Certificatemanager::V1::TrustConfig::DeleteTrustConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Certificatemanager::V1::CertificateManager::ServingState
+
+Enum values are exposed as constants in C<Google::Cloud::Certificatemanager::V1::CertificateManager::ServingState> (e.g. C<Google::Cloud::Certificatemanager::V1::CertificateManager::ServingState::SERVING_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateManager::ServingState::SERVING_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateManager::ServingState::ACTIVE> => C<1>
+
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateManager::ServingState::PENDING> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -2874,17 +3079,19 @@ resource. For example:
 
 =back
 
-=head3 Enum: Certificate::Scope
+=head3 Enum: Google::Cloud::Certificatemanager::V1::CertificateManager::Certificate::Scope
+
+Enum values are exposed as constants in C<Google::Cloud::Certificatemanager::V1::CertificateManager::Certificate::Scope> (e.g. C<Google::Cloud::Certificatemanager::V1::CertificateManager::Certificate::Scope::DEFAULT>).
 
 =over 4
 
-=item * C<DEFAULT> => C<0>
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateManager::Certificate::Scope::DEFAULT> => C<0>
 
-=item * C<EDGE_CACHE> => C<1>
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateManager::Certificate::Scope::EDGE_CACHE> => C<1>
 
-=item * C<ALL_REGIONS> => C<2>
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateManager::Certificate::Scope::ALL_REGIONS> => C<2>
 
-=item * C<CLIENT_AUTH> => C<3>
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateManager::Certificate::Scope::CLIENT_AUTH> => C<3>
 
 =back
 
@@ -3022,13 +3229,15 @@ Output only. A serving state of this Certificate Map Entry.
 
 =back
 
-=head3 Enum: CertificateMapEntry::Matcher
+=head3 Enum: Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateMapEntry::Matcher
+
+Enum values are exposed as constants in C<Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateMapEntry::Matcher> (e.g. C<Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateMapEntry::Matcher::MATCHER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MATCHER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateMapEntry::Matcher::MATCHER_UNSPECIFIED> => C<0>
 
-=item * C<PRIMARY> => C<1>
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateManager::CertificateMapEntry::Matcher::PRIMARY> => C<1>
 
 =back
 
@@ -3111,15 +3320,17 @@ resource. For example:
 
 =back
 
-=head3 Enum: DnsAuthorization::Type
+=head3 Enum: Google::Cloud::Certificatemanager::V1::CertificateManager::DnsAuthorization::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Certificatemanager::V1::CertificateManager::DnsAuthorization::Type> (e.g. C<Google::Cloud::Certificatemanager::V1::CertificateManager::DnsAuthorization::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateManager::DnsAuthorization::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FIXED_RECORD> => C<1>
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateManager::DnsAuthorization::Type::FIXED_RECORD> => C<1>
 
-=item * C<PER_PROJECT_RECORD> => C<2>
+=item * C<Google::Cloud::Certificatemanager::V1::CertificateManager::DnsAuthorization::Type::PER_PROJECT_RECORD> => C<2>
 
 =back
 

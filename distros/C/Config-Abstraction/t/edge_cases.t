@@ -8,6 +8,7 @@ use warnings;
 use autodie qw(:all);
 
 use Test::Most;
+use Test::Needs;
 use Test::Mockingbird;
 use Readonly;
 use Scalar::Util qw(blessed reftype looks_like_number);
@@ -2106,7 +2107,7 @@ subtest 'conflict: local.yaml overrides base.yaml for the same key (within file 
 };
 
 subtest 'conflict: same key from two formats in file tier - YAML wins over INI' => sub {
-	# The load order is base.yaml, base.yml, base.json, base.xml, base.ini, …
+	# The load order is base.yaml, base.yml, base.json, base.xml, base.ini, ...
 	# base.ini is loaded after base.yaml so it has higher file-tier precedence.
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, 'base.yaml', "[database]\nhost = yaml_host\n");
@@ -2359,7 +2360,7 @@ subtest 'Test::Most: cmp_deeply - multiple sources ordered correctly' => sub {
 
 subtest 'undef propagation: file value overrides data undef' => sub {
 	# data sets key to undef; file (higher precedence) sets key to a string.
-	# Expected: file wins — get() returns the file value, not undef.
+	# Expected: file wins - get() returns the file value, not undef.
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, 'base.yaml', "host: file_host\n");
 
@@ -2455,7 +2456,7 @@ subtest 'undef propagation: prefer_data() retrieves data undef even after file o
 # later source explicitly sets the parent key to null.
 # ---------------------------------------------------------------------------
 
-subtest 'nested merge: file adds key — both data and file keys survive' => sub {
+subtest 'nested merge: file adds key - both data and file keys survive' => sub {
 	# data provides db.user; file provides db.host.
 	# Hash::Merge should combine them: both keys coexist under db.
 	my $dir = tempdir(CLEANUP => 1);
@@ -2505,7 +2506,7 @@ subtest 'nested merge: file null replaces entire nested hash (all subkeys gone)'
 		'nested subkey db.user is gone when parent is nulled by file');
 };
 
-subtest 'nested merge: env var adds key to file-provided nested hash — both coexist' => sub {
+subtest 'nested merge: env var adds key to file-provided nested hash - both coexist' => sub {
 	# file provides db.user; env sets db.pass via APP_DB__PASS.
 	# Both keys should coexist under db after the env merge.
 	my $dir = tempdir(CLEANUP => 1);
@@ -2577,7 +2578,7 @@ subtest 'nested merge_defaults: merge => 1 uses Hash::Merge and combines nested 
 
 subtest 'TOML: base.toml is loaded from config_dirs' => sub {
 	# Verify that base.toml in a config_dir is read and its values accessible.
-	plan skip_all => 'TOML::Tiny not installed' unless eval { require TOML::Tiny; 1 };
+	test_needs 'TOML::Tiny';
 
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, 'base.toml', qq{host = "toml_host"\nport = 5432\n});
@@ -2593,7 +2594,7 @@ subtest 'TOML: base.toml is loaded from config_dirs' => sub {
 };
 
 subtest 'TOML: nested table section is loaded as hashref' => sub {
-	plan skip_all => 'TOML::Tiny not installed' unless eval { require TOML::Tiny; 1 };
+	test_needs 'TOML::Tiny';
 
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, 'base.toml', qq{[database]\nhost = "db.example.com"\nport = 5432\n});
@@ -2610,7 +2611,7 @@ subtest 'TOML: nested table section is loaded as hashref' => sub {
 subtest 'TOML: local.toml overrides base.toml (file-tier precedence)' => sub {
 	# Within the file tier, local.toml has higher precedence than base.toml.
 	# A key in local.toml must win; keys only in base.toml must survive.
-	plan skip_all => 'TOML::Tiny not installed' unless eval { require TOML::Tiny; 1 };
+	test_needs 'TOML::Tiny';
 
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, 'base.toml',  qq{host = "base_host"\nport = 5432\n});
@@ -2626,7 +2627,7 @@ subtest 'TOML: local.toml overrides base.toml (file-tier precedence)' => sub {
 };
 
 subtest 'TOML: data constructor has lower precedence than base.toml' => sub {
-	plan skip_all => 'TOML::Tiny not installed' unless eval { require TOML::Tiny; 1 };
+	test_needs 'TOML::Tiny';
 
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, 'base.toml', qq{host = "toml_host"\n});
@@ -2643,7 +2644,7 @@ subtest 'TOML: data constructor has lower precedence than base.toml' => sub {
 subtest 'TOML: TOML boolean and array types are loaded without corruption' => sub {
 	# TOML::Tiny returns Perl values: booleans as JSON::PP::Boolean objects,
 	# arrays as arrayrefs.  Verify they arrive intact.
-	plan skip_all => 'TOML::Tiny not installed' unless eval { require TOML::Tiny; 1 };
+	test_needs 'TOML::Tiny';
 
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, 'base.toml', qq{debug = true\ntags = ["web", "api"]\n});
@@ -2663,7 +2664,7 @@ subtest 'TOML: TOML boolean and array types are loaded without corruption' => su
 subtest 'TOML: malformed TOML file is skipped with a carp warning' => sub {
 	# A TOML file with syntax errors should emit a carp and be skipped,
 	# not abort construction.  data values must survive.
-	plan skip_all => 'TOML::Tiny not installed' unless eval { require TOML::Tiny; 1 };
+	test_needs 'TOML::Tiny';
 
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, 'base.toml', qq{host = "unclosed string\n});
@@ -2684,7 +2685,7 @@ subtest 'TOML: malformed TOML file is skipped with a carp warning' => sub {
 subtest 'TOML: config_file with .toml extension is loaded via extensionless chain' => sub {
 	# When config_file points to a .toml file, the all-parsers chain
 	# should try TOML::Tiny and succeed.
-	plan skip_all => 'TOML::Tiny not installed' unless eval { require TOML::Tiny; 1 };
+	test_needs 'TOML::Tiny';
 
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, 'myapp.toml', qq{[server]\nhost = "explicit_host"\nport = 9000\n});
@@ -2953,7 +2954,7 @@ subtest 'checker: graceful skip when Config::Checker absent' => sub {
 	{
 		local %INC = %INC;
 		delete $INC{'Config/Checker.pm'};
-		eval { require Test::Without::Module; 1 } or plan skip_all => 'Test::Without::Module not installed';
+		test_needs 'Test::Without::Module';
 		Test::Without::Module->import('Config::Checker');
 
 		my @warnings;
@@ -2974,7 +2975,7 @@ subtest 'checker: graceful skip when Config::Checker absent' => sub {
 };
 
 subtest 'checker: valid config passes prototype' => sub {
-	plan skip_all => 'Config::Checker not installed' unless eval { require Config::Checker; 1 };
+	test_needs 'Config::Checker';
 
 	my $cfg = Config::Abstraction->new(
 		data        => { host => 'localhost', port => 5432 },
@@ -2986,7 +2987,7 @@ subtest 'checker: valid config passes prototype' => sub {
 };
 
 subtest 'checker: invalid config fails prototype and croaks' => sub {
-	plan skip_all => 'Config::Checker not installed' unless eval { require Config::Checker; 1 };
+	test_needs 'Config::Checker';
 
 	dies_ok {
 		Config::Abstraction->new(
@@ -3000,7 +3001,7 @@ subtest 'checker: invalid config fails prototype and croaks' => sub {
 };
 
 subtest 'checker: works in lazy mode' => sub {
-	plan skip_all => 'Config::Checker not installed' unless eval { require Config::Checker; 1 };
+	test_needs 'Config::Checker';
 
 	my $cfg = Config::Abstraction->new(
 		data        => {},
@@ -3772,8 +3773,7 @@ subtest 'validators: valid env-sourced value passes integer validator' => sub {
 # ===========================================================================
 
 subtest 'schema + lazy: validation deferred until first accessor call' => sub {
-	plan skip_all => 'Params::Validate::Strict not installed'
-		unless eval { require Params::Validate::Strict; 1 };
+	test_needs 'Params::Validate::Strict';
 
 	# Construct with a valid schema and valid data; lazy defers the validation.
 	my $cfg = Config::Abstraction->new(
@@ -3801,7 +3801,7 @@ subtest 'no_fixate: option accepted without crashing (Data::Reuse is optional)' 
 };
 
 # ===========================================================================
-# SECURITY: YAML tag injection — YAML::XS must not execute arbitrary code
+# SECURITY: YAML tag injection - YAML::XS must not execute arbitrary code
 # (YAML::XS disables !!perl/code and !!perl/glob by default since 0.82)
 # ===========================================================================
 
@@ -3957,7 +3957,7 @@ subtest 'encryption: ENC[] token in env var value is decrypted transparently' =>
 };
 
 subtest 'encryption: key as 64-char hex string with non-hex char is rejected' => sub {
-	# 64 chars but with 'g' (not a hex digit) — not a valid 32-byte hex key.
+	# 64 chars but with 'g' (not a hex digit) - not a valid 32-byte hex key.
 	dies_ok {
 		Config::Abstraction->new(
 			data           => { x => 1 },

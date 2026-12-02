@@ -5,12 +5,12 @@ use warnings;
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Cloud::Eventarc::Logging::V1::PipelineActivity;
 use Google::Cloud::Eventarc::Logging::V1::MessageBusActivity;
+use Google::Cloud::Eventarc::Logging::V1::PipelineActivity;
 use Google::Cloud::Eventarc::Logging::V1::EnrollmentActivity;
 use Google::Cloud::Eventarc::Logging::V1::GoogleApiSourceActivity;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Eventarc::Logging::V1
 
 __END__

@@ -593,7 +593,18 @@ EOF
     # Field: revision_id Type: 9 ()
     # Field: revision_name Type: 9 ()
 
-# Enum: BackupPlan::State
+# Enum: Google::Cloud::Backupdr::V1::Backupplan::BackupPlan::State
+{
+    package Google::Cloud::Backupdr::V1::Backupplan::BackupPlan::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        INACTIVE => 4,
+        UPDATING => 5,
+    };
+}
 our $BackupPlan_STATE_UNSPECIFIED = 0;
 our $BackupPlan_CREATING = 1;
 our $BackupPlan_ACTIVE = 2;
@@ -618,7 +629,18 @@ our $BackupPlan_UPDATING = 5;
     # Field: backup_window Type: 11 (.google.cloud.backupdr.v1.BackupWindow)
     # Field: time_zone Type: 9 ()
 
-# Enum: StandardSchedule::RecurrenceType
+# Enum: Google::Cloud::Backupdr::V1::Backupplan::StandardSchedule::RecurrenceType
+{
+    package Google::Cloud::Backupdr::V1::Backupplan::StandardSchedule::RecurrenceType;
+    use constant {
+        RECURRENCE_TYPE_UNSPECIFIED => 0,
+        HOURLY => 1,
+        DAILY => 2,
+        WEEKLY => 3,
+        MONTHLY => 4,
+        YEARLY => 5,
+    };
+}
 our $StandardSchedule_RECURRENCE_TYPE_UNSPECIFIED = 0;
 our $StandardSchedule_HOURLY = 1;
 our $StandardSchedule_DAILY = 2;
@@ -636,7 +658,18 @@ our $StandardSchedule_YEARLY = 5;
     # Field: week_of_month Type: 14 (.google.cloud.backupdr.v1.WeekDayOfMonth.WeekOfMonth)
     # Field: day_of_week Type: 14 (.google.type.DayOfWeek)
 
-# Enum: WeekDayOfMonth::WeekOfMonth
+# Enum: Google::Cloud::Backupdr::V1::Backupplan::WeekDayOfMonth::WeekOfMonth
+{
+    package Google::Cloud::Backupdr::V1::Backupplan::WeekDayOfMonth::WeekOfMonth;
+    use constant {
+        WEEK_OF_MONTH_UNSPECIFIED => 0,
+        FIRST => 1,
+        SECOND => 2,
+        THIRD => 3,
+        FOURTH => 4,
+        LAST => 5,
+    };
+}
 our $WeekDayOfMonth_WEEK_OF_MONTH_UNSPECIFIED = 0;
 our $WeekDayOfMonth_FIRST = 1;
 our $WeekDayOfMonth_SECOND = 2;
@@ -688,7 +721,17 @@ our $WeekDayOfMonth_LAST = 5;
     # Field: backup_plan_snapshot Type: 11 (.google.cloud.backupdr.v1.BackupPlan)
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: BackupPlanRevision::State
+# Enum: Google::Cloud::Backupdr::V1::Backupplan::BackupPlanRevision::State
+{
+    package Google::Cloud::Backupdr::V1::Backupplan::BackupPlanRevision::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        INACTIVE => 4,
+    };
+}
 our $BackupPlanRevision_STATE_UNSPECIFIED = 0;
 our $BackupPlanRevision_CREATING = 1;
 our $BackupPlanRevision_ACTIVE = 2;
@@ -882,21 +925,23 @@ Format:
 
 =back
 
-=head3 Enum: BackupPlan::State
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupplan::BackupPlan::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlan::State> (e.g. C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlan::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlan::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlan::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlan::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlan::State::DELETING> => C<3>
 
-=item * C<INACTIVE> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlan::State::INACTIVE> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlan::State::UPDATING> => C<5>
 
 =back
 
@@ -1040,21 +1085,23 @@ list of valid timezone names. For e.g., Europe/Paris.
 
 =back
 
-=head3 Enum: StandardSchedule::RecurrenceType
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupplan::StandardSchedule::RecurrenceType
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupplan::StandardSchedule::RecurrenceType> (e.g. C<Google::Cloud::Backupdr::V1::Backupplan::StandardSchedule::RecurrenceType::RECURRENCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RECURRENCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::StandardSchedule::RecurrenceType::RECURRENCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<HOURLY> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::StandardSchedule::RecurrenceType::HOURLY> => C<1>
 
-=item * C<DAILY> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::StandardSchedule::RecurrenceType::DAILY> => C<2>
 
-=item * C<WEEKLY> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::StandardSchedule::RecurrenceType::WEEKLY> => C<3>
 
-=item * C<MONTHLY> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::StandardSchedule::RecurrenceType::MONTHLY> => C<4>
 
-=item * C<YEARLY> => C<5>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::StandardSchedule::RecurrenceType::YEARLY> => C<5>
 
 =back
 
@@ -1116,21 +1163,23 @@ Required. Specifies the day of the week.
 
 =back
 
-=head3 Enum: WeekDayOfMonth::WeekOfMonth
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupplan::WeekDayOfMonth::WeekOfMonth
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupplan::WeekDayOfMonth::WeekOfMonth> (e.g. C<Google::Cloud::Backupdr::V1::Backupplan::WeekDayOfMonth::WeekOfMonth::WEEK_OF_MONTH_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WEEK_OF_MONTH_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::WeekDayOfMonth::WeekOfMonth::WEEK_OF_MONTH_UNSPECIFIED> => C<0>
 
-=item * C<FIRST> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::WeekDayOfMonth::WeekOfMonth::FIRST> => C<1>
 
-=item * C<SECOND> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::WeekDayOfMonth::WeekOfMonth::SECOND> => C<2>
 
-=item * C<THIRD> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::WeekDayOfMonth::WeekOfMonth::THIRD> => C<3>
 
-=item * C<FOURTH> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::WeekDayOfMonth::WeekOfMonth::FOURTH> => C<4>
 
-=item * C<LAST> => C<5>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::WeekDayOfMonth::WeekOfMonth::LAST> => C<5>
 
 =back
 
@@ -1440,19 +1489,21 @@ Output only. The timestamp that the revision was created.
 
 =back
 
-=head3 Enum: BackupPlanRevision::State
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupplan::BackupPlanRevision::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlanRevision::State> (e.g. C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlanRevision::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlanRevision::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlanRevision::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlanRevision::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlanRevision::State::DELETING> => C<3>
 
-=item * C<INACTIVE> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlanRevision::State::INACTIVE> => C<4>
 
 =back
 

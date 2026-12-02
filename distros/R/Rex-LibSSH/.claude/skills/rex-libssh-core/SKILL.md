@@ -113,7 +113,7 @@ returns without setting `$?`, callers see the *previous* command's status.
 |---|---|---|
 | `is_file` | `test -f \|\| test -c \|\| test -b \|\| test -p \|\| test -S` | `$? == 0 ? 1 : undef` |
 | `is_dir` / `is_readable` / `is_writable` | `test -d` / `-r` / `-w` | same |
-| `stat` | `stat -c '%a %s %u %g %X %Y'` | **flat list**, not a hashref: `(mode => …, size => …, uid, gid, atime, mtime)` |
+| `stat` | `stat -c '%a %s %u %g %X %Y' \|\| stat -f '%Mp%Lp %z %u %g %a %m'` (GNU/BusyBox, then BSD) | **flat list**, not a hashref: `(mode => …, size => …, uid, gid, atime, mtime)` |
 | `ls` | `ls -1a` | list, `.` and `..` filtered |
 | `glob` | `echo $pattern` | **unquoted on purpose** — the remote shell expands it |
 | `upload` / `download` | `cat > $remote` / `cat $remote` | dies on non-zero exit |

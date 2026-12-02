@@ -241,7 +241,15 @@ EOF
     # Field: creation_record Type: 11 (.google.monitoring.v3.MutationRecord)
     # Field: mutation_records Type: 11 (.google.monitoring.v3.MutationRecord)
 
-# Enum: NotificationChannel::VerificationStatus
+# Enum: Google::Monitoring::V3::Notification::NotificationChannel::VerificationStatus
+{
+    package Google::Monitoring::V3::Notification::NotificationChannel::VerificationStatus;
+    use constant {
+        VERIFICATION_STATUS_UNSPECIFIED => 0,
+        UNVERIFIED => 1,
+        VERIFIED => 2,
+    };
+}
 our $NotificationChannel_VERIFICATION_STATUS_UNSPECIFIED = 0;
 our $NotificationChannel_UNVERIFIED = 1;
 our $NotificationChannel_VERIFIED = 2;
@@ -477,15 +485,17 @@ Records of the modification of this channel.
 
 =back
 
-=head3 Enum: NotificationChannel::VerificationStatus
+=head3 Enum: Google::Monitoring::V3::Notification::NotificationChannel::VerificationStatus
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::Notification::NotificationChannel::VerificationStatus> (e.g. C<Google::Monitoring::V3::Notification::NotificationChannel::VerificationStatus::VERIFICATION_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VERIFICATION_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::V3::Notification::NotificationChannel::VerificationStatus::VERIFICATION_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<UNVERIFIED> => C<1>
+=item * C<Google::Monitoring::V3::Notification::NotificationChannel::VerificationStatus::UNVERIFIED> => C<1>
 
-=item * C<VERIFIED> => C<2>
+=item * C<Google::Monitoring::V3::Notification::NotificationChannel::VerificationStatus::VERIFIED> => C<2>
 
 =back
 

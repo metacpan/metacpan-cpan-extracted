@@ -138,6 +138,36 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Grafeas::V1::Secret::SecretKind ===
+{
+    package Grafeas::V1::Secret::SecretKind;
+    use constant {
+        SECRET_KIND_UNSPECIFIED => 0,
+        SECRET_KIND_UNKNOWN => 1,
+        SECRET_KIND_GCP_SERVICE_ACCOUNT_KEY => 2,
+        SECRET_KIND_GCP_API_KEY => 3,
+        SECRET_KIND_GCP_OAUTH2_CLIENT_CREDENTIALS => 4,
+        SECRET_KIND_GCP_OAUTH2_ACCESS_TOKEN => 5,
+        SECRET_KIND_ANTHROPIC_ADMIN_API_KEY => 6,
+        SECRET_KIND_ANTHROPIC_API_KEY => 7,
+        SECRET_KIND_AZURE_ACCESS_TOKEN => 8,
+        SECRET_KIND_AZURE_IDENTITY_TOKEN => 9,
+        SECRET_KIND_DOCKER_HUB_PERSONAL_ACCESS_TOKEN => 10,
+        SECRET_KIND_GITHUB_APP_REFRESH_TOKEN => 11,
+        SECRET_KIND_GITHUB_APP_SERVER_TO_SERVER_TOKEN => 12,
+        SECRET_KIND_GITHUB_APP_USER_TO_SERVER_TOKEN => 13,
+        SECRET_KIND_GITHUB_CLASSIC_PERSONAL_ACCESS_TOKEN => 14,
+        SECRET_KIND_GITHUB_FINE_GRAINED_PERSONAL_ACCESS_TOKEN => 15,
+        SECRET_KIND_GITHUB_OAUTH_TOKEN => 16,
+        SECRET_KIND_HUGGINGFACE_API_KEY => 17,
+        SECRET_KIND_OPENAI_API_KEY => 18,
+        SECRET_KIND_PERPLEXITY_API_KEY => 19,
+        SECRET_KIND_STRIPE_SECRET_KEY => 20,
+        SECRET_KIND_STRIPE_RESTRICTED_KEY => 21,
+        SECRET_KIND_STRIPE_WEBHOOK_SECRET => 22,
+    };
+}
+
 # Message definitions
 
 # === Message: Grafeas::V1::Secret::SecretNote ===
@@ -161,7 +191,16 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: message Type: 9 ()
 
-# Enum: SecretStatus::Status
+# Enum: Grafeas::V1::Secret::SecretStatus::Status
+{
+    package Grafeas::V1::Secret::SecretStatus::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        UNKNOWN => 1,
+        VALID => 2,
+        INVALID => 3,
+    };
+}
 our $SecretStatus_STATUS_UNSPECIFIED = 0;
 our $SecretStatus_UNKNOWN = 1;
 our $SecretStatus_VALID = 2;
@@ -196,6 +235,62 @@ Grafeas::V1::Secret - Compiled Protocol Buffers messages for grafeas/v1/secret.p
 Auto-generated L<Protobuf> message classes compiled from C<grafeas/v1/secret.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Grafeas::V1::Secret::SecretKind
+
+Enum values are exposed as constants in C<Grafeas::V1::Secret::SecretKind> (e.g. C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_UNSPECIFIED> => C<0>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_UNKNOWN> => C<1>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_GCP_SERVICE_ACCOUNT_KEY> => C<2>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_GCP_API_KEY> => C<3>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_GCP_OAUTH2_CLIENT_CREDENTIALS> => C<4>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_GCP_OAUTH2_ACCESS_TOKEN> => C<5>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_ANTHROPIC_ADMIN_API_KEY> => C<6>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_ANTHROPIC_API_KEY> => C<7>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_AZURE_ACCESS_TOKEN> => C<8>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_AZURE_IDENTITY_TOKEN> => C<9>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_DOCKER_HUB_PERSONAL_ACCESS_TOKEN> => C<10>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_GITHUB_APP_REFRESH_TOKEN> => C<11>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_GITHUB_APP_SERVER_TO_SERVER_TOKEN> => C<12>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_GITHUB_APP_USER_TO_SERVER_TOKEN> => C<13>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_GITHUB_CLASSIC_PERSONAL_ACCESS_TOKEN> => C<14>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_GITHUB_FINE_GRAINED_PERSONAL_ACCESS_TOKEN> => C<15>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_GITHUB_OAUTH_TOKEN> => C<16>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_HUGGINGFACE_API_KEY> => C<17>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_OPENAI_API_KEY> => C<18>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_PERPLEXITY_API_KEY> => C<19>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_STRIPE_SECRET_KEY> => C<20>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_STRIPE_RESTRICTED_KEY> => C<21>
+
+=item * C<Grafeas::V1::Secret::SecretKind::SECRET_KIND_STRIPE_WEBHOOK_SECRET> => C<22>
+
+=back
 
 =head1 MESSAGES
 
@@ -296,17 +391,19 @@ Optional message about the status code.
 
 =back
 
-=head3 Enum: SecretStatus::Status
+=head3 Enum: Grafeas::V1::Secret::SecretStatus::Status
+
+Enum values are exposed as constants in C<Grafeas::V1::Secret::SecretStatus::Status> (e.g. C<Grafeas::V1::Secret::SecretStatus::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Secret::SecretStatus::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<UNKNOWN> => C<1>
+=item * C<Grafeas::V1::Secret::SecretStatus::Status::UNKNOWN> => C<1>
 
-=item * C<VALID> => C<2>
+=item * C<Grafeas::V1::Secret::SecretStatus::Status::VALID> => C<2>
 
-=item * C<INVALID> => C<3>
+=item * C<Grafeas::V1::Secret::SecretStatus::Status::INVALID> => C<3>
 
 =back
 

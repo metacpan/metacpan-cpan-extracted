@@ -408,6 +408,31 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseEngine ===
+{
+    package Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseEngine;
+    use constant {
+        DATABASE_ENGINE_UNSPECIFIED => 0,
+        MYSQL => 1,
+        POSTGRESQL => 2,
+        SQLSERVER => 3,
+        ORACLE => 4,
+        SPANNER => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseProvider ===
+{
+    package Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseProvider;
+    use constant {
+        DATABASE_PROVIDER_UNSPECIFIED => 0,
+        CLOUDSQL => 1,
+        RDS => 2,
+        AURORA => 3,
+        ALLOYDB => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseType ===
@@ -433,7 +458,28 @@ EOF
     # Field: source_database Type: 11 (.google.cloud.clouddms.logging.v1.DatabaseType)
     # Field: destination_database Type: 11 (.google.cloud.clouddms.logging.v1.DatabaseType)
 
-# Enum: LoggedMigrationJob::State
+# Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State
+{
+    package Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        MAINTENANCE => 1,
+        DRAFT => 2,
+        CREATING => 3,
+        NOT_STARTED => 4,
+        RUNNING => 5,
+        FAILED => 6,
+        COMPLETED => 7,
+        DELETING => 8,
+        STOPPING => 9,
+        STOPPED => 10,
+        DELETED => 11,
+        UPDATING => 12,
+        STARTING => 13,
+        RESTARTING => 14,
+        RESUMING => 15,
+    };
+}
 our $LoggedMigrationJob_STATE_UNSPECIFIED = 0;
 our $LoggedMigrationJob_MAINTENANCE = 1;
 our $LoggedMigrationJob_DRAFT = 2;
@@ -451,7 +497,18 @@ our $LoggedMigrationJob_STARTING = 13;
 our $LoggedMigrationJob_RESTARTING = 14;
 our $LoggedMigrationJob_RESUMING = 15;
 
-# Enum: LoggedMigrationJob::Phase
+# Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Phase
+{
+    package Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Phase;
+    use constant {
+        PHASE_UNSPECIFIED => 0,
+        FULL_DUMP => 1,
+        CDC => 2,
+        PROMOTE_IN_PROGRESS => 3,
+        WAITING_FOR_SOURCE_WRITES_TO_STOP => 4,
+        PREPARING_THE_DUMP => 5,
+    };
+}
 our $LoggedMigrationJob_PHASE_UNSPECIFIED = 0;
 our $LoggedMigrationJob_FULL_DUMP = 1;
 our $LoggedMigrationJob_CDC = 2;
@@ -459,12 +516,29 @@ our $LoggedMigrationJob_PROMOTE_IN_PROGRESS = 3;
 our $LoggedMigrationJob_WAITING_FOR_SOURCE_WRITES_TO_STOP = 4;
 our $LoggedMigrationJob_PREPARING_THE_DUMP = 5;
 
-# Enum: LoggedMigrationJob::Type
+# Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Type
+{
+    package Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        ONE_TIME => 1,
+        CONTINUOUS => 2,
+    };
+}
 our $LoggedMigrationJob_TYPE_UNSPECIFIED = 0;
 our $LoggedMigrationJob_ONE_TIME = 1;
 our $LoggedMigrationJob_CONTINUOUS = 2;
 
-# Enum: LoggedMigrationJob::ConnectivityType
+# Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::ConnectivityType
+{
+    package Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::ConnectivityType;
+    use constant {
+        CONNECTIVITY_TYPE_UNSPECIFIED => 0,
+        STATIC_IP => 1,
+        REVERSE_SSH => 2,
+        VPC_PEERING => 3,
+    };
+}
 our $LoggedMigrationJob_CONNECTIVITY_TYPE_UNSPECIFIED = 0;
 our $LoggedMigrationJob_STATIC_IP = 1;
 our $LoggedMigrationJob_REVERSE_SSH = 2;
@@ -475,7 +549,17 @@ our $LoggedMigrationJob_VPC_PEERING = 3;
     # Field: version Type: 14 (.google.cloud.clouddms.logging.v1.MySqlConnectionProfile.Version)
     # Field: cloud_sql_id Type: 9 ()
 
-# Enum: MySqlConnectionProfile::Version
+# Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::MySqlConnectionProfile::Version
+{
+    package Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::MySqlConnectionProfile::Version;
+    use constant {
+        VERSION_UNSPECIFIED => 0,
+        V5_5 => 1,
+        V5_6 => 2,
+        V5_7 => 3,
+        V8_0 => 4,
+    };
+}
 our $MySqlConnectionProfile_VERSION_UNSPECIFIED = 0;
 our $MySqlConnectionProfile_V5_5 = 1;
 our $MySqlConnectionProfile_V5_6 = 2;
@@ -487,7 +571,18 @@ our $MySqlConnectionProfile_V8_0 = 4;
     # Field: version Type: 14 (.google.cloud.clouddms.logging.v1.PostgreSqlConnectionProfile.Version)
     # Field: cloud_sql_id Type: 9 ()
 
-# Enum: PostgreSqlConnectionProfile::Version
+# Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::PostgreSqlConnectionProfile::Version
+{
+    package Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::PostgreSqlConnectionProfile::Version;
+    use constant {
+        VERSION_UNSPECIFIED => 0,
+        V9_6 => 1,
+        V11 => 2,
+        V10 => 3,
+        V12 => 4,
+        V13 => 5,
+    };
+}
 our $PostgreSqlConnectionProfile_VERSION_UNSPECIFIED = 0;
 our $PostgreSqlConnectionProfile_V9_6 = 1;
 our $PostgreSqlConnectionProfile_V11 = 2;
@@ -503,7 +598,16 @@ our $PostgreSqlConnectionProfile_V13 = 5;
     # Fields for OracleConnectionProfile
     # Field: connectivity_type Type: 14 (.google.cloud.clouddms.logging.v1.OracleConnectionProfile.ConnectivityType)
 
-# Enum: OracleConnectionProfile::ConnectivityType
+# Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::OracleConnectionProfile::ConnectivityType
+{
+    package Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::OracleConnectionProfile::ConnectivityType;
+    use constant {
+        CONNECTIVITY_TYPE_UNSPECIFIED => 0,
+        STATIC_SERVICE_IP => 1,
+        FORWARD_SSH_TUNNEL => 2,
+        PRIVATE_CONNECTIVITY => 3,
+    };
+}
 our $OracleConnectionProfile_CONNECTIVITY_TYPE_UNSPECIFIED = 0;
 our $OracleConnectionProfile_STATIC_SERVICE_IP = 1;
 our $OracleConnectionProfile_FORWARD_SSH_TUNNEL = 2;
@@ -522,7 +626,20 @@ our $OracleConnectionProfile_PRIVATE_CONNECTIVITY = 3;
     # Field: error Type: 11 (.google.rpc.Status)
     # Field: provider Type: 14 (.google.cloud.clouddms.logging.v1.DatabaseProvider)
 
-# Enum: LoggedConnectionProfile::State
+# Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State
+{
+    package Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        DRAFT => 1,
+        CREATING => 2,
+        READY => 3,
+        UPDATING => 4,
+        DELETING => 5,
+        DELETED => 6,
+        FAILED => 7,
+    };
+}
 our $LoggedConnectionProfile_STATE_UNSPECIFIED = 0;
 our $LoggedConnectionProfile_DRAFT = 1;
 our $LoggedConnectionProfile_CREATING = 2;
@@ -559,7 +676,19 @@ our $LoggedConnectionProfile_FAILED = 7;
     # Field: error Type: 11 (.google.rpc.Status)
     # Field: vpc_peering_config Type: 11 (.google.cloud.clouddms.logging.v1.VpcPeeringConfig)
 
-# Enum: LoggedPrivateConnection::State
+# Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedPrivateConnection::State
+{
+    package Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedPrivateConnection::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        CREATED => 2,
+        FAILED => 3,
+        DELETING => 4,
+        FAILED_TO_DELETE => 5,
+        DELETED => 6,
+    };
+}
 our $LoggedPrivateConnection_STATE_UNSPECIFIED = 0;
 our $LoggedPrivateConnection_CREATING = 1;
 our $LoggedPrivateConnection_CREATED = 2;
@@ -616,6 +745,46 @@ Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs - Compiled Protocol B
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/clouddms/logging/v1/clouddms_platform_logs.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseEngine
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseEngine> (e.g. C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseEngine::DATABASE_ENGINE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseEngine::DATABASE_ENGINE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseEngine::MYSQL> => C<1>
+
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseEngine::POSTGRESQL> => C<2>
+
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseEngine::SQLSERVER> => C<3>
+
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseEngine::ORACLE> => C<4>
+
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseEngine::SPANNER> => C<5>
+
+=back
+
+=head2 Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseProvider
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseProvider> (e.g. C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseProvider::DATABASE_PROVIDER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseProvider::DATABASE_PROVIDER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseProvider::CLOUDSQL> => C<1>
+
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseProvider::RDS> => C<2>
+
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseProvider::AURORA> => C<3>
+
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::DatabaseProvider::ALLOYDB> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -747,85 +916,93 @@ Required. The indicative destination database.
 
 =back
 
-=head3 Enum: LoggedMigrationJob::State
+=head3 Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State> (e.g. C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<MAINTENANCE> => C<1>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::MAINTENANCE> => C<1>
 
-=item * C<DRAFT> => C<2>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::DRAFT> => C<2>
 
-=item * C<CREATING> => C<3>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::CREATING> => C<3>
 
-=item * C<NOT_STARTED> => C<4>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::NOT_STARTED> => C<4>
 
-=item * C<RUNNING> => C<5>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::RUNNING> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::FAILED> => C<6>
 
-=item * C<COMPLETED> => C<7>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::COMPLETED> => C<7>
 
-=item * C<DELETING> => C<8>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::DELETING> => C<8>
 
-=item * C<STOPPING> => C<9>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::STOPPING> => C<9>
 
-=item * C<STOPPED> => C<10>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::STOPPED> => C<10>
 
-=item * C<DELETED> => C<11>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::DELETED> => C<11>
 
-=item * C<UPDATING> => C<12>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::UPDATING> => C<12>
 
-=item * C<STARTING> => C<13>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::STARTING> => C<13>
 
-=item * C<RESTARTING> => C<14>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::RESTARTING> => C<14>
 
-=item * C<RESUMING> => C<15>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::State::RESUMING> => C<15>
 
 =back
 
-=head3 Enum: LoggedMigrationJob::Phase
+=head3 Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Phase
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Phase> (e.g. C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Phase::PHASE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PHASE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Phase::PHASE_UNSPECIFIED> => C<0>
 
-=item * C<FULL_DUMP> => C<1>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Phase::FULL_DUMP> => C<1>
 
-=item * C<CDC> => C<2>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Phase::CDC> => C<2>
 
-=item * C<PROMOTE_IN_PROGRESS> => C<3>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Phase::PROMOTE_IN_PROGRESS> => C<3>
 
-=item * C<WAITING_FOR_SOURCE_WRITES_TO_STOP> => C<4>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Phase::WAITING_FOR_SOURCE_WRITES_TO_STOP> => C<4>
 
-=item * C<PREPARING_THE_DUMP> => C<5>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Phase::PREPARING_THE_DUMP> => C<5>
 
 =back
 
-=head3 Enum: LoggedMigrationJob::Type
+=head3 Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Type> (e.g. C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ONE_TIME> => C<1>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Type::ONE_TIME> => C<1>
 
-=item * C<CONTINUOUS> => C<2>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::Type::CONTINUOUS> => C<2>
 
 =back
 
-=head3 Enum: LoggedMigrationJob::ConnectivityType
+=head3 Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::ConnectivityType
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::ConnectivityType> (e.g. C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::ConnectivityType::CONNECTIVITY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTIVITY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::ConnectivityType::CONNECTIVITY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STATIC_IP> => C<1>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::ConnectivityType::STATIC_IP> => C<1>
 
-=item * C<REVERSE_SSH> => C<2>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::ConnectivityType::REVERSE_SSH> => C<2>
 
-=item * C<VPC_PEERING> => C<3>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedMigrationJob::ConnectivityType::VPC_PEERING> => C<3>
 
 =back
 
@@ -853,19 +1030,21 @@ The Cloud SQL id for a Cloud SQL instance.
 
 =back
 
-=head3 Enum: MySqlConnectionProfile::Version
+=head3 Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::MySqlConnectionProfile::Version
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::MySqlConnectionProfile::Version> (e.g. C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::MySqlConnectionProfile::Version::VERSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VERSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::MySqlConnectionProfile::Version::VERSION_UNSPECIFIED> => C<0>
 
-=item * C<V5_5> => C<1>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::MySqlConnectionProfile::Version::V5_5> => C<1>
 
-=item * C<V5_6> => C<2>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::MySqlConnectionProfile::Version::V5_6> => C<2>
 
-=item * C<V5_7> => C<3>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::MySqlConnectionProfile::Version::V5_7> => C<3>
 
-=item * C<V8_0> => C<4>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::MySqlConnectionProfile::Version::V8_0> => C<4>
 
 =back
 
@@ -893,21 +1072,23 @@ The Cloud SQL id for a Cloud SQL instance.
 
 =back
 
-=head3 Enum: PostgreSqlConnectionProfile::Version
+=head3 Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::PostgreSqlConnectionProfile::Version
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::PostgreSqlConnectionProfile::Version> (e.g. C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::PostgreSqlConnectionProfile::Version::VERSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VERSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::PostgreSqlConnectionProfile::Version::VERSION_UNSPECIFIED> => C<0>
 
-=item * C<V9_6> => C<1>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::PostgreSqlConnectionProfile::Version::V9_6> => C<1>
 
-=item * C<V11> => C<2>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::PostgreSqlConnectionProfile::Version::V11> => C<2>
 
-=item * C<V10> => C<3>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::PostgreSqlConnectionProfile::Version::V10> => C<3>
 
-=item * C<V12> => C<4>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::PostgreSqlConnectionProfile::Version::V12> => C<4>
 
-=item * C<V13> => C<5>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::PostgreSqlConnectionProfile::Version::V13> => C<5>
 
 =back
 
@@ -947,17 +1128,19 @@ Required. Type of connectivity to source database.
 
 =back
 
-=head3 Enum: OracleConnectionProfile::ConnectivityType
+=head3 Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::OracleConnectionProfile::ConnectivityType
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::OracleConnectionProfile::ConnectivityType> (e.g. C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::OracleConnectionProfile::ConnectivityType::CONNECTIVITY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTIVITY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::OracleConnectionProfile::ConnectivityType::CONNECTIVITY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STATIC_SERVICE_IP> => C<1>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::OracleConnectionProfile::ConnectivityType::STATIC_SERVICE_IP> => C<1>
 
-=item * C<FORWARD_SSH_TUNNEL> => C<2>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::OracleConnectionProfile::ConnectivityType::FORWARD_SSH_TUNNEL> => C<2>
 
-=item * C<PRIVATE_CONNECTIVITY> => C<3>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::OracleConnectionProfile::ConnectivityType::PRIVATE_CONNECTIVITY> => C<3>
 
 =back
 
@@ -1034,25 +1217,27 @@ The database provider.
 
 =back
 
-=head3 Enum: LoggedConnectionProfile::State
+=head3 Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State> (e.g. C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<DRAFT> => C<1>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State::DRAFT> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State::CREATING> => C<2>
 
-=item * C<READY> => C<3>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State::READY> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State::UPDATING> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State::DELETING> => C<5>
 
-=item * C<DELETED> => C<6>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State::DELETED> => C<6>
 
-=item * C<FAILED> => C<7>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedConnectionProfile::State::FAILED> => C<7>
 
 =back
 
@@ -1201,23 +1386,25 @@ VPC Peering Config.
 
 =back
 
-=head3 Enum: LoggedPrivateConnection::State
+=head3 Enum: Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedPrivateConnection::State
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedPrivateConnection::State> (e.g. C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedPrivateConnection::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedPrivateConnection::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedPrivateConnection::State::CREATING> => C<1>
 
-=item * C<CREATED> => C<2>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedPrivateConnection::State::CREATED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedPrivateConnection::State::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedPrivateConnection::State::DELETING> => C<4>
 
-=item * C<FAILED_TO_DELETE> => C<5>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedPrivateConnection::State::FAILED_TO_DELETE> => C<5>
 
-=item * C<DELETED> => C<6>
+=item * C<Google::Cloud::Clouddms::Logging::V1::ClouddmsPlatformLogs::LoggedPrivateConnection::State::DELETED> => C<6>
 
 =back
 

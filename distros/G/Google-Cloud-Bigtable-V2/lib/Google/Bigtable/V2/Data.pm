@@ -962,7 +962,15 @@ EOF
     # Field: delete_from_row Type: 11 (.google.bigtable.v2.Mutation.DeleteFromRow)
     # Field: timestamp_origin Type: 14 (.google.bigtable.v2.Mutation.TimestampOrigin)
 
-# Enum: Mutation::TimestampOrigin
+# Enum: Google::Bigtable::V2::Data::Mutation::TimestampOrigin
+{
+    package Google::Bigtable::V2::Data::Mutation::TimestampOrigin;
+    use constant {
+        TIMESTAMP_ORIGIN_UNSPECIFIED => 0,
+        USER_SPECIFIED => 1,
+        CLIENT_AUTO_GENERATED => 2,
+    };
+}
 our $Mutation_TIMESTAMP_ORIGIN_UNSPECIFIED = 0;
 our $Mutation_USER_SPECIFIED = 1;
 our $Mutation_CLIENT_AUTO_GENERATED = 2;
@@ -1815,15 +1823,17 @@ Optional. The origin of the timestamp in this mutation.
 
 =back
 
-=head3 Enum: Mutation::TimestampOrigin
+=head3 Enum: Google::Bigtable::V2::Data::Mutation::TimestampOrigin
+
+Enum values are exposed as constants in C<Google::Bigtable::V2::Data::Mutation::TimestampOrigin> (e.g. C<Google::Bigtable::V2::Data::Mutation::TimestampOrigin::TIMESTAMP_ORIGIN_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIMESTAMP_ORIGIN_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::V2::Data::Mutation::TimestampOrigin::TIMESTAMP_ORIGIN_UNSPECIFIED> => C<0>
 
-=item * C<USER_SPECIFIED> => C<1>
+=item * C<Google::Bigtable::V2::Data::Mutation::TimestampOrigin::USER_SPECIFIED> => C<1>
 
-=item * C<CLIENT_AUTO_GENERATED> => C<2>
+=item * C<Google::Bigtable::V2::Data::Mutation::TimestampOrigin::CLIENT_AUTO_GENERATED> => C<2>
 
 =back
 

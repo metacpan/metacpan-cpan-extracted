@@ -1,0 +1,7 @@
+Revision history for Logic-Relational-MCP
+
+0.10    2026-11-28
+        - Initial release of Logic::Relational::MCP
+        - Model Context Protocol (MCP) server wrapper for Logic::Relational (>= 0.04)
+        - Supports stdio and HTTP transports via MCP::Server
+        - Read-only JSON-Datalog querying and schema introspection with server-side safety guardrails

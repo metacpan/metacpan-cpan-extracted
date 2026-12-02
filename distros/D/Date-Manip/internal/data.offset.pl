@@ -473,7 +473,7 @@ $def_off{1} = {
                '-03:32:36' => 'America/La_Paz',
                '-04:00:00' => 'America/New_York',
                '-04:30:00' => 'America/Santo_Domingo',
-               '-05:00:00' => [ 'America/Chicago' => 'America/Winnipeg' ],
+               '-05:00:00' => [ 'America/Chicago' => 'America/Chicago' ],
                '-05:30:00' => 'America/Belize',
                '-06:00:00' => 'America/Denver',
                '-07:00:00' => 'America/Los_Angeles',

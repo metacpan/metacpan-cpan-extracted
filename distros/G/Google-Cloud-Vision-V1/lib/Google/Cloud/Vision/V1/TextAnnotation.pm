@@ -243,7 +243,18 @@ EOF
     # Field: block_type Type: 14 (.google.cloud.vision.v1.Block.BlockType)
     # Field: confidence Type: 2 ()
 
-# Enum: Block::BlockType
+# Enum: Google::Cloud::Vision::V1::TextAnnotation::Block::BlockType
+{
+    package Google::Cloud::Vision::V1::TextAnnotation::Block::BlockType;
+    use constant {
+        UNKNOWN => 0,
+        TEXT => 1,
+        TABLE => 2,
+        PICTURE => 3,
+        RULER => 4,
+        BARCODE => 5,
+    };
+}
 our $Block_UNKNOWN = 0;
 our $Block_TEXT = 1;
 our $Block_TABLE = 2;
@@ -445,21 +456,23 @@ Confidence of the OCR results on the block. Range [0, 1].
 
 =back
 
-=head3 Enum: Block::BlockType
+=head3 Enum: Google::Cloud::Vision::V1::TextAnnotation::Block::BlockType
+
+Enum values are exposed as constants in C<Google::Cloud::Vision::V1::TextAnnotation::Block::BlockType> (e.g. C<Google::Cloud::Vision::V1::TextAnnotation::Block::BlockType::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Vision::V1::TextAnnotation::Block::BlockType::UNKNOWN> => C<0>
 
-=item * C<TEXT> => C<1>
+=item * C<Google::Cloud::Vision::V1::TextAnnotation::Block::BlockType::TEXT> => C<1>
 
-=item * C<TABLE> => C<2>
+=item * C<Google::Cloud::Vision::V1::TextAnnotation::Block::BlockType::TABLE> => C<2>
 
-=item * C<PICTURE> => C<3>
+=item * C<Google::Cloud::Vision::V1::TextAnnotation::Block::BlockType::PICTURE> => C<3>
 
-=item * C<RULER> => C<4>
+=item * C<Google::Cloud::Vision::V1::TextAnnotation::Block::BlockType::RULER> => C<4>
 
-=item * C<BARCODE> => C<5>
+=item * C<Google::Cloud::Vision::V1::TextAnnotation::Block::BlockType::BARCODE> => C<5>
 
 =back
 

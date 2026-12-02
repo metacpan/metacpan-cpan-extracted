@@ -279,6 +279,19 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationErrorCategory ===
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationErrorCategory;
+    use constant {
+        UNIT_OPERATION_ERROR_CATEGORY_UNSPECIFIED => 0,
+        NOT_APPLICABLE => 1,
+        FATAL => 2,
+        RETRIABLE => 3,
+        IGNORABLE => 4,
+        STANDARD => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::Blueprint ===
@@ -293,7 +306,18 @@ EOF
     # Field: type Type: 14 (.google.cloud.saasplatform.saasservicemgmt.v1.UnitVariable.Type)
     # Field: value Type: 9 ()
 
-# Enum: UnitVariable::Type
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitVariable::Type
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitVariable::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        STRING => 1,
+        INT => 2,
+        BOOL => 3,
+        STRUCT => 4,
+        LIST => 5,
+    };
+}
 our $UnitVariable_TYPE_UNSPECIFIED = 0;
 our $UnitVariable_STRING = 1;
 our $UnitVariable_INT = 2;
@@ -309,13 +333,35 @@ our $UnitVariable_LIST = 5;
     # Field: message Type: 9 ()
     # Field: reason Type: 9 ()
 
-# Enum: UnitCondition::Status
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Status
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        STATUS_UNKNOWN => 1,
+        STATUS_TRUE => 2,
+        STATUS_FALSE => 3,
+    };
+}
 our $UnitCondition_STATUS_UNSPECIFIED = 0;
 our $UnitCondition_STATUS_UNKNOWN = 1;
 our $UnitCondition_STATUS_TRUE = 2;
 our $UnitCondition_STATUS_FALSE = 3;
 
-# Enum: UnitCondition::Type
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TYPE_READY => 1,
+        TYPE_UPDATING => 2,
+        TYPE_PROVISIONED => 3,
+        TYPE_OPERATION_ERROR => 4,
+        TYPE_FLAGS_CONFIG_INITIALIZED => 5,
+        TYPE_APP_CREATED_OR_ALREADY_EXISTS => 6,
+        TYPE_APP_COMPONENTS_REGISTERED => 7,
+    };
+}
 our $UnitCondition_TYPE_UNSPECIFIED = 0;
 our $UnitCondition_TYPE_READY = 1;
 our $UnitCondition_TYPE_UPDATING = 2;
@@ -333,13 +379,35 @@ our $UnitCondition_TYPE_APP_COMPONENTS_REGISTERED = 7;
     # Field: message Type: 9 ()
     # Field: reason Type: 9 ()
 
-# Enum: UnitOperationCondition::Status
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Status
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        STATUS_UNKNOWN => 1,
+        STATUS_TRUE => 2,
+        STATUS_FALSE => 3,
+    };
+}
 our $UnitOperationCondition_STATUS_UNSPECIFIED = 0;
 our $UnitOperationCondition_STATUS_UNKNOWN = 1;
 our $UnitOperationCondition_STATUS_TRUE = 2;
 our $UnitOperationCondition_STATUS_FALSE = 3;
 
-# Enum: UnitOperationCondition::Type
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TYPE_SCHEDULED => 2,
+        TYPE_RUNNING => 3,
+        TYPE_SUCCEEDED => 4,
+        TYPE_CANCELLED => 5,
+        TYPE_APP_CREATED => 6,
+        TYPE_APP_COMPONENTS_REGISTERED => 7,
+        TYPE_WORKLOAD_SUCCEEDED => 8,
+    };
+}
 our $UnitOperationCondition_TYPE_UNSPECIFIED = 0;
 our $UnitOperationCondition_TYPE_SCHEDULED = 2;
 our $UnitOperationCondition_TYPE_RUNNING = 3;
@@ -357,13 +425,30 @@ our $UnitOperationCondition_TYPE_WORKLOAD_SUCCEEDED = 8;
     # Field: message Type: 9 ()
     # Field: reason Type: 9 ()
 
-# Enum: SaasCondition::Status
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Status
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        STATUS_UNKNOWN => 1,
+        STATUS_TRUE => 2,
+        STATUS_FALSE => 3,
+    };
+}
 our $SaasCondition_STATUS_UNSPECIFIED = 0;
 our $SaasCondition_STATUS_UNKNOWN = 1;
 our $SaasCondition_STATUS_TRUE = 2;
 our $SaasCondition_STATUS_FALSE = 3;
 
-# Enum: SaasCondition::Type
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Type
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TYPE_READY => 1,
+        TYPE_SYNCHRONIZED => 2,
+    };
+}
 our $SaasCondition_TYPE_UNSPECIFIED = 0;
 our $SaasCondition_TYPE_READY = 1;
 our $SaasCondition_TYPE_SYNCHRONIZED = 2;
@@ -412,6 +497,28 @@ Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common - Compiled Protocol Buf
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/saasplatform/saasservicemgmt/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationErrorCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationErrorCategory> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationErrorCategory::UNIT_OPERATION_ERROR_CATEGORY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationErrorCategory::UNIT_OPERATION_ERROR_CATEGORY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationErrorCategory::NOT_APPLICABLE> => C<1>
+
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationErrorCategory::FATAL> => C<2>
+
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationErrorCategory::RETRIABLE> => C<3>
+
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationErrorCategory::IGNORABLE> => C<4>
+
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationErrorCategory::STANDARD> => C<5>
+
+=back
 
 =head1 MESSAGES
 
@@ -482,21 +589,23 @@ Optional. String encoded value for the variable.
 
 =back
 
-=head3 Enum: UnitVariable::Type
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitVariable::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitVariable::Type> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitVariable::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitVariable::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitVariable::Type::STRING> => C<1>
 
-=item * C<INT> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitVariable::Type::INT> => C<2>
 
-=item * C<BOOL> => C<3>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitVariable::Type::BOOL> => C<3>
 
-=item * C<STRUCT> => C<4>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitVariable::Type::STRUCT> => C<4>
 
-=item * C<LIST> => C<5>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitVariable::Type::LIST> => C<5>
 
 =back
 
@@ -544,39 +653,43 @@ Required. Brief reason for the condition's last transition.
 
 =back
 
-=head3 Enum: UnitCondition::Status
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Status
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Status> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<STATUS_UNKNOWN> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Status::STATUS_UNKNOWN> => C<1>
 
-=item * C<STATUS_TRUE> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Status::STATUS_TRUE> => C<2>
 
-=item * C<STATUS_FALSE> => C<3>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Status::STATUS_FALSE> => C<3>
 
 =back
 
-=head3 Enum: UnitCondition::Type
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TYPE_READY> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type::TYPE_READY> => C<1>
 
-=item * C<TYPE_UPDATING> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type::TYPE_UPDATING> => C<2>
 
-=item * C<TYPE_PROVISIONED> => C<3>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type::TYPE_PROVISIONED> => C<3>
 
-=item * C<TYPE_OPERATION_ERROR> => C<4>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type::TYPE_OPERATION_ERROR> => C<4>
 
-=item * C<TYPE_FLAGS_CONFIG_INITIALIZED> => C<5>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type::TYPE_FLAGS_CONFIG_INITIALIZED> => C<5>
 
-=item * C<TYPE_APP_CREATED_OR_ALREADY_EXISTS> => C<6>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type::TYPE_APP_CREATED_OR_ALREADY_EXISTS> => C<6>
 
-=item * C<TYPE_APP_COMPONENTS_REGISTERED> => C<7>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitCondition::Type::TYPE_APP_COMPONENTS_REGISTERED> => C<7>
 
 =back
 
@@ -625,39 +738,43 @@ Required. Brief reason for the condition's last transition.
 
 =back
 
-=head3 Enum: UnitOperationCondition::Status
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Status
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Status> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<STATUS_UNKNOWN> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Status::STATUS_UNKNOWN> => C<1>
 
-=item * C<STATUS_TRUE> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Status::STATUS_TRUE> => C<2>
 
-=item * C<STATUS_FALSE> => C<3>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Status::STATUS_FALSE> => C<3>
 
 =back
 
-=head3 Enum: UnitOperationCondition::Type
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TYPE_SCHEDULED> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type::TYPE_SCHEDULED> => C<2>
 
-=item * C<TYPE_RUNNING> => C<3>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type::TYPE_RUNNING> => C<3>
 
-=item * C<TYPE_SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type::TYPE_SUCCEEDED> => C<4>
 
-=item * C<TYPE_CANCELLED> => C<5>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type::TYPE_CANCELLED> => C<5>
 
-=item * C<TYPE_APP_CREATED> => C<6>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type::TYPE_APP_CREATED> => C<6>
 
-=item * C<TYPE_APP_COMPONENTS_REGISTERED> => C<7>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type::TYPE_APP_COMPONENTS_REGISTERED> => C<7>
 
-=item * C<TYPE_WORKLOAD_SUCCEEDED> => C<8>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::UnitOperationCondition::Type::TYPE_WORKLOAD_SUCCEEDED> => C<8>
 
 =back
 
@@ -704,29 +821,33 @@ Required. Brief reason for the condition's last transition.
 
 =back
 
-=head3 Enum: SaasCondition::Status
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Status
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Status> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<STATUS_UNKNOWN> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Status::STATUS_UNKNOWN> => C<1>
 
-=item * C<STATUS_TRUE> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Status::STATUS_TRUE> => C<2>
 
-=item * C<STATUS_FALSE> => C<3>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Status::STATUS_FALSE> => C<3>
 
 =back
 
-=head3 Enum: SaasCondition::Type
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Type> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TYPE_READY> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Type::TYPE_READY> => C<1>
 
-=item * C<TYPE_SYNCHRONIZED> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::Common::SaasCondition::Type::TYPE_SYNCHRONIZED> => C<2>
 
 =back
 

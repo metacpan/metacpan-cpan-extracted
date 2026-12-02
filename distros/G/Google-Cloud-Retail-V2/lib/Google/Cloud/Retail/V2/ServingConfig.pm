@@ -285,7 +285,15 @@ EOF
     # Field: personalization_spec Type: 11 (.google.cloud.retail.v2.SearchRequest.PersonalizationSpec)
     # Field: solution_types Type: 14 (.google.cloud.retail.v2.SolutionType)
 
-# Enum: ServingConfig::DiversityType
+# Enum: Google::Cloud::Retail::V2::ServingConfig::ServingConfig::DiversityType
+{
+    package Google::Cloud::Retail::V2::ServingConfig::ServingConfig::DiversityType;
+    use constant {
+        DIVERSITY_TYPE_UNSPECIFIED => 0,
+        RULE_BASED_DIVERSITY => 2,
+        DATA_DRIVEN_DIVERSITY => 3,
+    };
+}
 our $ServingConfig_DIVERSITY_TYPE_UNSPECIFIED = 0;
 our $ServingConfig_RULE_BASED_DIVERSITY = 2;
 our $ServingConfig_DATA_DRIVEN_DIVERSITY = 3;
@@ -616,15 +624,17 @@ be associated with. Currently we support setting only one type of solution.
 
 =back
 
-=head3 Enum: ServingConfig::DiversityType
+=head3 Enum: Google::Cloud::Retail::V2::ServingConfig::ServingConfig::DiversityType
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::ServingConfig::ServingConfig::DiversityType> (e.g. C<Google::Cloud::Retail::V2::ServingConfig::ServingConfig::DiversityType::DIVERSITY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIVERSITY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::ServingConfig::ServingConfig::DiversityType::DIVERSITY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<RULE_BASED_DIVERSITY> => C<2>
+=item * C<Google::Cloud::Retail::V2::ServingConfig::ServingConfig::DiversityType::RULE_BASED_DIVERSITY> => C<2>
 
-=item * C<DATA_DRIVEN_DIVERSITY> => C<3>
+=item * C<Google::Cloud::Retail::V2::ServingConfig::ServingConfig::DiversityType::DATA_DRIVEN_DIVERSITY> => C<3>
 
 =back
 

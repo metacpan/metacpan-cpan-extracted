@@ -124,7 +124,19 @@ EOF
     # Field: execution_template Type: 11 (.google.cloud.notebooks.v1.ExecutionTemplate)
     # Field: recent_executions Type: 11 (.google.cloud.notebooks.v1.Execution)
 
-# Enum: Schedule::State
+# Enum: Google::Cloud::Notebooks::V1::Schedule::Schedule::State
+{
+    package Google::Cloud::Notebooks::V1::Schedule::Schedule::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        PAUSED => 2,
+        DISABLED => 3,
+        UPDATE_FAILED => 4,
+        INITIALIZING => 5,
+        DELETING => 6,
+    };
+}
 our $Schedule_STATE_UNSPECIFIED = 0;
 our $Schedule_ENABLED = 1;
 our $Schedule_PAUSED = 2;
@@ -256,23 +268,25 @@ corresponding states.
 
 =back
 
-=head3 Enum: Schedule::State
+=head3 Enum: Google::Cloud::Notebooks::V1::Schedule::Schedule::State
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Schedule::Schedule::State> (e.g. C<Google::Cloud::Notebooks::V1::Schedule::Schedule::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Schedule::Schedule::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Schedule::Schedule::State::ENABLED> => C<1>
 
-=item * C<PAUSED> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Schedule::Schedule::State::PAUSED> => C<2>
 
-=item * C<DISABLED> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Schedule::Schedule::State::DISABLED> => C<3>
 
-=item * C<UPDATE_FAILED> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Schedule::Schedule::State::UPDATE_FAILED> => C<4>
 
-=item * C<INITIALIZING> => C<5>
+=item * C<Google::Cloud::Notebooks::V1::Schedule::Schedule::State::INITIALIZING> => C<5>
 
-=item * C<DELETING> => C<6>
+=item * C<Google::Cloud::Notebooks::V1::Schedule::Schedule::State::DELETING> => C<6>
 
 =back
 

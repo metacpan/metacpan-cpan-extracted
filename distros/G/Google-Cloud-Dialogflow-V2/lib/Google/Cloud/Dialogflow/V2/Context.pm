@@ -326,22 +326,6 @@ EOF
 # === Service Client: Google::Cloud::Dialogflow::V2::Context::ContextsClient ===
 package Google::Cloud::Dialogflow::V2::Context::ContextsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::Context::ContextsClient
-
-Client stub representing the remote C<Contexts> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -469,11 +453,62 @@ Google::Cloud::Dialogflow::V2::Context - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::Context::ContextsClient->new();
+    my $resp   = $client->list_contexts($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/context.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::Context::ContextsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.Contexts> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::Context::ContextsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_contexts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Contexts.ListContexts>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Context::ListContextsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Context::ListContextsResponse> object.
+
+=item * B<get_context>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Contexts.GetContext>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Context::GetContextRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Context::Context> object.
+
+=item * B<create_context>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Contexts.CreateContext>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Context::CreateContextRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Context::Context> object.
+
+=item * B<update_context>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Contexts.UpdateContext>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Context::UpdateContextRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Context::Context> object.
+
+=item * B<delete_context>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Contexts.DeleteContext>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Context::DeleteContextRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<delete_all_contexts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Contexts.DeleteAllContexts>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Context::DeleteAllContextsRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

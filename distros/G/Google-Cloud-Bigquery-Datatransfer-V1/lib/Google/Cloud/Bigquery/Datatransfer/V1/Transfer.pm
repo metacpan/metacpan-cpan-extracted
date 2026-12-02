@@ -399,6 +399,29 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferType ===
+{
+    package Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferType;
+    use constant {
+        TRANSFER_TYPE_UNSPECIFIED => 0,
+        BATCH => 1,
+        STREAMING => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferState ===
+{
+    package Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferState;
+    use constant {
+        TRANSFER_STATE_UNSPECIFIED => 0,
+        PENDING => 2,
+        RUNNING => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+        CANCELLED => 6,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Bigquery::Datatransfer::V1::Transfer::EmailPreferences ===
@@ -485,7 +508,16 @@ EOF
     # Field: severity Type: 14 (.google.cloud.bigquery.datatransfer.v1.TransferMessage.MessageSeverity)
     # Field: message_text Type: 9 ()
 
-# Enum: TransferMessage::MessageSeverity
+# Enum: Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferMessage::MessageSeverity
+{
+    package Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferMessage::MessageSeverity;
+    use constant {
+        MESSAGE_SEVERITY_UNSPECIFIED => 0,
+        INFO => 1,
+        WARNING => 2,
+        ERROR => 3,
+    };
+}
 our $TransferMessage_MESSAGE_SEVERITY_UNSPECIFIED = 0;
 our $TransferMessage_INFO = 1;
 our $TransferMessage_WARNING = 2;
@@ -524,6 +556,42 @@ Google::Cloud::Bigquery::Datatransfer::V1::Transfer - Compiled Protocol Buffers 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/datatransfer/v1/transfer.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferType> (e.g. C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferType::TRANSFER_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferType::TRANSFER_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferType::BATCH> => C<1>
+
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferType::STREAMING> => C<2>
+
+=back
+
+=head2 Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferState
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferState> (e.g. C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferState::TRANSFER_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferState::TRANSFER_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferState::PENDING> => C<2>
+
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferState::RUNNING> => C<3>
+
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferState::SUCCEEDED> => C<4>
+
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferState::FAILED> => C<5>
+
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferState::CANCELLED> => C<6>
+
+=back
 
 =head1 MESSAGES
 
@@ -1066,17 +1134,19 @@ Message text.
 
 =back
 
-=head3 Enum: TransferMessage::MessageSeverity
+=head3 Enum: Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferMessage::MessageSeverity
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferMessage::MessageSeverity> (e.g. C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferMessage::MessageSeverity::MESSAGE_SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MESSAGE_SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferMessage::MessageSeverity::MESSAGE_SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<INFO> => C<1>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferMessage::MessageSeverity::INFO> => C<1>
 
-=item * C<WARNING> => C<2>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferMessage::MessageSeverity::WARNING> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferMessage::MessageSeverity::ERROR> => C<3>
 
 =back
 

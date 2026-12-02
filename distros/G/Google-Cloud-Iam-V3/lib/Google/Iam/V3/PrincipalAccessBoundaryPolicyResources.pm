@@ -157,7 +157,14 @@ EOF
     # Field: resources Type: 9 ()
     # Field: effect Type: 14 (.google.iam.v3.PrincipalAccessBoundaryPolicyRule.Effect)
 
-# Enum: PrincipalAccessBoundaryPolicyRule::Effect
+# Enum: Google::Iam::V3::PrincipalAccessBoundaryPolicyResources::PrincipalAccessBoundaryPolicyRule::Effect
+{
+    package Google::Iam::V3::PrincipalAccessBoundaryPolicyResources::PrincipalAccessBoundaryPolicyRule::Effect;
+    use constant {
+        EFFECT_UNSPECIFIED => 0,
+        ALLOW => 1,
+    };
+}
 our $PrincipalAccessBoundaryPolicyRule_EFFECT_UNSPECIFIED = 0;
 our $PrincipalAccessBoundaryPolicyRule_ALLOW = 1;
 
@@ -342,13 +349,15 @@ rule.
 
 =back
 
-=head3 Enum: PrincipalAccessBoundaryPolicyRule::Effect
+=head3 Enum: Google::Iam::V3::PrincipalAccessBoundaryPolicyResources::PrincipalAccessBoundaryPolicyRule::Effect
+
+Enum values are exposed as constants in C<Google::Iam::V3::PrincipalAccessBoundaryPolicyResources::PrincipalAccessBoundaryPolicyRule::Effect> (e.g. C<Google::Iam::V3::PrincipalAccessBoundaryPolicyResources::PrincipalAccessBoundaryPolicyRule::Effect::EFFECT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EFFECT_UNSPECIFIED> => C<0>
+=item * C<Google::Iam::V3::PrincipalAccessBoundaryPolicyResources::PrincipalAccessBoundaryPolicyRule::Effect::EFFECT_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Iam::V3::PrincipalAccessBoundaryPolicyResources::PrincipalAccessBoundaryPolicyRule::Effect::ALLOW> => C<1>
 
 =back
 

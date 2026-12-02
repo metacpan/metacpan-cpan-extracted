@@ -3112,22 +3112,6 @@ EOF
 # === Service Client: Google::Cloud::Channel::V1::Service::CloudChannelServiceClient ===
 package Google::Cloud::Channel::V1::Service::CloudChannelServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Channel::V1::Service::CloudChannelServiceClient
-
-Client stub representing the remote C<CloudChannelService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<channel.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -3814,11 +3798,277 @@ Google::Cloud::Channel::V1::Service - Compiled Protocol Buffers messages for goo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Channel::V1::Service::CloudChannelServiceClient->new();
+    my $resp   = $client->list_customers($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/channel/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Channel::V1::Service::CloudChannelServiceClient
+
+gRPC client stub for C<google.cloud.channel.v1.CloudChannelService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Channel::V1::Service::CloudChannelServiceClient->new(
+        target      => 'channel.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_customers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListCustomers>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListCustomersRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListCustomersResponse> object.
+
+=item * B<get_customer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.GetCustomer>.
+Accepts a C<Google::Cloud::Channel::V1::Service::GetCustomerRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Customers::Customer> object.
+
+=item * B<check_cloud_identity_accounts_exist>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.CheckCloudIdentityAccountsExist>.
+Accepts a C<Google::Cloud::Channel::V1::Service::CheckCloudIdentityAccountsExistRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::CheckCloudIdentityAccountsExistResponse> object.
+
+=item * B<create_customer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.CreateCustomer>.
+Accepts a C<Google::Cloud::Channel::V1::Service::CreateCustomerRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Customers::Customer> object.
+
+=item * B<update_customer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.UpdateCustomer>.
+Accepts a C<Google::Cloud::Channel::V1::Service::UpdateCustomerRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Customers::Customer> object.
+
+=item * B<delete_customer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.DeleteCustomer>.
+Accepts a C<Google::Cloud::Channel::V1::Service::DeleteCustomerRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<import_customer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ImportCustomer>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ImportCustomerRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Customers::Customer> object.
+
+=item * B<provision_cloud_identity>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ProvisionCloudIdentity>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ProvisionCloudIdentityRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_entitlements>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListEntitlements>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListEntitlementsRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListEntitlementsResponse> object.
+
+=item * B<list_transferable_skus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListTransferableSkus>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListTransferableSkusRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListTransferableSkusResponse> object.
+
+=item * B<list_transferable_offers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListTransferableOffers>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListTransferableOffersRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListTransferableOffersResponse> object.
+
+=item * B<get_entitlement>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.GetEntitlement>.
+Accepts a C<Google::Cloud::Channel::V1::Service::GetEntitlementRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Entitlements::Entitlement> object.
+
+=item * B<create_entitlement>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.CreateEntitlement>.
+Accepts a C<Google::Cloud::Channel::V1::Service::CreateEntitlementRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<change_parameters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ChangeParameters>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ChangeParametersRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<change_renewal_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ChangeRenewalSettings>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ChangeRenewalSettingsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<change_offer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ChangeOffer>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ChangeOfferRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_paid_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.StartPaidService>.
+Accepts a C<Google::Cloud::Channel::V1::Service::StartPaidServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<suspend_entitlement>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.SuspendEntitlement>.
+Accepts a C<Google::Cloud::Channel::V1::Service::SuspendEntitlementRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<cancel_entitlement>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.CancelEntitlement>.
+Accepts a C<Google::Cloud::Channel::V1::Service::CancelEntitlementRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<activate_entitlement>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ActivateEntitlement>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ActivateEntitlementRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<transfer_entitlements>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.TransferEntitlements>.
+Accepts a C<Google::Cloud::Channel::V1::Service::TransferEntitlementsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<transfer_entitlements_to_google>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.TransferEntitlementsToGoogle>.
+Accepts a C<Google::Cloud::Channel::V1::Service::TransferEntitlementsToGoogleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_channel_partner_links>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListChannelPartnerLinks>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListChannelPartnerLinksRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListChannelPartnerLinksResponse> object.
+
+=item * B<get_channel_partner_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.GetChannelPartnerLink>.
+Accepts a C<Google::Cloud::Channel::V1::Service::GetChannelPartnerLinkRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLink> object.
+
+=item * B<create_channel_partner_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.CreateChannelPartnerLink>.
+Accepts a C<Google::Cloud::Channel::V1::Service::CreateChannelPartnerLinkRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLink> object.
+
+=item * B<update_channel_partner_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.UpdateChannelPartnerLink>.
+Accepts a C<Google::Cloud::Channel::V1::Service::UpdateChannelPartnerLinkRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLink> object.
+
+=item * B<get_customer_repricing_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.GetCustomerRepricingConfig>.
+Accepts a C<Google::Cloud::Channel::V1::Service::GetCustomerRepricingConfigRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Repricing::CustomerRepricingConfig> object.
+
+=item * B<list_customer_repricing_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListCustomerRepricingConfigs>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListCustomerRepricingConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListCustomerRepricingConfigsResponse> object.
+
+=item * B<create_customer_repricing_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.CreateCustomerRepricingConfig>.
+Accepts a C<Google::Cloud::Channel::V1::Service::CreateCustomerRepricingConfigRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Repricing::CustomerRepricingConfig> object.
+
+=item * B<update_customer_repricing_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.UpdateCustomerRepricingConfig>.
+Accepts a C<Google::Cloud::Channel::V1::Service::UpdateCustomerRepricingConfigRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Repricing::CustomerRepricingConfig> object.
+
+=item * B<delete_customer_repricing_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.DeleteCustomerRepricingConfig>.
+Accepts a C<Google::Cloud::Channel::V1::Service::DeleteCustomerRepricingConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_channel_partner_repricing_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.GetChannelPartnerRepricingConfig>.
+Accepts a C<Google::Cloud::Channel::V1::Service::GetChannelPartnerRepricingConfigRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Repricing::ChannelPartnerRepricingConfig> object.
+
+=item * B<list_channel_partner_repricing_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListChannelPartnerRepricingConfigs>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListChannelPartnerRepricingConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListChannelPartnerRepricingConfigsResponse> object.
+
+=item * B<create_channel_partner_repricing_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.CreateChannelPartnerRepricingConfig>.
+Accepts a C<Google::Cloud::Channel::V1::Service::CreateChannelPartnerRepricingConfigRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Repricing::ChannelPartnerRepricingConfig> object.
+
+=item * B<update_channel_partner_repricing_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.UpdateChannelPartnerRepricingConfig>.
+Accepts a C<Google::Cloud::Channel::V1::Service::UpdateChannelPartnerRepricingConfigRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Repricing::ChannelPartnerRepricingConfig> object.
+
+=item * B<delete_channel_partner_repricing_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.DeleteChannelPartnerRepricingConfig>.
+Accepts a C<Google::Cloud::Channel::V1::Service::DeleteChannelPartnerRepricingConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_sku_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListSkuGroups>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListSkuGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListSkuGroupsResponse> object.
+
+=item * B<list_sku_group_billable_skus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListSkuGroupBillableSkus>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListSkuGroupBillableSkusRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListSkuGroupBillableSkusResponse> object.
+
+=item * B<lookup_offer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.LookupOffer>.
+Accepts a C<Google::Cloud::Channel::V1::Service::LookupOfferRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Offers::Offer> object.
+
+=item * B<list_products>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListProducts>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListProductsRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListProductsResponse> object.
+
+=item * B<list_skus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListSkus>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListSkusRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListSkusResponse> object.
+
+=item * B<list_offers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListOffers>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListOffersRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListOffersResponse> object.
+
+=item * B<list_purchasable_skus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListPurchasableSkus>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListPurchasableSkusRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListPurchasableSkusResponse> object.
+
+=item * B<list_purchasable_offers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListPurchasableOffers>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListPurchasableOffersRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListPurchasableOffersResponse> object.
+
+=item * B<query_eligible_billing_accounts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.QueryEligibleBillingAccounts>.
+Accepts a C<Google::Cloud::Channel::V1::Service::QueryEligibleBillingAccountsRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::QueryEligibleBillingAccountsResponse> object.
+
+=item * B<register_subscriber>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.RegisterSubscriber>.
+Accepts a C<Google::Cloud::Channel::V1::Service::RegisterSubscriberRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::RegisterSubscriberResponse> object.
+
+=item * B<unregister_subscriber>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.UnregisterSubscriber>.
+Accepts a C<Google::Cloud::Channel::V1::Service::UnregisterSubscriberRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::UnregisterSubscriberResponse> object.
+
+=item * B<list_subscribers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListSubscribers>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListSubscribersRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListSubscribersResponse> object.
+
+=item * B<list_entitlement_changes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelService.ListEntitlementChanges>.
+Accepts a C<Google::Cloud::Channel::V1::Service::ListEntitlementChangesRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::Service::ListEntitlementChangesResponse> object.
+
+=back
 
 =head1 MESSAGES
 

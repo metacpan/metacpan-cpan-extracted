@@ -681,6 +681,19 @@ directives.  However, a small number of them do not.
 With this option set to 1, all of the directives will match the
 POSIX directives.
 
+=item B<Max_Parse_Length>
+
+When parsing some parts of a date, the matching is done over the entire
+length of the string.  Because of how regular expressions work, the cost
+of parsing a string which does not contain the regular expression grows
+with the square of the length of the string.
+
+In order to avoid this prohibitive cost when parsing long strings, we
+can cap the length of the string that will be parsed.  If this variable is
+set to a non-zero value, that will be the maximum length of a string that
+will be parsed.  If this is set to 0, then all strings will be parsed
+regardless of the cost.
+
 =back
 
 =head1 DEPRECATED CONFIGURATION VARIABLES

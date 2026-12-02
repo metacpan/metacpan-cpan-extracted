@@ -146,22 +146,6 @@ EOF
 # === Service Client: Google::Cloud::Identitytoolkit::V2::AuthenticationService::AuthenticationServiceClient ===
 package Google::Cloud::Identitytoolkit::V2::AuthenticationService::AuthenticationServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Identitytoolkit::V2::AuthenticationService::AuthenticationServiceClient
-
-Client stub representing the remote C<AuthenticationService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<identitytoolkit.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -237,11 +221,42 @@ Google::Cloud::Identitytoolkit::V2::AuthenticationService - Compiled Protocol Bu
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Identitytoolkit::V2::AuthenticationService::AuthenticationServiceClient->new();
+    my $resp   = $client->finalize_mfa_sign_in($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/identitytoolkit/v2/authentication_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Identitytoolkit::V2::AuthenticationService::AuthenticationServiceClient
+
+gRPC client stub for C<google.cloud.identitytoolkit.v2.AuthenticationService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Identitytoolkit::V2::AuthenticationService::AuthenticationServiceClient->new(
+        target      => 'identitytoolkit.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<finalize_mfa_sign_in>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.identitytoolkit.v2.AuthenticationService.FinalizeMfaSignIn>.
+Accepts a C<Google::Cloud::Identitytoolkit::V2::AuthenticationService::FinalizeMfaSignInRequest> object (or hashref) and returns a C<Google::Cloud::Identitytoolkit::V2::AuthenticationService::FinalizeMfaSignInResponse> object.
+
+=item * B<start_mfa_sign_in>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.identitytoolkit.v2.AuthenticationService.StartMfaSignIn>.
+Accepts a C<Google::Cloud::Identitytoolkit::V2::AuthenticationService::StartMfaSignInRequest> object (or hashref) and returns a C<Google::Cloud::Identitytoolkit::V2::AuthenticationService::StartMfaSignInResponse> object.
+
+=back
 
 =head1 MESSAGES
 

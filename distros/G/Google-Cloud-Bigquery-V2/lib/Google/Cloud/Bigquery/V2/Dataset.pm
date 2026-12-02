@@ -778,7 +778,15 @@ EOF
     # Field: dataset Type: 11 (.google.cloud.bigquery.v2.DatasetReference)
     # Field: target_types Type: 14 (.google.cloud.bigquery.v2.DatasetAccessEntry.TargetType)
 
-# Enum: DatasetAccessEntry::TargetType
+# Enum: Google::Cloud::Bigquery::V2::Dataset::DatasetAccessEntry::TargetType
+{
+    package Google::Cloud::Bigquery::V2::Dataset::DatasetAccessEntry::TargetType;
+    use constant {
+        TARGET_TYPE_UNSPECIFIED => 0,
+        VIEWS => 1,
+        ROUTINES => 2,
+    };
+}
 our $DatasetAccessEntry_TARGET_TYPE_UNSPECIFIED = 0;
 our $DatasetAccessEntry_VIEWS = 1;
 our $DatasetAccessEntry_ROUTINES = 2;
@@ -830,7 +838,15 @@ our $DatasetAccessEntry_ROUTINES = 2;
     # Field: restrictions Type: 11 (.google.cloud.bigquery.v2.RestrictionConfig)
     # Field: resource_tags Type: 11 (.google.cloud.bigquery.v2.Dataset.ResourceTagsEntry)
 
-# Enum: Dataset::StorageBillingModel
+# Enum: Google::Cloud::Bigquery::V2::Dataset::Dataset::StorageBillingModel
+{
+    package Google::Cloud::Bigquery::V2::Dataset::Dataset::StorageBillingModel;
+    use constant {
+        STORAGE_BILLING_MODEL_UNSPECIFIED => 0,
+        LOGICAL => 1,
+        PHYSICAL => 2,
+    };
+}
 our $Dataset_STORAGE_BILLING_MODEL_UNSPECIFIED = 0;
 our $Dataset_LOGICAL = 1;
 our $Dataset_PHYSICAL = 2;
@@ -848,7 +864,15 @@ our $Dataset_PHYSICAL = 2;
     # Fields for LinkedDatasetMetadata
     # Field: link_state Type: 14 (.google.cloud.bigquery.v2.LinkedDatasetMetadata.LinkState)
 
-# Enum: LinkedDatasetMetadata::LinkState
+# Enum: Google::Cloud::Bigquery::V2::Dataset::LinkedDatasetMetadata::LinkState
+{
+    package Google::Cloud::Bigquery::V2::Dataset::LinkedDatasetMetadata::LinkState;
+    use constant {
+        LINK_STATE_UNSPECIFIED => 0,
+        LINKED => 1,
+        UNLINKED => 2,
+    };
+}
 our $LinkedDatasetMetadata_LINK_STATE_UNSPECIFIED = 0;
 our $LinkedDatasetMetadata_LINKED = 1;
 our $LinkedDatasetMetadata_UNLINKED = 2;
@@ -860,7 +884,16 @@ our $LinkedDatasetMetadata_UNLINKED = 2;
     # Field: dataset_view Type: 14 (.google.cloud.bigquery.v2.GetDatasetRequest.DatasetView)
     # Field: access_policy_version Type: 5 ()
 
-# Enum: GetDatasetRequest::DatasetView
+# Enum: Google::Cloud::Bigquery::V2::Dataset::GetDatasetRequest::DatasetView
+{
+    package Google::Cloud::Bigquery::V2::Dataset::GetDatasetRequest::DatasetView;
+    use constant {
+        DATASET_VIEW_UNSPECIFIED => 0,
+        METADATA => 1,
+        ACL => 2,
+        FULL => 3,
+    };
+}
 our $GetDatasetRequest_DATASET_VIEW_UNSPECIFIED = 0;
 our $GetDatasetRequest_METADATA = 1;
 our $GetDatasetRequest_ACL = 2;
@@ -880,7 +913,16 @@ our $GetDatasetRequest_FULL = 3;
     # Field: update_mode Type: 14 (.google.cloud.bigquery.v2.UpdateOrPatchDatasetRequest.UpdateMode)
     # Field: access_policy_version Type: 5 ()
 
-# Enum: UpdateOrPatchDatasetRequest::UpdateMode
+# Enum: Google::Cloud::Bigquery::V2::Dataset::UpdateOrPatchDatasetRequest::UpdateMode
+{
+    package Google::Cloud::Bigquery::V2::Dataset::UpdateOrPatchDatasetRequest::UpdateMode;
+    use constant {
+        UPDATE_MODE_UNSPECIFIED => 0,
+        UPDATE_METADATA => 1,
+        UPDATE_ACL => 2,
+        UPDATE_FULL => 3,
+    };
+}
 our $UpdateOrPatchDatasetRequest_UPDATE_MODE_UNSPECIFIED = 0;
 our $UpdateOrPatchDatasetRequest_UPDATE_METADATA = 1;
 our $UpdateOrPatchDatasetRequest_UPDATE_ACL = 2;
@@ -928,22 +970,6 @@ our $UpdateOrPatchDatasetRequest_UPDATE_FULL = 3;
 
 # === Service Client: Google::Cloud::Bigquery::V2::Dataset::DatasetServiceClient ===
 package Google::Cloud::Bigquery::V2::Dataset::DatasetServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::V2::Dataset::DatasetServiceClient
-
-Client stub representing the remote C<DatasetService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1084,11 +1110,67 @@ Google::Cloud::Bigquery::V2::Dataset - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::V2::Dataset::DatasetServiceClient->new();
+    my $resp   = $client->get_dataset($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/v2/dataset.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::V2::Dataset::DatasetServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.v2.DatasetService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::V2::Dataset::DatasetServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.DatasetService.GetDataset>.
+Accepts a C<Google::Cloud::Bigquery::V2::Dataset::GetDatasetRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Dataset::Dataset> object.
+
+=item * B<insert_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.DatasetService.InsertDataset>.
+Accepts a C<Google::Cloud::Bigquery::V2::Dataset::InsertDatasetRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Dataset::Dataset> object.
+
+=item * B<patch_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.DatasetService.PatchDataset>.
+Accepts a C<Google::Cloud::Bigquery::V2::Dataset::UpdateOrPatchDatasetRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Dataset::Dataset> object.
+
+=item * B<update_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.DatasetService.UpdateDataset>.
+Accepts a C<Google::Cloud::Bigquery::V2::Dataset::UpdateOrPatchDatasetRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Dataset::Dataset> object.
+
+=item * B<delete_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.DatasetService.DeleteDataset>.
+Accepts a C<Google::Cloud::Bigquery::V2::Dataset::DeleteDatasetRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_datasets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.DatasetService.ListDatasets>.
+Accepts a C<Google::Cloud::Bigquery::V2::Dataset::ListDatasetsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Dataset::DatasetList> object.
+
+=item * B<undelete_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.DatasetService.UndeleteDataset>.
+Accepts a C<Google::Cloud::Bigquery::V2::Dataset::UndeleteDatasetRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Dataset::Dataset> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1124,15 +1206,17 @@ future.
 
 =back
 
-=head3 Enum: DatasetAccessEntry::TargetType
+=head3 Enum: Google::Cloud::Bigquery::V2::Dataset::DatasetAccessEntry::TargetType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Dataset::DatasetAccessEntry::TargetType> (e.g. C<Google::Cloud::Bigquery::V2::Dataset::DatasetAccessEntry::TargetType::TARGET_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TARGET_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::DatasetAccessEntry::TargetType::TARGET_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<VIEWS> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::DatasetAccessEntry::TargetType::VIEWS> => C<1>
 
-=item * C<ROUTINES> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::DatasetAccessEntry::TargetType::ROUTINES> => C<2>
 
 =back
 
@@ -1542,15 +1626,17 @@ for more details.
 
 =back
 
-=head3 Enum: Dataset::StorageBillingModel
+=head3 Enum: Google::Cloud::Bigquery::V2::Dataset::Dataset::StorageBillingModel
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Dataset::Dataset::StorageBillingModel> (e.g. C<Google::Cloud::Bigquery::V2::Dataset::Dataset::StorageBillingModel::STORAGE_BILLING_MODEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_BILLING_MODEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::Dataset::StorageBillingModel::STORAGE_BILLING_MODEL_UNSPECIFIED> => C<0>
 
-=item * C<LOGICAL> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::Dataset::StorageBillingModel::LOGICAL> => C<1>
 
-=item * C<PHYSICAL> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::Dataset::StorageBillingModel::PHYSICAL> => C<2>
 
 =back
 
@@ -1617,15 +1703,17 @@ state or not.
 
 =back
 
-=head3 Enum: LinkedDatasetMetadata::LinkState
+=head3 Enum: Google::Cloud::Bigquery::V2::Dataset::LinkedDatasetMetadata::LinkState
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Dataset::LinkedDatasetMetadata::LinkState> (e.g. C<Google::Cloud::Bigquery::V2::Dataset::LinkedDatasetMetadata::LinkState::LINK_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LINK_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::LinkedDatasetMetadata::LinkState::LINK_STATE_UNSPECIFIED> => C<0>
 
-=item * C<LINKED> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::LinkedDatasetMetadata::LinkState::LINKED> => C<1>
 
-=item * C<UNLINKED> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::LinkedDatasetMetadata::LinkState::UNLINKED> => C<2>
 
 =back
 
@@ -1691,17 +1779,19 @@ more details.
 
 =back
 
-=head3 Enum: GetDatasetRequest::DatasetView
+=head3 Enum: Google::Cloud::Bigquery::V2::Dataset::GetDatasetRequest::DatasetView
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Dataset::GetDatasetRequest::DatasetView> (e.g. C<Google::Cloud::Bigquery::V2::Dataset::GetDatasetRequest::DatasetView::DATASET_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATASET_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::GetDatasetRequest::DatasetView::DATASET_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<METADATA> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::GetDatasetRequest::DatasetView::METADATA> => C<1>
 
-=item * C<ACL> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::GetDatasetRequest::DatasetView::ACL> => C<2>
 
-=item * C<FULL> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::GetDatasetRequest::DatasetView::FULL> => C<3>
 
 =back
 
@@ -1818,17 +1908,19 @@ set policy in IAM.
 
 =back
 
-=head3 Enum: UpdateOrPatchDatasetRequest::UpdateMode
+=head3 Enum: Google::Cloud::Bigquery::V2::Dataset::UpdateOrPatchDatasetRequest::UpdateMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Dataset::UpdateOrPatchDatasetRequest::UpdateMode> (e.g. C<Google::Cloud::Bigquery::V2::Dataset::UpdateOrPatchDatasetRequest::UpdateMode::UPDATE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<UPDATE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::UpdateOrPatchDatasetRequest::UpdateMode::UPDATE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<UPDATE_METADATA> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::UpdateOrPatchDatasetRequest::UpdateMode::UPDATE_METADATA> => C<1>
 
-=item * C<UPDATE_ACL> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::UpdateOrPatchDatasetRequest::UpdateMode::UPDATE_ACL> => C<2>
 
-=item * C<UPDATE_FULL> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Dataset::UpdateOrPatchDatasetRequest::UpdateMode::UPDATE_FULL> => C<3>
 
 =back
 

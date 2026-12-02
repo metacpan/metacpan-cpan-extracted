@@ -341,12 +341,32 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: VpcFlowLogsConfig::State
+# Enum: Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::State
+{
+    package Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $VpcFlowLogsConfig_STATE_UNSPECIFIED = 0;
 our $VpcFlowLogsConfig_ENABLED = 1;
 our $VpcFlowLogsConfig_DISABLED = 2;
 
-# Enum: VpcFlowLogsConfig::AggregationInterval
+# Enum: Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::AggregationInterval
+{
+    package Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::AggregationInterval;
+    use constant {
+        AGGREGATION_INTERVAL_UNSPECIFIED => 0,
+        INTERVAL_5_SEC => 1,
+        INTERVAL_30_SEC => 2,
+        INTERVAL_1_MIN => 3,
+        INTERVAL_5_MIN => 4,
+        INTERVAL_10_MIN => 5,
+        INTERVAL_15_MIN => 6,
+    };
+}
 our $VpcFlowLogsConfig_AGGREGATION_INTERVAL_UNSPECIFIED = 0;
 our $VpcFlowLogsConfig_INTERVAL_5_SEC = 1;
 our $VpcFlowLogsConfig_INTERVAL_30_SEC = 2;
@@ -355,18 +375,43 @@ our $VpcFlowLogsConfig_INTERVAL_5_MIN = 4;
 our $VpcFlowLogsConfig_INTERVAL_10_MIN = 5;
 our $VpcFlowLogsConfig_INTERVAL_15_MIN = 6;
 
-# Enum: VpcFlowLogsConfig::Metadata
+# Enum: Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::Metadata
+{
+    package Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::Metadata;
+    use constant {
+        METADATA_UNSPECIFIED => 0,
+        INCLUDE_ALL_METADATA => 1,
+        EXCLUDE_ALL_METADATA => 2,
+        CUSTOM_METADATA => 3,
+    };
+}
 our $VpcFlowLogsConfig_METADATA_UNSPECIFIED = 0;
 our $VpcFlowLogsConfig_INCLUDE_ALL_METADATA = 1;
 our $VpcFlowLogsConfig_EXCLUDE_ALL_METADATA = 2;
 our $VpcFlowLogsConfig_CUSTOM_METADATA = 3;
 
-# Enum: VpcFlowLogsConfig::CrossProjectMetadata
+# Enum: Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::CrossProjectMetadata
+{
+    package Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::CrossProjectMetadata;
+    use constant {
+        CROSS_PROJECT_METADATA_UNSPECIFIED => 0,
+        CROSS_PROJECT_METADATA_ENABLED => 1,
+        CROSS_PROJECT_METADATA_DISABLED => 2,
+    };
+}
 our $VpcFlowLogsConfig_CROSS_PROJECT_METADATA_UNSPECIFIED = 0;
 our $VpcFlowLogsConfig_CROSS_PROJECT_METADATA_ENABLED = 1;
 our $VpcFlowLogsConfig_CROSS_PROJECT_METADATA_DISABLED = 2;
 
-# Enum: VpcFlowLogsConfig::TargetResourceState
+# Enum: Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::TargetResourceState
+{
+    package Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::TargetResourceState;
+    use constant {
+        TARGET_RESOURCE_STATE_UNSPECIFIED => 0,
+        TARGET_RESOURCE_EXISTS => 1,
+        TARGET_RESOURCE_DOES_NOT_EXIST => 2,
+    };
+}
 our $VpcFlowLogsConfig_TARGET_RESOURCE_STATE_UNSPECIFIED = 0;
 our $VpcFlowLogsConfig_TARGET_RESOURCE_EXISTS = 1;
 our $VpcFlowLogsConfig_TARGET_RESOURCE_DOES_NOT_EXIST = 2;
@@ -387,7 +432,19 @@ our $VpcFlowLogsConfig_TARGET_RESOURCE_DOES_NOT_EXIST = 2;
     # Field: vpn_tunnel Type: 9 ()
     # Field: scope Type: 14 (.google.cloud.networkmanagement.v1.EffectiveVpcFlowLogsConfig.Scope)
 
-# Enum: EffectiveVpcFlowLogsConfig::Scope
+# Enum: Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::EffectiveVpcFlowLogsConfig::Scope
+{
+    package Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::EffectiveVpcFlowLogsConfig::Scope;
+    use constant {
+        SCOPE_UNSPECIFIED => 0,
+        SUBNET => 1,
+        COMPUTE_API_SUBNET => 2,
+        NETWORK => 3,
+        VPN_TUNNEL => 4,
+        INTERCONNECT_ATTACHMENT => 5,
+        ORGANIZATION => 6,
+    };
+}
 our $EffectiveVpcFlowLogsConfig_SCOPE_UNSPECIFIED = 0;
 our $EffectiveVpcFlowLogsConfig_SUBNET = 1;
 our $EffectiveVpcFlowLogsConfig_COMPUTE_API_SUBNET = 2;
@@ -576,73 +633,83 @@ Output only. The time the config was updated.
 
 =back
 
-=head3 Enum: VpcFlowLogsConfig::State
+=head3 Enum: Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::State> (e.g. C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::State::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::State::DISABLED> => C<2>
 
 =back
 
-=head3 Enum: VpcFlowLogsConfig::AggregationInterval
+=head3 Enum: Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::AggregationInterval
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::AggregationInterval> (e.g. C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::AggregationInterval::AGGREGATION_INTERVAL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AGGREGATION_INTERVAL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::AggregationInterval::AGGREGATION_INTERVAL_UNSPECIFIED> => C<0>
 
-=item * C<INTERVAL_5_SEC> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::AggregationInterval::INTERVAL_5_SEC> => C<1>
 
-=item * C<INTERVAL_30_SEC> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::AggregationInterval::INTERVAL_30_SEC> => C<2>
 
-=item * C<INTERVAL_1_MIN> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::AggregationInterval::INTERVAL_1_MIN> => C<3>
 
-=item * C<INTERVAL_5_MIN> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::AggregationInterval::INTERVAL_5_MIN> => C<4>
 
-=item * C<INTERVAL_10_MIN> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::AggregationInterval::INTERVAL_10_MIN> => C<5>
 
-=item * C<INTERVAL_15_MIN> => C<6>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::AggregationInterval::INTERVAL_15_MIN> => C<6>
 
 =back
 
-=head3 Enum: VpcFlowLogsConfig::Metadata
+=head3 Enum: Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::Metadata
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::Metadata> (e.g. C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::Metadata::METADATA_UNSPECIFIED>).
 
 =over 4
 
-=item * C<METADATA_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::Metadata::METADATA_UNSPECIFIED> => C<0>
 
-=item * C<INCLUDE_ALL_METADATA> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::Metadata::INCLUDE_ALL_METADATA> => C<1>
 
-=item * C<EXCLUDE_ALL_METADATA> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::Metadata::EXCLUDE_ALL_METADATA> => C<2>
 
-=item * C<CUSTOM_METADATA> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::Metadata::CUSTOM_METADATA> => C<3>
 
 =back
 
-=head3 Enum: VpcFlowLogsConfig::CrossProjectMetadata
+=head3 Enum: Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::CrossProjectMetadata
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::CrossProjectMetadata> (e.g. C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::CrossProjectMetadata::CROSS_PROJECT_METADATA_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CROSS_PROJECT_METADATA_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::CrossProjectMetadata::CROSS_PROJECT_METADATA_UNSPECIFIED> => C<0>
 
-=item * C<CROSS_PROJECT_METADATA_ENABLED> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::CrossProjectMetadata::CROSS_PROJECT_METADATA_ENABLED> => C<1>
 
-=item * C<CROSS_PROJECT_METADATA_DISABLED> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::CrossProjectMetadata::CROSS_PROJECT_METADATA_DISABLED> => C<2>
 
 =back
 
-=head3 Enum: VpcFlowLogsConfig::TargetResourceState
+=head3 Enum: Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::TargetResourceState
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::TargetResourceState> (e.g. C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::TargetResourceState::TARGET_RESOURCE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TARGET_RESOURCE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::TargetResourceState::TARGET_RESOURCE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<TARGET_RESOURCE_EXISTS> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::TargetResourceState::TARGET_RESOURCE_EXISTS> => C<1>
 
-=item * C<TARGET_RESOURCE_DOES_NOT_EXIST> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig::TargetResourceState::TARGET_RESOURCE_DOES_NOT_EXIST> => C<2>
 
 =back
 
@@ -764,23 +831,25 @@ Specifies the scope of the config (e.g., SUBNET, NETWORK, ORGANIZATION..).
 
 =back
 
-=head3 Enum: EffectiveVpcFlowLogsConfig::Scope
+=head3 Enum: Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::EffectiveVpcFlowLogsConfig::Scope
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::EffectiveVpcFlowLogsConfig::Scope> (e.g. C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::EffectiveVpcFlowLogsConfig::Scope::SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::EffectiveVpcFlowLogsConfig::Scope::SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<SUBNET> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::EffectiveVpcFlowLogsConfig::Scope::SUBNET> => C<1>
 
-=item * C<COMPUTE_API_SUBNET> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::EffectiveVpcFlowLogsConfig::Scope::COMPUTE_API_SUBNET> => C<2>
 
-=item * C<NETWORK> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::EffectiveVpcFlowLogsConfig::Scope::NETWORK> => C<3>
 
-=item * C<VPN_TUNNEL> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::EffectiveVpcFlowLogsConfig::Scope::VPN_TUNNEL> => C<4>
 
-=item * C<INTERCONNECT_ATTACHMENT> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::EffectiveVpcFlowLogsConfig::Scope::INTERCONNECT_ATTACHMENT> => C<5>
 
-=item * C<ORGANIZATION> => C<6>
+=item * C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::EffectiveVpcFlowLogsConfig::Scope::ORGANIZATION> => C<6>
 
 =back
 

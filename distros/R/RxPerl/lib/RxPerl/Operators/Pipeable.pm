@@ -8,7 +8,7 @@ use RxPerl::Operators::Creation qw/
     rx_behavior_subject rx_defer
 /;
 use RxPerl::ConnectableObservable;
-use RxPerl::Utils qw/ get_timer_subs /;
+use RxPerl::Utils qw/ get_timer_subs call_safely /;
 use RxPerl::Subscription;
 
 use Carp 'croak';
@@ -29,7 +29,7 @@ our @EXPORT_OK = qw/
 /;
 our %EXPORT_TAGS = (all => \@EXPORT_OK);
 
-our $VERSION = "v6.29.8";
+our $VERSION = "v6.30.0";
 
 sub op_audit {
     my ($duration_selector) = @_;
@@ -43,6 +43,7 @@ sub op_audit {
             my $last_val;
             my $mini_subscription;
             my $main_is_complete;
+            my $mini_subscription_exists = 0;
 
             my $mini_subscriber = {
                 next     => sub {
@@ -52,7 +53,6 @@ sub op_audit {
                     $subscriber->{error}->(@_) if defined $subscriber->{error};
                 },
                 complete => sub {
-                    undef $mini_subscription;
                     undef $last_val;
                     if ($main_is_complete) {
                         $subscriber->{complete}->() if defined $subscriber->{complete};
@@ -65,11 +65,17 @@ sub op_audit {
                     my ($v) = @_;
 
                     $last_val = $v;
-                    if (!defined $mini_subscription) {
-                        my $o = do { local $_ = $v; $duration_selector->($v) };
+                    if (!$mini_subscription_exists++) {
+                        my $o = do {
+                            local $_ = $v;
+                            my ($ok, $d) = call_safely($subscriber, $duration_selector, $v);
+                            $ok or return;
+                            $d;
+                        };
                         $mini_subscription = $o->pipe(
                             op_take(1),
                         )->subscribe($mini_subscriber);
+                        $mini_subscription->add(sub { $mini_subscription_exists = 0 });
                     }
                 },
                 error    => sub {
@@ -77,7 +83,7 @@ sub op_audit {
                 },
                 complete => sub {
                     $main_is_complete = 1;
-                    if (! defined $mini_subscription) {
+                    if (! $mini_subscription_exists) {
                         $subscriber->{complete}->() if defined $subscriber->{complete};
                     }
                 }
@@ -85,7 +91,7 @@ sub op_audit {
 
             my $own_subscription = $source->subscribe($own_subscriber);
 
-            return $mini_subscription, $own_subscription;
+            return \$mini_subscription, $own_subscription;
         });
     };
 }
@@ -135,7 +141,7 @@ sub op_buffer {
             my $s1 = $source->subscribe($own_subscriber);
             my $s2 = $notifier->subscribe($notifier_subscriber);
 
-            return [$s1, $s2], sub { undef @buffer };
+            return $s2, sub { undef @buffer };
         })
     }
 }
@@ -213,13 +219,14 @@ sub op_catch_error {
                 error            => sub {
                     my ($err) = @_;
 
-                    my $new_o = do {
+                    my ($ok, $new_o) = do {
                         local $_ = $err;
-                        $selector->(
+                        call_safely($subscriber, $selector,
                             $err,
                             $source->pipe(op_catch_error($selector)),
                         );
                     };
+                    $ok or return;
 
                     my $new_subscriber = {
                         new_subscription => (my $new_subscription = RxPerl::Subscription->new),
@@ -302,9 +309,8 @@ sub op_count {
                 next     => sub {
                     my ($v) = @_;
                     local $_ = $v;
-                    if (!$predicate or $predicate->($v, $idx++)) {
-                        $count++;
-                    }
+                    my ($ok, $inc_count) = $predicate ? call_safely($subscriber, $predicate, $v, $idx++) : (1, 1);
+                    $count++ if $ok and $inc_count;
                 },
                 complete => sub {
                     $subscriber->{next}->($count) if defined $subscriber->{next};
@@ -349,6 +355,8 @@ sub op_debounce {
                 next     => sub {
                     my ($v) = @_;
 
+                    return if $subscriber->subscription->{closed};
+
                     if (defined $mini_subscription) {
                         $mini_subscription->unsubscribe();
                     }
@@ -356,7 +364,12 @@ sub op_debounce {
                     $last_val = $v;
                     $has_last_val = 1;
 
-                    my $o = do { local $_ = $v; $duration_selector->($v) };
+                    my $o = do {
+                        local $_ = $v;
+                        my ($ok, $_o) = call_safely($subscriber, $duration_selector, $v);
+                        $ok or return;
+                        $_o;
+                    };
                     $mini_subscription = $o->pipe(
                         op_take(1),
                     )->subscribe($mini_subscriber);
@@ -401,11 +414,11 @@ sub op_default_if_empty {
                 %$subscriber,
                 next     => sub {
                     $source_emitted = 1;
-                    $subscriber->{next}->(@_) if exists $subscriber->{next};
+                    $subscriber->{next}->(@_) if defined $subscriber->{next};
                 },
                 complete => sub {
-                    $subscriber->{next}->($default_value) if ! $source_emitted and exists $subscriber->{next};
-                    $subscriber->{complete}->() if exists $subscriber->{complete};
+                    $subscriber->{next}->($default_value) if ! $source_emitted and defined $subscriber->{next};
+                    $subscriber->{complete}->() if defined $subscriber->{complete};
                 },
             };
 
@@ -498,20 +511,24 @@ sub op_delay_when {
                 my $mini_subscription = RxPerl::Subscription->new;
                 $mini_subscriptions{$mini_subscription} = $mini_subscription;
 
+                my $stop_this_one = sub {
+                    delete $mini_subscriptions{$mini_subscription};
+                    $mini_subscription->unsubscribe();
+                    if ($main_finished and ! %mini_subscriptions) {
+                        $subscriber->{complete}->() if defined $subscriber->{complete};
+                    }
+                };
+
                 return {
                     new_subscription => $mini_subscription,
                     next             => sub {
                         $subscriber->{next}->($v) if defined $subscriber->{next};
+                        $stop_this_one->();
                     },
                     error            => sub {
                         $subscriber->{error}->(@_) if defined $subscriber->{error};
                     },
-                    complete         => sub {
-                        delete $mini_subscriptions{$mini_subscription};
-                        if ($main_finished and ! %mini_subscriptions) {
-                            $subscriber->{complete}->() if defined $subscriber->{complete};
-                        }
-                    },
+                    complete         => sub { $stop_this_one->() },
                 };
             };
 
@@ -522,7 +539,8 @@ sub op_delay_when {
                     my ($v) = @_;
 
                     local $_ = $v;
-                    my $mini_obs = $delay_duration_selector->($v, $idx++);
+                    my ($ok, $mini_obs) = call_safely($subscriber, $delay_duration_selector, $v, $idx++);
+                    $ok or return;
                     $mini_obs->subscribe($make_mini_subscriber->($v));
                 },
                 error            => sub {
@@ -555,6 +573,7 @@ sub op_distinct {
             my ($subscriber) = @_;
 
             my %keys_passed;
+            my $undef_key_passed;
             $subscriber->subscription->add(sub { %keys_passed = () });
 
             my $own_subscriber = {
@@ -564,17 +583,22 @@ sub op_distinct {
 
                     my $k;
                     if ($key_selector) {
-                        my $ok = eval { local $_ = $v; $k = $key_selector->($v); 1 };
-                        if (! $ok) {
-                            $subscriber->{error}->($@) if defined $subscriber->{error};
-                            return;
-                        }
+                        local $_ = $v;
+                        (my $ok, $k) = call_safely($subscriber, $key_selector, $v);
+                        $ok or return;
                     } else {
                         $k = $v;
                     }
-                    if (! exists $keys_passed{$k}) {
-                        $keys_passed{$k} = 1;
-                        $subscriber->{next}->($v) if defined $subscriber->{next};
+                    if (! defined $k) {
+                        if (! $undef_key_passed) {
+                            $undef_key_passed = 1;
+                            $subscriber->{next}->($v) if defined $subscriber->{next};
+                        }
+                    } else {
+                        if (! exists $keys_passed{$k}) {
+                            $keys_passed{$k} = $k; # keep objects alive, like rxjs does in a Set()
+                            $subscriber->{next}->($v) if defined $subscriber->{next};
+                        }
                     }
                 },
             };
@@ -605,7 +629,11 @@ sub op_distinct_until_changed {
                 next => sub {
                     my @value = @_;
 
-                    if (! $have_prev_value or ! $comparison_function->($prev_value, $value[0])) {
+                    if (! $have_prev_value or ! do {
+                        my ($ok, $c) = call_safely($subscriber, $comparison_function, $prev_value, $value[0]);
+                        $ok or return;
+                        $c;
+                    }) {
                         $subscriber->{next}->(@value) if defined $subscriber->{next};
                         $have_prev_value = 1;
                         $prev_value = $value[0];
@@ -695,7 +723,9 @@ sub op_every {
                 next     => sub {
                     my ($v) = @_;
                     local $_ = $v;
-                    if (! $predicate->($v, $idx++)) {
+                    my ($ok, $result) = call_safely($subscriber, $predicate, $v, $idx++);
+                    $ok or return;
+                    if (! $result) {
                         $subscriber->{next}->(!!0) if defined $subscriber->{next};
                         $subscriber->{complete}->() if defined $subscriber->{complete};
                     }
@@ -799,15 +829,12 @@ sub op_filter {
             my $idx = 0;
             $own_subscriber->{next} = sub {
                 my ($value) = @_;
-                my $passes = eval {
+                my ($ok, $passes) = do {
                     local $_ = $value;
-                    $filtering_sub->($value, $idx++);
+                    call_safely($subscriber, $filtering_sub, $value, $idx++);
                 };
-                if (my $error = $@) {
-                    $subscriber->{error}->($error);
-                } else {
-                    $subscriber->{next}->(@_) if $passes and defined $subscriber->{next};
-                }
+                $ok or return;
+                $subscriber->{next}->(@_) if $passes and defined $subscriber->{next};
             };
 
             $source->subscribe($own_subscriber);
@@ -826,11 +853,9 @@ sub op_finalize {
         return rx_observable->new(sub {
             my ($subscriber) = @_;
 
-            my $arr = $subscriber->{_subscription}{_finalize_cbs} //= [];
-            unshift @$arr, $fn;
-            $subscriber->{_subscription}->add( $arr );
-
             $source->subscribe($subscriber);
+
+            $subscriber->subscription->add(sub { $fn->() });
 
             return;
         });
@@ -846,8 +871,7 @@ sub op_find {
         $predicate or return rx_throw_error('missing predicate in op_find');
 
         return $source->pipe(
-            op_first($predicate),
-            op_default_if_empty(undef),
+            op_first($predicate, undef),
         );
     };
 }
@@ -896,13 +920,15 @@ sub op_find_index {
 }
 
 sub op_first {
-    my ($condition) = @_;
+    my ($condition, $default_value) = @_;
+    my $has_default_value = @_ >= 2;
 
     return sub {
         my ($source) = @_;
 
         my @pipes = (op_take(1));
         unshift @pipes, op_filter($condition) if defined $condition;
+        push @pipes, ($has_default_value ? op_default_if_empty($default_value) : op_throw_if_empty());
 
         return $source->pipe(@pipes);
     };
@@ -930,7 +956,7 @@ sub op_is_empty {
         my ($source) = @_;
 
         return $source->pipe(
-            op_first(),
+            op_take(1),
             op_map_to(!!0),
             op_default_if_empty(!!1),
         );
@@ -1007,15 +1033,12 @@ sub op_map {
             my $idx = 0;
             $own_subscriber->{next} = sub {
                 my ($value) = @_;
-                my $result = eval {
+                my ($ok, $result) = do {
                     local $_ = $value;
-                    $mapping_sub->($value, $idx++);
+                    call_safely($subscriber, $mapping_sub, $value, $idx++);
                 };
-                if (my $error = $@) {
-                    $subscriber->{error}->($error) if defined $subscriber->{error};
-                } else {
-                    $subscriber->{next}->($result) if defined $subscriber->{next};
-                }
+                $ok or return;
+                $subscriber->{next}->($result) if defined $subscriber->{next};
             };
 
             $source->subscribe($own_subscriber);
@@ -1074,7 +1097,9 @@ sub op_max {
                             }
                         }
                         else {
-                            if ($comparer->($v, $curr_max) > 0) {
+                            my ($ok, $c) = call_safely($subscriber, $comparer, $v, $curr_max);
+                            $ok or return;
+                            if ($c > 0) {
                                 $curr_max = $v;
                             }
                         }
@@ -1234,7 +1259,9 @@ sub op_min {
                             }
                         }
                         else {
-                            if ($comparer->($v, $curr_min) < 0) {
+                            my ($ok, $c) = call_safely($subscriber, $comparer, $v, $curr_min);
+                            $ok or return;
+                            if ($c < 0) {
                                 $curr_min = $v;
                             }
                         }
@@ -1348,6 +1375,8 @@ sub op_pluck {
             };
 
             $source->subscribe($own_subscriber);
+
+            return;
         });
     };
 }
@@ -1619,21 +1648,20 @@ sub op_scan {
             my $index = -1;
             my $own_subscriber = {
                 %$subscriber,
-                (
-                    next => sub {
-                        my ($value) = @_;
+                next => sub {
+                    my ($value) = @_;
 
-                        if (! $has_seed) {
-                            $acc = $value;
-                            $has_seed = 1;
-                        } else {
-                            ++$index;
-                            $acc = $accumulator_function->($acc, $value, $index);
-                        }
+                    if (! $has_seed) {
+                        $acc = $value;
+                        $has_seed = 1;
+                    } else {
+                        ++$index;
+                        (my($ok), $acc) = call_safely($subscriber, $accumulator_function, $acc, $value, $index);
+                        $ok or return;
+                    }
 
-                        $subscriber->{next}->($acc) if defined $subscriber->{next};
-                    },
-                ) x!! defined $subscriber->{next},
+                    $subscriber->{next}->($acc) if defined $subscriber->{next};
+                },
             };
 
             $source->subscribe($own_subscriber);
@@ -1866,7 +1894,7 @@ sub op_switch_all {
             my $old_subscription;
 
             my $chief_is_complete;
-            my $sub_is_complete;
+            my $sub_is_complete = 1;
 
             my $obs_subscriber = {
                 next     => sub {
@@ -1943,8 +1971,10 @@ sub op_take {
             my $own_subscriber = {
                 %$subscriber,
                 next => sub {
+                    return if $remaining <= 0;
+                    my $is_last = --$remaining == 0;
                     $subscriber->{next}->(@_) if defined $subscriber->{next};
-                    $subscriber->{complete}->() if --$remaining == 0 and defined $subscriber->{complete};
+                    $subscriber->{complete}->() if $is_last and defined $subscriber->{complete};
                 },
             };
 
@@ -2031,7 +2061,9 @@ sub op_take_while {
                 next => sub {
                     my ($value) = @_;
 
-                    if (! do { local $_ = $value; $cond->($value, $i++) }) {
+                    my ($ok, $ret) = do { local $_ = $value; call_safely($subscriber, $cond, $value, $i++) };
+                    $ok or return;
+                    if (! $ret) {
                         $subscriber->{next}->($value) if $include and defined $subscriber->{next};
                         $subscriber->{complete}->() if defined $subscriber->{complete};
                         return;
@@ -2070,7 +2102,10 @@ sub op_tap {
                 map {
                     my $key = $_;
                     ($key => sub {
-                        $tap_subscriber->{$key}->(@_) if defined $tap_subscriber->{$key};
+                        if (defined $tap_subscriber->{$key}) {
+                            my ($ok) = call_safely($subscriber, $tap_subscriber->{$key}, @_);
+                            $ok or return;
+                        }
                         $subscriber->{$key}->(@_) if defined $subscriber->{$key};
                     });
                 } keys %own_keys
@@ -2093,13 +2128,11 @@ sub op_throttle {
             my ($subscriber) = @_;
 
             my $mini_subscription;
+            my $mini_subscription_exists = 0;
 
             my $mini_subscriber = {
                 error    => sub {
                     $subscriber->{error}->(@_) if defined $subscriber->{error};
-                },
-                complete => sub {
-                    undef $mini_subscription;
                 },
             };
 
@@ -2108,11 +2141,19 @@ sub op_throttle {
                 next => sub {
                     my ($v) = @_;
 
-                    if (! $mini_subscription) {
+                    if (!$mini_subscription_exists++) {
                         $subscriber->{next}->(@_) if defined $subscriber->{next};
-                        $mini_subscription = do { local $_ = $v; $duration_selector->($v) }->pipe(
-                            op_take(1),
-                        )->subscribe($mini_subscriber);
+                        unless ($subscriber->subscription->{closed}) {
+                            $mini_subscription = do {
+                                local $_ = $v;
+                                my ($ok, $o) = call_safely($subscriber, $duration_selector, $v);
+                                $ok or return;
+                                $o;
+                            }->pipe(
+                                op_take(1),
+                            )->subscribe($mini_subscriber);
+                            $mini_subscription->add(sub { $mini_subscription_exists = 0 });
+                        }
                     }
                 },
             };
@@ -2134,6 +2175,7 @@ sub op_throttle_time {
 
 sub op_throw_if_empty {
     my ($error_factory) = @_;
+    $error_factory //= sub { 'no elements in sequence' };
 
     return sub {
         my ($source) = @_;
@@ -2151,7 +2193,11 @@ sub op_throw_if_empty {
                 },
                 complete => sub {
                     if ($is_empty) {
-                        $subscriber->{error}->($error_factory->()) if defined $subscriber->{error};
+                        $subscriber->{error}->(do {
+                            my ($ok, $e) = call_safely($subscriber, $error_factory);
+                            $ok or return;
+                            $e;
+                        }) if defined $subscriber->{error};
                     } else {
                         $subscriber->{complete}->() if defined $subscriber->{complete};
                     }
@@ -2169,16 +2215,25 @@ sub op_time_interval {
     return sub {
         my ($source) = @_;
 
-        my $t0 = Time::HiRes::time();
+        return rx_observable->new(sub {
+            my ($subscriber) = @_;
 
-        return $source->pipe(
-            op_map(sub {
-                my $now = Time::HiRes::time();
-                my $interval = $now - $t0;
-                $t0 = $now;
-                return { value => $_, interval => $interval };
-            }),
-        );
+            my $t0 = Time::HiRes::time();
+
+            my $own_observer = {
+                %$subscriber,
+                next     => sub {
+                    my $now = Time::HiRes::time();
+                    my $interval = $now - $t0;
+                    $t0 = $now;
+                    $subscriber->{next}->({ value => $_[0], interval => $interval }) if defined $subscriber->{next};
+                },
+            };
+
+            $source->subscribe($own_observer);
+
+            return;
+        });
     };
 }
 

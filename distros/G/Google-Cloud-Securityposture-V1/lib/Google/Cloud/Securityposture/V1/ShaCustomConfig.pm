@@ -126,7 +126,17 @@ EOF
     # Field: description Type: 9 ()
     # Field: recommendation Type: 9 ()
 
-# Enum: CustomConfig::Severity
+# Enum: Google::Cloud::Securityposture::V1::ShaCustomConfig::CustomConfig::Severity
+{
+    package Google::Cloud::Securityposture::V1::ShaCustomConfig::CustomConfig::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        CRITICAL => 1,
+        HIGH => 2,
+        MEDIUM => 3,
+        LOW => 4,
+    };
+}
 our $CustomConfig_SEVERITY_UNSPECIFIED = 0;
 our $CustomConfig_CRITICAL = 1;
 our $CustomConfig_HIGH = 2;
@@ -230,19 +240,21 @@ JSON.
 
 =back
 
-=head3 Enum: CustomConfig::Severity
+=head3 Enum: Google::Cloud::Securityposture::V1::ShaCustomConfig::CustomConfig::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Securityposture::V1::ShaCustomConfig::CustomConfig::Severity> (e.g. C<Google::Cloud::Securityposture::V1::ShaCustomConfig::CustomConfig::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securityposture::V1::ShaCustomConfig::CustomConfig::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<CRITICAL> => C<1>
+=item * C<Google::Cloud::Securityposture::V1::ShaCustomConfig::CustomConfig::Severity::CRITICAL> => C<1>
 
-=item * C<HIGH> => C<2>
+=item * C<Google::Cloud::Securityposture::V1::ShaCustomConfig::CustomConfig::Severity::HIGH> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Securityposture::V1::ShaCustomConfig::CustomConfig::Severity::MEDIUM> => C<3>
 
-=item * C<LOW> => C<4>
+=item * C<Google::Cloud::Securityposture::V1::ShaCustomConfig::CustomConfig::Severity::LOW> => C<4>
 
 =back
 

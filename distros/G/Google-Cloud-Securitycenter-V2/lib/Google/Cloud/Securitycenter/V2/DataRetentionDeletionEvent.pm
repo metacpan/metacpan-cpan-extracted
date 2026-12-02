@@ -92,7 +92,14 @@ EOF
     # Field: max_retention_allowed Type: 11 (.google.protobuf.Duration)
     # Field: event_type Type: 14 (.google.cloud.securitycenter.v2.DataRetentionDeletionEvent.EventType)
 
-# Enum: DataRetentionDeletionEvent::EventType
+# Enum: Google::Cloud::Securitycenter::V2::DataRetentionDeletionEvent::DataRetentionDeletionEvent::EventType
+{
+    package Google::Cloud::Securitycenter::V2::DataRetentionDeletionEvent::DataRetentionDeletionEvent::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        EVENT_TYPE_MAX_TTL_EXCEEDED => 1,
+    };
+}
 our $DataRetentionDeletionEvent_EVENT_TYPE_UNSPECIFIED = 0;
 our $DataRetentionDeletionEvent_EVENT_TYPE_MAX_TTL_EXCEEDED = 1;
 
@@ -187,13 +194,15 @@ Type of the DRD event.
 
 =back
 
-=head3 Enum: DataRetentionDeletionEvent::EventType
+=head3 Enum: Google::Cloud::Securitycenter::V2::DataRetentionDeletionEvent::DataRetentionDeletionEvent::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::DataRetentionDeletionEvent::DataRetentionDeletionEvent::EventType> (e.g. C<Google::Cloud::Securitycenter::V2::DataRetentionDeletionEvent::DataRetentionDeletionEvent::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::DataRetentionDeletionEvent::DataRetentionDeletionEvent::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<EVENT_TYPE_MAX_TTL_EXCEEDED> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::DataRetentionDeletionEvent::DataRetentionDeletionEvent::EventType::EVENT_TYPE_MAX_TTL_EXCEEDED> => C<1>
 
 =back
 

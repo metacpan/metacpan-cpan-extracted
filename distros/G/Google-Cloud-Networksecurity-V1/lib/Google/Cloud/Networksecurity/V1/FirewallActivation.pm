@@ -630,7 +630,17 @@ EOF
     # Field: billing_project_id Type: 9 ()
     # Field: endpoint_settings Type: 11 (.google.cloud.networksecurity.v1.FirewallEndpoint.EndpointSettings)
 
-# Enum: FirewallEndpoint::State
+# Enum: Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpoint::State
+{
+    package Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpoint::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        INACTIVE => 4,
+    };
+}
 our $FirewallEndpoint_STATE_UNSPECIFIED = 0;
 our $FirewallEndpoint_CREATING = 1;
 our $FirewallEndpoint_ACTIVE = 2;
@@ -686,7 +696,18 @@ our $FirewallEndpoint_INACTIVE = 4;
     # Field: reconciling Type: 8 ()
     # Field: disabled Type: 8 ()
 
-# Enum: FirewallEndpointAssociation::State
+# Enum: Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpointAssociation::State
+{
+    package Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpointAssociation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        INACTIVE => 4,
+        ORPHAN => 5,
+    };
+}
 our $FirewallEndpointAssociation_STATE_UNSPECIFIED = 0;
 our $FirewallEndpointAssociation_CREATING = 1;
 our $FirewallEndpointAssociation_ACTIVE = 2;
@@ -732,22 +753,6 @@ our $FirewallEndpointAssociation_ORPHAN = 5;
 
 # === Service Client: Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallActivationClient ===
 package Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallActivationClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallActivationClient
-
-Client stub representing the remote C<FirewallActivation> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networksecurity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -994,11 +999,107 @@ Google::Cloud::Networksecurity::V1::FirewallActivation - Compiled Protocol Buffe
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallActivationClient->new();
+    my $resp   = $client->list_firewall_endpoints($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networksecurity/v1/firewall_activation.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallActivationClient
+
+gRPC client stub for C<google.cloud.networksecurity.v1.FirewallActivation> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallActivationClient->new(
+        target      => 'networksecurity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_firewall_endpoints>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.ListFirewallEndpoints>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::ListFirewallEndpointsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::FirewallActivation::ListFirewallEndpointsResponse> object.
+
+=item * B<list_project_firewall_endpoints>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.ListProjectFirewallEndpoints>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::ListFirewallEndpointsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::FirewallActivation::ListFirewallEndpointsResponse> object.
+
+=item * B<get_firewall_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.GetFirewallEndpoint>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::GetFirewallEndpointRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpoint> object.
+
+=item * B<get_project_firewall_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.GetProjectFirewallEndpoint>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::GetFirewallEndpointRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpoint> object.
+
+=item * B<create_firewall_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.CreateFirewallEndpoint>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::CreateFirewallEndpointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_project_firewall_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.CreateProjectFirewallEndpoint>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::CreateFirewallEndpointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_firewall_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.DeleteFirewallEndpoint>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::DeleteFirewallEndpointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_project_firewall_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.DeleteProjectFirewallEndpoint>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::DeleteFirewallEndpointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_firewall_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.UpdateFirewallEndpoint>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::UpdateFirewallEndpointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_project_firewall_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.UpdateProjectFirewallEndpoint>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::UpdateFirewallEndpointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_firewall_endpoint_associations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.ListFirewallEndpointAssociations>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::ListFirewallEndpointAssociationsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::FirewallActivation::ListFirewallEndpointAssociationsResponse> object.
+
+=item * B<get_firewall_endpoint_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.GetFirewallEndpointAssociation>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::GetFirewallEndpointAssociationRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpointAssociation> object.
+
+=item * B<create_firewall_endpoint_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.CreateFirewallEndpointAssociation>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::CreateFirewallEndpointAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_firewall_endpoint_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.DeleteFirewallEndpointAssociation>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::DeleteFirewallEndpointAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_firewall_endpoint_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.FirewallActivation.UpdateFirewallEndpointAssociation>.
+Accepts a C<Google::Cloud::Networksecurity::V1::FirewallActivation::UpdateFirewallEndpointAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1102,19 +1203,21 @@ Optional. Settings for the endpoint.
 
 =back
 
-=head3 Enum: FirewallEndpoint::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpoint::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpoint::State> (e.g. C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpoint::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpoint::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpoint::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpoint::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpoint::State::DELETING> => C<3>
 
-=item * C<INACTIVE> => C<4>
+=item * C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpoint::State::INACTIVE> => C<4>
 
 =back
 
@@ -1415,21 +1518,23 @@ True indicates that traffic won't be intercepted
 
 =back
 
-=head3 Enum: FirewallEndpointAssociation::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpointAssociation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpointAssociation::State> (e.g. C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpointAssociation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpointAssociation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpointAssociation::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpointAssociation::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpointAssociation::State::DELETING> => C<3>
 
-=item * C<INACTIVE> => C<4>
+=item * C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpointAssociation::State::INACTIVE> => C<4>
 
-=item * C<ORPHAN> => C<5>
+=item * C<Google::Cloud::Networksecurity::V1::FirewallActivation::FirewallEndpointAssociation::State::ORPHAN> => C<5>
 
 =back
 

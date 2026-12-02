@@ -206,7 +206,15 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: PolicyBinding::PolicyKind
+# Enum: Google::Iam::V3::PolicyBindingResources::PolicyBinding::PolicyKind
+{
+    package Google::Iam::V3::PolicyBindingResources::PolicyBinding::PolicyKind;
+    use constant {
+        POLICY_KIND_UNSPECIFIED => 0,
+        PRINCIPAL_ACCESS_BOUNDARY => 1,
+        ACCESS => 2,
+    };
+}
 our $PolicyBinding_POLICY_KIND_UNSPECIFIED = 0;
 our $PolicyBinding_PRINCIPAL_ACCESS_BOUNDARY = 1;
 our $PolicyBinding_ACCESS = 2;
@@ -391,15 +399,17 @@ Output only. The time when the policy binding was most recently updated.
 
 =back
 
-=head3 Enum: PolicyBinding::PolicyKind
+=head3 Enum: Google::Iam::V3::PolicyBindingResources::PolicyBinding::PolicyKind
+
+Enum values are exposed as constants in C<Google::Iam::V3::PolicyBindingResources::PolicyBinding::PolicyKind> (e.g. C<Google::Iam::V3::PolicyBindingResources::PolicyBinding::PolicyKind::POLICY_KIND_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POLICY_KIND_UNSPECIFIED> => C<0>
+=item * C<Google::Iam::V3::PolicyBindingResources::PolicyBinding::PolicyKind::POLICY_KIND_UNSPECIFIED> => C<0>
 
-=item * C<PRINCIPAL_ACCESS_BOUNDARY> => C<1>
+=item * C<Google::Iam::V3::PolicyBindingResources::PolicyBinding::PolicyKind::PRINCIPAL_ACCESS_BOUNDARY> => C<1>
 
-=item * C<ACCESS> => C<2>
+=item * C<Google::Iam::V3::PolicyBindingResources::PolicyBinding::PolicyKind::ACCESS> => C<2>
 
 =back
 

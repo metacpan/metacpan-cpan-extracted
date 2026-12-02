@@ -47,6 +47,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Cloudcontrolspartner::V1::CompletionState::CompletionState ===
+{
+    package Google::Cloud::Cloudcontrolspartner::V1::CompletionState::CompletionState;
+    use constant {
+        COMPLETION_STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        NOT_APPLICABLE => 4,
+    };
+}
+
 # Message definitions
 
 1;
@@ -64,6 +76,26 @@ Google::Cloud::Cloudcontrolspartner::V1::CompletionState - Compiled Protocol Buf
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/cloudcontrolspartner/v1/completion_state.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Cloudcontrolspartner::V1::CompletionState::CompletionState
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudcontrolspartner::V1::CompletionState::CompletionState> (e.g. C<Google::Cloud::Cloudcontrolspartner::V1::CompletionState::CompletionState::COMPLETION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CompletionState::CompletionState::COMPLETION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CompletionState::CompletionState::PENDING> => C<1>
+
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CompletionState::CompletionState::SUCCEEDED> => C<2>
+
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CompletionState::CompletionState::FAILED> => C<3>
+
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::CompletionState::CompletionState::NOT_APPLICABLE> => C<4>
+
+=back
 
 =head1 SEE ALSO
 

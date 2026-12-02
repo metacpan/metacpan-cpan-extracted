@@ -125,7 +125,15 @@ EOF
     # Field: start_time Type: 11 (.google.protobuf.Timestamp)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Conversation::State
+# Enum: Google::Cloud::Discoveryengine::V1::Conversation::Conversation::State
+{
+    package Google::Cloud::Discoveryengine::V1::Conversation::Conversation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        COMPLETED => 2,
+    };
+}
 our $Conversation_STATE_UNSPECIFIED = 0;
 our $Conversation_IN_PROGRESS = 1;
 our $Conversation_COMPLETED = 2;
@@ -240,15 +248,17 @@ Output only. The time the conversation finished.
 
 =back
 
-=head3 Enum: Conversation::State
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Conversation::Conversation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Conversation::Conversation::State> (e.g. C<Google::Cloud::Discoveryengine::V1::Conversation::Conversation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Conversation::Conversation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Conversation::Conversation::State::IN_PROGRESS> => C<1>
 
-=item * C<COMPLETED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Conversation::Conversation::State::COMPLETED> => C<2>
 
 =back
 

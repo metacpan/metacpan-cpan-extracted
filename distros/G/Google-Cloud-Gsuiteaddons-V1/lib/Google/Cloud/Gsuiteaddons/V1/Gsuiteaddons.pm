@@ -754,7 +754,15 @@ EOF
     # Field: name Type: 9 ()
     # Field: view Type: 14 (.google.cloud.gsuiteaddons.v1.GetChatAppConfigRequest.ChatAppConfigView)
 
-# Enum: GetChatAppConfigRequest::ChatAppConfigView
+# Enum: Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GetChatAppConfigRequest::ChatAppConfigView
+{
+    package Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GetChatAppConfigRequest::ChatAppConfigView;
+    use constant {
+        CHAT_APP_CONFIG_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
 our $GetChatAppConfigRequest_CHAT_APP_CONFIG_VIEW_UNSPECIFIED = 0;
 our $GetChatAppConfigRequest_BASIC = 1;
 our $GetChatAppConfigRequest_FULL = 2;
@@ -775,12 +783,28 @@ our $GetChatAppConfigRequest_FULL = 2;
     # Field: error_logging_enabled Type: 8 ()
     # Field: markup_syntax Type: 14 (.google.cloud.gsuiteaddons.v1.ChatAppConfig.MarkupSyntax)
 
-# Enum: ChatAppConfig::AppState
+# Enum: Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::AppState
+{
+    package Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::AppState;
+    use constant {
+        APP_STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        DISABLED => 2,
+    };
+}
 our $ChatAppConfig_APP_STATE_UNSPECIFIED = 0;
 our $ChatAppConfig_ACTIVE = 1;
 our $ChatAppConfig_DISABLED = 2;
 
-# Enum: ChatAppConfig::MarkupSyntax
+# Enum: Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::MarkupSyntax
+{
+    package Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::MarkupSyntax;
+    use constant {
+        MARKUP_SYNTAX_UNSPECIFIED => 0,
+        MARKUP_SYNTAX_CHAT => 1,
+        MARKUP_SYNTAX_MARKDOWN => 2,
+    };
+}
 our $ChatAppConfig_MARKUP_SYNTAX_UNSPECIFIED = 0;
 our $ChatAppConfig_MARKUP_SYNTAX_CHAT = 1;
 our $ChatAppConfig_MARKUP_SYNTAX_MARKDOWN = 2;
@@ -833,7 +857,15 @@ our $ChatAppConfig_MARKUP_SYNTAX_MARKDOWN = 2;
     # Field: dialogflow_edition Type: 14 (.google.cloud.gsuiteaddons.v1.DialogflowEndpointConfig.DialogflowEdition)
     # Field: agent Type: 9 ()
 
-# Enum: DialogflowEndpointConfig::DialogflowEdition
+# Enum: Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::DialogflowEndpointConfig::DialogflowEdition
+{
+    package Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::DialogflowEndpointConfig::DialogflowEdition;
+    use constant {
+        DIALOGFLOW_EDITION_UNSPECIFIED => 0,
+        ES => 1,
+        CX => 2,
+    };
+}
 our $DialogflowEndpointConfig_DIALOGFLOW_EDITION_UNSPECIFIED = 0;
 our $DialogflowEndpointConfig_ES = 1;
 our $DialogflowEndpointConfig_CX = 2;
@@ -848,7 +880,16 @@ our $DialogflowEndpointConfig_CX = 2;
     # Field: dialog_enabled Type: 8 ()
     # Field: loading_notification_message Type: 9 ()
 
-# Enum: AppCommand::CommandType
+# Enum: Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::AppCommand::CommandType
+{
+    package Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::AppCommand::CommandType;
+    use constant {
+        COMMAND_TYPE_UNSPECIFIED => 0,
+        SLASH_COMMAND => 1,
+        QUICK_COMMAND => 2,
+        MESSAGE_ACTION => 3,
+    };
+}
 our $AppCommand_COMMAND_TYPE_UNSPECIFIED = 0;
 our $AppCommand_SLASH_COMMAND = 1;
 our $AppCommand_QUICK_COMMAND = 2;
@@ -861,22 +902,6 @@ our $AppCommand_MESSAGE_ACTION = 3;
 
 # === Service Client: Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GSuiteAddOnsClient ===
 package Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GSuiteAddOnsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GSuiteAddOnsClient
-
-Client stub representing the remote C<GSuiteAddOns> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<gsuiteaddons.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1068,11 +1093,87 @@ Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GSuiteAddOnsClient->new();
+    my $resp   = $client->get_authorization($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/gsuiteaddons/v1/gsuiteaddons.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GSuiteAddOnsClient
+
+gRPC client stub for C<google.cloud.gsuiteaddons.v1.GSuiteAddOns> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GSuiteAddOnsClient->new(
+        target      => 'gsuiteaddons.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_authorization>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gsuiteaddons.v1.GSuiteAddOns.GetAuthorization>.
+Accepts a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GetAuthorizationRequest> object (or hashref) and returns a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::Authorization> object.
+
+=item * B<create_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gsuiteaddons.v1.GSuiteAddOns.CreateDeployment>.
+Accepts a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::CreateDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::Deployment> object.
+
+=item * B<replace_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gsuiteaddons.v1.GSuiteAddOns.ReplaceDeployment>.
+Accepts a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ReplaceDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::Deployment> object.
+
+=item * B<get_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gsuiteaddons.v1.GSuiteAddOns.GetDeployment>.
+Accepts a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GetDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::Deployment> object.
+
+=item * B<list_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gsuiteaddons.v1.GSuiteAddOns.ListDeployments>.
+Accepts a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ListDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ListDeploymentsResponse> object.
+
+=item * B<delete_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gsuiteaddons.v1.GSuiteAddOns.DeleteDeployment>.
+Accepts a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::DeleteDeploymentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<install_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gsuiteaddons.v1.GSuiteAddOns.InstallDeployment>.
+Accepts a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::InstallDeploymentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<uninstall_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gsuiteaddons.v1.GSuiteAddOns.UninstallDeployment>.
+Accepts a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::UninstallDeploymentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_install_status>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gsuiteaddons.v1.GSuiteAddOns.GetInstallStatus>.
+Accepts a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GetInstallStatusRequest> object (or hashref) and returns a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::InstallStatus> object.
+
+=item * B<get_chat_app_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gsuiteaddons.v1.GSuiteAddOns.GetChatAppConfig>.
+Accepts a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GetChatAppConfigRequest> object (or hashref) and returns a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig> object.
+
+=item * B<update_chat_app_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gsuiteaddons.v1.GSuiteAddOns.UpdateChatAppConfig>.
+Accepts a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::UpdateChatAppConfigRequest> object (or hashref) and returns a C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1506,15 +1607,17 @@ to `BASIC`.
 
 =back
 
-=head3 Enum: GetChatAppConfigRequest::ChatAppConfigView
+=head3 Enum: Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GetChatAppConfigRequest::ChatAppConfigView
+
+Enum values are exposed as constants in C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GetChatAppConfigRequest::ChatAppConfigView> (e.g. C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GetChatAppConfigRequest::ChatAppConfigView::CHAT_APP_CONFIG_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CHAT_APP_CONFIG_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GetChatAppConfigRequest::ChatAppConfigView::CHAT_APP_CONFIG_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GetChatAppConfigRequest::ChatAppConfigView::BASIC> => C<1>
 
-=item * C<FULL> => C<2>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::GetChatAppConfigRequest::ChatAppConfigView::FULL> => C<2>
 
 =back
 
@@ -1617,27 +1720,31 @@ app. Defaults to `MARKUP_SYNTAX_MARKDOWN` if not specified.
 
 =back
 
-=head3 Enum: ChatAppConfig::AppState
+=head3 Enum: Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::AppState
+
+Enum values are exposed as constants in C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::AppState> (e.g. C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::AppState::APP_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<APP_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::AppState::APP_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::AppState::ACTIVE> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::AppState::DISABLED> => C<2>
 
 =back
 
-=head3 Enum: ChatAppConfig::MarkupSyntax
+=head3 Enum: Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::MarkupSyntax
+
+Enum values are exposed as constants in C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::MarkupSyntax> (e.g. C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::MarkupSyntax::MARKUP_SYNTAX_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MARKUP_SYNTAX_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::MarkupSyntax::MARKUP_SYNTAX_UNSPECIFIED> => C<0>
 
-=item * C<MARKUP_SYNTAX_CHAT> => C<1>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::MarkupSyntax::MARKUP_SYNTAX_CHAT> => C<1>
 
-=item * C<MARKUP_SYNTAX_MARKDOWN> => C<2>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::ChatAppConfig::MarkupSyntax::MARKUP_SYNTAX_MARKDOWN> => C<2>
 
 =back
 
@@ -1903,15 +2010,17 @@ Format: `projects/{project}/locations/{location}/agents/{agent}` or
 
 =back
 
-=head3 Enum: DialogflowEndpointConfig::DialogflowEdition
+=head3 Enum: Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::DialogflowEndpointConfig::DialogflowEdition
+
+Enum values are exposed as constants in C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::DialogflowEndpointConfig::DialogflowEdition> (e.g. C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::DialogflowEndpointConfig::DialogflowEdition::DIALOGFLOW_EDITION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIALOGFLOW_EDITION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::DialogflowEndpointConfig::DialogflowEdition::DIALOGFLOW_EDITION_UNSPECIFIED> => C<0>
 
-=item * C<ES> => C<1>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::DialogflowEndpointConfig::DialogflowEdition::ES> => C<1>
 
-=item * C<CX> => C<2>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::DialogflowEndpointConfig::DialogflowEdition::CX> => C<2>
 
 =back
 
@@ -1974,17 +2083,19 @@ message action. Only supported for MESSAGE_ACTION commands.
 
 =back
 
-=head3 Enum: AppCommand::CommandType
+=head3 Enum: Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::AppCommand::CommandType
+
+Enum values are exposed as constants in C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::AppCommand::CommandType> (e.g. C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::AppCommand::CommandType::COMMAND_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMMAND_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::AppCommand::CommandType::COMMAND_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SLASH_COMMAND> => C<1>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::AppCommand::CommandType::SLASH_COMMAND> => C<1>
 
-=item * C<QUICK_COMMAND> => C<2>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::AppCommand::CommandType::QUICK_COMMAND> => C<2>
 
-=item * C<MESSAGE_ACTION> => C<3>
+=item * C<Google::Cloud::Gsuiteaddons::V1::Gsuiteaddons::AppCommand::CommandType::MESSAGE_ACTION> => C<3>
 
 =back
 

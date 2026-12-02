@@ -1,0 +1,4 @@
+Revision history for Alien-TensorRT-EdgeLLM
+
+0.011    2026-12-01
+        - Initial Alien::Build wrapper with Inline AUTO_INCLUDE support.

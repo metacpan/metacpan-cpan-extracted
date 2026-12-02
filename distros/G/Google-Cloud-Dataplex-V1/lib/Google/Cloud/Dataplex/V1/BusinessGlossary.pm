@@ -772,22 +772,6 @@ EOF
 # === Service Client: Google::Cloud::Dataplex::V1::BusinessGlossary::BusinessGlossaryServiceClient ===
 package Google::Cloud::Dataplex::V1::BusinessGlossary::BusinessGlossaryServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Dataplex::V1::BusinessGlossary::BusinessGlossaryServiceClient
-
-Client stub representing the remote C<BusinessGlossaryService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataplex.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1033,11 +1017,107 @@ Google::Cloud::Dataplex::V1::BusinessGlossary - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataplex::V1::BusinessGlossary::BusinessGlossaryServiceClient->new();
+    my $resp   = $client->create_glossary($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataplex/v1/business_glossary.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataplex::V1::BusinessGlossary::BusinessGlossaryServiceClient
+
+gRPC client stub for C<google.cloud.dataplex.v1.BusinessGlossaryService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataplex::V1::BusinessGlossary::BusinessGlossaryServiceClient->new(
+        target      => 'dataplex.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_glossary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.CreateGlossary>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::CreateGlossaryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_glossary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.UpdateGlossary>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::UpdateGlossaryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_glossary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.DeleteGlossary>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::DeleteGlossaryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_glossary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.GetGlossary>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::GetGlossaryRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::BusinessGlossary::Glossary> object.
+
+=item * B<list_glossaries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.ListGlossaries>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::ListGlossariesRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::BusinessGlossary::ListGlossariesResponse> object.
+
+=item * B<create_glossary_category>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.CreateGlossaryCategory>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::CreateGlossaryCategoryRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::BusinessGlossary::GlossaryCategory> object.
+
+=item * B<update_glossary_category>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.UpdateGlossaryCategory>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::UpdateGlossaryCategoryRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::BusinessGlossary::GlossaryCategory> object.
+
+=item * B<delete_glossary_category>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.DeleteGlossaryCategory>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::DeleteGlossaryCategoryRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_glossary_category>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.GetGlossaryCategory>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::GetGlossaryCategoryRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::BusinessGlossary::GlossaryCategory> object.
+
+=item * B<list_glossary_categories>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.ListGlossaryCategories>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::ListGlossaryCategoriesRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::BusinessGlossary::ListGlossaryCategoriesResponse> object.
+
+=item * B<create_glossary_term>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.CreateGlossaryTerm>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::CreateGlossaryTermRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::BusinessGlossary::GlossaryTerm> object.
+
+=item * B<update_glossary_term>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.UpdateGlossaryTerm>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::UpdateGlossaryTermRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::BusinessGlossary::GlossaryTerm> object.
+
+=item * B<delete_glossary_term>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.DeleteGlossaryTerm>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::DeleteGlossaryTermRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_glossary_term>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.GetGlossaryTerm>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::GetGlossaryTermRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::BusinessGlossary::GlossaryTerm> object.
+
+=item * B<list_glossary_terms>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.BusinessGlossaryService.ListGlossaryTerms>.
+Accepts a C<Google::Cloud::Dataplex::V1::BusinessGlossary::ListGlossaryTermsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::BusinessGlossary::ListGlossaryTermsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

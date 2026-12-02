@@ -1084,6 +1084,27 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Functions::V2::Functions::OperationType ===
+{
+    package Google::Cloud::Functions::V2::Functions::OperationType;
+    use constant {
+        OPERATIONTYPE_UNSPECIFIED => 0,
+        CREATE_FUNCTION => 1,
+        UPDATE_FUNCTION => 2,
+        DELETE_FUNCTION => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Functions::V2::Functions::Environment ===
+{
+    package Google::Cloud::Functions::V2::Functions::Environment;
+    use constant {
+        ENVIRONMENT_UNSPECIFIED => 0,
+        GEN_1 => 1,
+        GEN_2 => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Functions::V2::Functions::Function ===
@@ -1103,7 +1124,18 @@ EOF
     # Field: satisfies_pzs Type: 8 ()
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Function::State
+# Enum: Google::Cloud::Functions::V2::Functions::Function::State
+{
+    package Google::Cloud::Functions::V2::Functions::Function::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        FAILED => 2,
+        DEPLOYING => 3,
+        DELETING => 4,
+        UNKNOWN => 5,
+    };
+}
 our $Function_STATE_UNSPECIFIED = 0;
 our $Function_ACTIVE = 1;
 our $Function_FAILED = 2;
@@ -1117,7 +1149,16 @@ our $Function_UNKNOWN = 5;
     # Field: type Type: 9 ()
     # Field: message Type: 9 ()
 
-# Enum: StateMessage::Severity
+# Enum: Google::Cloud::Functions::V2::Functions::StateMessage::Severity
+{
+    package Google::Cloud::Functions::V2::Functions::StateMessage::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        ERROR => 1,
+        WARNING => 2,
+        INFO => 3,
+    };
+}
 our $StateMessage_SEVERITY_UNSPECIFIED = 0;
 our $StateMessage_ERROR = 1;
 our $StateMessage_WARNING = 2;
@@ -1167,7 +1208,15 @@ our $StateMessage_INFO = 3;
     # Field: docker_repository Type: 9 ()
     # Field: service_account Type: 9 ()
 
-# Enum: BuildConfig::DockerRegistry
+# Enum: Google::Cloud::Functions::V2::Functions::BuildConfig::DockerRegistry
+{
+    package Google::Cloud::Functions::V2::Functions::BuildConfig::DockerRegistry;
+    use constant {
+        DOCKER_REGISTRY_UNSPECIFIED => 0,
+        CONTAINER_REGISTRY => 1,
+        ARTIFACT_REGISTRY => 2,
+    };
+}
 our $BuildConfig_DOCKER_REGISTRY_UNSPECIFIED = 0;
 our $BuildConfig_CONTAINER_REGISTRY = 1;
 our $BuildConfig_ARTIFACT_REGISTRY = 2;
@@ -1194,18 +1243,43 @@ our $BuildConfig_ARTIFACT_REGISTRY = 2;
     # Field: security_level Type: 14 (.google.cloud.functions.v2.ServiceConfig.SecurityLevel)
     # Field: binary_authorization_policy Type: 9 ()
 
-# Enum: ServiceConfig::VpcConnectorEgressSettings
+# Enum: Google::Cloud::Functions::V2::Functions::ServiceConfig::VpcConnectorEgressSettings
+{
+    package Google::Cloud::Functions::V2::Functions::ServiceConfig::VpcConnectorEgressSettings;
+    use constant {
+        VPC_CONNECTOR_EGRESS_SETTINGS_UNSPECIFIED => 0,
+        PRIVATE_RANGES_ONLY => 1,
+        ALL_TRAFFIC => 2,
+    };
+}
 our $ServiceConfig_VPC_CONNECTOR_EGRESS_SETTINGS_UNSPECIFIED = 0;
 our $ServiceConfig_PRIVATE_RANGES_ONLY = 1;
 our $ServiceConfig_ALL_TRAFFIC = 2;
 
-# Enum: ServiceConfig::IngressSettings
+# Enum: Google::Cloud::Functions::V2::Functions::ServiceConfig::IngressSettings
+{
+    package Google::Cloud::Functions::V2::Functions::ServiceConfig::IngressSettings;
+    use constant {
+        INGRESS_SETTINGS_UNSPECIFIED => 0,
+        ALLOW_ALL => 1,
+        ALLOW_INTERNAL_ONLY => 2,
+        ALLOW_INTERNAL_AND_GCLB => 3,
+    };
+}
 our $ServiceConfig_INGRESS_SETTINGS_UNSPECIFIED = 0;
 our $ServiceConfig_ALLOW_ALL = 1;
 our $ServiceConfig_ALLOW_INTERNAL_ONLY = 2;
 our $ServiceConfig_ALLOW_INTERNAL_AND_GCLB = 3;
 
-# Enum: ServiceConfig::SecurityLevel
+# Enum: Google::Cloud::Functions::V2::Functions::ServiceConfig::SecurityLevel
+{
+    package Google::Cloud::Functions::V2::Functions::ServiceConfig::SecurityLevel;
+    use constant {
+        SECURITY_LEVEL_UNSPECIFIED => 0,
+        SECURE_ALWAYS => 1,
+        SECURE_OPTIONAL => 2,
+    };
+}
 our $ServiceConfig_SECURITY_LEVEL_UNSPECIFIED = 0;
 our $ServiceConfig_SECURE_ALWAYS = 1;
 our $ServiceConfig_SECURE_OPTIONAL = 2;
@@ -1236,7 +1310,15 @@ our $ServiceConfig_SECURE_OPTIONAL = 2;
     # Field: channel Type: 9 ()
     # Field: service Type: 9 ()
 
-# Enum: EventTrigger::RetryPolicy
+# Enum: Google::Cloud::Functions::V2::Functions::EventTrigger::RetryPolicy
+{
+    package Google::Cloud::Functions::V2::Functions::EventTrigger::RetryPolicy;
+    use constant {
+        RETRY_POLICY_UNSPECIFIED => 0,
+        RETRY_POLICY_DO_NOT_RETRY => 1,
+        RETRY_POLICY_RETRY => 2,
+    };
+}
 our $EventTrigger_RETRY_POLICY_UNSPECIFIED = 0;
 our $EventTrigger_RETRY_POLICY_DO_NOT_RETRY = 1;
 our $EventTrigger_RETRY_POLICY_RETRY = 2;
@@ -1309,7 +1391,19 @@ our $EventTrigger_RETRY_POLICY_RETRY = 2;
     # Fields for ListRuntimesResponse
     # Field: runtimes Type: 11 (.google.cloud.functions.v2.ListRuntimesResponse.Runtime)
 
-# Enum: ListRuntimesResponse::RuntimeStage
+# Enum: Google::Cloud::Functions::V2::Functions::ListRuntimesResponse::RuntimeStage
+{
+    package Google::Cloud::Functions::V2::Functions::ListRuntimesResponse::RuntimeStage;
+    use constant {
+        RUNTIME_STAGE_UNSPECIFIED => 0,
+        DEVELOPMENT => 1,
+        ALPHA => 2,
+        BETA => 3,
+        GA => 4,
+        DEPRECATED => 5,
+        DECOMMISSIONED => 6,
+    };
+}
 our $ListRuntimesResponse_RUNTIME_STAGE_UNSPECIFIED = 0;
 our $ListRuntimesResponse_DEVELOPMENT = 1;
 our $ListRuntimesResponse_ALPHA = 2;
@@ -1353,7 +1447,19 @@ our $ListRuntimesResponse_DECOMMISSIONED = 6;
     # Field: resource_uri Type: 9 ()
     # Field: state_messages Type: 11 (.google.cloud.functions.v2.StateMessage)
 
-# Enum: Stage::Name
+# Enum: Google::Cloud::Functions::V2::Functions::Stage::Name
+{
+    package Google::Cloud::Functions::V2::Functions::Stage::Name;
+    use constant {
+        NAME_UNSPECIFIED => 0,
+        ARTIFACT_REGISTRY => 1,
+        BUILD => 2,
+        SERVICE => 3,
+        TRIGGER => 4,
+        SERVICE_ROLLBACK => 5,
+        TRIGGER_ROLLBACK => 6,
+    };
+}
 our $Stage_NAME_UNSPECIFIED = 0;
 our $Stage_ARTIFACT_REGISTRY = 1;
 our $Stage_BUILD = 2;
@@ -1362,7 +1468,16 @@ our $Stage_TRIGGER = 4;
 our $Stage_SERVICE_ROLLBACK = 5;
 our $Stage_TRIGGER_ROLLBACK = 6;
 
-# Enum: Stage::State
+# Enum: Google::Cloud::Functions::V2::Functions::Stage::State
+{
+    package Google::Cloud::Functions::V2::Functions::Stage::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        NOT_STARTED => 1,
+        IN_PROGRESS => 2,
+        COMPLETE => 3,
+    };
+}
 our $Stage_STATE_UNSPECIFIED = 0;
 our $Stage_NOT_STARTED = 1;
 our $Stage_IN_PROGRESS = 2;
@@ -1370,22 +1485,6 @@ our $Stage_COMPLETE = 3;
 
 # === Service Client: Google::Cloud::Functions::V2::Functions::FunctionServiceClient ===
 package Google::Cloud::Functions::V2::Functions::FunctionServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Functions::V2::Functions::FunctionServiceClient
-
-Client stub representing the remote C<FunctionService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<functions.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1541,11 +1640,104 @@ Google::Cloud::Functions::V2::Functions - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Functions::V2::Functions::FunctionServiceClient->new();
+    my $resp   = $client->get_function($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/functions/v2/functions.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Functions::V2::Functions::FunctionServiceClient
+
+gRPC client stub for C<google.cloud.functions.v2.FunctionService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Functions::V2::Functions::FunctionServiceClient->new(
+        target      => 'functions.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_function>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v2.FunctionService.GetFunction>.
+Accepts a C<Google::Cloud::Functions::V2::Functions::GetFunctionRequest> object (or hashref) and returns a C<Google::Cloud::Functions::V2::Functions::Function> object.
+
+=item * B<list_functions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v2.FunctionService.ListFunctions>.
+Accepts a C<Google::Cloud::Functions::V2::Functions::ListFunctionsRequest> object (or hashref) and returns a C<Google::Cloud::Functions::V2::Functions::ListFunctionsResponse> object.
+
+=item * B<create_function>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v2.FunctionService.CreateFunction>.
+Accepts a C<Google::Cloud::Functions::V2::Functions::CreateFunctionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_function>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v2.FunctionService.UpdateFunction>.
+Accepts a C<Google::Cloud::Functions::V2::Functions::UpdateFunctionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_function>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v2.FunctionService.DeleteFunction>.
+Accepts a C<Google::Cloud::Functions::V2::Functions::DeleteFunctionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_upload_url>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v2.FunctionService.GenerateUploadUrl>.
+Accepts a C<Google::Cloud::Functions::V2::Functions::GenerateUploadUrlRequest> object (or hashref) and returns a C<Google::Cloud::Functions::V2::Functions::GenerateUploadUrlResponse> object.
+
+=item * B<generate_download_url>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v2.FunctionService.GenerateDownloadUrl>.
+Accepts a C<Google::Cloud::Functions::V2::Functions::GenerateDownloadUrlRequest> object (or hashref) and returns a C<Google::Cloud::Functions::V2::Functions::GenerateDownloadUrlResponse> object.
+
+=item * B<list_runtimes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v2.FunctionService.ListRuntimes>.
+Accepts a C<Google::Cloud::Functions::V2::Functions::ListRuntimesRequest> object (or hashref) and returns a C<Google::Cloud::Functions::V2::Functions::ListRuntimesResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Functions::V2::Functions::OperationType
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V2::Functions::OperationType> (e.g. C<Google::Cloud::Functions::V2::Functions::OperationType::OPERATIONTYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Functions::V2::Functions::OperationType::OPERATIONTYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Functions::V2::Functions::OperationType::CREATE_FUNCTION> => C<1>
+
+=item * C<Google::Cloud::Functions::V2::Functions::OperationType::UPDATE_FUNCTION> => C<2>
+
+=item * C<Google::Cloud::Functions::V2::Functions::OperationType::DELETE_FUNCTION> => C<3>
+
+=back
+
+=head2 Google::Cloud::Functions::V2::Functions::Environment
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V2::Functions::Environment> (e.g. C<Google::Cloud::Functions::V2::Functions::Environment::ENVIRONMENT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Functions::V2::Functions::Environment::ENVIRONMENT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Functions::V2::Functions::Environment::GEN_1> => C<1>
+
+=item * C<Google::Cloud::Functions::V2::Functions::Environment::GEN_2> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1655,21 +1847,23 @@ applicable to 2nd Gen functions.
 
 =back
 
-=head3 Enum: Function::State
+=head3 Enum: Google::Cloud::Functions::V2::Functions::Function::State
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V2::Functions::Function::State> (e.g. C<Google::Cloud::Functions::V2::Functions::Function::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V2::Functions::Function::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Functions::V2::Functions::Function::State::ACTIVE> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Functions::V2::Functions::Function::State::FAILED> => C<2>
 
-=item * C<DEPLOYING> => C<3>
+=item * C<Google::Cloud::Functions::V2::Functions::Function::State::DEPLOYING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Functions::V2::Functions::Function::State::DELETING> => C<4>
 
-=item * C<UNKNOWN> => C<5>
+=item * C<Google::Cloud::Functions::V2::Functions::Function::State::UNKNOWN> => C<5>
 
 =back
 
@@ -1703,17 +1897,19 @@ The message.
 
 =back
 
-=head3 Enum: StateMessage::Severity
+=head3 Enum: Google::Cloud::Functions::V2::Functions::StateMessage::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V2::Functions::StateMessage::Severity> (e.g. C<Google::Cloud::Functions::V2::Functions::StateMessage::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V2::Functions::StateMessage::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<ERROR> => C<1>
+=item * C<Google::Cloud::Functions::V2::Functions::StateMessage::Severity::ERROR> => C<1>
 
-=item * C<WARNING> => C<2>
+=item * C<Google::Cloud::Functions::V2::Functions::StateMessage::Severity::WARNING> => C<2>
 
-=item * C<INFO> => C<3>
+=item * C<Google::Cloud::Functions::V2::Functions::StateMessage::Severity::INFO> => C<3>
 
 =back
 
@@ -2015,15 +2211,17 @@ field is `projects/{projectId}/serviceAccounts/{serviceAccountEmail}`.
 
 =back
 
-=head3 Enum: BuildConfig::DockerRegistry
+=head3 Enum: Google::Cloud::Functions::V2::Functions::BuildConfig::DockerRegistry
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V2::Functions::BuildConfig::DockerRegistry> (e.g. C<Google::Cloud::Functions::V2::Functions::BuildConfig::DockerRegistry::DOCKER_REGISTRY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DOCKER_REGISTRY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V2::Functions::BuildConfig::DockerRegistry::DOCKER_REGISTRY_UNSPECIFIED> => C<0>
 
-=item * C<CONTAINER_REGISTRY> => C<1>
+=item * C<Google::Cloud::Functions::V2::Functions::BuildConfig::DockerRegistry::CONTAINER_REGISTRY> => C<1>
 
-=item * C<ARTIFACT_REGISTRY> => C<2>
+=item * C<Google::Cloud::Functions::V2::Functions::BuildConfig::DockerRegistry::ARTIFACT_REGISTRY> => C<2>
 
 =back
 
@@ -2199,41 +2397,47 @@ Cloud Run service.
 
 =back
 
-=head3 Enum: ServiceConfig::VpcConnectorEgressSettings
+=head3 Enum: Google::Cloud::Functions::V2::Functions::ServiceConfig::VpcConnectorEgressSettings
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V2::Functions::ServiceConfig::VpcConnectorEgressSettings> (e.g. C<Google::Cloud::Functions::V2::Functions::ServiceConfig::VpcConnectorEgressSettings::VPC_CONNECTOR_EGRESS_SETTINGS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VPC_CONNECTOR_EGRESS_SETTINGS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V2::Functions::ServiceConfig::VpcConnectorEgressSettings::VPC_CONNECTOR_EGRESS_SETTINGS_UNSPECIFIED> => C<0>
 
-=item * C<PRIVATE_RANGES_ONLY> => C<1>
+=item * C<Google::Cloud::Functions::V2::Functions::ServiceConfig::VpcConnectorEgressSettings::PRIVATE_RANGES_ONLY> => C<1>
 
-=item * C<ALL_TRAFFIC> => C<2>
+=item * C<Google::Cloud::Functions::V2::Functions::ServiceConfig::VpcConnectorEgressSettings::ALL_TRAFFIC> => C<2>
 
 =back
 
-=head3 Enum: ServiceConfig::IngressSettings
+=head3 Enum: Google::Cloud::Functions::V2::Functions::ServiceConfig::IngressSettings
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V2::Functions::ServiceConfig::IngressSettings> (e.g. C<Google::Cloud::Functions::V2::Functions::ServiceConfig::IngressSettings::INGRESS_SETTINGS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INGRESS_SETTINGS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V2::Functions::ServiceConfig::IngressSettings::INGRESS_SETTINGS_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW_ALL> => C<1>
+=item * C<Google::Cloud::Functions::V2::Functions::ServiceConfig::IngressSettings::ALLOW_ALL> => C<1>
 
-=item * C<ALLOW_INTERNAL_ONLY> => C<2>
+=item * C<Google::Cloud::Functions::V2::Functions::ServiceConfig::IngressSettings::ALLOW_INTERNAL_ONLY> => C<2>
 
-=item * C<ALLOW_INTERNAL_AND_GCLB> => C<3>
+=item * C<Google::Cloud::Functions::V2::Functions::ServiceConfig::IngressSettings::ALLOW_INTERNAL_AND_GCLB> => C<3>
 
 =back
 
-=head3 Enum: ServiceConfig::SecurityLevel
+=head3 Enum: Google::Cloud::Functions::V2::Functions::ServiceConfig::SecurityLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V2::Functions::ServiceConfig::SecurityLevel> (e.g. C<Google::Cloud::Functions::V2::Functions::ServiceConfig::SecurityLevel::SECURITY_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SECURITY_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V2::Functions::ServiceConfig::SecurityLevel::SECURITY_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<SECURE_ALWAYS> => C<1>
+=item * C<Google::Cloud::Functions::V2::Functions::ServiceConfig::SecurityLevel::SECURE_ALWAYS> => C<1>
 
-=item * C<SECURE_OPTIONAL> => C<2>
+=item * C<Google::Cloud::Functions::V2::Functions::ServiceConfig::SecurityLevel::SECURE_OPTIONAL> => C<2>
 
 =back
 
@@ -2419,15 +2623,17 @@ The field is only applicable to 1st Gen functions.
 
 =back
 
-=head3 Enum: EventTrigger::RetryPolicy
+=head3 Enum: Google::Cloud::Functions::V2::Functions::EventTrigger::RetryPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V2::Functions::EventTrigger::RetryPolicy> (e.g. C<Google::Cloud::Functions::V2::Functions::EventTrigger::RetryPolicy::RETRY_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RETRY_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V2::Functions::EventTrigger::RetryPolicy::RETRY_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<RETRY_POLICY_DO_NOT_RETRY> => C<1>
+=item * C<Google::Cloud::Functions::V2::Functions::EventTrigger::RetryPolicy::RETRY_POLICY_DO_NOT_RETRY> => C<1>
 
-=item * C<RETRY_POLICY_RETRY> => C<2>
+=item * C<Google::Cloud::Functions::V2::Functions::EventTrigger::RetryPolicy::RETRY_POLICY_RETRY> => C<2>
 
 =back
 
@@ -2822,23 +3028,25 @@ The runtimes that match the request.
 
 =back
 
-=head3 Enum: ListRuntimesResponse::RuntimeStage
+=head3 Enum: Google::Cloud::Functions::V2::Functions::ListRuntimesResponse::RuntimeStage
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V2::Functions::ListRuntimesResponse::RuntimeStage> (e.g. C<Google::Cloud::Functions::V2::Functions::ListRuntimesResponse::RuntimeStage::RUNTIME_STAGE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RUNTIME_STAGE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V2::Functions::ListRuntimesResponse::RuntimeStage::RUNTIME_STAGE_UNSPECIFIED> => C<0>
 
-=item * C<DEVELOPMENT> => C<1>
+=item * C<Google::Cloud::Functions::V2::Functions::ListRuntimesResponse::RuntimeStage::DEVELOPMENT> => C<1>
 
-=item * C<ALPHA> => C<2>
+=item * C<Google::Cloud::Functions::V2::Functions::ListRuntimesResponse::RuntimeStage::ALPHA> => C<2>
 
-=item * C<BETA> => C<3>
+=item * C<Google::Cloud::Functions::V2::Functions::ListRuntimesResponse::RuntimeStage::BETA> => C<3>
 
-=item * C<GA> => C<4>
+=item * C<Google::Cloud::Functions::V2::Functions::ListRuntimesResponse::RuntimeStage::GA> => C<4>
 
-=item * C<DEPRECATED> => C<5>
+=item * C<Google::Cloud::Functions::V2::Functions::ListRuntimesResponse::RuntimeStage::DEPRECATED> => C<5>
 
-=item * C<DECOMMISSIONED> => C<6>
+=item * C<Google::Cloud::Functions::V2::Functions::ListRuntimesResponse::RuntimeStage::DECOMMISSIONED> => C<6>
 
 =back
 
@@ -3024,37 +3232,41 @@ State messages from the current Stage.
 
 =back
 
-=head3 Enum: Stage::Name
+=head3 Enum: Google::Cloud::Functions::V2::Functions::Stage::Name
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V2::Functions::Stage::Name> (e.g. C<Google::Cloud::Functions::V2::Functions::Stage::Name::NAME_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NAME_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V2::Functions::Stage::Name::NAME_UNSPECIFIED> => C<0>
 
-=item * C<ARTIFACT_REGISTRY> => C<1>
+=item * C<Google::Cloud::Functions::V2::Functions::Stage::Name::ARTIFACT_REGISTRY> => C<1>
 
-=item * C<BUILD> => C<2>
+=item * C<Google::Cloud::Functions::V2::Functions::Stage::Name::BUILD> => C<2>
 
-=item * C<SERVICE> => C<3>
+=item * C<Google::Cloud::Functions::V2::Functions::Stage::Name::SERVICE> => C<3>
 
-=item * C<TRIGGER> => C<4>
+=item * C<Google::Cloud::Functions::V2::Functions::Stage::Name::TRIGGER> => C<4>
 
-=item * C<SERVICE_ROLLBACK> => C<5>
+=item * C<Google::Cloud::Functions::V2::Functions::Stage::Name::SERVICE_ROLLBACK> => C<5>
 
-=item * C<TRIGGER_ROLLBACK> => C<6>
+=item * C<Google::Cloud::Functions::V2::Functions::Stage::Name::TRIGGER_ROLLBACK> => C<6>
 
 =back
 
-=head3 Enum: Stage::State
+=head3 Enum: Google::Cloud::Functions::V2::Functions::Stage::State
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V2::Functions::Stage::State> (e.g. C<Google::Cloud::Functions::V2::Functions::Stage::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V2::Functions::Stage::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<NOT_STARTED> => C<1>
+=item * C<Google::Cloud::Functions::V2::Functions::Stage::State::NOT_STARTED> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Functions::V2::Functions::Stage::State::IN_PROGRESS> => C<2>
 
-=item * C<COMPLETE> => C<3>
+=item * C<Google::Cloud::Functions::V2::Functions::Stage::State::COMPLETE> => C<3>
 
 =back
 

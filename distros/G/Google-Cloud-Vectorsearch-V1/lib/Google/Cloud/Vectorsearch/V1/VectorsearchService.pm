@@ -951,7 +951,15 @@ EOF
     # Field: mode Type: 14 (.google.cloud.vectorsearch.v1.DedicatedInfrastructure.Mode)
     # Field: autoscaling_spec Type: 11 (.google.cloud.vectorsearch.v1.DedicatedInfrastructure.AutoscalingSpec)
 
-# Enum: DedicatedInfrastructure::Mode
+# Enum: Google::Cloud::Vectorsearch::V1::VectorsearchService::DedicatedInfrastructure::Mode
+{
+    package Google::Cloud::Vectorsearch::V1::VectorsearchService::DedicatedInfrastructure::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        STORAGE_OPTIMIZED => 1,
+        PERFORMANCE_OPTIMIZED => 2,
+    };
+}
 our $DedicatedInfrastructure_MODE_UNSPECIFIED = 0;
 our $DedicatedInfrastructure_STORAGE_OPTIMIZED = 1;
 our $DedicatedInfrastructure_PERFORMANCE_OPTIMIZED = 2;
@@ -960,29 +968,21 @@ our $DedicatedInfrastructure_PERFORMANCE_OPTIMIZED = 2;
     # Fields for DenseScannIndex
     # Field: feature_norm_type Type: 14 (.google.cloud.vectorsearch.v1.DenseScannIndex.FeatureNormType)
 
-# Enum: DenseScannIndex::FeatureNormType
+# Enum: Google::Cloud::Vectorsearch::V1::VectorsearchService::DenseScannIndex::FeatureNormType
+{
+    package Google::Cloud::Vectorsearch::V1::VectorsearchService::DenseScannIndex::FeatureNormType;
+    use constant {
+        FEATURE_NORM_TYPE_UNSPECIFIED => 0,
+        NONE => 1,
+        UNIT_L2_NORM => 2,
+    };
+}
 our $DenseScannIndex_FEATURE_NORM_TYPE_UNSPECIFIED = 0;
 our $DenseScannIndex_NONE = 1;
 our $DenseScannIndex_UNIT_L2_NORM = 2;
 
 # === Service Client: Google::Cloud::Vectorsearch::V1::VectorsearchService::VectorSearchServiceClient ===
 package Google::Cloud::Vectorsearch::V1::VectorsearchService::VectorSearchServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Vectorsearch::V1::VectorsearchService::VectorSearchServiceClient
-
-Client stub representing the remote C<VectorSearchService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<vectorsearch.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1190,11 +1190,92 @@ Google::Cloud::Vectorsearch::V1::VectorsearchService - Compiled Protocol Buffers
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Vectorsearch::V1::VectorsearchService::VectorSearchServiceClient->new();
+    my $resp   = $client->list_collections($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/vectorsearch/v1/vectorsearch_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Vectorsearch::V1::VectorsearchService::VectorSearchServiceClient
+
+gRPC client stub for C<google.cloud.vectorsearch.v1.VectorSearchService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Vectorsearch::V1::VectorsearchService::VectorSearchServiceClient->new(
+        target      => 'vectorsearch.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_collections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.VectorSearchService.ListCollections>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::ListCollectionsRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::ListCollectionsResponse> object.
+
+=item * B<get_collection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.VectorSearchService.GetCollection>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::GetCollectionRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::Collection> object.
+
+=item * B<create_collection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.VectorSearchService.CreateCollection>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::CreateCollectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_collection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.VectorSearchService.UpdateCollection>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::UpdateCollectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_collection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.VectorSearchService.DeleteCollection>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::DeleteCollectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_indexes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.VectorSearchService.ListIndexes>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::ListIndexesRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::ListIndexesResponse> object.
+
+=item * B<get_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.VectorSearchService.GetIndex>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::GetIndexRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::Index> object.
+
+=item * B<create_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.VectorSearchService.CreateIndex>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::CreateIndexRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.VectorSearchService.UpdateIndex>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::UpdateIndexRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.VectorSearchService.DeleteIndex>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::DeleteIndexRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_data_objects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.VectorSearchService.ImportDataObjects>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::ImportDataObjectsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_data_objects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.VectorSearchService.ExportDataObjects>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::VectorsearchService::ExportDataObjectsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2126,15 +2207,17 @@ Optional. Autoscaling specification.
 
 =back
 
-=head3 Enum: DedicatedInfrastructure::Mode
+=head3 Enum: Google::Cloud::Vectorsearch::V1::VectorsearchService::DedicatedInfrastructure::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Vectorsearch::V1::VectorsearchService::DedicatedInfrastructure::Mode> (e.g. C<Google::Cloud::Vectorsearch::V1::VectorsearchService::DedicatedInfrastructure::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vectorsearch::V1::VectorsearchService::DedicatedInfrastructure::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<STORAGE_OPTIMIZED> => C<1>
+=item * C<Google::Cloud::Vectorsearch::V1::VectorsearchService::DedicatedInfrastructure::Mode::STORAGE_OPTIMIZED> => C<1>
 
-=item * C<PERFORMANCE_OPTIMIZED> => C<2>
+=item * C<Google::Cloud::Vectorsearch::V1::VectorsearchService::DedicatedInfrastructure::Mode::PERFORMANCE_OPTIMIZED> => C<2>
 
 =back
 
@@ -2156,15 +2239,17 @@ Optional. Feature norm type.
 
 =back
 
-=head3 Enum: DenseScannIndex::FeatureNormType
+=head3 Enum: Google::Cloud::Vectorsearch::V1::VectorsearchService::DenseScannIndex::FeatureNormType
+
+Enum values are exposed as constants in C<Google::Cloud::Vectorsearch::V1::VectorsearchService::DenseScannIndex::FeatureNormType> (e.g. C<Google::Cloud::Vectorsearch::V1::VectorsearchService::DenseScannIndex::FeatureNormType::FEATURE_NORM_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FEATURE_NORM_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vectorsearch::V1::VectorsearchService::DenseScannIndex::FeatureNormType::FEATURE_NORM_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Vectorsearch::V1::VectorsearchService::DenseScannIndex::FeatureNormType::NONE> => C<1>
 
-=item * C<UNIT_L2_NORM> => C<2>
+=item * C<Google::Cloud::Vectorsearch::V1::VectorsearchService::DenseScannIndex::FeatureNormType::UNIT_L2_NORM> => C<2>
 
 =back
 

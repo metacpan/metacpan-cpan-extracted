@@ -18,7 +18,7 @@ my $SFTP_SERVER = do {
 };
 
 sub start {
-    my ($class) = @_;
+    my ( $class, %opt ) = @_;
 
     my $sshd = do {
         my ($found) = grep { -x $_ } qw(/usr/sbin/sshd /usr/bin/sshd);
@@ -26,6 +26,8 @@ sub start {
     };
 
     -x '/usr/bin/ssh-keygen' or return undef;
+
+    _login_shell_runs() or return undef;
 
     my $dir = tempdir(CLEANUP => 1);
 
@@ -70,6 +72,7 @@ UsePAM no
 AllowUsers $user
 CONFIG
     print $fh "Subsystem sftp $SFTP_SERVER\n" if $SFTP_SERVER;
+    print $fh "$opt{config}\n" if defined $opt{config};
     close $fh;
 
     my $pid = fork();
@@ -123,6 +126,18 @@ sub DESTROY {
         kill SIGTERM, $self->{pid};
         waitpid $self->{pid}, 0;
     }
+}
+
+# sshd runs every command through the login shell of the passwd entry. A
+# system account whose shell is nologin or false (a smoker run as a service
+# user) runs no command at all, so there is no server for the tests then.
+sub _login_shell_runs {
+    my $shell = ( getpwuid($<) )[8];
+    $shell = '/bin/sh' unless defined $shell && length $shell;
+    return 1 if system(qq{'$shell' -c true </dev/null >/dev/null 2>&1}) == 0;
+    Test::More::note("login shell $shell runs no commands: no sshd for the tests")
+        if defined &Test::More::note;
+    return 0;
 }
 
 sub _free_port {

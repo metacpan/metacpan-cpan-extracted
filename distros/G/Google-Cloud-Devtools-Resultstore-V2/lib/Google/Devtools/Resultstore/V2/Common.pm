@@ -195,6 +195,67 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Devtools::Resultstore::V2::Common::Language ===
+{
+    package Google::Devtools::Resultstore::V2::Common::Language;
+    use constant {
+        LANGUAGE_UNSPECIFIED => 0,
+        NONE => 1,
+        ANDROID => 2,
+        AS => 3,
+        CC => 4,
+        CSS => 5,
+        DART => 6,
+        GO => 7,
+        GWT => 8,
+        HASKELL => 9,
+        JAVA => 10,
+        JS => 11,
+        LISP => 12,
+        OBJC => 13,
+        PY => 14,
+        SH => 15,
+        SWIFT => 16,
+        TS => 18,
+        WEB => 19,
+        SCALA => 20,
+        PROTO => 21,
+        XML => 22,
+    };
+}
+
+# === Enum: Google::Devtools::Resultstore::V2::Common::Status ===
+{
+    package Google::Devtools::Resultstore::V2::Common::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        BUILDING => 1,
+        BUILT => 2,
+        FAILED_TO_BUILD => 3,
+        TESTING => 4,
+        PASSED => 5,
+        FAILED => 6,
+        TIMED_OUT => 7,
+        CANCELLED => 8,
+        TOOL_FAILED => 9,
+        INCOMPLETE => 10,
+        FLAKY => 11,
+        UNKNOWN => 12,
+        SKIPPED => 13,
+    };
+}
+
+# === Enum: Google::Devtools::Resultstore::V2::Common::UploadStatus ===
+{
+    package Google::Devtools::Resultstore::V2::Common::UploadStatus;
+    use constant {
+        UPLOAD_STATUS_UNSPECIFIED => 0,
+        UPLOADING => 1,
+        POST_PROCESSING => 2,
+        IMMUTABLE => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Devtools::Resultstore::V2::Common::StatusAttributes ===
@@ -254,6 +315,112 @@ Google::Devtools::Resultstore::V2::Common - Compiled Protocol Buffers messages f
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/resultstore/v2/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Devtools::Resultstore::V2::Common::Language
+
+Enum values are exposed as constants in C<Google::Devtools::Resultstore::V2::Common::Language> (e.g. C<Google::Devtools::Resultstore::V2::Common::Language::LANGUAGE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::LANGUAGE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::NONE> => C<1>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::ANDROID> => C<2>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::AS> => C<3>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::CC> => C<4>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::CSS> => C<5>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::DART> => C<6>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::GO> => C<7>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::GWT> => C<8>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::HASKELL> => C<9>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::JAVA> => C<10>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::JS> => C<11>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::LISP> => C<12>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::OBJC> => C<13>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::PY> => C<14>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::SH> => C<15>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::SWIFT> => C<16>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::TS> => C<18>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::WEB> => C<19>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::SCALA> => C<20>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::PROTO> => C<21>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Language::XML> => C<22>
+
+=back
+
+=head2 Google::Devtools::Resultstore::V2::Common::Status
+
+Enum values are exposed as constants in C<Google::Devtools::Resultstore::V2::Common::Status> (e.g. C<Google::Devtools::Resultstore::V2::Common::Status::STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::BUILDING> => C<1>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::BUILT> => C<2>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::FAILED_TO_BUILD> => C<3>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::TESTING> => C<4>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::PASSED> => C<5>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::FAILED> => C<6>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::TIMED_OUT> => C<7>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::CANCELLED> => C<8>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::TOOL_FAILED> => C<9>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::INCOMPLETE> => C<10>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::FLAKY> => C<11>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::UNKNOWN> => C<12>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::Status::SKIPPED> => C<13>
+
+=back
+
+=head2 Google::Devtools::Resultstore::V2::Common::UploadStatus
+
+Enum values are exposed as constants in C<Google::Devtools::Resultstore::V2::Common::UploadStatus> (e.g. C<Google::Devtools::Resultstore::V2::Common::UploadStatus::UPLOAD_STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Resultstore::V2::Common::UploadStatus::UPLOAD_STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::UploadStatus::UPLOADING> => C<1>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::UploadStatus::POST_PROCESSING> => C<2>
+
+=item * C<Google::Devtools::Resultstore::V2::Common::UploadStatus::IMMUTABLE> => C<3>
+
+=back
 
 =head1 MESSAGES
 

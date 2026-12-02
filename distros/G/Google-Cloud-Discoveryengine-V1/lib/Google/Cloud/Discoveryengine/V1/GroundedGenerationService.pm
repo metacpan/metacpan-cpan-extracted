@@ -753,7 +753,19 @@ EOF
     # Field: license Type: 9 ()
     # Field: publication_date Type: 11 (.google.type.Date)
 
-# Enum: Citation::PhishBlockThreshold
+# Enum: Google::Cloud::Discoveryengine::V1::GroundedGenerationService::Citation::PhishBlockThreshold
+{
+    package Google::Cloud::Discoveryengine::V1::GroundedGenerationService::Citation::PhishBlockThreshold;
+    use constant {
+        PHISH_BLOCK_THRESHOLD_UNSPECIFIED => 0,
+        BLOCK_LOW_AND_ABOVE => 30,
+        BLOCK_MEDIUM_AND_ABOVE => 40,
+        BLOCK_HIGH_AND_ABOVE => 50,
+        BLOCK_HIGHER_AND_ABOVE => 55,
+        BLOCK_VERY_HIGH_AND_ABOVE => 60,
+        BLOCK_ONLY_EXTREMELY_HIGH => 100,
+    };
+}
 our $Citation_PHISH_BLOCK_THRESHOLD_UNSPECIFIED = 0;
 our $Citation_BLOCK_LOW_AND_ABOVE = 30;
 our $Citation_BLOCK_MEDIUM_AND_ABOVE = 40;
@@ -764,22 +776,6 @@ our $Citation_BLOCK_ONLY_EXTREMELY_HIGH = 100;
 
 # === Service Client: Google::Cloud::Discoveryengine::V1::GroundedGenerationService::GroundedGenerationServiceClient ===
 package Google::Cloud::Discoveryengine::V1::GroundedGenerationService::GroundedGenerationServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::GroundedGenerationService::GroundedGenerationServiceClient
-
-Client stub representing the remote C<GroundedGenerationService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -868,11 +864,47 @@ Google::Cloud::Discoveryengine::V1::GroundedGenerationService - Compiled Protoco
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::GroundedGenerationService::GroundedGenerationServiceClient->new();
+    my $resp   = $client->stream_generate_grounded_content($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/grounded_generation_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::GroundedGenerationService::GroundedGenerationServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.GroundedGenerationService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::GroundedGenerationService::GroundedGenerationServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<stream_generate_grounded_content>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.GroundedGenerationService.StreamGenerateGroundedContent>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::GenerateGroundedContentRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::GenerateGroundedContentResponse> object.
+
+=item * B<generate_grounded_content>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.GroundedGenerationService.GenerateGroundedContent>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::GenerateGroundedContentRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::GenerateGroundedContentResponse> object.
+
+=item * B<check_grounding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.GroundedGenerationService.CheckGrounding>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::CheckGroundingRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::CheckGroundingResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1193,23 +1225,25 @@ Output only. Publication date of the attribution.
 
 =back
 
-=head3 Enum: Citation::PhishBlockThreshold
+=head3 Enum: Google::Cloud::Discoveryengine::V1::GroundedGenerationService::Citation::PhishBlockThreshold
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::Citation::PhishBlockThreshold> (e.g. C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::Citation::PhishBlockThreshold::PHISH_BLOCK_THRESHOLD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PHISH_BLOCK_THRESHOLD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::Citation::PhishBlockThreshold::PHISH_BLOCK_THRESHOLD_UNSPECIFIED> => C<0>
 
-=item * C<BLOCK_LOW_AND_ABOVE> => C<30>
+=item * C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::Citation::PhishBlockThreshold::BLOCK_LOW_AND_ABOVE> => C<30>
 
-=item * C<BLOCK_MEDIUM_AND_ABOVE> => C<40>
+=item * C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::Citation::PhishBlockThreshold::BLOCK_MEDIUM_AND_ABOVE> => C<40>
 
-=item * C<BLOCK_HIGH_AND_ABOVE> => C<50>
+=item * C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::Citation::PhishBlockThreshold::BLOCK_HIGH_AND_ABOVE> => C<50>
 
-=item * C<BLOCK_HIGHER_AND_ABOVE> => C<55>
+=item * C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::Citation::PhishBlockThreshold::BLOCK_HIGHER_AND_ABOVE> => C<55>
 
-=item * C<BLOCK_VERY_HIGH_AND_ABOVE> => C<60>
+=item * C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::Citation::PhishBlockThreshold::BLOCK_VERY_HIGH_AND_ABOVE> => C<60>
 
-=item * C<BLOCK_ONLY_EXTREMELY_HIGH> => C<100>
+=item * C<Google::Cloud::Discoveryengine::V1::GroundedGenerationService::Citation::PhishBlockThreshold::BLOCK_ONLY_EXTREMELY_HIGH> => C<100>
 
 =back
 

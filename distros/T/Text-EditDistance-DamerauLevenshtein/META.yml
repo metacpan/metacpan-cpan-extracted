@@ -30,5 +30,5 @@ requires:
 resources:
   bugtracker: https://codeberg.org/mauke/Text-EditDistance-DamerauLevenshtein/issues
   repository: https://codeberg.org/mauke/Text-EditDistance-DamerauLevenshtein.git
-version: '0.04'
+version: '0.05'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

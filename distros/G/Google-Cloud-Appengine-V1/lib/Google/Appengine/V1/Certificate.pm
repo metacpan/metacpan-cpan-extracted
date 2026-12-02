@@ -159,6 +159,20 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Appengine::V1::Certificate::ManagementStatus ===
+{
+    package Google::Appengine::V1::Certificate::ManagementStatus;
+    use constant {
+        MANAGEMENT_STATUS_UNSPECIFIED => 0,
+        OK => 1,
+        PENDING => 2,
+        FAILED_RETRYING_NOT_VISIBLE => 4,
+        FAILED_PERMANENT => 6,
+        FAILED_RETRYING_CAA_FORBIDDEN => 7,
+        FAILED_RETRYING_CAA_CHECKING => 8,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Appengine::V1::Certificate::AuthorizedCertificate ===
@@ -219,6 +233,30 @@ Google::Appengine::V1::Certificate - Compiled Protocol Buffers messages for goog
 Auto-generated L<Protobuf> message classes compiled from C<google/appengine/v1/certificate.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Appengine::V1::Certificate::ManagementStatus
+
+Enum values are exposed as constants in C<Google::Appengine::V1::Certificate::ManagementStatus> (e.g. C<Google::Appengine::V1::Certificate::ManagementStatus::MANAGEMENT_STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Appengine::V1::Certificate::ManagementStatus::MANAGEMENT_STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Appengine::V1::Certificate::ManagementStatus::OK> => C<1>
+
+=item * C<Google::Appengine::V1::Certificate::ManagementStatus::PENDING> => C<2>
+
+=item * C<Google::Appengine::V1::Certificate::ManagementStatus::FAILED_RETRYING_NOT_VISIBLE> => C<4>
+
+=item * C<Google::Appengine::V1::Certificate::ManagementStatus::FAILED_PERMANENT> => C<6>
+
+=item * C<Google::Appengine::V1::Certificate::ManagementStatus::FAILED_RETRYING_CAA_FORBIDDEN> => C<7>
+
+=item * C<Google::Appengine::V1::Certificate::ManagementStatus::FAILED_RETRYING_CAA_CHECKING> => C<8>
+
+=back
 
 =head1 MESSAGES
 

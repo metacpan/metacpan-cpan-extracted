@@ -15,7 +15,18 @@ Also, the Changes document is automatically generated from the document:
 and that document should be considered the canonical source for all change
 related information.
 
-7.00  expected 2026-09-01
+7.02  2026-12-01
+  -  Time zone fixes
+         Newest zoneinfo data (tzdata 2026f).
+
+7.01  
+  -  Added Max_Parse_Length config variable.
+         This came from GitHub #55 which is in response to CVE-2026-60075.
+         Parsing long strings can be prohibitively expensive. This limits
+         the length of strings that will be parsed (though the limit can be
+         removed by setting this to 0).
+
+7.00  2026-09-01
   -  Not a major release
          This is NOT a major release change. It is simply a bump of one
          minor version from 6.99. There are no current plans for another

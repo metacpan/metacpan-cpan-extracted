@@ -170,12 +170,28 @@ EOF
     # Field: network_bandwidth_gbps_per_cpu_core Type: 5 ()
     # Field: storage_usage_limit_gb_per_cpu_core Type: 5 ()
 
-# Enum: GoldengateDeploymentEnvironment::DeploymentCategory
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentCategory
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentCategory;
+    use constant {
+        DEPLOYMENT_CATEGORY_UNSPECIFIED => 0,
+        DATA_REPLICATION_CATEGORY => 1,
+        DATA_TRANSFORMS_CATEGORY => 2,
+    };
+}
 our $GoldengateDeploymentEnvironment_DEPLOYMENT_CATEGORY_UNSPECIFIED = 0;
 our $GoldengateDeploymentEnvironment_DATA_REPLICATION_CATEGORY = 1;
 our $GoldengateDeploymentEnvironment_DATA_TRANSFORMS_CATEGORY = 2;
 
-# Enum: GoldengateDeploymentEnvironment::DeploymentEnvironmentType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentEnvironmentType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentEnvironmentType;
+    use constant {
+        DEPLOYMENT_ENVIRONMENT_TYPE_UNSPECIFIED => 0,
+        PRODUCTION => 1,
+        DEVELOPMENT_OR_TESTING => 2,
+    };
+}
 our $GoldengateDeploymentEnvironment_DEPLOYMENT_ENVIRONMENT_TYPE_UNSPECIFIED = 0;
 our $GoldengateDeploymentEnvironment_PRODUCTION = 1;
 our $GoldengateDeploymentEnvironment_DEVELOPMENT_OR_TESTING = 2;
@@ -320,27 +336,31 @@ Deployment Environment resource.
 
 =back
 
-=head3 Enum: GoldengateDeploymentEnvironment::DeploymentCategory
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentCategory> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentCategory::DEPLOYMENT_CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentCategory::DEPLOYMENT_CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<DATA_REPLICATION_CATEGORY> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentCategory::DATA_REPLICATION_CATEGORY> => C<1>
 
-=item * C<DATA_TRANSFORMS_CATEGORY> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentCategory::DATA_TRANSFORMS_CATEGORY> => C<2>
 
 =back
 
-=head3 Enum: GoldengateDeploymentEnvironment::DeploymentEnvironmentType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentEnvironmentType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentEnvironmentType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentEnvironmentType::DEPLOYMENT_ENVIRONMENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_ENVIRONMENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentEnvironmentType::DEPLOYMENT_ENVIRONMENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PRODUCTION> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentEnvironmentType::PRODUCTION> => C<1>
 
-=item * C<DEVELOPMENT_OR_TESTING> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::GoldengateDeploymentEnvironment::DeploymentEnvironmentType::DEVELOPMENT_OR_TESTING> => C<2>
 
 =back
 

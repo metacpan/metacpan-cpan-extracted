@@ -317,7 +317,16 @@ EOF
     # Field: value Type: 9 ()
     # Field: effect Type: 14 (.google.cloud.gkemulticloud.v1.NodeTaint.Effect)
 
-# Enum: NodeTaint::Effect
+# Enum: Google::Cloud::Gkemulticloud::V1::CommonResources::NodeTaint::Effect
+{
+    package Google::Cloud::Gkemulticloud::V1::CommonResources::NodeTaint::Effect;
+    use constant {
+        EFFECT_UNSPECIFIED => 0,
+        NO_SCHEDULE => 1,
+        PREFER_NO_SCHEDULE => 2,
+        NO_EXECUTE => 3,
+    };
+}
 our $NodeTaint_EFFECT_UNSPECIFIED = 0;
 our $NodeTaint_NO_SCHEDULE = 1;
 our $NodeTaint_PREFER_NO_SCHEDULE = 2;
@@ -344,7 +353,15 @@ our $NodeTaint_NO_EXECUTE = 3;
     # Fields for LoggingComponentConfig
     # Field: enable_components Type: 14 (.google.cloud.gkemulticloud.v1.LoggingComponentConfig.Component)
 
-# Enum: LoggingComponentConfig::Component
+# Enum: Google::Cloud::Gkemulticloud::V1::CommonResources::LoggingComponentConfig::Component
+{
+    package Google::Cloud::Gkemulticloud::V1::CommonResources::LoggingComponentConfig::Component;
+    use constant {
+        COMPONENT_UNSPECIFIED => 0,
+        SYSTEM_COMPONENTS => 1,
+        WORKLOADS => 2,
+    };
+}
 our $LoggingComponentConfig_COMPONENT_UNSPECIFIED = 0;
 our $LoggingComponentConfig_SYSTEM_COMPONENTS = 1;
 our $LoggingComponentConfig_WORKLOADS = 2;
@@ -366,7 +383,15 @@ our $LoggingComponentConfig_WORKLOADS = 2;
     # Fields for BinaryAuthorization
     # Field: evaluation_mode Type: 14 (.google.cloud.gkemulticloud.v1.BinaryAuthorization.EvaluationMode)
 
-# Enum: BinaryAuthorization::EvaluationMode
+# Enum: Google::Cloud::Gkemulticloud::V1::CommonResources::BinaryAuthorization::EvaluationMode
+{
+    package Google::Cloud::Gkemulticloud::V1::CommonResources::BinaryAuthorization::EvaluationMode;
+    use constant {
+        EVALUATION_MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        PROJECT_SINGLETON_POLICY_ENFORCE => 2,
+    };
+}
 our $BinaryAuthorization_EVALUATION_MODE_UNSPECIFIED = 0;
 our $BinaryAuthorization_DISABLED = 1;
 our $BinaryAuthorization_PROJECT_SINGLETON_POLICY_ENFORCE = 2;
@@ -375,7 +400,15 @@ our $BinaryAuthorization_PROJECT_SINGLETON_POLICY_ENFORCE = 2;
     # Fields for SecurityPostureConfig
     # Field: vulnerability_mode Type: 14 (.google.cloud.gkemulticloud.v1.SecurityPostureConfig.VulnerabilityMode)
 
-# Enum: SecurityPostureConfig::VulnerabilityMode
+# Enum: Google::Cloud::Gkemulticloud::V1::CommonResources::SecurityPostureConfig::VulnerabilityMode
+{
+    package Google::Cloud::Gkemulticloud::V1::CommonResources::SecurityPostureConfig::VulnerabilityMode;
+    use constant {
+        VULNERABILITY_MODE_UNSPECIFIED => 0,
+        VULNERABILITY_DISABLED => 1,
+        VULNERABILITY_ENTERPRISE => 2,
+    };
+}
 our $SecurityPostureConfig_VULNERABILITY_MODE_UNSPECIFIED = 0;
 our $SecurityPostureConfig_VULNERABILITY_DISABLED = 1;
 our $SecurityPostureConfig_VULNERABILITY_ENTERPRISE = 2;
@@ -624,17 +657,19 @@ Required. The taint effect.
 
 =back
 
-=head3 Enum: NodeTaint::Effect
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::CommonResources::NodeTaint::Effect
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::CommonResources::NodeTaint::Effect> (e.g. C<Google::Cloud::Gkemulticloud::V1::CommonResources::NodeTaint::Effect::EFFECT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EFFECT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::NodeTaint::Effect::EFFECT_UNSPECIFIED> => C<0>
 
-=item * C<NO_SCHEDULE> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::NodeTaint::Effect::NO_SCHEDULE> => C<1>
 
-=item * C<PREFER_NO_SCHEDULE> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::NodeTaint::Effect::PREFER_NO_SCHEDULE> => C<2>
 
-=item * C<NO_EXECUTE> => C<3>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::NodeTaint::Effect::NO_EXECUTE> => C<3>
 
 =back
 
@@ -786,15 +821,17 @@ The components to be enabled.
 
 =back
 
-=head3 Enum: LoggingComponentConfig::Component
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::CommonResources::LoggingComponentConfig::Component
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::CommonResources::LoggingComponentConfig::Component> (e.g. C<Google::Cloud::Gkemulticloud::V1::CommonResources::LoggingComponentConfig::Component::COMPONENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPONENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::LoggingComponentConfig::Component::COMPONENT_UNSPECIFIED> => C<0>
 
-=item * C<SYSTEM_COMPONENTS> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::LoggingComponentConfig::Component::SYSTEM_COMPONENTS> => C<1>
 
-=item * C<WORKLOADS> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::LoggingComponentConfig::Component::WORKLOADS> => C<2>
 
 =back
 
@@ -882,15 +919,17 @@ to DISABLED.
 
 =back
 
-=head3 Enum: BinaryAuthorization::EvaluationMode
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::CommonResources::BinaryAuthorization::EvaluationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::CommonResources::BinaryAuthorization::EvaluationMode> (e.g. C<Google::Cloud::Gkemulticloud::V1::CommonResources::BinaryAuthorization::EvaluationMode::EVALUATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVALUATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::BinaryAuthorization::EvaluationMode::EVALUATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::BinaryAuthorization::EvaluationMode::DISABLED> => C<1>
 
-=item * C<PROJECT_SINGLETON_POLICY_ENFORCE> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::BinaryAuthorization::EvaluationMode::PROJECT_SINGLETON_POLICY_ENFORCE> => C<2>
 
 =back
 
@@ -913,15 +952,17 @@ Sets which mode to use for vulnerability scanning.
 
 =back
 
-=head3 Enum: SecurityPostureConfig::VulnerabilityMode
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::CommonResources::SecurityPostureConfig::VulnerabilityMode
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::CommonResources::SecurityPostureConfig::VulnerabilityMode> (e.g. C<Google::Cloud::Gkemulticloud::V1::CommonResources::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VULNERABILITY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<VULNERABILITY_DISABLED> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_DISABLED> => C<1>
 
-=item * C<VULNERABILITY_ENTERPRISE> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::CommonResources::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_ENTERPRISE> => C<2>
 
 =back
 

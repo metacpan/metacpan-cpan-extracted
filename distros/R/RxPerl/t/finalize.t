@@ -67,4 +67,25 @@ subtest 'with error' => sub {
     is \@test, ['e', 'f1', 'f2'], 'right events in right order';
 };
 
+# this subtest was written by Claude
+subtest 'with operators in between that use their own subscription' => sub {
+    # the order used to be random, so try a few times
+    for my $try (1 .. 10) {
+        RxPerl::SyncTimers->reset;
+
+        my @test;
+        my $s = rx_interval(1)->pipe(
+            op_finalize(sub { push @test, 'f1' }),
+            op_delay(1),
+            op_finalize(sub { push @test, 'f2' }),
+            op_delay(1),
+            op_finalize(sub { push @test, 'f3' }),
+        )->subscribe(sub {});
+
+        $s->unsubscribe;
+
+        is \@test, ['f1', 'f2', 'f3'], "right order, try $try";
+    }
+};
+
 done_testing;

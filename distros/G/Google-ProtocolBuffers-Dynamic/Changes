@@ -1,5 +1,33 @@
 Revision history for Google-ProtocolBuffers-Dynamic
 
+0.45      2026-12-02 10:07:59 CET
+
+    - Release 0.44_06 as stable without changes
+
+0.44_06   2026-11-30 16:19:12 CET
+
+    - Fix build with recent ExtUtils::ParseXS versions
+
+0.44_05   2026-11-30 13:14:47 CET
+
+    - Fix latent memory corruption when decoding JSON
+
+0.44_04   2026-11-28 09:59:04 CET
+
+    - Fixes for newer protobuf versions (tested with v36/5.36.0)
+
+0.44_03   2026-11-12 09:16:01 CET
+
+    - Fixes for Perl 5.8-5.12
+
+0.44_02   2026-11-04 12:56:51 CET
+
+    - Fix for the previous blind fix
+
+0.44_01   2026-11-03 16:53:43 CET
+
+    - Blind fix for crash when decoding empty hash key
+
 0.44      2026-10-07 10:07:48 CEST
 
     - Fix decoding of empty hash keys on Perl 5.42 (patch by Philippe Bruhat)

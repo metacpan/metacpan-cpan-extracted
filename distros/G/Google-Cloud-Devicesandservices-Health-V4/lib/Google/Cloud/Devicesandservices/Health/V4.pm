@@ -10,16 +10,16 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Devicesandservices::Health::V4::DataCoordinates;
 use Google::Devicesandservices::Health::V4::MedicalDeviceInfo;
 use Google::Devicesandservices::Health::V4::DataSource;
 use Google::Devicesandservices::Health::V4::WebhookNotificationCloudLog;
-use Google::Devicesandservices::Health::V4::HealthProfile;
+use Google::Devicesandservices::Health::V4::DataCoordinates;
 use Google::Devicesandservices::Health::V4::DataSubscriptionService;
+use Google::Devicesandservices::Health::V4::HealthProfile;
 use Google::Devicesandservices::Health::V4::DataModel;
 use Google::Devicesandservices::Health::V4::DataPoints;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

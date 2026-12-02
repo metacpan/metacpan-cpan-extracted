@@ -267,22 +267,6 @@ EOF
 # === Service Client: Google::Cloud::Ces::V1::ToolService::ToolServiceClient ===
 package Google::Cloud::Ces::V1::ToolService::ToolServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Ces::V1::ToolService::ToolServiceClient
-
-Client stub representing the remote C<ToolService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<ces.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -372,11 +356,47 @@ Google::Cloud::Ces::V1::ToolService - Compiled Protocol Buffers messages for goo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Ces::V1::ToolService::ToolServiceClient->new();
+    my $resp   = $client->execute_tool($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/ces/v1/tool_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Ces::V1::ToolService::ToolServiceClient
+
+gRPC client stub for C<google.cloud.ces.v1.ToolService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Ces::V1::ToolService::ToolServiceClient->new(
+        target      => 'ces.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<execute_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.ToolService.ExecuteTool>.
+Accepts a C<Google::Cloud::Ces::V1::ToolService::ExecuteToolRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::ToolService::ExecuteToolResponse> object.
+
+=item * B<retrieve_tool_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.ToolService.RetrieveToolSchema>.
+Accepts a C<Google::Cloud::Ces::V1::ToolService::RetrieveToolSchemaRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::ToolService::RetrieveToolSchemaResponse> object.
+
+=item * B<retrieve_tools>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.ToolService.RetrieveTools>.
+Accepts a C<Google::Cloud::Ces::V1::ToolService::RetrieveToolsRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::ToolService::RetrieveToolsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

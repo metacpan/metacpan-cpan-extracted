@@ -167,22 +167,6 @@ EOF
 # === Service Client: Google::Cloud::Chronicle::V1::RuleExecutionError::RuleExecutionErrorServiceClient ===
 package Google::Cloud::Chronicle::V1::RuleExecutionError::RuleExecutionErrorServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::RuleExecutionError::RuleExecutionErrorServiceClient
-
-Client stub representing the remote C<RuleExecutionErrorService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -246,11 +230,37 @@ Google::Cloud::Chronicle::V1::RuleExecutionError - Compiled Protocol Buffers mes
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::RuleExecutionError::RuleExecutionErrorServiceClient->new();
+    my $resp   = $client->list_rule_execution_errors($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/rule_execution_error.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::RuleExecutionError::RuleExecutionErrorServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.RuleExecutionErrorService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::RuleExecutionError::RuleExecutionErrorServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_rule_execution_errors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleExecutionErrorService.ListRuleExecutionErrors>.
+Accepts a C<Google::Cloud::Chronicle::V1::RuleExecutionError::ListRuleExecutionErrorsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::RuleExecutionError::ListRuleExecutionErrorsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

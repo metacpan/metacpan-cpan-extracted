@@ -11,17 +11,17 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Notebooks::V1::InstanceConfig;
-use Google::Cloud::Notebooks::V1::DiagnosticConfig;
 use Google::Cloud::Notebooks::V1::Event;
-use Google::Cloud::Notebooks::V1::Environment;
+use Google::Cloud::Notebooks::V1::DiagnosticConfig;
 use Google::Cloud::Notebooks::V1::Execution;
-use Google::Cloud::Notebooks::V1::Runtime;
-use Google::Cloud::Notebooks::V1::Instance;
+use Google::Cloud::Notebooks::V1::Environment;
 use Google::Cloud::Notebooks::V1::Schedule;
-use Google::Cloud::Notebooks::V1::ManagedService;
+use Google::Cloud::Notebooks::V1::Instance;
+use Google::Cloud::Notebooks::V1::Runtime;
 use Google::Cloud::Notebooks::V1::Service;
+use Google::Cloud::Notebooks::V1::ManagedService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

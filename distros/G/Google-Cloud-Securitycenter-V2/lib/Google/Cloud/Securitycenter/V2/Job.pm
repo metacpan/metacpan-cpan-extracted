@@ -62,6 +62,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Securitycenter::V2::Job::JobState ===
+{
+    package Google::Cloud::Securitycenter::V2::Job::JobState;
+    use constant {
+        JOB_STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Securitycenter::V2::Job::Job ===
@@ -107,6 +119,26 @@ Google::Cloud::Securitycenter::V2::Job - Compiled Protocol Buffers messages for 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/securitycenter/v2/job.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Securitycenter::V2::Job::JobState
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::Job::JobState> (e.g. C<Google::Cloud::Securitycenter::V2::Job::JobState::JOB_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Securitycenter::V2::Job::JobState::JOB_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Securitycenter::V2::Job::JobState::PENDING> => C<1>
+
+=item * C<Google::Cloud::Securitycenter::V2::Job::JobState::RUNNING> => C<2>
+
+=item * C<Google::Cloud::Securitycenter::V2::Job::JobState::SUCCEEDED> => C<3>
+
+=item * C<Google::Cloud::Securitycenter::V2::Job::JobState::FAILED> => C<4>
+
+=back
 
 =head1 MESSAGES
 

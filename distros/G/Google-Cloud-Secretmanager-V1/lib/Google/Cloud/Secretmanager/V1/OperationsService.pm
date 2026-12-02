@@ -441,7 +441,17 @@ EOF
     # Field: state Type: 14 (.google.cloud.secretmanager.v1.Backup.State)
     # Field: etag Type: 9 ()
 
-# Enum: Backup::State
+# Enum: Google::Cloud::Secretmanager::V1::OperationsService::Backup::State
+{
+    package Google::Cloud::Secretmanager::V1::OperationsService::Backup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        FAILED => 4,
+    };
+}
 our $Backup_STATE_UNSPECIFIED = 0;
 our $Backup_CREATING = 1;
 our $Backup_ACTIVE = 2;
@@ -450,22 +460,6 @@ our $Backup_FAILED = 4;
 
 # === Service Client: Google::Cloud::Secretmanager::V1::OperationsService::SecretOperationsServiceClient ===
 package Google::Cloud::Secretmanager::V1::OperationsService::SecretOperationsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Secretmanager::V1::OperationsService::SecretOperationsServiceClient
-
-Client stub representing the remote C<SecretOperationsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<secretmanager.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -595,11 +589,62 @@ Google::Cloud::Secretmanager::V1::OperationsService - Compiled Protocol Buffers 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Secretmanager::V1::OperationsService::SecretOperationsServiceClient->new();
+    my $resp   = $client->list_backups($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/secretmanager/v1/operations_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Secretmanager::V1::OperationsService::SecretOperationsServiceClient
+
+gRPC client stub for C<google.cloud.secretmanager.v1.SecretOperationsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Secretmanager::V1::OperationsService::SecretOperationsServiceClient->new(
+        target      => 'secretmanager.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.secretmanager.v1.SecretOperationsService.ListBackups>.
+Accepts a C<Google::Cloud::Secretmanager::V1::OperationsService::ListBackupsRequest> object (or hashref) and returns a C<Google::Cloud::Secretmanager::V1::OperationsService::ListBackupsResponse> object.
+
+=item * B<get_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.secretmanager.v1.SecretOperationsService.GetBackup>.
+Accepts a C<Google::Cloud::Secretmanager::V1::OperationsService::GetBackupRequest> object (or hashref) and returns a C<Google::Cloud::Secretmanager::V1::OperationsService::Backup> object.
+
+=item * B<create_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.secretmanager.v1.SecretOperationsService.CreateBackup>.
+Accepts a C<Google::Cloud::Secretmanager::V1::OperationsService::CreateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.secretmanager.v1.SecretOperationsService.UpdateBackup>.
+Accepts a C<Google::Cloud::Secretmanager::V1::OperationsService::UpdateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.secretmanager.v1.SecretOperationsService.DeleteBackup>.
+Accepts a C<Google::Cloud::Secretmanager::V1::OperationsService::DeleteBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restore_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.secretmanager.v1.SecretOperationsService.RestoreBackup>.
+Accepts a C<Google::Cloud::Secretmanager::V1::OperationsService::RestoreBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -994,19 +1039,21 @@ simultaneous updates of a backup from overwriting each other.
 
 =back
 
-=head3 Enum: Backup::State
+=head3 Enum: Google::Cloud::Secretmanager::V1::OperationsService::Backup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Secretmanager::V1::OperationsService::Backup::State> (e.g. C<Google::Cloud::Secretmanager::V1::OperationsService::Backup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Secretmanager::V1::OperationsService::Backup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Secretmanager::V1::OperationsService::Backup::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Secretmanager::V1::OperationsService::Backup::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Secretmanager::V1::OperationsService::Backup::State::UPDATING> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Secretmanager::V1::OperationsService::Backup::State::FAILED> => C<4>
 
 =back
 

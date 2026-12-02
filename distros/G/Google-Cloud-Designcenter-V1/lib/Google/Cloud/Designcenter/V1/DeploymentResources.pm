@@ -278,7 +278,21 @@ EOF
     # Field: template_metadata Type: 11 (.google.cloud.designcenter.v1.TFBlueprintMetadata)
     # Field: iac_source Type: 14 (.google.cloud.designcenter.v1.IACSource)
 
-# Enum: Application::State
+# Enum: Google::Cloud::Designcenter::V1::DeploymentResources::Application::State
+{
+    package Google::Cloud::Designcenter::V1::DeploymentResources::Application::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        DRAFT => 1,
+        CREATING_DEPLOYMENT => 2,
+        UPDATING_DEPLOYMENT => 3,
+        DELETING => 4,
+        DEPLOYED => 5,
+        DELETED => 6,
+        FAILED => 7,
+        DEPLOYING => 8,
+    };
+}
 our $Application_STATE_UNSPECIFIED = 0;
 our $Application_DRAFT = 1;
 our $Application_CREATING_DEPLOYMENT = 2;
@@ -289,7 +303,14 @@ our $Application_DELETED = 6;
 our $Application_FAILED = 7;
 our $Application_DEPLOYING = 8;
 
-# Enum: Application::UpdateStrategy
+# Enum: Google::Cloud::Designcenter::V1::DeploymentResources::Application::UpdateStrategy
+{
+    package Google::Cloud::Designcenter::V1::DeploymentResources::Application::UpdateStrategy;
+    use constant {
+        UPDATE_STRATEGY_UNSPECIFIED => 0,
+        REPLACE => 2,
+    };
+}
 our $Application_UPDATE_STRATEGY_UNSPECIFIED = 0;
 our $Application_REPLACE = 2;
 
@@ -554,37 +575,41 @@ Output only. Indicates the IaC source format of this application.
 
 =back
 
-=head3 Enum: Application::State
+=head3 Enum: Google::Cloud::Designcenter::V1::DeploymentResources::Application::State
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::State> (e.g. C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<DRAFT> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::State::DRAFT> => C<1>
 
-=item * C<CREATING_DEPLOYMENT> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::State::CREATING_DEPLOYMENT> => C<2>
 
-=item * C<UPDATING_DEPLOYMENT> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::State::UPDATING_DEPLOYMENT> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::State::DELETING> => C<4>
 
-=item * C<DEPLOYED> => C<5>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::State::DEPLOYED> => C<5>
 
-=item * C<DELETED> => C<6>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::State::DELETED> => C<6>
 
-=item * C<FAILED> => C<7>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::State::FAILED> => C<7>
 
-=item * C<DEPLOYING> => C<8>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::State::DEPLOYING> => C<8>
 
 =back
 
-=head3 Enum: Application::UpdateStrategy
+=head3 Enum: Google::Cloud::Designcenter::V1::DeploymentResources::Application::UpdateStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::UpdateStrategy> (e.g. C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::UpdateStrategy::UPDATE_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<UPDATE_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::UpdateStrategy::UPDATE_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<REPLACE> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentResources::Application::UpdateStrategy::REPLACE> => C<2>
 
 =back
 

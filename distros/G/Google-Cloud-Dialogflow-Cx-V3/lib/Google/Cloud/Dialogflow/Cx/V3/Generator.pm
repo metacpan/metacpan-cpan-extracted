@@ -306,22 +306,6 @@ EOF
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Generator::GeneratorsClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Generator::GeneratorsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Generator::GeneratorsClient
-
-Client stub representing the remote C<Generators> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -437,11 +421,57 @@ Google::Cloud::Dialogflow::Cx::V3::Generator - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Generator::GeneratorsClient->new();
+    my $resp   = $client->list_generators($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/generator.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Generator::GeneratorsClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Generators> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Generator::GeneratorsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_generators>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Generators.ListGenerators>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Generator::ListGeneratorsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Generator::ListGeneratorsResponse> object.
+
+=item * B<get_generator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Generators.GetGenerator>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Generator::GetGeneratorRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Generator::Generator> object.
+
+=item * B<create_generator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Generators.CreateGenerator>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Generator::CreateGeneratorRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Generator::Generator> object.
+
+=item * B<update_generator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Generators.UpdateGenerator>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Generator::UpdateGeneratorRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Generator::Generator> object.
+
+=item * B<delete_generator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Generators.DeleteGenerator>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Generator::DeleteGeneratorRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -793,7 +793,15 @@ EOF
     # Field: iac_format Type: 14 (.google.cloud.designcenter.v1.GenerateApplicationTemplateRevisionIaCRequest.IACFormat)
     # Field: artifact_location Type: 11 (.google.cloud.designcenter.v1.ArtifactLocation)
 
-# Enum: GenerateApplicationTemplateRevisionIaCRequest::IACFormat
+# Enum: Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateRevisionIaCRequest::IACFormat
+{
+    package Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateRevisionIaCRequest::IACFormat;
+    use constant {
+        IAC_FORMAT_UNSPECIFIED => 0,
+        TERRAFORM => 1,
+        HELM => 2,
+    };
+}
 our $GenerateApplicationTemplateRevisionIaCRequest_IAC_FORMAT_UNSPECIFIED = 0;
 our $GenerateApplicationTemplateRevisionIaCRequest_TERRAFORM = 1;
 our $GenerateApplicationTemplateRevisionIaCRequest_HELM = 2;
@@ -810,7 +818,15 @@ our $GenerateApplicationTemplateRevisionIaCRequest_HELM = 2;
     # Field: gcs_uri Type: 9 ()
     # Field: artifact_location Type: 11 (.google.cloud.designcenter.v1.ArtifactLocation)
 
-# Enum: GenerateApplicationTemplateIaCRequest::IACFormat
+# Enum: Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateIaCRequest::IACFormat
+{
+    package Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateIaCRequest::IACFormat;
+    use constant {
+        IAC_FORMAT_UNSPECIFIED => 0,
+        TERRAFORM => 1,
+        HELM => 2,
+    };
+}
 our $GenerateApplicationTemplateIaCRequest_IAC_FORMAT_UNSPECIFIED = 0;
 our $GenerateApplicationTemplateIaCRequest_TERRAFORM = 1;
 our $GenerateApplicationTemplateIaCRequest_HELM = 2;
@@ -858,7 +874,15 @@ our $GenerateApplicationTemplateIaCRequest_HELM = 2;
     # Field: errors Type: 11 (.google.cloud.designcenter.v1.ImportIaCError)
     # Field: state Type: 14 (.google.cloud.designcenter.v1.ImportApplicationTemplateIaCResponse.State)
 
-# Enum: ImportApplicationTemplateIaCResponse::State
+# Enum: Google::Cloud::Designcenter::V1::AuthoringMessages::ImportApplicationTemplateIaCResponse::State
+{
+    package Google::Cloud::Designcenter::V1::AuthoringMessages::ImportApplicationTemplateIaCResponse::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+    };
+}
 our $ImportApplicationTemplateIaCResponse_STATE_UNSPECIFIED = 0;
 our $ImportApplicationTemplateIaCResponse_SUCCEEDED = 1;
 our $ImportApplicationTemplateIaCResponse_FAILED = 2;
@@ -1352,15 +1376,17 @@ Cloud Storage or a Developer Connect repository.
 
 =back
 
-=head3 Enum: GenerateApplicationTemplateRevisionIaCRequest::IACFormat
+=head3 Enum: Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateRevisionIaCRequest::IACFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateRevisionIaCRequest::IACFormat> (e.g. C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateRevisionIaCRequest::IACFormat::IAC_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IAC_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateRevisionIaCRequest::IACFormat::IAC_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<TERRAFORM> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateRevisionIaCRequest::IACFormat::TERRAFORM> => C<1>
 
-=item * C<HELM> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateRevisionIaCRequest::IACFormat::HELM> => C<2>
 
 =back
 
@@ -1426,15 +1452,17 @@ Cloud Storage or a Developer Connect repository.
 
 =back
 
-=head3 Enum: GenerateApplicationTemplateIaCRequest::IACFormat
+=head3 Enum: Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateIaCRequest::IACFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateIaCRequest::IACFormat> (e.g. C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateIaCRequest::IACFormat::IAC_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IAC_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateIaCRequest::IACFormat::IAC_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<TERRAFORM> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateIaCRequest::IACFormat::TERRAFORM> => C<1>
 
-=item * C<HELM> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateIaCRequest::IACFormat::HELM> => C<2>
 
 =back
 
@@ -1663,15 +1691,17 @@ The state of the import.
 
 =back
 
-=head3 Enum: ImportApplicationTemplateIaCResponse::State
+=head3 Enum: Google::Cloud::Designcenter::V1::AuthoringMessages::ImportApplicationTemplateIaCResponse::State
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::AuthoringMessages::ImportApplicationTemplateIaCResponse::State> (e.g. C<Google::Cloud::Designcenter::V1::AuthoringMessages::ImportApplicationTemplateIaCResponse::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::AuthoringMessages::ImportApplicationTemplateIaCResponse::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::AuthoringMessages::ImportApplicationTemplateIaCResponse::State::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::AuthoringMessages::ImportApplicationTemplateIaCResponse::State::FAILED> => C<2>
 
 =back
 

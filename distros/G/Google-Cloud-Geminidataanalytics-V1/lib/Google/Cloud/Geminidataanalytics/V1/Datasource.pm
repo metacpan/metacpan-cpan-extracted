@@ -330,6 +330,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Geminidataanalytics::V1::Datasource::DataFilterType ===
+{
+    package Google::Cloud::Geminidataanalytics::V1::Datasource::DataFilterType;
+    use constant {
+        DATA_FILTER_TYPE_UNSPECIFIED => 0,
+        ALWAYS_FILTER => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Geminidataanalytics::V1::Datasource::DatasourceReferences ===
@@ -464,6 +473,20 @@ Google::Cloud::Geminidataanalytics::V1::Datasource - Compiled Protocol Buffers m
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/geminidataanalytics/v1/datasource.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Geminidataanalytics::V1::Datasource::DataFilterType
+
+Enum values are exposed as constants in C<Google::Cloud::Geminidataanalytics::V1::Datasource::DataFilterType> (e.g. C<Google::Cloud::Geminidataanalytics::V1::Datasource::DataFilterType::DATA_FILTER_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Geminidataanalytics::V1::Datasource::DataFilterType::DATA_FILTER_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Geminidataanalytics::V1::Datasource::DataFilterType::ALWAYS_FILTER> => C<1>
+
+=back
 
 =head1 MESSAGES
 

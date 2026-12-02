@@ -1589,22 +1589,6 @@ EOF
 # === Service Client: Google::Devicesandservices::Health::V4::DataPoints::DataPointsServiceClient ===
 package Google::Devicesandservices::Health::V4::DataPoints::DataPointsServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Devicesandservices::Health::V4::DataPoints::DataPointsServiceClient
-
-Client stub representing the remote C<DataPointsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devicesandservices.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1772,11 +1756,77 @@ Google::Devicesandservices::Health::V4::DataPoints - Compiled Protocol Buffers m
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devicesandservices::Health::V4::DataPoints::DataPointsServiceClient->new();
+    my $resp   = $client->get_data_point($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devicesandservices/health/v4/data_points.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devicesandservices::Health::V4::DataPoints::DataPointsServiceClient
+
+gRPC client stub for C<google.devicesandservices.health.v4.DataPointsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devicesandservices::Health::V4::DataPoints::DataPointsServiceClient->new(
+        target      => 'devicesandservices.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_data_point>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataPointsService.GetDataPoint>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataPoints::GetDataPointRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::DataPoints::DataPoint> object.
+
+=item * B<list_data_points>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataPointsService.ListDataPoints>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataPoints::ListDataPointsRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::DataPoints::ListDataPointsResponse> object.
+
+=item * B<create_data_point>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataPointsService.CreateDataPoint>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataPoints::CreateDataPointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_data_point>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataPointsService.UpdateDataPoint>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataPoints::UpdateDataPointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<batch_delete_data_points>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataPointsService.BatchDeleteDataPoints>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataPoints::BatchDeleteDataPointsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reconcile_data_points>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataPointsService.ReconcileDataPoints>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataPoints::ReconcileDataPointsRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::DataPoints::ReconcileDataPointsResponse> object.
+
+=item * B<roll_up_data_points>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataPointsService.RollUpDataPoints>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataPoints::RollUpDataPointsRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::DataPoints::RollUpDataPointsResponse> object.
+
+=item * B<daily_roll_up_data_points>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataPointsService.DailyRollUpDataPoints>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataPoints::DailyRollUpDataPointsRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::DataPoints::DailyRollUpDataPointsResponse> object.
+
+=item * B<export_exercise_tcx>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataPointsService.ExportExerciseTcx>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataPoints::ExportExerciseTcxRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::DataPoints::ExportExerciseTcxResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -956,22 +956,6 @@ EOF
 # === Service Client: Google::Cloud::Retail::V2::ProductService::ProductServiceClient ===
 package Google::Cloud::Retail::V2::ProductService::ProductServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Retail::V2::ProductService::ProductServiceClient
-
-Client stub representing the remote C<ProductService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<retail.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1177,11 +1161,92 @@ Google::Cloud::Retail::V2::ProductService - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Retail::V2::ProductService::ProductServiceClient->new();
+    my $resp   = $client->create_product($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/retail/v2/product_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Retail::V2::ProductService::ProductServiceClient
+
+gRPC client stub for C<google.cloud.retail.v2.ProductService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Retail::V2::ProductService::ProductServiceClient->new(
+        target      => 'retail.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ProductService.CreateProduct>.
+Accepts a C<Google::Cloud::Retail::V2::ProductService::CreateProductRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Product::Product> object.
+
+=item * B<get_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ProductService.GetProduct>.
+Accepts a C<Google::Cloud::Retail::V2::ProductService::GetProductRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Product::Product> object.
+
+=item * B<list_products>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ProductService.ListProducts>.
+Accepts a C<Google::Cloud::Retail::V2::ProductService::ListProductsRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::ProductService::ListProductsResponse> object.
+
+=item * B<update_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ProductService.UpdateProduct>.
+Accepts a C<Google::Cloud::Retail::V2::ProductService::UpdateProductRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Product::Product> object.
+
+=item * B<delete_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ProductService.DeleteProduct>.
+Accepts a C<Google::Cloud::Retail::V2::ProductService::DeleteProductRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<purge_products>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ProductService.PurgeProducts>.
+Accepts a C<Google::Cloud::Retail::V2::PurgeConfig::PurgeProductsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_products>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ProductService.ImportProducts>.
+Accepts a C<Google::Cloud::Retail::V2::ImportConfig::ImportProductsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<set_inventory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ProductService.SetInventory>.
+Accepts a C<Google::Cloud::Retail::V2::ProductService::SetInventoryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<add_fulfillment_places>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ProductService.AddFulfillmentPlaces>.
+Accepts a C<Google::Cloud::Retail::V2::ProductService::AddFulfillmentPlacesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<remove_fulfillment_places>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ProductService.RemoveFulfillmentPlaces>.
+Accepts a C<Google::Cloud::Retail::V2::ProductService::RemoveFulfillmentPlacesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<add_local_inventories>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ProductService.AddLocalInventories>.
+Accepts a C<Google::Cloud::Retail::V2::ProductService::AddLocalInventoriesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<remove_local_inventories>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ProductService.RemoveLocalInventories>.
+Accepts a C<Google::Cloud::Retail::V2::ProductService::RemoveLocalInventoriesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

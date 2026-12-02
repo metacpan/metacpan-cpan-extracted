@@ -347,14 +347,32 @@ EOF
     # Field: hyperparameter_source_type Type: 14 (.google.cloud.financialservices.v1.EngineConfig.HyperparameterSourceType)
     # Field: hyperparameter_source Type: 11 (.google.cloud.financialservices.v1.EngineConfig.HyperparameterSource)
 
-# Enum: EngineConfig::State
+# Enum: Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::State
+{
+    package Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $EngineConfig_STATE_UNSPECIFIED = 0;
 our $EngineConfig_CREATING = 1;
 our $EngineConfig_ACTIVE = 2;
 our $EngineConfig_UPDATING = 3;
 our $EngineConfig_DELETING = 4;
 
-# Enum: EngineConfig::HyperparameterSourceType
+# Enum: Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::HyperparameterSourceType
+{
+    package Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::HyperparameterSourceType;
+    use constant {
+        HYPERPARAMETER_SOURCE_TYPE_UNSPECIFIED => 0,
+        TUNING => 1,
+        INHERITED => 2,
+    };
+}
 our $EngineConfig_HYPERPARAMETER_SOURCE_TYPE_UNSPECIFIED = 0;
 our $EngineConfig_TUNING = 1;
 our $EngineConfig_INHERITED = 2;
@@ -532,31 +550,35 @@ Optional. Configuration of hyperparameters source EngineConfig.
 
 =back
 
-=head3 Enum: EngineConfig::State
+=head3 Enum: Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::State> (e.g. C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::State::DELETING> => C<4>
 
 =back
 
-=head3 Enum: EngineConfig::HyperparameterSourceType
+=head3 Enum: Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::HyperparameterSourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::HyperparameterSourceType> (e.g. C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::HyperparameterSourceType::HYPERPARAMETER_SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HYPERPARAMETER_SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::HyperparameterSourceType::HYPERPARAMETER_SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TUNING> => C<1>
+=item * C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::HyperparameterSourceType::TUNING> => C<1>
 
-=item * C<INHERITED> => C<2>
+=item * C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig::HyperparameterSourceType::INHERITED> => C<2>
 
 =back
 

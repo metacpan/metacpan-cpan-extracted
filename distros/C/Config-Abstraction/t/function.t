@@ -8,6 +8,7 @@ use warnings;
 use autodie qw(:all);
 
 use Test::Most;
+use Test::Needs;
 use Test::Mockingbird 0.12;
 use Readonly;
 use Scalar::Util qw(blessed reftype);
@@ -427,6 +428,15 @@ subtest '_load_driver() - returns false for nonexistent module' => sub {
 	my $cfg = _make_cfg();
 	my $result = $cfg->_load_driver('No::Such::Module::XYZ');
 	ok(!$result, '_load_driver returns false for missing module');
+};
+
+subtest '_load_driver() - driver name is never evaluated as code' => sub {
+	my $cfg = _make_cfg();
+	our $injected = 0;
+	# A string-eval of this name would run the statement; a path require cannot
+	my $result = $cfg->_load_driver('Scalar::Util; $main::injected = 1');
+	ok(!$result, 'odd driver name fails to load');
+	is($injected, 0, 'name was not evaluated as code');
 };
 
 subtest '_load_driver() - caches failed load' => sub {
@@ -1396,8 +1406,7 @@ subtest '_run_checker() - emits carp and returns cleanly when Config::Checker ab
 };
 
 subtest '_run_checker() - passes for valid config when Config::Checker is installed' => sub {
-	plan skip_all => 'Config::Checker not installed'
-		unless eval { require Config::Checker; 1 };
+	test_needs 'Config::Checker';
 
 	# Suppress the spurious "uninitialized value $where" warning emitted by
 	# Config::Checker.pm line 234; it is a bug in the installed module, not ours.
@@ -2039,6 +2048,30 @@ subtest 'memory_cycle_ok: lazy object before and after load' => sub {
 subtest 'memory_cycle_ok: explain_sources result' => sub {
 	my $cfg = _make_cfg();
 	Test::Memory::Cycle::memory_cycle_ok($cfg->explain_sources(), 'explain_sources result');
+};
+
+# ===========================================================================
+# _is_single_xml_document() - shape test used before trusting XML::PP
+# ===========================================================================
+subtest '_is_single_xml_document() - one element and nothing else' => sub {
+	my @cases = (
+		['one root',                 '<config><a>1</a></config>',                    1],
+		['declaration and root',     qq{<?xml version="1.0"?>\n<c><a x="1"/></c>\n}, 1],
+		['comment before the root',  "<!-- hi -->\n<c><b/></c>",                     1],
+		['self-closing root',        '<c/>',                                         1],
+		['CDATA containing <',       '<a><![CDATA[ 1 < 2 ]]></a>',                   1],
+		['Apache block, trailing',   "<server>\n port 80\n</server>\nflag on\n",     0],
+		['two top-level elements',   "<a>1</a>\n<b>2</b>",                           0],
+		['text before the root',     "x=1\n<a>1</a>",                                0],
+		['text after a close tag',   '<a><b></a>x',                                  0],
+		['never closed',             '<a><b>',                                       0],
+		['no markup at all',         'just words',                                   0],
+		['empty string',             '',                                             0],
+	);
+	for my $case (@cases) {
+		my ($name, $text, $expected) = @{$case};
+		is(Config::Abstraction::_is_single_xml_document($text), $expected, $name);
+	}
 };
 
 done_testing();

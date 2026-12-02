@@ -178,12 +178,28 @@ EOF
     # Field: suggestion_type Type: 14 (.google.cloud.bigquery.migration.v2.SuggestionStep.SuggestionType)
     # Field: rewrite_target Type: 14 (.google.cloud.bigquery.migration.v2.SuggestionStep.RewriteTarget)
 
-# Enum: SuggestionStep::SuggestionType
+# Enum: Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::SuggestionType
+{
+    package Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::SuggestionType;
+    use constant {
+        SUGGESTION_TYPE_UNSPECIFIED => 0,
+        QUERY_CUSTOMIZATION => 1,
+        TRANSLATION_EXPLANATION => 2,
+    };
+}
 our $SuggestionStep_SUGGESTION_TYPE_UNSPECIFIED = 0;
 our $SuggestionStep_QUERY_CUSTOMIZATION = 1;
 our $SuggestionStep_TRANSLATION_EXPLANATION = 2;
 
-# Enum: SuggestionStep::RewriteTarget
+# Enum: Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::RewriteTarget
+{
+    package Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::RewriteTarget;
+    use constant {
+        REWRITE_TARGET_UNSPECIFIED => 0,
+        SOURCE_SQL => 1,
+        TARGET_SQL => 2,
+    };
+}
 our $SuggestionStep_REWRITE_TARGET_UNSPECIFIED = 0;
 our $SuggestionStep_SOURCE_SQL = 1;
 our $SuggestionStep_TARGET_SQL = 2;
@@ -351,27 +367,31 @@ The rewrite target.
 
 =back
 
-=head3 Enum: SuggestionStep::SuggestionType
+=head3 Enum: Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::SuggestionType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::SuggestionType> (e.g. C<Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::SuggestionType::SUGGESTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SUGGESTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::SuggestionType::SUGGESTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<QUERY_CUSTOMIZATION> => C<1>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::SuggestionType::QUERY_CUSTOMIZATION> => C<1>
 
-=item * C<TRANSLATION_EXPLANATION> => C<2>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::SuggestionType::TRANSLATION_EXPLANATION> => C<2>
 
 =back
 
-=head3 Enum: SuggestionStep::RewriteTarget
+=head3 Enum: Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::RewriteTarget
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::RewriteTarget> (e.g. C<Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::RewriteTarget::REWRITE_TARGET_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REWRITE_TARGET_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::RewriteTarget::REWRITE_TARGET_UNSPECIFIED> => C<0>
 
-=item * C<SOURCE_SQL> => C<1>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::RewriteTarget::SOURCE_SQL> => C<1>
 
-=item * C<TARGET_SQL> => C<2>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationDetails::SuggestionStep::RewriteTarget::TARGET_SQL> => C<2>
 
 =back
 

@@ -191,22 +191,6 @@ EOF
 # === Service Client: Google::Cloud::Connectors::V1::ConnectorsService::ConnectorsClient ===
 package Google::Cloud::Connectors::V1::ConnectorsService::ConnectorsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Connectors::V1::ConnectorsService::ConnectorsClient
-
-Client stub representing the remote C<Connectors> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<connectors.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -462,6 +446,108 @@ Google::Cloud::Connectors::V1::ConnectorsService - Compiled Protocol Buffers mes
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/connectors/v1/connectors_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Connectors::V1::ConnectorsService::ConnectorsClient
+
+gRPC client stub for C<google.cloud.connectors.v1.Connectors> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Connectors::V1::ConnectorsService::ConnectorsClient->new(
+        target      => 'connectors.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.ListConnections>.
+Accepts a C<Google::Cloud::Connectors::V1::Connection::ListConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::Connection::ListConnectionsResponse> object.
+
+=item * B<get_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.GetConnection>.
+Accepts a C<Google::Cloud::Connectors::V1::Connection::GetConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::Connection::Connection> object.
+
+=item * B<create_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.CreateConnection>.
+Accepts a C<Google::Cloud::Connectors::V1::Connection::CreateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.UpdateConnection>.
+Accepts a C<Google::Cloud::Connectors::V1::Connection::UpdateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.DeleteConnection>.
+Accepts a C<Google::Cloud::Connectors::V1::Connection::DeleteConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_providers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.ListProviders>.
+Accepts a C<Google::Cloud::Connectors::V1::Provider::ListProvidersRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::Provider::ListProvidersResponse> object.
+
+=item * B<get_provider>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.GetProvider>.
+Accepts a C<Google::Cloud::Connectors::V1::Provider::GetProviderRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::Provider::Provider> object.
+
+=item * B<list_connectors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.ListConnectors>.
+Accepts a C<Google::Cloud::Connectors::V1::Connector::ListConnectorsRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::Connector::ListConnectorsResponse> object.
+
+=item * B<get_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.GetConnector>.
+Accepts a C<Google::Cloud::Connectors::V1::Connector::GetConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::Connector::Connector> object.
+
+=item * B<list_connector_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.ListConnectorVersions>.
+Accepts a C<Google::Cloud::Connectors::V1::ConnectorVersion::ListConnectorVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::ConnectorVersion::ListConnectorVersionsResponse> object.
+
+=item * B<get_connector_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.GetConnectorVersion>.
+Accepts a C<Google::Cloud::Connectors::V1::ConnectorVersion::GetConnectorVersionRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::ConnectorVersion::ConnectorVersion> object.
+
+=item * B<get_connection_schema_metadata>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.GetConnectionSchemaMetadata>.
+Accepts a C<Google::Cloud::Connectors::V1::Connection::GetConnectionSchemaMetadataRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::Connection::ConnectionSchemaMetadata> object.
+
+=item * B<refresh_connection_schema_metadata>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.RefreshConnectionSchemaMetadata>.
+Accepts a C<Google::Cloud::Connectors::V1::Connection::RefreshConnectionSchemaMetadataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_runtime_entity_schemas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.ListRuntimeEntitySchemas>.
+Accepts a C<Google::Cloud::Connectors::V1::Connection::ListRuntimeEntitySchemasRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::Connection::ListRuntimeEntitySchemasResponse> object.
+
+=item * B<list_runtime_action_schemas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.ListRuntimeActionSchemas>.
+Accepts a C<Google::Cloud::Connectors::V1::Connection::ListRuntimeActionSchemasRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::Connection::ListRuntimeActionSchemasResponse> object.
+
+=item * B<get_runtime_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.GetRuntimeConfig>.
+Accepts a C<Google::Cloud::Connectors::V1::Runtime::GetRuntimeConfigRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::Runtime::RuntimeConfig> object.
+
+=item * B<get_global_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.connectors.v1.Connectors.GetGlobalSettings>.
+Accepts a C<Google::Cloud::Connectors::V1::Settings::GetGlobalSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Connectors::V1::Settings::Settings> object.
+
+=back
 
 =head1 SEE ALSO
 

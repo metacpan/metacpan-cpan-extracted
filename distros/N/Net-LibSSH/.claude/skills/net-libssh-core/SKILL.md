@@ -139,6 +139,11 @@ around them — `option()`, `read()`, `exit_status()`, `close()`, `disconnect()`
   one message is this binding's own rather than libssh's. **`own_error` is never cleared** —
   harmless only because the single case that sets it is terminal. A second own message on a
   non-terminal path has to reset it, or it masks every libssh error from then on.
+  **libssh never clears its error text on success** (measured on 0.10.6 and 0.12.2): a message
+  from an earlier rejected `option()`, or one a distribution's libssh raises inside
+  `ssh_connect()`, would still be there after a connect that worked. `connect()` therefore keeps
+  the text `ssh_get_error()` held at success in `stale_error`, and `error()` leaves exactly that
+  text out (`t/15-error-after-connect.t`).
 - **`option()` croaks on an unknown key, and again on a value libssh rejects.** The key set is a
   closed `strcmp` chain; extending it means extending the POD too. The key table and the
   measured strictness are in `net-libssh-hazards`.

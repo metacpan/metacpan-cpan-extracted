@@ -387,7 +387,19 @@ EOF
     # Field: simulated_event_count Type: 3 ()
     # Field: simulated_event_names Type: 9 ()
 
-# Enum: Collection::CollectionType
+# Enum: Google::Backstory::Collection::Collection::CollectionType
+{
+    package Google::Backstory::Collection::Collection::CollectionType;
+    use constant {
+        COLLECTION_TYPE_UNSPECIFIED => 0,
+        TELEMETRY_ALERT => 1,
+        GCTI_FINDING => 2,
+        UPPERCASE_ALERT => 2,
+        RULE_DETECTION => 3,
+        MACHINE_INTELLIGENCE_ALERT => 4,
+        SOAR_ALERT => 5,
+    };
+}
 our $Collection_COLLECTION_TYPE_UNSPECIFIED = 0;
 our $Collection_TELEMETRY_ALERT = 1;
 our $Collection_GCTI_FINDING = 2;
@@ -396,12 +408,29 @@ our $Collection_RULE_DETECTION = 3;
 our $Collection_MACHINE_INTELLIGENCE_ALERT = 4;
 our $Collection_SOAR_ALERT = 5;
 
-# Enum: Collection::DetectionTimingDetails
+# Enum: Google::Backstory::Collection::Collection::DetectionTimingDetails
+{
+    package Google::Backstory::Collection::Collection::DetectionTimingDetails;
+    use constant {
+        DETECTION_TIMING_DETAILS_UNSPECIFIED => 0,
+        DETECTION_TIMING_DETAILS_REPROCESSING => 1,
+        DETECTION_TIMING_DETAILS_RETROHUNT => 2,
+    };
+}
 our $Collection_DETECTION_TIMING_DETAILS_UNSPECIFIED = 0;
 our $Collection_DETECTION_TIMING_DETAILS_REPROCESSING = 1;
 our $Collection_DETECTION_TIMING_DETAILS_RETROHUNT = 2;
 
-# Enum: Collection::RunFrequency
+# Enum: Google::Backstory::Collection::Collection::RunFrequency
+{
+    package Google::Backstory::Collection::Collection::RunFrequency;
+    use constant {
+        RUN_FREQUENCY_UNSPECIFIED => 0,
+        RUN_FREQUENCY_REALTIME => 1,
+        RUN_FREQUENCY_HOURLY => 2,
+        RUN_FREQUENCY_DAILY => 3,
+    };
+}
 our $Collection_RUN_FREQUENCY_UNSPECIFIED = 0;
 our $Collection_RUN_FREQUENCY_REALTIME = 1;
 our $Collection_RUN_FREQUENCY_HOURLY = 2;
@@ -413,7 +442,15 @@ our $Collection_RUN_FREQUENCY_DAILY = 3;
     # Field: enrichment_type Type: 14 (.google.backstory.EntityGraphEnrichment.EnrichmentType)
     # Field: overridden_entity Type: 11 (.google.backstory.Entity)
 
-# Enum: EntityGraphEnrichment::EnrichmentType
+# Enum: Google::Backstory::Collection::EntityGraphEnrichment::EnrichmentType
+{
+    package Google::Backstory::Collection::EntityGraphEnrichment::EnrichmentType;
+    use constant {
+        ENRICHMENT_TYPE_UNSPECIFIED => 0,
+        APPEND => 1,
+        OVERRIDE => 2,
+    };
+}
 our $EntityGraphEnrichment_ENRICHMENT_TYPE_UNSPECIFIED = 0;
 our $EntityGraphEnrichment_APPEND = 1;
 our $EntityGraphEnrichment_OVERRIDE = 2;
@@ -454,7 +491,14 @@ our $EntityGraphEnrichment_OVERRIDE = 2;
     # Field: alert_id Type: 9 ()
     # Field: response_platform_type Type: 14 (.google.backstory.ResponsePlatformInfo.ResponsePlatformType)
 
-# Enum: ResponsePlatformInfo::ResponsePlatformType
+# Enum: Google::Backstory::Collection::ResponsePlatformInfo::ResponsePlatformType
+{
+    package Google::Backstory::Collection::ResponsePlatformInfo::ResponsePlatformType;
+    use constant {
+        RESPONSE_PLATFORM_TYPE_UNSPECIFIED => 0,
+        RESPONSE_PLATFORM_TYPE_SIEMPLIFY => 1,
+    };
+}
 our $ResponsePlatformInfo_RESPONSE_PLATFORM_TYPE_UNSPECIFIED = 0;
 our $ResponsePlatformInfo_RESPONSE_PLATFORM_TYPE_SIEMPLIFY = 1;
 
@@ -680,49 +724,55 @@ the key, for all simulated events that participated in this detection.
 
 =back
 
-=head3 Enum: Collection::CollectionType
+=head3 Enum: Google::Backstory::Collection::Collection::CollectionType
+
+Enum values are exposed as constants in C<Google::Backstory::Collection::Collection::CollectionType> (e.g. C<Google::Backstory::Collection::Collection::CollectionType::COLLECTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COLLECTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Collection::Collection::CollectionType::COLLECTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TELEMETRY_ALERT> => C<1>
+=item * C<Google::Backstory::Collection::Collection::CollectionType::TELEMETRY_ALERT> => C<1>
 
-=item * C<GCTI_FINDING> => C<2>
+=item * C<Google::Backstory::Collection::Collection::CollectionType::GCTI_FINDING> => C<2>
 
-=item * C<UPPERCASE_ALERT> => C<2>
+=item * C<Google::Backstory::Collection::Collection::CollectionType::UPPERCASE_ALERT> => C<2>
 
-=item * C<RULE_DETECTION> => C<3>
+=item * C<Google::Backstory::Collection::Collection::CollectionType::RULE_DETECTION> => C<3>
 
-=item * C<MACHINE_INTELLIGENCE_ALERT> => C<4>
+=item * C<Google::Backstory::Collection::Collection::CollectionType::MACHINE_INTELLIGENCE_ALERT> => C<4>
 
-=item * C<SOAR_ALERT> => C<5>
+=item * C<Google::Backstory::Collection::Collection::CollectionType::SOAR_ALERT> => C<5>
 
 =back
 
-=head3 Enum: Collection::DetectionTimingDetails
+=head3 Enum: Google::Backstory::Collection::Collection::DetectionTimingDetails
+
+Enum values are exposed as constants in C<Google::Backstory::Collection::Collection::DetectionTimingDetails> (e.g. C<Google::Backstory::Collection::Collection::DetectionTimingDetails::DETECTION_TIMING_DETAILS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DETECTION_TIMING_DETAILS_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Collection::Collection::DetectionTimingDetails::DETECTION_TIMING_DETAILS_UNSPECIFIED> => C<0>
 
-=item * C<DETECTION_TIMING_DETAILS_REPROCESSING> => C<1>
+=item * C<Google::Backstory::Collection::Collection::DetectionTimingDetails::DETECTION_TIMING_DETAILS_REPROCESSING> => C<1>
 
-=item * C<DETECTION_TIMING_DETAILS_RETROHUNT> => C<2>
+=item * C<Google::Backstory::Collection::Collection::DetectionTimingDetails::DETECTION_TIMING_DETAILS_RETROHUNT> => C<2>
 
 =back
 
-=head3 Enum: Collection::RunFrequency
+=head3 Enum: Google::Backstory::Collection::Collection::RunFrequency
+
+Enum values are exposed as constants in C<Google::Backstory::Collection::Collection::RunFrequency> (e.g. C<Google::Backstory::Collection::Collection::RunFrequency::RUN_FREQUENCY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RUN_FREQUENCY_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Collection::Collection::RunFrequency::RUN_FREQUENCY_UNSPECIFIED> => C<0>
 
-=item * C<RUN_FREQUENCY_REALTIME> => C<1>
+=item * C<Google::Backstory::Collection::Collection::RunFrequency::RUN_FREQUENCY_REALTIME> => C<1>
 
-=item * C<RUN_FREQUENCY_HOURLY> => C<2>
+=item * C<Google::Backstory::Collection::Collection::RunFrequency::RUN_FREQUENCY_HOURLY> => C<2>
 
-=item * C<RUN_FREQUENCY_DAILY> => C<3>
+=item * C<Google::Backstory::Collection::Collection::RunFrequency::RUN_FREQUENCY_DAILY> => C<3>
 
 =back
 
@@ -758,15 +808,17 @@ if the enrichment type is OVERRIDE.
 
 =back
 
-=head3 Enum: EntityGraphEnrichment::EnrichmentType
+=head3 Enum: Google::Backstory::Collection::EntityGraphEnrichment::EnrichmentType
+
+Enum values are exposed as constants in C<Google::Backstory::Collection::EntityGraphEnrichment::EnrichmentType> (e.g. C<Google::Backstory::Collection::EntityGraphEnrichment::EnrichmentType::ENRICHMENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENRICHMENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Collection::EntityGraphEnrichment::EnrichmentType::ENRICHMENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<APPEND> => C<1>
+=item * C<Google::Backstory::Collection::EntityGraphEnrichment::EnrichmentType::APPEND> => C<1>
 
-=item * C<OVERRIDE> => C<2>
+=item * C<Google::Backstory::Collection::EntityGraphEnrichment::EnrichmentType::OVERRIDE> => C<2>
 
 =back
 
@@ -990,13 +1042,15 @@ Type of SOAR product.
 
 =back
 
-=head3 Enum: ResponsePlatformInfo::ResponsePlatformType
+=head3 Enum: Google::Backstory::Collection::ResponsePlatformInfo::ResponsePlatformType
+
+Enum values are exposed as constants in C<Google::Backstory::Collection::ResponsePlatformInfo::ResponsePlatformType> (e.g. C<Google::Backstory::Collection::ResponsePlatformInfo::ResponsePlatformType::RESPONSE_PLATFORM_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESPONSE_PLATFORM_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Collection::ResponsePlatformInfo::ResponsePlatformType::RESPONSE_PLATFORM_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<RESPONSE_PLATFORM_TYPE_SIEMPLIFY> => C<1>
+=item * C<Google::Backstory::Collection::ResponsePlatformInfo::ResponsePlatformType::RESPONSE_PLATFORM_TYPE_SIEMPLIFY> => C<1>
 
 =back
 

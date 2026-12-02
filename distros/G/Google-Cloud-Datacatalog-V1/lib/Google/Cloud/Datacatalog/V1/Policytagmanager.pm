@@ -413,7 +413,14 @@ EOF
     # Field: activated_policy_types Type: 14 (.google.cloud.datacatalog.v1.Taxonomy.PolicyType)
     # Field: service Type: 11 (.google.cloud.datacatalog.v1.Taxonomy.Service)
 
-# Enum: Taxonomy::PolicyType
+# Enum: Google::Cloud::Datacatalog::V1::Policytagmanager::Taxonomy::PolicyType
+{
+    package Google::Cloud::Datacatalog::V1::Policytagmanager::Taxonomy::PolicyType;
+    use constant {
+        POLICY_TYPE_UNSPECIFIED => 0,
+        FINE_GRAINED_ACCESS_CONTROL => 1,
+    };
+}
 our $Taxonomy_POLICY_TYPE_UNSPECIFIED = 0;
 our $Taxonomy_FINE_GRAINED_ACCESS_CONTROL = 1;
 
@@ -486,22 +493,6 @@ our $Taxonomy_FINE_GRAINED_ACCESS_CONTROL = 1;
 
 # === Service Client: Google::Cloud::Datacatalog::V1::Policytagmanager::PolicyTagManagerClient ===
 package Google::Cloud::Datacatalog::V1::Policytagmanager::PolicyTagManagerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Datacatalog::V1::Policytagmanager::PolicyTagManagerClient
-
-Client stub representing the remote C<PolicyTagManager> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<datacatalog.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -722,11 +713,97 @@ Google::Cloud::Datacatalog::V1::Policytagmanager - Compiled Protocol Buffers mes
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Datacatalog::V1::Policytagmanager::PolicyTagManagerClient->new();
+    my $resp   = $client->create_taxonomy($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/datacatalog/v1/policytagmanager.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Datacatalog::V1::Policytagmanager::PolicyTagManagerClient
+
+gRPC client stub for C<google.cloud.datacatalog.v1.PolicyTagManager> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Datacatalog::V1::Policytagmanager::PolicyTagManagerClient->new(
+        target      => 'datacatalog.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_taxonomy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.CreateTaxonomy>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanager::CreateTaxonomyRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Policytagmanager::Taxonomy> object.
+
+=item * B<delete_taxonomy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.DeleteTaxonomy>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanager::DeleteTaxonomyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_taxonomy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.UpdateTaxonomy>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanager::UpdateTaxonomyRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Policytagmanager::Taxonomy> object.
+
+=item * B<list_taxonomies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.ListTaxonomies>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanager::ListTaxonomiesRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Policytagmanager::ListTaxonomiesResponse> object.
+
+=item * B<get_taxonomy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.GetTaxonomy>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanager::GetTaxonomyRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Policytagmanager::Taxonomy> object.
+
+=item * B<create_policy_tag>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.CreatePolicyTag>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanager::CreatePolicyTagRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Policytagmanager::PolicyTag> object.
+
+=item * B<delete_policy_tag>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.DeletePolicyTag>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanager::DeletePolicyTagRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_policy_tag>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.UpdatePolicyTag>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanager::UpdatePolicyTagRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Policytagmanager::PolicyTag> object.
+
+=item * B<list_policy_tags>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.ListPolicyTags>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanager::ListPolicyTagsRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Policytagmanager::ListPolicyTagsResponse> object.
+
+=item * B<get_policy_tag>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.GetPolicyTag>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanager::GetPolicyTagRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Policytagmanager::PolicyTag> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManager.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -822,13 +899,15 @@ Currently only 'DATAPLEX' is supported.
 
 =back
 
-=head3 Enum: Taxonomy::PolicyType
+=head3 Enum: Google::Cloud::Datacatalog::V1::Policytagmanager::Taxonomy::PolicyType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Policytagmanager::Taxonomy::PolicyType> (e.g. C<Google::Cloud::Datacatalog::V1::Policytagmanager::Taxonomy::PolicyType::POLICY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POLICY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Policytagmanager::Taxonomy::PolicyType::POLICY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FINE_GRAINED_ACCESS_CONTROL> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Policytagmanager::Taxonomy::PolicyType::FINE_GRAINED_ACCESS_CONTROL> => C<1>
 
 =back
 

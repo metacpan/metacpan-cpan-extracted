@@ -562,14 +562,35 @@ EOF
     # Field: metadata Type: 11 (.google.cloud.dialogflow.v2.Document.MetadataEntry)
     # Field: state Type: 14 (.google.cloud.dialogflow.v2.Document.State)
 
-# Enum: Document::KnowledgeType
+# Enum: Google::Cloud::Dialogflow::V2::Document::Document::KnowledgeType
+{
+    package Google::Cloud::Dialogflow::V2::Document::Document::KnowledgeType;
+    use constant {
+        KNOWLEDGE_TYPE_UNSPECIFIED => 0,
+        FAQ => 1,
+        EXTRACTIVE_QA => 2,
+        ARTICLE_SUGGESTION => 3,
+        AGENT_FACING_SMART_REPLY => 4,
+    };
+}
 our $Document_KNOWLEDGE_TYPE_UNSPECIFIED = 0;
 our $Document_FAQ = 1;
 our $Document_EXTRACTIVE_QA = 2;
 our $Document_ARTICLE_SUGGESTION = 3;
 our $Document_AGENT_FACING_SMART_REPLY = 4;
 
-# Enum: Document::State
+# Enum: Google::Cloud::Dialogflow::V2::Document::Document::State
+{
+    package Google::Cloud::Dialogflow::V2::Document::Document::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        RELOADING => 4,
+        DELETING => 5,
+    };
+}
 our $Document_STATE_UNSPECIFIED = 0;
 our $Document_CREATING = 1;
 our $Document_ACTIVE = 2;
@@ -649,7 +670,16 @@ our $Document_DELETING = 5;
     # Field: export_operation_metadata Type: 11 (.google.cloud.dialogflow.v2.ExportOperationMetadata)
     # Field: done_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: KnowledgeOperationMetadata::State
+# Enum: Google::Cloud::Dialogflow::V2::Document::KnowledgeOperationMetadata::State
+{
+    package Google::Cloud::Dialogflow::V2::Document::KnowledgeOperationMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        DONE => 3,
+    };
+}
 our $KnowledgeOperationMetadata_STATE_UNSPECIFIED = 0;
 our $KnowledgeOperationMetadata_PENDING = 1;
 our $KnowledgeOperationMetadata_RUNNING = 2;
@@ -657,22 +687,6 @@ our $KnowledgeOperationMetadata_DONE = 3;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::Document::DocumentsClient ===
 package Google::Cloud::Dialogflow::V2::Document::DocumentsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::Document::DocumentsClient
-
-Client stub representing the remote C<Documents> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -828,11 +842,72 @@ Google::Cloud::Dialogflow::V2::Document - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::Document::DocumentsClient->new();
+    my $resp   = $client->list_documents($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/document.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::Document::DocumentsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.Documents> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::Document::DocumentsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_documents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Documents.ListDocuments>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Document::ListDocumentsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Document::ListDocumentsResponse> object.
+
+=item * B<get_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Documents.GetDocument>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Document::GetDocumentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Document::Document> object.
+
+=item * B<create_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Documents.CreateDocument>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Document::CreateDocumentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_documents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Documents.ImportDocuments>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Document::ImportDocumentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Documents.DeleteDocument>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Document::DeleteDocumentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Documents.UpdateDocument>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Document::UpdateDocumentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reload_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Documents.ReloadDocument>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Document::ReloadDocumentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Documents.ExportDocument>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Document::ExportDocumentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -948,37 +1023,41 @@ Output only. The current state of the document.
 
 =back
 
-=head3 Enum: Document::KnowledgeType
+=head3 Enum: Google::Cloud::Dialogflow::V2::Document::Document::KnowledgeType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Document::Document::KnowledgeType> (e.g. C<Google::Cloud::Dialogflow::V2::Document::Document::KnowledgeType::KNOWLEDGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KNOWLEDGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Document::Document::KnowledgeType::KNOWLEDGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FAQ> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Document::Document::KnowledgeType::FAQ> => C<1>
 
-=item * C<EXTRACTIVE_QA> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Document::Document::KnowledgeType::EXTRACTIVE_QA> => C<2>
 
-=item * C<ARTICLE_SUGGESTION> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Document::Document::KnowledgeType::ARTICLE_SUGGESTION> => C<3>
 
-=item * C<AGENT_FACING_SMART_REPLY> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::Document::Document::KnowledgeType::AGENT_FACING_SMART_REPLY> => C<4>
 
 =back
 
-=head3 Enum: Document::State
+=head3 Enum: Google::Cloud::Dialogflow::V2::Document::Document::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Document::Document::State> (e.g. C<Google::Cloud::Dialogflow::V2::Document::Document::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Document::Document::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Document::Document::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Document::Document::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Document::Document::State::UPDATING> => C<3>
 
-=item * C<RELOADING> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::Document::Document::State::RELOADING> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::Document::Document::State::DELETING> => C<5>
 
 =back
 
@@ -1401,17 +1480,19 @@ The time when the operation finished.
 
 =back
 
-=head3 Enum: KnowledgeOperationMetadata::State
+=head3 Enum: Google::Cloud::Dialogflow::V2::Document::KnowledgeOperationMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Document::KnowledgeOperationMetadata::State> (e.g. C<Google::Cloud::Dialogflow::V2::Document::KnowledgeOperationMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Document::KnowledgeOperationMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Document::KnowledgeOperationMetadata::State::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Document::KnowledgeOperationMetadata::State::RUNNING> => C<2>
 
-=item * C<DONE> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Document::KnowledgeOperationMetadata::State::DONE> => C<3>
 
 =back
 

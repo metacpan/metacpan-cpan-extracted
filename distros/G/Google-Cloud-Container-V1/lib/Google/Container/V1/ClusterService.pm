@@ -8061,6 +8061,78 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Container::V1::ClusterService::PrivateIPv6GoogleAccess ===
+{
+    package Google::Container::V1::ClusterService::PrivateIPv6GoogleAccess;
+    use constant {
+        PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED => 0,
+        PRIVATE_IPV6_GOOGLE_ACCESS_DISABLED => 1,
+        PRIVATE_IPV6_GOOGLE_ACCESS_TO_GOOGLE => 2,
+        PRIVATE_IPV6_GOOGLE_ACCESS_BIDIRECTIONAL => 3,
+    };
+}
+
+# === Enum: Google::Container::V1::ClusterService::UpgradeResourceType ===
+{
+    package Google::Container::V1::ClusterService::UpgradeResourceType;
+    use constant {
+        UPGRADE_RESOURCE_TYPE_UNSPECIFIED => 0,
+        MASTER => 1,
+        NODE_POOL => 2,
+    };
+}
+
+# === Enum: Google::Container::V1::ClusterService::DatapathProvider ===
+{
+    package Google::Container::V1::ClusterService::DatapathProvider;
+    use constant {
+        DATAPATH_PROVIDER_UNSPECIFIED => 0,
+        LEGACY_DATAPATH => 1,
+        ADVANCED_DATAPATH => 2,
+    };
+}
+
+# === Enum: Google::Container::V1::ClusterService::NodePoolUpdateStrategy ===
+{
+    package Google::Container::V1::ClusterService::NodePoolUpdateStrategy;
+    use constant {
+        NODE_POOL_UPDATE_STRATEGY_UNSPECIFIED => 0,
+        BLUE_GREEN => 2,
+        SURGE => 3,
+        SHORT_LIVED => 5,
+    };
+}
+
+# === Enum: Google::Container::V1::ClusterService::StackType ===
+{
+    package Google::Container::V1::ClusterService::StackType;
+    use constant {
+        STACK_TYPE_UNSPECIFIED => 0,
+        IPV4 => 1,
+        IPV4_IPV6 => 2,
+    };
+}
+
+# === Enum: Google::Container::V1::ClusterService::IPv6AccessType ===
+{
+    package Google::Container::V1::ClusterService::IPv6AccessType;
+    use constant {
+        IPV6_ACCESS_TYPE_UNSPECIFIED => 0,
+        INTERNAL => 1,
+        EXTERNAL => 2,
+    };
+}
+
+# === Enum: Google::Container::V1::ClusterService::InTransitEncryptionConfig ===
+{
+    package Google::Container::V1::ClusterService::InTransitEncryptionConfig;
+    use constant {
+        IN_TRANSIT_ENCRYPTION_CONFIG_UNSPECIFIED => 0,
+        IN_TRANSIT_ENCRYPTION_DISABLED => 1,
+        IN_TRANSIT_ENCRYPTION_INTER_NODE_TRANSPARENT => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Container::V1::ClusterService::LinuxNodeConfig ===
@@ -8077,18 +8149,46 @@ EOF
     # Field: node_vfio_config Type: 11 (.google.container.v1.LinuxNodeConfig.NodeVfioConfig)
     # Field: disk_io_scheduler Type: 11 (.google.container.v1.DiskIoScheduler)
 
-# Enum: LinuxNodeConfig::CgroupMode
+# Enum: Google::Container::V1::ClusterService::LinuxNodeConfig::CgroupMode
+{
+    package Google::Container::V1::ClusterService::LinuxNodeConfig::CgroupMode;
+    use constant {
+        CGROUP_MODE_UNSPECIFIED => 0,
+        CGROUP_MODE_V1 => 1,
+        CGROUP_MODE_V2 => 2,
+    };
+}
 our $LinuxNodeConfig_CGROUP_MODE_UNSPECIFIED = 0;
 our $LinuxNodeConfig_CGROUP_MODE_V1 = 1;
 our $LinuxNodeConfig_CGROUP_MODE_V2 = 2;
 
-# Enum: LinuxNodeConfig::TransparentHugepageEnabled
+# Enum: Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageEnabled
+{
+    package Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageEnabled;
+    use constant {
+        TRANSPARENT_HUGEPAGE_ENABLED_UNSPECIFIED => 0,
+        TRANSPARENT_HUGEPAGE_ENABLED_ALWAYS => 1,
+        TRANSPARENT_HUGEPAGE_ENABLED_MADVISE => 2,
+        TRANSPARENT_HUGEPAGE_ENABLED_NEVER => 3,
+    };
+}
 our $LinuxNodeConfig_TRANSPARENT_HUGEPAGE_ENABLED_UNSPECIFIED = 0;
 our $LinuxNodeConfig_TRANSPARENT_HUGEPAGE_ENABLED_ALWAYS = 1;
 our $LinuxNodeConfig_TRANSPARENT_HUGEPAGE_ENABLED_MADVISE = 2;
 our $LinuxNodeConfig_TRANSPARENT_HUGEPAGE_ENABLED_NEVER = 3;
 
-# Enum: LinuxNodeConfig::TransparentHugepageDefrag
+# Enum: Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageDefrag
+{
+    package Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageDefrag;
+    use constant {
+        TRANSPARENT_HUGEPAGE_DEFRAG_UNSPECIFIED => 0,
+        TRANSPARENT_HUGEPAGE_DEFRAG_ALWAYS => 1,
+        TRANSPARENT_HUGEPAGE_DEFRAG_DEFER => 2,
+        TRANSPARENT_HUGEPAGE_DEFRAG_DEFER_WITH_MADVISE => 3,
+        TRANSPARENT_HUGEPAGE_DEFRAG_MADVISE => 4,
+        TRANSPARENT_HUGEPAGE_DEFRAG_NEVER => 5,
+    };
+}
 our $LinuxNodeConfig_TRANSPARENT_HUGEPAGE_DEFRAG_UNSPECIFIED = 0;
 our $LinuxNodeConfig_TRANSPARENT_HUGEPAGE_DEFRAG_ALWAYS = 1;
 our $LinuxNodeConfig_TRANSPARENT_HUGEPAGE_DEFRAG_DEFER = 2;
@@ -8100,7 +8200,15 @@ our $LinuxNodeConfig_TRANSPARENT_HUGEPAGE_DEFRAG_NEVER = 5;
     # Fields for WindowsNodeConfig
     # Field: os_version Type: 14 (.google.container.v1.WindowsNodeConfig.OSVersion)
 
-# Enum: WindowsNodeConfig::OSVersion
+# Enum: Google::Container::V1::ClusterService::WindowsNodeConfig::OSVersion
+{
+    package Google::Container::V1::ClusterService::WindowsNodeConfig::OSVersion;
+    use constant {
+        OS_VERSION_UNSPECIFIED => 0,
+        OS_VERSION_LTSC2019 => 1,
+        OS_VERSION_LTSC2022 => 2,
+    };
+}
 our $WindowsNodeConfig_OS_VERSION_UNSPECIFIED = 0;
 our $WindowsNodeConfig_OS_VERSION_LTSC2019 = 1;
 our $WindowsNodeConfig_OS_VERSION_LTSC2022 = 2;
@@ -8219,12 +8327,28 @@ our $WindowsNodeConfig_OS_VERSION_LTSC2022 = 2;
     # Field: consolidation_delay Type: 11 (.google.protobuf.Duration)
     # Field: taint_config Type: 11 (.google.container.v1.TaintConfig)
 
-# Enum: NodeConfig::LocalSsdEncryptionMode
+# Enum: Google::Container::V1::ClusterService::NodeConfig::LocalSsdEncryptionMode
+{
+    package Google::Container::V1::ClusterService::NodeConfig::LocalSsdEncryptionMode;
+    use constant {
+        LOCAL_SSD_ENCRYPTION_MODE_UNSPECIFIED => 0,
+        STANDARD_ENCRYPTION => 1,
+        EPHEMERAL_KEY_ENCRYPTION => 2,
+    };
+}
 our $NodeConfig_LOCAL_SSD_ENCRYPTION_MODE_UNSPECIFIED = 0;
 our $NodeConfig_STANDARD_ENCRYPTION = 1;
 our $NodeConfig_EPHEMERAL_KEY_ENCRYPTION = 2;
 
-# Enum: NodeConfig::EffectiveCgroupMode
+# Enum: Google::Container::V1::ClusterService::NodeConfig::EffectiveCgroupMode
+{
+    package Google::Container::V1::ClusterService::NodeConfig::EffectiveCgroupMode;
+    use constant {
+        EFFECTIVE_CGROUP_MODE_UNSPECIFIED => 0,
+        EFFECTIVE_CGROUP_MODE_V1 => 1,
+        EFFECTIVE_CGROUP_MODE_V2 => 2,
+    };
+}
 our $NodeConfig_EFFECTIVE_CGROUP_MODE_UNSPECIFIED = 0;
 our $NodeConfig_EFFECTIVE_CGROUP_MODE_V1 = 1;
 our $NodeConfig_EFFECTIVE_CGROUP_MODE_V2 = 2;
@@ -8233,7 +8357,15 @@ our $NodeConfig_EFFECTIVE_CGROUP_MODE_V2 = 2;
     # Fields for TaintConfig
     # Field: architecture_taint_behavior Type: 14 (.google.container.v1.TaintConfig.ArchitectureTaintBehavior)
 
-# Enum: TaintConfig::ArchitectureTaintBehavior
+# Enum: Google::Container::V1::ClusterService::TaintConfig::ArchitectureTaintBehavior
+{
+    package Google::Container::V1::ClusterService::TaintConfig::ArchitectureTaintBehavior;
+    use constant {
+        ARCHITECTURE_TAINT_BEHAVIOR_UNSPECIFIED => 0,
+        NONE => 1,
+        ARM => 2,
+    };
+}
 our $TaintConfig_ARCHITECTURE_TAINT_BEHAVIOR_UNSPECIFIED = 0;
 our $TaintConfig_NONE = 1;
 our $TaintConfig_ARM = 2;
@@ -8244,7 +8376,16 @@ our $TaintConfig_ARM = 2;
     # Field: enable_nested_virtualization Type: 8 ()
     # Field: performance_monitoring_unit Type: 14 (.google.container.v1.AdvancedMachineFeatures.PerformanceMonitoringUnit)
 
-# Enum: AdvancedMachineFeatures::PerformanceMonitoringUnit
+# Enum: Google::Container::V1::ClusterService::AdvancedMachineFeatures::PerformanceMonitoringUnit
+{
+    package Google::Container::V1::ClusterService::AdvancedMachineFeatures::PerformanceMonitoringUnit;
+    use constant {
+        PERFORMANCE_MONITORING_UNIT_UNSPECIFIED => 0,
+        ARCHITECTURAL => 1,
+        STANDARD => 2,
+        ENHANCED => 3,
+    };
+}
 our $AdvancedMachineFeatures_PERFORMANCE_MONITORING_UNIT_UNSPECIFIED = 0;
 our $AdvancedMachineFeatures_ARCHITECTURAL = 1;
 our $AdvancedMachineFeatures_STANDARD = 2;
@@ -8290,7 +8431,14 @@ our $AdvancedMachineFeatures_ENHANCED = 3;
     # Fields for SandboxConfig
     # Field: type Type: 14 (.google.container.v1.SandboxConfig.Type)
 
-# Enum: SandboxConfig::Type
+# Enum: Google::Container::V1::ClusterService::SandboxConfig::Type
+{
+    package Google::Container::V1::ClusterService::SandboxConfig::Type;
+    use constant {
+        UNSPECIFIED => 0,
+        GVISOR => 1,
+    };
+}
 our $SandboxConfig_UNSPECIFIED = 0;
 our $SandboxConfig_GVISOR = 1;
 
@@ -8304,7 +8452,17 @@ our $SandboxConfig_GVISOR = 1;
     # Field: key Type: 9 ()
     # Field: values Type: 9 ()
 
-# Enum: ReservationAffinity::Type
+# Enum: Google::Container::V1::ClusterService::ReservationAffinity::Type
+{
+    package Google::Container::V1::ClusterService::ReservationAffinity::Type;
+    use constant {
+        UNSPECIFIED => 0,
+        NO_RESERVATION => 1,
+        ANY_RESERVATION => 2,
+        SPECIFIC_RESERVATION => 3,
+        ANY_RESERVATION_THEN_FAIL => 4,
+    };
+}
 our $ReservationAffinity_UNSPECIFIED = 0;
 our $ReservationAffinity_NO_RESERVATION = 1;
 our $ReservationAffinity_ANY_RESERVATION = 2;
@@ -8328,7 +8486,16 @@ our $ReservationAffinity_ANY_RESERVATION_THEN_FAIL = 4;
     # Field: value Type: 9 ()
     # Field: effect Type: 14 (.google.container.v1.NodeTaint.Effect)
 
-# Enum: NodeTaint::Effect
+# Enum: Google::Container::V1::ClusterService::NodeTaint::Effect
+{
+    package Google::Container::V1::ClusterService::NodeTaint::Effect;
+    use constant {
+        EFFECT_UNSPECIFIED => 0,
+        NO_SCHEDULE => 1,
+        PREFER_NO_SCHEDULE => 2,
+        NO_EXECUTE => 3,
+    };
+}
 our $NodeTaint_EFFECT_UNSPECIFIED = 0;
 our $NodeTaint_NO_SCHEDULE = 1;
 our $NodeTaint_PREFER_NO_SCHEDULE = 2;
@@ -8432,7 +8599,15 @@ our $NodeTaint_NO_EXECUTE = 3;
     # Field: disabled Type: 8 ()
     # Field: load_balancer_type Type: 14 (.google.container.v1.CloudRunConfig.LoadBalancerType)
 
-# Enum: CloudRunConfig::LoadBalancerType
+# Enum: Google::Container::V1::ClusterService::CloudRunConfig::LoadBalancerType
+{
+    package Google::Container::V1::ClusterService::CloudRunConfig::LoadBalancerType;
+    use constant {
+        LOAD_BALANCER_TYPE_UNSPECIFIED => 0,
+        LOAD_BALANCER_TYPE_EXTERNAL => 1,
+        LOAD_BALANCER_TYPE_INTERNAL => 2,
+    };
+}
 our $CloudRunConfig_LOAD_BALANCER_TYPE_UNSPECIFIED = 0;
 our $CloudRunConfig_LOAD_BALANCER_TYPE_EXTERNAL = 1;
 our $CloudRunConfig_LOAD_BALANCER_TYPE_INTERNAL = 2;
@@ -8513,7 +8688,14 @@ our $CloudRunConfig_LOAD_BALANCER_TYPE_INTERNAL = 2;
     # Field: provider Type: 14 (.google.container.v1.NetworkPolicy.Provider)
     # Field: enabled Type: 8 ()
 
-# Enum: NetworkPolicy::Provider
+# Enum: Google::Container::V1::ClusterService::NetworkPolicy::Provider
+{
+    package Google::Container::V1::ClusterService::NetworkPolicy::Provider;
+    use constant {
+        PROVIDER_UNSPECIFIED => 0,
+        CALICO => 1,
+    };
+}
 our $NetworkPolicy_PROVIDER_UNSPECIFIED = 0;
 our $NetworkPolicy_CALICO = 1;
 
@@ -8522,7 +8704,15 @@ our $NetworkPolicy_CALICO = 1;
     # Field: enabled Type: 8 ()
     # Field: evaluation_mode Type: 14 (.google.container.v1.BinaryAuthorization.EvaluationMode)
 
-# Enum: BinaryAuthorization::EvaluationMode
+# Enum: Google::Container::V1::ClusterService::BinaryAuthorization::EvaluationMode
+{
+    package Google::Container::V1::ClusterService::BinaryAuthorization::EvaluationMode;
+    use constant {
+        EVALUATION_MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        PROJECT_SINGLETON_POLICY_ENFORCE => 2,
+    };
+}
 our $BinaryAuthorization_EVALUATION_MODE_UNSPECIFIED = 0;
 our $BinaryAuthorization_DISABLED = 1;
 our $BinaryAuthorization_PROJECT_SINGLETON_POLICY_ENFORCE = 2;
@@ -8646,7 +8836,19 @@ our $BinaryAuthorization_PROJECT_SINGLETON_POLICY_ENFORCE = 2;
     # Field: managed_machine_learning_diagnostics_config Type: 11 (.google.container.v1.ManagedMachineLearningDiagnosticsConfig)
     # Field: node_creation_config Type: 11 (.google.container.v1.NodeCreationConfig)
 
-# Enum: Cluster::Status
+# Enum: Google::Container::V1::ClusterService::Cluster::Status
+{
+    package Google::Container::V1::ClusterService::Cluster::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        RUNNING => 2,
+        RECONCILING => 3,
+        STOPPING => 4,
+        ERROR => 5,
+        DEGRADED => 6,
+    };
+}
 our $Cluster_STATUS_UNSPECIFIED = 0;
 our $Cluster_PROVISIONING = 1;
 our $Cluster_RUNNING = 2;
@@ -8659,7 +8861,15 @@ our $Cluster_DEGRADED = 6;
     # Fields for NodeCreationConfig
     # Field: node_creation_mode Type: 14 (.google.container.v1.NodeCreationConfig.Mode)
 
-# Enum: NodeCreationConfig::Mode
+# Enum: Google::Container::V1::ClusterService::NodeCreationConfig::Mode
+{
+    package Google::Container::V1::ClusterService::NodeCreationConfig::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        VIA_KUBELET => 1,
+        VIA_CONTROL_PLANE => 2,
+    };
+}
 our $NodeCreationConfig_MODE_UNSPECIFIED = 0;
 our $NodeCreationConfig_VIA_KUBELET = 1;
 our $NodeCreationConfig_VIA_CONTROL_PLANE = 2;
@@ -8668,7 +8878,15 @@ our $NodeCreationConfig_VIA_CONTROL_PLANE = 2;
     # Fields for ControlPlaneEgress
     # Field: mode Type: 14 (.google.container.v1.ControlPlaneEgress.Mode)
 
-# Enum: ControlPlaneEgress::Mode
+# Enum: Google::Container::V1::ClusterService::ControlPlaneEgress::Mode
+{
+    package Google::Container::V1::ClusterService::ControlPlaneEgress::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        VIA_CONTROL_PLANE => 1,
+        NONE => 2,
+    };
+}
 our $ControlPlaneEgress_MODE_UNSPECIFIED = 0;
 our $ControlPlaneEgress_VIA_CONTROL_PLANE = 1;
 our $ControlPlaneEgress_NONE = 2;
@@ -8694,7 +8912,15 @@ our $ControlPlaneEgress_NONE = 2;
     # Fields for AnonymousAuthenticationConfig
     # Field: mode Type: 14 (.google.container.v1.AnonymousAuthenticationConfig.Mode)
 
-# Enum: AnonymousAuthenticationConfig::Mode
+# Enum: Google::Container::V1::ClusterService::AnonymousAuthenticationConfig::Mode
+{
+    package Google::Container::V1::ClusterService::AnonymousAuthenticationConfig::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        LIMITED => 2,
+    };
+}
 our $AnonymousAuthenticationConfig_MODE_UNSPECIFIED = 0;
 our $AnonymousAuthenticationConfig_ENABLED = 1;
 our $AnonymousAuthenticationConfig_LIMITED = 2;
@@ -8704,7 +8930,15 @@ our $AnonymousAuthenticationConfig_LIMITED = 2;
     # Field: mode Type: 14 (.google.container.v1.CompliancePostureConfig.Mode)
     # Field: compliance_standards Type: 11 (.google.container.v1.CompliancePostureConfig.ComplianceStandard)
 
-# Enum: CompliancePostureConfig::Mode
+# Enum: Google::Container::V1::ClusterService::CompliancePostureConfig::Mode
+{
+    package Google::Container::V1::ClusterService::CompliancePostureConfig::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        ENABLED => 2,
+    };
+}
 our $CompliancePostureConfig_MODE_UNSPECIFIED = 0;
 our $CompliancePostureConfig_DISABLED = 1;
 our $CompliancePostureConfig_ENABLED = 2;
@@ -8718,13 +8952,31 @@ our $CompliancePostureConfig_ENABLED = 2;
     # Field: mode Type: 14 (.google.container.v1.SecurityPostureConfig.Mode)
     # Field: vulnerability_mode Type: 14 (.google.container.v1.SecurityPostureConfig.VulnerabilityMode)
 
-# Enum: SecurityPostureConfig::Mode
+# Enum: Google::Container::V1::ClusterService::SecurityPostureConfig::Mode
+{
+    package Google::Container::V1::ClusterService::SecurityPostureConfig::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        BASIC => 2,
+        ENTERPRISE => 3,
+    };
+}
 our $SecurityPostureConfig_MODE_UNSPECIFIED = 0;
 our $SecurityPostureConfig_DISABLED = 1;
 our $SecurityPostureConfig_BASIC = 2;
 our $SecurityPostureConfig_ENTERPRISE = 3;
 
-# Enum: SecurityPostureConfig::VulnerabilityMode
+# Enum: Google::Container::V1::ClusterService::SecurityPostureConfig::VulnerabilityMode
+{
+    package Google::Container::V1::ClusterService::SecurityPostureConfig::VulnerabilityMode;
+    use constant {
+        VULNERABILITY_MODE_UNSPECIFIED => 0,
+        VULNERABILITY_DISABLED => 1,
+        VULNERABILITY_BASIC => 2,
+        VULNERABILITY_ENTERPRISE => 3,
+    };
+}
 our $SecurityPostureConfig_VULNERABILITY_MODE_UNSPECIFIED = 0;
 our $SecurityPostureConfig_VULNERABILITY_DISABLED = 1;
 our $SecurityPostureConfig_VULNERABILITY_BASIC = 2;
@@ -8845,7 +9097,15 @@ our $SecurityPostureConfig_VULNERABILITY_ENTERPRISE = 3;
     # Field: pod_ipv4_range_names Type: 9 ()
     # Field: status Type: 14 (.google.container.v1.AdditionalIPRangesConfig.Status)
 
-# Enum: AdditionalIPRangesConfig::Status
+# Enum: Google::Container::V1::ClusterService::AdditionalIPRangesConfig::Status
+{
+    package Google::Container::V1::ClusterService::AdditionalIPRangesConfig::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        DRAINING => 2,
+    };
+}
 our $AdditionalIPRangesConfig_STATUS_UNSPECIFIED = 0;
 our $AdditionalIPRangesConfig_ACTIVE = 1;
 our $AdditionalIPRangesConfig_DRAINING = 2;
@@ -8885,14 +9145,48 @@ our $AdditionalIPRangesConfig_DRAINING = 2;
     # Field: nodepool_conditions Type: 11 (.google.container.v1.StatusCondition)
     # Field: error Type: 11 (.google.rpc.Status)
 
-# Enum: Operation::Status
+# Enum: Google::Container::V1::ClusterService::Operation::Status
+{
+    package Google::Container::V1::ClusterService::Operation::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        DONE => 3,
+        ABORTING => 4,
+    };
+}
 our $Operation_STATUS_UNSPECIFIED = 0;
 our $Operation_PENDING = 1;
 our $Operation_RUNNING = 2;
 our $Operation_DONE = 3;
 our $Operation_ABORTING = 4;
 
-# Enum: Operation::Type
+# Enum: Google::Container::V1::ClusterService::Operation::Type
+{
+    package Google::Container::V1::ClusterService::Operation::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        CREATE_CLUSTER => 1,
+        DELETE_CLUSTER => 2,
+        UPGRADE_MASTER => 3,
+        UPGRADE_NODES => 4,
+        REPAIR_CLUSTER => 5,
+        UPDATE_CLUSTER => 6,
+        CREATE_NODE_POOL => 7,
+        DELETE_NODE_POOL => 8,
+        SET_NODE_POOL_MANAGEMENT => 9,
+        AUTO_REPAIR_NODES => 10,
+        AUTO_UPGRADE_NODES => 11,
+        SET_LABELS => 12,
+        SET_MASTER_AUTH => 13,
+        SET_NODE_POOL_SIZE => 14,
+        SET_NETWORK_POLICY => 15,
+        SET_MAINTENANCE_POLICY => 16,
+        RESIZE_CLUSTER => 18,
+        FLEET_FEATURE_UPGRADE => 19,
+    };
+}
 our $Operation_TYPE_UNSPECIFIED = 0;
 our $Operation_CREATE_CLUSTER = 1;
 our $Operation_DELETE_CLUSTER = 2;
@@ -9044,7 +9338,16 @@ our $Operation_FLEET_FEATURE_UPGRADE = 19;
     # Field: update Type: 11 (.google.container.v1.MasterAuth)
     # Field: name Type: 9 ()
 
-# Enum: SetMasterAuthRequest::Action
+# Enum: Google::Container::V1::ClusterService::SetMasterAuthRequest::Action
+{
+    package Google::Container::V1::ClusterService::SetMasterAuthRequest::Action;
+    use constant {
+        UNKNOWN => 0,
+        SET_PASSWORD => 1,
+        GENERATE_PASSWORD => 2,
+        SET_USERNAME => 3,
+    };
+}
 our $SetMasterAuthRequest_UNKNOWN = 0;
 our $SetMasterAuthRequest_SET_PASSWORD = 1;
 our $SetMasterAuthRequest_GENERATE_PASSWORD = 2;
@@ -9172,7 +9475,19 @@ our $SetMasterAuthRequest_SET_USERNAME = 3;
     # Field: maintenance_policy Type: 11 (.google.container.v1.NodePool.NodePoolMaintenancePolicy)
     # Field: kubelet_cert_info Type: 11 (.google.container.v1.NodePool.KubeletCertInfo)
 
-# Enum: NodePool::Status
+# Enum: Google::Container::V1::ClusterService::NodePool::Status
+{
+    package Google::Container::V1::ClusterService::NodePool::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        RUNNING => 2,
+        RUNNING_WITH_ERROR => 3,
+        RECONCILING => 4,
+        STOPPING => 5,
+        ERROR => 6,
+    };
+}
 our $NodePool_STATUS_UNSPECIFIED = 0;
 our $NodePool_PROVISIONING = 1;
 our $NodePool_RUNNING = 2;
@@ -9228,12 +9543,27 @@ our $NodePool_ERROR = 6;
     # Field: scope Type: 14 (.google.container.v1.MaintenanceExclusionOptions.Scope)
     # Field: end_time_behavior Type: 14 (.google.container.v1.MaintenanceExclusionOptions.EndTimeBehavior)
 
-# Enum: MaintenanceExclusionOptions::Scope
+# Enum: Google::Container::V1::ClusterService::MaintenanceExclusionOptions::Scope
+{
+    package Google::Container::V1::ClusterService::MaintenanceExclusionOptions::Scope;
+    use constant {
+        NO_UPGRADES => 0,
+        NO_MINOR_UPGRADES => 1,
+        NO_MINOR_OR_NODE_UPGRADES => 2,
+    };
+}
 our $MaintenanceExclusionOptions_NO_UPGRADES = 0;
 our $MaintenanceExclusionOptions_NO_MINOR_UPGRADES = 1;
 our $MaintenanceExclusionOptions_NO_MINOR_OR_NODE_UPGRADES = 2;
 
-# Enum: MaintenanceExclusionOptions::EndTimeBehavior
+# Enum: Google::Container::V1::ClusterService::MaintenanceExclusionOptions::EndTimeBehavior
+{
+    package Google::Container::V1::ClusterService::MaintenanceExclusionOptions::EndTimeBehavior;
+    use constant {
+        END_TIME_BEHAVIOR_UNSPECIFIED => 0,
+        UNTIL_END_OF_SUPPORT => 1,
+    };
+}
 our $MaintenanceExclusionOptions_END_TIME_BEHAVIOR_UNSPECIFIED = 0;
 our $MaintenanceExclusionOptions_UNTIL_END_OF_SUPPORT = 1;
 
@@ -9299,12 +9629,28 @@ our $MaintenanceExclusionOptions_UNTIL_END_OF_SUPPORT = 1;
     # Field: default_compute_class_config Type: 11 (.google.container.v1.DefaultComputeClassConfig)
     # Field: autopilot_general_profile Type: 14 (.google.container.v1.ClusterAutoscaling.AutopilotGeneralProfile)
 
-# Enum: ClusterAutoscaling::AutoscalingProfile
+# Enum: Google::Container::V1::ClusterService::ClusterAutoscaling::AutoscalingProfile
+{
+    package Google::Container::V1::ClusterService::ClusterAutoscaling::AutoscalingProfile;
+    use constant {
+        PROFILE_UNSPECIFIED => 0,
+        OPTIMIZE_UTILIZATION => 1,
+        BALANCED => 2,
+    };
+}
 our $ClusterAutoscaling_PROFILE_UNSPECIFIED = 0;
 our $ClusterAutoscaling_OPTIMIZE_UTILIZATION = 1;
 our $ClusterAutoscaling_BALANCED = 2;
 
-# Enum: ClusterAutoscaling::AutopilotGeneralProfile
+# Enum: Google::Container::V1::ClusterService::ClusterAutoscaling::AutopilotGeneralProfile
+{
+    package Google::Container::V1::ClusterService::ClusterAutoscaling::AutopilotGeneralProfile;
+    use constant {
+        AUTOPILOT_GENERAL_PROFILE_UNSPECIFIED => 0,
+        NO_PERFORMANCE => 1,
+        NONE => 2,
+    };
+}
 our $ClusterAutoscaling_AUTOPILOT_GENERAL_PROFILE_UNSPECIFIED = 0;
 our $ClusterAutoscaling_NO_PERFORMANCE = 1;
 our $ClusterAutoscaling_NONE = 2;
@@ -9343,7 +9689,15 @@ our $ClusterAutoscaling_NONE = 2;
     # Field: total_min_node_count Type: 5 ()
     # Field: total_max_node_count Type: 5 ()
 
-# Enum: NodePoolAutoscaling::LocationPolicy
+# Enum: Google::Container::V1::ClusterService::NodePoolAutoscaling::LocationPolicy
+{
+    package Google::Container::V1::ClusterService::NodePoolAutoscaling::LocationPolicy;
+    use constant {
+        LOCATION_POLICY_UNSPECIFIED => 0,
+        BALANCED => 1,
+        ANY => 2,
+    };
+}
 our $NodePoolAutoscaling_LOCATION_POLICY_UNSPECIFIED = 0;
 our $NodePoolAutoscaling_BALANCED = 1;
 our $NodePoolAutoscaling_ANY = 2;
@@ -9393,7 +9747,15 @@ our $NodePoolAutoscaling_ANY = 2;
     # Field: max_shared_clients_per_gpu Type: 3 ()
     # Field: gpu_sharing_strategy Type: 14 (.google.container.v1.GPUSharingConfig.GPUSharingStrategy)
 
-# Enum: GPUSharingConfig::GPUSharingStrategy
+# Enum: Google::Container::V1::ClusterService::GPUSharingConfig::GPUSharingStrategy
+{
+    package Google::Container::V1::ClusterService::GPUSharingConfig::GPUSharingStrategy;
+    use constant {
+        GPU_SHARING_STRATEGY_UNSPECIFIED => 0,
+        TIME_SHARING => 1,
+        MPS => 2,
+    };
+}
 our $GPUSharingConfig_GPU_SHARING_STRATEGY_UNSPECIFIED = 0;
 our $GPUSharingConfig_TIME_SHARING = 1;
 our $GPUSharingConfig_MPS = 2;
@@ -9402,7 +9764,16 @@ our $GPUSharingConfig_MPS = 2;
     # Fields for GPUDriverInstallationConfig
     # Field: gpu_driver_version Type: 14 (.google.container.v1.GPUDriverInstallationConfig.GPUDriverVersion)
 
-# Enum: GPUDriverInstallationConfig::GPUDriverVersion
+# Enum: Google::Container::V1::ClusterService::GPUDriverInstallationConfig::GPUDriverVersion
+{
+    package Google::Container::V1::ClusterService::GPUDriverInstallationConfig::GPUDriverVersion;
+    use constant {
+        GPU_DRIVER_VERSION_UNSPECIFIED => 0,
+        INSTALLATION_DISABLED => 1,
+        DEFAULT => 2,
+        LATEST => 3,
+    };
+}
 our $GPUDriverInstallationConfig_GPU_DRIVER_VERSION_UNSPECIFIED = 0;
 our $GPUDriverInstallationConfig_INSTALLATION_DISABLED = 1;
 our $GPUDriverInstallationConfig_DEFAULT = 2;
@@ -9412,7 +9783,15 @@ our $GPUDriverInstallationConfig_LATEST = 3;
     # Fields for WorkloadMetadataConfig
     # Field: mode Type: 14 (.google.container.v1.WorkloadMetadataConfig.Mode)
 
-# Enum: WorkloadMetadataConfig::Mode
+# Enum: Google::Container::V1::ClusterService::WorkloadMetadataConfig::Mode
+{
+    package Google::Container::V1::ClusterService::WorkloadMetadataConfig::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        GCE_METADATA => 1,
+        GKE_METADATA => 2,
+    };
+}
 our $WorkloadMetadataConfig_MODE_UNSPECIFIED = 0;
 our $WorkloadMetadataConfig_GCE_METADATA = 1;
 our $WorkloadMetadataConfig_GKE_METADATA = 2;
@@ -9439,7 +9818,21 @@ our $WorkloadMetadataConfig_GKE_METADATA = 2;
     # Field: message Type: 9 ()
     # Field: canonical_code Type: 14 (.google.rpc.Code)
 
-# Enum: StatusCondition::Code
+# Enum: Google::Container::V1::ClusterService::StatusCondition::Code
+{
+    package Google::Container::V1::ClusterService::StatusCondition::Code;
+    use constant {
+        UNKNOWN => 0,
+        GCE_STOCKOUT => 1,
+        GKE_SERVICE_ACCOUNT_DELETED => 2,
+        GCE_QUOTA_EXCEEDED => 3,
+        SET_BY_OPERATOR => 4,
+        CLOUD_KMS_KEY_ERROR => 7,
+        CA_EXPIRING => 9,
+        NODE_SERVICE_ACCOUNT_MISSING_PERMISSIONS => 10,
+        CLOUD_KMS_KEY_DESTROYED => 11,
+    };
+}
 our $StatusCondition_UNKNOWN = 0;
 our $StatusCondition_GCE_STOCKOUT = 1;
 our $StatusCondition_GKE_SERVICE_ACCOUNT_DELETED = 2;
@@ -9475,7 +9868,16 @@ our $StatusCondition_CLOUD_KMS_KEY_DESTROYED = 11;
     # Fields for GatewayAPIConfig
     # Field: channel Type: 14 (.google.container.v1.GatewayAPIConfig.Channel)
 
-# Enum: GatewayAPIConfig::Channel
+# Enum: Google::Container::V1::ClusterService::GatewayAPIConfig::Channel
+{
+    package Google::Container::V1::ClusterService::GatewayAPIConfig::Channel;
+    use constant {
+        CHANNEL_UNSPECIFIED => 0,
+        CHANNEL_DISABLED => 1,
+        CHANNEL_EXPERIMENTAL => 3,
+        CHANNEL_STANDARD => 4,
+    };
+}
 our $GatewayAPIConfig_CHANNEL_UNSPECIFIED = 0;
 our $GatewayAPIConfig_CHANNEL_DISABLED = 1;
 our $GatewayAPIConfig_CHANNEL_EXPERIMENTAL = 3;
@@ -9532,7 +9934,16 @@ our $GatewayAPIConfig_CHANNEL_STANDARD = 4;
     # Field: documentation_url Type: 9 ()
     # Field: description Type: 9 ()
 
-# Enum: AutopilotCompatibilityIssue::IssueType
+# Enum: Google::Container::V1::ClusterService::AutopilotCompatibilityIssue::IssueType
+{
+    package Google::Container::V1::ClusterService::AutopilotCompatibilityIssue::IssueType;
+    use constant {
+        UNSPECIFIED => 0,
+        INCOMPATIBILITY => 1,
+        ADDITIONAL_CONFIG_REQUIRED => 2,
+        PASSED_WITH_OPTIONAL_CONFIG => 3,
+    };
+}
 our $AutopilotCompatibilityIssue_UNSPECIFIED = 0;
 our $AutopilotCompatibilityIssue_INCOMPATIBILITY = 1;
 our $AutopilotCompatibilityIssue_ADDITIONAL_CONFIG_REQUIRED = 2;
@@ -9547,7 +9958,17 @@ our $AutopilotCompatibilityIssue_PASSED_WITH_OPTIONAL_CONFIG = 3;
     # Fields for ReleaseChannel
     # Field: channel Type: 14 (.google.container.v1.ReleaseChannel.Channel)
 
-# Enum: ReleaseChannel::Channel
+# Enum: Google::Container::V1::ClusterService::ReleaseChannel::Channel
+{
+    package Google::Container::V1::ClusterService::ReleaseChannel::Channel;
+    use constant {
+        UNSPECIFIED => 0,
+        RAPID => 1,
+        REGULAR => 2,
+        STABLE => 3,
+        EXTENDED => 4,
+    };
+}
 our $ReleaseChannel_UNSPECIFIED = 0;
 our $ReleaseChannel_RAPID = 1;
 our $ReleaseChannel_REGULAR = 2;
@@ -9573,13 +9994,30 @@ our $ReleaseChannel_EXTENDED = 4;
     # Field: cluster_dns_domain Type: 9 ()
     # Field: additive_vpc_scope_dns_domain Type: 9 ()
 
-# Enum: DNSConfig::Provider
+# Enum: Google::Container::V1::ClusterService::DNSConfig::Provider
+{
+    package Google::Container::V1::ClusterService::DNSConfig::Provider;
+    use constant {
+        PROVIDER_UNSPECIFIED => 0,
+        PLATFORM_DEFAULT => 1,
+        CLOUD_DNS => 2,
+        KUBE_DNS => 3,
+    };
+}
 our $DNSConfig_PROVIDER_UNSPECIFIED = 0;
 our $DNSConfig_PLATFORM_DEFAULT = 1;
 our $DNSConfig_CLOUD_DNS = 2;
 our $DNSConfig_KUBE_DNS = 3;
 
-# Enum: DNSConfig::DNSScope
+# Enum: Google::Container::V1::ClusterService::DNSConfig::DNSScope
+{
+    package Google::Container::V1::ClusterService::DNSConfig::DNSScope;
+    use constant {
+        DNS_SCOPE_UNSPECIFIED => 0,
+        CLUSTER_SCOPE => 1,
+        VPC_SCOPE => 2,
+    };
+}
 our $DNSConfig_DNS_SCOPE_UNSPECIFIED = 0;
 our $DNSConfig_CLUSTER_SCOPE = 1;
 our $DNSConfig_VPC_SCOPE = 2;
@@ -9608,13 +10046,37 @@ our $DNSConfig_VPC_SCOPE = 2;
     # Field: decryption_keys Type: 9 ()
     # Field: last_operation_errors Type: 11 (.google.container.v1.DatabaseEncryption.OperationError)
 
-# Enum: DatabaseEncryption::State
+# Enum: Google::Container::V1::ClusterService::DatabaseEncryption::State
+{
+    package Google::Container::V1::ClusterService::DatabaseEncryption::State;
+    use constant {
+        UNKNOWN => 0,
+        ENCRYPTED => 1,
+        DECRYPTED => 2,
+        ALL_OBJECTS_ENCRYPTION_ENABLED => 3,
+    };
+}
 our $DatabaseEncryption_UNKNOWN = 0;
 our $DatabaseEncryption_ENCRYPTED = 1;
 our $DatabaseEncryption_DECRYPTED = 2;
 our $DatabaseEncryption_ALL_OBJECTS_ENCRYPTION_ENABLED = 3;
 
-# Enum: DatabaseEncryption::CurrentState
+# Enum: Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState
+{
+    package Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState;
+    use constant {
+        CURRENT_STATE_UNSPECIFIED => 0,
+        CURRENT_STATE_ENCRYPTED => 7,
+        CURRENT_STATE_DECRYPTED => 2,
+        CURRENT_STATE_ENCRYPTION_PENDING => 3,
+        CURRENT_STATE_ENCRYPTION_ERROR => 4,
+        CURRENT_STATE_DECRYPTION_PENDING => 5,
+        CURRENT_STATE_DECRYPTION_ERROR => 6,
+        CURRENT_STATE_ALL_OBJECTS_ENCRYPTION_ENABLED => 8,
+        CURRENT_STATE_ALL_OBJECTS_ENCRYPTION_PENDING => 9,
+        CURRENT_STATE_ALL_OBJECTS_ENCRYPTION_ERROR => 10,
+    };
+}
 our $DatabaseEncryption_CURRENT_STATE_UNSPECIFIED = 0;
 our $DatabaseEncryption_CURRENT_STATE_ENCRYPTED = 7;
 our $DatabaseEncryption_CURRENT_STATE_DECRYPTED = 2;
@@ -9644,7 +10106,17 @@ our $DatabaseEncryption_CURRENT_STATE_ALL_OBJECTS_ENCRYPTION_ERROR = 10;
     # Field: ip_cidr_range Type: 9 ()
     # Field: status Type: 14 (.google.container.v1.UsableSubnetworkSecondaryRange.Status)
 
-# Enum: UsableSubnetworkSecondaryRange::Status
+# Enum: Google::Container::V1::ClusterService::UsableSubnetworkSecondaryRange::Status
+{
+    package Google::Container::V1::ClusterService::UsableSubnetworkSecondaryRange::Status;
+    use constant {
+        UNKNOWN => 0,
+        UNUSED => 1,
+        IN_USE_SERVICE => 2,
+        IN_USE_SHAREABLE_POD => 3,
+        IN_USE_MANAGED_POD => 4,
+    };
+}
 our $UsableSubnetworkSecondaryRange_UNKNOWN = 0;
 our $UsableSubnetworkSecondaryRange_UNUSED = 1;
 our $UsableSubnetworkSecondaryRange_IN_USE_SERVICE = 2;
@@ -9689,7 +10161,14 @@ our $UsableSubnetworkSecondaryRange_IN_USE_MANAGED_POD = 4;
     # Fields for GPUDirectConfig
     # Field: gpu_direct_strategy Type: 14 (.google.container.v1.GPUDirectConfig.GPUDirectStrategy)
 
-# Enum: GPUDirectConfig::GPUDirectStrategy
+# Enum: Google::Container::V1::ClusterService::GPUDirectConfig::GPUDirectStrategy
+{
+    package Google::Container::V1::ClusterService::GPUDirectConfig::GPUDirectStrategy;
+    use constant {
+        GPU_DIRECT_STRATEGY_UNSPECIFIED => 0,
+        RDMA => 2,
+    };
+}
 our $GPUDirectConfig_GPU_DIRECT_STRATEGY_UNSPECIFIED = 0;
 our $GPUDirectConfig_RDMA = 2;
 
@@ -9697,7 +10176,17 @@ our $GPUDirectConfig_RDMA = 2;
     # Fields for NotificationConfig
     # Field: pubsub Type: 11 (.google.container.v1.NotificationConfig.PubSub)
 
-# Enum: NotificationConfig::EventType
+# Enum: Google::Container::V1::ClusterService::NotificationConfig::EventType
+{
+    package Google::Container::V1::ClusterService::NotificationConfig::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        UPGRADE_AVAILABLE_EVENT => 1,
+        UPGRADE_EVENT => 2,
+        SECURITY_BULLETIN_EVENT => 3,
+        UPGRADE_INFO_EVENT => 4,
+    };
+}
 our $NotificationConfig_EVENT_TYPE_UNSPECIFIED = 0;
 our $NotificationConfig_UPGRADE_AVAILABLE_EVENT = 1;
 our $NotificationConfig_UPGRADE_EVENT = 2;
@@ -9709,7 +10198,16 @@ our $NotificationConfig_UPGRADE_INFO_EVENT = 4;
     # Field: enabled Type: 8 ()
     # Field: confidential_instance_type Type: 14 (.google.container.v1.ConfidentialNodes.ConfidentialInstanceType)
 
-# Enum: ConfidentialNodes::ConfidentialInstanceType
+# Enum: Google::Container::V1::ClusterService::ConfidentialNodes::ConfidentialInstanceType
+{
+    package Google::Container::V1::ClusterService::ConfidentialNodes::ConfidentialInstanceType;
+    use constant {
+        CONFIDENTIAL_INSTANCE_TYPE_UNSPECIFIED => 0,
+        SEV => 1,
+        SEV_SNP => 2,
+        TDX => 3,
+    };
+}
 our $ConfidentialNodes_CONFIDENTIAL_INSTANCE_TYPE_UNSPECIFIED = 0;
 our $ConfidentialNodes_SEV = 1;
 our $ConfidentialNodes_SEV_SNP = 2;
@@ -9744,7 +10242,18 @@ our $ConfidentialNodes_TDX = 3;
     # Field: event_type Type: 14 (.google.container.v1.UpgradeInfoEvent.EventType)
     # Field: disruption_event Type: 11 (.google.container.v1.DisruptionEvent)
 
-# Enum: UpgradeInfoEvent::State
+# Enum: Google::Container::V1::ClusterService::UpgradeInfoEvent::State
+{
+    package Google::Container::V1::ClusterService::UpgradeInfoEvent::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SCHEDULED => 1,
+        STARTED => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+        CANCELED => 6,
+    };
+}
 our $UpgradeInfoEvent_STATE_UNSPECIFIED = 0;
 our $UpgradeInfoEvent_SCHEDULED = 1;
 our $UpgradeInfoEvent_STARTED = 3;
@@ -9752,7 +10261,17 @@ our $UpgradeInfoEvent_SUCCEEDED = 4;
 our $UpgradeInfoEvent_FAILED = 5;
 our $UpgradeInfoEvent_CANCELED = 6;
 
-# Enum: UpgradeInfoEvent::EventType
+# Enum: Google::Container::V1::ClusterService::UpgradeInfoEvent::EventType
+{
+    package Google::Container::V1::ClusterService::UpgradeInfoEvent::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        END_OF_SUPPORT => 1,
+        COS_MILESTONE_VERSION_UPDATE => 2,
+        UPGRADE_LIFECYCLE => 3,
+        DISRUPTION_EVENT => 4,
+    };
+}
 our $UpgradeInfoEvent_EVENT_TYPE_UNSPECIFIED = 0;
 our $UpgradeInfoEvent_END_OF_SUPPORT = 1;
 our $UpgradeInfoEvent_COS_MILESTONE_VERSION_UPDATE = 2;
@@ -9766,7 +10285,15 @@ our $UpgradeInfoEvent_DISRUPTION_EVENT = 4;
     # Field: pdb_blocked_pod Type: 11 (.google.container.v1.DisruptionEvent.PdbBlockedPod)
     # Field: pdb_violation_timeout Type: 11 (.google.protobuf.Duration)
 
-# Enum: DisruptionEvent::DisruptionType
+# Enum: Google::Container::V1::ClusterService::DisruptionEvent::DisruptionType
+{
+    package Google::Container::V1::ClusterService::DisruptionEvent::DisruptionType;
+    use constant {
+        DISRUPTION_TYPE_UNSPECIFIED => 0,
+        POD_NOT_ENOUGH_PDB => 1,
+        POD_PDB_VIOLATION => 2,
+    };
+}
 our $DisruptionEvent_DISRUPTION_TYPE_UNSPECIFIED = 0;
 our $DisruptionEvent_POD_NOT_ENOUGH_PDB = 1;
 our $DisruptionEvent_POD_PDB_VIOLATION = 2;
@@ -9823,7 +10350,22 @@ our $DisruptionEvent_POD_PDB_VIOLATION = 2;
     # Fields for LoggingComponentConfig
     # Field: enable_components Type: 14 (.google.container.v1.LoggingComponentConfig.Component)
 
-# Enum: LoggingComponentConfig::Component
+# Enum: Google::Container::V1::ClusterService::LoggingComponentConfig::Component
+{
+    package Google::Container::V1::ClusterService::LoggingComponentConfig::Component;
+    use constant {
+        COMPONENT_UNSPECIFIED => 0,
+        SYSTEM_COMPONENTS => 1,
+        WORKLOADS => 2,
+        APISERVER => 3,
+        SCHEDULER => 4,
+        CONTROLLER_MANAGER => 5,
+        KCP_SSHD => 7,
+        KCP_CONNECTION => 8,
+        KCP_HPA => 9,
+        KCP_VPA => 10,
+    };
+}
 our $LoggingComponentConfig_COMPONENT_UNSPECIFIED = 0;
 our $LoggingComponentConfig_SYSTEM_COMPONENTS = 1;
 our $LoggingComponentConfig_WORKLOADS = 2;
@@ -9851,7 +10393,16 @@ our $LoggingComponentConfig_KCP_VPA = 10;
     # Field: relay_mode Type: 14 (.google.container.v1.AdvancedDatapathObservabilityConfig.RelayMode)
     # Field: enable_relay Type: 8 ()
 
-# Enum: AdvancedDatapathObservabilityConfig::RelayMode
+# Enum: Google::Container::V1::ClusterService::AdvancedDatapathObservabilityConfig::RelayMode
+{
+    package Google::Container::V1::ClusterService::AdvancedDatapathObservabilityConfig::RelayMode;
+    use constant {
+        RELAY_MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        INTERNAL_VPC_LB => 3,
+        EXTERNAL_LB => 4,
+    };
+}
 our $AdvancedDatapathObservabilityConfig_RELAY_MODE_UNSPECIFIED = 0;
 our $AdvancedDatapathObservabilityConfig_DISABLED = 1;
 our $AdvancedDatapathObservabilityConfig_INTERNAL_VPC_LB = 3;
@@ -9869,7 +10420,15 @@ our $AdvancedDatapathObservabilityConfig_EXTERNAL_LB = 4;
     # Fields for LoggingVariantConfig
     # Field: variant Type: 14 (.google.container.v1.LoggingVariantConfig.Variant)
 
-# Enum: LoggingVariantConfig::Variant
+# Enum: Google::Container::V1::ClusterService::LoggingVariantConfig::Variant
+{
+    package Google::Container::V1::ClusterService::LoggingVariantConfig::Variant;
+    use constant {
+        VARIANT_UNSPECIFIED => 0,
+        DEFAULT => 1,
+        MAX_THROUGHPUT => 2,
+    };
+}
 our $LoggingVariantConfig_VARIANT_UNSPECIFIED = 0;
 our $LoggingVariantConfig_DEFAULT = 1;
 our $LoggingVariantConfig_MAX_THROUGHPUT = 2;
@@ -9878,7 +10437,27 @@ our $LoggingVariantConfig_MAX_THROUGHPUT = 2;
     # Fields for MonitoringComponentConfig
     # Field: enable_components Type: 14 (.google.container.v1.MonitoringComponentConfig.Component)
 
-# Enum: MonitoringComponentConfig::Component
+# Enum: Google::Container::V1::ClusterService::MonitoringComponentConfig::Component
+{
+    package Google::Container::V1::ClusterService::MonitoringComponentConfig::Component;
+    use constant {
+        COMPONENT_UNSPECIFIED => 0,
+        SYSTEM_COMPONENTS => 1,
+        APISERVER => 3,
+        SCHEDULER => 4,
+        CONTROLLER_MANAGER => 5,
+        STORAGE => 7,
+        HPA => 8,
+        POD => 9,
+        DAEMONSET => 10,
+        DEPLOYMENT => 11,
+        STATEFULSET => 12,
+        CADVISOR => 13,
+        KUBELET => 14,
+        DCGM => 15,
+        JOBSET => 16,
+    };
+}
 our $MonitoringComponentConfig_COMPONENT_UNSPECIFIED = 0;
 our $MonitoringComponentConfig_SYSTEM_COMPONENTS = 1;
 our $MonitoringComponentConfig_APISERVER = 3;
@@ -9899,7 +10478,15 @@ our $MonitoringComponentConfig_JOBSET = 16;
     # Fields for DataplaneV2Config
     # Field: scalability_mode Type: 14 (.google.container.v1.DataplaneV2Config.ScalabilityMode)
 
-# Enum: DataplaneV2Config::ScalabilityMode
+# Enum: Google::Container::V1::ClusterService::DataplaneV2Config::ScalabilityMode
+{
+    package Google::Container::V1::ClusterService::DataplaneV2Config::ScalabilityMode;
+    use constant {
+        SCALABILITY_MODE_UNSPECIFIED => 0,
+        DISABLED => 3,
+        SCALE_OPTIMIZED => 4,
+    };
+}
 our $DataplaneV2Config_SCALABILITY_MODE_UNSPECIFIED = 0;
 our $DataplaneV2Config_DISABLED = 3;
 our $DataplaneV2Config_SCALE_OPTIMIZED = 4;
@@ -9913,7 +10500,15 @@ our $DataplaneV2Config_SCALE_OPTIMIZED = 4;
     # Fields for AutoMonitoringConfig
     # Field: scope Type: 14 (.google.container.v1.AutoMonitoringConfig.Scope)
 
-# Enum: AutoMonitoringConfig::Scope
+# Enum: Google::Container::V1::ClusterService::AutoMonitoringConfig::Scope
+{
+    package Google::Container::V1::ClusterService::AutoMonitoringConfig::Scope;
+    use constant {
+        SCOPE_UNSPECIFIED => 0,
+        ALL => 1,
+        NONE => 2,
+    };
+}
 our $AutoMonitoringConfig_SCOPE_UNSPECIFIED = 0;
 our $AutoMonitoringConfig_ALL = 1;
 our $AutoMonitoringConfig_NONE = 2;
@@ -9922,7 +10517,15 @@ our $AutoMonitoringConfig_NONE = 2;
     # Fields for PodAutoscaling
     # Field: hpa_profile Type: 14 (.google.container.v1.PodAutoscaling.HPAProfile)
 
-# Enum: PodAutoscaling::HPAProfile
+# Enum: Google::Container::V1::ClusterService::PodAutoscaling::HPAProfile
+{
+    package Google::Container::V1::ClusterService::PodAutoscaling::HPAProfile;
+    use constant {
+        HPA_PROFILE_UNSPECIFIED => 0,
+        NONE => 1,
+        PERFORMANCE => 2,
+    };
+}
 our $PodAutoscaling_HPA_PROFILE_UNSPECIFIED = 0;
 our $PodAutoscaling_NONE = 1;
 our $PodAutoscaling_PERFORMANCE = 2;
@@ -9934,7 +10537,14 @@ our $PodAutoscaling_PERFORMANCE = 2;
     # Field: pre_registered Type: 8 ()
     # Field: membership_type Type: 14 (.google.container.v1.Fleet.MembershipType)
 
-# Enum: Fleet::MembershipType
+# Enum: Google::Container::V1::ClusterService::Fleet::MembershipType
+{
+    package Google::Container::V1::ClusterService::Fleet::MembershipType;
+    use constant {
+        MEMBERSHIP_TYPE_UNSPECIFIED => 0,
+        LIGHTWEIGHT => 1,
+    };
+}
 our $Fleet_MEMBERSHIP_TYPE_UNSPECIFIED = 0;
 our $Fleet_LIGHTWEIGHT = 1;
 
@@ -9966,7 +10576,15 @@ our $Fleet_LIGHTWEIGHT = 1;
     # Field: cluster_tier Type: 14 (.google.container.v1.EnterpriseConfig.ClusterTier)
     # Field: desired_tier Type: 14 (.google.container.v1.EnterpriseConfig.ClusterTier)
 
-# Enum: EnterpriseConfig::ClusterTier
+# Enum: Google::Container::V1::ClusterService::EnterpriseConfig::ClusterTier
+{
+    package Google::Container::V1::ClusterService::EnterpriseConfig::ClusterTier;
+    use constant {
+        CLUSTER_TIER_UNSPECIFIED => 0,
+        STANDARD => 1,
+        ENTERPRISE => 2,
+    };
+}
 our $EnterpriseConfig_CLUSTER_TIER_UNSPECIFIED = 0;
 our $EnterpriseConfig_STANDARD = 1;
 our $EnterpriseConfig_ENTERPRISE = 2;
@@ -9988,7 +10606,14 @@ our $EnterpriseConfig_ENTERPRISE = 2;
     # Field: mode Type: 14 (.google.container.v1.SecondaryBootDisk.Mode)
     # Field: disk_image Type: 9 ()
 
-# Enum: SecondaryBootDisk::Mode
+# Enum: Google::Container::V1::ClusterService::SecondaryBootDisk::Mode
+{
+    package Google::Container::V1::ClusterService::SecondaryBootDisk::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        CONTAINER_IMAGE_CACHE => 1,
+    };
+}
 our $SecondaryBootDisk_MODE_UNSPECIFIED = 0;
 our $SecondaryBootDisk_CONTAINER_IMAGE_CACHE = 1;
 
@@ -10015,13 +10640,34 @@ our $SecondaryBootDisk_CONTAINER_IMAGE_CACHE = 1;
     # Field: end_of_extended_support_timestamp Type: 9 ()
     # Field: rollback_safe_upgrade_status Type: 11 (.google.container.v1.RollbackSafeUpgradeStatus)
 
-# Enum: ClusterUpgradeInfo::AutoUpgradeStatus
+# Enum: Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradeStatus
+{
+    package Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradeStatus;
+    use constant {
+        UNKNOWN => 0,
+        ACTIVE => 1,
+        MINOR_UPGRADE_PAUSED => 4,
+        UPGRADE_PAUSED => 5,
+    };
+}
 our $ClusterUpgradeInfo_UNKNOWN = 0;
 our $ClusterUpgradeInfo_ACTIVE = 1;
 our $ClusterUpgradeInfo_MINOR_UPGRADE_PAUSED = 4;
 our $ClusterUpgradeInfo_UPGRADE_PAUSED = 5;
 
-# Enum: ClusterUpgradeInfo::AutoUpgradePausedReason
+# Enum: Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradePausedReason
+{
+    package Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradePausedReason;
+    use constant {
+        AUTO_UPGRADE_PAUSED_REASON_UNSPECIFIED => 0,
+        MAINTENANCE_WINDOW => 1,
+        MAINTENANCE_EXCLUSION_NO_UPGRADES => 5,
+        MAINTENANCE_EXCLUSION_NO_MINOR_UPGRADES => 6,
+        CLUSTER_DISRUPTION_BUDGET => 4,
+        CLUSTER_DISRUPTION_BUDGET_MINOR_UPGRADE => 7,
+        SYSTEM_CONFIG => 8,
+    };
+}
 our $ClusterUpgradeInfo_AUTO_UPGRADE_PAUSED_REASON_UNSPECIFIED = 0;
 our $ClusterUpgradeInfo_MAINTENANCE_WINDOW = 1;
 our $ClusterUpgradeInfo_MAINTENANCE_EXCLUSION_NO_UPGRADES = 5;
@@ -10036,7 +10682,14 @@ our $ClusterUpgradeInfo_SYSTEM_CONFIG = 8;
     # Field: control_plane_upgrade_rollback_end_time Type: 11 (.google.protobuf.Timestamp)
     # Field: previous_version Type: 9 ()
 
-# Enum: RollbackSafeUpgradeStatus::Mode
+# Enum: Google::Container::V1::ClusterService::RollbackSafeUpgradeStatus::Mode
+{
+    package Google::Container::V1::ClusterService::RollbackSafeUpgradeStatus::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        KCP_MINOR_UPGRADE_ROLLBACK_SAFE_MODE => 1,
+    };
+}
 our $RollbackSafeUpgradeStatus_MODE_UNSPECIFIED = 0;
 our $RollbackSafeUpgradeStatus_KCP_MINOR_UPGRADE_ROLLBACK_SAFE_MODE = 1;
 
@@ -10051,14 +10704,32 @@ our $RollbackSafeUpgradeStatus_KCP_MINOR_UPGRADE_ROLLBACK_SAFE_MODE = 1;
     # Field: initial_emulated_version Type: 9 ()
     # Field: target_emulated_version Type: 9 ()
 
-# Enum: UpgradeDetails::State
+# Enum: Google::Container::V1::ClusterService::UpgradeDetails::State
+{
+    package Google::Container::V1::ClusterService::UpgradeDetails::State;
+    use constant {
+        UNKNOWN => 0,
+        FAILED => 1,
+        SUCCEEDED => 2,
+        CANCELED => 3,
+        RUNNING => 4,
+    };
+}
 our $UpgradeDetails_UNKNOWN = 0;
 our $UpgradeDetails_FAILED = 1;
 our $UpgradeDetails_SUCCEEDED = 2;
 our $UpgradeDetails_CANCELED = 3;
 our $UpgradeDetails_RUNNING = 4;
 
-# Enum: UpgradeDetails::StartType
+# Enum: Google::Container::V1::ClusterService::UpgradeDetails::StartType
+{
+    package Google::Container::V1::ClusterService::UpgradeDetails::StartType;
+    use constant {
+        START_TYPE_UNSPECIFIED => 0,
+        AUTOMATIC => 1,
+        MANUAL => 2,
+    };
+}
 our $UpgradeDetails_START_TYPE_UNSPECIFIED = 0;
 our $UpgradeDetails_AUTOMATIC = 1;
 our $UpgradeDetails_MANUAL = 2;
@@ -10079,13 +10750,32 @@ our $UpgradeDetails_MANUAL = 2;
     # Field: end_of_extended_support_timestamp Type: 9 ()
     # Field: custom_image_info Type: 11 (.google.container.v1.CustomImageInfo)
 
-# Enum: NodePoolUpgradeInfo::AutoUpgradeStatus
+# Enum: Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradeStatus
+{
+    package Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradeStatus;
+    use constant {
+        UNKNOWN => 0,
+        ACTIVE => 1,
+        MINOR_UPGRADE_PAUSED => 2,
+        UPGRADE_PAUSED => 3,
+    };
+}
 our $NodePoolUpgradeInfo_UNKNOWN = 0;
 our $NodePoolUpgradeInfo_ACTIVE = 1;
 our $NodePoolUpgradeInfo_MINOR_UPGRADE_PAUSED = 2;
 our $NodePoolUpgradeInfo_UPGRADE_PAUSED = 3;
 
-# Enum: NodePoolUpgradeInfo::AutoUpgradePausedReason
+# Enum: Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradePausedReason
+{
+    package Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradePausedReason;
+    use constant {
+        AUTO_UPGRADE_PAUSED_REASON_UNSPECIFIED => 0,
+        MAINTENANCE_WINDOW => 1,
+        MAINTENANCE_EXCLUSION_NO_UPGRADES => 2,
+        MAINTENANCE_EXCLUSION_NO_MINOR_UPGRADES => 3,
+        SYSTEM_CONFIG => 4,
+    };
+}
 our $NodePoolUpgradeInfo_AUTO_UPGRADE_PAUSED_REASON_UNSPECIFIED = 0;
 our $NodePoolUpgradeInfo_MAINTENANCE_WINDOW = 1;
 our $NodePoolUpgradeInfo_MAINTENANCE_EXCLUSION_NO_UPGRADES = 2;
@@ -10109,7 +10799,14 @@ our $NodePoolUpgradeInfo_SYSTEM_CONFIG = 4;
     # Fields for GkeAutoUpgradeConfig
     # Field: patch_mode Type: 14 (.google.container.v1.GkeAutoUpgradeConfig.PatchMode)
 
-# Enum: GkeAutoUpgradeConfig::PatchMode
+# Enum: Google::Container::V1::ClusterService::GkeAutoUpgradeConfig::PatchMode
+{
+    package Google::Container::V1::ClusterService::GkeAutoUpgradeConfig::PatchMode;
+    use constant {
+        PATCH_MODE_UNSPECIFIED => 0,
+        ACCELERATED => 1,
+    };
+}
 our $GkeAutoUpgradeConfig_PATCH_MODE_UNSPECIFIED = 0;
 our $GkeAutoUpgradeConfig_ACCELERATED = 1;
 
@@ -10117,7 +10814,16 @@ our $GkeAutoUpgradeConfig_ACCELERATED = 1;
     # Fields for NetworkTierConfig
     # Field: network_tier Type: 14 (.google.container.v1.NetworkTierConfig.NetworkTier)
 
-# Enum: NetworkTierConfig::NetworkTier
+# Enum: Google::Container::V1::ClusterService::NetworkTierConfig::NetworkTier
+{
+    package Google::Container::V1::ClusterService::NetworkTierConfig::NetworkTier;
+    use constant {
+        NETWORK_TIER_UNSPECIFIED => 0,
+        NETWORK_TIER_DEFAULT => 1,
+        NETWORK_TIER_PREMIUM => 2,
+        NETWORK_TIER_STANDARD => 3,
+    };
+}
 our $NetworkTierConfig_NETWORK_TIER_UNSPECIFIED = 0;
 our $NetworkTierConfig_NETWORK_TIER_DEFAULT = 1;
 our $NetworkTierConfig_NETWORK_TIER_PREMIUM = 2;
@@ -10132,7 +10838,15 @@ our $NetworkTierConfig_NETWORK_TIER_STANDARD = 3;
     # Fields for ManagedOpenTelemetryConfig
     # Field: scope Type: 14 (.google.container.v1.ManagedOpenTelemetryConfig.Scope)
 
-# Enum: ManagedOpenTelemetryConfig::Scope
+# Enum: Google::Container::V1::ClusterService::ManagedOpenTelemetryConfig::Scope
+{
+    package Google::Container::V1::ClusterService::ManagedOpenTelemetryConfig::Scope;
+    use constant {
+        SCOPE_UNSPECIFIED => 0,
+        NONE => 1,
+        COLLECTION_AND_INSTRUMENTATION_COMPONENTS => 2,
+    };
+}
 our $ManagedOpenTelemetryConfig_SCOPE_UNSPECIFIED = 0;
 our $ManagedOpenTelemetryConfig_NONE = 1;
 our $ManagedOpenTelemetryConfig_COLLECTION_AND_INSTRUMENTATION_COMPONENTS = 2;
@@ -10147,22 +10861,6 @@ our $ManagedOpenTelemetryConfig_COLLECTION_AND_INSTRUMENTATION_COMPONENTS = 2;
 
 # === Service Client: Google::Container::V1::ClusterService::ClusterManagerClient ===
 package Google::Container::V1::ClusterService::ClusterManagerClient;
-
-=pod
-
-=head2 Service Client: Google::Container::V1::ClusterService::ClusterManagerClient
-
-Client stub representing the remote C<ClusterManager> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<container.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -10695,11 +11393,321 @@ Google::Container::V1::ClusterService - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Container::V1::ClusterService::ClusterManagerClient->new();
+    my $resp   = $client->list_clusters($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/container/v1/cluster_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Container::V1::ClusterService::ClusterManagerClient
+
+gRPC client stub for C<google.container.v1.ClusterManager> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Container::V1::ClusterService::ClusterManagerClient->new(
+        target      => 'container.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.ListClusters>.
+Accepts a C<Google::Container::V1::ClusterService::ListClustersRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::ListClustersResponse> object.
+
+=item * B<get_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.GetCluster>.
+Accepts a C<Google::Container::V1::ClusterService::GetClusterRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Cluster> object.
+
+=item * B<create_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.CreateCluster>.
+Accepts a C<Google::Container::V1::ClusterService::CreateClusterRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<update_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.UpdateCluster>.
+Accepts a C<Google::Container::V1::ClusterService::UpdateClusterRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<update_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.UpdateNodePool>.
+Accepts a C<Google::Container::V1::ClusterService::UpdateNodePoolRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<set_node_pool_autoscaling>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.SetNodePoolAutoscaling>.
+Accepts a C<Google::Container::V1::ClusterService::SetNodePoolAutoscalingRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<set_logging_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.SetLoggingService>.
+Accepts a C<Google::Container::V1::ClusterService::SetLoggingServiceRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<set_monitoring_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.SetMonitoringService>.
+Accepts a C<Google::Container::V1::ClusterService::SetMonitoringServiceRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<set_addons_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.SetAddonsConfig>.
+Accepts a C<Google::Container::V1::ClusterService::SetAddonsConfigRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<set_locations>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.SetLocations>.
+Accepts a C<Google::Container::V1::ClusterService::SetLocationsRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<update_master>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.UpdateMaster>.
+Accepts a C<Google::Container::V1::ClusterService::UpdateMasterRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<set_master_auth>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.SetMasterAuth>.
+Accepts a C<Google::Container::V1::ClusterService::SetMasterAuthRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<delete_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.DeleteCluster>.
+Accepts a C<Google::Container::V1::ClusterService::DeleteClusterRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<list_operations>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.ListOperations>.
+Accepts a C<Google::Container::V1::ClusterService::ListOperationsRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::ListOperationsResponse> object.
+
+=item * B<get_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.GetOperation>.
+Accepts a C<Google::Container::V1::ClusterService::GetOperationRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<cancel_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.CancelOperation>.
+Accepts a C<Google::Container::V1::ClusterService::CancelOperationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_server_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.GetServerConfig>.
+Accepts a C<Google::Container::V1::ClusterService::GetServerConfigRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::ServerConfig> object.
+
+=item * B<get_j_s_o_n_web_keys>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.GetJSONWebKeys>.
+Accepts a C<Google::Container::V1::ClusterService::GetJSONWebKeysRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::GetJSONWebKeysResponse> object.
+
+=item * B<list_node_pools>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.ListNodePools>.
+Accepts a C<Google::Container::V1::ClusterService::ListNodePoolsRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::ListNodePoolsResponse> object.
+
+=item * B<get_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.GetNodePool>.
+Accepts a C<Google::Container::V1::ClusterService::GetNodePoolRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::NodePool> object.
+
+=item * B<create_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.CreateNodePool>.
+Accepts a C<Google::Container::V1::ClusterService::CreateNodePoolRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<delete_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.DeleteNodePool>.
+Accepts a C<Google::Container::V1::ClusterService::DeleteNodePoolRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<complete_node_pool_upgrade>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.CompleteNodePoolUpgrade>.
+Accepts a C<Google::Container::V1::ClusterService::CompleteNodePoolUpgradeRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<rollback_node_pool_upgrade>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.RollbackNodePoolUpgrade>.
+Accepts a C<Google::Container::V1::ClusterService::RollbackNodePoolUpgradeRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<set_node_pool_management>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.SetNodePoolManagement>.
+Accepts a C<Google::Container::V1::ClusterService::SetNodePoolManagementRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<set_labels>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.SetLabels>.
+Accepts a C<Google::Container::V1::ClusterService::SetLabelsRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<set_legacy_abac>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.SetLegacyAbac>.
+Accepts a C<Google::Container::V1::ClusterService::SetLegacyAbacRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<start_i_p_rotation>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.StartIPRotation>.
+Accepts a C<Google::Container::V1::ClusterService::StartIPRotationRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<complete_i_p_rotation>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.CompleteIPRotation>.
+Accepts a C<Google::Container::V1::ClusterService::CompleteIPRotationRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<set_node_pool_size>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.SetNodePoolSize>.
+Accepts a C<Google::Container::V1::ClusterService::SetNodePoolSizeRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<set_network_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.SetNetworkPolicy>.
+Accepts a C<Google::Container::V1::ClusterService::SetNetworkPolicyRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<set_maintenance_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.SetMaintenancePolicy>.
+Accepts a C<Google::Container::V1::ClusterService::SetMaintenancePolicyRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=item * B<list_usable_subnetworks>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.ListUsableSubnetworks>.
+Accepts a C<Google::Container::V1::ClusterService::ListUsableSubnetworksRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::ListUsableSubnetworksResponse> object.
+
+=item * B<check_autopilot_compatibility>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.CheckAutopilotCompatibility>.
+Accepts a C<Google::Container::V1::ClusterService::CheckAutopilotCompatibilityRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::CheckAutopilotCompatibilityResponse> object.
+
+=item * B<fetch_cluster_upgrade_info>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.FetchClusterUpgradeInfo>.
+Accepts a C<Google::Container::V1::ClusterService::FetchClusterUpgradeInfoRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::ClusterUpgradeInfo> object.
+
+=item * B<fetch_node_pool_upgrade_info>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.FetchNodePoolUpgradeInfo>.
+Accepts a C<Google::Container::V1::ClusterService::FetchNodePoolUpgradeInfoRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo> object.
+
+=item * B<complete_control_plane_upgrade>( $request | \%args )
+
+Invokes gRPC RPC C<google.container.v1.ClusterManager.CompleteControlPlaneUpgrade>.
+Accepts a C<Google::Container::V1::ClusterService::CompleteControlPlaneUpgradeRequest> object (or hashref) and returns a C<Google::Container::V1::ClusterService::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Container::V1::ClusterService::PrivateIPv6GoogleAccess
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::PrivateIPv6GoogleAccess> (e.g. C<Google::Container::V1::ClusterService::PrivateIPv6GoogleAccess::PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Container::V1::ClusterService::PrivateIPv6GoogleAccess::PRIVATE_IPV6_GOOGLE_ACCESS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Container::V1::ClusterService::PrivateIPv6GoogleAccess::PRIVATE_IPV6_GOOGLE_ACCESS_DISABLED> => C<1>
+
+=item * C<Google::Container::V1::ClusterService::PrivateIPv6GoogleAccess::PRIVATE_IPV6_GOOGLE_ACCESS_TO_GOOGLE> => C<2>
+
+=item * C<Google::Container::V1::ClusterService::PrivateIPv6GoogleAccess::PRIVATE_IPV6_GOOGLE_ACCESS_BIDIRECTIONAL> => C<3>
+
+=back
+
+=head2 Google::Container::V1::ClusterService::UpgradeResourceType
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::UpgradeResourceType> (e.g. C<Google::Container::V1::ClusterService::UpgradeResourceType::UPGRADE_RESOURCE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Container::V1::ClusterService::UpgradeResourceType::UPGRADE_RESOURCE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Container::V1::ClusterService::UpgradeResourceType::MASTER> => C<1>
+
+=item * C<Google::Container::V1::ClusterService::UpgradeResourceType::NODE_POOL> => C<2>
+
+=back
+
+=head2 Google::Container::V1::ClusterService::DatapathProvider
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::DatapathProvider> (e.g. C<Google::Container::V1::ClusterService::DatapathProvider::DATAPATH_PROVIDER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Container::V1::ClusterService::DatapathProvider::DATAPATH_PROVIDER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Container::V1::ClusterService::DatapathProvider::LEGACY_DATAPATH> => C<1>
+
+=item * C<Google::Container::V1::ClusterService::DatapathProvider::ADVANCED_DATAPATH> => C<2>
+
+=back
+
+=head2 Google::Container::V1::ClusterService::NodePoolUpdateStrategy
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::NodePoolUpdateStrategy> (e.g. C<Google::Container::V1::ClusterService::NodePoolUpdateStrategy::NODE_POOL_UPDATE_STRATEGY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Container::V1::ClusterService::NodePoolUpdateStrategy::NODE_POOL_UPDATE_STRATEGY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Container::V1::ClusterService::NodePoolUpdateStrategy::BLUE_GREEN> => C<2>
+
+=item * C<Google::Container::V1::ClusterService::NodePoolUpdateStrategy::SURGE> => C<3>
+
+=item * C<Google::Container::V1::ClusterService::NodePoolUpdateStrategy::SHORT_LIVED> => C<5>
+
+=back
+
+=head2 Google::Container::V1::ClusterService::StackType
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::StackType> (e.g. C<Google::Container::V1::ClusterService::StackType::STACK_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Container::V1::ClusterService::StackType::STACK_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Container::V1::ClusterService::StackType::IPV4> => C<1>
+
+=item * C<Google::Container::V1::ClusterService::StackType::IPV4_IPV6> => C<2>
+
+=back
+
+=head2 Google::Container::V1::ClusterService::IPv6AccessType
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::IPv6AccessType> (e.g. C<Google::Container::V1::ClusterService::IPv6AccessType::IPV6_ACCESS_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Container::V1::ClusterService::IPv6AccessType::IPV6_ACCESS_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Container::V1::ClusterService::IPv6AccessType::INTERNAL> => C<1>
+
+=item * C<Google::Container::V1::ClusterService::IPv6AccessType::EXTERNAL> => C<2>
+
+=back
+
+=head2 Google::Container::V1::ClusterService::InTransitEncryptionConfig
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::InTransitEncryptionConfig> (e.g. C<Google::Container::V1::ClusterService::InTransitEncryptionConfig::IN_TRANSIT_ENCRYPTION_CONFIG_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Container::V1::ClusterService::InTransitEncryptionConfig::IN_TRANSIT_ENCRYPTION_CONFIG_UNSPECIFIED> => C<0>
+
+=item * C<Google::Container::V1::ClusterService::InTransitEncryptionConfig::IN_TRANSIT_ENCRYPTION_DISABLED> => C<1>
+
+=item * C<Google::Container::V1::ClusterService::InTransitEncryptionConfig::IN_TRANSIT_ENCRYPTION_INTER_NODE_TRANSPARENT> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -10859,47 +11867,53 @@ Optional. Controls the configuration for the disk IO scheduler.
 
 =back
 
-=head3 Enum: LinuxNodeConfig::CgroupMode
+=head3 Enum: Google::Container::V1::ClusterService::LinuxNodeConfig::CgroupMode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::LinuxNodeConfig::CgroupMode> (e.g. C<Google::Container::V1::ClusterService::LinuxNodeConfig::CgroupMode::CGROUP_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CGROUP_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::CgroupMode::CGROUP_MODE_UNSPECIFIED> => C<0>
 
-=item * C<CGROUP_MODE_V1> => C<1>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::CgroupMode::CGROUP_MODE_V1> => C<1>
 
-=item * C<CGROUP_MODE_V2> => C<2>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::CgroupMode::CGROUP_MODE_V2> => C<2>
 
 =back
 
-=head3 Enum: LinuxNodeConfig::TransparentHugepageEnabled
+=head3 Enum: Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageEnabled
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageEnabled> (e.g. C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageEnabled::TRANSPARENT_HUGEPAGE_ENABLED_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRANSPARENT_HUGEPAGE_ENABLED_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageEnabled::TRANSPARENT_HUGEPAGE_ENABLED_UNSPECIFIED> => C<0>
 
-=item * C<TRANSPARENT_HUGEPAGE_ENABLED_ALWAYS> => C<1>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageEnabled::TRANSPARENT_HUGEPAGE_ENABLED_ALWAYS> => C<1>
 
-=item * C<TRANSPARENT_HUGEPAGE_ENABLED_MADVISE> => C<2>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageEnabled::TRANSPARENT_HUGEPAGE_ENABLED_MADVISE> => C<2>
 
-=item * C<TRANSPARENT_HUGEPAGE_ENABLED_NEVER> => C<3>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageEnabled::TRANSPARENT_HUGEPAGE_ENABLED_NEVER> => C<3>
 
 =back
 
-=head3 Enum: LinuxNodeConfig::TransparentHugepageDefrag
+=head3 Enum: Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageDefrag
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageDefrag> (e.g. C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageDefrag::TRANSPARENT_HUGEPAGE_DEFRAG_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRANSPARENT_HUGEPAGE_DEFRAG_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageDefrag::TRANSPARENT_HUGEPAGE_DEFRAG_UNSPECIFIED> => C<0>
 
-=item * C<TRANSPARENT_HUGEPAGE_DEFRAG_ALWAYS> => C<1>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageDefrag::TRANSPARENT_HUGEPAGE_DEFRAG_ALWAYS> => C<1>
 
-=item * C<TRANSPARENT_HUGEPAGE_DEFRAG_DEFER> => C<2>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageDefrag::TRANSPARENT_HUGEPAGE_DEFRAG_DEFER> => C<2>
 
-=item * C<TRANSPARENT_HUGEPAGE_DEFRAG_DEFER_WITH_MADVISE> => C<3>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageDefrag::TRANSPARENT_HUGEPAGE_DEFRAG_DEFER_WITH_MADVISE> => C<3>
 
-=item * C<TRANSPARENT_HUGEPAGE_DEFRAG_MADVISE> => C<4>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageDefrag::TRANSPARENT_HUGEPAGE_DEFRAG_MADVISE> => C<4>
 
-=item * C<TRANSPARENT_HUGEPAGE_DEFRAG_NEVER> => C<5>
+=item * C<Google::Container::V1::ClusterService::LinuxNodeConfig::TransparentHugepageDefrag::TRANSPARENT_HUGEPAGE_DEFRAG_NEVER> => C<5>
 
 =back
 
@@ -10923,15 +11937,17 @@ OSVersion specifies the Windows node config to be used on the node.
 
 =back
 
-=head3 Enum: WindowsNodeConfig::OSVersion
+=head3 Enum: Google::Container::V1::ClusterService::WindowsNodeConfig::OSVersion
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::WindowsNodeConfig::OSVersion> (e.g. C<Google::Container::V1::ClusterService::WindowsNodeConfig::OSVersion::OS_VERSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OS_VERSION_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::WindowsNodeConfig::OSVersion::OS_VERSION_UNSPECIFIED> => C<0>
 
-=item * C<OS_VERSION_LTSC2019> => C<1>
+=item * C<Google::Container::V1::ClusterService::WindowsNodeConfig::OSVersion::OS_VERSION_LTSC2019> => C<1>
 
-=item * C<OS_VERSION_LTSC2022> => C<2>
+=item * C<Google::Container::V1::ClusterService::WindowsNodeConfig::OSVersion::OS_VERSION_LTSC2022> => C<2>
 
 =back
 
@@ -11932,27 +12948,31 @@ Optional. The taint configuration for the node pool.
 
 =back
 
-=head3 Enum: NodeConfig::LocalSsdEncryptionMode
+=head3 Enum: Google::Container::V1::ClusterService::NodeConfig::LocalSsdEncryptionMode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::NodeConfig::LocalSsdEncryptionMode> (e.g. C<Google::Container::V1::ClusterService::NodeConfig::LocalSsdEncryptionMode::LOCAL_SSD_ENCRYPTION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOCAL_SSD_ENCRYPTION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::NodeConfig::LocalSsdEncryptionMode::LOCAL_SSD_ENCRYPTION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD_ENCRYPTION> => C<1>
+=item * C<Google::Container::V1::ClusterService::NodeConfig::LocalSsdEncryptionMode::STANDARD_ENCRYPTION> => C<1>
 
-=item * C<EPHEMERAL_KEY_ENCRYPTION> => C<2>
+=item * C<Google::Container::V1::ClusterService::NodeConfig::LocalSsdEncryptionMode::EPHEMERAL_KEY_ENCRYPTION> => C<2>
 
 =back
 
-=head3 Enum: NodeConfig::EffectiveCgroupMode
+=head3 Enum: Google::Container::V1::ClusterService::NodeConfig::EffectiveCgroupMode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::NodeConfig::EffectiveCgroupMode> (e.g. C<Google::Container::V1::ClusterService::NodeConfig::EffectiveCgroupMode::EFFECTIVE_CGROUP_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EFFECTIVE_CGROUP_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::NodeConfig::EffectiveCgroupMode::EFFECTIVE_CGROUP_MODE_UNSPECIFIED> => C<0>
 
-=item * C<EFFECTIVE_CGROUP_MODE_V1> => C<1>
+=item * C<Google::Container::V1::ClusterService::NodeConfig::EffectiveCgroupMode::EFFECTIVE_CGROUP_MODE_V1> => C<1>
 
-=item * C<EFFECTIVE_CGROUP_MODE_V2> => C<2>
+=item * C<Google::Container::V1::ClusterService::NodeConfig::EffectiveCgroupMode::EFFECTIVE_CGROUP_MODE_V2> => C<2>
 
 =back
 
@@ -11974,15 +12994,17 @@ Optional. Controls architecture tainting behavior.
 
 =back
 
-=head3 Enum: TaintConfig::ArchitectureTaintBehavior
+=head3 Enum: Google::Container::V1::ClusterService::TaintConfig::ArchitectureTaintBehavior
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::TaintConfig::ArchitectureTaintBehavior> (e.g. C<Google::Container::V1::ClusterService::TaintConfig::ArchitectureTaintBehavior::ARCHITECTURE_TAINT_BEHAVIOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ARCHITECTURE_TAINT_BEHAVIOR_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::TaintConfig::ArchitectureTaintBehavior::ARCHITECTURE_TAINT_BEHAVIOR_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Container::V1::ClusterService::TaintConfig::ArchitectureTaintBehavior::NONE> => C<1>
 
-=item * C<ARM> => C<2>
+=item * C<Google::Container::V1::ClusterService::TaintConfig::ArchitectureTaintBehavior::ARM> => C<2>
 
 =back
 
@@ -12019,17 +13041,19 @@ If unset, PMU will not be available to the node.
 
 =back
 
-=head3 Enum: AdvancedMachineFeatures::PerformanceMonitoringUnit
+=head3 Enum: Google::Container::V1::ClusterService::AdvancedMachineFeatures::PerformanceMonitoringUnit
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::AdvancedMachineFeatures::PerformanceMonitoringUnit> (e.g. C<Google::Container::V1::ClusterService::AdvancedMachineFeatures::PerformanceMonitoringUnit::PERFORMANCE_MONITORING_UNIT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PERFORMANCE_MONITORING_UNIT_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::AdvancedMachineFeatures::PerformanceMonitoringUnit::PERFORMANCE_MONITORING_UNIT_UNSPECIFIED> => C<0>
 
-=item * C<ARCHITECTURAL> => C<1>
+=item * C<Google::Container::V1::ClusterService::AdvancedMachineFeatures::PerformanceMonitoringUnit::ARCHITECTURAL> => C<1>
 
-=item * C<STANDARD> => C<2>
+=item * C<Google::Container::V1::ClusterService::AdvancedMachineFeatures::PerformanceMonitoringUnit::STANDARD> => C<2>
 
-=item * C<ENHANCED> => C<3>
+=item * C<Google::Container::V1::ClusterService::AdvancedMachineFeatures::PerformanceMonitoringUnit::ENHANCED> => C<3>
 
 =back
 
@@ -12314,13 +13338,15 @@ Type of the sandbox to use for the node.
 
 =back
 
-=head3 Enum: SandboxConfig::Type
+=head3 Enum: Google::Container::V1::ClusterService::SandboxConfig::Type
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::SandboxConfig::Type> (e.g. C<Google::Container::V1::ClusterService::SandboxConfig::Type::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::SandboxConfig::Type::UNSPECIFIED> => C<0>
 
-=item * C<GVISOR> => C<1>
+=item * C<Google::Container::V1::ClusterService::SandboxConfig::Type::GVISOR> => C<1>
 
 =back
 
@@ -12378,19 +13404,21 @@ Corresponds to the label value(s) of reservation resource(s).
 
 =back
 
-=head3 Enum: ReservationAffinity::Type
+=head3 Enum: Google::Container::V1::ClusterService::ReservationAffinity::Type
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::ReservationAffinity::Type> (e.g. C<Google::Container::V1::ClusterService::ReservationAffinity::Type::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::ReservationAffinity::Type::UNSPECIFIED> => C<0>
 
-=item * C<NO_RESERVATION> => C<1>
+=item * C<Google::Container::V1::ClusterService::ReservationAffinity::Type::NO_RESERVATION> => C<1>
 
-=item * C<ANY_RESERVATION> => C<2>
+=item * C<Google::Container::V1::ClusterService::ReservationAffinity::Type::ANY_RESERVATION> => C<2>
 
-=item * C<SPECIFIC_RESERVATION> => C<3>
+=item * C<Google::Container::V1::ClusterService::ReservationAffinity::Type::SPECIFIC_RESERVATION> => C<3>
 
-=item * C<ANY_RESERVATION_THEN_FAIL> => C<4>
+=item * C<Google::Container::V1::ClusterService::ReservationAffinity::Type::ANY_RESERVATION_THEN_FAIL> => C<4>
 
 =back
 
@@ -12490,17 +13518,19 @@ Effect for taint.
 
 =back
 
-=head3 Enum: NodeTaint::Effect
+=head3 Enum: Google::Container::V1::ClusterService::NodeTaint::Effect
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::NodeTaint::Effect> (e.g. C<Google::Container::V1::ClusterService::NodeTaint::Effect::EFFECT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EFFECT_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::NodeTaint::Effect::EFFECT_UNSPECIFIED> => C<0>
 
-=item * C<NO_SCHEDULE> => C<1>
+=item * C<Google::Container::V1::ClusterService::NodeTaint::Effect::NO_SCHEDULE> => C<1>
 
-=item * C<PREFER_NO_SCHEDULE> => C<2>
+=item * C<Google::Container::V1::ClusterService::NodeTaint::Effect::PREFER_NO_SCHEDULE> => C<2>
 
-=item * C<NO_EXECUTE> => C<3>
+=item * C<Google::Container::V1::ClusterService::NodeTaint::Effect::NO_EXECUTE> => C<3>
 
 =back
 
@@ -13078,15 +14108,17 @@ Which load balancer type is installed for Cloud Run.
 
 =back
 
-=head3 Enum: CloudRunConfig::LoadBalancerType
+=head3 Enum: Google::Container::V1::ClusterService::CloudRunConfig::LoadBalancerType
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::CloudRunConfig::LoadBalancerType> (e.g. C<Google::Container::V1::ClusterService::CloudRunConfig::LoadBalancerType::LOAD_BALANCER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOAD_BALANCER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::CloudRunConfig::LoadBalancerType::LOAD_BALANCER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<LOAD_BALANCER_TYPE_EXTERNAL> => C<1>
+=item * C<Google::Container::V1::ClusterService::CloudRunConfig::LoadBalancerType::LOAD_BALANCER_TYPE_EXTERNAL> => C<1>
 
-=item * C<LOAD_BALANCER_TYPE_INTERNAL> => C<2>
+=item * C<Google::Container::V1::ClusterService::CloudRunConfig::LoadBalancerType::LOAD_BALANCER_TYPE_INTERNAL> => C<2>
 
 =back
 
@@ -13471,13 +14503,15 @@ Whether network policy is enabled on the cluster.
 
 =back
 
-=head3 Enum: NetworkPolicy::Provider
+=head3 Enum: Google::Container::V1::ClusterService::NetworkPolicy::Provider
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::NetworkPolicy::Provider> (e.g. C<Google::Container::V1::ClusterService::NetworkPolicy::Provider::PROVIDER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROVIDER_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::NetworkPolicy::Provider::PROVIDER_UNSPECIFIED> => C<0>
 
-=item * C<CALICO> => C<1>
+=item * C<Google::Container::V1::ClusterService::NetworkPolicy::Provider::CALICO> => C<1>
 
 =back
 
@@ -13508,15 +14542,17 @@ to DISABLED.
 
 =back
 
-=head3 Enum: BinaryAuthorization::EvaluationMode
+=head3 Enum: Google::Container::V1::ClusterService::BinaryAuthorization::EvaluationMode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::BinaryAuthorization::EvaluationMode> (e.g. C<Google::Container::V1::ClusterService::BinaryAuthorization::EvaluationMode::EVALUATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVALUATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::BinaryAuthorization::EvaluationMode::EVALUATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Container::V1::ClusterService::BinaryAuthorization::EvaluationMode::DISABLED> => C<1>
 
-=item * C<PROJECT_SINGLETON_POLICY_ENFORCE> => C<2>
+=item * C<Google::Container::V1::ClusterService::BinaryAuthorization::EvaluationMode::PROJECT_SINGLETON_POLICY_ENFORCE> => C<2>
 
 =back
 
@@ -14474,23 +15510,25 @@ Optional. Configuration for Node Creation Mode.
 
 =back
 
-=head3 Enum: Cluster::Status
+=head3 Enum: Google::Container::V1::ClusterService::Cluster::Status
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::Cluster::Status> (e.g. C<Google::Container::V1::ClusterService::Cluster::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::Cluster::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Container::V1::ClusterService::Cluster::Status::PROVISIONING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Container::V1::ClusterService::Cluster::Status::RUNNING> => C<2>
 
-=item * C<RECONCILING> => C<3>
+=item * C<Google::Container::V1::ClusterService::Cluster::Status::RECONCILING> => C<3>
 
-=item * C<STOPPING> => C<4>
+=item * C<Google::Container::V1::ClusterService::Cluster::Status::STOPPING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Container::V1::ClusterService::Cluster::Status::ERROR> => C<5>
 
-=item * C<DEGRADED> => C<6>
+=item * C<Google::Container::V1::ClusterService::Cluster::Status::DEGRADED> => C<6>
 
 =back
 
@@ -14512,15 +15550,17 @@ The mode of node creation.
 
 =back
 
-=head3 Enum: NodeCreationConfig::Mode
+=head3 Enum: Google::Container::V1::ClusterService::NodeCreationConfig::Mode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::NodeCreationConfig::Mode> (e.g. C<Google::Container::V1::ClusterService::NodeCreationConfig::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::NodeCreationConfig::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<VIA_KUBELET> => C<1>
+=item * C<Google::Container::V1::ClusterService::NodeCreationConfig::Mode::VIA_KUBELET> => C<1>
 
-=item * C<VIA_CONTROL_PLANE> => C<2>
+=item * C<Google::Container::V1::ClusterService::NodeCreationConfig::Mode::VIA_CONTROL_PLANE> => C<2>
 
 =back
 
@@ -14543,15 +15583,17 @@ Defines the mode of control plane egress.
 
 =back
 
-=head3 Enum: ControlPlaneEgress::Mode
+=head3 Enum: Google::Container::V1::ClusterService::ControlPlaneEgress::Mode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::ControlPlaneEgress::Mode> (e.g. C<Google::Container::V1::ClusterService::ControlPlaneEgress::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::ControlPlaneEgress::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<VIA_CONTROL_PLANE> => C<1>
+=item * C<Google::Container::V1::ClusterService::ControlPlaneEgress::Mode::VIA_CONTROL_PLANE> => C<1>
 
-=item * C<NONE> => C<2>
+=item * C<Google::Container::V1::ClusterService::ControlPlaneEgress::Mode::NONE> => C<2>
 
 =back
 
@@ -14683,15 +15725,17 @@ Defines the mode of limiting anonymous access in the cluster.
 
 =back
 
-=head3 Enum: AnonymousAuthenticationConfig::Mode
+=head3 Enum: Google::Container::V1::ClusterService::AnonymousAuthenticationConfig::Mode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::AnonymousAuthenticationConfig::Mode> (e.g. C<Google::Container::V1::ClusterService::AnonymousAuthenticationConfig::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::AnonymousAuthenticationConfig::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Container::V1::ClusterService::AnonymousAuthenticationConfig::Mode::ENABLED> => C<1>
 
-=item * C<LIMITED> => C<2>
+=item * C<Google::Container::V1::ClusterService::AnonymousAuthenticationConfig::Mode::LIMITED> => C<2>
 
 =back
 
@@ -14724,15 +15768,17 @@ List of enabled compliance standards.
 
 =back
 
-=head3 Enum: CompliancePostureConfig::Mode
+=head3 Enum: Google::Container::V1::ClusterService::CompliancePostureConfig::Mode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::CompliancePostureConfig::Mode> (e.g. C<Google::Container::V1::ClusterService::CompliancePostureConfig::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::CompliancePostureConfig::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Container::V1::ClusterService::CompliancePostureConfig::Mode::DISABLED> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Container::V1::ClusterService::CompliancePostureConfig::Mode::ENABLED> => C<2>
 
 =back
 
@@ -14779,31 +15825,35 @@ Sets which mode to use for vulnerability scanning.
 
 =back
 
-=head3 Enum: SecurityPostureConfig::Mode
+=head3 Enum: Google::Container::V1::ClusterService::SecurityPostureConfig::Mode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::SecurityPostureConfig::Mode> (e.g. C<Google::Container::V1::ClusterService::SecurityPostureConfig::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::SecurityPostureConfig::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Container::V1::ClusterService::SecurityPostureConfig::Mode::DISABLED> => C<1>
 
-=item * C<BASIC> => C<2>
+=item * C<Google::Container::V1::ClusterService::SecurityPostureConfig::Mode::BASIC> => C<2>
 
-=item * C<ENTERPRISE> => C<3>
+=item * C<Google::Container::V1::ClusterService::SecurityPostureConfig::Mode::ENTERPRISE> => C<3>
 
 =back
 
-=head3 Enum: SecurityPostureConfig::VulnerabilityMode
+=head3 Enum: Google::Container::V1::ClusterService::SecurityPostureConfig::VulnerabilityMode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::SecurityPostureConfig::VulnerabilityMode> (e.g. C<Google::Container::V1::ClusterService::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VULNERABILITY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<VULNERABILITY_DISABLED> => C<1>
+=item * C<Google::Container::V1::ClusterService::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_DISABLED> => C<1>
 
-=item * C<VULNERABILITY_BASIC> => C<2>
+=item * C<Google::Container::V1::ClusterService::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_BASIC> => C<2>
 
-=item * C<VULNERABILITY_ENTERPRISE> => C<3>
+=item * C<Google::Container::V1::ClusterService::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_ENTERPRISE> => C<3>
 
 =back
 
@@ -15588,15 +16638,17 @@ Draining status of the additional subnet.
 
 =back
 
-=head3 Enum: AdditionalIPRangesConfig::Status
+=head3 Enum: Google::Container::V1::ClusterService::AdditionalIPRangesConfig::Status
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::AdditionalIPRangesConfig::Status> (e.g. C<Google::Container::V1::ClusterService::AdditionalIPRangesConfig::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::AdditionalIPRangesConfig::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Container::V1::ClusterService::AdditionalIPRangesConfig::Status::ACTIVE> => C<1>
 
-=item * C<DRAINING> => C<2>
+=item * C<Google::Container::V1::ClusterService::AdditionalIPRangesConfig::Status::DRAINING> => C<2>
 
 =back
 
@@ -15813,63 +16865,67 @@ The error result of the operation in case of failure.
 
 =back
 
-=head3 Enum: Operation::Status
+=head3 Enum: Google::Container::V1::ClusterService::Operation::Status
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::Operation::Status> (e.g. C<Google::Container::V1::ClusterService::Operation::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::Operation::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Container::V1::ClusterService::Operation::Status::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Container::V1::ClusterService::Operation::Status::RUNNING> => C<2>
 
-=item * C<DONE> => C<3>
+=item * C<Google::Container::V1::ClusterService::Operation::Status::DONE> => C<3>
 
-=item * C<ABORTING> => C<4>
+=item * C<Google::Container::V1::ClusterService::Operation::Status::ABORTING> => C<4>
 
 =back
 
-=head3 Enum: Operation::Type
+=head3 Enum: Google::Container::V1::ClusterService::Operation::Type
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::Operation::Type> (e.g. C<Google::Container::V1::ClusterService::Operation::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CREATE_CLUSTER> => C<1>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::CREATE_CLUSTER> => C<1>
 
-=item * C<DELETE_CLUSTER> => C<2>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::DELETE_CLUSTER> => C<2>
 
-=item * C<UPGRADE_MASTER> => C<3>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::UPGRADE_MASTER> => C<3>
 
-=item * C<UPGRADE_NODES> => C<4>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::UPGRADE_NODES> => C<4>
 
-=item * C<REPAIR_CLUSTER> => C<5>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::REPAIR_CLUSTER> => C<5>
 
-=item * C<UPDATE_CLUSTER> => C<6>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::UPDATE_CLUSTER> => C<6>
 
-=item * C<CREATE_NODE_POOL> => C<7>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::CREATE_NODE_POOL> => C<7>
 
-=item * C<DELETE_NODE_POOL> => C<8>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::DELETE_NODE_POOL> => C<8>
 
-=item * C<SET_NODE_POOL_MANAGEMENT> => C<9>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::SET_NODE_POOL_MANAGEMENT> => C<9>
 
-=item * C<AUTO_REPAIR_NODES> => C<10>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::AUTO_REPAIR_NODES> => C<10>
 
-=item * C<AUTO_UPGRADE_NODES> => C<11>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::AUTO_UPGRADE_NODES> => C<11>
 
-=item * C<SET_LABELS> => C<12>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::SET_LABELS> => C<12>
 
-=item * C<SET_MASTER_AUTH> => C<13>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::SET_MASTER_AUTH> => C<13>
 
-=item * C<SET_NODE_POOL_SIZE> => C<14>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::SET_NODE_POOL_SIZE> => C<14>
 
-=item * C<SET_NETWORK_POLICY> => C<15>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::SET_NETWORK_POLICY> => C<15>
 
-=item * C<SET_MAINTENANCE_POLICY> => C<16>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::SET_MAINTENANCE_POLICY> => C<16>
 
-=item * C<RESIZE_CLUSTER> => C<18>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::RESIZE_CLUSTER> => C<18>
 
-=item * C<FLEET_FEATURE_UPGRADE> => C<19>
+=item * C<Google::Container::V1::ClusterService::Operation::Type::FLEET_FEATURE_UPGRADE> => C<19>
 
 =back
 
@@ -16770,17 +17826,19 @@ Specified in the format `projects/*/locations/*/clusters/*`.
 
 =back
 
-=head3 Enum: SetMasterAuthRequest::Action
+=head3 Enum: Google::Container::V1::ClusterService::SetMasterAuthRequest::Action
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::SetMasterAuthRequest::Action> (e.g. C<Google::Container::V1::ClusterService::SetMasterAuthRequest::Action::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Container::V1::ClusterService::SetMasterAuthRequest::Action::UNKNOWN> => C<0>
 
-=item * C<SET_PASSWORD> => C<1>
+=item * C<Google::Container::V1::ClusterService::SetMasterAuthRequest::Action::SET_PASSWORD> => C<1>
 
-=item * C<GENERATE_PASSWORD> => C<2>
+=item * C<Google::Container::V1::ClusterService::SetMasterAuthRequest::Action::GENERATE_PASSWORD> => C<2>
 
-=item * C<SET_USERNAME> => C<3>
+=item * C<Google::Container::V1::ClusterService::SetMasterAuthRequest::Action::SET_USERNAME> => C<3>
 
 =back
 
@@ -17536,23 +18594,25 @@ Output only. Contains expiry information about the kubelet certificate.
 
 =back
 
-=head3 Enum: NodePool::Status
+=head3 Enum: Google::Container::V1::ClusterService::NodePool::Status
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::NodePool::Status> (e.g. C<Google::Container::V1::ClusterService::NodePool::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::NodePool::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Container::V1::ClusterService::NodePool::Status::PROVISIONING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Container::V1::ClusterService::NodePool::Status::RUNNING> => C<2>
 
-=item * C<RUNNING_WITH_ERROR> => C<3>
+=item * C<Google::Container::V1::ClusterService::NodePool::Status::RUNNING_WITH_ERROR> => C<3>
 
-=item * C<RECONCILING> => C<4>
+=item * C<Google::Container::V1::ClusterService::NodePool::Status::RECONCILING> => C<4>
 
-=item * C<STOPPING> => C<5>
+=item * C<Google::Container::V1::ClusterService::NodePool::Status::STOPPING> => C<5>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Container::V1::ClusterService::NodePool::Status::ERROR> => C<6>
 
 =back
 
@@ -17821,25 +18881,29 @@ EndTimeBehavior specifies the behavior of the exclusion end time.
 
 =back
 
-=head3 Enum: MaintenanceExclusionOptions::Scope
+=head3 Enum: Google::Container::V1::ClusterService::MaintenanceExclusionOptions::Scope
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::MaintenanceExclusionOptions::Scope> (e.g. C<Google::Container::V1::ClusterService::MaintenanceExclusionOptions::Scope::NO_UPGRADES>).
 
 =over 4
 
-=item * C<NO_UPGRADES> => C<0>
+=item * C<Google::Container::V1::ClusterService::MaintenanceExclusionOptions::Scope::NO_UPGRADES> => C<0>
 
-=item * C<NO_MINOR_UPGRADES> => C<1>
+=item * C<Google::Container::V1::ClusterService::MaintenanceExclusionOptions::Scope::NO_MINOR_UPGRADES> => C<1>
 
-=item * C<NO_MINOR_OR_NODE_UPGRADES> => C<2>
+=item * C<Google::Container::V1::ClusterService::MaintenanceExclusionOptions::Scope::NO_MINOR_OR_NODE_UPGRADES> => C<2>
 
 =back
 
-=head3 Enum: MaintenanceExclusionOptions::EndTimeBehavior
+=head3 Enum: Google::Container::V1::ClusterService::MaintenanceExclusionOptions::EndTimeBehavior
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::MaintenanceExclusionOptions::EndTimeBehavior> (e.g. C<Google::Container::V1::ClusterService::MaintenanceExclusionOptions::EndTimeBehavior::END_TIME_BEHAVIOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<END_TIME_BEHAVIOR_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::MaintenanceExclusionOptions::EndTimeBehavior::END_TIME_BEHAVIOR_UNSPECIFIED> => C<0>
 
-=item * C<UNTIL_END_OF_SUPPORT> => C<1>
+=item * C<Google::Container::V1::ClusterService::MaintenanceExclusionOptions::EndTimeBehavior::UNTIL_END_OF_SUPPORT> => C<1>
 
 =back
 
@@ -18256,27 +19320,31 @@ configuration for the cluster.
 
 =back
 
-=head3 Enum: ClusterAutoscaling::AutoscalingProfile
+=head3 Enum: Google::Container::V1::ClusterService::ClusterAutoscaling::AutoscalingProfile
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::ClusterAutoscaling::AutoscalingProfile> (e.g. C<Google::Container::V1::ClusterService::ClusterAutoscaling::AutoscalingProfile::PROFILE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROFILE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::ClusterAutoscaling::AutoscalingProfile::PROFILE_UNSPECIFIED> => C<0>
 
-=item * C<OPTIMIZE_UTILIZATION> => C<1>
+=item * C<Google::Container::V1::ClusterService::ClusterAutoscaling::AutoscalingProfile::OPTIMIZE_UTILIZATION> => C<1>
 
-=item * C<BALANCED> => C<2>
+=item * C<Google::Container::V1::ClusterService::ClusterAutoscaling::AutoscalingProfile::BALANCED> => C<2>
 
 =back
 
-=head3 Enum: ClusterAutoscaling::AutopilotGeneralProfile
+=head3 Enum: Google::Container::V1::ClusterService::ClusterAutoscaling::AutopilotGeneralProfile
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::ClusterAutoscaling::AutopilotGeneralProfile> (e.g. C<Google::Container::V1::ClusterService::ClusterAutoscaling::AutopilotGeneralProfile::AUTOPILOT_GENERAL_PROFILE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTOPILOT_GENERAL_PROFILE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::ClusterAutoscaling::AutopilotGeneralProfile::AUTOPILOT_GENERAL_PROFILE_UNSPECIFIED> => C<0>
 
-=item * C<NO_PERFORMANCE> => C<1>
+=item * C<Google::Container::V1::ClusterService::ClusterAutoscaling::AutopilotGeneralProfile::NO_PERFORMANCE> => C<1>
 
-=item * C<NONE> => C<2>
+=item * C<Google::Container::V1::ClusterService::ClusterAutoscaling::AutopilotGeneralProfile::NONE> => C<2>
 
 =back
 
@@ -18495,15 +19563,17 @@ fields.
 
 =back
 
-=head3 Enum: NodePoolAutoscaling::LocationPolicy
+=head3 Enum: Google::Container::V1::ClusterService::NodePoolAutoscaling::LocationPolicy
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::NodePoolAutoscaling::LocationPolicy> (e.g. C<Google::Container::V1::ClusterService::NodePoolAutoscaling::LocationPolicy::LOCATION_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOCATION_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::NodePoolAutoscaling::LocationPolicy::LOCATION_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<BALANCED> => C<1>
+=item * C<Google::Container::V1::ClusterService::NodePoolAutoscaling::LocationPolicy::BALANCED> => C<1>
 
-=item * C<ANY> => C<2>
+=item * C<Google::Container::V1::ClusterService::NodePoolAutoscaling::LocationPolicy::ANY> => C<2>
 
 =back
 
@@ -18782,15 +19852,17 @@ The type of GPU sharing strategy to enable on the GPU node.
 
 =back
 
-=head3 Enum: GPUSharingConfig::GPUSharingStrategy
+=head3 Enum: Google::Container::V1::ClusterService::GPUSharingConfig::GPUSharingStrategy
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::GPUSharingConfig::GPUSharingStrategy> (e.g. C<Google::Container::V1::ClusterService::GPUSharingConfig::GPUSharingStrategy::GPU_SHARING_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GPU_SHARING_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::GPUSharingConfig::GPUSharingStrategy::GPU_SHARING_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<TIME_SHARING> => C<1>
+=item * C<Google::Container::V1::ClusterService::GPUSharingConfig::GPUSharingStrategy::TIME_SHARING> => C<1>
 
-=item * C<MPS> => C<2>
+=item * C<Google::Container::V1::ClusterService::GPUSharingConfig::GPUSharingStrategy::MPS> => C<2>
 
 =back
 
@@ -18813,17 +19885,19 @@ Mode for how the GPU driver is installed.
 
 =back
 
-=head3 Enum: GPUDriverInstallationConfig::GPUDriverVersion
+=head3 Enum: Google::Container::V1::ClusterService::GPUDriverInstallationConfig::GPUDriverVersion
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::GPUDriverInstallationConfig::GPUDriverVersion> (e.g. C<Google::Container::V1::ClusterService::GPUDriverInstallationConfig::GPUDriverVersion::GPU_DRIVER_VERSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GPU_DRIVER_VERSION_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::GPUDriverInstallationConfig::GPUDriverVersion::GPU_DRIVER_VERSION_UNSPECIFIED> => C<0>
 
-=item * C<INSTALLATION_DISABLED> => C<1>
+=item * C<Google::Container::V1::ClusterService::GPUDriverInstallationConfig::GPUDriverVersion::INSTALLATION_DISABLED> => C<1>
 
-=item * C<DEFAULT> => C<2>
+=item * C<Google::Container::V1::ClusterService::GPUDriverInstallationConfig::GPUDriverVersion::DEFAULT> => C<2>
 
-=item * C<LATEST> => C<3>
+=item * C<Google::Container::V1::ClusterService::GPUDriverInstallationConfig::GPUDriverVersion::LATEST> => C<3>
 
 =back
 
@@ -18847,15 +19921,17 @@ on the node pool.
 
 =back
 
-=head3 Enum: WorkloadMetadataConfig::Mode
+=head3 Enum: Google::Container::V1::ClusterService::WorkloadMetadataConfig::Mode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::WorkloadMetadataConfig::Mode> (e.g. C<Google::Container::V1::ClusterService::WorkloadMetadataConfig::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::WorkloadMetadataConfig::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<GCE_METADATA> => C<1>
+=item * C<Google::Container::V1::ClusterService::WorkloadMetadataConfig::Mode::GCE_METADATA> => C<1>
 
-=item * C<GKE_METADATA> => C<2>
+=item * C<Google::Container::V1::ClusterService::WorkloadMetadataConfig::Mode::GKE_METADATA> => C<2>
 
 =back
 
@@ -18988,27 +20064,29 @@ Canonical code of the condition.
 
 =back
 
-=head3 Enum: StatusCondition::Code
+=head3 Enum: Google::Container::V1::ClusterService::StatusCondition::Code
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::StatusCondition::Code> (e.g. C<Google::Container::V1::ClusterService::StatusCondition::Code::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Container::V1::ClusterService::StatusCondition::Code::UNKNOWN> => C<0>
 
-=item * C<GCE_STOCKOUT> => C<1>
+=item * C<Google::Container::V1::ClusterService::StatusCondition::Code::GCE_STOCKOUT> => C<1>
 
-=item * C<GKE_SERVICE_ACCOUNT_DELETED> => C<2>
+=item * C<Google::Container::V1::ClusterService::StatusCondition::Code::GKE_SERVICE_ACCOUNT_DELETED> => C<2>
 
-=item * C<GCE_QUOTA_EXCEEDED> => C<3>
+=item * C<Google::Container::V1::ClusterService::StatusCondition::Code::GCE_QUOTA_EXCEEDED> => C<3>
 
-=item * C<SET_BY_OPERATOR> => C<4>
+=item * C<Google::Container::V1::ClusterService::StatusCondition::Code::SET_BY_OPERATOR> => C<4>
 
-=item * C<CLOUD_KMS_KEY_ERROR> => C<7>
+=item * C<Google::Container::V1::ClusterService::StatusCondition::Code::CLOUD_KMS_KEY_ERROR> => C<7>
 
-=item * C<CA_EXPIRING> => C<9>
+=item * C<Google::Container::V1::ClusterService::StatusCondition::Code::CA_EXPIRING> => C<9>
 
-=item * C<NODE_SERVICE_ACCOUNT_MISSING_PERMISSIONS> => C<10>
+=item * C<Google::Container::V1::ClusterService::StatusCondition::Code::NODE_SERVICE_ACCOUNT_MISSING_PERMISSIONS> => C<10>
 
-=item * C<CLOUD_KMS_KEY_DESTROYED> => C<11>
+=item * C<Google::Container::V1::ClusterService::StatusCondition::Code::CLOUD_KMS_KEY_DESTROYED> => C<11>
 
 =back
 
@@ -19170,17 +20248,19 @@ The Gateway API release channel to use for Gateway API.
 
 =back
 
-=head3 Enum: GatewayAPIConfig::Channel
+=head3 Enum: Google::Container::V1::ClusterService::GatewayAPIConfig::Channel
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::GatewayAPIConfig::Channel> (e.g. C<Google::Container::V1::ClusterService::GatewayAPIConfig::Channel::CHANNEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CHANNEL_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::GatewayAPIConfig::Channel::CHANNEL_UNSPECIFIED> => C<0>
 
-=item * C<CHANNEL_DISABLED> => C<1>
+=item * C<Google::Container::V1::ClusterService::GatewayAPIConfig::Channel::CHANNEL_DISABLED> => C<1>
 
-=item * C<CHANNEL_EXPERIMENTAL> => C<3>
+=item * C<Google::Container::V1::ClusterService::GatewayAPIConfig::Channel::CHANNEL_EXPERIMENTAL> => C<3>
 
-=item * C<CHANNEL_STANDARD> => C<4>
+=item * C<Google::Container::V1::ClusterService::GatewayAPIConfig::Channel::CHANNEL_STANDARD> => C<4>
 
 =back
 
@@ -19453,17 +20533,19 @@ The description of the issue.
 
 =back
 
-=head3 Enum: AutopilotCompatibilityIssue::IssueType
+=head3 Enum: Google::Container::V1::ClusterService::AutopilotCompatibilityIssue::IssueType
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::AutopilotCompatibilityIssue::IssueType> (e.g. C<Google::Container::V1::ClusterService::AutopilotCompatibilityIssue::IssueType::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::AutopilotCompatibilityIssue::IssueType::UNSPECIFIED> => C<0>
 
-=item * C<INCOMPATIBILITY> => C<1>
+=item * C<Google::Container::V1::ClusterService::AutopilotCompatibilityIssue::IssueType::INCOMPATIBILITY> => C<1>
 
-=item * C<ADDITIONAL_CONFIG_REQUIRED> => C<2>
+=item * C<Google::Container::V1::ClusterService::AutopilotCompatibilityIssue::IssueType::ADDITIONAL_CONFIG_REQUIRED> => C<2>
 
-=item * C<PASSED_WITH_OPTIONAL_CONFIG> => C<3>
+=item * C<Google::Container::V1::ClusterService::AutopilotCompatibilityIssue::IssueType::PASSED_WITH_OPTIONAL_CONFIG> => C<3>
 
 =back
 
@@ -19514,19 +20596,21 @@ channel specifies which release channel the cluster is subscribed to.
 
 =back
 
-=head3 Enum: ReleaseChannel::Channel
+=head3 Enum: Google::Container::V1::ClusterService::ReleaseChannel::Channel
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::ReleaseChannel::Channel> (e.g. C<Google::Container::V1::ClusterService::ReleaseChannel::Channel::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::ReleaseChannel::Channel::UNSPECIFIED> => C<0>
 
-=item * C<RAPID> => C<1>
+=item * C<Google::Container::V1::ClusterService::ReleaseChannel::Channel::RAPID> => C<1>
 
-=item * C<REGULAR> => C<2>
+=item * C<Google::Container::V1::ClusterService::ReleaseChannel::Channel::REGULAR> => C<2>
 
-=item * C<STABLE> => C<3>
+=item * C<Google::Container::V1::ClusterService::ReleaseChannel::Channel::STABLE> => C<3>
 
-=item * C<EXTENDED> => C<4>
+=item * C<Google::Container::V1::ClusterService::ReleaseChannel::Channel::EXTENDED> => C<4>
 
 =back
 
@@ -19622,29 +20706,33 @@ Optional. The domain used in Additive VPC scope.
 
 =back
 
-=head3 Enum: DNSConfig::Provider
+=head3 Enum: Google::Container::V1::ClusterService::DNSConfig::Provider
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::DNSConfig::Provider> (e.g. C<Google::Container::V1::ClusterService::DNSConfig::Provider::PROVIDER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROVIDER_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::DNSConfig::Provider::PROVIDER_UNSPECIFIED> => C<0>
 
-=item * C<PLATFORM_DEFAULT> => C<1>
+=item * C<Google::Container::V1::ClusterService::DNSConfig::Provider::PLATFORM_DEFAULT> => C<1>
 
-=item * C<CLOUD_DNS> => C<2>
+=item * C<Google::Container::V1::ClusterService::DNSConfig::Provider::CLOUD_DNS> => C<2>
 
-=item * C<KUBE_DNS> => C<3>
+=item * C<Google::Container::V1::ClusterService::DNSConfig::Provider::KUBE_DNS> => C<3>
 
 =back
 
-=head3 Enum: DNSConfig::DNSScope
+=head3 Enum: Google::Container::V1::ClusterService::DNSConfig::DNSScope
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::DNSConfig::DNSScope> (e.g. C<Google::Container::V1::ClusterService::DNSConfig::DNSScope::DNS_SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DNS_SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::DNSConfig::DNSScope::DNS_SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<CLUSTER_SCOPE> => C<1>
+=item * C<Google::Container::V1::ClusterService::DNSConfig::DNSScope::CLUSTER_SCOPE> => C<1>
 
-=item * C<VPC_SCOPE> => C<2>
+=item * C<Google::Container::V1::ClusterService::DNSConfig::DNSScope::VPC_SCOPE> => C<2>
 
 =back
 
@@ -19776,43 +20864,47 @@ operations.
 
 =back
 
-=head3 Enum: DatabaseEncryption::State
+=head3 Enum: Google::Container::V1::ClusterService::DatabaseEncryption::State
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::DatabaseEncryption::State> (e.g. C<Google::Container::V1::ClusterService::DatabaseEncryption::State::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::State::UNKNOWN> => C<0>
 
-=item * C<ENCRYPTED> => C<1>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::State::ENCRYPTED> => C<1>
 
-=item * C<DECRYPTED> => C<2>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::State::DECRYPTED> => C<2>
 
-=item * C<ALL_OBJECTS_ENCRYPTION_ENABLED> => C<3>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::State::ALL_OBJECTS_ENCRYPTION_ENABLED> => C<3>
 
 =back
 
-=head3 Enum: DatabaseEncryption::CurrentState
+=head3 Enum: Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState> (e.g. C<Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState::CURRENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CURRENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState::CURRENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<CURRENT_STATE_ENCRYPTED> => C<7>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState::CURRENT_STATE_ENCRYPTED> => C<7>
 
-=item * C<CURRENT_STATE_DECRYPTED> => C<2>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState::CURRENT_STATE_DECRYPTED> => C<2>
 
-=item * C<CURRENT_STATE_ENCRYPTION_PENDING> => C<3>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState::CURRENT_STATE_ENCRYPTION_PENDING> => C<3>
 
-=item * C<CURRENT_STATE_ENCRYPTION_ERROR> => C<4>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState::CURRENT_STATE_ENCRYPTION_ERROR> => C<4>
 
-=item * C<CURRENT_STATE_DECRYPTION_PENDING> => C<5>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState::CURRENT_STATE_DECRYPTION_PENDING> => C<5>
 
-=item * C<CURRENT_STATE_DECRYPTION_ERROR> => C<6>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState::CURRENT_STATE_DECRYPTION_ERROR> => C<6>
 
-=item * C<CURRENT_STATE_ALL_OBJECTS_ENCRYPTION_ENABLED> => C<8>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState::CURRENT_STATE_ALL_OBJECTS_ENCRYPTION_ENABLED> => C<8>
 
-=item * C<CURRENT_STATE_ALL_OBJECTS_ENCRYPTION_PENDING> => C<9>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState::CURRENT_STATE_ALL_OBJECTS_ENCRYPTION_PENDING> => C<9>
 
-=item * C<CURRENT_STATE_ALL_OBJECTS_ENCRYPTION_ERROR> => C<10>
+=item * C<Google::Container::V1::ClusterService::DatabaseEncryption::CurrentState::CURRENT_STATE_ALL_OBJECTS_ENCRYPTION_ERROR> => C<10>
 
 =back
 
@@ -19920,19 +21012,21 @@ This field is to determine the status of the secondary range programmably.
 
 =back
 
-=head3 Enum: UsableSubnetworkSecondaryRange::Status
+=head3 Enum: Google::Container::V1::ClusterService::UsableSubnetworkSecondaryRange::Status
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::UsableSubnetworkSecondaryRange::Status> (e.g. C<Google::Container::V1::ClusterService::UsableSubnetworkSecondaryRange::Status::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Container::V1::ClusterService::UsableSubnetworkSecondaryRange::Status::UNKNOWN> => C<0>
 
-=item * C<UNUSED> => C<1>
+=item * C<Google::Container::V1::ClusterService::UsableSubnetworkSecondaryRange::Status::UNUSED> => C<1>
 
-=item * C<IN_USE_SERVICE> => C<2>
+=item * C<Google::Container::V1::ClusterService::UsableSubnetworkSecondaryRange::Status::IN_USE_SERVICE> => C<2>
 
-=item * C<IN_USE_SHAREABLE_POD> => C<3>
+=item * C<Google::Container::V1::ClusterService::UsableSubnetworkSecondaryRange::Status::IN_USE_SHAREABLE_POD> => C<3>
 
-=item * C<IN_USE_MANAGED_POD> => C<4>
+=item * C<Google::Container::V1::ClusterService::UsableSubnetworkSecondaryRange::Status::IN_USE_MANAGED_POD> => C<4>
 
 =back
 
@@ -20126,13 +21220,15 @@ The type of GPU direct strategy to enable on the node pool.
 
 =back
 
-=head3 Enum: GPUDirectConfig::GPUDirectStrategy
+=head3 Enum: Google::Container::V1::ClusterService::GPUDirectConfig::GPUDirectStrategy
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::GPUDirectConfig::GPUDirectStrategy> (e.g. C<Google::Container::V1::ClusterService::GPUDirectConfig::GPUDirectStrategy::GPU_DIRECT_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GPU_DIRECT_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::GPUDirectConfig::GPUDirectStrategy::GPU_DIRECT_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<RDMA> => C<2>
+=item * C<Google::Container::V1::ClusterService::GPUDirectConfig::GPUDirectStrategy::RDMA> => C<2>
 
 =back
 
@@ -20154,19 +21250,21 @@ Notification config for Pub/Sub.
 
 =back
 
-=head3 Enum: NotificationConfig::EventType
+=head3 Enum: Google::Container::V1::ClusterService::NotificationConfig::EventType
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::NotificationConfig::EventType> (e.g. C<Google::Container::V1::ClusterService::NotificationConfig::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::NotificationConfig::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<UPGRADE_AVAILABLE_EVENT> => C<1>
+=item * C<Google::Container::V1::ClusterService::NotificationConfig::EventType::UPGRADE_AVAILABLE_EVENT> => C<1>
 
-=item * C<UPGRADE_EVENT> => C<2>
+=item * C<Google::Container::V1::ClusterService::NotificationConfig::EventType::UPGRADE_EVENT> => C<2>
 
-=item * C<SECURITY_BULLETIN_EVENT> => C<3>
+=item * C<Google::Container::V1::ClusterService::NotificationConfig::EventType::SECURITY_BULLETIN_EVENT> => C<3>
 
-=item * C<UPGRADE_INFO_EVENT> => C<4>
+=item * C<Google::Container::V1::ClusterService::NotificationConfig::EventType::UPGRADE_INFO_EVENT> => C<4>
 
 =back
 
@@ -20195,17 +21293,19 @@ Defines the type of technology used by the confidential node.
 
 =back
 
-=head3 Enum: ConfidentialNodes::ConfidentialInstanceType
+=head3 Enum: Google::Container::V1::ClusterService::ConfidentialNodes::ConfidentialInstanceType
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::ConfidentialNodes::ConfidentialInstanceType> (e.g. C<Google::Container::V1::ClusterService::ConfidentialNodes::ConfidentialInstanceType::CONFIDENTIAL_INSTANCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONFIDENTIAL_INSTANCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::ConfidentialNodes::ConfidentialInstanceType::CONFIDENTIAL_INSTANCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SEV> => C<1>
+=item * C<Google::Container::V1::ClusterService::ConfidentialNodes::ConfidentialInstanceType::SEV> => C<1>
 
-=item * C<SEV_SNP> => C<2>
+=item * C<Google::Container::V1::ClusterService::ConfidentialNodes::ConfidentialInstanceType::SEV_SNP> => C<2>
 
-=item * C<TDX> => C<3>
+=item * C<Google::Container::V1::ClusterService::ConfidentialNodes::ConfidentialInstanceType::TDX> => C<3>
 
 =back
 
@@ -20376,37 +21476,41 @@ when event_type is DISRUPTION_EVENT.
 
 =back
 
-=head3 Enum: UpgradeInfoEvent::State
+=head3 Enum: Google::Container::V1::ClusterService::UpgradeInfoEvent::State
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::UpgradeInfoEvent::State> (e.g. C<Google::Container::V1::ClusterService::UpgradeInfoEvent::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::UpgradeInfoEvent::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SCHEDULED> => C<1>
+=item * C<Google::Container::V1::ClusterService::UpgradeInfoEvent::State::SCHEDULED> => C<1>
 
-=item * C<STARTED> => C<3>
+=item * C<Google::Container::V1::ClusterService::UpgradeInfoEvent::State::STARTED> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Container::V1::ClusterService::UpgradeInfoEvent::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Container::V1::ClusterService::UpgradeInfoEvent::State::FAILED> => C<5>
 
-=item * C<CANCELED> => C<6>
+=item * C<Google::Container::V1::ClusterService::UpgradeInfoEvent::State::CANCELED> => C<6>
 
 =back
 
-=head3 Enum: UpgradeInfoEvent::EventType
+=head3 Enum: Google::Container::V1::ClusterService::UpgradeInfoEvent::EventType
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::UpgradeInfoEvent::EventType> (e.g. C<Google::Container::V1::ClusterService::UpgradeInfoEvent::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::UpgradeInfoEvent::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<END_OF_SUPPORT> => C<1>
+=item * C<Google::Container::V1::ClusterService::UpgradeInfoEvent::EventType::END_OF_SUPPORT> => C<1>
 
-=item * C<COS_MILESTONE_VERSION_UPDATE> => C<2>
+=item * C<Google::Container::V1::ClusterService::UpgradeInfoEvent::EventType::COS_MILESTONE_VERSION_UPDATE> => C<2>
 
-=item * C<UPGRADE_LIFECYCLE> => C<3>
+=item * C<Google::Container::V1::ClusterService::UpgradeInfoEvent::EventType::UPGRADE_LIFECYCLE> => C<3>
 
-=item * C<DISRUPTION_EVENT> => C<4>
+=item * C<Google::Container::V1::ClusterService::UpgradeInfoEvent::EventType::DISRUPTION_EVENT> => C<4>
 
 =back
 
@@ -20452,15 +21556,17 @@ POD_PDB_VIOLATION.
 
 =back
 
-=head3 Enum: DisruptionEvent::DisruptionType
+=head3 Enum: Google::Container::V1::ClusterService::DisruptionEvent::DisruptionType
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::DisruptionEvent::DisruptionType> (e.g. C<Google::Container::V1::ClusterService::DisruptionEvent::DisruptionType::DISRUPTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISRUPTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::DisruptionEvent::DisruptionType::DISRUPTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<POD_NOT_ENOUGH_PDB> => C<1>
+=item * C<Google::Container::V1::ClusterService::DisruptionEvent::DisruptionType::POD_NOT_ENOUGH_PDB> => C<1>
 
-=item * C<POD_PDB_VIOLATION> => C<2>
+=item * C<Google::Container::V1::ClusterService::DisruptionEvent::DisruptionType::POD_PDB_VIOLATION> => C<2>
 
 =back
 
@@ -20756,29 +21862,31 @@ Select components to collect logs. An empty set would disable all logging.
 
 =back
 
-=head3 Enum: LoggingComponentConfig::Component
+=head3 Enum: Google::Container::V1::ClusterService::LoggingComponentConfig::Component
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::LoggingComponentConfig::Component> (e.g. C<Google::Container::V1::ClusterService::LoggingComponentConfig::Component::COMPONENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPONENT_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::LoggingComponentConfig::Component::COMPONENT_UNSPECIFIED> => C<0>
 
-=item * C<SYSTEM_COMPONENTS> => C<1>
+=item * C<Google::Container::V1::ClusterService::LoggingComponentConfig::Component::SYSTEM_COMPONENTS> => C<1>
 
-=item * C<WORKLOADS> => C<2>
+=item * C<Google::Container::V1::ClusterService::LoggingComponentConfig::Component::WORKLOADS> => C<2>
 
-=item * C<APISERVER> => C<3>
+=item * C<Google::Container::V1::ClusterService::LoggingComponentConfig::Component::APISERVER> => C<3>
 
-=item * C<SCHEDULER> => C<4>
+=item * C<Google::Container::V1::ClusterService::LoggingComponentConfig::Component::SCHEDULER> => C<4>
 
-=item * C<CONTROLLER_MANAGER> => C<5>
+=item * C<Google::Container::V1::ClusterService::LoggingComponentConfig::Component::CONTROLLER_MANAGER> => C<5>
 
-=item * C<KCP_SSHD> => C<7>
+=item * C<Google::Container::V1::ClusterService::LoggingComponentConfig::Component::KCP_SSHD> => C<7>
 
-=item * C<KCP_CONNECTION> => C<8>
+=item * C<Google::Container::V1::ClusterService::LoggingComponentConfig::Component::KCP_CONNECTION> => C<8>
 
-=item * C<KCP_HPA> => C<9>
+=item * C<Google::Container::V1::ClusterService::LoggingComponentConfig::Component::KCP_HPA> => C<9>
 
-=item * C<KCP_VPA> => C<10>
+=item * C<Google::Container::V1::ClusterService::LoggingComponentConfig::Component::KCP_VPA> => C<10>
 
 =back
 
@@ -20862,17 +21970,19 @@ Enable Relay component
 
 =back
 
-=head3 Enum: AdvancedDatapathObservabilityConfig::RelayMode
+=head3 Enum: Google::Container::V1::ClusterService::AdvancedDatapathObservabilityConfig::RelayMode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::AdvancedDatapathObservabilityConfig::RelayMode> (e.g. C<Google::Container::V1::ClusterService::AdvancedDatapathObservabilityConfig::RelayMode::RELAY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RELAY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::AdvancedDatapathObservabilityConfig::RelayMode::RELAY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Container::V1::ClusterService::AdvancedDatapathObservabilityConfig::RelayMode::DISABLED> => C<1>
 
-=item * C<INTERNAL_VPC_LB> => C<3>
+=item * C<Google::Container::V1::ClusterService::AdvancedDatapathObservabilityConfig::RelayMode::INTERNAL_VPC_LB> => C<3>
 
-=item * C<EXTERNAL_LB> => C<4>
+=item * C<Google::Container::V1::ClusterService::AdvancedDatapathObservabilityConfig::RelayMode::EXTERNAL_LB> => C<4>
 
 =back
 
@@ -20931,15 +22041,17 @@ Logging variant deployed on nodes.
 
 =back
 
-=head3 Enum: LoggingVariantConfig::Variant
+=head3 Enum: Google::Container::V1::ClusterService::LoggingVariantConfig::Variant
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::LoggingVariantConfig::Variant> (e.g. C<Google::Container::V1::ClusterService::LoggingVariantConfig::Variant::VARIANT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VARIANT_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::LoggingVariantConfig::Variant::VARIANT_UNSPECIFIED> => C<0>
 
-=item * C<DEFAULT> => C<1>
+=item * C<Google::Container::V1::ClusterService::LoggingVariantConfig::Variant::DEFAULT> => C<1>
 
-=item * C<MAX_THROUGHPUT> => C<2>
+=item * C<Google::Container::V1::ClusterService::LoggingVariantConfig::Variant::MAX_THROUGHPUT> => C<2>
 
 =back
 
@@ -20962,39 +22074,41 @@ monitoring.
 
 =back
 
-=head3 Enum: MonitoringComponentConfig::Component
+=head3 Enum: Google::Container::V1::ClusterService::MonitoringComponentConfig::Component
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component> (e.g. C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::COMPONENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPONENT_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::COMPONENT_UNSPECIFIED> => C<0>
 
-=item * C<SYSTEM_COMPONENTS> => C<1>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::SYSTEM_COMPONENTS> => C<1>
 
-=item * C<APISERVER> => C<3>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::APISERVER> => C<3>
 
-=item * C<SCHEDULER> => C<4>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::SCHEDULER> => C<4>
 
-=item * C<CONTROLLER_MANAGER> => C<5>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::CONTROLLER_MANAGER> => C<5>
 
-=item * C<STORAGE> => C<7>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::STORAGE> => C<7>
 
-=item * C<HPA> => C<8>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::HPA> => C<8>
 
-=item * C<POD> => C<9>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::POD> => C<9>
 
-=item * C<DAEMONSET> => C<10>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::DAEMONSET> => C<10>
 
-=item * C<DEPLOYMENT> => C<11>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::DEPLOYMENT> => C<11>
 
-=item * C<STATEFULSET> => C<12>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::STATEFULSET> => C<12>
 
-=item * C<CADVISOR> => C<13>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::CADVISOR> => C<13>
 
-=item * C<KUBELET> => C<14>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::KUBELET> => C<14>
 
-=item * C<DCGM> => C<15>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::DCGM> => C<15>
 
-=item * C<JOBSET> => C<16>
+=item * C<Google::Container::V1::ClusterService::MonitoringComponentConfig::Component::JOBSET> => C<16>
 
 =back
 
@@ -21016,15 +22130,17 @@ Optional. Scalability mode for the cluster.
 
 =back
 
-=head3 Enum: DataplaneV2Config::ScalabilityMode
+=head3 Enum: Google::Container::V1::ClusterService::DataplaneV2Config::ScalabilityMode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::DataplaneV2Config::ScalabilityMode> (e.g. C<Google::Container::V1::ClusterService::DataplaneV2Config::ScalabilityMode::SCALABILITY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCALABILITY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::DataplaneV2Config::ScalabilityMode::SCALABILITY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<3>
+=item * C<Google::Container::V1::ClusterService::DataplaneV2Config::ScalabilityMode::DISABLED> => C<3>
 
-=item * C<SCALE_OPTIMIZED> => C<4>
+=item * C<Google::Container::V1::ClusterService::DataplaneV2Config::ScalabilityMode::SCALE_OPTIMIZED> => C<4>
 
 =back
 
@@ -21072,15 +22188,17 @@ Scope for GKE Workload Auto-Monitoring.
 
 =back
 
-=head3 Enum: AutoMonitoringConfig::Scope
+=head3 Enum: Google::Container::V1::ClusterService::AutoMonitoringConfig::Scope
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::AutoMonitoringConfig::Scope> (e.g. C<Google::Container::V1::ClusterService::AutoMonitoringConfig::Scope::SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::AutoMonitoringConfig::Scope::SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<ALL> => C<1>
+=item * C<Google::Container::V1::ClusterService::AutoMonitoringConfig::Scope::ALL> => C<1>
 
-=item * C<NONE> => C<2>
+=item * C<Google::Container::V1::ClusterService::AutoMonitoringConfig::Scope::NONE> => C<2>
 
 =back
 
@@ -21103,15 +22221,17 @@ Selected Horizontal Pod Autoscaling profile.
 
 =back
 
-=head3 Enum: PodAutoscaling::HPAProfile
+=head3 Enum: Google::Container::V1::ClusterService::PodAutoscaling::HPAProfile
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::PodAutoscaling::HPAProfile> (e.g. C<Google::Container::V1::ClusterService::PodAutoscaling::HPAProfile::HPA_PROFILE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HPA_PROFILE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::PodAutoscaling::HPAProfile::HPA_PROFILE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Container::V1::ClusterService::PodAutoscaling::HPAProfile::NONE> => C<1>
 
-=item * C<PERFORMANCE> => C<2>
+=item * C<Google::Container::V1::ClusterService::PodAutoscaling::HPAProfile::PERFORMANCE> => C<2>
 
 =back
 
@@ -21156,13 +22276,15 @@ The type of the cluster's fleet membership.
 
 =back
 
-=head3 Enum: Fleet::MembershipType
+=head3 Enum: Google::Container::V1::ClusterService::Fleet::MembershipType
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::Fleet::MembershipType> (e.g. C<Google::Container::V1::ClusterService::Fleet::MembershipType::MEMBERSHIP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MEMBERSHIP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::Fleet::MembershipType::MEMBERSHIP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<LIGHTWEIGHT> => C<1>
+=item * C<Google::Container::V1::ClusterService::Fleet::MembershipType::LIGHTWEIGHT> => C<1>
 
 =back
 
@@ -21346,15 +22468,17 @@ desired_tier specifies the desired tier of the cluster.
 
 =back
 
-=head3 Enum: EnterpriseConfig::ClusterTier
+=head3 Enum: Google::Container::V1::ClusterService::EnterpriseConfig::ClusterTier
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::EnterpriseConfig::ClusterTier> (e.g. C<Google::Container::V1::ClusterService::EnterpriseConfig::ClusterTier::CLUSTER_TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLUSTER_TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::EnterpriseConfig::ClusterTier::CLUSTER_TIER_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Container::V1::ClusterService::EnterpriseConfig::ClusterTier::STANDARD> => C<1>
 
-=item * C<ENTERPRISE> => C<2>
+=item * C<Google::Container::V1::ClusterService::EnterpriseConfig::ClusterTier::ENTERPRISE> => C<2>
 
 =back
 
@@ -21444,13 +22568,15 @@ Fully-qualified resource ID for an existing disk image.
 
 =back
 
-=head3 Enum: SecondaryBootDisk::Mode
+=head3 Enum: Google::Container::V1::ClusterService::SecondaryBootDisk::Mode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::SecondaryBootDisk::Mode> (e.g. C<Google::Container::V1::ClusterService::SecondaryBootDisk::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::SecondaryBootDisk::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<CONTAINER_IMAGE_CACHE> => C<1>
+=item * C<Google::Container::V1::ClusterService::SecondaryBootDisk::Mode::CONTAINER_IMAGE_CACHE> => C<1>
 
 =back
 
@@ -21566,37 +22692,41 @@ Output only. The cluster's rollback-safe upgrade status.
 
 =back
 
-=head3 Enum: ClusterUpgradeInfo::AutoUpgradeStatus
+=head3 Enum: Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradeStatus
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradeStatus> (e.g. C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradeStatus::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradeStatus::UNKNOWN> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradeStatus::ACTIVE> => C<1>
 
-=item * C<MINOR_UPGRADE_PAUSED> => C<4>
+=item * C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradeStatus::MINOR_UPGRADE_PAUSED> => C<4>
 
-=item * C<UPGRADE_PAUSED> => C<5>
+=item * C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradeStatus::UPGRADE_PAUSED> => C<5>
 
 =back
 
-=head3 Enum: ClusterUpgradeInfo::AutoUpgradePausedReason
+=head3 Enum: Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradePausedReason
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradePausedReason> (e.g. C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradePausedReason::AUTO_UPGRADE_PAUSED_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTO_UPGRADE_PAUSED_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradePausedReason::AUTO_UPGRADE_PAUSED_REASON_UNSPECIFIED> => C<0>
 
-=item * C<MAINTENANCE_WINDOW> => C<1>
+=item * C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradePausedReason::MAINTENANCE_WINDOW> => C<1>
 
-=item * C<MAINTENANCE_EXCLUSION_NO_UPGRADES> => C<5>
+=item * C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradePausedReason::MAINTENANCE_EXCLUSION_NO_UPGRADES> => C<5>
 
-=item * C<MAINTENANCE_EXCLUSION_NO_MINOR_UPGRADES> => C<6>
+=item * C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradePausedReason::MAINTENANCE_EXCLUSION_NO_MINOR_UPGRADES> => C<6>
 
-=item * C<CLUSTER_DISRUPTION_BUDGET> => C<4>
+=item * C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradePausedReason::CLUSTER_DISRUPTION_BUDGET> => C<4>
 
-=item * C<CLUSTER_DISRUPTION_BUDGET_MINOR_UPGRADE> => C<7>
+=item * C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradePausedReason::CLUSTER_DISRUPTION_BUDGET_MINOR_UPGRADE> => C<7>
 
-=item * C<SYSTEM_CONFIG> => C<8>
+=item * C<Google::Container::V1::ClusterService::ClusterUpgradeInfo::AutoUpgradePausedReason::SYSTEM_CONFIG> => C<8>
 
 =back
 
@@ -21632,13 +22762,15 @@ step-one upgrade.
 
 =back
 
-=head3 Enum: RollbackSafeUpgradeStatus::Mode
+=head3 Enum: Google::Container::V1::ClusterService::RollbackSafeUpgradeStatus::Mode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::RollbackSafeUpgradeStatus::Mode> (e.g. C<Google::Container::V1::ClusterService::RollbackSafeUpgradeStatus::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::RollbackSafeUpgradeStatus::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<KCP_MINOR_UPGRADE_ROLLBACK_SAFE_MODE> => C<1>
+=item * C<Google::Container::V1::ClusterService::RollbackSafeUpgradeStatus::Mode::KCP_MINOR_UPGRADE_ROLLBACK_SAFE_MODE> => C<1>
 
 =back
 
@@ -21703,31 +22835,35 @@ Output only. The emulated version after the upgrade.
 
 =back
 
-=head3 Enum: UpgradeDetails::State
+=head3 Enum: Google::Container::V1::ClusterService::UpgradeDetails::State
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::UpgradeDetails::State> (e.g. C<Google::Container::V1::ClusterService::UpgradeDetails::State::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Container::V1::ClusterService::UpgradeDetails::State::UNKNOWN> => C<0>
 
-=item * C<FAILED> => C<1>
+=item * C<Google::Container::V1::ClusterService::UpgradeDetails::State::FAILED> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Container::V1::ClusterService::UpgradeDetails::State::SUCCEEDED> => C<2>
 
-=item * C<CANCELED> => C<3>
+=item * C<Google::Container::V1::ClusterService::UpgradeDetails::State::CANCELED> => C<3>
 
-=item * C<RUNNING> => C<4>
+=item * C<Google::Container::V1::ClusterService::UpgradeDetails::State::RUNNING> => C<4>
 
 =back
 
-=head3 Enum: UpgradeDetails::StartType
+=head3 Enum: Google::Container::V1::ClusterService::UpgradeDetails::StartType
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::UpgradeDetails::StartType> (e.g. C<Google::Container::V1::ClusterService::UpgradeDetails::StartType::START_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<START_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::UpgradeDetails::StartType::START_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATIC> => C<1>
+=item * C<Google::Container::V1::ClusterService::UpgradeDetails::StartType::AUTOMATIC> => C<1>
 
-=item * C<MANUAL> => C<2>
+=item * C<Google::Container::V1::ClusterService::UpgradeDetails::StartType::MANUAL> => C<2>
 
 =back
 
@@ -21820,33 +22956,37 @@ images.
 
 =back
 
-=head3 Enum: NodePoolUpgradeInfo::AutoUpgradeStatus
+=head3 Enum: Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradeStatus
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradeStatus> (e.g. C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradeStatus::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradeStatus::UNKNOWN> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradeStatus::ACTIVE> => C<1>
 
-=item * C<MINOR_UPGRADE_PAUSED> => C<2>
+=item * C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradeStatus::MINOR_UPGRADE_PAUSED> => C<2>
 
-=item * C<UPGRADE_PAUSED> => C<3>
+=item * C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradeStatus::UPGRADE_PAUSED> => C<3>
 
 =back
 
-=head3 Enum: NodePoolUpgradeInfo::AutoUpgradePausedReason
+=head3 Enum: Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradePausedReason
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradePausedReason> (e.g. C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradePausedReason::AUTO_UPGRADE_PAUSED_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTO_UPGRADE_PAUSED_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradePausedReason::AUTO_UPGRADE_PAUSED_REASON_UNSPECIFIED> => C<0>
 
-=item * C<MAINTENANCE_WINDOW> => C<1>
+=item * C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradePausedReason::MAINTENANCE_WINDOW> => C<1>
 
-=item * C<MAINTENANCE_EXCLUSION_NO_UPGRADES> => C<2>
+=item * C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradePausedReason::MAINTENANCE_EXCLUSION_NO_UPGRADES> => C<2>
 
-=item * C<MAINTENANCE_EXCLUSION_NO_MINOR_UPGRADES> => C<3>
+=item * C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradePausedReason::MAINTENANCE_EXCLUSION_NO_MINOR_UPGRADES> => C<3>
 
-=item * C<SYSTEM_CONFIG> => C<4>
+=item * C<Google::Container::V1::ClusterService::NodePoolUpgradeInfo::AutoUpgradePausedReason::SYSTEM_CONFIG> => C<4>
 
 =back
 
@@ -21931,13 +23071,15 @@ selected.
 
 =back
 
-=head3 Enum: GkeAutoUpgradeConfig::PatchMode
+=head3 Enum: Google::Container::V1::ClusterService::GkeAutoUpgradeConfig::PatchMode
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::GkeAutoUpgradeConfig::PatchMode> (e.g. C<Google::Container::V1::ClusterService::GkeAutoUpgradeConfig::PatchMode::PATCH_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PATCH_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::GkeAutoUpgradeConfig::PatchMode::PATCH_MODE_UNSPECIFIED> => C<0>
 
-=item * C<ACCELERATED> => C<1>
+=item * C<Google::Container::V1::ClusterService::GkeAutoUpgradeConfig::PatchMode::ACCELERATED> => C<1>
 
 =back
 
@@ -21959,17 +23101,19 @@ Network tier configuration.
 
 =back
 
-=head3 Enum: NetworkTierConfig::NetworkTier
+=head3 Enum: Google::Container::V1::ClusterService::NetworkTierConfig::NetworkTier
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::NetworkTierConfig::NetworkTier> (e.g. C<Google::Container::V1::ClusterService::NetworkTierConfig::NetworkTier::NETWORK_TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NETWORK_TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::NetworkTierConfig::NetworkTier::NETWORK_TIER_UNSPECIFIED> => C<0>
 
-=item * C<NETWORK_TIER_DEFAULT> => C<1>
+=item * C<Google::Container::V1::ClusterService::NetworkTierConfig::NetworkTier::NETWORK_TIER_DEFAULT> => C<1>
 
-=item * C<NETWORK_TIER_PREMIUM> => C<2>
+=item * C<Google::Container::V1::ClusterService::NetworkTierConfig::NetworkTier::NETWORK_TIER_PREMIUM> => C<2>
 
-=item * C<NETWORK_TIER_STANDARD> => C<3>
+=item * C<Google::Container::V1::ClusterService::NetworkTierConfig::NetworkTier::NETWORK_TIER_STANDARD> => C<3>
 
 =back
 
@@ -22016,15 +23160,17 @@ Scope of the Managed OpenTelemetry pipeline.
 
 =back
 
-=head3 Enum: ManagedOpenTelemetryConfig::Scope
+=head3 Enum: Google::Container::V1::ClusterService::ManagedOpenTelemetryConfig::Scope
+
+Enum values are exposed as constants in C<Google::Container::V1::ClusterService::ManagedOpenTelemetryConfig::Scope> (e.g. C<Google::Container::V1::ClusterService::ManagedOpenTelemetryConfig::Scope::SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Container::V1::ClusterService::ManagedOpenTelemetryConfig::Scope::SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Container::V1::ClusterService::ManagedOpenTelemetryConfig::Scope::NONE> => C<1>
 
-=item * C<COLLECTION_AND_INSTRUMENTATION_COMPONENTS> => C<2>
+=item * C<Google::Container::V1::ClusterService::ManagedOpenTelemetryConfig::Scope::COLLECTION_AND_INSTRUMENTATION_COMPONENTS> => C<2>
 
 =back
 

@@ -102,7 +102,15 @@ EOF
     # Field: state Type: 14 (.google.cloud.cloudsetup.logging.v1.CompleteDeploymentEvent.State)
     # Field: preview_only Type: 8 ()
 
-# Enum: CompleteDeploymentEvent::State
+# Enum: Google::Cloud::Cloudsetup::Logging::V1::CompleteDeployment::CompleteDeploymentEvent::State
+{
+    package Google::Cloud::Cloudsetup::Logging::V1::CompleteDeployment::CompleteDeploymentEvent::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+    };
+}
 our $CompleteDeploymentEvent_STATE_UNSPECIFIED = 0;
 our $CompleteDeploymentEvent_SUCCEEDED = 1;
 our $CompleteDeploymentEvent_FAILED = 2;
@@ -198,15 +206,17 @@ Flag to indicate if deployment is preview only.
 
 =back
 
-=head3 Enum: CompleteDeploymentEvent::State
+=head3 Enum: Google::Cloud::Cloudsetup::Logging::V1::CompleteDeployment::CompleteDeploymentEvent::State
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsetup::Logging::V1::CompleteDeployment::CompleteDeploymentEvent::State> (e.g. C<Google::Cloud::Cloudsetup::Logging::V1::CompleteDeployment::CompleteDeploymentEvent::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudsetup::Logging::V1::CompleteDeployment::CompleteDeploymentEvent::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Cloudsetup::Logging::V1::CompleteDeployment::CompleteDeploymentEvent::State::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Cloudsetup::Logging::V1::CompleteDeployment::CompleteDeploymentEvent::State::FAILED> => C<2>
 
 =back
 

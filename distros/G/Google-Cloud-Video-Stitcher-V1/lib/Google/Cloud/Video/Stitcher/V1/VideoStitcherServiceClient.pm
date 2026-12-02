@@ -11,18 +11,18 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Video::Stitcher::V1::FetchOptions;
-use Google::Cloud::Video::Stitcher::V1::Events;
 use Google::Cloud::Video::Stitcher::V1::AdTagDetails;
-use Google::Cloud::Video::Stitcher::V1::VodConfigs;
+use Google::Cloud::Video::Stitcher::V1::Events;
 use Google::Cloud::Video::Stitcher::V1::StitchDetails;
-use Google::Cloud::Video::Stitcher::V1::CdnKeys;
 use Google::Cloud::Video::Stitcher::V1::LiveConfigs;
+use Google::Cloud::Video::Stitcher::V1::VodConfigs;
 use Google::Cloud::Video::Stitcher::V1::Slates;
+use Google::Cloud::Video::Stitcher::V1::CdnKeys;
 use Google::Cloud::Video::Stitcher::V1::Companions;
 use Google::Cloud::Video::Stitcher::V1::Sessions;
 use Google::Cloud::Video::Stitcher::V1::VideoStitcherService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

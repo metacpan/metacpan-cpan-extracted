@@ -608,6 +608,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Chronicle::V1::DataTable::DataTableUpdateSource ===
+{
+    package Google::Cloud::Chronicle::V1::DataTable::DataTableUpdateSource;
+    use constant {
+        DATA_TABLE_UPDATE_SOURCE_UNSPECIFIED => 0,
+        USER => 1,
+        RULE => 2,
+        SEARCH => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Chronicle::V1::DataTable::CreateDataTableRequest ===
@@ -747,7 +758,17 @@ EOF
     # Field: key_column Type: 8 ()
     # Field: repeated_values Type: 8 ()
 
-# Enum: DataTableColumnInfo::DataTableColumnType
+# Enum: Google::Cloud::Chronicle::V1::DataTable::DataTableColumnInfo::DataTableColumnType
+{
+    package Google::Cloud::Chronicle::V1::DataTable::DataTableColumnInfo::DataTableColumnType;
+    use constant {
+        DATA_TABLE_COLUMN_TYPE_UNSPECIFIED => 0,
+        STRING => 1,
+        REGEX => 2,
+        CIDR => 3,
+        NUMBER => 4,
+    };
+}
 our $DataTableColumnInfo_DATA_TABLE_COLUMN_TYPE_UNSPECIFIED = 0;
 our $DataTableColumnInfo_STRING = 1;
 our $DataTableColumnInfo_REGEX = 2;
@@ -765,22 +786,6 @@ our $DataTableColumnInfo_NUMBER = 4;
 
 # === Service Client: Google::Cloud::Chronicle::V1::DataTable::DataTableServiceClient ===
 package Google::Cloud::Chronicle::V1::DataTable::DataTableServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::DataTable::DataTableServiceClient
-
-Client stub representing the remote C<DataTableService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1026,11 +1031,125 @@ Google::Cloud::Chronicle::V1::DataTable - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::DataTable::DataTableServiceClient->new();
+    my $resp   = $client->create_data_table($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/data_table.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::DataTable::DataTableServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.DataTableService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::DataTable::DataTableServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_data_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.CreateDataTable>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::CreateDataTableRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::DataTable> object.
+
+=item * B<list_data_tables>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.ListDataTables>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::ListDataTablesRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::ListDataTablesResponse> object.
+
+=item * B<get_data_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.GetDataTable>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::GetDataTableRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::DataTable> object.
+
+=item * B<update_data_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.UpdateDataTable>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::UpdateDataTableRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::DataTable> object.
+
+=item * B<delete_data_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.DeleteDataTable>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::DeleteDataTableRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_data_table_row>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.CreateDataTableRow>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::CreateDataTableRowRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::DataTableRow> object.
+
+=item * B<update_data_table_row>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.UpdateDataTableRow>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::UpdateDataTableRowRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::DataTableRow> object.
+
+=item * B<list_data_table_rows>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.ListDataTableRows>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::ListDataTableRowsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::ListDataTableRowsResponse> object.
+
+=item * B<get_data_table_row>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.GetDataTableRow>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::GetDataTableRowRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::DataTableRow> object.
+
+=item * B<delete_data_table_row>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.DeleteDataTableRow>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::DeleteDataTableRowRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<bulk_create_data_table_rows>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.BulkCreateDataTableRows>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::BulkCreateDataTableRowsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::BulkCreateDataTableRowsResponse> object.
+
+=item * B<bulk_get_data_table_rows>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.BulkGetDataTableRows>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::BulkGetDataTableRowsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::BulkGetDataTableRowsResponse> object.
+
+=item * B<bulk_replace_data_table_rows>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.BulkReplaceDataTableRows>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::BulkReplaceDataTableRowsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::BulkReplaceDataTableRowsResponse> object.
+
+=item * B<bulk_update_data_table_rows>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.BulkUpdateDataTableRows>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::BulkUpdateDataTableRowsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::BulkUpdateDataTableRowsResponse> object.
+
+=item * B<get_data_table_operation_errors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataTableService.GetDataTableOperationErrors>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataTable::GetDataTableOperationErrorsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataTable::DataTableOperationErrors> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Chronicle::V1::DataTable::DataTableUpdateSource
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DataTable::DataTableUpdateSource> (e.g. C<Google::Cloud::Chronicle::V1::DataTable::DataTableUpdateSource::DATA_TABLE_UPDATE_SOURCE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DataTable::DataTableUpdateSource::DATA_TABLE_UPDATE_SOURCE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DataTable::DataTableUpdateSource::USER> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DataTable::DataTableUpdateSource::RULE> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DataTable::DataTableUpdateSource::SEARCH> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -1795,19 +1914,21 @@ Optional. Whether the column is a repeated values column.
 
 =back
 
-=head3 Enum: DataTableColumnInfo::DataTableColumnType
+=head3 Enum: Google::Cloud::Chronicle::V1::DataTable::DataTableColumnInfo::DataTableColumnType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DataTable::DataTableColumnInfo::DataTableColumnType> (e.g. C<Google::Cloud::Chronicle::V1::DataTable::DataTableColumnInfo::DataTableColumnType::DATA_TABLE_COLUMN_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_TABLE_COLUMN_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::DataTable::DataTableColumnInfo::DataTableColumnType::DATA_TABLE_COLUMN_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::DataTable::DataTableColumnInfo::DataTableColumnType::STRING> => C<1>
 
-=item * C<REGEX> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::DataTable::DataTableColumnInfo::DataTableColumnType::REGEX> => C<2>
 
-=item * C<CIDR> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::DataTable::DataTableColumnInfo::DataTableColumnType::CIDR> => C<3>
 
-=item * C<NUMBER> => C<4>
+=item * C<Google::Cloud::Chronicle::V1::DataTable::DataTableColumnInfo::DataTableColumnType::NUMBER> => C<4>
 
 =back
 

@@ -197,6 +197,26 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportPackage ===
+{
+    package Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportPackage;
+    use constant {
+        BIG_QUERY_EXPORT_PACKAGE_UNSPECIFIED => 0,
+        BIG_QUERY_EXPORT_PACKAGE_BYOBQ => 1,
+        BIG_QUERY_EXPORT_PACKAGE_ADVANCED => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::BigQueryExport::LatestExportJobState ===
+{
+    package Google::Cloud::Chronicle::V1::BigQueryExport::LatestExportJobState;
+    use constant {
+        LATEST_EXPORT_JOB_STATE_UNSPECIFIED => 0,
+        LATEST_EXPORT_JOB_STATE_SUCCESS => 1,
+        LATEST_EXPORT_JOB_STATE_FAILED => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExport ===
@@ -233,22 +253,6 @@ EOF
 
 # === Service Client: Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportServiceClient ===
 package Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportServiceClient
-
-Client stub representing the remote C<BigQueryExportService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -339,11 +343,77 @@ Google::Cloud::Chronicle::V1::BigQueryExport - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportServiceClient->new();
+    my $resp   = $client->get_big_query_export($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/big_query_export.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.BigQueryExportService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_big_query_export>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.BigQueryExportService.GetBigQueryExport>.
+Accepts a C<Google::Cloud::Chronicle::V1::BigQueryExport::GetBigQueryExportRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExport> object.
+
+=item * B<update_big_query_export>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.BigQueryExportService.UpdateBigQueryExport>.
+Accepts a C<Google::Cloud::Chronicle::V1::BigQueryExport::UpdateBigQueryExportRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExport> object.
+
+=item * B<provision_big_query_export>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.BigQueryExportService.ProvisionBigQueryExport>.
+Accepts a C<Google::Cloud::Chronicle::V1::BigQueryExport::ProvisionBigQueryExportRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExport> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportPackage
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportPackage> (e.g. C<Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportPackage::BIG_QUERY_EXPORT_PACKAGE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportPackage::BIG_QUERY_EXPORT_PACKAGE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportPackage::BIG_QUERY_EXPORT_PACKAGE_BYOBQ> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::BigQueryExport::BigQueryExportPackage::BIG_QUERY_EXPORT_PACKAGE_ADVANCED> => C<2>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::BigQueryExport::LatestExportJobState
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::BigQueryExport::LatestExportJobState> (e.g. C<Google::Cloud::Chronicle::V1::BigQueryExport::LatestExportJobState::LATEST_EXPORT_JOB_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::BigQueryExport::LatestExportJobState::LATEST_EXPORT_JOB_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::BigQueryExport::LatestExportJobState::LATEST_EXPORT_JOB_STATE_SUCCESS> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::BigQueryExport::LatestExportJobState::LATEST_EXPORT_JOB_STATE_FAILED> => C<2>
+
+=back
 
 =head1 MESSAGES
 

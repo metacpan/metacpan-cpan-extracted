@@ -205,22 +205,6 @@ EOF
 # === Service Client: Google::Cloud::Retail::V2::GenerativeQuestionService::GenerativeQuestionServiceClient ===
 package Google::Cloud::Retail::V2::GenerativeQuestionService::GenerativeQuestionServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Retail::V2::GenerativeQuestionService::GenerativeQuestionServiceClient
-
-Client stub representing the remote C<GenerativeQuestionService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<retail.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -334,11 +318,57 @@ Google::Cloud::Retail::V2::GenerativeQuestionService - Compiled Protocol Buffers
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Retail::V2::GenerativeQuestionService::GenerativeQuestionServiceClient->new();
+    my $resp   = $client->update_generative_questions_feature_config($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/retail/v2/generative_question_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Retail::V2::GenerativeQuestionService::GenerativeQuestionServiceClient
+
+gRPC client stub for C<google.cloud.retail.v2.GenerativeQuestionService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Retail::V2::GenerativeQuestionService::GenerativeQuestionServiceClient->new(
+        target      => 'retail.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<update_generative_questions_feature_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.GenerativeQuestionService.UpdateGenerativeQuestionsFeatureConfig>.
+Accepts a C<Google::Cloud::Retail::V2::GenerativeQuestionService::UpdateGenerativeQuestionsFeatureConfigRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::GenerativeQuestion::GenerativeQuestionsFeatureConfig> object.
+
+=item * B<get_generative_questions_feature_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.GenerativeQuestionService.GetGenerativeQuestionsFeatureConfig>.
+Accepts a C<Google::Cloud::Retail::V2::GenerativeQuestionService::GetGenerativeQuestionsFeatureConfigRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::GenerativeQuestion::GenerativeQuestionsFeatureConfig> object.
+
+=item * B<list_generative_question_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.GenerativeQuestionService.ListGenerativeQuestionConfigs>.
+Accepts a C<Google::Cloud::Retail::V2::GenerativeQuestionService::ListGenerativeQuestionConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::GenerativeQuestionService::ListGenerativeQuestionConfigsResponse> object.
+
+=item * B<update_generative_question_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.GenerativeQuestionService.UpdateGenerativeQuestionConfig>.
+Accepts a C<Google::Cloud::Retail::V2::GenerativeQuestionService::UpdateGenerativeQuestionConfigRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::GenerativeQuestion::GenerativeQuestionConfig> object.
+
+=item * B<batch_update_generative_question_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.GenerativeQuestionService.BatchUpdateGenerativeQuestionConfigs>.
+Accepts a C<Google::Cloud::Retail::V2::GenerativeQuestionService::BatchUpdateGenerativeQuestionConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::GenerativeQuestionService::BatchUpdateGenerativeQuestionConfigsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

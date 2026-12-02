@@ -3,7 +3,7 @@ package Web::VWF::Display::captcha;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.004.2');
+use version; our $VERSION = version->declare('0.004.3');
 use parent 'Web::VWF::Display';
 
 sub html {
@@ -13,8 +13,10 @@ sub html {
 	my $config = $self->{'config'} or die "Missing 'config' handle";
 	$self->{'info'} or die "Missing 'info' handle";
 
-	# Get reCAPTCHA configuration
-	my $recaptcha_config = $config->recaptcha();
+	# Get reCAPTCHA configuration.  This must be a hash lookup, not a method
+	# call: Web::VWF::Display->new() flattens the Web::VWF::Config object that
+	# it is given into a plain hash.
+	my $recaptcha_config = $config->{'recaptcha'};
 	unless ($recaptcha_config && $recaptcha_config->{enabled}) {
 		die 'reCAPTCHA is not enabled in configuration';
 	}
@@ -55,7 +57,7 @@ Web::VWF::Display::captcha - The page that asks a client to prove it is a person
 
 =head1 VERSION
 
-Version 0.004.2
+Version 0.004.3
 
 =head1 DESCRIPTION
 

@@ -599,7 +599,18 @@ EOF
     # Field: managed_service Type: 9 ()
     # Field: state Type: 14 (.google.cloud.apigateway.v1.Api.State)
 
-# Enum: Api::State
+# Enum: Google::Cloud::Apigateway::V1::Apigateway::Api::State
+{
+    package Google::Cloud::Apigateway::V1::Apigateway::Api::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        FAILED => 3,
+        DELETING => 4,
+        UPDATING => 5,
+    };
+}
 our $Api_STATE_UNSPECIFIED = 0;
 our $Api_CREATING = 1;
 our $Api_ACTIVE = 2;
@@ -621,7 +632,19 @@ our $Api_UPDATING = 5;
     # Field: grpc_services Type: 11 (.google.cloud.apigateway.v1.ApiConfig.GrpcServiceDefinition)
     # Field: managed_service_configs Type: 11 (.google.cloud.apigateway.v1.ApiConfig.File)
 
-# Enum: ApiConfig::State
+# Enum: Google::Cloud::Apigateway::V1::Apigateway::ApiConfig::State
+{
+    package Google::Cloud::Apigateway::V1::Apigateway::ApiConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        FAILED => 3,
+        DELETING => 4,
+        UPDATING => 5,
+        ACTIVATING => 6,
+    };
+}
 our $ApiConfig_STATE_UNSPECIFIED = 0;
 our $ApiConfig_CREATING = 1;
 our $ApiConfig_ACTIVE = 2;
@@ -643,7 +666,18 @@ our $ApiConfig_ACTIVATING = 6;
     # Field: streaming_mode Type: 14 (.google.cloud.apigateway.v1.Gateway.StreamingMode)
     # Field: effective_streaming_mode Type: 14 (.google.cloud.apigateway.v1.Gateway.EffectiveStreamingMode)
 
-# Enum: Gateway::State
+# Enum: Google::Cloud::Apigateway::V1::Apigateway::Gateway::State
+{
+    package Google::Cloud::Apigateway::V1::Apigateway::Gateway::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        FAILED => 3,
+        DELETING => 4,
+        UPDATING => 5,
+    };
+}
 our $Gateway_STATE_UNSPECIFIED = 0;
 our $Gateway_CREATING = 1;
 our $Gateway_ACTIVE = 2;
@@ -651,11 +685,26 @@ our $Gateway_FAILED = 3;
 our $Gateway_DELETING = 4;
 our $Gateway_UPDATING = 5;
 
-# Enum: Gateway::StreamingMode
+# Enum: Google::Cloud::Apigateway::V1::Apigateway::Gateway::StreamingMode
+{
+    package Google::Cloud::Apigateway::V1::Apigateway::Gateway::StreamingMode;
+    use constant {
+        STREAMING_MODE_UNSPECIFIED => 0,
+        STREAMING_MODE_ENABLED => 1,
+    };
+}
 our $Gateway_STREAMING_MODE_UNSPECIFIED = 0;
 our $Gateway_STREAMING_MODE_ENABLED = 1;
 
-# Enum: Gateway::EffectiveStreamingMode
+# Enum: Google::Cloud::Apigateway::V1::Apigateway::Gateway::EffectiveStreamingMode
+{
+    package Google::Cloud::Apigateway::V1::Apigateway::Gateway::EffectiveStreamingMode;
+    use constant {
+        EFFECTIVE_STREAMING_MODE_UNSPECIFIED => 0,
+        EFFECTIVE_STREAMING_MODE_DISABLED => 1,
+        EFFECTIVE_STREAMING_MODE_ENABLED => 2,
+    };
+}
 our $Gateway_EFFECTIVE_STREAMING_MODE_UNSPECIFIED = 0;
 our $Gateway_EFFECTIVE_STREAMING_MODE_DISABLED = 1;
 our $Gateway_EFFECTIVE_STREAMING_MODE_ENABLED = 2;
@@ -745,7 +794,15 @@ our $Gateway_EFFECTIVE_STREAMING_MODE_ENABLED = 2;
     # Field: name Type: 9 ()
     # Field: view Type: 14 (.google.cloud.apigateway.v1.GetApiConfigRequest.ConfigView)
 
-# Enum: GetApiConfigRequest::ConfigView
+# Enum: Google::Cloud::Apigateway::V1::Apigateway::GetApiConfigRequest::ConfigView
+{
+    package Google::Cloud::Apigateway::V1::Apigateway::GetApiConfigRequest::ConfigView;
+    use constant {
+        CONFIG_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
 our $GetApiConfigRequest_CONFIG_VIEW_UNSPECIFIED = 0;
 our $GetApiConfigRequest_BASIC = 1;
 our $GetApiConfigRequest_FULL = 2;
@@ -875,21 +932,23 @@ Output only. State of the API.
 
 =back
 
-=head3 Enum: Api::State
+=head3 Enum: Google::Cloud::Apigateway::V1::Apigateway::Api::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apigateway::V1::Apigateway::Api::State> (e.g. C<Google::Cloud::Apigateway::V1::Apigateway::Api::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Api::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Api::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Api::State::ACTIVE> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Api::State::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Api::State::DELETING> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Api::State::UPDATING> => C<5>
 
 =back
 
@@ -995,23 +1054,25 @@ fields.
 
 =back
 
-=head3 Enum: ApiConfig::State
+=head3 Enum: Google::Cloud::Apigateway::V1::Apigateway::ApiConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apigateway::V1::Apigateway::ApiConfig::State> (e.g. C<Google::Cloud::Apigateway::V1::Apigateway::ApiConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::ApiConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::ApiConfig::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::ApiConfig::State::ACTIVE> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::ApiConfig::State::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::ApiConfig::State::DELETING> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::ApiConfig::State::UPDATING> => C<5>
 
-=item * C<ACTIVATING> => C<6>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::ApiConfig::State::ACTIVATING> => C<6>
 
 =back
 
@@ -1100,43 +1161,49 @@ Config, and the platform default at the time. Read this rather than
 
 =back
 
-=head3 Enum: Gateway::State
+=head3 Enum: Google::Cloud::Apigateway::V1::Apigateway::Gateway::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::State> (e.g. C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::State::ACTIVE> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::State::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::State::DELETING> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::State::UPDATING> => C<5>
 
 =back
 
-=head3 Enum: Gateway::StreamingMode
+=head3 Enum: Google::Cloud::Apigateway::V1::Apigateway::Gateway::StreamingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::StreamingMode> (e.g. C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::StreamingMode::STREAMING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STREAMING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::StreamingMode::STREAMING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<STREAMING_MODE_ENABLED> => C<1>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::StreamingMode::STREAMING_MODE_ENABLED> => C<1>
 
 =back
 
-=head3 Enum: Gateway::EffectiveStreamingMode
+=head3 Enum: Google::Cloud::Apigateway::V1::Apigateway::Gateway::EffectiveStreamingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::EffectiveStreamingMode> (e.g. C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::EffectiveStreamingMode::EFFECTIVE_STREAMING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EFFECTIVE_STREAMING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::EffectiveStreamingMode::EFFECTIVE_STREAMING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<EFFECTIVE_STREAMING_MODE_DISABLED> => C<1>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::EffectiveStreamingMode::EFFECTIVE_STREAMING_MODE_DISABLED> => C<1>
 
-=item * C<EFFECTIVE_STREAMING_MODE_ENABLED> => C<2>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::Gateway::EffectiveStreamingMode::EFFECTIVE_STREAMING_MODE_ENABLED> => C<2>
 
 =back
 
@@ -1581,15 +1648,17 @@ Defaults to `BASIC` view.
 
 =back
 
-=head3 Enum: GetApiConfigRequest::ConfigView
+=head3 Enum: Google::Cloud::Apigateway::V1::Apigateway::GetApiConfigRequest::ConfigView
+
+Enum values are exposed as constants in C<Google::Cloud::Apigateway::V1::Apigateway::GetApiConfigRequest::ConfigView> (e.g. C<Google::Cloud::Apigateway::V1::Apigateway::GetApiConfigRequest::ConfigView::CONFIG_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONFIG_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::GetApiConfigRequest::ConfigView::CONFIG_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::GetApiConfigRequest::ConfigView::BASIC> => C<1>
 
-=item * C<FULL> => C<2>
+=item * C<Google::Cloud::Apigateway::V1::Apigateway::GetApiConfigRequest::ConfigView::FULL> => C<2>
 
 =back
 

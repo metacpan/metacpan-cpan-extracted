@@ -301,6 +301,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Kms::Inventory::V1::KeyTrackingService::FallbackScope ===
+{
+    package Google::Cloud::Kms::Inventory::V1::KeyTrackingService::FallbackScope;
+    use constant {
+        FALLBACK_SCOPE_UNSPECIFIED => 0,
+        FALLBACK_SCOPE_PROJECT => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Kms::Inventory::V1::KeyTrackingService::GetProtectedResourcesSummaryRequest ===
@@ -349,7 +358,16 @@ EOF
     # Field: warning_code Type: 14 (.google.cloud.kms.inventory.v1.Warning.WarningCode)
     # Field: display_message Type: 9 ()
 
-# Enum: Warning::WarningCode
+# Enum: Google::Cloud::Kms::Inventory::V1::KeyTrackingService::Warning::WarningCode
+{
+    package Google::Cloud::Kms::Inventory::V1::KeyTrackingService::Warning::WarningCode;
+    use constant {
+        WARNING_CODE_UNSPECIFIED => 0,
+        INSUFFICIENT_PERMISSIONS_PARTIAL_DATA => 1,
+        RESOURCE_LIMIT_EXCEEDED_PARTIAL_DATA => 2,
+        ORG_LESS_PROJECT_PARTIAL_DATA => 3,
+    };
+}
 our $Warning_WARNING_CODE_UNSPECIFIED = 0;
 our $Warning_INSUFFICIENT_PERMISSIONS_PARTIAL_DATA = 1;
 our $Warning_RESOURCE_LIMIT_EXCEEDED_PARTIAL_DATA = 2;
@@ -357,22 +375,6 @@ our $Warning_ORG_LESS_PROJECT_PARTIAL_DATA = 3;
 
 # === Service Client: Google::Cloud::Kms::Inventory::V1::KeyTrackingService::KeyTrackingServiceClient ===
 package Google::Cloud::Kms::Inventory::V1::KeyTrackingService::KeyTrackingServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Kms::Inventory::V1::KeyTrackingService::KeyTrackingServiceClient
-
-Client stub representing the remote C<KeyTrackingService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<kms.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -448,11 +450,56 @@ Google::Cloud::Kms::Inventory::V1::KeyTrackingService - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Kms::Inventory::V1::KeyTrackingService::KeyTrackingServiceClient->new();
+    my $resp   = $client->get_protected_resources_summary($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/kms/inventory/v1/key_tracking_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Kms::Inventory::V1::KeyTrackingService::KeyTrackingServiceClient
+
+gRPC client stub for C<google.cloud.kms.inventory.v1.KeyTrackingService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Kms::Inventory::V1::KeyTrackingService::KeyTrackingServiceClient->new(
+        target      => 'kms.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_protected_resources_summary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.inventory.v1.KeyTrackingService.GetProtectedResourcesSummary>.
+Accepts a C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::GetProtectedResourcesSummaryRequest> object (or hashref) and returns a C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::ProtectedResourcesSummary> object.
+
+=item * B<search_protected_resources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.inventory.v1.KeyTrackingService.SearchProtectedResources>.
+Accepts a C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::SearchProtectedResourcesRequest> object (or hashref) and returns a C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::SearchProtectedResourcesResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Kms::Inventory::V1::KeyTrackingService::FallbackScope
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::FallbackScope> (e.g. C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::FallbackScope::FALLBACK_SCOPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::FallbackScope::FALLBACK_SCOPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::FallbackScope::FALLBACK_SCOPE_PROJECT> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -756,17 +803,19 @@ The literal message providing context and details about the warnings.
 
 =back
 
-=head3 Enum: Warning::WarningCode
+=head3 Enum: Google::Cloud::Kms::Inventory::V1::KeyTrackingService::Warning::WarningCode
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::Warning::WarningCode> (e.g. C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::Warning::WarningCode::WARNING_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WARNING_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::Warning::WarningCode::WARNING_CODE_UNSPECIFIED> => C<0>
 
-=item * C<INSUFFICIENT_PERMISSIONS_PARTIAL_DATA> => C<1>
+=item * C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::Warning::WarningCode::INSUFFICIENT_PERMISSIONS_PARTIAL_DATA> => C<1>
 
-=item * C<RESOURCE_LIMIT_EXCEEDED_PARTIAL_DATA> => C<2>
+=item * C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::Warning::WarningCode::RESOURCE_LIMIT_EXCEEDED_PARTIAL_DATA> => C<2>
 
-=item * C<ORG_LESS_PROJECT_PARTIAL_DATA> => C<3>
+=item * C<Google::Cloud::Kms::Inventory::V1::KeyTrackingService::Warning::WarningCode::ORG_LESS_PROJECT_PARTIAL_DATA> => C<3>
 
 =back
 

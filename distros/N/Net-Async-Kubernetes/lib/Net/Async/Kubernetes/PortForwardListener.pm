@@ -1,6 +1,6 @@
 package Net::Async::Kubernetes::PortForwardListener;
 # ABSTRACT: Local TCP listeners forwarding to pod ports, like kubectl port-forward
-our $VERSION = '0.012';
+our $VERSION = '0.013';
 use strict;
 use warnings;
 use Carp qw(croak);
@@ -201,7 +201,7 @@ Net::Async::Kubernetes::PortForwardListener - Local TCP listeners forwarding to 
 
 =head1 VERSION
 
-version 0.012
+version 0.013
 
 =head1 SYNOPSIS
 
@@ -275,7 +275,7 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHOR
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 

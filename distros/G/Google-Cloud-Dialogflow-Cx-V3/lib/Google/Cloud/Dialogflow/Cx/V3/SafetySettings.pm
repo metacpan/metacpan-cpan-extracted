@@ -141,7 +141,15 @@ EOF
     # Field: default_rai_settings Type: 11 (.google.cloud.dialogflow.cx.v3.SafetySettings.RaiSettings)
     # Field: prompt_security_settings Type: 11 (.google.cloud.dialogflow.cx.v3.SafetySettings.PromptSecuritySettings)
 
-# Enum: SafetySettings::PhraseMatchStrategy
+# Enum: Google::Cloud::Dialogflow::Cx::V3::SafetySettings::SafetySettings::PhraseMatchStrategy
+{
+    package Google::Cloud::Dialogflow::Cx::V3::SafetySettings::SafetySettings::PhraseMatchStrategy;
+    use constant {
+        PHRASE_MATCH_STRATEGY_UNSPECIFIED => 0,
+        PARTIAL_MATCH => 1,
+        WORD_MATCH => 2,
+    };
+}
 our $SafetySettings_PHRASE_MATCH_STRATEGY_UNSPECIFIED = 0;
 our $SafetySettings_PARTIAL_MATCH = 1;
 our $SafetySettings_WORD_MATCH = 2;
@@ -229,15 +237,17 @@ Optional. Settings for prompt security checks.
 
 =back
 
-=head3 Enum: SafetySettings::PhraseMatchStrategy
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::SafetySettings::SafetySettings::PhraseMatchStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::SafetySettings::SafetySettings::PhraseMatchStrategy> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::SafetySettings::SafetySettings::PhraseMatchStrategy::PHRASE_MATCH_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PHRASE_MATCH_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SafetySettings::SafetySettings::PhraseMatchStrategy::PHRASE_MATCH_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<PARTIAL_MATCH> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SafetySettings::SafetySettings::PhraseMatchStrategy::PARTIAL_MATCH> => C<1>
 
-=item * C<WORD_MATCH> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SafetySettings::SafetySettings::PhraseMatchStrategy::WORD_MATCH> => C<2>
 
 =back
 

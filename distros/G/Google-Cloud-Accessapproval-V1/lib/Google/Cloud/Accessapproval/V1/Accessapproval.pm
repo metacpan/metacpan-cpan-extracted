@@ -580,6 +580,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Accessapproval::V1::Accessapproval::EnrollmentLevel ===
+{
+    package Google::Cloud::Accessapproval::V1::Accessapproval::EnrollmentLevel;
+    use constant {
+        ENROLLMENT_LEVEL_UNSPECIFIED => 0,
+        BLOCK_ALL => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Accessapproval::V1::Accessapproval::AccessLocations ===
@@ -592,7 +601,18 @@ EOF
     # Field: type Type: 14 (.google.cloud.accessapproval.v1.AccessReason.Type)
     # Field: detail Type: 9 ()
 
-# Enum: AccessReason::Type
+# Enum: Google::Cloud::Accessapproval::V1::Accessapproval::AccessReason::Type
+{
+    package Google::Cloud::Accessapproval::V1::Accessapproval::AccessReason::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        CUSTOMER_INITIATED_SUPPORT => 1,
+        GOOGLE_INITIATED_SERVICE => 2,
+        GOOGLE_INITIATED_REVIEW => 3,
+        THIRD_PARTY_DATA_REQUEST => 4,
+        GOOGLE_RESPONSE_TO_PRODUCTION_ALERT => 5,
+    };
+}
 our $AccessReason_TYPE_UNSPECIFIED = 0;
 our $AccessReason_CUSTOMER_INITIATED_SUPPORT = 1;
 our $AccessReason_GOOGLE_INITIATED_SERVICE = 2;
@@ -703,22 +723,6 @@ our $AccessReason_GOOGLE_RESPONSE_TO_PRODUCTION_ALERT = 5;
 
 # === Service Client: Google::Cloud::Accessapproval::V1::Accessapproval::AccessApprovalClient ===
 package Google::Cloud::Accessapproval::V1::Accessapproval::AccessApprovalClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Accessapproval::V1::Accessapproval::AccessApprovalClient
-
-Client stub representing the remote C<AccessApproval> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<accessapproval.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -885,11 +889,91 @@ Google::Cloud::Accessapproval::V1::Accessapproval - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Accessapproval::V1::Accessapproval::AccessApprovalClient->new();
+    my $resp   = $client->list_approval_requests($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/accessapproval/v1/accessapproval.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Accessapproval::V1::Accessapproval::AccessApprovalClient
+
+gRPC client stub for C<google.cloud.accessapproval.v1.AccessApproval> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Accessapproval::V1::Accessapproval::AccessApprovalClient->new(
+        target      => 'accessapproval.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_approval_requests>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.accessapproval.v1.AccessApproval.ListApprovalRequests>.
+Accepts a C<Google::Cloud::Accessapproval::V1::Accessapproval::ListApprovalRequestsMessage> object (or hashref) and returns a C<Google::Cloud::Accessapproval::V1::Accessapproval::ListApprovalRequestsResponse> object.
+
+=item * B<get_approval_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.accessapproval.v1.AccessApproval.GetApprovalRequest>.
+Accepts a C<Google::Cloud::Accessapproval::V1::Accessapproval::GetApprovalRequestMessage> object (or hashref) and returns a C<Google::Cloud::Accessapproval::V1::Accessapproval::ApprovalRequest> object.
+
+=item * B<approve_approval_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.accessapproval.v1.AccessApproval.ApproveApprovalRequest>.
+Accepts a C<Google::Cloud::Accessapproval::V1::Accessapproval::ApproveApprovalRequestMessage> object (or hashref) and returns a C<Google::Cloud::Accessapproval::V1::Accessapproval::ApprovalRequest> object.
+
+=item * B<dismiss_approval_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.accessapproval.v1.AccessApproval.DismissApprovalRequest>.
+Accepts a C<Google::Cloud::Accessapproval::V1::Accessapproval::DismissApprovalRequestMessage> object (or hashref) and returns a C<Google::Cloud::Accessapproval::V1::Accessapproval::ApprovalRequest> object.
+
+=item * B<invalidate_approval_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.accessapproval.v1.AccessApproval.InvalidateApprovalRequest>.
+Accepts a C<Google::Cloud::Accessapproval::V1::Accessapproval::InvalidateApprovalRequestMessage> object (or hashref) and returns a C<Google::Cloud::Accessapproval::V1::Accessapproval::ApprovalRequest> object.
+
+=item * B<get_access_approval_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.accessapproval.v1.AccessApproval.GetAccessApprovalSettings>.
+Accepts a C<Google::Cloud::Accessapproval::V1::Accessapproval::GetAccessApprovalSettingsMessage> object (or hashref) and returns a C<Google::Cloud::Accessapproval::V1::Accessapproval::AccessApprovalSettings> object.
+
+=item * B<update_access_approval_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.accessapproval.v1.AccessApproval.UpdateAccessApprovalSettings>.
+Accepts a C<Google::Cloud::Accessapproval::V1::Accessapproval::UpdateAccessApprovalSettingsMessage> object (or hashref) and returns a C<Google::Cloud::Accessapproval::V1::Accessapproval::AccessApprovalSettings> object.
+
+=item * B<delete_access_approval_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.accessapproval.v1.AccessApproval.DeleteAccessApprovalSettings>.
+Accepts a C<Google::Cloud::Accessapproval::V1::Accessapproval::DeleteAccessApprovalSettingsMessage> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_access_approval_service_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.accessapproval.v1.AccessApproval.GetAccessApprovalServiceAccount>.
+Accepts a C<Google::Cloud::Accessapproval::V1::Accessapproval::GetAccessApprovalServiceAccountMessage> object (or hashref) and returns a C<Google::Cloud::Accessapproval::V1::Accessapproval::AccessApprovalServiceAccount> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Accessapproval::V1::Accessapproval::EnrollmentLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Accessapproval::V1::Accessapproval::EnrollmentLevel> (e.g. C<Google::Cloud::Accessapproval::V1::Accessapproval::EnrollmentLevel::ENROLLMENT_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Accessapproval::V1::Accessapproval::EnrollmentLevel::ENROLLMENT_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Accessapproval::V1::Accessapproval::EnrollmentLevel::BLOCK_ALL> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -965,21 +1049,23 @@ More detail about certain reason types. See comments for each type above.
 
 =back
 
-=head3 Enum: AccessReason::Type
+=head3 Enum: Google::Cloud::Accessapproval::V1::Accessapproval::AccessReason::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Accessapproval::V1::Accessapproval::AccessReason::Type> (e.g. C<Google::Cloud::Accessapproval::V1::Accessapproval::AccessReason::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Accessapproval::V1::Accessapproval::AccessReason::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CUSTOMER_INITIATED_SUPPORT> => C<1>
+=item * C<Google::Cloud::Accessapproval::V1::Accessapproval::AccessReason::Type::CUSTOMER_INITIATED_SUPPORT> => C<1>
 
-=item * C<GOOGLE_INITIATED_SERVICE> => C<2>
+=item * C<Google::Cloud::Accessapproval::V1::Accessapproval::AccessReason::Type::GOOGLE_INITIATED_SERVICE> => C<2>
 
-=item * C<GOOGLE_INITIATED_REVIEW> => C<3>
+=item * C<Google::Cloud::Accessapproval::V1::Accessapproval::AccessReason::Type::GOOGLE_INITIATED_REVIEW> => C<3>
 
-=item * C<THIRD_PARTY_DATA_REQUEST> => C<4>
+=item * C<Google::Cloud::Accessapproval::V1::Accessapproval::AccessReason::Type::THIRD_PARTY_DATA_REQUEST> => C<4>
 
-=item * C<GOOGLE_RESPONSE_TO_PRODUCTION_ALERT> => C<5>
+=item * C<Google::Cloud::Accessapproval::V1::Accessapproval::AccessReason::Type::GOOGLE_RESPONSE_TO_PRODUCTION_ALERT> => C<5>
 
 =back
 

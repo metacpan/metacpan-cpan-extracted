@@ -7,7 +7,7 @@ use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Datastream::Logging::V1::DatastreamLogs;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Datastream::Logging::V1
 
 __END__

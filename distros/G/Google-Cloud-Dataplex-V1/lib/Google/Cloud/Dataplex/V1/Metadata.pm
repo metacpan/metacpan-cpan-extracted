@@ -721,6 +721,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dataplex::V1::Metadata::StorageSystem ===
+{
+    package Google::Cloud::Dataplex::V1::Metadata::StorageSystem;
+    use constant {
+        STORAGE_SYSTEM_UNSPECIFIED => 0,
+        CLOUD_STORAGE => 1,
+        BIGQUERY => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dataplex::V1::Metadata::CreateEntityRequest ===
@@ -747,7 +757,15 @@ EOF
     # Field: page_token Type: 9 ()
     # Field: filter Type: 9 ()
 
-# Enum: ListEntitiesRequest::EntityView
+# Enum: Google::Cloud::Dataplex::V1::Metadata::ListEntitiesRequest::EntityView
+{
+    package Google::Cloud::Dataplex::V1::Metadata::ListEntitiesRequest::EntityView;
+    use constant {
+        ENTITY_VIEW_UNSPECIFIED => 0,
+        TABLES => 1,
+        FILESETS => 2,
+    };
+}
 our $ListEntitiesRequest_ENTITY_VIEW_UNSPECIFIED = 0;
 our $ListEntitiesRequest_TABLES = 1;
 our $ListEntitiesRequest_FILESETS = 2;
@@ -762,7 +780,16 @@ our $ListEntitiesRequest_FILESETS = 2;
     # Field: name Type: 9 ()
     # Field: view Type: 14 (.google.cloud.dataplex.v1.GetEntityRequest.EntityView)
 
-# Enum: GetEntityRequest::EntityView
+# Enum: Google::Cloud::Dataplex::V1::Metadata::GetEntityRequest::EntityView
+{
+    package Google::Cloud::Dataplex::V1::Metadata::GetEntityRequest::EntityView;
+    use constant {
+        ENTITY_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        SCHEMA => 2,
+        FULL => 4,
+    };
+}
 our $GetEntityRequest_ENTITY_VIEW_UNSPECIFIED = 0;
 our $GetEntityRequest_BASIC = 1;
 our $GetEntityRequest_SCHEMA = 2;
@@ -816,7 +843,15 @@ our $GetEntityRequest_FULL = 4;
     # Field: uid Type: 9 ()
     # Field: schema Type: 11 (.google.cloud.dataplex.v1.Schema)
 
-# Enum: Entity::Type
+# Enum: Google::Cloud::Dataplex::V1::Metadata::Entity::Type
+{
+    package Google::Cloud::Dataplex::V1::Metadata::Entity::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TABLE => 1,
+        FILESET => 2,
+    };
+}
 our $Entity_TYPE_UNSPECIFIED = 0;
 our $Entity_TABLE = 1;
 our $Entity_FILESET = 2;
@@ -835,7 +870,28 @@ our $Entity_FILESET = 2;
     # Field: partition_fields Type: 11 (.google.cloud.dataplex.v1.Schema.PartitionField)
     # Field: partition_style Type: 14 (.google.cloud.dataplex.v1.Schema.PartitionStyle)
 
-# Enum: Schema::Type
+# Enum: Google::Cloud::Dataplex::V1::Metadata::Schema::Type
+{
+    package Google::Cloud::Dataplex::V1::Metadata::Schema::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        BOOLEAN => 1,
+        BYTE => 2,
+        INT16 => 3,
+        INT32 => 4,
+        INT64 => 5,
+        FLOAT => 6,
+        DOUBLE => 7,
+        DECIMAL => 8,
+        STRING => 9,
+        BINARY => 10,
+        TIMESTAMP => 11,
+        DATE => 12,
+        TIME => 13,
+        RECORD => 14,
+        NULL => 100,
+    };
+}
 our $Schema_TYPE_UNSPECIFIED = 0;
 our $Schema_BOOLEAN = 1;
 our $Schema_BYTE = 2;
@@ -853,13 +909,29 @@ our $Schema_TIME = 13;
 our $Schema_RECORD = 14;
 our $Schema_NULL = 100;
 
-# Enum: Schema::Mode
+# Enum: Google::Cloud::Dataplex::V1::Metadata::Schema::Mode
+{
+    package Google::Cloud::Dataplex::V1::Metadata::Schema::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        REQUIRED => 1,
+        NULLABLE => 2,
+        REPEATED => 3,
+    };
+}
 our $Schema_MODE_UNSPECIFIED = 0;
 our $Schema_REQUIRED = 1;
 our $Schema_NULLABLE = 2;
 our $Schema_REPEATED = 3;
 
-# Enum: Schema::PartitionStyle
+# Enum: Google::Cloud::Dataplex::V1::Metadata::Schema::PartitionStyle
+{
+    package Google::Cloud::Dataplex::V1::Metadata::Schema::PartitionStyle;
+    use constant {
+        PARTITION_STYLE_UNSPECIFIED => 0,
+        HIVE_COMPATIBLE => 1,
+    };
+}
 our $Schema_PARTITION_STYLE_UNSPECIFIED = 0;
 our $Schema_HIVE_COMPATIBLE = 1;
 
@@ -872,7 +944,25 @@ our $Schema_HIVE_COMPATIBLE = 1;
     # Field: json Type: 11 (.google.cloud.dataplex.v1.StorageFormat.JsonOptions)
     # Field: iceberg Type: 11 (.google.cloud.dataplex.v1.StorageFormat.IcebergOptions)
 
-# Enum: StorageFormat::Format
+# Enum: Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format
+{
+    package Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format;
+    use constant {
+        FORMAT_UNSPECIFIED => 0,
+        PARQUET => 1,
+        AVRO => 2,
+        ORC => 3,
+        CSV => 100,
+        JSON => 101,
+        IMAGE => 200,
+        AUDIO => 201,
+        VIDEO => 202,
+        TEXT => 203,
+        TFRECORD => 204,
+        OTHER => 1000,
+        UNKNOWN => 1001,
+    };
+}
 our $StorageFormat_FORMAT_UNSPECIFIED = 0;
 our $StorageFormat_PARQUET = 1;
 our $StorageFormat_AVRO = 2;
@@ -887,7 +977,15 @@ our $StorageFormat_TFRECORD = 204;
 our $StorageFormat_OTHER = 1000;
 our $StorageFormat_UNKNOWN = 1001;
 
-# Enum: StorageFormat::CompressionFormat
+# Enum: Google::Cloud::Dataplex::V1::Metadata::StorageFormat::CompressionFormat
+{
+    package Google::Cloud::Dataplex::V1::Metadata::StorageFormat::CompressionFormat;
+    use constant {
+        COMPRESSION_FORMAT_UNSPECIFIED => 0,
+        GZIP => 2,
+        BZIP2 => 3,
+    };
+}
 our $StorageFormat_COMPRESSION_FORMAT_UNSPECIFIED = 0;
 our $StorageFormat_GZIP = 2;
 our $StorageFormat_BZIP2 = 3;
@@ -896,29 +994,21 @@ our $StorageFormat_BZIP2 = 3;
     # Fields for StorageAccess
     # Field: read Type: 14 (.google.cloud.dataplex.v1.StorageAccess.AccessMode)
 
-# Enum: StorageAccess::AccessMode
+# Enum: Google::Cloud::Dataplex::V1::Metadata::StorageAccess::AccessMode
+{
+    package Google::Cloud::Dataplex::V1::Metadata::StorageAccess::AccessMode;
+    use constant {
+        ACCESS_MODE_UNSPECIFIED => 0,
+        DIRECT => 1,
+        MANAGED => 2,
+    };
+}
 our $StorageAccess_ACCESS_MODE_UNSPECIFIED = 0;
 our $StorageAccess_DIRECT = 1;
 our $StorageAccess_MANAGED = 2;
 
 # === Service Client: Google::Cloud::Dataplex::V1::Metadata::MetadataServiceClient ===
 package Google::Cloud::Dataplex::V1::Metadata::MetadataServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dataplex::V1::Metadata::MetadataServiceClient
-
-Client stub representing the remote C<MetadataService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataplex.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1086,11 +1176,93 @@ Google::Cloud::Dataplex::V1::Metadata - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataplex::V1::Metadata::MetadataServiceClient->new();
+    my $resp   = $client->create_entity($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataplex/v1/metadata.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataplex::V1::Metadata::MetadataServiceClient
+
+gRPC client stub for C<google.cloud.dataplex.v1.MetadataService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataplex::V1::Metadata::MetadataServiceClient->new(
+        target      => 'dataplex.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_entity>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.MetadataService.CreateEntity>.
+Accepts a C<Google::Cloud::Dataplex::V1::Metadata::CreateEntityRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Metadata::Entity> object.
+
+=item * B<update_entity>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.MetadataService.UpdateEntity>.
+Accepts a C<Google::Cloud::Dataplex::V1::Metadata::UpdateEntityRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Metadata::Entity> object.
+
+=item * B<delete_entity>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.MetadataService.DeleteEntity>.
+Accepts a C<Google::Cloud::Dataplex::V1::Metadata::DeleteEntityRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_entity>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.MetadataService.GetEntity>.
+Accepts a C<Google::Cloud::Dataplex::V1::Metadata::GetEntityRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Metadata::Entity> object.
+
+=item * B<list_entities>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.MetadataService.ListEntities>.
+Accepts a C<Google::Cloud::Dataplex::V1::Metadata::ListEntitiesRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Metadata::ListEntitiesResponse> object.
+
+=item * B<create_partition>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.MetadataService.CreatePartition>.
+Accepts a C<Google::Cloud::Dataplex::V1::Metadata::CreatePartitionRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Metadata::Partition> object.
+
+=item * B<delete_partition>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.MetadataService.DeletePartition>.
+Accepts a C<Google::Cloud::Dataplex::V1::Metadata::DeletePartitionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_partition>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.MetadataService.GetPartition>.
+Accepts a C<Google::Cloud::Dataplex::V1::Metadata::GetPartitionRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Metadata::Partition> object.
+
+=item * B<list_partitions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.MetadataService.ListPartitions>.
+Accepts a C<Google::Cloud::Dataplex::V1::Metadata::ListPartitionsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Metadata::ListPartitionsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dataplex::V1::Metadata::StorageSystem
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Metadata::StorageSystem> (e.g. C<Google::Cloud::Dataplex::V1::Metadata::StorageSystem::STORAGE_SYSTEM_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageSystem::STORAGE_SYSTEM_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageSystem::CLOUD_STORAGE> => C<1>
+
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageSystem::BIGQUERY> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1236,15 +1408,17 @@ the entities returned by the API:
 
 =back
 
-=head3 Enum: ListEntitiesRequest::EntityView
+=head3 Enum: Google::Cloud::Dataplex::V1::Metadata::ListEntitiesRequest::EntityView
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Metadata::ListEntitiesRequest::EntityView> (e.g. C<Google::Cloud::Dataplex::V1::Metadata::ListEntitiesRequest::EntityView::ENTITY_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENTITY_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::ListEntitiesRequest::EntityView::ENTITY_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<TABLES> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::ListEntitiesRequest::EntityView::TABLES> => C<1>
 
-=item * C<FILESETS> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::ListEntitiesRequest::EntityView::FILESETS> => C<2>
 
 =back
 
@@ -1299,17 +1473,19 @@ Defaults to `BASIC`.
 
 =back
 
-=head3 Enum: GetEntityRequest::EntityView
+=head3 Enum: Google::Cloud::Dataplex::V1::Metadata::GetEntityRequest::EntityView
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Metadata::GetEntityRequest::EntityView> (e.g. C<Google::Cloud::Dataplex::V1::Metadata::GetEntityRequest::EntityView::ENTITY_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENTITY_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::GetEntityRequest::EntityView::ENTITY_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::GetEntityRequest::EntityView::BASIC> => C<1>
 
-=item * C<SCHEMA> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::GetEntityRequest::EntityView::SCHEMA> => C<2>
 
-=item * C<FULL> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::GetEntityRequest::EntityView::FULL> => C<4>
 
 =back
 
@@ -1620,15 +1796,17 @@ The schema is not included in list responses. It is only included in
 
 =back
 
-=head3 Enum: Entity::Type
+=head3 Enum: Google::Cloud::Dataplex::V1::Metadata::Entity::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Metadata::Entity::Type> (e.g. C<Google::Cloud::Dataplex::V1::Metadata::Entity::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Entity::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TABLE> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Entity::Type::TABLE> => C<1>
 
-=item * C<FILESET> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Entity::Type::FILESET> => C<2>
 
 =back
 
@@ -1728,65 +1906,71 @@ entity.
 
 =back
 
-=head3 Enum: Schema::Type
+=head3 Enum: Google::Cloud::Dataplex::V1::Metadata::Schema::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type> (e.g. C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BOOLEAN> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::BOOLEAN> => C<1>
 
-=item * C<BYTE> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::BYTE> => C<2>
 
-=item * C<INT16> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::INT16> => C<3>
 
-=item * C<INT32> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::INT32> => C<4>
 
-=item * C<INT64> => C<5>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::INT64> => C<5>
 
-=item * C<FLOAT> => C<6>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::FLOAT> => C<6>
 
-=item * C<DOUBLE> => C<7>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::DOUBLE> => C<7>
 
-=item * C<DECIMAL> => C<8>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::DECIMAL> => C<8>
 
-=item * C<STRING> => C<9>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::STRING> => C<9>
 
-=item * C<BINARY> => C<10>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::BINARY> => C<10>
 
-=item * C<TIMESTAMP> => C<11>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::TIMESTAMP> => C<11>
 
-=item * C<DATE> => C<12>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::DATE> => C<12>
 
-=item * C<TIME> => C<13>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::TIME> => C<13>
 
-=item * C<RECORD> => C<14>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::RECORD> => C<14>
 
-=item * C<NULL> => C<100>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Type::NULL> => C<100>
 
 =back
 
-=head3 Enum: Schema::Mode
+=head3 Enum: Google::Cloud::Dataplex::V1::Metadata::Schema::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Metadata::Schema::Mode> (e.g. C<Google::Cloud::Dataplex::V1::Metadata::Schema::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<REQUIRED> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Mode::REQUIRED> => C<1>
 
-=item * C<NULLABLE> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Mode::NULLABLE> => C<2>
 
-=item * C<REPEATED> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::Mode::REPEATED> => C<3>
 
 =back
 
-=head3 Enum: Schema::PartitionStyle
+=head3 Enum: Google::Cloud::Dataplex::V1::Metadata::Schema::PartitionStyle
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Metadata::Schema::PartitionStyle> (e.g. C<Google::Cloud::Dataplex::V1::Metadata::Schema::PartitionStyle::PARTITION_STYLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PARTITION_STYLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::PartitionStyle::PARTITION_STYLE_UNSPECIFIED> => C<0>
 
-=item * C<HIVE_COMPATIBLE> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::Schema::PartitionStyle::HIVE_COMPATIBLE> => C<1>
 
 =back
 
@@ -1856,47 +2040,51 @@ Optional. Additional information about iceberg tables.
 
 =back
 
-=head3 Enum: StorageFormat::Format
+=head3 Enum: Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format> (e.g. C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<PARQUET> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::PARQUET> => C<1>
 
-=item * C<AVRO> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::AVRO> => C<2>
 
-=item * C<ORC> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::ORC> => C<3>
 
-=item * C<CSV> => C<100>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::CSV> => C<100>
 
-=item * C<JSON> => C<101>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::JSON> => C<101>
 
-=item * C<IMAGE> => C<200>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::IMAGE> => C<200>
 
-=item * C<AUDIO> => C<201>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::AUDIO> => C<201>
 
-=item * C<VIDEO> => C<202>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::VIDEO> => C<202>
 
-=item * C<TEXT> => C<203>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::TEXT> => C<203>
 
-=item * C<TFRECORD> => C<204>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::TFRECORD> => C<204>
 
-=item * C<OTHER> => C<1000>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::OTHER> => C<1000>
 
-=item * C<UNKNOWN> => C<1001>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::Format::UNKNOWN> => C<1001>
 
 =back
 
-=head3 Enum: StorageFormat::CompressionFormat
+=head3 Enum: Google::Cloud::Dataplex::V1::Metadata::StorageFormat::CompressionFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::CompressionFormat> (e.g. C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::CompressionFormat::COMPRESSION_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPRESSION_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::CompressionFormat::COMPRESSION_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<GZIP> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::CompressionFormat::GZIP> => C<2>
 
-=item * C<BZIP2> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageFormat::CompressionFormat::BZIP2> => C<3>
 
 =back
 
@@ -1919,15 +2107,17 @@ settable.
 
 =back
 
-=head3 Enum: StorageAccess::AccessMode
+=head3 Enum: Google::Cloud::Dataplex::V1::Metadata::StorageAccess::AccessMode
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Metadata::StorageAccess::AccessMode> (e.g. C<Google::Cloud::Dataplex::V1::Metadata::StorageAccess::AccessMode::ACCESS_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCESS_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageAccess::AccessMode::ACCESS_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DIRECT> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageAccess::AccessMode::DIRECT> => C<1>
 
-=item * C<MANAGED> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Metadata::StorageAccess::AccessMode::MANAGED> => C<2>
 
 =back
 

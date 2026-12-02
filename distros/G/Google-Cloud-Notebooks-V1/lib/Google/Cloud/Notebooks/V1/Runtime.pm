@@ -604,7 +604,21 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Runtime::State
+# Enum: Google::Cloud::Notebooks::V1::Runtime::Runtime::State
+{
+    package Google::Cloud::Notebooks::V1::Runtime::Runtime::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STARTING => 1,
+        PROVISIONING => 2,
+        ACTIVE => 3,
+        STOPPING => 4,
+        STOPPED => 5,
+        DELETING => 6,
+        UPGRADING => 7,
+        INITIALIZING => 8,
+    };
+}
 our $Runtime_STATE_UNSPECIFIED = 0;
 our $Runtime_STARTING = 1;
 our $Runtime_PROVISIONING = 2;
@@ -615,7 +629,17 @@ our $Runtime_DELETING = 6;
 our $Runtime_UPGRADING = 7;
 our $Runtime_INITIALIZING = 8;
 
-# Enum: Runtime::HealthState
+# Enum: Google::Cloud::Notebooks::V1::Runtime::Runtime::HealthState
+{
+    package Google::Cloud::Notebooks::V1::Runtime::Runtime::HealthState;
+    use constant {
+        HEALTH_STATE_UNSPECIFIED => 0,
+        HEALTHY => 1,
+        UNHEALTHY => 2,
+        AGENT_NOT_INSTALLED => 3,
+        AGENT_NOT_RUNNING => 4,
+    };
+}
 our $Runtime_HEALTH_STATE_UNSPECIFIED = 0;
 our $Runtime_HEALTHY = 1;
 our $Runtime_UNHEALTHY = 2;
@@ -627,7 +651,24 @@ our $Runtime_AGENT_NOT_RUNNING = 4;
     # Field: type Type: 14 (.google.cloud.notebooks.v1.RuntimeAcceleratorConfig.AcceleratorType)
     # Field: core_count Type: 3 ()
 
-# Enum: RuntimeAcceleratorConfig::AcceleratorType
+# Enum: Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType
+{
+    package Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType;
+    use constant {
+        ACCELERATOR_TYPE_UNSPECIFIED => 0,
+        NVIDIA_TESLA_K80 => 1,
+        NVIDIA_TESLA_P100 => 2,
+        NVIDIA_TESLA_V100 => 3,
+        NVIDIA_TESLA_P4 => 4,
+        NVIDIA_TESLA_T4 => 5,
+        NVIDIA_TESLA_A100 => 6,
+        TPU_V2 => 7,
+        TPU_V3 => 8,
+        NVIDIA_TESLA_T4_VWS => 9,
+        NVIDIA_TESLA_P100_VWS => 10,
+        NVIDIA_TESLA_P4_VWS => 11,
+    };
+}
 our $RuntimeAcceleratorConfig_ACCELERATOR_TYPE_UNSPECIFIED = 0;
 our $RuntimeAcceleratorConfig_NVIDIA_TESLA_K80 = 1;
 our $RuntimeAcceleratorConfig_NVIDIA_TESLA_P100 = 2;
@@ -668,7 +709,17 @@ our $RuntimeAcceleratorConfig_NVIDIA_TESLA_P4_VWS = 11;
     # Field: disk_type Type: 14 (.google.cloud.notebooks.v1.LocalDiskInitializeParams.DiskType)
     # Field: labels Type: 11 (.google.cloud.notebooks.v1.LocalDiskInitializeParams.LabelsEntry)
 
-# Enum: LocalDiskInitializeParams::DiskType
+# Enum: Google::Cloud::Notebooks::V1::Runtime::LocalDiskInitializeParams::DiskType
+{
+    package Google::Cloud::Notebooks::V1::Runtime::LocalDiskInitializeParams::DiskType;
+    use constant {
+        DISK_TYPE_UNSPECIFIED => 0,
+        PD_STANDARD => 1,
+        PD_SSD => 2,
+        PD_BALANCED => 3,
+        PD_EXTREME => 4,
+    };
+}
 our $LocalDiskInitializeParams_DISK_TYPE_UNSPECIFIED = 0;
 our $LocalDiskInitializeParams_PD_STANDARD = 1;
 our $LocalDiskInitializeParams_PD_SSD = 2;
@@ -681,7 +732,15 @@ our $LocalDiskInitializeParams_PD_EXTREME = 4;
     # Field: runtime_owner Type: 9 ()
     # Field: proxy_uri Type: 9 ()
 
-# Enum: RuntimeAccessConfig::RuntimeAccessType
+# Enum: Google::Cloud::Notebooks::V1::Runtime::RuntimeAccessConfig::RuntimeAccessType
+{
+    package Google::Cloud::Notebooks::V1::Runtime::RuntimeAccessConfig::RuntimeAccessType;
+    use constant {
+        RUNTIME_ACCESS_TYPE_UNSPECIFIED => 0,
+        SINGLE_USER => 1,
+        SERVICE_ACCOUNT => 2,
+    };
+}
 our $RuntimeAccessConfig_RUNTIME_ACCESS_TYPE_UNSPECIFIED = 0;
 our $RuntimeAccessConfig_SINGLE_USER = 1;
 our $RuntimeAccessConfig_SERVICE_ACCOUNT = 2;
@@ -701,7 +760,15 @@ our $RuntimeAccessConfig_SERVICE_ACCOUNT = 2;
     # Field: disable_terminal Type: 8 ()
     # Field: version Type: 9 ()
 
-# Enum: RuntimeSoftwareConfig::PostStartupScriptBehavior
+# Enum: Google::Cloud::Notebooks::V1::Runtime::RuntimeSoftwareConfig::PostStartupScriptBehavior
+{
+    package Google::Cloud::Notebooks::V1::Runtime::RuntimeSoftwareConfig::PostStartupScriptBehavior;
+    use constant {
+        POST_STARTUP_SCRIPT_BEHAVIOR_UNSPECIFIED => 0,
+        RUN_EVERY_START => 1,
+        DOWNLOAD_AND_RUN_EVERY_START => 2,
+    };
+}
 our $RuntimeSoftwareConfig_POST_STARTUP_SCRIPT_BEHAVIOR_UNSPECIFIED = 0;
 our $RuntimeSoftwareConfig_RUN_EVERY_START = 1;
 our $RuntimeSoftwareConfig_DOWNLOAD_AND_RUN_EVERY_START = 2;
@@ -742,7 +809,15 @@ our $RuntimeSoftwareConfig_DOWNLOAD_AND_RUN_EVERY_START = 2;
     # Field: reserved_ip_range Type: 9 ()
     # Field: boot_image Type: 11 (.google.cloud.notebooks.v1.VirtualMachineConfig.BootImage)
 
-# Enum: VirtualMachineConfig::NicType
+# Enum: Google::Cloud::Notebooks::V1::Runtime::VirtualMachineConfig::NicType
+{
+    package Google::Cloud::Notebooks::V1::Runtime::VirtualMachineConfig::NicType;
+    use constant {
+        UNSPECIFIED_NIC_TYPE => 0,
+        VIRTIO_NET => 1,
+        GVNIC => 2,
+    };
+}
 our $VirtualMachineConfig_UNSPECIFIED_NIC_TYPE = 0;
 our $VirtualMachineConfig_VIRTIO_NET = 1;
 our $VirtualMachineConfig_GVNIC = 2;
@@ -855,43 +930,47 @@ Output only. Runtime update time.
 
 =back
 
-=head3 Enum: Runtime::State
+=head3 Enum: Google::Cloud::Notebooks::V1::Runtime::Runtime::State
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Runtime::Runtime::State> (e.g. C<Google::Cloud::Notebooks::V1::Runtime::Runtime::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STARTING> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::State::STARTING> => C<1>
 
-=item * C<PROVISIONING> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::State::PROVISIONING> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::State::ACTIVE> => C<3>
 
-=item * C<STOPPING> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::State::STOPPING> => C<4>
 
-=item * C<STOPPED> => C<5>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::State::STOPPED> => C<5>
 
-=item * C<DELETING> => C<6>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::State::DELETING> => C<6>
 
-=item * C<UPGRADING> => C<7>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::State::UPGRADING> => C<7>
 
-=item * C<INITIALIZING> => C<8>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::State::INITIALIZING> => C<8>
 
 =back
 
-=head3 Enum: Runtime::HealthState
+=head3 Enum: Google::Cloud::Notebooks::V1::Runtime::Runtime::HealthState
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Runtime::Runtime::HealthState> (e.g. C<Google::Cloud::Notebooks::V1::Runtime::Runtime::HealthState::HEALTH_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HEALTH_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::HealthState::HEALTH_STATE_UNSPECIFIED> => C<0>
 
-=item * C<HEALTHY> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::HealthState::HEALTHY> => C<1>
 
-=item * C<UNHEALTHY> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::HealthState::UNHEALTHY> => C<2>
 
-=item * C<AGENT_NOT_INSTALLED> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::HealthState::AGENT_NOT_INSTALLED> => C<3>
 
-=item * C<AGENT_NOT_RUNNING> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::Runtime::HealthState::AGENT_NOT_RUNNING> => C<4>
 
 =back
 
@@ -930,33 +1009,35 @@ Count of cores of this accelerator.
 
 =back
 
-=head3 Enum: RuntimeAcceleratorConfig::AcceleratorType
+=head3 Enum: Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType> (e.g. C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::ACCELERATOR_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCELERATOR_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::ACCELERATOR_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NVIDIA_TESLA_K80> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::NVIDIA_TESLA_K80> => C<1>
 
-=item * C<NVIDIA_TESLA_P100> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::NVIDIA_TESLA_P100> => C<2>
 
-=item * C<NVIDIA_TESLA_V100> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::NVIDIA_TESLA_V100> => C<3>
 
-=item * C<NVIDIA_TESLA_P4> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::NVIDIA_TESLA_P4> => C<4>
 
-=item * C<NVIDIA_TESLA_T4> => C<5>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::NVIDIA_TESLA_T4> => C<5>
 
-=item * C<NVIDIA_TESLA_A100> => C<6>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::NVIDIA_TESLA_A100> => C<6>
 
-=item * C<TPU_V2> => C<7>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::TPU_V2> => C<7>
 
-=item * C<TPU_V3> => C<8>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::TPU_V3> => C<8>
 
-=item * C<NVIDIA_TESLA_T4_VWS> => C<9>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::NVIDIA_TESLA_T4_VWS> => C<9>
 
-=item * C<NVIDIA_TESLA_P100_VWS> => C<10>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::NVIDIA_TESLA_P100_VWS> => C<10>
 
-=item * C<NVIDIA_TESLA_P4_VWS> => C<11>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAcceleratorConfig::AcceleratorType::NVIDIA_TESLA_P4_VWS> => C<11>
 
 =back
 
@@ -1156,19 +1237,21 @@ disks.setLabels method. This field is only applicable for persistent disks.
 
 =back
 
-=head3 Enum: LocalDiskInitializeParams::DiskType
+=head3 Enum: Google::Cloud::Notebooks::V1::Runtime::LocalDiskInitializeParams::DiskType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Runtime::LocalDiskInitializeParams::DiskType> (e.g. C<Google::Cloud::Notebooks::V1::Runtime::LocalDiskInitializeParams::DiskType::DISK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::LocalDiskInitializeParams::DiskType::DISK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PD_STANDARD> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::LocalDiskInitializeParams::DiskType::PD_STANDARD> => C<1>
 
-=item * C<PD_SSD> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::LocalDiskInitializeParams::DiskType::PD_SSD> => C<2>
 
-=item * C<PD_BALANCED> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::LocalDiskInitializeParams::DiskType::PD_BALANCED> => C<3>
 
-=item * C<PD_EXTREME> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::LocalDiskInitializeParams::DiskType::PD_EXTREME> => C<4>
 
 =back
 
@@ -1203,15 +1286,17 @@ Output only. The proxy endpoint that is used to access the runtime.
 
 =back
 
-=head3 Enum: RuntimeAccessConfig::RuntimeAccessType
+=head3 Enum: Google::Cloud::Notebooks::V1::Runtime::RuntimeAccessConfig::RuntimeAccessType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAccessConfig::RuntimeAccessType> (e.g. C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAccessConfig::RuntimeAccessType::RUNTIME_ACCESS_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RUNTIME_ACCESS_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAccessConfig::RuntimeAccessType::RUNTIME_ACCESS_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SINGLE_USER> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAccessConfig::RuntimeAccessType::SINGLE_USER> => C<1>
 
-=item * C<SERVICE_ACCOUNT> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeAccessConfig::RuntimeAccessType::SERVICE_ACCOUNT> => C<2>
 
 =back
 
@@ -1313,15 +1398,17 @@ Output only. version of boot image such as M100, from release label of the image
 
 =back
 
-=head3 Enum: RuntimeSoftwareConfig::PostStartupScriptBehavior
+=head3 Enum: Google::Cloud::Notebooks::V1::Runtime::RuntimeSoftwareConfig::PostStartupScriptBehavior
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Runtime::RuntimeSoftwareConfig::PostStartupScriptBehavior> (e.g. C<Google::Cloud::Notebooks::V1::Runtime::RuntimeSoftwareConfig::PostStartupScriptBehavior::POST_STARTUP_SCRIPT_BEHAVIOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POST_STARTUP_SCRIPT_BEHAVIOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeSoftwareConfig::PostStartupScriptBehavior::POST_STARTUP_SCRIPT_BEHAVIOR_UNSPECIFIED> => C<0>
 
-=item * C<RUN_EVERY_START> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeSoftwareConfig::PostStartupScriptBehavior::RUN_EVERY_START> => C<1>
 
-=item * C<DOWNLOAD_AND_RUN_EVERY_START> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::RuntimeSoftwareConfig::PostStartupScriptBehavior::DOWNLOAD_AND_RUN_EVERY_START> => C<2>
 
 =back
 
@@ -1591,15 +1678,17 @@ Optional. Boot image metadata used for runtime upgradeability.
 
 =back
 
-=head3 Enum: VirtualMachineConfig::NicType
+=head3 Enum: Google::Cloud::Notebooks::V1::Runtime::VirtualMachineConfig::NicType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Runtime::VirtualMachineConfig::NicType> (e.g. C<Google::Cloud::Notebooks::V1::Runtime::VirtualMachineConfig::NicType::UNSPECIFIED_NIC_TYPE>).
 
 =over 4
 
-=item * C<UNSPECIFIED_NIC_TYPE> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::VirtualMachineConfig::NicType::UNSPECIFIED_NIC_TYPE> => C<0>
 
-=item * C<VIRTIO_NET> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::VirtualMachineConfig::NicType::VIRTIO_NET> => C<1>
 
-=item * C<GVNIC> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Runtime::VirtualMachineConfig::NicType::GVNIC> => C<2>
 
 =back
 

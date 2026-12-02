@@ -80,6 +80,8 @@
             "Test::Permissions" : "0"
          },
          "requires" : {
+            "Errno" : "0",
+            "Fcntl" : "0",
             "File::Glob" : "0",
             "File::Path" : "0",
             "File::stat" : "0",
@@ -113,6 +115,6 @@
          "x_repository" : "https://github.com/nigelhorne/Config-Abstraction"
       }
    },
-   "version" : "0.43",
+   "version" : "0.44",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }

@@ -699,25 +699,67 @@ EOF
     # Field: agent_sessions Type: 11 (.google.cloud.securitycenter.v2.AgentSession)
     # Field: agent_anomaly Type: 11 (.google.cloud.securitycenter.v2.AgentAnomaly)
 
-# Enum: Finding::State
+# Enum: Google::Cloud::Securitycenter::V2::Finding::Finding::State
+{
+    package Google::Cloud::Securitycenter::V2::Finding::Finding::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        INACTIVE => 2,
+    };
+}
 our $Finding_STATE_UNSPECIFIED = 0;
 our $Finding_ACTIVE = 1;
 our $Finding_INACTIVE = 2;
 
-# Enum: Finding::Severity
+# Enum: Google::Cloud::Securitycenter::V2::Finding::Finding::Severity
+{
+    package Google::Cloud::Securitycenter::V2::Finding::Finding::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        CRITICAL => 1,
+        HIGH => 2,
+        MEDIUM => 3,
+        LOW => 4,
+    };
+}
 our $Finding_SEVERITY_UNSPECIFIED = 0;
 our $Finding_CRITICAL = 1;
 our $Finding_HIGH = 2;
 our $Finding_MEDIUM = 3;
 our $Finding_LOW = 4;
 
-# Enum: Finding::Mute
+# Enum: Google::Cloud::Securitycenter::V2::Finding::Finding::Mute
+{
+    package Google::Cloud::Securitycenter::V2::Finding::Finding::Mute;
+    use constant {
+        MUTE_UNSPECIFIED => 0,
+        MUTED => 1,
+        UNMUTED => 2,
+        UNDEFINED => 3,
+    };
+}
 our $Finding_MUTE_UNSPECIFIED = 0;
 our $Finding_MUTED = 1;
 our $Finding_UNMUTED = 2;
 our $Finding_UNDEFINED = 3;
 
-# Enum: Finding::FindingClass
+# Enum: Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass
+{
+    package Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass;
+    use constant {
+        FINDING_CLASS_UNSPECIFIED => 0,
+        THREAT => 1,
+        VULNERABILITY => 2,
+        MISCONFIGURATION => 3,
+        OBSERVATION => 4,
+        SCC_ERROR => 5,
+        POSTURE_VIOLATION => 6,
+        TOXIC_COMBINATION => 7,
+        SENSITIVE_DATA_RISK => 8,
+        CHOKEPOINT => 9,
+    };
+}
 our $Finding_FINDING_CLASS_UNSPECIFIED = 0;
 our $Finding_THREAT = 1;
 our $Finding_VULNERABILITY = 2;
@@ -1275,71 +1317,79 @@ Details about behavior anomalies detected in AI agents.
 
 =back
 
-=head3 Enum: Finding::State
+=head3 Enum: Google::Cloud::Securitycenter::V2::Finding::Finding::State
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::Finding::Finding::State> (e.g. C<Google::Cloud::Securitycenter::V2::Finding::Finding::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::State::ACTIVE> => C<1>
 
-=item * C<INACTIVE> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::State::INACTIVE> => C<2>
 
 =back
 
-=head3 Enum: Finding::Severity
+=head3 Enum: Google::Cloud::Securitycenter::V2::Finding::Finding::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::Finding::Finding::Severity> (e.g. C<Google::Cloud::Securitycenter::V2::Finding::Finding::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<CRITICAL> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::Severity::CRITICAL> => C<1>
 
-=item * C<HIGH> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::Severity::HIGH> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::Severity::MEDIUM> => C<3>
 
-=item * C<LOW> => C<4>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::Severity::LOW> => C<4>
 
 =back
 
-=head3 Enum: Finding::Mute
+=head3 Enum: Google::Cloud::Securitycenter::V2::Finding::Finding::Mute
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::Finding::Finding::Mute> (e.g. C<Google::Cloud::Securitycenter::V2::Finding::Finding::Mute::MUTE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MUTE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::Mute::MUTE_UNSPECIFIED> => C<0>
 
-=item * C<MUTED> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::Mute::MUTED> => C<1>
 
-=item * C<UNMUTED> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::Mute::UNMUTED> => C<2>
 
-=item * C<UNDEFINED> => C<3>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::Mute::UNDEFINED> => C<3>
 
 =back
 
-=head3 Enum: Finding::FindingClass
+=head3 Enum: Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass> (e.g. C<Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass::FINDING_CLASS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FINDING_CLASS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass::FINDING_CLASS_UNSPECIFIED> => C<0>
 
-=item * C<THREAT> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass::THREAT> => C<1>
 
-=item * C<VULNERABILITY> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass::VULNERABILITY> => C<2>
 
-=item * C<MISCONFIGURATION> => C<3>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass::MISCONFIGURATION> => C<3>
 
-=item * C<OBSERVATION> => C<4>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass::OBSERVATION> => C<4>
 
-=item * C<SCC_ERROR> => C<5>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass::SCC_ERROR> => C<5>
 
-=item * C<POSTURE_VIOLATION> => C<6>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass::POSTURE_VIOLATION> => C<6>
 
-=item * C<TOXIC_COMBINATION> => C<7>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass::TOXIC_COMBINATION> => C<7>
 
-=item * C<SENSITIVE_DATA_RISK> => C<8>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass::SENSITIVE_DATA_RISK> => C<8>
 
-=item * C<CHOKEPOINT> => C<9>
+=item * C<Google::Cloud::Securitycenter::V2::Finding::Finding::FindingClass::CHOKEPOINT> => C<9>
 
 =back
 

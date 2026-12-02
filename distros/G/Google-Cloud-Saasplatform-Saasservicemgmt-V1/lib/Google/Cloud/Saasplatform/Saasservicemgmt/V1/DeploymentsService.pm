@@ -1367,22 +1367,6 @@ EOF
 # === Service Client: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::SaasDeploymentsClient ===
 package Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::SaasDeploymentsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::SaasDeploymentsClient
-
-Client stub representing the remote C<SaasDeployments> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<saasplatform.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1823,11 +1807,182 @@ Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService - Compiled 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::SaasDeploymentsClient->new();
+    my $resp   = $client->list_saas($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/saasplatform/saasservicemgmt/v1/deployments_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::SaasDeploymentsClient
+
+gRPC client stub for C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::SaasDeploymentsClient->new(
+        target      => 'saasplatform.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_saas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.ListSaas>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::ListSaasRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::ListSaasResponse> object.
+
+=item * B<get_saas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.GetSaas>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::GetSaasRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas> object.
+
+=item * B<create_saas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.CreateSaas>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::CreateSaasRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas> object.
+
+=item * B<update_saas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.UpdateSaas>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::UpdateSaasRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Saas> object.
+
+=item * B<delete_saas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.DeleteSaas>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::DeleteSaasRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_tenants>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.ListTenants>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::ListTenantsRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::ListTenantsResponse> object.
+
+=item * B<get_tenant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.GetTenant>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::GetTenantRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Tenant> object.
+
+=item * B<create_tenant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.CreateTenant>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::CreateTenantRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Tenant> object.
+
+=item * B<update_tenant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.UpdateTenant>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::UpdateTenantRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Tenant> object.
+
+=item * B<delete_tenant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.DeleteTenant>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::DeleteTenantRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_unit_kinds>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.ListUnitKinds>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::ListUnitKindsRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::ListUnitKindsResponse> object.
+
+=item * B<get_unit_kind>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.GetUnitKind>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::GetUnitKindRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitKind> object.
+
+=item * B<create_unit_kind>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.CreateUnitKind>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::CreateUnitKindRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitKind> object.
+
+=item * B<update_unit_kind>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.UpdateUnitKind>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::UpdateUnitKindRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitKind> object.
+
+=item * B<delete_unit_kind>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.DeleteUnitKind>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::DeleteUnitKindRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_units>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.ListUnits>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::ListUnitsRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::ListUnitsResponse> object.
+
+=item * B<get_unit>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.GetUnit>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::GetUnitRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit> object.
+
+=item * B<create_unit>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.CreateUnit>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::CreateUnitRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit> object.
+
+=item * B<update_unit>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.UpdateUnit>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::UpdateUnitRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Unit> object.
+
+=item * B<delete_unit>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.DeleteUnit>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::DeleteUnitRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_unit_operations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.ListUnitOperations>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::ListUnitOperationsRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::ListUnitOperationsResponse> object.
+
+=item * B<get_unit_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.GetUnitOperation>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::GetUnitOperationRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation> object.
+
+=item * B<create_unit_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.CreateUnitOperation>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::CreateUnitOperationRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation> object.
+
+=item * B<update_unit_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.UpdateUnitOperation>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::UpdateUnitOperationRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::UnitOperation> object.
+
+=item * B<delete_unit_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.DeleteUnitOperation>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::DeleteUnitOperationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_releases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.ListReleases>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::ListReleasesRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::ListReleasesResponse> object.
+
+=item * B<get_release>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.GetRelease>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::GetReleaseRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Release> object.
+
+=item * B<create_release>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.CreateRelease>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::CreateReleaseRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Release> object.
+
+=item * B<update_release>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.UpdateRelease>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::UpdateReleaseRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsResources::Release> object.
+
+=item * B<delete_release>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasDeployments.DeleteRelease>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService::DeleteReleaseRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

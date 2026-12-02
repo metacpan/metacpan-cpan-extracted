@@ -346,7 +346,17 @@ EOF
     # Field: backup_configured Type: 8 ()
     # Field: vaulted Type: 8 ()
 
-# Enum: ResourceBackupConfig::ResourceType
+# Enum: Google::Cloud::Backupdr::V1::ProtectionSummary::ResourceBackupConfig::ResourceType
+{
+    package Google::Cloud::Backupdr::V1::ProtectionSummary::ResourceBackupConfig::ResourceType;
+    use constant {
+        RESOURCE_TYPE_UNSPECIFIED => 0,
+        CLOUD_SQL_INSTANCE => 1,
+        COMPUTE_ENGINE_VM => 2,
+        COMPUTE_ENGINE_DISK => 3,
+        COMPUTE_ENGINE_REGIONAL_DISK => 4,
+    };
+}
 our $ResourceBackupConfig_RESOURCE_TYPE_UNSPECIFIED = 0;
 our $ResourceBackupConfig_CLOUD_SQL_INSTANCE = 1;
 our $ResourceBackupConfig_COMPUTE_ENGINE_VM = 2;
@@ -367,14 +377,33 @@ our $ResourceBackupConfig_COMPUTE_ENGINE_REGIONAL_DISK = 4;
     # Field: backup_dr_plan_config Type: 11 (.google.cloud.backupdr.v1.BackupDrPlanConfig)
     # Field: backup_dr_template_config Type: 11 (.google.cloud.backupdr.v1.BackupDrTemplateConfig)
 
-# Enum: BackupConfigDetails::Type
+# Enum: Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::Type
+{
+    package Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        CLOUD_SQL_INSTANCE_BACKUP_CONFIG => 1,
+        COMPUTE_ENGINE_RESOURCE_POLICY => 2,
+        BACKUPDR_BACKUP_PLAN => 3,
+        BACKUPDR_TEMPLATE => 4,
+    };
+}
 our $BackupConfigDetails_TYPE_UNSPECIFIED = 0;
 our $BackupConfigDetails_CLOUD_SQL_INSTANCE_BACKUP_CONFIG = 1;
 our $BackupConfigDetails_COMPUTE_ENGINE_RESOURCE_POLICY = 2;
 our $BackupConfigDetails_BACKUPDR_BACKUP_PLAN = 3;
 our $BackupConfigDetails_BACKUPDR_TEMPLATE = 4;
 
-# Enum: BackupConfigDetails::State
+# Enum: Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::State
+{
+    package Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        INACTIVE => 2,
+        ERROR => 3,
+    };
+}
 our $BackupConfigDetails_STATE_UNSPECIFIED = 0;
 our $BackupConfigDetails_ACTIVE = 1;
 our $BackupConfigDetails_INACTIVE = 2;
@@ -403,7 +432,16 @@ our $BackupConfigDetails_ERROR = 3;
     # Field: type Type: 14 (.google.cloud.backupdr.v1.BackupLocation.Type)
     # Field: location_id Type: 9 ()
 
-# Enum: BackupLocation::Type
+# Enum: Google::Cloud::Backupdr::V1::ProtectionSummary::BackupLocation::Type
+{
+    package Google::Cloud::Backupdr::V1::ProtectionSummary::BackupLocation::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        ZONAL => 1,
+        REGIONAL => 2,
+        MULTI_REGIONAL => 3,
+    };
+}
 our $BackupLocation_TYPE_UNSPECIFIED = 0;
 our $BackupLocation_ZONAL = 1;
 our $BackupLocation_REGIONAL = 2;
@@ -411,22 +449,6 @@ our $BackupLocation_MULTI_REGIONAL = 3;
 
 # === Service Client: Google::Cloud::Backupdr::V1::ProtectionSummary::BackupDrProtectionSummaryClient ===
 package Google::Cloud::Backupdr::V1::ProtectionSummary::BackupDrProtectionSummaryClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Backupdr::V1::ProtectionSummary::BackupDrProtectionSummaryClient
-
-Client stub representing the remote C<BackupDrProtectionSummary> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<backupdr.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -491,11 +513,37 @@ Google::Cloud::Backupdr::V1::ProtectionSummary - Compiled Protocol Buffers messa
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Backupdr::V1::ProtectionSummary::BackupDrProtectionSummaryClient->new();
+    my $resp   = $client->list_resource_backup_configs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/backupdr/v1/protection_summary.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Backupdr::V1::ProtectionSummary::BackupDrProtectionSummaryClient
+
+gRPC client stub for C<google.cloud.backupdr.v1.BackupDrProtectionSummary> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Backupdr::V1::ProtectionSummary::BackupDrProtectionSummaryClient->new(
+        target      => 'backupdr.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_resource_backup_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDrProtectionSummary.ListResourceBackupConfigs>.
+Accepts a C<Google::Cloud::Backupdr::V1::ProtectionSummary::ListResourceBackupConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::ProtectionSummary::ListResourceBackupConfigsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -652,19 +700,21 @@ set. set.
 
 =back
 
-=head3 Enum: ResourceBackupConfig::ResourceType
+=head3 Enum: Google::Cloud::Backupdr::V1::ProtectionSummary::ResourceBackupConfig::ResourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::ProtectionSummary::ResourceBackupConfig::ResourceType> (e.g. C<Google::Cloud::Backupdr::V1::ProtectionSummary::ResourceBackupConfig::ResourceType::RESOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::ResourceBackupConfig::ResourceType::RESOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_SQL_INSTANCE> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::ResourceBackupConfig::ResourceType::CLOUD_SQL_INSTANCE> => C<1>
 
-=item * C<COMPUTE_ENGINE_VM> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::ResourceBackupConfig::ResourceType::COMPUTE_ENGINE_VM> => C<2>
 
-=item * C<COMPUTE_ENGINE_DISK> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::ResourceBackupConfig::ResourceType::COMPUTE_ENGINE_DISK> => C<3>
 
-=item * C<COMPUTE_ENGINE_REGIONAL_DISK> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::ResourceBackupConfig::ResourceType::COMPUTE_ENGINE_REGIONAL_DISK> => C<4>
 
 =back
 
@@ -760,33 +810,37 @@ Google Cloud Backup and DR's Template specific data.
 
 =back
 
-=head3 Enum: BackupConfigDetails::Type
+=head3 Enum: Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::Type> (e.g. C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_SQL_INSTANCE_BACKUP_CONFIG> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::Type::CLOUD_SQL_INSTANCE_BACKUP_CONFIG> => C<1>
 
-=item * C<COMPUTE_ENGINE_RESOURCE_POLICY> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::Type::COMPUTE_ENGINE_RESOURCE_POLICY> => C<2>
 
-=item * C<BACKUPDR_BACKUP_PLAN> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::Type::BACKUPDR_BACKUP_PLAN> => C<3>
 
-=item * C<BACKUPDR_TEMPLATE> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::Type::BACKUPDR_TEMPLATE> => C<4>
 
 =back
 
-=head3 Enum: BackupConfigDetails::State
+=head3 Enum: Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::State> (e.g. C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::State::ACTIVE> => C<1>
 
-=item * C<INACTIVE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::State::INACTIVE> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupConfigDetails::State::ERROR> => C<3>
 
 =back
 
@@ -903,17 +957,19 @@ Output only. The id of the cloud location. Example: "us-central1"
 
 =back
 
-=head3 Enum: BackupLocation::Type
+=head3 Enum: Google::Cloud::Backupdr::V1::ProtectionSummary::BackupLocation::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupLocation::Type> (e.g. C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupLocation::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupLocation::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ZONAL> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupLocation::Type::ZONAL> => C<1>
 
-=item * C<REGIONAL> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupLocation::Type::REGIONAL> => C<2>
 
-=item * C<MULTI_REGIONAL> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::ProtectionSummary::BackupLocation::Type::MULTI_REGIONAL> => C<3>
 
 =back
 

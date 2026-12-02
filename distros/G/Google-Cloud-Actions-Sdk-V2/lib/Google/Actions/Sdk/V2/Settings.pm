@@ -186,7 +186,33 @@ EOF
     # Field: account_linking Type: 11 (.google.actions.sdk.v2.AccountLinking)
     # Field: selected_android_apps Type: 9 ()
 
-# Enum: Settings::Category
+# Enum: Google::Actions::Sdk::V2::Settings::Settings::Category
+{
+    package Google::Actions::Sdk::V2::Settings::Settings::Category;
+    use constant {
+        CATEGORY_UNSPECIFIED => 0,
+        BUSINESS_AND_FINANCE => 2,
+        EDUCATION_AND_REFERENCE => 3,
+        FOOD_AND_DRINK => 4,
+        GAMES_AND_TRIVIA => 5,
+        HEALTH_AND_FITNESS => 6,
+        KIDS_AND_FAMILY => 20,
+        LIFESTYLE => 7,
+        LOCAL => 8,
+        MOVIES_AND_TV => 9,
+        MUSIC_AND_AUDIO => 10,
+        NEWS => 1,
+        NOVELTY_AND_HUMOR => 11,
+        PRODUCTIVITY => 12,
+        SHOPPING => 13,
+        SOCIAL => 14,
+        SPORTS => 15,
+        TRAVEL_AND_TRANSPORTATION => 16,
+        UTILITIES => 17,
+        WEATHER => 18,
+        HOME_CONTROL => 19,
+    };
+}
 our $Settings_CATEGORY_UNSPECIFIED = 0;
 our $Settings_BUSINESS_AND_FINANCE = 2;
 our $Settings_EDUCATION_AND_REFERENCE = 3;
@@ -402,51 +428,53 @@ information.
 
 =back
 
-=head3 Enum: Settings::Category
+=head3 Enum: Google::Actions::Sdk::V2::Settings::Settings::Category
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Settings::Settings::Category> (e.g. C<Google::Actions::Sdk::V2::Settings::Settings::Category::CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<BUSINESS_AND_FINANCE> => C<2>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::BUSINESS_AND_FINANCE> => C<2>
 
-=item * C<EDUCATION_AND_REFERENCE> => C<3>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::EDUCATION_AND_REFERENCE> => C<3>
 
-=item * C<FOOD_AND_DRINK> => C<4>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::FOOD_AND_DRINK> => C<4>
 
-=item * C<GAMES_AND_TRIVIA> => C<5>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::GAMES_AND_TRIVIA> => C<5>
 
-=item * C<HEALTH_AND_FITNESS> => C<6>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::HEALTH_AND_FITNESS> => C<6>
 
-=item * C<KIDS_AND_FAMILY> => C<20>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::KIDS_AND_FAMILY> => C<20>
 
-=item * C<LIFESTYLE> => C<7>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::LIFESTYLE> => C<7>
 
-=item * C<LOCAL> => C<8>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::LOCAL> => C<8>
 
-=item * C<MOVIES_AND_TV> => C<9>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::MOVIES_AND_TV> => C<9>
 
-=item * C<MUSIC_AND_AUDIO> => C<10>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::MUSIC_AND_AUDIO> => C<10>
 
-=item * C<NEWS> => C<1>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::NEWS> => C<1>
 
-=item * C<NOVELTY_AND_HUMOR> => C<11>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::NOVELTY_AND_HUMOR> => C<11>
 
-=item * C<PRODUCTIVITY> => C<12>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::PRODUCTIVITY> => C<12>
 
-=item * C<SHOPPING> => C<13>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::SHOPPING> => C<13>
 
-=item * C<SOCIAL> => C<14>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::SOCIAL> => C<14>
 
-=item * C<SPORTS> => C<15>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::SPORTS> => C<15>
 
-=item * C<TRAVEL_AND_TRANSPORTATION> => C<16>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::TRAVEL_AND_TRANSPORTATION> => C<16>
 
-=item * C<UTILITIES> => C<17>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::UTILITIES> => C<17>
 
-=item * C<WEATHER> => C<18>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::WEATHER> => C<18>
 
-=item * C<HOME_CONTROL> => C<19>
+=item * C<Google::Actions::Sdk::V2::Settings::Settings::Category::HOME_CONTROL> => C<19>
 
 =back
 

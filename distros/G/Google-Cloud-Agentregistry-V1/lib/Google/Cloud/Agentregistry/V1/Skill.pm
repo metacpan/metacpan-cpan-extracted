@@ -399,11 +399,31 @@ EOF
     # Field: initial_revision Type: 11 (.google.cloud.agentregistry.v1.SkillRevision)
     # Field: scanning_config Type: 11 (.google.cloud.agentregistry.v1.ScanningConfig)
 
-# Enum: Skill::Type
+# Enum: Google::Cloud::Agentregistry::V1::Skill::Skill::Type
+{
+    package Google::Cloud::Agentregistry::V1::Skill::Skill::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        SIMPLE => 1,
+    };
+}
 our $Skill_TYPE_UNSPECIFIED = 0;
 our $Skill_SIMPLE = 1;
 
-# Enum: Skill::State
+# Enum: Google::Cloud::Agentregistry::V1::Skill::Skill::State
+{
+    package Google::Cloud::Agentregistry::V1::Skill::Skill::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STATE_CREATING => 1,
+        STATE_DRAFT => 2,
+        STATE_ACTIVE => 3,
+        STATE_DISABLED => 4,
+        STATE_DEPRECATED => 5,
+        STATE_DECOMMISSIONED => 6,
+        STATE_DELETING => 7,
+    };
+}
 our $Skill_STATE_UNSPECIFIED = 0;
 our $Skill_STATE_CREATING = 1;
 our $Skill_STATE_DRAFT = 2;
@@ -413,7 +433,18 @@ our $Skill_STATE_DEPRECATED = 5;
 our $Skill_STATE_DECOMMISSIONED = 6;
 our $Skill_STATE_DELETING = 7;
 
-# Enum: Skill::TargetState
+# Enum: Google::Cloud::Agentregistry::V1::Skill::Skill::TargetState
+{
+    package Google::Cloud::Agentregistry::V1::Skill::Skill::TargetState;
+    use constant {
+        TARGET_STATE_UNSPECIFIED => 0,
+        TARGET_STATE_DRAFT => 1,
+        TARGET_STATE_ACTIVE => 2,
+        TARGET_STATE_DISABLED => 3,
+        TARGET_STATE_DEPRECATED => 4,
+        TARGET_STATE_DECOMMISSIONED => 5,
+    };
+}
 our $Skill_TARGET_STATE_UNSPECIFIED = 0;
 our $Skill_TARGET_STATE_DRAFT = 1;
 our $Skill_TARGET_STATE_ACTIVE = 2;
@@ -425,7 +456,16 @@ our $Skill_TARGET_STATE_DECOMMISSIONED = 5;
     # Fields for ScanningConfig
     # Field: policy Type: 14 (.google.cloud.agentregistry.v1.ScanningConfig.Policy)
 
-# Enum: ScanningConfig::Policy
+# Enum: Google::Cloud::Agentregistry::V1::Skill::ScanningConfig::Policy
+{
+    package Google::Cloud::Agentregistry::V1::Skill::ScanningConfig::Policy;
+    use constant {
+        POLICY_UNSPECIFIED => 0,
+        DISABLED => 1,
+        ENABLED_BLOCKING => 2,
+        ENABLED_NONBLOCKING => 3,
+    };
+}
 our $ScanningConfig_POLICY_UNSPECIFIED = 0;
 our $ScanningConfig_DISABLED = 1;
 our $ScanningConfig_ENABLED_BLOCKING = 2;
@@ -456,7 +496,17 @@ our $ScanningConfig_ENABLED_NONBLOCKING = 3;
     # Field: uid Type: 9 ()
     # Field: scan_result Type: 11 (.google.cloud.agentregistry.v1.SkillRevision.ScanResult)
 
-# Enum: SkillRevision::State
+# Enum: Google::Cloud::Agentregistry::V1::Skill::SkillRevision::State
+{
+    package Google::Cloud::Agentregistry::V1::Skill::SkillRevision::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        FAILED => 3,
+        DELETING => 4,
+    };
+}
 our $SkillRevision_STATE_UNSPECIFIED = 0;
 our $SkillRevision_CREATING = 1;
 our $SkillRevision_ACTIVE = 2;
@@ -477,7 +527,16 @@ our $SkillRevision_DELETING = 4;
     # Field: documentation_uri Type: 9 ()
     # Field: support_uri Type: 9 ()
 
-# Enum: Publisher::PublisherTier
+# Enum: Google::Cloud::Agentregistry::V1::Skill::Publisher::PublisherTier
+{
+    package Google::Cloud::Agentregistry::V1::Skill::Publisher::PublisherTier;
+    use constant {
+        PUBLISHER_TIER_UNSPECIFIED => 0,
+        FIRST_PARTY => 1,
+        THIRD_PARTY => 2,
+        PRIVATE => 3,
+    };
+}
 our $Publisher_PUBLISHER_TIER_UNSPECIFIED = 0;
 our $Publisher_FIRST_PARTY = 1;
 our $Publisher_THIRD_PARTY = 2;
@@ -647,53 +706,59 @@ Optional. Optional. Scanning configuration for the skill.
 
 =back
 
-=head3 Enum: Skill::Type
+=head3 Enum: Google::Cloud::Agentregistry::V1::Skill::Skill::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Agentregistry::V1::Skill::Skill::Type> (e.g. C<Google::Cloud::Agentregistry::V1::Skill::Skill::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SIMPLE> => C<1>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::Type::SIMPLE> => C<1>
 
 =back
 
-=head3 Enum: Skill::State
+=head3 Enum: Google::Cloud::Agentregistry::V1::Skill::Skill::State
+
+Enum values are exposed as constants in C<Google::Cloud::Agentregistry::V1::Skill::Skill::State> (e.g. C<Google::Cloud::Agentregistry::V1::Skill::Skill::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STATE_CREATING> => C<1>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::State::STATE_CREATING> => C<1>
 
-=item * C<STATE_DRAFT> => C<2>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::State::STATE_DRAFT> => C<2>
 
-=item * C<STATE_ACTIVE> => C<3>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::State::STATE_ACTIVE> => C<3>
 
-=item * C<STATE_DISABLED> => C<4>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::State::STATE_DISABLED> => C<4>
 
-=item * C<STATE_DEPRECATED> => C<5>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::State::STATE_DEPRECATED> => C<5>
 
-=item * C<STATE_DECOMMISSIONED> => C<6>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::State::STATE_DECOMMISSIONED> => C<6>
 
-=item * C<STATE_DELETING> => C<7>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::State::STATE_DELETING> => C<7>
 
 =back
 
-=head3 Enum: Skill::TargetState
+=head3 Enum: Google::Cloud::Agentregistry::V1::Skill::Skill::TargetState
+
+Enum values are exposed as constants in C<Google::Cloud::Agentregistry::V1::Skill::Skill::TargetState> (e.g. C<Google::Cloud::Agentregistry::V1::Skill::Skill::TargetState::TARGET_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TARGET_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::TargetState::TARGET_STATE_UNSPECIFIED> => C<0>
 
-=item * C<TARGET_STATE_DRAFT> => C<1>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::TargetState::TARGET_STATE_DRAFT> => C<1>
 
-=item * C<TARGET_STATE_ACTIVE> => C<2>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::TargetState::TARGET_STATE_ACTIVE> => C<2>
 
-=item * C<TARGET_STATE_DISABLED> => C<3>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::TargetState::TARGET_STATE_DISABLED> => C<3>
 
-=item * C<TARGET_STATE_DEPRECATED> => C<4>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::TargetState::TARGET_STATE_DEPRECATED> => C<4>
 
-=item * C<TARGET_STATE_DECOMMISSIONED> => C<5>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Skill::TargetState::TARGET_STATE_DECOMMISSIONED> => C<5>
 
 =back
 
@@ -715,17 +780,19 @@ Optional. The security scanning policy.
 
 =back
 
-=head3 Enum: ScanningConfig::Policy
+=head3 Enum: Google::Cloud::Agentregistry::V1::Skill::ScanningConfig::Policy
+
+Enum values are exposed as constants in C<Google::Cloud::Agentregistry::V1::Skill::ScanningConfig::Policy> (e.g. C<Google::Cloud::Agentregistry::V1::Skill::ScanningConfig::Policy::POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::ScanningConfig::Policy::POLICY_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::ScanningConfig::Policy::DISABLED> => C<1>
 
-=item * C<ENABLED_BLOCKING> => C<2>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::ScanningConfig::Policy::ENABLED_BLOCKING> => C<2>
 
-=item * C<ENABLED_NONBLOCKING> => C<3>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::ScanningConfig::Policy::ENABLED_NONBLOCKING> => C<3>
 
 =back
 
@@ -868,19 +935,21 @@ Output only. Scan result of the skill revision.
 
 =back
 
-=head3 Enum: SkillRevision::State
+=head3 Enum: Google::Cloud::Agentregistry::V1::Skill::SkillRevision::State
+
+Enum values are exposed as constants in C<Google::Cloud::Agentregistry::V1::Skill::SkillRevision::State> (e.g. C<Google::Cloud::Agentregistry::V1::Skill::SkillRevision::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::SkillRevision::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::SkillRevision::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::SkillRevision::State::ACTIVE> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::SkillRevision::State::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::SkillRevision::State::DELETING> => C<4>
 
 =back
 
@@ -965,17 +1034,19 @@ Optional. URI pointing to the support portal or email.
 
 =back
 
-=head3 Enum: Publisher::PublisherTier
+=head3 Enum: Google::Cloud::Agentregistry::V1::Skill::Publisher::PublisherTier
+
+Enum values are exposed as constants in C<Google::Cloud::Agentregistry::V1::Skill::Publisher::PublisherTier> (e.g. C<Google::Cloud::Agentregistry::V1::Skill::Publisher::PublisherTier::PUBLISHER_TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PUBLISHER_TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Publisher::PublisherTier::PUBLISHER_TIER_UNSPECIFIED> => C<0>
 
-=item * C<FIRST_PARTY> => C<1>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Publisher::PublisherTier::FIRST_PARTY> => C<1>
 
-=item * C<THIRD_PARTY> => C<2>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Publisher::PublisherTier::THIRD_PARTY> => C<2>
 
-=item * C<PRIVATE> => C<3>
+=item * C<Google::Cloud::Agentregistry::V1::Skill::Publisher::PublisherTier::PRIVATE> => C<3>
 
 =back
 

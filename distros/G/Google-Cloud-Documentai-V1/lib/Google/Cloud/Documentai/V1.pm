@@ -15,13 +15,13 @@ use Google::Cloud::Documentai::V1::DocumentSchema;
 use Google::Cloud::Documentai::V1::Geometry;
 use Google::Cloud::Documentai::V1::OperationMetadata;
 use Google::Cloud::Documentai::V1::DocumentIo;
-use Google::Cloud::Documentai::V1::Document;
 use Google::Cloud::Documentai::V1::Evaluation;
 use Google::Cloud::Documentai::V1::ProcessorType;
+use Google::Cloud::Documentai::V1::Document;
 use Google::Cloud::Documentai::V1::Processor;
 use Google::Cloud::Documentai::V1::DocumentProcessorService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

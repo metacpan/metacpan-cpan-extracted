@@ -1041,7 +1041,15 @@ EOF
     # Field: start_date Type: 11 (.google.type.Date)
     # Field: end_date Type: 11 (.google.type.Date)
 
-# Enum: FrequencyOptions::Frequency
+# Enum: Google::Cloud::Storageinsights::V1::Storageinsights::FrequencyOptions::Frequency
+{
+    package Google::Cloud::Storageinsights::V1::Storageinsights::FrequencyOptions::Frequency;
+    use constant {
+        FREQUENCY_UNSPECIFIED => 0,
+        DAILY => 1,
+        WEEKLY => 2,
+    };
+}
 our $FrequencyOptions_FREQUENCY_UNSPECIFIED = 0;
 our $FrequencyOptions_DAILY = 1;
 our $FrequencyOptions_WEEKLY = 2;
@@ -1087,7 +1095,15 @@ our $FrequencyOptions_WEEKLY = 2;
     # Field: name Type: 9 ()
     # Field: type Type: 14 (.google.cloud.storageinsights.v1.Identity.IdentityType)
 
-# Enum: Identity::IdentityType
+# Enum: Google::Cloud::Storageinsights::V1::Storageinsights::Identity::IdentityType
+{
+    package Google::Cloud::Storageinsights::V1::Storageinsights::Identity::IdentityType;
+    use constant {
+        IDENTITY_TYPE_UNSPECIFIED => 0,
+        IDENTITY_TYPE_PER_CONFIG => 1,
+        IDENTITY_TYPE_PER_PROJECT => 2,
+    };
+}
 our $Identity_IDENTITY_TYPE_UNSPECIFIED = 0;
 our $Identity_IDENTITY_TYPE_PER_CONFIG = 1;
 our $Identity_IDENTITY_TYPE_PER_PROJECT = 2;
@@ -1117,7 +1133,17 @@ our $Identity_IDENTITY_TYPE_PER_PROJECT = 2;
     # Field: dataset_config_state Type: 14 (.google.cloud.storageinsights.v1.DatasetConfig.ConfigState)
     # Field: description Type: 9 ()
 
-# Enum: DatasetConfig::ConfigState
+# Enum: Google::Cloud::Storageinsights::V1::Storageinsights::DatasetConfig::ConfigState
+{
+    package Google::Cloud::Storageinsights::V1::Storageinsights::DatasetConfig::ConfigState;
+    use constant {
+        CONFIG_STATE_UNSPECIFIED => 0,
+        CONFIG_STATE_ACTIVE => 1,
+        CONFIG_STATE_VERIFICATION_IN_PROGRESS => 2,
+        CONFIG_STATE_CREATED => 3,
+        CONFIG_STATE_PROCESSING => 4,
+    };
+}
 our $DatasetConfig_CONFIG_STATE_UNSPECIFIED = 0;
 our $DatasetConfig_CONFIG_STATE_ACTIVE = 1;
 our $DatasetConfig_CONFIG_STATE_VERIFICATION_IN_PROGRESS = 2;
@@ -1178,22 +1204,6 @@ our $DatasetConfig_CONFIG_STATE_PROCESSING = 4;
 
 # === Service Client: Google::Cloud::Storageinsights::V1::Storageinsights::StorageInsightsClient ===
 package Google::Cloud::Storageinsights::V1::Storageinsights::StorageInsightsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Storageinsights::V1::Storageinsights::StorageInsightsClient
-
-Client stub representing the remote C<StorageInsights> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<storageinsights.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1427,11 +1437,102 @@ Google::Cloud::Storageinsights::V1::Storageinsights - Compiled Protocol Buffers 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Storageinsights::V1::Storageinsights::StorageInsightsClient->new();
+    my $resp   = $client->list_report_configs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/storageinsights/v1/storageinsights.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Storageinsights::V1::Storageinsights::StorageInsightsClient
+
+gRPC client stub for C<google.cloud.storageinsights.v1.StorageInsights> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Storageinsights::V1::Storageinsights::StorageInsightsClient->new(
+        target      => 'storageinsights.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_report_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.ListReportConfigs>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::ListReportConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Storageinsights::V1::Storageinsights::ListReportConfigsResponse> object.
+
+=item * B<get_report_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.GetReportConfig>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::GetReportConfigRequest> object (or hashref) and returns a C<Google::Cloud::Storageinsights::V1::Storageinsights::ReportConfig> object.
+
+=item * B<create_report_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.CreateReportConfig>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::CreateReportConfigRequest> object (or hashref) and returns a C<Google::Cloud::Storageinsights::V1::Storageinsights::ReportConfig> object.
+
+=item * B<update_report_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.UpdateReportConfig>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::UpdateReportConfigRequest> object (or hashref) and returns a C<Google::Cloud::Storageinsights::V1::Storageinsights::ReportConfig> object.
+
+=item * B<delete_report_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.DeleteReportConfig>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::DeleteReportConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_report_details>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.ListReportDetails>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::ListReportDetailsRequest> object (or hashref) and returns a C<Google::Cloud::Storageinsights::V1::Storageinsights::ListReportDetailsResponse> object.
+
+=item * B<get_report_detail>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.GetReportDetail>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::GetReportDetailRequest> object (or hashref) and returns a C<Google::Cloud::Storageinsights::V1::Storageinsights::ReportDetail> object.
+
+=item * B<list_dataset_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.ListDatasetConfigs>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::ListDatasetConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Storageinsights::V1::Storageinsights::ListDatasetConfigsResponse> object.
+
+=item * B<get_dataset_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.GetDatasetConfig>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::GetDatasetConfigRequest> object (or hashref) and returns a C<Google::Cloud::Storageinsights::V1::Storageinsights::DatasetConfig> object.
+
+=item * B<create_dataset_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.CreateDatasetConfig>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::CreateDatasetConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_dataset_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.UpdateDatasetConfig>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::UpdateDatasetConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_dataset_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.DeleteDatasetConfig>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::DeleteDatasetConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<link_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.LinkDataset>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::LinkDatasetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<unlink_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storageinsights.v1.StorageInsights.UnlinkDataset>.
+Accepts a C<Google::Cloud::Storageinsights::V1::Storageinsights::UnlinkDatasetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1911,15 +2012,17 @@ UTC time zone.
 
 =back
 
-=head3 Enum: FrequencyOptions::Frequency
+=head3 Enum: Google::Cloud::Storageinsights::V1::Storageinsights::FrequencyOptions::Frequency
+
+Enum values are exposed as constants in C<Google::Cloud::Storageinsights::V1::Storageinsights::FrequencyOptions::Frequency> (e.g. C<Google::Cloud::Storageinsights::V1::Storageinsights::FrequencyOptions::Frequency::FREQUENCY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FREQUENCY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Storageinsights::V1::Storageinsights::FrequencyOptions::Frequency::FREQUENCY_UNSPECIFIED> => C<0>
 
-=item * C<DAILY> => C<1>
+=item * C<Google::Cloud::Storageinsights::V1::Storageinsights::FrequencyOptions::Frequency::DAILY> => C<1>
 
-=item * C<WEEKLY> => C<2>
+=item * C<Google::Cloud::Storageinsights::V1::Storageinsights::FrequencyOptions::Frequency::WEEKLY> => C<2>
 
 =back
 
@@ -2133,15 +2236,17 @@ Type of identity to use for the datasetConfig.
 
 =back
 
-=head3 Enum: Identity::IdentityType
+=head3 Enum: Google::Cloud::Storageinsights::V1::Storageinsights::Identity::IdentityType
+
+Enum values are exposed as constants in C<Google::Cloud::Storageinsights::V1::Storageinsights::Identity::IdentityType> (e.g. C<Google::Cloud::Storageinsights::V1::Storageinsights::Identity::IdentityType::IDENTITY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IDENTITY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Storageinsights::V1::Storageinsights::Identity::IdentityType::IDENTITY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IDENTITY_TYPE_PER_CONFIG> => C<1>
+=item * C<Google::Cloud::Storageinsights::V1::Storageinsights::Identity::IdentityType::IDENTITY_TYPE_PER_CONFIG> => C<1>
 
-=item * C<IDENTITY_TYPE_PER_PROJECT> => C<2>
+=item * C<Google::Cloud::Storageinsights::V1::Storageinsights::Identity::IdentityType::IDENTITY_TYPE_PER_PROJECT> => C<2>
 
 =back
 
@@ -2304,19 +2409,21 @@ Maximum length: 256 characters.
 
 =back
 
-=head3 Enum: DatasetConfig::ConfigState
+=head3 Enum: Google::Cloud::Storageinsights::V1::Storageinsights::DatasetConfig::ConfigState
+
+Enum values are exposed as constants in C<Google::Cloud::Storageinsights::V1::Storageinsights::DatasetConfig::ConfigState> (e.g. C<Google::Cloud::Storageinsights::V1::Storageinsights::DatasetConfig::ConfigState::CONFIG_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONFIG_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Storageinsights::V1::Storageinsights::DatasetConfig::ConfigState::CONFIG_STATE_UNSPECIFIED> => C<0>
 
-=item * C<CONFIG_STATE_ACTIVE> => C<1>
+=item * C<Google::Cloud::Storageinsights::V1::Storageinsights::DatasetConfig::ConfigState::CONFIG_STATE_ACTIVE> => C<1>
 
-=item * C<CONFIG_STATE_VERIFICATION_IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Storageinsights::V1::Storageinsights::DatasetConfig::ConfigState::CONFIG_STATE_VERIFICATION_IN_PROGRESS> => C<2>
 
-=item * C<CONFIG_STATE_CREATED> => C<3>
+=item * C<Google::Cloud::Storageinsights::V1::Storageinsights::DatasetConfig::ConfigState::CONFIG_STATE_CREATED> => C<3>
 
-=item * C<CONFIG_STATE_PROCESSING> => C<4>
+=item * C<Google::Cloud::Storageinsights::V1::Storageinsights::DatasetConfig::ConfigState::CONFIG_STATE_PROCESSING> => C<4>
 
 =back
 

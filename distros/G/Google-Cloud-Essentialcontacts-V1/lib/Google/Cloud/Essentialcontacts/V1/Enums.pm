@@ -80,6 +80,32 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory ===
+{
+    package Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory;
+    use constant {
+        NOTIFICATION_CATEGORY_UNSPECIFIED => 0,
+        ALL => 2,
+        SUSPENSION => 3,
+        SECURITY => 5,
+        TECHNICAL => 6,
+        BILLING => 7,
+        LEGAL => 8,
+        PRODUCT_UPDATES => 9,
+        TECHNICAL_INCIDENTS => 10,
+    };
+}
+
+# === Enum: Google::Cloud::Essentialcontacts::V1::Enums::ValidationState ===
+{
+    package Google::Cloud::Essentialcontacts::V1::Enums::ValidationState;
+    use constant {
+        VALIDATION_STATE_UNSPECIFIED => 0,
+        VALID => 1,
+        INVALID => 2,
+    };
+}
+
 # Message definitions
 
 1;
@@ -97,6 +123,48 @@ Google::Cloud::Essentialcontacts::V1::Enums - Compiled Protocol Buffers messages
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/essentialcontacts/v1/enums.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory> (e.g. C<Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory::NOTIFICATION_CATEGORY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory::NOTIFICATION_CATEGORY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory::ALL> => C<2>
+
+=item * C<Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory::SUSPENSION> => C<3>
+
+=item * C<Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory::SECURITY> => C<5>
+
+=item * C<Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory::TECHNICAL> => C<6>
+
+=item * C<Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory::BILLING> => C<7>
+
+=item * C<Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory::LEGAL> => C<8>
+
+=item * C<Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory::PRODUCT_UPDATES> => C<9>
+
+=item * C<Google::Cloud::Essentialcontacts::V1::Enums::NotificationCategory::TECHNICAL_INCIDENTS> => C<10>
+
+=back
+
+=head2 Google::Cloud::Essentialcontacts::V1::Enums::ValidationState
+
+Enum values are exposed as constants in C<Google::Cloud::Essentialcontacts::V1::Enums::ValidationState> (e.g. C<Google::Cloud::Essentialcontacts::V1::Enums::ValidationState::VALIDATION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Essentialcontacts::V1::Enums::ValidationState::VALIDATION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Essentialcontacts::V1::Enums::ValidationState::VALID> => C<1>
+
+=item * C<Google::Cloud::Essentialcontacts::V1::Enums::ValidationState::INVALID> => C<2>
+
+=back
 
 =head1 SEE ALSO
 

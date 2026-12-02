@@ -382,22 +382,6 @@ EOF
 # === Service Client: Google::Monitoring::V3::ServiceService::ServiceMonitoringServiceClient ===
 package Google::Monitoring::V3::ServiceService::ServiceMonitoringServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Monitoring::V3::ServiceService::ServiceMonitoringServiceClient
-
-Client stub representing the remote C<ServiceMonitoringService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<monitoring.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -577,11 +561,82 @@ Google::Monitoring::V3::ServiceService - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Monitoring::V3::ServiceService::ServiceMonitoringServiceClient->new();
+    my $resp   = $client->create_service($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/monitoring/v3/service_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Monitoring::V3::ServiceService::ServiceMonitoringServiceClient
+
+gRPC client stub for C<google.monitoring.v3.ServiceMonitoringService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Monitoring::V3::ServiceService::ServiceMonitoringServiceClient->new(
+        target      => 'monitoring.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.ServiceMonitoringService.CreateService>.
+Accepts a C<Google::Monitoring::V3::ServiceService::CreateServiceRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Service::Service> object.
+
+=item * B<get_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.ServiceMonitoringService.GetService>.
+Accepts a C<Google::Monitoring::V3::ServiceService::GetServiceRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Service::Service> object.
+
+=item * B<list_services>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.ServiceMonitoringService.ListServices>.
+Accepts a C<Google::Monitoring::V3::ServiceService::ListServicesRequest> object (or hashref) and returns a C<Google::Monitoring::V3::ServiceService::ListServicesResponse> object.
+
+=item * B<update_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.ServiceMonitoringService.UpdateService>.
+Accepts a C<Google::Monitoring::V3::ServiceService::UpdateServiceRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Service::Service> object.
+
+=item * B<delete_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.ServiceMonitoringService.DeleteService>.
+Accepts a C<Google::Monitoring::V3::ServiceService::DeleteServiceRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_service_level_objective>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.ServiceMonitoringService.CreateServiceLevelObjective>.
+Accepts a C<Google::Monitoring::V3::ServiceService::CreateServiceLevelObjectiveRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Service::ServiceLevelObjective> object.
+
+=item * B<get_service_level_objective>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.ServiceMonitoringService.GetServiceLevelObjective>.
+Accepts a C<Google::Monitoring::V3::ServiceService::GetServiceLevelObjectiveRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Service::ServiceLevelObjective> object.
+
+=item * B<list_service_level_objectives>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.ServiceMonitoringService.ListServiceLevelObjectives>.
+Accepts a C<Google::Monitoring::V3::ServiceService::ListServiceLevelObjectivesRequest> object (or hashref) and returns a C<Google::Monitoring::V3::ServiceService::ListServiceLevelObjectivesResponse> object.
+
+=item * B<update_service_level_objective>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.ServiceMonitoringService.UpdateServiceLevelObjective>.
+Accepts a C<Google::Monitoring::V3::ServiceService::UpdateServiceLevelObjectiveRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Service::ServiceLevelObjective> object.
+
+=item * B<delete_service_level_objective>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.ServiceMonitoringService.DeleteServiceLevelObjective>.
+Accepts a C<Google::Monitoring::V3::ServiceService::DeleteServiceLevelObjectiveRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

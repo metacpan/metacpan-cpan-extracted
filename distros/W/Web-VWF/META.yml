@@ -112,5 +112,5 @@ requires:
 resources:
   bugtracker: https://github.com/nigelhorne/Web-VWF/issues
   repository: https://github.com/nigelhorne/Web-VWF.git
-version: 0.004.2
+version: 0.004.3
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

@@ -6,7 +6,7 @@ use strict;
 use warnings;
 # use diagnostics;
 
-use version; our $VERSION = version->declare('0.004.2');
+use version; our $VERSION = version->declare('0.004.3');
 
 # TODO: Try Log::Any::Adapter::Abstraction instead of Log::Any
 
@@ -194,7 +194,7 @@ Web::VWF - Versatile Web Framework - easily build a website to support different
 
 =head1 VERSION
 
-Version 0.004.2
+Version 0.004.3
 
 =head1 SYNOPSIS
 
@@ -584,11 +584,12 @@ shown.  Default: 100.
 =item C<security.rate_limiting.max_requests_hard>
 
 After which the request is refused.  Default: one and a half times
-C<max_requests>.
+C<max_requests>.  Requests answered with the CAPTCHA count towards it.
 
 =item C<security.rate_limiting.time_window>
 
-A duration such as C<60s> or C<5 minutes>.  Default: C<60s>.
+A duration such as C<60s> or C<5 minutes>.  Default: C<60s>.  Requests are
+counted in a window of this length, which starts with the first of them.
 
 =item C<security.rate_limiting.captcha_bypass_duration>
 
@@ -1262,18 +1263,18 @@ sub _doit
 	my $captcha_bypass_key = "$self->{script_name}:captcha_bypass:$client_ip";
 	my $has_captcha_bypass = $rate_limit_cache->get($captcha_bypass_key);
 
-	# Read the current request count for this IP from the sliding-window cache.
-	my $request_count = $rate_limit_cache->get("$self->{script_name}:rate_limit:$client_ip") || 0;
-
 	# Allow the thresholds to be tuned via the config file; fall back to the
 	# compile-time constants if the stanza is missing.
 	my $max_requests = $config->{'security'}->{'rate_limiting'}->{'max_requests'} || $MAX_REQUESTS;
 	my $max_requests_hard = $config->{'security'}->{'rate_limiting'}->{'max_requests_hard'} || ($max_requests * 1.5);
 
-	# The rate-limit window, as a CHI duration for the counter's TTL, and in
-	# seconds for the Retry-After header (RFC 9110 section 10.2.3)
+	# This client's count in the present rate-limit window, and what is left of
+	# that window for the Retry-After header (RFC 9110 section 10.2.3)
+	my $rate_limit_key = "$self->{script_name}:rate_limit:$client_ip";
 	my $time_window = $config->{'security'}->{'rate_limiting'}->{'time_window'} || $TIME_WINDOW;
-	my $retry_after = duration_seconds($time_window);
+	my $window = _rate_window($rate_limit_cache, $rate_limit_key, duration_seconds($time_window));
+	my $request_count = $window->{'count'};
+	my $retry_after = $window->{'expires'} - time();
 
 	# Check if this is a CAPTCHA verification attempt
 	if ($info->param('g-recaptcha-response')) {
@@ -1294,7 +1295,7 @@ sub _doit
 				# CAPTCHA verified - grant bypass
 				my $bypass_duration = $config->{'security'}->{'rate_limiting'}->{'captcha_bypass_duration'} || '300s';
 				$rate_limit_cache->set($captcha_bypass_key, 1, $bypass_duration);
-				$rate_limit_cache->set("$self->{script_name}:rate_limit:$client_ip", 0, '60s'); # Reset counter
+				$rate_limit_cache->remove($rate_limit_key);	# Reset the counter
 
 				$logger->info("CAPTCHA verified for $client_ip - rate limit bypass granted");
 				$has_captcha_bypass = 1;
@@ -1354,6 +1355,14 @@ sub _doit
 
 	my $cachedir = Web::VWF::Utils::env_cache_dir() || $params{'cachedir'} || $config->{disc_cache}->{root_dir} || File::Spec->catfile($tmpdir, 'cache');
 
+	# Count this request before the limits are applied, because the ones answered
+	# with a CAPTCHA must count too or the hard limit is never reached.
+	# $request_count stays the number before this one.  The expiry is the end of
+	# the window that is already running, so that further requests do not put it
+	# off.
+	$window->{'count'}++;
+	$rate_limit_cache->set($rate_limit_key, $window, { expires_at => $window->{'expires'} });
+
 	# Rate limit by IP (unless bypassed)
 	unless($has_captcha_bypass || grep { $_ eq $client_ip } @rate_limit_trusted_ips) {
 		if ($request_count >= $max_requests_hard) {
@@ -1376,20 +1385,25 @@ sub _doit
 					config => $config,
 				});
 
-				print 'Status: 429 ', HTTP::Status::status_message(429), "\n";
-				print $display->as_string({
-					'Retry-After' => $retry_after,
-					Retry_After => $retry_after,
-					hard_block => 1,
-					request_count => $request_count,
-				});
+				# new() returns undef when it refuses the client, for example
+				# when its own throttle has tripped
+				if($display) {
+					print 'Status: 429 ', HTTP::Status::status_message(429), "\n";
+					print $display->as_string({
+						'Retry-After' => $retry_after,
+						Retry_After => $retry_after,
+						hard_block => 1,
+						request_count => $request_count,
+					});
 
-				$self->_vwflog($vwflog, $info, $lingua, $syslog, 'Hard rate limit - CAPTCHA shown', $log, $request_start);
-				return;
+					$self->_vwflog($vwflog, $info, $lingua, $syslog, 'Hard rate limit - CAPTCHA shown', $log, $request_start);
+					return;
+				}
+				$logger->info("Unable to show captcha page - request count = $request_count");
 			}
 
 			# No CAPTCHA to offer, so block until the window expires
-			$logger->warn("Hard rate limit exceeded for $client_ip ($request_count requests)");
+			$logger->warn("Hard rate limit exceeded for $client_ip ($request_count requests)") unless($recaptcha_config && $recaptcha_config->{enabled});
 			send_error(status => 429, body => "Too many requests - try again later\n", headers => "Retry-After: $retry_after\n");
 			$self->_vwflog($vwflog, $info, $lingua, $syslog, 'Hard rate limit', $log, $request_start);
 			return;
@@ -1423,22 +1437,16 @@ sub _doit
 
 					$self->_vwflog($vwflog, $info, $lingua, $syslog, 'Soft rate limit - CAPTCHA shown', $log, $request_start);
 				} else {
-					my $error = $@;
-					if($error) {
-						$logger->error($error);
-					} else {
-						$logger->error("Unable to show captcha page - request count = $request_count");
-					}
+					# Not an error: new() refuses clients on purpose.  Something
+					# must still be sent, or the web server reports a 500.
+					$logger->info("Unable to show captcha page - request count = $request_count");
+					send_error(status => 429, body => "Too many requests - try again later\n", headers => "Retry-After: $retry_after\n");
 					$self->_vwflog($vwflog, $info, $lingua, $syslog, 'Soft rate limit - CAPTCHA not shown', $log, $request_start);
 				}
 				return;
 			}
 		}
 	}
-
-	# Commit the incremented request count back to the sliding-window cache.
-	# The TTL is the rate-limit window; the counter expires automatically.
-	$rate_limit_cache->set("$self->{script_name}:rate_limit:$client_ip", $request_count + 1, $time_window);
 
 	# A request with no page parameter cannot be dispatched; send a 300
 	# response listing the known valid pages instead.
@@ -2179,6 +2187,20 @@ sub _set_data_loggers
 	$self->{vwf_log}->set_logger($logger) if($self->{vwf_log});
 }
 
+# The rate-limit window that a client is in: { count => requests so far,
+# expires => when the window ends }.  A new, empty, window starts when there is
+# none or the old one has ended.  A bare number, which 0.004.2 and earlier
+# stored under the same key, counts as none.
+sub _rate_window
+{
+	my($cache, $key, $seconds) = @_;
+
+	my $window = $cache->get($key);
+	return $window if((ref($window) eq 'HASH') && ($window->{'expires'} > time()));
+
+	return { count => 0, expires => time() + $seconds };
+}
+
 # Convert a CHI-style duration ('60s', '2 minutes', '90') to whole seconds
 sub duration_seconds
 {
@@ -2429,7 +2451,7 @@ Nigel Horne, C<< <njh at nigelhorne.com> >>
 
 =head1 LICENCE AND COPYRIGHT
 
-Copyright 2010-2026 Nigel Horne.
+Copyright 2026 Nigel Horne.
 
 Usage is subject to the GPL2 licence terms.
 If you use it,

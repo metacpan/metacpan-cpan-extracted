@@ -170,6 +170,59 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Severity ===
+{
+    package Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        INFORMATIONAL => 1,
+        LOW => 2,
+        MEDIUM => 3,
+        HIGH => 4,
+        CRITICAL => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatType ===
+{
+    package Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatType;
+    use constant {
+        THREAT_TYPE_UNSPECIFIED => 0,
+        UNKNOWN => 1,
+        VULNERABILITY => 2,
+        ANTIVIRUS => 3,
+        SPYWARE => 4,
+        DNS => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatAction ===
+{
+    package Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatAction;
+    use constant {
+        THREAT_ACTION_UNSPECIFIED => 0,
+        DEFAULT_ACTION => 4,
+        ALLOW => 1,
+        ALERT => 2,
+        DENY => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol ===
+{
+    package Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol;
+    use constant {
+        PROTOCOL_UNSPECIFIED => 0,
+        SMTP => 1,
+        SMB => 2,
+        POP3 => 3,
+        IMAP => 4,
+        HTTP2 => 5,
+        HTTP => 6,
+        FTP => 7,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatPreventionProfile ===
@@ -229,6 +282,90 @@ Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention - Compi
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networksecurity/v1/security_profile_group_threatprevention.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Severity> (e.g. C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Severity::SEVERITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Severity::SEVERITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Severity::INFORMATIONAL> => C<1>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Severity::LOW> => C<2>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Severity::MEDIUM> => C<3>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Severity::HIGH> => C<4>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Severity::CRITICAL> => C<5>
+
+=back
+
+=head2 Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatType
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatType> (e.g. C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatType::THREAT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatType::THREAT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatType::UNKNOWN> => C<1>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatType::VULNERABILITY> => C<2>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatType::ANTIVIRUS> => C<3>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatType::SPYWARE> => C<4>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatType::DNS> => C<5>
+
+=back
+
+=head2 Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatAction
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatAction> (e.g. C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatAction::THREAT_ACTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatAction::THREAT_ACTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatAction::DEFAULT_ACTION> => C<4>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatAction::ALLOW> => C<1>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatAction::ALERT> => C<2>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::ThreatAction::DENY> => C<3>
+
+=back
+
+=head2 Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol> (e.g. C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol::PROTOCOL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol::PROTOCOL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol::SMTP> => C<1>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol::SMB> => C<2>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol::POP3> => C<3>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol::IMAP> => C<4>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol::HTTP2> => C<5>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol::HTTP> => C<6>
+
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupThreatprevention::Protocol::FTP> => C<7>
+
+=back
 
 =head1 MESSAGES
 

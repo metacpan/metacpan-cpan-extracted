@@ -15,12 +15,12 @@ l'expérience.
 
 En parallèle,  d'octobre 2023  à février 2024,  j'ai travaillé  sur un
 module Raku `Arithmetic::PaperAndPencil`. Et une fois ce module publié
-sur zef, je me suis rendu compte que je pourrais très bien réécrire ce
+sur zef, je me  suis rendu compte que je pourrais  très bien porter ce
 module en Perl  et que cela me donnerait l'occasion  d'apprendre et de
 pratiquer la programmation avec Corinna.
 
 Ce texte ne donne aucune  information sur les fonctionnalités. Si vous
-souhaitez avoir des informations sur  comment faire des calcul avec un
+souhaitez avoir des informations sur comment faire des calculs avec un
 papier et un crayon, reportez-vous au
 [dépôt Github du module Raku](https://github.com/jforget/raku-Arithmetic-PaperAndPencil)
 et à la
@@ -36,8 +36,15 @@ Environnement technique
 
 Ma machine tourne sous Devuan 4, avec Perl 5.32.1. J'ai donc installé
 [perlbrew 0.91](https://metacpan.org/dist/App-perlbrew/view/script/perlbrew)
-avec le gestionnaire  de paquets et et j'ai installé  Perl 5.38.2 avec
+avec le gestionnaire  de paquets et j'ai installé  Perl 5.38.2 avec
 Perlbrew.
+
+Pour le  développement de la  version 0.0.2, j'ai utilisé  Perl 5.42.3
+avec Perlbrew. Le module `HTTP::Tiny`  présente des problèmes lors des
+tests  intégrés.   J'ai  donc  installé  Perl   5.42.3  avec  l'option
+`--notest` de Perlbrew (l'option `--force`  continue à tenir compte de
+l'échec   sur  `HTTP::Tiny`   et  à   interrompre  l'installation   de
+l'interpréteur).
 
 Initialisation
 --------------
@@ -59,7 +66,8 @@ _discouraged_ (« déconseillé »).
 
 Toujours  est-il  que  j'ai  l'impression  que  `ExtUtils::MakeMaker`,
 malgré tous ses défauts, a  un avenir plus pérenne que `Module::Build`
-et j'ai donc adopté `EUMM` pour mon module.
+et j'ai donc adopté `EUMM` pour mon module. Vienne l'hiver, hurle avec
+les loups.
 
 Lors de  l'initialisation, j'ai  oublié de  demander la  génération du
 fichier   `.gitignore`.   Je   l'ai  récupéré   ensuite   en   lançant
@@ -75,7 +83,7 @@ par la  multiplication en  jalousie, une  partie de  la multiplication
 standard, l'addition,  la fin de  la multiplication standard,  puis la
 conversion  d'une base  à l'autre  avec le  procédé multiplicatif  (ou
 Horner),  la soustraction,  et ainsi  de suite.  Pour le  module Perl,
-comme  j'ai  un modèle  avec  le  module  Raku, je  progresserai  plus
+comme  j'ai  un  modèle  avec  le module  Raku,  j'ai  progressé  plus
 logiquement,  d'abord  l'addition,  puis   la  soustraction,  puis  la
 multiplication et ses variantes et ainsi de suite.
 
@@ -117,6 +125,11 @@ donc la correspondance.
 | 20-conversion-div.rakutest  | 19-conversion-div.t        |
 | 21-gcd.rakutest             | 20-gcd.t                   |
 | 22-russ-mult.rakutest       | 12-russ-mult.t             |
+| 23-file-output.rakutest     | 21-file-output.t           |
+| 24-file-output.rakutest     | 22-file-output.t           |
+| 25-skip-zero.rakutest       | 23-skip-zero.t             |
+| 26-iron-div.rakutest         | 24-iron-div.t             |
+| 27-conversion-light.rakutest | 25-conversion-light.t     |
 
 Premières impressions sur Corinna
 ---------------------------------
@@ -132,12 +145,17 @@ qui me dispenserait d'écrire les accesseurs élémentaires. Éh bien non,
 les attributs `:reader` ne sont pas  implémentés en 5.38.2 et j'ai été
 obligé d'écrire les cinq accesseurs  des cinq champs de `A::P&P::Char`
 et  les 19  accesseurs des  19 champs  de `A::P&P::Action`.  Peut-être
-devrais-je installer Perl 5.39.xx avec perlbrew ?
+devrais-je installer  Perl 5.39.xx avec  perlbrew ? Un peu  plus tard,
+j'ai développé la version 0.0.2 avec  Perl 5.42.xx et ô joie, bonheur,
+allégresse,  les attributs  `:reader`  sont disponibles.  Et même  les
+attributs `:writer` !
 
 Ultérieurement, quand  j'ai activé le test  standard `pod-coverage.t`,
 cela a provoqué de nombreuses  erreurs, car avec une méthode explicite
 pour chaque attribut, le texte POD était incomplet, je devrais ajouter
-de la documentation pour chacune de ces méthodes.
+de  la   documentation  pour   chacune  de   ces  méthodes.   Lors  du
+développement de  la version 0.0.2,  l'utilisation de la  version Perl
+5.42.xx n'y change rien.
 
 Une autre  mauvaise surprise :  lorsque je lance  un fichier  de test,
 j'obtiens  quelques messages  `class is  experimental` et  de nombreux
@@ -146,7 +164,6 @@ j'ai réussi à m'en débarasser en complétant
 
 ```
 use feature qw/class/;
-
 ```
 
 en :
@@ -154,8 +171,9 @@ en :
 ```
 use feature      qw/class/;
 use experimental qw/class/;
-
 ```
+
+C'est toujours valable avec Perl 5.42.
 
 Au début, j'ai imité le style de la
 [documentation Corinna](https://github.com/Perl-Apollo/Corinna/blob/master/pod/perlclasstut.pod)
@@ -507,6 +525,9 @@ l'[opérateur Vénus](https://metacpan.org/dist/perlsecret/view/lib/perlsecret.p
 pour tester les résultats booléens sous la forme `0` ou `1`
 et l'[opérateur landau](https://metacpan.org/dist/perlsecret/view/lib/perlsecret.pod#Baby-cart)
 pour insérer des appels de méthode dans des chaînes de caractères.
+Cela dit,
+l'[opérateur bang-bang](https://metacpan.org/dist/perlsecret/view/lib/perlsecret.pod#Bang-bang)
+aurait été mieux approprié pour la conversion en booléens.
 
 ### Problèmes pour la méthode `addition`
 
@@ -729,6 +750,22 @@ chiffre initial, mais le rang du chiffre dans la chaîne complète. Donc
       my $old_digit = substr($number->value, $op1, 1);
 ```
 
+Lors du  portage en Perl  de l'option `light`  de la conversion,  il a
+fallu que je  tienne compte de l'attribut `hide`  (cacher) de certains
+chiffres. Le portage simple des lignes Raku telles que :
+
+```
+      my $r2val = @l[1]<val>; if  @l[1]<hide>  { $r2val = ''; } # Raku
+      my $r2val = $l[1]{val}; if ($l[1]{hide}) { $r2val = ''; } # Perl
+```
+
+provoquait parfois  l'autovivication d'un poste dans  le tableau `@l`.
+J'ai donc dû adapter cette définition en renversant la logique :
+
+```
+      my $r2val = ''; unless (@l <= 1 or $l[1]{hide}) { $r2val = $l[1]{val}; }
+```
+
 ### Problèmes lors de la préparation du module
 
 Pendant le développement, j'ai testé les classes, méthodes et routines
@@ -777,7 +814,9 @@ de  couverture du  POD  signale l'absence  de  documentation pour  les
 accesseurs des  classes déclarées (sauf  les quelques fois  où j'avais
 quelque chose  d'intéressant à  expliquer sur  tel ou  tel accesseur).
 Est-ce  que  le  problème  se produira  toujours,  lorsque  la  clause
-`:reader` permettra de ne plus créer explicitement d'accesseur ?
+`:reader`  permettra  de  ne plus  créer  explicitement  d'accesseur ?
+Réponse lors du  développement de la version 0.0.2 :  oui, le problème
+se produit toujours.
 
 Encore  un  autre  problème.  J'ai utilisé  `overload`  pour  associer
 certaines routines aux opérateurs standards « + », « - », etc. Lors du
@@ -871,6 +910,8 @@ Mais je doute que cela soit considéré comme étant un style à suivre.
 
 Licence
 =======
+
+Copyright 2024, 2026 Jean Forget
 
 Texte diffusé sous la licence  CC-BY-ND : Creative Commons avec clause
 de paternité, excluant la modification.

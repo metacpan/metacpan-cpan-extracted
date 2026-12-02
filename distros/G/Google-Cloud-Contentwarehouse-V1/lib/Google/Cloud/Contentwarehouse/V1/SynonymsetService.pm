@@ -96,22 +96,6 @@ EOF
 # === Service Client: Google::Cloud::Contentwarehouse::V1::SynonymsetService::SynonymSetServiceClient ===
 package Google::Cloud::Contentwarehouse::V1::SynonymsetService::SynonymSetServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Contentwarehouse::V1::SynonymsetService::SynonymSetServiceClient
-
-Client stub representing the remote C<SynonymSetService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<contentwarehouse.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -211,6 +195,48 @@ Google::Cloud::Contentwarehouse::V1::SynonymsetService - Compiled Protocol Buffe
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/contentwarehouse/v1/synonymset_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Contentwarehouse::V1::SynonymsetService::SynonymSetServiceClient
+
+gRPC client stub for C<google.cloud.contentwarehouse.v1.SynonymSetService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Contentwarehouse::V1::SynonymsetService::SynonymSetServiceClient->new(
+        target      => 'contentwarehouse.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_synonym_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.SynonymSetService.CreateSynonymSet>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::SynonymsetServiceRequest::CreateSynonymSetRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::Synonymset::SynonymSet> object.
+
+=item * B<get_synonym_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.SynonymSetService.GetSynonymSet>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::SynonymsetServiceRequest::GetSynonymSetRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::Synonymset::SynonymSet> object.
+
+=item * B<update_synonym_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.SynonymSetService.UpdateSynonymSet>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::SynonymsetServiceRequest::UpdateSynonymSetRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::Synonymset::SynonymSet> object.
+
+=item * B<delete_synonym_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.SynonymSetService.DeleteSynonymSet>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::SynonymsetServiceRequest::DeleteSynonymSetRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_synonym_sets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.SynonymSetService.ListSynonymSets>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::SynonymsetServiceRequest::ListSynonymSetsRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::SynonymsetServiceRequest::ListSynonymSetsResponse> object.
+
+=back
 
 =head1 SEE ALSO
 

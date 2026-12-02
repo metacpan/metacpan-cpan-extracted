@@ -111,6 +111,32 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Datastore::Admin::V1::Migration::MigrationState ===
+{
+    package Google::Datastore::Admin::V1::Migration::MigrationState;
+    use constant {
+        MIGRATION_STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        PAUSED => 2,
+        COMPLETE => 3,
+    };
+}
+
+# === Enum: Google::Datastore::Admin::V1::Migration::MigrationStep ===
+{
+    package Google::Datastore::Admin::V1::Migration::MigrationStep;
+    use constant {
+        MIGRATION_STEP_UNSPECIFIED => 0,
+        PREPARE => 6,
+        START => 1,
+        APPLY_WRITES_SYNCHRONOUSLY => 7,
+        COPY_AND_VERIFY => 2,
+        REDIRECT_EVENTUALLY_CONSISTENT_READS => 3,
+        REDIRECT_STRONGLY_CONSISTENT_READS => 4,
+        REDIRECT_WRITES => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Datastore::Admin::V1::Migration::MigrationStateEvent ===
@@ -123,7 +149,16 @@ EOF
     # Field: prepare_step_details Type: 11 (.google.datastore.admin.v1.MigrationProgressEvent.PrepareStepDetails)
     # Field: redirect_writes_step_details Type: 11 (.google.datastore.admin.v1.MigrationProgressEvent.RedirectWritesStepDetails)
 
-# Enum: MigrationProgressEvent::ConcurrencyMode
+# Enum: Google::Datastore::Admin::V1::Migration::MigrationProgressEvent::ConcurrencyMode
+{
+    package Google::Datastore::Admin::V1::Migration::MigrationProgressEvent::ConcurrencyMode;
+    use constant {
+        CONCURRENCY_MODE_UNSPECIFIED => 0,
+        PESSIMISTIC => 1,
+        OPTIMISTIC => 2,
+        OPTIMISTIC_WITH_ENTITY_GROUPS => 3,
+    };
+}
 our $MigrationProgressEvent_CONCURRENCY_MODE_UNSPECIFIED = 0;
 our $MigrationProgressEvent_PESSIMISTIC = 1;
 our $MigrationProgressEvent_OPTIMISTIC = 2;
@@ -162,6 +197,48 @@ Google::Datastore::Admin::V1::Migration - Compiled Protocol Buffers messages for
 Auto-generated L<Protobuf> message classes compiled from C<google/datastore/admin/v1/migration.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Datastore::Admin::V1::Migration::MigrationState
+
+Enum values are exposed as constants in C<Google::Datastore::Admin::V1::Migration::MigrationState> (e.g. C<Google::Datastore::Admin::V1::Migration::MigrationState::MIGRATION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationState::MIGRATION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationState::RUNNING> => C<1>
+
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationState::PAUSED> => C<2>
+
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationState::COMPLETE> => C<3>
+
+=back
+
+=head2 Google::Datastore::Admin::V1::Migration::MigrationStep
+
+Enum values are exposed as constants in C<Google::Datastore::Admin::V1::Migration::MigrationStep> (e.g. C<Google::Datastore::Admin::V1::Migration::MigrationStep::MIGRATION_STEP_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationStep::MIGRATION_STEP_UNSPECIFIED> => C<0>
+
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationStep::PREPARE> => C<6>
+
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationStep::START> => C<1>
+
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationStep::APPLY_WRITES_SYNCHRONOUSLY> => C<7>
+
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationStep::COPY_AND_VERIFY> => C<2>
+
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationStep::REDIRECT_EVENTUALLY_CONSISTENT_READS> => C<3>
+
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationStep::REDIRECT_STRONGLY_CONSISTENT_READS> => C<4>
+
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationStep::REDIRECT_WRITES> => C<5>
+
+=back
 
 =head1 MESSAGES
 
@@ -220,17 +297,19 @@ Details for the `REDIRECT_WRITES` step.
 
 =back
 
-=head3 Enum: MigrationProgressEvent::ConcurrencyMode
+=head3 Enum: Google::Datastore::Admin::V1::Migration::MigrationProgressEvent::ConcurrencyMode
+
+Enum values are exposed as constants in C<Google::Datastore::Admin::V1::Migration::MigrationProgressEvent::ConcurrencyMode> (e.g. C<Google::Datastore::Admin::V1::Migration::MigrationProgressEvent::ConcurrencyMode::CONCURRENCY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONCURRENCY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationProgressEvent::ConcurrencyMode::CONCURRENCY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<PESSIMISTIC> => C<1>
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationProgressEvent::ConcurrencyMode::PESSIMISTIC> => C<1>
 
-=item * C<OPTIMISTIC> => C<2>
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationProgressEvent::ConcurrencyMode::OPTIMISTIC> => C<2>
 
-=item * C<OPTIMISTIC_WITH_ENTITY_GROUPS> => C<3>
+=item * C<Google::Datastore::Admin::V1::Migration::MigrationProgressEvent::ConcurrencyMode::OPTIMISTIC_WITH_ENTITY_GROUPS> => C<3>
 
 =back
 

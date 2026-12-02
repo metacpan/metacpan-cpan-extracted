@@ -479,18 +479,44 @@ EOF
     # Field: api_version Type: 14 (.google.cloud.dialogflow.v2.Agent.ApiVersion)
     # Field: tier Type: 14 (.google.cloud.dialogflow.v2.Agent.Tier)
 
-# Enum: Agent::MatchMode
+# Enum: Google::Cloud::Dialogflow::V2::Agent::Agent::MatchMode
+{
+    package Google::Cloud::Dialogflow::V2::Agent::Agent::MatchMode;
+    use constant {
+        MATCH_MODE_UNSPECIFIED => 0,
+        MATCH_MODE_HYBRID => 1,
+        MATCH_MODE_ML_ONLY => 2,
+    };
+}
 our $Agent_MATCH_MODE_UNSPECIFIED = 0;
 our $Agent_MATCH_MODE_HYBRID = 1;
 our $Agent_MATCH_MODE_ML_ONLY = 2;
 
-# Enum: Agent::ApiVersion
+# Enum: Google::Cloud::Dialogflow::V2::Agent::Agent::ApiVersion
+{
+    package Google::Cloud::Dialogflow::V2::Agent::Agent::ApiVersion;
+    use constant {
+        API_VERSION_UNSPECIFIED => 0,
+        API_VERSION_V1 => 1,
+        API_VERSION_V2 => 2,
+        API_VERSION_V2_BETA_1 => 3,
+    };
+}
 our $Agent_API_VERSION_UNSPECIFIED = 0;
 our $Agent_API_VERSION_V1 = 1;
 our $Agent_API_VERSION_V2 = 2;
 our $Agent_API_VERSION_V2_BETA_1 = 3;
 
-# Enum: Agent::Tier
+# Enum: Google::Cloud::Dialogflow::V2::Agent::Agent::Tier
+{
+    package Google::Cloud::Dialogflow::V2::Agent::Agent::Tier;
+    use constant {
+        TIER_UNSPECIFIED => 0,
+        TIER_STANDARD => 1,
+        TIER_ENTERPRISE => 2,
+        TIER_ENTERPRISE_PLUS => 3,
+    };
+}
 our $Agent_TIER_UNSPECIFIED = 0;
 our $Agent_TIER_STANDARD = 1;
 our $Agent_TIER_ENTERPRISE = 2;
@@ -553,22 +579,6 @@ our $Agent_TIER_ENTERPRISE_PLUS = 3;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::Agent::AgentsClient ===
 package Google::Cloud::Dialogflow::V2::Agent::AgentsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::Agent::AgentsClient
-
-Client stub representing the remote C<Agents> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -737,11 +747,77 @@ Google::Cloud::Dialogflow::V2::Agent - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::Agent::AgentsClient->new();
+    my $resp   = $client->get_agent($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/agent.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::Agent::AgentsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.Agents> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::Agent::AgentsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Agents.GetAgent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Agent::GetAgentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Agent::Agent> object.
+
+=item * B<set_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Agents.SetAgent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Agent::SetAgentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Agent::Agent> object.
+
+=item * B<delete_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Agents.DeleteAgent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Agent::DeleteAgentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<search_agents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Agents.SearchAgents>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Agent::SearchAgentsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Agent::SearchAgentsResponse> object.
+
+=item * B<train_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Agents.TrainAgent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Agent::TrainAgentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Agents.ExportAgent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Agent::ExportAgentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Agents.ImportAgent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Agent::ImportAgentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restore_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Agents.RestoreAgent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Agent::RestoreAgentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_validation_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Agents.GetValidationResult>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Agent::GetValidationResultRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::ValidationResult::ValidationResult> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -860,43 +936,49 @@ Optional. The agent tier. If not specified, TIER_STANDARD is assumed.
 
 =back
 
-=head3 Enum: Agent::MatchMode
+=head3 Enum: Google::Cloud::Dialogflow::V2::Agent::Agent::MatchMode
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Agent::Agent::MatchMode> (e.g. C<Google::Cloud::Dialogflow::V2::Agent::Agent::MatchMode::MATCH_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MATCH_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Agent::Agent::MatchMode::MATCH_MODE_UNSPECIFIED> => C<0>
 
-=item * C<MATCH_MODE_HYBRID> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Agent::Agent::MatchMode::MATCH_MODE_HYBRID> => C<1>
 
-=item * C<MATCH_MODE_ML_ONLY> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Agent::Agent::MatchMode::MATCH_MODE_ML_ONLY> => C<2>
 
 =back
 
-=head3 Enum: Agent::ApiVersion
+=head3 Enum: Google::Cloud::Dialogflow::V2::Agent::Agent::ApiVersion
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Agent::Agent::ApiVersion> (e.g. C<Google::Cloud::Dialogflow::V2::Agent::Agent::ApiVersion::API_VERSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<API_VERSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Agent::Agent::ApiVersion::API_VERSION_UNSPECIFIED> => C<0>
 
-=item * C<API_VERSION_V1> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Agent::Agent::ApiVersion::API_VERSION_V1> => C<1>
 
-=item * C<API_VERSION_V2> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Agent::Agent::ApiVersion::API_VERSION_V2> => C<2>
 
-=item * C<API_VERSION_V2_BETA_1> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Agent::Agent::ApiVersion::API_VERSION_V2_BETA_1> => C<3>
 
 =back
 
-=head3 Enum: Agent::Tier
+=head3 Enum: Google::Cloud::Dialogflow::V2::Agent::Agent::Tier
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Agent::Agent::Tier> (e.g. C<Google::Cloud::Dialogflow::V2::Agent::Agent::Tier::TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Agent::Agent::Tier::TIER_UNSPECIFIED> => C<0>
 
-=item * C<TIER_STANDARD> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Agent::Agent::Tier::TIER_STANDARD> => C<1>
 
-=item * C<TIER_ENTERPRISE> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Agent::Agent::Tier::TIER_ENTERPRISE> => C<2>
 
-=item * C<TIER_ENTERPRISE_PLUS> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Agent::Agent::Tier::TIER_ENTERPRISE_PLUS> => C<3>
 
 =back
 

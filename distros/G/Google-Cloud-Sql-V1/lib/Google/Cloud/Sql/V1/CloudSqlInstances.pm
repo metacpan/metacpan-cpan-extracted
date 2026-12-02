@@ -2978,6 +2978,43 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Sql::V1::CloudSqlInstances::ExternalSyncParallelLevel ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::ExternalSyncParallelLevel;
+    use constant {
+        EXTERNAL_SYNC_PARALLEL_LEVEL_UNSPECIFIED => 0,
+        MIN => 1,
+        OPTIMAL => 2,
+        MAX => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstanceType ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstanceType;
+    use constant {
+        SQL_INSTANCE_TYPE_UNSPECIFIED => 0,
+        CLOUD_SQL_INSTANCE => 1,
+        ON_PREMISES_INSTANCE => 2,
+        READ_REPLICA_INSTANCE => 3,
+        READ_POOL_INSTANCE => 5,
+        GREEN_INSTANCE => 7,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlInstances::SqlSuspensionReason ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::SqlSuspensionReason;
+    use constant {
+        SQL_SUSPENSION_REASON_UNSPECIFIED => 0,
+        BILLING_ISSUE => 2,
+        LEGAL_ISSUE => 3,
+        OPERATIONAL_ISSUE => 4,
+        KMS_KEY_ISSUE => 5,
+        PROJECT_ABUSE => 8,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesAddServerCaRequest ===
@@ -3118,7 +3155,15 @@ EOF
     # Field: mode Type: 14 (.google.cloud.sql.v1.SqlInstancesResetSslConfigRequest.ResetSslMode)
     # Field: location Type: 9 ()
 
-# Enum: SqlInstancesResetSslConfigRequest::ResetSslMode
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesResetSslConfigRequest::ResetSslMode
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesResetSslConfigRequest::ResetSslMode;
+    use constant {
+        RESET_SSL_MODE_UNSPECIFIED => 0,
+        ALL => 1,
+        SYNC_FROM_PRIMARY => 2,
+    };
+}
 our $SqlInstancesResetSslConfigRequest_RESET_SSL_MODE_UNSPECIFIED = 0;
 our $SqlInstancesResetSslConfigRequest_ALL = 1;
 our $SqlInstancesResetSslConfigRequest_SYNC_FROM_PRIMARY = 2;
@@ -3225,7 +3270,15 @@ our $SqlInstancesResetSslConfigRequest_SYNC_FROM_PRIMARY = 2;
     # Field: backup_limit Type: 5 ()
     # Field: backup_type Type: 14 (.google.cloud.sql.v1.BackupReencryptionConfig.BackupType)
 
-# Enum: BackupReencryptionConfig::BackupType
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::BackupReencryptionConfig::BackupType
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::BackupReencryptionConfig::BackupType;
+    use constant {
+        BACKUP_TYPE_UNSPECIFIED => 0,
+        AUTOMATED => 1,
+        ON_DEMAND => 2,
+    };
+}
 our $BackupReencryptionConfig_BACKUP_TYPE_UNSPECIFIED = 0;
 our $BackupReencryptionConfig_AUTOMATED = 1;
 our $BackupReencryptionConfig_ON_DEMAND = 2;
@@ -3253,12 +3306,28 @@ our $BackupReencryptionConfig_ON_DEMAND = 2;
     # Field: selected_objects Type: 11 (.google.cloud.sql.v1.ExternalSyncSelectedObject)
     # Field: location Type: 9 ()
 
-# Enum: SqlInstancesVerifyExternalSyncSettingsRequest::ExternalSyncMode
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::ExternalSyncMode
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::ExternalSyncMode;
+    use constant {
+        EXTERNAL_SYNC_MODE_UNSPECIFIED => 0,
+        ONLINE => 1,
+        OFFLINE => 2,
+    };
+}
 our $SqlInstancesVerifyExternalSyncSettingsRequest_EXTERNAL_SYNC_MODE_UNSPECIFIED = 0;
 our $SqlInstancesVerifyExternalSyncSettingsRequest_ONLINE = 1;
 our $SqlInstancesVerifyExternalSyncSettingsRequest_OFFLINE = 2;
 
-# Enum: SqlInstancesVerifyExternalSyncSettingsRequest::MigrationType
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::MigrationType
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::MigrationType;
+    use constant {
+        MIGRATION_TYPE_UNSPECIFIED => 0,
+        LOGICAL => 1,
+        PHYSICAL => 2,
+    };
+}
 our $SqlInstancesVerifyExternalSyncSettingsRequest_MIGRATION_TYPE_UNSPECIFIED = 0;
 our $SqlInstancesVerifyExternalSyncSettingsRequest_LOGICAL = 1;
 our $SqlInstancesVerifyExternalSyncSettingsRequest_PHYSICAL = 2;
@@ -3502,7 +3571,21 @@ our $SqlInstancesVerifyExternalSyncSettingsRequest_PHYSICAL = 2;
     # Field: workload_replay_config Type: 11 (.google.cloud.sql.v1.WorkloadReplayConfig)
     # Field: workload_capture_config Type: 11 (.google.cloud.sql.v1.WorkloadCaptureConfig)
 
-# Enum: DatabaseInstance::SqlInstanceState
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState;
+    use constant {
+        SQL_INSTANCE_STATE_UNSPECIFIED => 0,
+        RUNNABLE => 1,
+        SUSPENDED => 2,
+        PENDING_DELETE => 3,
+        PENDING_CREATE => 4,
+        MAINTENANCE => 5,
+        FAILED => 6,
+        ONLINE_MAINTENANCE => 7,
+        REPAIRING => 8,
+    };
+}
 our $DatabaseInstance_SQL_INSTANCE_STATE_UNSPECIFIED = 0;
 our $DatabaseInstance_RUNNABLE = 1;
 our $DatabaseInstance_SUSPENDED = 2;
@@ -3513,12 +3596,28 @@ our $DatabaseInstance_FAILED = 6;
 our $DatabaseInstance_ONLINE_MAINTENANCE = 7;
 our $DatabaseInstance_REPAIRING = 8;
 
-# Enum: DatabaseInstance::SqlNetworkArchitecture
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlNetworkArchitecture
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlNetworkArchitecture;
+    use constant {
+        SQL_NETWORK_ARCHITECTURE_UNSPECIFIED => 0,
+        NEW_NETWORK_ARCHITECTURE => 1,
+        OLD_NETWORK_ARCHITECTURE => 2,
+    };
+}
 our $DatabaseInstance_SQL_NETWORK_ARCHITECTURE_UNSPECIFIED = 0;
 our $DatabaseInstance_NEW_NETWORK_ARCHITECTURE = 1;
 our $DatabaseInstance_OLD_NETWORK_ARCHITECTURE = 2;
 
-# Enum: DatabaseInstance::DatabaseCenterIntegration
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::DatabaseCenterIntegration
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::DatabaseCenterIntegration;
+    use constant {
+        DATABASE_CENTER_INTEGRATION_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $DatabaseInstance_DATABASE_CENTER_INTEGRATION_UNSPECIFIED = 0;
 our $DatabaseInstance_ENABLED = 1;
 our $DatabaseInstance_DISABLED = 2;
@@ -3530,7 +3629,15 @@ our $DatabaseInstance_DISABLED = 2;
     # Field: target Type: 11 (.google.cloud.sql.v1.BlueGreenDeploymentInfo.TargetRole)
     # Field: state Type: 14 (.google.cloud.sql.v1.BlueGreenDeploymentInfo.State)
 
-# Enum: BlueGreenDeploymentInfo::State
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::BlueGreenDeploymentInfo::State
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::BlueGreenDeploymentInfo::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PRE_SWITCHOVER => 1,
+        POST_SWITCHOVER => 2,
+    };
+}
 our $BlueGreenDeploymentInfo_STATE_UNSPECIFIED = 0;
 our $BlueGreenDeploymentInfo_PRE_SWITCHOVER = 1;
 our $BlueGreenDeploymentInfo_POST_SWITCHOVER = 2;
@@ -3544,12 +3651,30 @@ our $BlueGreenDeploymentInfo_POST_SWITCHOVER = 2;
     # Field: start_time Type: 11 (.google.protobuf.Timestamp)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: WorkloadReplayConfig::ReplayMode
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::ReplayMode
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::ReplayMode;
+    use constant {
+        REPLAY_MODE_UNSPECIFIED => 0,
+        LIVE => 1,
+        OFFLINE => 2,
+    };
+}
 our $WorkloadReplayConfig_REPLAY_MODE_UNSPECIFIED = 0;
 our $WorkloadReplayConfig_LIVE = 1;
 our $WorkloadReplayConfig_OFFLINE = 2;
 
-# Enum: WorkloadReplayConfig::State
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::State
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        COMPLETED => 2,
+        FAILED => 3,
+        TERMINATED => 4,
+    };
+}
 our $WorkloadReplayConfig_STATE_UNSPECIFIED = 0;
 our $WorkloadReplayConfig_RUNNING = 1;
 our $WorkloadReplayConfig_COMPLETED = 2;
@@ -3568,12 +3693,30 @@ our $WorkloadReplayConfig_TERMINATED = 4;
     # Field: backup_id Type: 9 ()
     # Field: max_capture_duration Type: 11 (.google.protobuf.Duration)
 
-# Enum: WorkloadCaptureConfig::CaptureMode
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::CaptureMode
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::CaptureMode;
+    use constant {
+        CAPTURE_MODE_UNSPECIFIED => 0,
+        CAPTURE_ONLY => 1,
+        CAPTURE_AND_LIVE_REPLAY => 2,
+    };
+}
 our $WorkloadCaptureConfig_CAPTURE_MODE_UNSPECIFIED = 0;
 our $WorkloadCaptureConfig_CAPTURE_ONLY = 1;
 our $WorkloadCaptureConfig_CAPTURE_AND_LIVE_REPLAY = 2;
 
-# Enum: WorkloadCaptureConfig::State
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::State
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        COMPLETED => 2,
+        FAILED => 3,
+        TERMINATED => 4,
+    };
+}
 our $WorkloadCaptureConfig_STATE_UNSPECIFIED = 0;
 our $WorkloadCaptureConfig_RUNNING = 1;
 our $WorkloadCaptureConfig_COMPLETED = 2;
@@ -3605,7 +3748,16 @@ our $WorkloadCaptureConfig_TERMINATED = 4;
     # Fields for SqlInstancesRescheduleMaintenanceRequestBody
     # Field: reschedule Type: 11 (.google.cloud.sql.v1.SqlInstancesRescheduleMaintenanceRequestBody.Reschedule)
 
-# Enum: SqlInstancesRescheduleMaintenanceRequestBody::RescheduleType
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRescheduleMaintenanceRequestBody::RescheduleType
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRescheduleMaintenanceRequestBody::RescheduleType;
+    use constant {
+        RESCHEDULE_TYPE_UNSPECIFIED => 0,
+        IMMEDIATE => 1,
+        NEXT_AVAILABLE_WINDOW => 2,
+        SPECIFIC_TIME => 3,
+    };
+}
 our $SqlInstancesRescheduleMaintenanceRequestBody_RESCHEDULE_TYPE_UNSPECIFIED = 0;
 our $SqlInstancesRescheduleMaintenanceRequestBody_IMMEDIATE = 1;
 our $SqlInstancesRescheduleMaintenanceRequestBody_NEXT_AVAILABLE_WINDOW = 2;
@@ -3662,7 +3814,73 @@ our $SqlInstancesRescheduleMaintenanceRequestBody_SPECIFIC_TIME = 3;
     # Field: type Type: 14 (.google.cloud.sql.v1.SqlExternalSyncSettingError.SqlExternalSyncSettingErrorType)
     # Field: detail Type: 9 ()
 
-# Enum: SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType;
+    use constant {
+        SQL_EXTERNAL_SYNC_SETTING_ERROR_TYPE_UNSPECIFIED => 0,
+        CONNECTION_FAILURE => 1,
+        BINLOG_NOT_ENABLED => 2,
+        INCOMPATIBLE_DATABASE_VERSION => 3,
+        REPLICA_ALREADY_SETUP => 4,
+        INSUFFICIENT_PRIVILEGE => 5,
+        UNSUPPORTED_MIGRATION_TYPE => 6,
+        NO_PGLOGICAL_INSTALLED => 7,
+        PGLOGICAL_NODE_ALREADY_EXISTS => 8,
+        INVALID_WAL_LEVEL => 9,
+        INVALID_SHARED_PRELOAD_LIBRARY => 10,
+        INSUFFICIENT_MAX_REPLICATION_SLOTS => 11,
+        INSUFFICIENT_MAX_WAL_SENDERS => 12,
+        INSUFFICIENT_MAX_WORKER_PROCESSES => 13,
+        UNSUPPORTED_EXTENSIONS => 14,
+        INVALID_RDS_LOGICAL_REPLICATION => 15,
+        INVALID_LOGGING_SETUP => 16,
+        INVALID_DB_PARAM => 17,
+        UNSUPPORTED_GTID_MODE => 18,
+        SQLSERVER_AGENT_NOT_RUNNING => 19,
+        UNSUPPORTED_TABLE_DEFINITION => 20,
+        UNSUPPORTED_DEFINER => 21,
+        SQLSERVER_SERVERNAME_MISMATCH => 22,
+        PRIMARY_ALREADY_SETUP => 23,
+        UNSUPPORTED_BINLOG_FORMAT => 24,
+        BINLOG_RETENTION_SETTING => 25,
+        UNSUPPORTED_STORAGE_ENGINE => 26,
+        LIMITED_SUPPORT_TABLES => 27,
+        EXISTING_DATA_IN_REPLICA => 28,
+        MISSING_OPTIONAL_PRIVILEGES => 29,
+        RISKY_BACKUP_ADMIN_PRIVILEGE => 30,
+        INSUFFICIENT_GCS_PERMISSIONS => 31,
+        INVALID_FILE_INFO => 32,
+        UNSUPPORTED_DATABASE_SETTINGS => 33,
+        MYSQL_PARALLEL_IMPORT_INSUFFICIENT_PRIVILEGE => 34,
+        LOCAL_INFILE_OFF => 35,
+        TURN_ON_PITR_AFTER_PROMOTE => 36,
+        INCOMPATIBLE_DATABASE_MINOR_VERSION => 37,
+        SOURCE_MAX_SUBSCRIPTIONS => 38,
+        UNABLE_TO_VERIFY_DEFINERS => 39,
+        SUBSCRIPTION_CALCULATION_STATUS => 40,
+        PG_SUBSCRIPTION_COUNT => 41,
+        PG_SYNC_PARALLEL_LEVEL => 42,
+        INSUFFICIENT_DISK_SIZE => 43,
+        INSUFFICIENT_MACHINE_TIER => 44,
+        UNSUPPORTED_EXTENSIONS_NOT_MIGRATED => 45,
+        EXTENSIONS_NOT_MIGRATED => 46,
+        PG_CRON_FLAG_ENABLED_IN_REPLICA => 47,
+        EXTENSIONS_NOT_ENABLED_IN_REPLICA => 48,
+        UNSUPPORTED_COLUMNS => 49,
+        USERS_NOT_CREATED_IN_REPLICA => 50,
+        UNSUPPORTED_SYSTEM_OBJECTS => 51,
+        UNSUPPORTED_TABLES_WITH_REPLICA_IDENTITY => 52,
+        SELECTED_OBJECTS_NOT_EXIST_ON_SOURCE => 53,
+        PSC_ONLY_INSTANCE_WITH_NO_NETWORK_ATTACHMENT_URI => 54,
+        SELECTED_OBJECTS_REFERENCE_UNSELECTED_OBJECTS => 55,
+        PROMPT_DELETE_EXISTING => 56,
+        WILL_DELETE_EXISTING => 57,
+        PG_DDL_REPLICATION_INSUFFICIENT_PRIVILEGE => 58,
+        WRITABLE_DESTINATION_REPLICA_RECREATION_DOWNTIME => 59,
+        WRITABLE_DESTINATION_STORAGE_AUTO_INCREASE_DISABLED => 60,
+    };
+}
 our $SqlExternalSyncSettingError_SQL_EXTERNAL_SYNC_SETTING_ERROR_TYPE_UNSPECIFIED = 0;
 our $SqlExternalSyncSettingError_CONNECTION_FAILURE = 1;
 our $SqlExternalSyncSettingError_BINLOG_NOT_ENABLED = 2;
@@ -3744,7 +3962,16 @@ our $SqlExternalSyncSettingError_WRITABLE_DESTINATION_STORAGE_AUTO_INCREASE_DISA
     # Field: ssl_option Type: 14 (.google.cloud.sql.v1.OnPremisesConfiguration.SslOption)
     # Field: dms_managed Type: 8 ()
 
-# Enum: OnPremisesConfiguration::SslOption
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::OnPremisesConfiguration::SslOption
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::OnPremisesConfiguration::SslOption;
+    use constant {
+        SSL_OPTION_UNSPECIFIED => 0,
+        DISABLE => 1,
+        REQUIRE => 2,
+        VERIFY_CA => 3,
+    };
+}
 our $OnPremisesConfiguration_SSL_OPTION_UNSPECIFIED = 0;
 our $OnPremisesConfiguration_DISABLE = 1;
 our $OnPremisesConfiguration_REQUIRE = 2;
@@ -3791,7 +4018,15 @@ our $OnPremisesConfiguration_VERIFY_CA = 3;
     # Field: partial_result_mode Type: 14 (.google.cloud.sql.v1.ExecuteSqlPayload.PartialResultMode)
     # Field: application Type: 9 ()
 
-# Enum: ExecuteSqlPayload::PartialResultMode
+# Enum: Google::Cloud::Sql::V1::CloudSqlInstances::ExecuteSqlPayload::PartialResultMode
+{
+    package Google::Cloud::Sql::V1::CloudSqlInstances::ExecuteSqlPayload::PartialResultMode;
+    use constant {
+        PARTIAL_RESULT_MODE_UNSPECIFIED => 0,
+        FAIL_PARTIAL_RESULT => 1,
+        ALLOW_PARTIAL_RESULT => 2,
+    };
+}
 our $ExecuteSqlPayload_PARTIAL_RESULT_MODE_UNSPECIFIED = 0;
 our $ExecuteSqlPayload_FAIL_PARTIAL_RESULT = 1;
 our $ExecuteSqlPayload_ALLOW_PARTIAL_RESULT = 2;
@@ -3876,22 +4111,6 @@ our $ExecuteSqlPayload_ALLOW_PARTIAL_RESULT = 2;
 
 # === Service Client: Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesServiceClient ===
 package Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesServiceClient
-
-Client stub representing the remote C<SqlInstancesService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<sql.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -4553,11 +4772,325 @@ Google::Cloud::Sql::V1::CloudSqlInstances - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesServiceClient->new();
+    my $resp   = $client->add_server_ca($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/sql/v1/cloud_sql_instances.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesServiceClient
+
+gRPC client stub for C<google.cloud.sql.v1.SqlInstancesService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesServiceClient->new(
+        target      => 'sql.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<add_server_ca>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.AddServerCa>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesAddServerCaRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<add_server_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.AddServerCertificate>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesAddServerCertificateRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<add_entra_id_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.AddEntraIdCertificate>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesAddEntraIdCertificateRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<clone>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Clone>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesCloneRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<delete>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Delete>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesDeleteRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<demote_master>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.DemoteMaster>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesDemoteMasterRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<demote>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Demote>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesDemoteRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<export>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Export>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesExportRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<failover>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Failover>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesFailoverRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<reencrypt>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Reencrypt>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesReencryptRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<get>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Get>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesGetRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance> object.
+
+=item * B<import>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Import>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesImportRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<insert>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Insert>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesInsertRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.List>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesListRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlInstances::InstancesListResponse> object.
+
+=item * B<list_server_cas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.ListServerCas>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesListServerCasRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlInstances::InstancesListServerCasResponse> object.
+
+=item * B<list_server_certificates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.ListServerCertificates>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesListServerCertificatesRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlInstances::InstancesListServerCertificatesResponse> object.
+
+=item * B<list_entra_id_certificates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.ListEntraIdCertificates>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesListEntraIdCertificatesRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlInstances::InstancesListEntraIdCertificatesResponse> object.
+
+=item * B<patch>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Patch>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesPatchRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<promote_replica>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.PromoteReplica>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesPromoteReplicaRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<switchover>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Switchover>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesSwitchoverRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<reset_ssl_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.ResetSslConfig>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesResetSslConfigRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<restart>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Restart>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRestartRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<start>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Start>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesStartRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<stop>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Stop>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesStopRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<restore_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.RestoreBackup>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRestoreBackupRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<rotate_server_ca>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.RotateServerCa>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRotateServerCaRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<rotate_server_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.RotateServerCertificate>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRotateServerCertificateRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<rotate_entra_id_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.RotateEntraIdCertificate>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRotateEntraIdCertificateRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<start_replica>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.StartReplica>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesStartReplicaRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<stop_replica>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.StopReplica>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesStopReplicaRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<truncate_log>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.TruncateLog>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesTruncateLogRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<update>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.Update>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesUpdateRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<create_ephemeral>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.CreateEphemeral>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesCreateEphemeralCertRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::SslCert> object.
+
+=item * B<reschedule_maintenance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.RescheduleMaintenance>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRescheduleMaintenanceRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<verify_external_sync_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.VerifyExternalSyncSettings>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsResponse> object.
+
+=item * B<start_external_sync>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.StartExternalSync>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesStartExternalSyncRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<perform_disk_shrink>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.PerformDiskShrink>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesPerformDiskShrinkRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<get_disk_shrink_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.GetDiskShrinkConfig>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesGetDiskShrinkConfigRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesGetDiskShrinkConfigResponse> object.
+
+=item * B<reset_replica_size>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.ResetReplicaSize>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesResetReplicaSizeRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<get_latest_recovery_time>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.GetLatestRecoveryTime>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesGetLatestRecoveryTimeRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesGetLatestRecoveryTimeResponse> object.
+
+=item * B<execute_sql_read_only>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.ExecuteSqlReadOnly>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesExecuteSqlReadOnlyRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesExecuteSqlReadOnlyResponse> object.
+
+=item * B<execute_sql>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.ExecuteSql>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesExecuteSqlRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesExecuteSqlResponse> object.
+
+=item * B<acquire_ssrs_lease>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.AcquireSsrsLease>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesAcquireSsrsLeaseRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesAcquireSsrsLeaseResponse> object.
+
+=item * B<release_ssrs_lease>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.ReleaseSsrsLease>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesReleaseSsrsLeaseRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesReleaseSsrsLeaseResponse> object.
+
+=item * B<pre_check_major_version_upgrade>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.PreCheckMajorVersionUpgrade>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesPreCheckMajorVersionUpgradeRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<point_in_time_restore>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.PointInTimeRestore>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesPointInTimeRestoreRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<reconcile_networking>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlInstancesService.ReconcileNetworking>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesReconcileNetworkingRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Sql::V1::CloudSqlInstances::ExternalSyncParallelLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::ExternalSyncParallelLevel> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::ExternalSyncParallelLevel::EXTERNAL_SYNC_PARALLEL_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::ExternalSyncParallelLevel::EXTERNAL_SYNC_PARALLEL_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::ExternalSyncParallelLevel::MIN> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::ExternalSyncParallelLevel::OPTIMAL> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::ExternalSyncParallelLevel::MAX> => C<3>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstanceType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstanceType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstanceType::SQL_INSTANCE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstanceType::SQL_INSTANCE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstanceType::CLOUD_SQL_INSTANCE> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstanceType::ON_PREMISES_INSTANCE> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstanceType::READ_REPLICA_INSTANCE> => C<3>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstanceType::READ_POOL_INSTANCE> => C<5>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstanceType::GREEN_INSTANCE> => C<7>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlInstances::SqlSuspensionReason
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlSuspensionReason> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlSuspensionReason::SQL_SUSPENSION_REASON_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlSuspensionReason::SQL_SUSPENSION_REASON_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlSuspensionReason::BILLING_ISSUE> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlSuspensionReason::LEGAL_ISSUE> => C<3>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlSuspensionReason::OPERATIONAL_ISSUE> => C<4>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlSuspensionReason::KMS_KEY_ISSUE> => C<5>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlSuspensionReason::PROJECT_ABUSE> => C<8>
+
+=back
 
 =head1 MESSAGES
 
@@ -5279,15 +5812,17 @@ Optional. Region of the Cloud SQL instance.
 
 =back
 
-=head3 Enum: SqlInstancesResetSslConfigRequest::ResetSslMode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesResetSslConfigRequest::ResetSslMode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesResetSslConfigRequest::ResetSslMode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesResetSslConfigRequest::ResetSslMode::RESET_SSL_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESET_SSL_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesResetSslConfigRequest::ResetSslMode::RESET_SSL_MODE_UNSPECIFIED> => C<0>
 
-=item * C<ALL> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesResetSslConfigRequest::ResetSslMode::ALL> => C<1>
 
-=item * C<SYNC_FROM_PRIMARY> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesResetSslConfigRequest::ResetSslMode::SYNC_FROM_PRIMARY> => C<2>
 
 =back
 
@@ -5801,15 +6336,17 @@ Type of backups users want to re-encrypt.
 
 =back
 
-=head3 Enum: BackupReencryptionConfig::BackupType
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::BackupReencryptionConfig::BackupType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::BackupReencryptionConfig::BackupType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::BackupReencryptionConfig::BackupType::BACKUP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKUP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::BackupReencryptionConfig::BackupType::BACKUP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATED> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::BackupReencryptionConfig::BackupType::AUTOMATED> => C<1>
 
-=item * C<ON_DEMAND> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::BackupReencryptionConfig::BackupType::ON_DEMAND> => C<2>
 
 =back
 
@@ -5937,27 +6474,31 @@ Optional. Region of the Cloud SQL instance.
 
 =back
 
-=head3 Enum: SqlInstancesVerifyExternalSyncSettingsRequest::ExternalSyncMode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::ExternalSyncMode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::ExternalSyncMode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::ExternalSyncMode::EXTERNAL_SYNC_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXTERNAL_SYNC_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::ExternalSyncMode::EXTERNAL_SYNC_MODE_UNSPECIFIED> => C<0>
 
-=item * C<ONLINE> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::ExternalSyncMode::ONLINE> => C<1>
 
-=item * C<OFFLINE> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::ExternalSyncMode::OFFLINE> => C<2>
 
 =back
 
-=head3 Enum: SqlInstancesVerifyExternalSyncSettingsRequest::MigrationType
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::MigrationType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::MigrationType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::MigrationType::MIGRATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MIGRATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::MigrationType::MIGRATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<LOGICAL> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::MigrationType::LOGICAL> => C<1>
 
-=item * C<PHYSICAL> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesVerifyExternalSyncSettingsRequest::MigrationType::PHYSICAL> => C<2>
 
 =back
 
@@ -7344,51 +7885,57 @@ instance.
 
 =back
 
-=head3 Enum: DatabaseInstance::SqlInstanceState
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState::SQL_INSTANCE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_INSTANCE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState::SQL_INSTANCE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNABLE> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState::RUNNABLE> => C<1>
 
-=item * C<SUSPENDED> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState::SUSPENDED> => C<2>
 
-=item * C<PENDING_DELETE> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState::PENDING_DELETE> => C<3>
 
-=item * C<PENDING_CREATE> => C<4>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState::PENDING_CREATE> => C<4>
 
-=item * C<MAINTENANCE> => C<5>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState::MAINTENANCE> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState::FAILED> => C<6>
 
-=item * C<ONLINE_MAINTENANCE> => C<7>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState::ONLINE_MAINTENANCE> => C<7>
 
-=item * C<REPAIRING> => C<8>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlInstanceState::REPAIRING> => C<8>
 
 =back
 
-=head3 Enum: DatabaseInstance::SqlNetworkArchitecture
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlNetworkArchitecture
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlNetworkArchitecture> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlNetworkArchitecture::SQL_NETWORK_ARCHITECTURE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_NETWORK_ARCHITECTURE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlNetworkArchitecture::SQL_NETWORK_ARCHITECTURE_UNSPECIFIED> => C<0>
 
-=item * C<NEW_NETWORK_ARCHITECTURE> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlNetworkArchitecture::NEW_NETWORK_ARCHITECTURE> => C<1>
 
-=item * C<OLD_NETWORK_ARCHITECTURE> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::SqlNetworkArchitecture::OLD_NETWORK_ARCHITECTURE> => C<2>
 
 =back
 
-=head3 Enum: DatabaseInstance::DatabaseCenterIntegration
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::DatabaseCenterIntegration
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::DatabaseCenterIntegration> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::DatabaseCenterIntegration::DATABASE_CENTER_INTEGRATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABASE_CENTER_INTEGRATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::DatabaseCenterIntegration::DATABASE_CENTER_INTEGRATION_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::DatabaseCenterIntegration::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::DatabaseInstance::DatabaseCenterIntegration::DISABLED> => C<2>
 
 =back
 
@@ -7430,15 +7977,17 @@ Output only. The current state of blue-green-deployment for UI tags
 
 =back
 
-=head3 Enum: BlueGreenDeploymentInfo::State
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::BlueGreenDeploymentInfo::State
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::BlueGreenDeploymentInfo::State> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::BlueGreenDeploymentInfo::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::BlueGreenDeploymentInfo::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PRE_SWITCHOVER> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::BlueGreenDeploymentInfo::State::PRE_SWITCHOVER> => C<1>
 
-=item * C<POST_SWITCHOVER> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::BlueGreenDeploymentInfo::State::POST_SWITCHOVER> => C<2>
 
 =back
 
@@ -7492,31 +8041,35 @@ the replay is running.
 
 =back
 
-=head3 Enum: WorkloadReplayConfig::ReplayMode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::ReplayMode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::ReplayMode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::ReplayMode::REPLAY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REPLAY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::ReplayMode::REPLAY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<LIVE> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::ReplayMode::LIVE> => C<1>
 
-=item * C<OFFLINE> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::ReplayMode::OFFLINE> => C<2>
 
 =back
 
-=head3 Enum: WorkloadReplayConfig::State
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::State> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::State::RUNNING> => C<1>
 
-=item * C<COMPLETED> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::State::COMPLETED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::State::FAILED> => C<3>
 
-=item * C<TERMINATED> => C<4>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadReplayConfig::State::TERMINATED> => C<4>
 
 =back
 
@@ -7588,31 +8141,35 @@ Output only. The maximum duration for this workload capture.
 
 =back
 
-=head3 Enum: WorkloadCaptureConfig::CaptureMode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::CaptureMode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::CaptureMode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::CaptureMode::CAPTURE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CAPTURE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::CaptureMode::CAPTURE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<CAPTURE_ONLY> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::CaptureMode::CAPTURE_ONLY> => C<1>
 
-=item * C<CAPTURE_AND_LIVE_REPLAY> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::CaptureMode::CAPTURE_AND_LIVE_REPLAY> => C<2>
 
 =back
 
-=head3 Enum: WorkloadCaptureConfig::State
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::State> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::State::RUNNING> => C<1>
 
-=item * C<COMPLETED> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::State::COMPLETED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::State::FAILED> => C<3>
 
-=item * C<TERMINATED> => C<4>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::WorkloadCaptureConfig::State::TERMINATED> => C<4>
 
 =back
 
@@ -7759,17 +8316,19 @@ Required. The type of the reschedule the user wants.
 
 =back
 
-=head3 Enum: SqlInstancesRescheduleMaintenanceRequestBody::RescheduleType
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRescheduleMaintenanceRequestBody::RescheduleType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRescheduleMaintenanceRequestBody::RescheduleType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRescheduleMaintenanceRequestBody::RescheduleType::RESCHEDULE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESCHEDULE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRescheduleMaintenanceRequestBody::RescheduleType::RESCHEDULE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IMMEDIATE> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRescheduleMaintenanceRequestBody::RescheduleType::IMMEDIATE> => C<1>
 
-=item * C<NEXT_AVAILABLE_WINDOW> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRescheduleMaintenanceRequestBody::RescheduleType::NEXT_AVAILABLE_WINDOW> => C<2>
 
-=item * C<SPECIFIC_TIME> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlInstancesRescheduleMaintenanceRequestBody::RescheduleType::SPECIFIC_TIME> => C<3>
 
 =back
 
@@ -8043,131 +8602,133 @@ Additional information about the error encountered.
 
 =back
 
-=head3 Enum: SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::SQL_EXTERNAL_SYNC_SETTING_ERROR_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_EXTERNAL_SYNC_SETTING_ERROR_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::SQL_EXTERNAL_SYNC_SETTING_ERROR_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CONNECTION_FAILURE> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::CONNECTION_FAILURE> => C<1>
 
-=item * C<BINLOG_NOT_ENABLED> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::BINLOG_NOT_ENABLED> => C<2>
 
-=item * C<INCOMPATIBLE_DATABASE_VERSION> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INCOMPATIBLE_DATABASE_VERSION> => C<3>
 
-=item * C<REPLICA_ALREADY_SETUP> => C<4>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::REPLICA_ALREADY_SETUP> => C<4>
 
-=item * C<INSUFFICIENT_PRIVILEGE> => C<5>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INSUFFICIENT_PRIVILEGE> => C<5>
 
-=item * C<UNSUPPORTED_MIGRATION_TYPE> => C<6>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNSUPPORTED_MIGRATION_TYPE> => C<6>
 
-=item * C<NO_PGLOGICAL_INSTALLED> => C<7>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::NO_PGLOGICAL_INSTALLED> => C<7>
 
-=item * C<PGLOGICAL_NODE_ALREADY_EXISTS> => C<8>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::PGLOGICAL_NODE_ALREADY_EXISTS> => C<8>
 
-=item * C<INVALID_WAL_LEVEL> => C<9>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INVALID_WAL_LEVEL> => C<9>
 
-=item * C<INVALID_SHARED_PRELOAD_LIBRARY> => C<10>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INVALID_SHARED_PRELOAD_LIBRARY> => C<10>
 
-=item * C<INSUFFICIENT_MAX_REPLICATION_SLOTS> => C<11>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INSUFFICIENT_MAX_REPLICATION_SLOTS> => C<11>
 
-=item * C<INSUFFICIENT_MAX_WAL_SENDERS> => C<12>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INSUFFICIENT_MAX_WAL_SENDERS> => C<12>
 
-=item * C<INSUFFICIENT_MAX_WORKER_PROCESSES> => C<13>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INSUFFICIENT_MAX_WORKER_PROCESSES> => C<13>
 
-=item * C<UNSUPPORTED_EXTENSIONS> => C<14>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNSUPPORTED_EXTENSIONS> => C<14>
 
-=item * C<INVALID_RDS_LOGICAL_REPLICATION> => C<15>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INVALID_RDS_LOGICAL_REPLICATION> => C<15>
 
-=item * C<INVALID_LOGGING_SETUP> => C<16>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INVALID_LOGGING_SETUP> => C<16>
 
-=item * C<INVALID_DB_PARAM> => C<17>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INVALID_DB_PARAM> => C<17>
 
-=item * C<UNSUPPORTED_GTID_MODE> => C<18>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNSUPPORTED_GTID_MODE> => C<18>
 
-=item * C<SQLSERVER_AGENT_NOT_RUNNING> => C<19>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::SQLSERVER_AGENT_NOT_RUNNING> => C<19>
 
-=item * C<UNSUPPORTED_TABLE_DEFINITION> => C<20>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNSUPPORTED_TABLE_DEFINITION> => C<20>
 
-=item * C<UNSUPPORTED_DEFINER> => C<21>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNSUPPORTED_DEFINER> => C<21>
 
-=item * C<SQLSERVER_SERVERNAME_MISMATCH> => C<22>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::SQLSERVER_SERVERNAME_MISMATCH> => C<22>
 
-=item * C<PRIMARY_ALREADY_SETUP> => C<23>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::PRIMARY_ALREADY_SETUP> => C<23>
 
-=item * C<UNSUPPORTED_BINLOG_FORMAT> => C<24>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNSUPPORTED_BINLOG_FORMAT> => C<24>
 
-=item * C<BINLOG_RETENTION_SETTING> => C<25>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::BINLOG_RETENTION_SETTING> => C<25>
 
-=item * C<UNSUPPORTED_STORAGE_ENGINE> => C<26>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNSUPPORTED_STORAGE_ENGINE> => C<26>
 
-=item * C<LIMITED_SUPPORT_TABLES> => C<27>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::LIMITED_SUPPORT_TABLES> => C<27>
 
-=item * C<EXISTING_DATA_IN_REPLICA> => C<28>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::EXISTING_DATA_IN_REPLICA> => C<28>
 
-=item * C<MISSING_OPTIONAL_PRIVILEGES> => C<29>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::MISSING_OPTIONAL_PRIVILEGES> => C<29>
 
-=item * C<RISKY_BACKUP_ADMIN_PRIVILEGE> => C<30>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::RISKY_BACKUP_ADMIN_PRIVILEGE> => C<30>
 
-=item * C<INSUFFICIENT_GCS_PERMISSIONS> => C<31>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INSUFFICIENT_GCS_PERMISSIONS> => C<31>
 
-=item * C<INVALID_FILE_INFO> => C<32>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INVALID_FILE_INFO> => C<32>
 
-=item * C<UNSUPPORTED_DATABASE_SETTINGS> => C<33>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNSUPPORTED_DATABASE_SETTINGS> => C<33>
 
-=item * C<MYSQL_PARALLEL_IMPORT_INSUFFICIENT_PRIVILEGE> => C<34>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::MYSQL_PARALLEL_IMPORT_INSUFFICIENT_PRIVILEGE> => C<34>
 
-=item * C<LOCAL_INFILE_OFF> => C<35>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::LOCAL_INFILE_OFF> => C<35>
 
-=item * C<TURN_ON_PITR_AFTER_PROMOTE> => C<36>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::TURN_ON_PITR_AFTER_PROMOTE> => C<36>
 
-=item * C<INCOMPATIBLE_DATABASE_MINOR_VERSION> => C<37>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INCOMPATIBLE_DATABASE_MINOR_VERSION> => C<37>
 
-=item * C<SOURCE_MAX_SUBSCRIPTIONS> => C<38>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::SOURCE_MAX_SUBSCRIPTIONS> => C<38>
 
-=item * C<UNABLE_TO_VERIFY_DEFINERS> => C<39>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNABLE_TO_VERIFY_DEFINERS> => C<39>
 
-=item * C<SUBSCRIPTION_CALCULATION_STATUS> => C<40>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::SUBSCRIPTION_CALCULATION_STATUS> => C<40>
 
-=item * C<PG_SUBSCRIPTION_COUNT> => C<41>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::PG_SUBSCRIPTION_COUNT> => C<41>
 
-=item * C<PG_SYNC_PARALLEL_LEVEL> => C<42>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::PG_SYNC_PARALLEL_LEVEL> => C<42>
 
-=item * C<INSUFFICIENT_DISK_SIZE> => C<43>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INSUFFICIENT_DISK_SIZE> => C<43>
 
-=item * C<INSUFFICIENT_MACHINE_TIER> => C<44>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::INSUFFICIENT_MACHINE_TIER> => C<44>
 
-=item * C<UNSUPPORTED_EXTENSIONS_NOT_MIGRATED> => C<45>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNSUPPORTED_EXTENSIONS_NOT_MIGRATED> => C<45>
 
-=item * C<EXTENSIONS_NOT_MIGRATED> => C<46>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::EXTENSIONS_NOT_MIGRATED> => C<46>
 
-=item * C<PG_CRON_FLAG_ENABLED_IN_REPLICA> => C<47>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::PG_CRON_FLAG_ENABLED_IN_REPLICA> => C<47>
 
-=item * C<EXTENSIONS_NOT_ENABLED_IN_REPLICA> => C<48>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::EXTENSIONS_NOT_ENABLED_IN_REPLICA> => C<48>
 
-=item * C<UNSUPPORTED_COLUMNS> => C<49>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNSUPPORTED_COLUMNS> => C<49>
 
-=item * C<USERS_NOT_CREATED_IN_REPLICA> => C<50>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::USERS_NOT_CREATED_IN_REPLICA> => C<50>
 
-=item * C<UNSUPPORTED_SYSTEM_OBJECTS> => C<51>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNSUPPORTED_SYSTEM_OBJECTS> => C<51>
 
-=item * C<UNSUPPORTED_TABLES_WITH_REPLICA_IDENTITY> => C<52>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::UNSUPPORTED_TABLES_WITH_REPLICA_IDENTITY> => C<52>
 
-=item * C<SELECTED_OBJECTS_NOT_EXIST_ON_SOURCE> => C<53>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::SELECTED_OBJECTS_NOT_EXIST_ON_SOURCE> => C<53>
 
-=item * C<PSC_ONLY_INSTANCE_WITH_NO_NETWORK_ATTACHMENT_URI> => C<54>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::PSC_ONLY_INSTANCE_WITH_NO_NETWORK_ATTACHMENT_URI> => C<54>
 
-=item * C<SELECTED_OBJECTS_REFERENCE_UNSELECTED_OBJECTS> => C<55>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::SELECTED_OBJECTS_REFERENCE_UNSELECTED_OBJECTS> => C<55>
 
-=item * C<PROMPT_DELETE_EXISTING> => C<56>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::PROMPT_DELETE_EXISTING> => C<56>
 
-=item * C<WILL_DELETE_EXISTING> => C<57>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::WILL_DELETE_EXISTING> => C<57>
 
-=item * C<PG_DDL_REPLICATION_INSUFFICIENT_PRIVILEGE> => C<58>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::PG_DDL_REPLICATION_INSUFFICIENT_PRIVILEGE> => C<58>
 
-=item * C<WRITABLE_DESTINATION_REPLICA_RECREATION_DOWNTIME> => C<59>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::WRITABLE_DESTINATION_REPLICA_RECREATION_DOWNTIME> => C<59>
 
-=item * C<WRITABLE_DESTINATION_STORAGE_AUTO_INCREASE_DISABLED> => C<60>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::SqlExternalSyncSettingError::SqlExternalSyncSettingErrorType::WRITABLE_DESTINATION_STORAGE_AUTO_INCREASE_DISABLED> => C<60>
 
 =back
 
@@ -8277,17 +8838,19 @@ Migration Service.
 
 =back
 
-=head3 Enum: OnPremisesConfiguration::SslOption
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::OnPremisesConfiguration::SslOption
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::OnPremisesConfiguration::SslOption> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::OnPremisesConfiguration::SslOption::SSL_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SSL_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::OnPremisesConfiguration::SslOption::SSL_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<DISABLE> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::OnPremisesConfiguration::SslOption::DISABLE> => C<1>
 
-=item * C<REQUIRE> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::OnPremisesConfiguration::SslOption::REQUIRE> => C<2>
 
-=item * C<VERIFY_CA> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::OnPremisesConfiguration::SslOption::VERIFY_CA> => C<3>
 
 =back
 
@@ -8547,15 +9110,17 @@ underscores are allowed. The maximum length is 32 characters.
 
 =back
 
-=head3 Enum: ExecuteSqlPayload::PartialResultMode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlInstances::ExecuteSqlPayload::PartialResultMode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlInstances::ExecuteSqlPayload::PartialResultMode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlInstances::ExecuteSqlPayload::PartialResultMode::PARTIAL_RESULT_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PARTIAL_RESULT_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::ExecuteSqlPayload::PartialResultMode::PARTIAL_RESULT_MODE_UNSPECIFIED> => C<0>
 
-=item * C<FAIL_PARTIAL_RESULT> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::ExecuteSqlPayload::PartialResultMode::FAIL_PARTIAL_RESULT> => C<1>
 
-=item * C<ALLOW_PARTIAL_RESULT> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlInstances::ExecuteSqlPayload::PartialResultMode::ALLOW_PARTIAL_RESULT> => C<2>
 
 =back
 

@@ -68,7 +68,15 @@ EOF
     # Field: data_profile Type: 9 ()
     # Field: parent_type Type: 14 (.google.cloud.securitycenter.v2.CloudDlpDataProfile.ParentType)
 
-# Enum: CloudDlpDataProfile::ParentType
+# Enum: Google::Cloud::Securitycenter::V2::CloudDlpDataProfile::CloudDlpDataProfile::ParentType
+{
+    package Google::Cloud::Securitycenter::V2::CloudDlpDataProfile::CloudDlpDataProfile::ParentType;
+    use constant {
+        PARENT_TYPE_UNSPECIFIED => 0,
+        ORGANIZATION => 1,
+        PROJECT => 2,
+    };
+}
 our $CloudDlpDataProfile_PARENT_TYPE_UNSPECIFIED = 0;
 our $CloudDlpDataProfile_ORGANIZATION = 1;
 our $CloudDlpDataProfile_PROJECT = 2;
@@ -136,15 +144,17 @@ The resource hierarchy level at which the data profile was generated.
 
 =back
 
-=head3 Enum: CloudDlpDataProfile::ParentType
+=head3 Enum: Google::Cloud::Securitycenter::V2::CloudDlpDataProfile::CloudDlpDataProfile::ParentType
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::CloudDlpDataProfile::CloudDlpDataProfile::ParentType> (e.g. C<Google::Cloud::Securitycenter::V2::CloudDlpDataProfile::CloudDlpDataProfile::ParentType::PARENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PARENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::CloudDlpDataProfile::CloudDlpDataProfile::ParentType::PARENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ORGANIZATION> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::CloudDlpDataProfile::CloudDlpDataProfile::ParentType::ORGANIZATION> => C<1>
 
-=item * C<PROJECT> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::CloudDlpDataProfile::CloudDlpDataProfile::ParentType::PROJECT> => C<2>
 
 =back
 

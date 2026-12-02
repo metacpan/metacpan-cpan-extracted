@@ -178,22 +178,6 @@ EOF
 # === Service Client: Google::Cloud::Cloudsecuritycompliance::V1::CmEnrollmentService::CmEnrollmentServiceClient ===
 package Google::Cloud::Cloudsecuritycompliance::V1::CmEnrollmentService::CmEnrollmentServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Cloudsecuritycompliance::V1::CmEnrollmentService::CmEnrollmentServiceClient
-
-Client stub representing the remote C<CmEnrollmentService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<cloudsecuritycompliance.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -268,11 +252,42 @@ Google::Cloud::Cloudsecuritycompliance::V1::CmEnrollmentService - Compiled Proto
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Cloudsecuritycompliance::V1::CmEnrollmentService::CmEnrollmentServiceClient->new();
+    my $resp   = $client->update_cm_enrollment($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/cloudsecuritycompliance/v1/cm_enrollment_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::CmEnrollmentService::CmEnrollmentServiceClient
+
+gRPC client stub for C<google.cloud.cloudsecuritycompliance.v1.CmEnrollmentService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Cloudsecuritycompliance::V1::CmEnrollmentService::CmEnrollmentServiceClient->new(
+        target      => 'cloudsecuritycompliance.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<update_cm_enrollment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.CmEnrollmentService.UpdateCmEnrollment>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::CmEnrollmentService::UpdateCmEnrollmentRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::CmEnrollmentService::CmEnrollment> object.
+
+=item * B<calculate_effective_cm_enrollment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.CmEnrollmentService.CalculateEffectiveCmEnrollment>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::CmEnrollmentService::CalculateEffectiveCmEnrollmentRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::CmEnrollmentService::CalculateEffectiveCmEnrollmentResponse> object.
+
+=back
 
 =head1 MESSAGES
 

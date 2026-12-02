@@ -819,6 +819,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderType ===
+{
+    package Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderType;
+    use constant {
+        AUTH_PROVIDER_TYPE_UNSPECIFIED => 0,
+        AUTH_PROVIDER_TYPE_THREE_LEGGED_OAUTH => 1,
+        AUTH_PROVIDER_TYPE_TWO_LEGGED_OAUTH => 2,
+        AUTH_PROVIDER_TYPE_API_KEY => 3,
+        AUTH_PROVIDER_TYPE_GEMINI_ENTERPRISE => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider ===
@@ -836,7 +848,15 @@ EOF
     # Field: state Type: 14 (.google.cloud.agentidentity.v1.AuthProvider.State)
     # Field: workload_ids Type: 9 ()
 
-# Enum: AuthProvider::State
+# Enum: Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider::State
+{
+    package Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $AuthProvider_STATE_UNSPECIFIED = 0;
 our $AuthProvider_ENABLED = 1;
 our $AuthProvider_DISABLED = 2;
@@ -925,7 +945,15 @@ our $AuthProvider_DISABLED = 2;
     # Field: scopes Type: 9 ()
     # Field: state Type: 14 (.google.cloud.agentidentity.v1.Authorization.State)
 
-# Enum: Authorization::State
+# Enum: Google::Cloud::Agentidentity::V1::AuthProviderService::Authorization::State
+{
+    package Google::Cloud::Agentidentity::V1::AuthProviderService::Authorization::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        SUSPENDED => 2,
+    };
+}
 our $Authorization_STATE_UNSPECIFIED = 0;
 our $Authorization_ACTIVE = 1;
 our $Authorization_SUSPENDED = 2;
@@ -1018,22 +1046,6 @@ our $Authorization_SUSPENDED = 2;
 
 # === Service Client: Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderServiceClient ===
 package Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderServiceClient
-
-Client stub representing the remote C<AuthProviderService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<agentidentity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1293,11 +1305,132 @@ Google::Cloud::Agentidentity::V1::AuthProviderService - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderServiceClient->new();
+    my $resp   = $client->list_auth_providers($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/agentidentity/v1/auth_provider_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderServiceClient
+
+gRPC client stub for C<google.cloud.agentidentity.v1.AuthProviderService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderServiceClient->new(
+        target      => 'agentidentity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_auth_providers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.ListAuthProviders>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::ListAuthProvidersRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::ListAuthProvidersResponse> object.
+
+=item * B<get_auth_provider>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.GetAuthProvider>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::GetAuthProviderRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider> object.
+
+=item * B<create_auth_provider>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.CreateAuthProvider>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::CreateAuthProviderRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider> object.
+
+=item * B<update_auth_provider>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.UpdateAuthProvider>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::UpdateAuthProviderRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider> object.
+
+=item * B<delete_auth_provider>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.DeleteAuthProvider>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::DeleteAuthProviderRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<undelete_auth_provider>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.UndeleteAuthProvider>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::UndeleteAuthProviderRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider> object.
+
+=item * B<query_auth_providers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.QueryAuthProviders>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::QueryAuthProvidersRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::QueryAuthProvidersResponse> object.
+
+=item * B<query_workloads>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.QueryWorkloads>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::QueryWorkloadsRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::QueryWorkloadsResponse> object.
+
+=item * B<list_authorizations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.ListAuthorizations>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::ListAuthorizationsRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::ListAuthorizationsResponse> object.
+
+=item * B<get_authorization>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.GetAuthorization>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::GetAuthorizationRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::Authorization> object.
+
+=item * B<delete_authorization>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.DeleteAuthorization>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::DeleteAuthorizationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_access_summaries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.ListAccessSummaries>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::ListAccessSummariesRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::ListAccessSummariesResponse> object.
+
+=item * B<get_access_summary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.GetAccessSummary>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::GetAccessSummaryRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::AccessSummary> object.
+
+=item * B<revoke_authorization>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.RevokeAuthorization>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::RevokeAuthorizationRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::RevokeAuthorizationResponse> object.
+
+=item * B<enable_auth_provider>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.EnableAuthProvider>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::EnableAuthProviderRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider> object.
+
+=item * B<disable_auth_provider>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentidentity.v1.AuthProviderService.DisableAuthProvider>.
+Accepts a C<Google::Cloud::Agentidentity::V1::AuthProviderService::DisableAuthProviderRequest> object (or hashref) and returns a C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderType
+
+Enum values are exposed as constants in C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderType> (e.g. C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderType::AUTH_PROVIDER_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderType::AUTH_PROVIDER_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderType::AUTH_PROVIDER_TYPE_THREE_LEGGED_OAUTH> => C<1>
+
+=item * C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderType::AUTH_PROVIDER_TYPE_TWO_LEGGED_OAUTH> => C<2>
+
+=item * C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderType::AUTH_PROVIDER_TYPE_API_KEY> => C<3>
+
+=item * C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProviderType::AUTH_PROVIDER_TYPE_GEMINI_ENTERPRISE> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -1399,15 +1532,17 @@ Example:
 
 =back
 
-=head3 Enum: AuthProvider::State
+=head3 Enum: Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider::State
+
+Enum values are exposed as constants in C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider::State> (e.g. C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider::State::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Agentidentity::V1::AuthProviderService::AuthProvider::State::DISABLED> => C<2>
 
 =back
 
@@ -1910,15 +2045,17 @@ Output only. The state of the authorization.
 
 =back
 
-=head3 Enum: Authorization::State
+=head3 Enum: Google::Cloud::Agentidentity::V1::AuthProviderService::Authorization::State
+
+Enum values are exposed as constants in C<Google::Cloud::Agentidentity::V1::AuthProviderService::Authorization::State> (e.g. C<Google::Cloud::Agentidentity::V1::AuthProviderService::Authorization::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Agentidentity::V1::AuthProviderService::Authorization::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Agentidentity::V1::AuthProviderService::Authorization::State::ACTIVE> => C<1>
 
-=item * C<SUSPENDED> => C<2>
+=item * C<Google::Cloud::Agentidentity::V1::AuthProviderService::Authorization::State::SUSPENDED> => C<2>
 
 =back
 

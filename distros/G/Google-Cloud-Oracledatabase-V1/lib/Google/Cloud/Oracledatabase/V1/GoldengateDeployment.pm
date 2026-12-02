@@ -820,7 +820,26 @@ EOF
     # Field: locks Type: 11 (.google.cloud.oracledatabase.v1.GoldengateDeploymentLock)
     # Field: placements Type: 11 (.google.cloud.oracledatabase.v1.GoldengatePlacement)
 
-# Enum: GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState;
+    use constant {
+        GOLDENGATE_DEPLOYMENT_LIFECYCLE_STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        UPDATING => 2,
+        ACTIVE => 3,
+        INACTIVE => 4,
+        DELETING => 5,
+        DELETED => 6,
+        FAILED => 7,
+        NEEDS_ATTENTION => 8,
+        IN_PROGRESS => 9,
+        CANCELLING => 10,
+        CANCELLED => 11,
+        SUCCEEDED => 12,
+        WAITING => 13,
+    };
+}
 our $GoldengateDeploymentProperties_GOLDENGATE_DEPLOYMENT_LIFECYCLE_STATE_UNSPECIFIED = 0;
 our $GoldengateDeploymentProperties_CREATING = 1;
 our $GoldengateDeploymentProperties_UPDATING = 2;
@@ -836,12 +855,34 @@ our $GoldengateDeploymentProperties_CANCELLED = 11;
 our $GoldengateDeploymentProperties_SUCCEEDED = 12;
 our $GoldengateDeploymentProperties_WAITING = 13;
 
-# Enum: GoldengateDeploymentProperties::LicenseModel
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::LicenseModel
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::LicenseModel;
+    use constant {
+        LICENSE_MODEL_UNSPECIFIED => 0,
+        LICENSE_INCLUDED => 1,
+        BRING_YOUR_OWN_LICENSE => 2,
+    };
+}
 our $GoldengateDeploymentProperties_LICENSE_MODEL_UNSPECIFIED = 0;
 our $GoldengateDeploymentProperties_LICENSE_INCLUDED = 1;
 our $GoldengateDeploymentProperties_BRING_YOUR_OWN_LICENSE = 2;
 
-# Enum: GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState;
+    use constant {
+        GOLDENGATE_DEPLOYMENT_LIFECYCLE_SUB_STATE_UNSPECIFIED => 0,
+        RECOVERING => 1,
+        STARTING => 2,
+        STOPPING => 3,
+        MOVING => 4,
+        UPGRADING => 5,
+        RESTORING => 6,
+        BACKING_UP => 7,
+        ROLLING_BACK => 8,
+    };
+}
 our $GoldengateDeploymentProperties_GOLDENGATE_DEPLOYMENT_LIFECYCLE_SUB_STATE_UNSPECIFIED = 0;
 our $GoldengateDeploymentProperties_RECOVERING = 1;
 our $GoldengateDeploymentProperties_STARTING = 2;
@@ -852,16 +893,39 @@ our $GoldengateDeploymentProperties_RESTORING = 6;
 our $GoldengateDeploymentProperties_BACKING_UP = 7;
 our $GoldengateDeploymentProperties_ROLLING_BACK = 8;
 
-# Enum: GoldengateDeploymentProperties::GoldengateDeploymentCategory
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentCategory
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentCategory;
+    use constant {
+        GOLDENGATE_DEPLOYMENT_CATEGORY_UNSPECIFIED => 0,
+        DATA_REPLICATION => 1,
+        DATA_TRANSFORMS => 2,
+    };
+}
 our $GoldengateDeploymentProperties_GOLDENGATE_DEPLOYMENT_CATEGORY_UNSPECIFIED = 0;
 our $GoldengateDeploymentProperties_DATA_REPLICATION = 1;
 our $GoldengateDeploymentProperties_DATA_TRANSFORMS = 2;
 
-# Enum: GoldengateDeploymentProperties::NextMaintenanceActionType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::NextMaintenanceActionType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::NextMaintenanceActionType;
+    use constant {
+        NEXT_MAINTENANCE_ACTION_TYPE_UNSPECIFIED => 0,
+        UPGRADE => 1,
+    };
+}
 our $GoldengateDeploymentProperties_NEXT_MAINTENANCE_ACTION_TYPE_UNSPECIFIED = 0;
 our $GoldengateDeploymentProperties_UPGRADE = 1;
 
-# Enum: GoldengateDeploymentProperties::GoldengateDeploymentRoleType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentRoleType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentRoleType;
+    use constant {
+        GOLDENGATE_DEPLOYMENT_ROLE_TYPE_UNSPECIFIED => 0,
+        PRIMARY => 1,
+        STANDBY => 2,
+    };
+}
 our $GoldengateDeploymentProperties_GOLDENGATE_DEPLOYMENT_ROLE_TYPE_UNSPECIFIED = 0;
 our $GoldengateDeploymentProperties_PRIMARY = 1;
 our $GoldengateDeploymentProperties_STANDBY = 2;
@@ -879,7 +943,15 @@ our $GoldengateDeploymentProperties_STANDBY = 2;
     # Field: password_secret_id Type: 9 ()
     # Field: group_roles_mapping Type: 11 (.google.cloud.oracledatabase.v1.GoldengateGroupToRolesMapping)
 
-# Enum: GoldengateOggDeployment::CredentialStore
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateOggDeployment::CredentialStore
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateOggDeployment::CredentialStore;
+    use constant {
+        CREDENTIAL_STORE_UNSPECIFIED => 0,
+        GOLDENGATE => 1,
+        IAM => 2,
+    };
+}
 our $GoldengateOggDeployment_CREDENTIAL_STORE_UNSPECIFIED = 0;
 our $GoldengateOggDeployment_GOLDENGATE = 1;
 our $GoldengateOggDeployment_IAM = 2;
@@ -906,7 +978,16 @@ our $GoldengateOggDeployment_IAM = 2;
     # Field: diagnostic_start_time Type: 11 (.google.protobuf.Timestamp)
     # Field: diagnostic_end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: DeploymentDiagnosticData::DiagnosticState
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::DeploymentDiagnosticData::DiagnosticState
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeployment::DeploymentDiagnosticData::DiagnosticState;
+    use constant {
+        DIAGNOSTIC_STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+    };
+}
 our $DeploymentDiagnosticData_DIAGNOSTIC_STATE_UNSPECIFIED = 0;
 our $DeploymentDiagnosticData_IN_PROGRESS = 1;
 our $DeploymentDiagnosticData_SUCCEEDED = 2;
@@ -921,7 +1002,16 @@ our $DeploymentDiagnosticData_FAILED = 3;
     # Field: namespace Type: 9 ()
     # Field: backup_scheduled_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: GoldengateBackupSchedule::FrequencyBackupScheduled
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateBackupSchedule::FrequencyBackupScheduled
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateBackupSchedule::FrequencyBackupScheduled;
+    use constant {
+        FREQUENCY_BACKUP_SCHEDULED_UNSPECIFIED => 0,
+        DAILY => 1,
+        WEEKLY => 2,
+        MONTHLY => 3,
+    };
+}
 our $GoldengateBackupSchedule_FREQUENCY_BACKUP_SCHEDULED_UNSPECIFIED = 0;
 our $GoldengateBackupSchedule_DAILY = 1;
 our $GoldengateBackupSchedule_WEEKLY = 2;
@@ -939,7 +1029,15 @@ our $GoldengateBackupSchedule_MONTHLY = 3;
     # Field: message Type: 9 ()
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: GoldengateDeploymentLock::LockType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentLock::LockType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentLock::LockType;
+    use constant {
+        LOCK_TYPE_UNSPECIFIED => 0,
+        FULL => 1,
+        DELETE => 2,
+    };
+}
 our $GoldengateDeploymentLock_LOCK_TYPE_UNSPECIFIED = 0;
 our $GoldengateDeploymentLock_FULL = 1;
 our $GoldengateDeploymentLock_DELETE = 2;
@@ -1389,107 +1487,119 @@ Output only. The placements of the GoldengateDeployment.
 
 =back
 
-=head3 Enum: GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::GOLDENGATE_DEPLOYMENT_LIFECYCLE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GOLDENGATE_DEPLOYMENT_LIFECYCLE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::GOLDENGATE_DEPLOYMENT_LIFECYCLE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::CREATING> => C<1>
 
-=item * C<UPDATING> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::UPDATING> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::ACTIVE> => C<3>
 
-=item * C<INACTIVE> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::INACTIVE> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::DELETING> => C<5>
 
-=item * C<DELETED> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::DELETED> => C<6>
 
-=item * C<FAILED> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::FAILED> => C<7>
 
-=item * C<NEEDS_ATTENTION> => C<8>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::NEEDS_ATTENTION> => C<8>
 
-=item * C<IN_PROGRESS> => C<9>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::IN_PROGRESS> => C<9>
 
-=item * C<CANCELLING> => C<10>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::CANCELLING> => C<10>
 
-=item * C<CANCELLED> => C<11>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::CANCELLED> => C<11>
 
-=item * C<SUCCEEDED> => C<12>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::SUCCEEDED> => C<12>
 
-=item * C<WAITING> => C<13>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleState::WAITING> => C<13>
 
 =back
 
-=head3 Enum: GoldengateDeploymentProperties::LicenseModel
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::LicenseModel
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::LicenseModel> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::LicenseModel::LICENSE_MODEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LICENSE_MODEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::LicenseModel::LICENSE_MODEL_UNSPECIFIED> => C<0>
 
-=item * C<LICENSE_INCLUDED> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::LicenseModel::LICENSE_INCLUDED> => C<1>
 
-=item * C<BRING_YOUR_OWN_LICENSE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::LicenseModel::BRING_YOUR_OWN_LICENSE> => C<2>
 
 =back
 
-=head3 Enum: GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState::GOLDENGATE_DEPLOYMENT_LIFECYCLE_SUB_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GOLDENGATE_DEPLOYMENT_LIFECYCLE_SUB_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState::GOLDENGATE_DEPLOYMENT_LIFECYCLE_SUB_STATE_UNSPECIFIED> => C<0>
 
-=item * C<RECOVERING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState::RECOVERING> => C<1>
 
-=item * C<STARTING> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState::STARTING> => C<2>
 
-=item * C<STOPPING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState::STOPPING> => C<3>
 
-=item * C<MOVING> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState::MOVING> => C<4>
 
-=item * C<UPGRADING> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState::UPGRADING> => C<5>
 
-=item * C<RESTORING> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState::RESTORING> => C<6>
 
-=item * C<BACKING_UP> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState::BACKING_UP> => C<7>
 
-=item * C<ROLLING_BACK> => C<8>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentLifecycleSubState::ROLLING_BACK> => C<8>
 
 =back
 
-=head3 Enum: GoldengateDeploymentProperties::GoldengateDeploymentCategory
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentCategory> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentCategory::GOLDENGATE_DEPLOYMENT_CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GOLDENGATE_DEPLOYMENT_CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentCategory::GOLDENGATE_DEPLOYMENT_CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<DATA_REPLICATION> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentCategory::DATA_REPLICATION> => C<1>
 
-=item * C<DATA_TRANSFORMS> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentCategory::DATA_TRANSFORMS> => C<2>
 
 =back
 
-=head3 Enum: GoldengateDeploymentProperties::NextMaintenanceActionType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::NextMaintenanceActionType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::NextMaintenanceActionType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::NextMaintenanceActionType::NEXT_MAINTENANCE_ACTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NEXT_MAINTENANCE_ACTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::NextMaintenanceActionType::NEXT_MAINTENANCE_ACTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<UPGRADE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::NextMaintenanceActionType::UPGRADE> => C<1>
 
 =back
 
-=head3 Enum: GoldengateDeploymentProperties::GoldengateDeploymentRoleType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentRoleType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentRoleType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentRoleType::GOLDENGATE_DEPLOYMENT_ROLE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GOLDENGATE_DEPLOYMENT_ROLE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentRoleType::GOLDENGATE_DEPLOYMENT_ROLE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PRIMARY> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentRoleType::PRIMARY> => C<1>
 
-=item * C<STANDBY> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentProperties::GoldengateDeploymentRoleType::STANDBY> => C<2>
 
 =back
 
@@ -1569,15 +1679,17 @@ Output only. The group to roles mapping of the GoldengateDeployment.
 
 =back
 
-=head3 Enum: GoldengateOggDeployment::CredentialStore
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateOggDeployment::CredentialStore
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateOggDeployment::CredentialStore> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateOggDeployment::CredentialStore::CREDENTIAL_STORE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CREDENTIAL_STORE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateOggDeployment::CredentialStore::CREDENTIAL_STORE_UNSPECIFIED> => C<0>
 
-=item * C<GOLDENGATE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateOggDeployment::CredentialStore::GOLDENGATE> => C<1>
 
-=item * C<IAM> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateOggDeployment::CredentialStore::IAM> => C<2>
 
 =back
 
@@ -1708,17 +1820,19 @@ Output only. The time diagnostic end.
 
 =back
 
-=head3 Enum: DeploymentDiagnosticData::DiagnosticState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::DeploymentDiagnosticData::DiagnosticState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::DeploymentDiagnosticData::DiagnosticState> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::DeploymentDiagnosticData::DiagnosticState::DIAGNOSTIC_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIAGNOSTIC_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::DeploymentDiagnosticData::DiagnosticState::DIAGNOSTIC_STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::DeploymentDiagnosticData::DiagnosticState::IN_PROGRESS> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::DeploymentDiagnosticData::DiagnosticState::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::DeploymentDiagnosticData::DiagnosticState::FAILED> => C<3>
 
 =back
 
@@ -1770,17 +1884,19 @@ Output only. The timestamp of when the backup was scheduled.
 
 =back
 
-=head3 Enum: GoldengateBackupSchedule::FrequencyBackupScheduled
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateBackupSchedule::FrequencyBackupScheduled
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateBackupSchedule::FrequencyBackupScheduled> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateBackupSchedule::FrequencyBackupScheduled::FREQUENCY_BACKUP_SCHEDULED_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FREQUENCY_BACKUP_SCHEDULED_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateBackupSchedule::FrequencyBackupScheduled::FREQUENCY_BACKUP_SCHEDULED_UNSPECIFIED> => C<0>
 
-=item * C<DAILY> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateBackupSchedule::FrequencyBackupScheduled::DAILY> => C<1>
 
-=item * C<WEEKLY> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateBackupSchedule::FrequencyBackupScheduled::WEEKLY> => C<2>
 
-=item * C<MONTHLY> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateBackupSchedule::FrequencyBackupScheduled::MONTHLY> => C<3>
 
 =back
 
@@ -1844,15 +1960,17 @@ Output only. The time created.
 
 =back
 
-=head3 Enum: GoldengateDeploymentLock::LockType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentLock::LockType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentLock::LockType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentLock::LockType::LOCK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOCK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentLock::LockType::LOCK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FULL> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentLock::LockType::FULL> => C<1>
 
-=item * C<DELETE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeploymentLock::LockType::DELETE> => C<2>
 
 =back
 

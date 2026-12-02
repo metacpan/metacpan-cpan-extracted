@@ -322,7 +322,17 @@ EOF
     # Field: execution_summary Type: 11 (.google.cloud.backupdr.v1.ExecutionSummary)
     # Field: etag Type: 9 ()
 
-# Enum: RestoreTemplate::State
+# Enum: Google::Cloud::Backupdr::V1::RestoreTemplate::RestoreTemplate::State
+{
+    package Google::Cloud::Backupdr::V1::RestoreTemplate::RestoreTemplate::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $RestoreTemplate_STATE_UNSPECIFIED = 0;
 our $RestoreTemplate_CREATING = 1;
 our $RestoreTemplate_ACTIVE = 2;
@@ -529,19 +539,21 @@ Optional. Etag for concurrency control.
 
 =back
 
-=head3 Enum: RestoreTemplate::State
+=head3 Enum: Google::Cloud::Backupdr::V1::RestoreTemplate::RestoreTemplate::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::RestoreTemplate::RestoreTemplate::State> (e.g. C<Google::Cloud::Backupdr::V1::RestoreTemplate::RestoreTemplate::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplate::RestoreTemplate::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplate::RestoreTemplate::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplate::RestoreTemplate::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplate::RestoreTemplate::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplate::RestoreTemplate::State::DELETING> => C<4>
 
 =back
 

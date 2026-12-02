@@ -319,6 +319,31 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Contentwarehouse::V1::Document::RawDocumentFileType ===
+{
+    package Google::Cloud::Contentwarehouse::V1::Document::RawDocumentFileType;
+    use constant {
+        RAW_DOCUMENT_FILE_TYPE_UNSPECIFIED => 0,
+        RAW_DOCUMENT_FILE_TYPE_PDF => 1,
+        RAW_DOCUMENT_FILE_TYPE_DOCX => 2,
+        RAW_DOCUMENT_FILE_TYPE_XLSX => 3,
+        RAW_DOCUMENT_FILE_TYPE_PPTX => 4,
+        RAW_DOCUMENT_FILE_TYPE_TEXT => 5,
+        RAW_DOCUMENT_FILE_TYPE_TIFF => 6,
+    };
+}
+
+# === Enum: Google::Cloud::Contentwarehouse::V1::Document::ContentCategory ===
+{
+    package Google::Cloud::Contentwarehouse::V1::Document::ContentCategory;
+    use constant {
+        CONTENT_CATEGORY_UNSPECIFIED => 0,
+        CONTENT_CATEGORY_IMAGE => 1,
+        CONTENT_CATEGORY_AUDIO => 2,
+        CONTENT_CATEGORY_VIDEO => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Contentwarehouse::V1::Document::Document ===
@@ -458,6 +483,46 @@ Google::Cloud::Contentwarehouse::V1::Document - Compiled Protocol Buffers messag
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/contentwarehouse/v1/document.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Contentwarehouse::V1::Document::RawDocumentFileType
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::Document::RawDocumentFileType> (e.g. C<Google::Cloud::Contentwarehouse::V1::Document::RawDocumentFileType::RAW_DOCUMENT_FILE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Document::RawDocumentFileType::RAW_DOCUMENT_FILE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Document::RawDocumentFileType::RAW_DOCUMENT_FILE_TYPE_PDF> => C<1>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Document::RawDocumentFileType::RAW_DOCUMENT_FILE_TYPE_DOCX> => C<2>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Document::RawDocumentFileType::RAW_DOCUMENT_FILE_TYPE_XLSX> => C<3>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Document::RawDocumentFileType::RAW_DOCUMENT_FILE_TYPE_PPTX> => C<4>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Document::RawDocumentFileType::RAW_DOCUMENT_FILE_TYPE_TEXT> => C<5>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Document::RawDocumentFileType::RAW_DOCUMENT_FILE_TYPE_TIFF> => C<6>
+
+=back
+
+=head2 Google::Cloud::Contentwarehouse::V1::Document::ContentCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::Document::ContentCategory> (e.g. C<Google::Cloud::Contentwarehouse::V1::Document::ContentCategory::CONTENT_CATEGORY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Document::ContentCategory::CONTENT_CATEGORY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Document::ContentCategory::CONTENT_CATEGORY_IMAGE> => C<1>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Document::ContentCategory::CONTENT_CATEGORY_AUDIO> => C<2>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Document::ContentCategory::CONTENT_CATEGORY_VIDEO> => C<3>
+
+=back
 
 =head1 MESSAGES
 

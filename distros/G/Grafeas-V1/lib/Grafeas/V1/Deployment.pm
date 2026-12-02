@@ -86,7 +86,16 @@ EOF
     # Field: resource_uri Type: 9 ()
     # Field: platform Type: 14 (.grafeas.v1.DeploymentOccurrence.Platform)
 
-# Enum: DeploymentOccurrence::Platform
+# Enum: Grafeas::V1::Deployment::DeploymentOccurrence::Platform
+{
+    package Grafeas::V1::Deployment::DeploymentOccurrence::Platform;
+    use constant {
+        PLATFORM_UNSPECIFIED => 0,
+        GKE => 1,
+        FLEX => 2,
+        CUSTOM => 3,
+    };
+}
 our $DeploymentOccurrence_PLATFORM_UNSPECIFIED = 0;
 our $DeploymentOccurrence_GKE = 1;
 our $DeploymentOccurrence_FLEX = 2;
@@ -201,17 +210,19 @@ Platform hosting this deployment.
 
 =back
 
-=head3 Enum: DeploymentOccurrence::Platform
+=head3 Enum: Grafeas::V1::Deployment::DeploymentOccurrence::Platform
+
+Enum values are exposed as constants in C<Grafeas::V1::Deployment::DeploymentOccurrence::Platform> (e.g. C<Grafeas::V1::Deployment::DeploymentOccurrence::Platform::PLATFORM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PLATFORM_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Deployment::DeploymentOccurrence::Platform::PLATFORM_UNSPECIFIED> => C<0>
 
-=item * C<GKE> => C<1>
+=item * C<Grafeas::V1::Deployment::DeploymentOccurrence::Platform::GKE> => C<1>
 
-=item * C<FLEX> => C<2>
+=item * C<Grafeas::V1::Deployment::DeploymentOccurrence::Platform::FLEX> => C<2>
 
-=item * C<CUSTOM> => C<3>
+=item * C<Grafeas::V1::Deployment::DeploymentOccurrence::Platform::CUSTOM> => C<3>
 
 =back
 

@@ -5,7 +5,7 @@ use warnings;
 use Carp qw(croak);
 use XSLoader;
 
-our $VERSION = '0.10';
+our $VERSION = '0.111';
 
 eval {
     XSLoader::load('Google::gRPC', $VERSION);

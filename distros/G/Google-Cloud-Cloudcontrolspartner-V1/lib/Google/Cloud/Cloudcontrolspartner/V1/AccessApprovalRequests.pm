@@ -175,7 +175,19 @@ EOF
     # Field: type Type: 14 (.google.cloud.cloudcontrolspartner.v1.AccessReason.Type)
     # Field: detail Type: 9 ()
 
-# Enum: AccessReason::Type
+# Enum: Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::AccessReason::Type
+{
+    package Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::AccessReason::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        CUSTOMER_INITIATED_SUPPORT => 1,
+        GOOGLE_INITIATED_SERVICE => 2,
+        GOOGLE_INITIATED_REVIEW => 3,
+        THIRD_PARTY_DATA_REQUEST => 4,
+        GOOGLE_RESPONSE_TO_PRODUCTION_ALERT => 5,
+        CLOUD_INITIATED_ACCESS => 6,
+    };
+}
 our $AccessReason_TYPE_UNSPECIFIED = 0;
 our $AccessReason_CUSTOMER_INITIATED_SUPPORT = 1;
 our $AccessReason_GOOGLE_INITIATED_SERVICE = 2;
@@ -364,23 +376,25 @@ More detail about certain reason types. See comments for each type above.
 
 =back
 
-=head3 Enum: AccessReason::Type
+=head3 Enum: Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::AccessReason::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::AccessReason::Type> (e.g. C<Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::AccessReason::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::AccessReason::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CUSTOMER_INITIATED_SUPPORT> => C<1>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::AccessReason::Type::CUSTOMER_INITIATED_SUPPORT> => C<1>
 
-=item * C<GOOGLE_INITIATED_SERVICE> => C<2>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::AccessReason::Type::GOOGLE_INITIATED_SERVICE> => C<2>
 
-=item * C<GOOGLE_INITIATED_REVIEW> => C<3>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::AccessReason::Type::GOOGLE_INITIATED_REVIEW> => C<3>
 
-=item * C<THIRD_PARTY_DATA_REQUEST> => C<4>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::AccessReason::Type::THIRD_PARTY_DATA_REQUEST> => C<4>
 
-=item * C<GOOGLE_RESPONSE_TO_PRODUCTION_ALERT> => C<5>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::AccessReason::Type::GOOGLE_RESPONSE_TO_PRODUCTION_ALERT> => C<5>
 
-=item * C<CLOUD_INITIATED_ACCESS> => C<6>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::AccessReason::Type::CLOUD_INITIATED_ACCESS> => C<6>
 
 =back
 

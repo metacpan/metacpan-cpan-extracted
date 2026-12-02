@@ -497,6 +497,30 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Monitoring::V3::Common::ComparisonType ===
+{
+    package Google::Monitoring::V3::Common::ComparisonType;
+    use constant {
+        COMPARISON_UNSPECIFIED => 0,
+        COMPARISON_GT => 1,
+        COMPARISON_GE => 2,
+        COMPARISON_LT => 3,
+        COMPARISON_LE => 4,
+        COMPARISON_EQ => 5,
+        COMPARISON_NE => 6,
+    };
+}
+
+# === Enum: Google::Monitoring::V3::Common::ServiceTier ===
+{
+    package Google::Monitoring::V3::Common::ServiceTier;
+    use constant {
+        SERVICE_TIER_UNSPECIFIED => 0,
+        SERVICE_TIER_BASIC => 1,
+        SERVICE_TIER_PREMIUM => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Monitoring::V3::Common::TypedValue ===
@@ -519,7 +543,31 @@ EOF
     # Field: cross_series_reducer Type: 14 (.google.monitoring.v3.Aggregation.Reducer)
     # Field: group_by_fields Type: 9 ()
 
-# Enum: Aggregation::Aligner
+# Enum: Google::Monitoring::V3::Common::Aggregation::Aligner
+{
+    package Google::Monitoring::V3::Common::Aggregation::Aligner;
+    use constant {
+        ALIGN_NONE => 0,
+        ALIGN_DELTA => 1,
+        ALIGN_RATE => 2,
+        ALIGN_INTERPOLATE => 3,
+        ALIGN_NEXT_OLDER => 4,
+        ALIGN_MIN => 10,
+        ALIGN_MAX => 11,
+        ALIGN_MEAN => 12,
+        ALIGN_COUNT => 13,
+        ALIGN_SUM => 14,
+        ALIGN_STDDEV => 15,
+        ALIGN_COUNT_TRUE => 16,
+        ALIGN_COUNT_FALSE => 24,
+        ALIGN_FRACTION_TRUE => 17,
+        ALIGN_PERCENTILE_99 => 18,
+        ALIGN_PERCENTILE_95 => 19,
+        ALIGN_PERCENTILE_50 => 20,
+        ALIGN_PERCENTILE_05 => 21,
+        ALIGN_PERCENT_CHANGE => 23,
+    };
+}
 our $Aggregation_ALIGN_NONE = 0;
 our $Aggregation_ALIGN_DELTA = 1;
 our $Aggregation_ALIGN_RATE = 2;
@@ -540,7 +588,26 @@ our $Aggregation_ALIGN_PERCENTILE_50 = 20;
 our $Aggregation_ALIGN_PERCENTILE_05 = 21;
 our $Aggregation_ALIGN_PERCENT_CHANGE = 23;
 
-# Enum: Aggregation::Reducer
+# Enum: Google::Monitoring::V3::Common::Aggregation::Reducer
+{
+    package Google::Monitoring::V3::Common::Aggregation::Reducer;
+    use constant {
+        REDUCE_NONE => 0,
+        REDUCE_MEAN => 1,
+        REDUCE_MIN => 2,
+        REDUCE_MAX => 3,
+        REDUCE_SUM => 4,
+        REDUCE_STDDEV => 5,
+        REDUCE_COUNT => 6,
+        REDUCE_COUNT_TRUE => 7,
+        REDUCE_COUNT_FALSE => 15,
+        REDUCE_FRACTION_TRUE => 8,
+        REDUCE_PERCENTILE_99 => 9,
+        REDUCE_PERCENTILE_95 => 10,
+        REDUCE_PERCENTILE_50 => 11,
+        REDUCE_PERCENTILE_05 => 12,
+    };
+}
 our $Aggregation_REDUCE_NONE = 0;
 our $Aggregation_REDUCE_MEAN = 1;
 our $Aggregation_REDUCE_MIN = 2;
@@ -592,6 +659,44 @@ Google::Monitoring::V3::Common - Compiled Protocol Buffers messages for google/m
 Auto-generated L<Protobuf> message classes compiled from C<google/monitoring/v3/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Monitoring::V3::Common::ComparisonType
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::Common::ComparisonType> (e.g. C<Google::Monitoring::V3::Common::ComparisonType::COMPARISON_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Monitoring::V3::Common::ComparisonType::COMPARISON_UNSPECIFIED> => C<0>
+
+=item * C<Google::Monitoring::V3::Common::ComparisonType::COMPARISON_GT> => C<1>
+
+=item * C<Google::Monitoring::V3::Common::ComparisonType::COMPARISON_GE> => C<2>
+
+=item * C<Google::Monitoring::V3::Common::ComparisonType::COMPARISON_LT> => C<3>
+
+=item * C<Google::Monitoring::V3::Common::ComparisonType::COMPARISON_LE> => C<4>
+
+=item * C<Google::Monitoring::V3::Common::ComparisonType::COMPARISON_EQ> => C<5>
+
+=item * C<Google::Monitoring::V3::Common::ComparisonType::COMPARISON_NE> => C<6>
+
+=back
+
+=head2 Google::Monitoring::V3::Common::ServiceTier
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::Common::ServiceTier> (e.g. C<Google::Monitoring::V3::Common::ServiceTier::SERVICE_TIER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Monitoring::V3::Common::ServiceTier::SERVICE_TIER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Monitoring::V3::Common::ServiceTier::SERVICE_TIER_BASIC> => C<1>
+
+=item * C<Google::Monitoring::V3::Common::ServiceTier::SERVICE_TIER_PREMIUM> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -816,81 +921,85 @@ defined, this field is ignored.
 
 =back
 
-=head3 Enum: Aggregation::Aligner
+=head3 Enum: Google::Monitoring::V3::Common::Aggregation::Aligner
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::Common::Aggregation::Aligner> (e.g. C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_NONE>).
 
 =over 4
 
-=item * C<ALIGN_NONE> => C<0>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_NONE> => C<0>
 
-=item * C<ALIGN_DELTA> => C<1>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_DELTA> => C<1>
 
-=item * C<ALIGN_RATE> => C<2>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_RATE> => C<2>
 
-=item * C<ALIGN_INTERPOLATE> => C<3>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_INTERPOLATE> => C<3>
 
-=item * C<ALIGN_NEXT_OLDER> => C<4>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_NEXT_OLDER> => C<4>
 
-=item * C<ALIGN_MIN> => C<10>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_MIN> => C<10>
 
-=item * C<ALIGN_MAX> => C<11>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_MAX> => C<11>
 
-=item * C<ALIGN_MEAN> => C<12>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_MEAN> => C<12>
 
-=item * C<ALIGN_COUNT> => C<13>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_COUNT> => C<13>
 
-=item * C<ALIGN_SUM> => C<14>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_SUM> => C<14>
 
-=item * C<ALIGN_STDDEV> => C<15>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_STDDEV> => C<15>
 
-=item * C<ALIGN_COUNT_TRUE> => C<16>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_COUNT_TRUE> => C<16>
 
-=item * C<ALIGN_COUNT_FALSE> => C<24>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_COUNT_FALSE> => C<24>
 
-=item * C<ALIGN_FRACTION_TRUE> => C<17>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_FRACTION_TRUE> => C<17>
 
-=item * C<ALIGN_PERCENTILE_99> => C<18>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_PERCENTILE_99> => C<18>
 
-=item * C<ALIGN_PERCENTILE_95> => C<19>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_PERCENTILE_95> => C<19>
 
-=item * C<ALIGN_PERCENTILE_50> => C<20>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_PERCENTILE_50> => C<20>
 
-=item * C<ALIGN_PERCENTILE_05> => C<21>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_PERCENTILE_05> => C<21>
 
-=item * C<ALIGN_PERCENT_CHANGE> => C<23>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Aligner::ALIGN_PERCENT_CHANGE> => C<23>
 
 =back
 
-=head3 Enum: Aggregation::Reducer
+=head3 Enum: Google::Monitoring::V3::Common::Aggregation::Reducer
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::Common::Aggregation::Reducer> (e.g. C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_NONE>).
 
 =over 4
 
-=item * C<REDUCE_NONE> => C<0>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_NONE> => C<0>
 
-=item * C<REDUCE_MEAN> => C<1>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_MEAN> => C<1>
 
-=item * C<REDUCE_MIN> => C<2>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_MIN> => C<2>
 
-=item * C<REDUCE_MAX> => C<3>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_MAX> => C<3>
 
-=item * C<REDUCE_SUM> => C<4>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_SUM> => C<4>
 
-=item * C<REDUCE_STDDEV> => C<5>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_STDDEV> => C<5>
 
-=item * C<REDUCE_COUNT> => C<6>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_COUNT> => C<6>
 
-=item * C<REDUCE_COUNT_TRUE> => C<7>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_COUNT_TRUE> => C<7>
 
-=item * C<REDUCE_COUNT_FALSE> => C<15>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_COUNT_FALSE> => C<15>
 
-=item * C<REDUCE_FRACTION_TRUE> => C<8>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_FRACTION_TRUE> => C<8>
 
-=item * C<REDUCE_PERCENTILE_99> => C<9>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_PERCENTILE_99> => C<9>
 
-=item * C<REDUCE_PERCENTILE_95> => C<10>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_PERCENTILE_95> => C<10>
 
-=item * C<REDUCE_PERCENTILE_50> => C<11>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_PERCENTILE_50> => C<11>
 
-=item * C<REDUCE_PERCENTILE_05> => C<12>
+=item * C<Google::Monitoring::V3::Common::Aggregation::Reducer::REDUCE_PERCENTILE_05> => C<12>
 
 =back
 

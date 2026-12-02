@@ -128,7 +128,16 @@ EOF
     # Field: shard_by Type: 14 (.google.appengine.v1.TrafficSplit.ShardBy)
     # Field: allocations Type: 11 (.google.appengine.v1.TrafficSplit.AllocationsEntry)
 
-# Enum: TrafficSplit::ShardBy
+# Enum: Google::Appengine::V1::Service::TrafficSplit::ShardBy
+{
+    package Google::Appengine::V1::Service::TrafficSplit::ShardBy;
+    use constant {
+        UNSPECIFIED => 0,
+        COOKIE => 1,
+        IP => 2,
+        RANDOM => 3,
+    };
+}
 our $TrafficSplit_UNSPECIFIED = 0;
 our $TrafficSplit_COOKIE = 1;
 our $TrafficSplit_IP = 2;
@@ -272,17 +281,19 @@ up to three decimal places is supported for cookie-based splits.
 
 =back
 
-=head3 Enum: TrafficSplit::ShardBy
+=head3 Enum: Google::Appengine::V1::Service::TrafficSplit::ShardBy
+
+Enum values are exposed as constants in C<Google::Appengine::V1::Service::TrafficSplit::ShardBy> (e.g. C<Google::Appengine::V1::Service::TrafficSplit::ShardBy::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Appengine::V1::Service::TrafficSplit::ShardBy::UNSPECIFIED> => C<0>
 
-=item * C<COOKIE> => C<1>
+=item * C<Google::Appengine::V1::Service::TrafficSplit::ShardBy::COOKIE> => C<1>
 
-=item * C<IP> => C<2>
+=item * C<Google::Appengine::V1::Service::TrafficSplit::ShardBy::IP> => C<2>
 
-=item * C<RANDOM> => C<3>
+=item * C<Google::Appengine::V1::Service::TrafficSplit::ShardBy::RANDOM> => C<3>
 
 =back
 

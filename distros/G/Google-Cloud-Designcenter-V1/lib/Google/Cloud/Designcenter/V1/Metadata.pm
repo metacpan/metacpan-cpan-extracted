@@ -893,7 +893,16 @@ EOF
     # Field: variable_values Type: 9 ()
     # Field: variable_type Type: 14 (.google.cloud.designcenter.v1.DisplayVariableToggle.ToggleVariableType)
 
-# Enum: DisplayVariableToggle::ToggleVariableType
+# Enum: Google::Cloud::Designcenter::V1::Metadata::DisplayVariableToggle::ToggleVariableType
+{
+    package Google::Cloud::Designcenter::V1::Metadata::DisplayVariableToggle::ToggleVariableType;
+    use constant {
+        TOGGLE_VARIABLE_TYPE_UNSPECIFIED => 0,
+        TOGGLE_VARIABLE_TYPE_BOOLEAN => 1,
+        TOGGLE_VARIABLE_TYPE_STRING => 2,
+        TOGGLE_VARIABLE_TYPE_INTEGER => 3,
+    };
+}
 our $DisplayVariableToggle_TOGGLE_VARIABLE_TYPE_UNSPECIFIED = 0;
 our $DisplayVariableToggle_TOGGLE_VARIABLE_TYPE_BOOLEAN = 1;
 our $DisplayVariableToggle_TOGGLE_VARIABLE_TYPE_STRING = 2;
@@ -1531,17 +1540,19 @@ variable.
 
 =back
 
-=head3 Enum: DisplayVariableToggle::ToggleVariableType
+=head3 Enum: Google::Cloud::Designcenter::V1::Metadata::DisplayVariableToggle::ToggleVariableType
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Metadata::DisplayVariableToggle::ToggleVariableType> (e.g. C<Google::Cloud::Designcenter::V1::Metadata::DisplayVariableToggle::ToggleVariableType::TOGGLE_VARIABLE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TOGGLE_VARIABLE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Metadata::DisplayVariableToggle::ToggleVariableType::TOGGLE_VARIABLE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TOGGLE_VARIABLE_TYPE_BOOLEAN> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Metadata::DisplayVariableToggle::ToggleVariableType::TOGGLE_VARIABLE_TYPE_BOOLEAN> => C<1>
 
-=item * C<TOGGLE_VARIABLE_TYPE_STRING> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Metadata::DisplayVariableToggle::ToggleVariableType::TOGGLE_VARIABLE_TYPE_STRING> => C<2>
 
-=item * C<TOGGLE_VARIABLE_TYPE_INTEGER> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::Metadata::DisplayVariableToggle::ToggleVariableType::TOGGLE_VARIABLE_TYPE_INTEGER> => C<3>
 
 =back
 

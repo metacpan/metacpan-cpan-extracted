@@ -1,7 +1,7 @@
 package Liveman;
 use common::sense;
 
-our $VERSION = "4.2";
+our $VERSION = "4.3";
 
 use File::Basename qw/dirname/;
 use File::Find::Wanted qw/find_wanted/;
@@ -16,7 +16,7 @@ use Liveman::Cpanfile;
 use Liveman::MinillaPod2Markdown;
 
 # Конструктор
-sub new {
+	sub new {
 	my $cls = shift;
 	my $self = bless {@_}, $cls;
 	delete $self->{files} if $self->{files} && !scalar @{$self->{files}};
@@ -100,16 +100,42 @@ sub _q_esc($) {
 
 # Строка кода для тестирования
 sub _to_testing {
-	my ($line, %x) = @_;
+	my ($self, $line, %x) = @_;
 
 	return $x{code} if $x{code} =~ /^\s*#/;
 
 	my $expected = $x{expected};
 	my $q = _q_esc($line =~ s!\s*$!!r);
 	my $code = trim($x{code});
+
+	if($self->{'without-diff'}) {
+		my $qm = quotemeta $expected;
+		return do {
+			if(exists $x{is_deeply}) { "::is_deeply scalar do {$code}, scalar do {$expected}, '$q';\n" }
+			elsif(exists $x{is}) { "::is scalar do {$code}, scalar do {$expected}, '$q';\n" }
+			elsif(exists $x{qqis}) { "::is scalar do {$code}, \"${\_qq_esc $expected}\", '$q';\n" }
+			elsif(exists $x{qis}) { "::is scalar do {$code}, '${\_q_esc $expected}', '$q';\n" }
+			elsif(exists $x{file}) { "{ my \$s = '${\_q_esc $x{file}}'; open my \$__f__, '<:encoding(UTF-8)', \$s or die \"Read \$s: \$!\"; my \$got = join '', <\$__f__>; close \$__f__; ::is \$got, '${\_q_esc $expected}', '$q' }\n" }
+			elsif(exists $x{like}) { "::like scalar do {$code}, qr{${\_qr_esc $expected}}, '$q';\n" }
+			elsif(exists $x{unlike}) { "::unlike scalar do {$code}, qr{${\_qr_esc $expected}}, '$q';\n" }
+			elsif(exists $x{qqbegins}) { "::like scalar do {$code}, qr{^${\_q_esc $qm}}, '$q';\n" }
+			elsif(exists $x{qqends}) { "::like scalar do {$code}, qr{${\_q_esc $qm}\$}, '$q';\n" }
+			elsif(exists $x{qqinners}) { "::like scalar do {$code}, qr{${\_q_esc $qm}}, '$q';\n" }
+			elsif(exists $x{begins}) { "::like scalar do {$code}, qr{^${\_q_esc $qm}}, '$q';\n" }
+			elsif(exists $x{ends}) { "::like scalar do {$code}, qr{${\_q_esc $qm}\$}, '$q';\n" }
+			elsif(exists $x{inners}) { "::like scalar do {$code}, qr{${\_q_esc $qm}}, '$q';\n" }
+			elsif(exists $x{error}) { "eval {$code}; ::like \$\@, qr{^${\_q_esc $qm}}, '$q';\n" }
+			elsif(exists $x{qqerror}) { "eval {$code}; ::like \$\@, qr{^${\_q_esc $qm}}, '$q';\n" }
+			elsif(exists $x{qrerror}) { "eval {$code}; ::like \$\@, qr{${\_qr_esc $expected}}, '$q';\n" }
+			elsif(exists $x{unqrerror}) { "eval {$code}; ::unlike \$\@, qr{${\_qr_esc $expected}}, '$q';\n" }
+			else { # Что-то ужасное вырвалось на волю!
+				"???"
+			}
+		};
+	}
+	
 	# clear делается, чтобы освободить ресурсы
 	my $clear = 'undef $::_g0; undef $::_e0;';
-	
 	# local делается для того, чтобы в AnyEvent, Coro или Thread переменные не пересекались
 
 	if(exists $x{is_deeply}) { "local (\$::_g0 = do {$code}, \$::_e0 = do {$expected}); ::is_deeply \$::_g0, \$::_e0, '$q' or ::diag ::_struct_diff(\$::_g0, \$::_e0); $clear\n" }
@@ -259,7 +285,11 @@ sub markdown2pod {
 	$_
 }
 
-our $TEST_HEAD = << 'END';
+# Возвращает шапку теста
+sub test_head {
+	my ($self) = @_;
+	
+	join "", << 'END', $self->{'without-diff'}? "": << 'END2';
 use common::sense;
 use open qw/:std :utf8/;
 
@@ -273,10 +303,6 @@ use File::Path qw//;
 use Scalar::Util qw//;
 
 use Test::More 0.98;
-
-use String::Diff qw//;
-use Data::Dumper qw//;
-use Term::ANSIColor qw//;
 
 BEGIN {
 	$SIG{__DIE__} = sub {
@@ -318,6 +344,12 @@ BEGIN {
 	}
 }
 
+END
+
+use String::Diff qw//;
+use Data::Dumper qw//;
+use Term::ANSIColor qw//;
+
 my $white = Term::ANSIColor::color('BRIGHT_WHITE');
 my $red = Term::ANSIColor::color('BRIGHT_RED');
 my $green = Term::ANSIColor::color('BRIGHT_GREEN');
@@ -345,7 +377,8 @@ sub _struct_diff {
 	)
 }
 
-END
+END2
+}
 
 # Трансформирует md-файл в тест и документацию
 sub transform {
@@ -389,7 +422,7 @@ sub transform {
 			my $real_code = $code =~ s/^\\(```\w*[\t ]*$)/$1/mgro;
 			if($is) { # тестируем, что текст совпадает
 				#push @test, "\n{ my \$s = '${\_q_esc($infile)}'; open my \$__f__, '<:encoding(UTF-8)', \$s or die \"Read \$s: \$!\"; my \$n = join '', <\$__f__>; close \$__f__; ::is \$n, '${\_q_esc($real_code)}', \"File \$s\"; }\n";
-				push @test, _to_testing("File $infile", file => $infile, expected => $real_code);
+				push @test, $self->_to_testing("File $infile", file => $infile, expected => $real_code);
 			}
 			else { # записываем тект в файл
 				#push @test, "\n{ my \$s = main::_mkpath_('${\_q_esc($infile)}'); open my \$__f__, '>:encoding(UTF-8)', \$s or die \"Read \$s: \$!\"; print \$__f__ '${\_q_esc($real_code)}'; close \$__f__ }\n";
@@ -400,7 +433,7 @@ sub transform {
 			if($use_title ne $title) {
 				push @test, "::done_testing; }; " if $close_subtest;
 				$close_subtest = 1;
-				push @test, "subtest '${\ _q_esc($title)}' => sub { ";
+				push @test, "subtest '${\_q_esc($title)}' => sub { ";
 				$use_title = $title;
 			}
 
@@ -422,7 +455,7 @@ sub transform {
 				|(?<like>        ~> | ↬ )
 				|(?<unlike>      <~ | ↫ )
 			 ) [\ \t]* (?<expected> .+? ) [\ \t]* \n
-			}{ _to_testing($&, %+) }xgrme;
+			}{ $self->_to_testing($&, %+) }xgrme;
 			push @test, "\n", $test, "\n";
 		}
 		else {
@@ -433,7 +466,8 @@ sub transform {
 	push @test, "\n\t::done_testing;\n\};\n" if $close_subtest;
 	push @test, "\n::done_testing;\n";
 
-	my $test_head = $TEST_HEAD =~ y!\r\n!  !r;
+	my $test_head = $self->test_head;
+	$test_head =~ y!\r\n!  !;
 	
 	my $test_dir = File::Basename::dirname($test);
 	mkpath $test_dir;
@@ -543,7 +577,7 @@ Liveman - compiler from Markdown to tests and documentation
 
 =head1 VERSION
 
-4.2
+4.3
 
 =head1 SYNOPSIS
 
@@ -820,6 +854,22 @@ Get the way to C<t/**.t>-file from the way toC<lib/**.md>-file:
 
 	Liveman->new->test_path("lib/PathFix/RestFix.md") # => t/path-fix/rest-fix.t
 
+=head2 test_head ()
+
+Returns the header (preamble) of the generated C<t/**.t> file.
+
+Typically the header contains the C<_string_diff>/C<_struct_diff> helpers and includes C<String::Diff>, C<Data::Dumper>, C<Term::ANSIColor>. With the C<without-diff> option, these helpers and modules are not included - the tests use only C<Test::More>.
+
+	my $head = Liveman->new->test_head;
+	$head =~ /use Test::More 0\.98;/     # -> 1
+	$head =~ /use String::Diff/         # -> 1
+	$head =~ /sub _string_diff/         # -> 1
+	
+	my $head_no_diff = Liveman->new('without-diff' => 1)->test_head;
+	$head_no_diff =~ /use Test::More 0\.98;/  # -> 1
+	$head_no_diff =~ /use String::Diff/       # -> ""
+	$head_no_diff =~ /sub _string_diff/       # -> ""
+
 =head2 transform ($md_path, [$test_path])
 
 Compiles C<lib/**.md>-file inC<t/**.t>-file.
@@ -892,26 +942,49 @@ It also breaks through paragraphs.
 
 =head1 DEPENDENCIES IN CPANFILE
 
-In your library, which you will test Liveman, you will need to indicate additional dependencies for tests in B<cpanfile>:
+To create a project cpanfile use:
 
-	on 'test' => sub {
-	    requires 'Test::More', '0.98';
+ liveman -D > cpanfile
+
+And for support:
+
+ liveman -d
+
+More details in L<Liveman::Cpanfile>.
+
+=head1 CONFIG
+
+Liveman reads C<livemanrc.md> (via L<Liveman::RC>) and includes the options from the C<#OPTIONS> section (the C<-[X] option> line includes C<option>).
+
+You can create or update a file with all known options using the command C<liveman -u> (C<--update>). Command line options (C<-w>/C<-W>, C<-v>/C<-V>) override values from the file.
+
+	open my $f, '>:encoding(UTF-8)', 'livemanrc.md' or die $!;
+	print {$f} << 'END';
+	# OPTIONS
 	
-	    requires 'Carp';
-	    requires 'File::Basename';
-	    requires 'File::Path';
-	    requires 'File::Slurper';
-	    requires 'File::Spec';
-	    requires 'Scalar::Util';
-	};
-
-It will also be good to indicate and the B<Liveman> in the development section:
-
-	on 'develop' => sub {
-	    requires 'Minilla', 'v3.1.19';
-	    requires 'Data::Printer', '1.000004';
-	    requires 'Liveman', '1.0';
-	};
+	Do not add diff helpers to tests.
+	
+	- [X] without-diff
+	END
+	close $f;
+	
+	open $f, '>:encoding(UTF-8)', 'lib/OptExample.md' or die $!;
+	print {$f} << 'END';
+	\```perl
+	print 1 + 1;
+	\```
+	END
+	close $f;
+	
+	`perl $ENV{PROJECT_DIR}/script/liveman -c lib/OptExample.md`;
+	
+	-e 't/opt-example.t'  # -> 1
+	
+	my $test = do { open my $t, '<:encoding(UTF-8)', 't/opt-example.t' or die $!; local $/; <$t> };
+	$test =~ /use String::Diff/  # -> ""
+	$test =~ /print 1 \+ 1;/    # -> 1
+	
+	unlink 'livemanrc.md', 'lib/OptExample.md', 't/opt-example.t';
 
 =head1 AUTHOR
 

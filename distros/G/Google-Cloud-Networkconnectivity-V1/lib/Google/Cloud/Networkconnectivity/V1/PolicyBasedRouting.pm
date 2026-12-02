@@ -400,7 +400,14 @@ EOF
     # Field: self_link Type: 9 ()
     # Field: kind Type: 9 ()
 
-# Enum: PolicyBasedRoute::OtherRoutes
+# Enum: Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoute::OtherRoutes
+{
+    package Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoute::OtherRoutes;
+    use constant {
+        OTHER_ROUTES_UNSPECIFIED => 0,
+        DEFAULT_ROUTING => 1,
+    };
+}
 our $PolicyBasedRoute_OTHER_ROUTES_UNSPECIFIED = 0;
 our $PolicyBasedRoute_DEFAULT_ROUTING = 1;
 
@@ -436,22 +443,6 @@ our $PolicyBasedRoute_DEFAULT_ROUTING = 1;
 
 # === Service Client: Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoutingServiceClient ===
 package Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoutingServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoutingServiceClient
-
-Client stub representing the remote C<PolicyBasedRoutingService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networkconnectivity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -555,11 +546,52 @@ Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting - Compiled Protocol B
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoutingServiceClient->new();
+    my $resp   = $client->list_policy_based_routes($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networkconnectivity/v1/policy_based_routing.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoutingServiceClient
+
+gRPC client stub for C<google.cloud.networkconnectivity.v1.PolicyBasedRoutingService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoutingServiceClient->new(
+        target      => 'networkconnectivity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_policy_based_routes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.PolicyBasedRoutingService.ListPolicyBasedRoutes>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::ListPolicyBasedRoutesRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::ListPolicyBasedRoutesResponse> object.
+
+=item * B<get_policy_based_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.PolicyBasedRoutingService.GetPolicyBasedRoute>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::GetPolicyBasedRouteRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoute> object.
+
+=item * B<create_policy_based_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.PolicyBasedRoutingService.CreatePolicyBasedRoute>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::CreatePolicyBasedRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_policy_based_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.PolicyBasedRoutingService.DeletePolicyBasedRoute>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::DeletePolicyBasedRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -681,13 +713,15 @@ networkconnectivity#policyBasedRoute for policy-based Route resources.
 
 =back
 
-=head3 Enum: PolicyBasedRoute::OtherRoutes
+=head3 Enum: Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoute::OtherRoutes
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoute::OtherRoutes> (e.g. C<Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoute::OtherRoutes::OTHER_ROUTES_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OTHER_ROUTES_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoute::OtherRoutes::OTHER_ROUTES_UNSPECIFIED> => C<0>
 
-=item * C<DEFAULT_ROUTING> => C<1>
+=item * C<Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting::PolicyBasedRoute::OtherRoutes::DEFAULT_ROUTING> => C<1>
 
 =back
 

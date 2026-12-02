@@ -76,7 +76,24 @@ EOF
     # Fields for OperationMetadata
     # Field: operation_type Type: 14 (.google.cloud.channel.v1.OperationMetadata.OperationType)
 
-# Enum: OperationMetadata::OperationType
+# Enum: Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType
+{
+    package Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType;
+    use constant {
+        OPERATION_TYPE_UNSPECIFIED => 0,
+        CREATE_ENTITLEMENT => 1,
+        CHANGE_RENEWAL_SETTINGS => 3,
+        START_PAID_SERVICE => 5,
+        ACTIVATE_ENTITLEMENT => 7,
+        SUSPEND_ENTITLEMENT => 8,
+        CANCEL_ENTITLEMENT => 9,
+        TRANSFER_ENTITLEMENTS => 10,
+        TRANSFER_ENTITLEMENTS_TO_GOOGLE => 11,
+        CHANGE_OFFER => 14,
+        CHANGE_PARAMETERS => 15,
+        PROVISION_CLOUD_IDENTITY => 16,
+    };
+}
 our $OperationMetadata_OPERATION_TYPE_UNSPECIFIED = 0;
 our $OperationMetadata_CREATE_ENTITLEMENT = 1;
 our $OperationMetadata_CHANGE_RENEWAL_SETTINGS = 3;
@@ -145,33 +162,35 @@ The RPC that initiated this Long Running Operation.
 
 =back
 
-=head3 Enum: OperationMetadata::OperationType
+=head3 Enum: Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType> (e.g. C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::OPERATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::OPERATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CREATE_ENTITLEMENT> => C<1>
+=item * C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::CREATE_ENTITLEMENT> => C<1>
 
-=item * C<CHANGE_RENEWAL_SETTINGS> => C<3>
+=item * C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::CHANGE_RENEWAL_SETTINGS> => C<3>
 
-=item * C<START_PAID_SERVICE> => C<5>
+=item * C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::START_PAID_SERVICE> => C<5>
 
-=item * C<ACTIVATE_ENTITLEMENT> => C<7>
+=item * C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::ACTIVATE_ENTITLEMENT> => C<7>
 
-=item * C<SUSPEND_ENTITLEMENT> => C<8>
+=item * C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::SUSPEND_ENTITLEMENT> => C<8>
 
-=item * C<CANCEL_ENTITLEMENT> => C<9>
+=item * C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::CANCEL_ENTITLEMENT> => C<9>
 
-=item * C<TRANSFER_ENTITLEMENTS> => C<10>
+=item * C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::TRANSFER_ENTITLEMENTS> => C<10>
 
-=item * C<TRANSFER_ENTITLEMENTS_TO_GOOGLE> => C<11>
+=item * C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::TRANSFER_ENTITLEMENTS_TO_GOOGLE> => C<11>
 
-=item * C<CHANGE_OFFER> => C<14>
+=item * C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::CHANGE_OFFER> => C<14>
 
-=item * C<CHANGE_PARAMETERS> => C<15>
+=item * C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::CHANGE_PARAMETERS> => C<15>
 
-=item * C<PROVISION_CLOUD_IDENTITY> => C<16>
+=item * C<Google::Cloud::Channel::V1::Operations::OperationMetadata::OperationType::PROVISION_CLOUD_IDENTITY> => C<16>
 
 =back
 

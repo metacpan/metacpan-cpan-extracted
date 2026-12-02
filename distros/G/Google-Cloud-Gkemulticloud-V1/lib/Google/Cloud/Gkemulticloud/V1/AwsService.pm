@@ -785,22 +785,6 @@ EOF
 # === Service Client: Google::Cloud::Gkemulticloud::V1::AwsService::AwsClustersClient ===
 package Google::Cloud::Gkemulticloud::V1::AwsService::AwsClustersClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Gkemulticloud::V1::AwsService::AwsClustersClient
-
-Client stub representing the remote C<AwsClusters> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<gkemulticloud.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1059,11 +1043,112 @@ Google::Cloud::Gkemulticloud::V1::AwsService - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Gkemulticloud::V1::AwsService::AwsClustersClient->new();
+    my $resp   = $client->create_aws_cluster($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/gkemulticloud/v1/aws_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Gkemulticloud::V1::AwsService::AwsClustersClient
+
+gRPC client stub for C<google.cloud.gkemulticloud.v1.AwsClusters> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Gkemulticloud::V1::AwsService::AwsClustersClient->new(
+        target      => 'gkemulticloud.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_aws_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.CreateAwsCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::CreateAwsClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_aws_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.UpdateAwsCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::UpdateAwsClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_aws_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.GetAwsCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::GetAwsClusterRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster> object.
+
+=item * B<list_aws_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.ListAwsClusters>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::ListAwsClustersRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AwsService::ListAwsClustersResponse> object.
+
+=item * B<delete_aws_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.DeleteAwsCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::DeleteAwsClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_aws_cluster_agent_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.GenerateAwsClusterAgentToken>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::GenerateAwsClusterAgentTokenRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AwsService::GenerateAwsClusterAgentTokenResponse> object.
+
+=item * B<generate_aws_access_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.GenerateAwsAccessToken>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::GenerateAwsAccessTokenRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AwsService::GenerateAwsAccessTokenResponse> object.
+
+=item * B<create_aws_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.CreateAwsNodePool>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::CreateAwsNodePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_aws_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.UpdateAwsNodePool>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::UpdateAwsNodePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<rollback_aws_node_pool_update>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.RollbackAwsNodePoolUpdate>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::RollbackAwsNodePoolUpdateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_aws_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.GetAwsNodePool>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::GetAwsNodePoolRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool> object.
+
+=item * B<list_aws_node_pools>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.ListAwsNodePools>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::ListAwsNodePoolsRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AwsService::ListAwsNodePoolsResponse> object.
+
+=item * B<delete_aws_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.DeleteAwsNodePool>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::DeleteAwsNodePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_aws_open_id_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.GetAwsOpenIdConfig>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::GetAwsOpenIdConfigRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsOpenIdConfig> object.
+
+=item * B<get_aws_json_web_keys>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.GetAwsJsonWebKeys>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::GetAwsJsonWebKeysRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsJsonWebKeys> object.
+
+=item * B<get_aws_server_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AwsClusters.GetAwsServerConfig>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AwsService::GetAwsServerConfigRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsServerConfig> object.
+
+=back
 
 =head1 MESSAGES
 

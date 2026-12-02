@@ -1900,6 +1900,61 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Apihub::V1::CommonFields::LintState ===
+{
+    package Google::Cloud::Apihub::V1::CommonFields::LintState;
+    use constant {
+        LINT_STATE_UNSPECIFIED => 0,
+        LINT_STATE_SUCCESS => 1,
+        LINT_STATE_ERROR => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Apihub::V1::CommonFields::Linter ===
+{
+    package Google::Cloud::Apihub::V1::CommonFields::Linter;
+    use constant {
+        LINTER_UNSPECIFIED => 0,
+        SPECTRAL => 1,
+        OTHER => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Apihub::V1::CommonFields::Severity ===
+{
+    package Google::Cloud::Apihub::V1::CommonFields::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        SEVERITY_ERROR => 1,
+        SEVERITY_WARNING => 2,
+        SEVERITY_INFO => 3,
+        SEVERITY_HINT => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Apihub::V1::CommonFields::AuthType ===
+{
+    package Google::Cloud::Apihub::V1::CommonFields::AuthType;
+    use constant {
+        AUTH_TYPE_UNSPECIFIED => 0,
+        NO_AUTH => 1,
+        GOOGLE_SERVICE_ACCOUNT => 2,
+        USER_PASSWORD => 3,
+        API_KEY => 4,
+        OAUTH2_CLIENT_CREDENTIALS => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Apihub::V1::CommonFields::PluginCategory ===
+{
+    package Google::Cloud::Apihub::V1::CommonFields::PluginCategory;
+    use constant {
+        PLUGIN_CATEGORY_UNSPECIFIED => 0,
+        API_GATEWAY => 1,
+        API_PRODUCER => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Apihub::V1::CommonFields::Api ===
@@ -1960,7 +2015,15 @@ EOF
     # Field: parsing_mode Type: 14 (.google.cloud.apihub.v1.Spec.ParsingMode)
     # Field: source_metadata Type: 11 (.google.cloud.apihub.v1.SourceMetadata)
 
-# Enum: Spec::ParsingMode
+# Enum: Google::Cloud::Apihub::V1::CommonFields::Spec::ParsingMode
+{
+    package Google::Cloud::Apihub::V1::CommonFields::Spec::ParsingMode;
+    use constant {
+        PARSING_MODE_UNSPECIFIED => 0,
+        RELAXED => 1,
+        STRICT => 2,
+    };
+}
 our $Spec_PARSING_MODE_UNSPECIFIED = 0;
 our $Spec_RELAXED = 1;
 our $Spec_STRICT = 2;
@@ -2006,7 +2069,14 @@ our $Spec_STRICT = 2;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: attributes Type: 11 (.google.cloud.apihub.v1.Definition.AttributesEntry)
 
-# Enum: Definition::Type
+# Enum: Google::Cloud::Apihub::V1::CommonFields::Definition::Type
+{
+    package Google::Cloud::Apihub::V1::CommonFields::Definition::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        SCHEMA => 1,
+    };
+}
 our $Definition_TYPE_UNSPECIFIED = 0;
 our $Definition_SCHEMA = 1;
 
@@ -2024,12 +2094,35 @@ our $Definition_SCHEMA = 1;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Attribute::DefinitionType
+# Enum: Google::Cloud::Apihub::V1::CommonFields::Attribute::DefinitionType
+{
+    package Google::Cloud::Apihub::V1::CommonFields::Attribute::DefinitionType;
+    use constant {
+        DEFINITION_TYPE_UNSPECIFIED => 0,
+        SYSTEM_DEFINED => 1,
+        USER_DEFINED => 2,
+    };
+}
 our $Attribute_DEFINITION_TYPE_UNSPECIFIED = 0;
 our $Attribute_SYSTEM_DEFINED = 1;
 our $Attribute_USER_DEFINED = 2;
 
-# Enum: Attribute::Scope
+# Enum: Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope
+{
+    package Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope;
+    use constant {
+        SCOPE_UNSPECIFIED => 0,
+        API => 1,
+        VERSION => 2,
+        SPEC => 3,
+        API_OPERATION => 4,
+        DEPLOYMENT => 5,
+        DEPENDENCY => 6,
+        DEFINITION => 7,
+        EXTERNAL_API => 8,
+        PLUGIN => 9,
+    };
+}
 our $Attribute_SCOPE_UNSPECIFIED = 0;
 our $Attribute_API = 1;
 our $Attribute_VERSION = 2;
@@ -2041,7 +2134,17 @@ our $Attribute_DEFINITION = 7;
 our $Attribute_EXTERNAL_API = 8;
 our $Attribute_PLUGIN = 9;
 
-# Enum: Attribute::DataType
+# Enum: Google::Cloud::Apihub::V1::CommonFields::Attribute::DataType
+{
+    package Google::Cloud::Apihub::V1::CommonFields::Attribute::DataType;
+    use constant {
+        DATA_TYPE_UNSPECIFIED => 0,
+        ENUM => 1,
+        JSON => 2,
+        STRING => 3,
+        URI => 4,
+    };
+}
 our $Attribute_DATA_TYPE_UNSPECIFIED = 0;
 our $Attribute_ENUM = 1;
 our $Attribute_JSON = 2;
@@ -2064,7 +2167,16 @@ our $Attribute_URI = 4;
     # Field: version Type: 9 ()
     # Field: owner Type: 11 (.google.cloud.apihub.v1.Owner)
 
-# Enum: OpenApiSpecDetails::Format
+# Enum: Google::Cloud::Apihub::V1::CommonFields::OpenApiSpecDetails::Format
+{
+    package Google::Cloud::Apihub::V1::CommonFields::OpenApiSpecDetails::Format;
+    use constant {
+        FORMAT_UNSPECIFIED => 0,
+        OPEN_API_SPEC_2_0 => 1,
+        OPEN_API_SPEC_3_0 => 2,
+        OPEN_API_SPEC_3_1 => 3,
+    };
+}
 our $OpenApiSpecDetails_FORMAT_UNSPECIFIED = 0;
 our $OpenApiSpecDetails_OPEN_API_SPEC_2_0 = 1;
 our $OpenApiSpecDetails_OPEN_API_SPEC_3_0 = 2;
@@ -2082,7 +2194,21 @@ our $OpenApiSpecDetails_OPEN_API_SPEC_3_1 = 3;
     # Field: path Type: 11 (.google.cloud.apihub.v1.Path)
     # Field: method Type: 14 (.google.cloud.apihub.v1.HttpOperation.Method)
 
-# Enum: HttpOperation::Method
+# Enum: Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method
+{
+    package Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method;
+    use constant {
+        METHOD_UNSPECIFIED => 0,
+        GET => 1,
+        PUT => 2,
+        POST => 3,
+        DELETE => 4,
+        OPTIONS => 5,
+        HEAD => 6,
+        PATCH => 7,
+        TRACE => 8,
+    };
+}
 our $HttpOperation_METHOD_UNSPECIFIED = 0;
 our $HttpOperation_GET = 1;
 our $HttpOperation_PUT = 2;
@@ -2133,12 +2259,27 @@ our $HttpOperation_TRACE = 8;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: attributes Type: 11 (.google.cloud.apihub.v1.Dependency.AttributesEntry)
 
-# Enum: Dependency::State
+# Enum: Google::Cloud::Apihub::V1::CommonFields::Dependency::State
+{
+    package Google::Cloud::Apihub::V1::CommonFields::Dependency::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROPOSED => 1,
+        VALIDATED => 2,
+    };
+}
 our $Dependency_STATE_UNSPECIFIED = 0;
 our $Dependency_PROPOSED = 1;
 our $Dependency_VALIDATED = 2;
 
-# Enum: Dependency::DiscoveryMode
+# Enum: Google::Cloud::Apihub::V1::CommonFields::Dependency::DiscoveryMode
+{
+    package Google::Cloud::Apihub::V1::CommonFields::Dependency::DiscoveryMode;
+    use constant {
+        DISCOVERY_MODE_UNSPECIFIED => 0,
+        MANUAL => 1,
+    };
+}
 our $Dependency_DISCOVERY_MODE_UNSPECIFIED = 0;
 our $Dependency_MANUAL = 1;
 
@@ -2153,7 +2294,15 @@ our $Dependency_MANUAL = 1;
     # Field: error Type: 14 (.google.cloud.apihub.v1.DependencyErrorDetail.Error)
     # Field: error_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: DependencyErrorDetail::Error
+# Enum: Google::Cloud::Apihub::V1::CommonFields::DependencyErrorDetail::Error
+{
+    package Google::Cloud::Apihub::V1::CommonFields::DependencyErrorDetail::Error;
+    use constant {
+        ERROR_UNSPECIFIED => 0,
+        SUPPLIER_NOT_FOUND => 1,
+        SUPPLIER_RECREATED => 2,
+    };
+}
 our $DependencyErrorDetail_ERROR_UNSPECIFIED = 0;
 our $DependencyErrorDetail_SUPPLIER_NOT_FOUND = 1;
 our $DependencyErrorDetail_SUPPLIER_RECREATED = 2;
@@ -2206,7 +2355,19 @@ our $DependencyErrorDetail_SUPPLIER_RECREATED = 2;
     # Field: labels Type: 11 (.google.cloud.apihub.v1.ApiHubInstance.LabelsEntry)
     # Field: description Type: 9 ()
 
-# Enum: ApiHubInstance::State
+# Enum: Google::Cloud::Apihub::V1::CommonFields::ApiHubInstance::State
+{
+    package Google::Cloud::Apihub::V1::CommonFields::ApiHubInstance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        INACTIVE => 1,
+        CREATING => 2,
+        ACTIVE => 3,
+        UPDATING => 4,
+        DELETING => 5,
+        FAILED => 6,
+    };
+}
 our $ApiHubInstance_STATE_UNSPECIFIED = 0;
 our $ApiHubInstance_INACTIVE = 1;
 our $ApiHubInstance_CREATING = 2;
@@ -2247,7 +2408,21 @@ our $ApiHubInstance_FAILED = 6;
     # Field: enum_options Type: 11 (.google.cloud.apihub.v1.ConfigValueOption)
     # Field: multi_select_options Type: 11 (.google.cloud.apihub.v1.ConfigValueOption)
 
-# Enum: ConfigVariableTemplate::ValueType
+# Enum: Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType
+{
+    package Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType;
+    use constant {
+        VALUE_TYPE_UNSPECIFIED => 0,
+        STRING => 1,
+        INT => 2,
+        BOOL => 3,
+        SECRET => 4,
+        ENUM => 5,
+        MULTI_SELECT => 6,
+        MULTI_STRING => 7,
+        MULTI_INT => 8,
+    };
+}
 our $ConfigVariableTemplate_VALUE_TYPE_UNSPECIFIED = 0;
 our $ConfigVariableTemplate_STRING = 1;
 our $ConfigVariableTemplate_INT = 2;
@@ -2290,7 +2465,14 @@ our $ConfigVariableTemplate_MULTI_INT = 8;
     # Field: original_resource_create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: original_resource_update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: SourceMetadata::SourceType
+# Enum: Google::Cloud::Apihub::V1::CommonFields::SourceMetadata::SourceType
+{
+    package Google::Cloud::Apihub::V1::CommonFields::SourceMetadata::SourceType;
+    use constant {
+        SOURCE_TYPE_UNSPECIFIED => 0,
+        PLUGIN => 1,
+    };
+}
 our $SourceMetadata_SOURCE_TYPE_UNSPECIFIED = 0;
 our $SourceMetadata_PLUGIN = 1;
 
@@ -2311,13 +2493,30 @@ our $SourceMetadata_PLUGIN = 1;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: source_metadata Type: 11 (.google.cloud.apihub.v1.SourceMetadata)
 
-# Enum: DiscoveredApiObservation::Style
+# Enum: Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::Style
+{
+    package Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::Style;
+    use constant {
+        STYLE_UNSPECIFIED => 0,
+        REST => 1,
+        GRPC => 2,
+        GRAPHQL => 3,
+    };
+}
 our $DiscoveredApiObservation_STYLE_UNSPECIFIED = 0;
 our $DiscoveredApiObservation_REST = 1;
 our $DiscoveredApiObservation_GRPC = 2;
 our $DiscoveredApiObservation_GRAPHQL = 3;
 
-# Enum: DiscoveredApiObservation::SourceType
+# Enum: Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::SourceType
+{
+    package Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::SourceType;
+    use constant {
+        SOURCE_TYPE_UNSPECIFIED => 0,
+        GCP_XLB => 1,
+        GCP_ILB => 2,
+    };
+}
 our $DiscoveredApiObservation_SOURCE_TYPE_UNSPECIFIED = 0;
 our $DiscoveredApiObservation_GCP_XLB = 1;
 our $DiscoveredApiObservation_GCP_ILB = 2;
@@ -2335,7 +2534,15 @@ our $DiscoveredApiObservation_GCP_ILB = 2;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: DiscoveredApiOperation::Classification
+# Enum: Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiOperation::Classification
+{
+    package Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiOperation::Classification;
+    use constant {
+        CLASSIFICATION_UNSPECIFIED => 0,
+        KNOWN => 1,
+        UNKNOWN => 2,
+    };
+}
 our $DiscoveredApiOperation_CLASSIFICATION_UNSPECIFIED = 0;
 our $DiscoveredApiOperation_KNOWN = 1;
 our $DiscoveredApiOperation_UNKNOWN = 2;
@@ -2348,7 +2555,18 @@ our $DiscoveredApiOperation_UNKNOWN = 2;
     # Field: request Type: 11 (.google.cloud.apihub.v1.HttpOperationDetails.HttpRequest)
     # Field: response Type: 11 (.google.cloud.apihub.v1.HttpOperationDetails.HttpResponse)
 
-# Enum: HttpOperationDetails::DataType
+# Enum: Google::Cloud::Apihub::V1::CommonFields::HttpOperationDetails::DataType
+{
+    package Google::Cloud::Apihub::V1::CommonFields::HttpOperationDetails::DataType;
+    use constant {
+        DATA_TYPE_UNSPECIFIED => 0,
+        BOOL => 1,
+        INTEGER => 2,
+        FLOAT => 3,
+        STRING => 4,
+        UUID => 5,
+    };
+}
 our $HttpOperationDetails_DATA_TYPE_UNSPECIFIED = 0;
 our $HttpOperationDetails_BOOL = 1;
 our $HttpOperationDetails_INTEGER = 2;
@@ -2392,6 +2610,88 @@ Google::Cloud::Apihub::V1::CommonFields - Compiled Protocol Buffers messages for
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apihub/v1/common_fields.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Apihub::V1::CommonFields::LintState
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::LintState> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::LintState::LINT_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::LintState::LINT_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::LintState::LINT_STATE_SUCCESS> => C<1>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::LintState::LINT_STATE_ERROR> => C<2>
+
+=back
+
+=head2 Google::Cloud::Apihub::V1::CommonFields::Linter
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::Linter> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::Linter::LINTER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Linter::LINTER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Linter::SPECTRAL> => C<1>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Linter::OTHER> => C<2>
+
+=back
+
+=head2 Google::Cloud::Apihub::V1::CommonFields::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::Severity> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::Severity::SEVERITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Severity::SEVERITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Severity::SEVERITY_ERROR> => C<1>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Severity::SEVERITY_WARNING> => C<2>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Severity::SEVERITY_INFO> => C<3>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Severity::SEVERITY_HINT> => C<4>
+
+=back
+
+=head2 Google::Cloud::Apihub::V1::CommonFields::AuthType
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::AuthType> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::AuthType::AUTH_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::AuthType::AUTH_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::AuthType::NO_AUTH> => C<1>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::AuthType::GOOGLE_SERVICE_ACCOUNT> => C<2>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::AuthType::USER_PASSWORD> => C<3>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::AuthType::API_KEY> => C<4>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::AuthType::OAUTH2_CLIENT_CREDENTIALS> => C<5>
+
+=back
+
+=head2 Google::Cloud::Apihub::V1::CommonFields::PluginCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::PluginCategory> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::PluginCategory::PLUGIN_CATEGORY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::PluginCategory::PLUGIN_CATEGORY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::PluginCategory::API_GATEWAY> => C<1>
+
+=item * C<Google::Cloud::Apihub::V1::CommonFields::PluginCategory::API_PRODUCER> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -2858,15 +3158,17 @@ Output only. The list of sources and metadata from the sources of the spec.
 
 =back
 
-=head3 Enum: Spec::ParsingMode
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::Spec::ParsingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::Spec::ParsingMode> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::Spec::ParsingMode::PARSING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PARSING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Spec::ParsingMode::PARSING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<RELAXED> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Spec::ParsingMode::RELAXED> => C<1>
 
-=item * C<STRICT> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Spec::ParsingMode::STRICT> => C<2>
 
 =back
 
@@ -3189,13 +3491,15 @@ The value is the attribute values associated with the resource.
 
 =back
 
-=head3 Enum: Definition::Type
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::Definition::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::Definition::Type> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::Definition::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Definition::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SCHEMA> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Definition::Type::SCHEMA> => C<1>
 
 =back
 
@@ -3292,57 +3596,63 @@ Output only. The time at which the attribute was last updated.
 
 =back
 
-=head3 Enum: Attribute::DefinitionType
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::Attribute::DefinitionType
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::Attribute::DefinitionType> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::Attribute::DefinitionType::DEFINITION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEFINITION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::DefinitionType::DEFINITION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SYSTEM_DEFINED> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::DefinitionType::SYSTEM_DEFINED> => C<1>
 
-=item * C<USER_DEFINED> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::DefinitionType::USER_DEFINED> => C<2>
 
 =back
 
-=head3 Enum: Attribute::Scope
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope::SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope::SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<API> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope::API> => C<1>
 
-=item * C<VERSION> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope::VERSION> => C<2>
 
-=item * C<SPEC> => C<3>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope::SPEC> => C<3>
 
-=item * C<API_OPERATION> => C<4>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope::API_OPERATION> => C<4>
 
-=item * C<DEPLOYMENT> => C<5>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope::DEPLOYMENT> => C<5>
 
-=item * C<DEPENDENCY> => C<6>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope::DEPENDENCY> => C<6>
 
-=item * C<DEFINITION> => C<7>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope::DEFINITION> => C<7>
 
-=item * C<EXTERNAL_API> => C<8>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope::EXTERNAL_API> => C<8>
 
-=item * C<PLUGIN> => C<9>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::Scope::PLUGIN> => C<9>
 
 =back
 
-=head3 Enum: Attribute::DataType
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::Attribute::DataType
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::Attribute::DataType> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::Attribute::DataType::DATA_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::DataType::DATA_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ENUM> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::DataType::ENUM> => C<1>
 
-=item * C<JSON> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::DataType::JSON> => C<2>
 
-=item * C<STRING> => C<3>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::DataType::STRING> => C<3>
 
-=item * C<URI> => C<4>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Attribute::DataType::URI> => C<4>
 
 =back
 
@@ -3434,17 +3744,19 @@ This maps to `info.contact` in OpenAPI spec.
 
 =back
 
-=head3 Enum: OpenApiSpecDetails::Format
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::OpenApiSpecDetails::Format
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::OpenApiSpecDetails::Format> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::OpenApiSpecDetails::Format::FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::OpenApiSpecDetails::Format::FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<OPEN_API_SPEC_2_0> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::OpenApiSpecDetails::Format::OPEN_API_SPEC_2_0> => C<1>
 
-=item * C<OPEN_API_SPEC_3_0> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::OpenApiSpecDetails::Format::OPEN_API_SPEC_3_0> => C<2>
 
-=item * C<OPEN_API_SPEC_3_1> => C<3>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::OpenApiSpecDetails::Format::OPEN_API_SPEC_3_1> => C<3>
 
 =back
 
@@ -3518,27 +3830,29 @@ API and we will fail the request if not provided.
 
 =back
 
-=head3 Enum: HttpOperation::Method
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method::METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method::METHOD_UNSPECIFIED> => C<0>
 
-=item * C<GET> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method::GET> => C<1>
 
-=item * C<PUT> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method::PUT> => C<2>
 
-=item * C<POST> => C<3>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method::POST> => C<3>
 
-=item * C<DELETE> => C<4>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method::DELETE> => C<4>
 
-=item * C<OPTIONS> => C<5>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method::OPTIONS> => C<5>
 
-=item * C<HEAD> => C<6>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method::HEAD> => C<6>
 
-=item * C<PATCH> => C<7>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method::PATCH> => C<7>
 
-=item * C<TRACE> => C<8>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperation::Method::TRACE> => C<8>
 
 =back
 
@@ -3770,25 +4084,29 @@ The value is the attribute values associated with the resource.
 
 =back
 
-=head3 Enum: Dependency::State
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::Dependency::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::Dependency::State> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::Dependency::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Dependency::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROPOSED> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Dependency::State::PROPOSED> => C<1>
 
-=item * C<VALIDATED> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Dependency::State::VALIDATED> => C<2>
 
 =back
 
-=head3 Enum: Dependency::DiscoveryMode
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::Dependency::DiscoveryMode
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::Dependency::DiscoveryMode> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::Dependency::DiscoveryMode::DISCOVERY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISCOVERY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Dependency::DiscoveryMode::DISCOVERY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<MANUAL> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::Dependency::DiscoveryMode::MANUAL> => C<1>
 
 =back
 
@@ -3852,15 +4170,17 @@ Optional. Timestamp at which the error was found.
 
 =back
 
-=head3 Enum: DependencyErrorDetail::Error
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::DependencyErrorDetail::Error
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::DependencyErrorDetail::Error> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::DependencyErrorDetail::Error::ERROR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DependencyErrorDetail::Error::ERROR_UNSPECIFIED> => C<0>
 
-=item * C<SUPPLIER_NOT_FOUND> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DependencyErrorDetail::Error::SUPPLIER_NOT_FOUND> => C<1>
 
-=item * C<SUPPLIER_RECREATED> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DependencyErrorDetail::Error::SUPPLIER_RECREATED> => C<2>
 
 =back
 
@@ -4126,23 +4446,25 @@ Optional. Description of the ApiHub instance.
 
 =back
 
-=head3 Enum: ApiHubInstance::State
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::ApiHubInstance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::ApiHubInstance::State> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::ApiHubInstance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ApiHubInstance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<INACTIVE> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ApiHubInstance::State::INACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ApiHubInstance::State::CREATING> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ApiHubInstance::State::ACTIVE> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ApiHubInstance::State::UPDATING> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ApiHubInstance::State::DELETING> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ApiHubInstance::State::FAILED> => C<6>
 
 =back
 
@@ -4328,27 +4650,29 @@ Optional. Multi select options. To be populated if `ValueType` is
 
 =back
 
-=head3 Enum: ConfigVariableTemplate::ValueType
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType::VALUE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VALUE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType::VALUE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType::STRING> => C<1>
 
-=item * C<INT> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType::INT> => C<2>
 
-=item * C<BOOL> => C<3>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType::BOOL> => C<3>
 
-=item * C<SECRET> => C<4>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType::SECRET> => C<4>
 
-=item * C<ENUM> => C<5>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType::ENUM> => C<5>
 
-=item * C<MULTI_SELECT> => C<6>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType::MULTI_SELECT> => C<6>
 
-=item * C<MULTI_STRING> => C<7>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType::MULTI_STRING> => C<7>
 
-=item * C<MULTI_INT> => C<8>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::ConfigVariableTemplate::ValueType::MULTI_INT> => C<8>
 
 =back
 
@@ -4534,13 +4858,15 @@ Output only. The time at which the resource was last updated at the source.
 
 =back
 
-=head3 Enum: SourceMetadata::SourceType
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::SourceMetadata::SourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::SourceMetadata::SourceType> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::SourceMetadata::SourceType::SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::SourceMetadata::SourceType::SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PLUGIN> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::SourceMetadata::SourceType::PLUGIN> => C<1>
 
 =back
 
@@ -4647,29 +4973,33 @@ collected.
 
 =back
 
-=head3 Enum: DiscoveredApiObservation::Style
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::Style
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::Style> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::Style::STYLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STYLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::Style::STYLE_UNSPECIFIED> => C<0>
 
-=item * C<REST> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::Style::REST> => C<1>
 
-=item * C<GRPC> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::Style::GRPC> => C<2>
 
-=item * C<GRAPHQL> => C<3>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::Style::GRAPHQL> => C<3>
 
 =back
 
-=head3 Enum: DiscoveredApiObservation::SourceType
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::SourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::SourceType> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::SourceType::SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::SourceType::SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GCP_XLB> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::SourceType::GCP_XLB> => C<1>
 
-=item * C<GCP_ILB> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiObservation::SourceType::GCP_ILB> => C<2>
 
 =back
 
@@ -4753,15 +5083,17 @@ Output only. Update time stamp of the discovered API operation in API Hub.
 
 =back
 
-=head3 Enum: DiscoveredApiOperation::Classification
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiOperation::Classification
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiOperation::Classification> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiOperation::Classification::CLASSIFICATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLASSIFICATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiOperation::Classification::CLASSIFICATION_UNSPECIFIED> => C<0>
 
-=item * C<KNOWN> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiOperation::Classification::KNOWN> => C<1>
 
-=item * C<UNKNOWN> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::DiscoveredApiOperation::Classification::UNKNOWN> => C<2>
 
 =back
 
@@ -4807,21 +5139,23 @@ Optional. Response metadata.
 
 =back
 
-=head3 Enum: HttpOperationDetails::DataType
+=head3 Enum: Google::Cloud::Apihub::V1::CommonFields::HttpOperationDetails::DataType
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CommonFields::HttpOperationDetails::DataType> (e.g. C<Google::Cloud::Apihub::V1::CommonFields::HttpOperationDetails::DataType::DATA_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperationDetails::DataType::DATA_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BOOL> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperationDetails::DataType::BOOL> => C<1>
 
-=item * C<INTEGER> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperationDetails::DataType::INTEGER> => C<2>
 
-=item * C<FLOAT> => C<3>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperationDetails::DataType::FLOAT> => C<3>
 
-=item * C<STRING> => C<4>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperationDetails::DataType::STRING> => C<4>
 
-=item * C<UUID> => C<5>
+=item * C<Google::Cloud::Apihub::V1::CommonFields::HttpOperationDetails::DataType::UUID> => C<5>
 
 =back
 

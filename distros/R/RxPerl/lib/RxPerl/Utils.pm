@@ -6,9 +6,10 @@ use Exporter 'import';
 our @EXPORT_OK = qw/
     immortalize decapitate
     get_timer_subs get_interval_subs
+    call_safely
 /;
 
-our $VERSION = "v6.29.8";
+our $VERSION = "v6.30.0";
 
 my %KEEP_ALIVE;
 
@@ -36,6 +37,24 @@ sub get_interval_subs {
     my ($fn1, $fn2) = map "${package}::$_", '_interval', '_cancel_interval';
     no strict 'refs';
     return map \&{ $_ }, $fn1, $fn2;
+}
+
+# Calls a user-provided sub. If it dies, the exception is sent to the subscriber
+# as an error notification and an empty list is returned; otherwise returns
+# (1, $result). Meant to be used like this:
+#
+#     my ($ok, $result) = call_safely($subscriber, $fn, @args) or return;
+sub call_safely {
+    my ($subscriber, $fn, @args) = @_;
+
+    my $result;
+    my $ok = eval { $result = $fn->(@args); 1 };
+
+    return (1, $result) if $ok;
+
+    $subscriber->{error}->($@) if defined $subscriber->{error};
+
+    return;
 }
 
 1;

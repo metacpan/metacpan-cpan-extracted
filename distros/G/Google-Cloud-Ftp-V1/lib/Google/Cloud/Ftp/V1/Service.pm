@@ -709,6 +709,26 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Ftp::V1::Service::ServerView ===
+{
+    package Google::Cloud::Ftp::V1::Service::ServerView;
+    use constant {
+        SERVER_VIEW_UNSPECIFIED => 0,
+        SERVER_VIEW_BASIC => 1,
+        SERVER_VIEW_FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Ftp::V1::Service::UserView ===
+{
+    package Google::Cloud::Ftp::V1::Service::UserView;
+    use constant {
+        USER_VIEW_UNSPECIFIED => 0,
+        USER_VIEW_BASIC => 1,
+        USER_VIEW_FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Ftp::V1::Service::ExternalServerConfig ===
@@ -742,12 +762,34 @@ EOF
     # Field: google_managed_server_credential Type: 11 (.google.cloud.ftp.v1.ServerCredential)
     # Field: service_agent Type: 9 ()
 
-# Enum: Server::AccessType
+# Enum: Google::Cloud::Ftp::V1::Service::Server::AccessType
+{
+    package Google::Cloud::Ftp::V1::Service::Server::AccessType;
+    use constant {
+        ACCESS_TYPE_UNSPECIFIED => 0,
+        EXTERNAL => 1,
+        INTERNAL => 2,
+    };
+}
 our $Server_ACCESS_TYPE_UNSPECIFIED = 0;
 our $Server_EXTERNAL = 1;
 our $Server_INTERNAL = 2;
 
-# Enum: Server::State
+# Enum: Google::Cloud::Ftp::V1::Service::Server::State
+{
+    package Google::Cloud::Ftp::V1::Service::Server::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        STARTING => 2,
+        ACTIVE => 3,
+        STOPPING => 4,
+        STOPPED => 5,
+        DELETING => 6,
+        ERROR => 7,
+        UPDATING => 8,
+    };
+}
 our $Server_STATE_UNSPECIFIED = 0;
 our $Server_CREATING = 1;
 our $Server_STARTING = 2;
@@ -802,7 +844,15 @@ our $Server_UPDATING = 8;
     # Field: directory Type: 9 ()
     # Field: permission Type: 14 (.google.cloud.ftp.v1.StorageDirectoryMapping.Permission)
 
-# Enum: StorageDirectoryMapping::Permission
+# Enum: Google::Cloud::Ftp::V1::Service::StorageDirectoryMapping::Permission
+{
+    package Google::Cloud::Ftp::V1::Service::StorageDirectoryMapping::Permission;
+    use constant {
+        PERMISSION_UNSPECIFIED => 0,
+        READ_ONLY => 1,
+        READ_WRITE => 2,
+    };
+}
 our $StorageDirectoryMapping_PERMISSION_UNSPECIFIED = 0;
 our $StorageDirectoryMapping_READ_ONLY = 1;
 our $StorageDirectoryMapping_READ_WRITE = 2;
@@ -819,7 +869,18 @@ our $StorageDirectoryMapping_READ_WRITE = 2;
     # Field: user_credentials Type: 11 (.google.cloud.ftp.v1.UserCredential)
     # Field: storage_directory_mappings Type: 11 (.google.cloud.ftp.v1.StorageDirectoryMapping)
 
-# Enum: User::State
+# Enum: Google::Cloud::Ftp::V1::Service::User::State
+{
+    package Google::Cloud::Ftp::V1::Service::User::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        ERROR => 3,
+        UPDATING => 4,
+        DELETING => 5,
+    };
+}
 our $User_STATE_UNSPECIFIED = 0;
 our $User_CREATING = 1;
 our $User_ACTIVE = 2;
@@ -878,7 +939,14 @@ our $User_DELETING = 5;
     # Field: credential_type Type: 14 (.google.cloud.ftp.v1.UserCredential.Type)
     # Field: ssh_public_key_body Type: 9 ()
 
-# Enum: UserCredential::Type
+# Enum: Google::Cloud::Ftp::V1::Service::UserCredential::Type
+{
+    package Google::Cloud::Ftp::V1::Service::UserCredential::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        PUBLIC_KEY => 1,
+    };
+}
 our $UserCredential_TYPE_UNSPECIFIED = 0;
 our $UserCredential_PUBLIC_KEY = 1;
 
@@ -894,22 +962,6 @@ our $UserCredential_PUBLIC_KEY = 1;
 
 # === Service Client: Google::Cloud::Ftp::V1::Service::CloudFtpClient ===
 package Google::Cloud::Ftp::V1::Service::CloudFtpClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Ftp::V1::Service::CloudFtpClient
-
-Client stub representing the remote C<CloudFtp> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<ftp.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1115,11 +1167,122 @@ Google::Cloud::Ftp::V1::Service - Compiled Protocol Buffers messages for google/
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Ftp::V1::Service::CloudFtpClient->new();
+    my $resp   = $client->list_servers($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/ftp/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Ftp::V1::Service::CloudFtpClient
+
+gRPC client stub for C<google.cloud.ftp.v1.CloudFtp> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Ftp::V1::Service::CloudFtpClient->new(
+        target      => 'ftp.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_servers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ftp.v1.CloudFtp.ListServers>.
+Accepts a C<Google::Cloud::Ftp::V1::Service::ListServersRequest> object (or hashref) and returns a C<Google::Cloud::Ftp::V1::Service::ListServersResponse> object.
+
+=item * B<get_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ftp.v1.CloudFtp.GetServer>.
+Accepts a C<Google::Cloud::Ftp::V1::Service::GetServerRequest> object (or hashref) and returns a C<Google::Cloud::Ftp::V1::Service::Server> object.
+
+=item * B<create_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ftp.v1.CloudFtp.CreateServer>.
+Accepts a C<Google::Cloud::Ftp::V1::Service::CreateServerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ftp.v1.CloudFtp.UpdateServer>.
+Accepts a C<Google::Cloud::Ftp::V1::Service::UpdateServerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ftp.v1.CloudFtp.DeleteServer>.
+Accepts a C<Google::Cloud::Ftp::V1::Service::DeleteServerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_users>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ftp.v1.CloudFtp.ListUsers>.
+Accepts a C<Google::Cloud::Ftp::V1::Service::ListUsersRequest> object (or hashref) and returns a C<Google::Cloud::Ftp::V1::Service::ListUsersResponse> object.
+
+=item * B<get_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ftp.v1.CloudFtp.GetUser>.
+Accepts a C<Google::Cloud::Ftp::V1::Service::GetUserRequest> object (or hashref) and returns a C<Google::Cloud::Ftp::V1::Service::User> object.
+
+=item * B<create_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ftp.v1.CloudFtp.CreateUser>.
+Accepts a C<Google::Cloud::Ftp::V1::Service::CreateUserRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ftp.v1.CloudFtp.UpdateUser>.
+Accepts a C<Google::Cloud::Ftp::V1::Service::UpdateUserRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ftp.v1.CloudFtp.DeleteUser>.
+Accepts a C<Google::Cloud::Ftp::V1::Service::DeleteUserRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ftp.v1.CloudFtp.StartServer>.
+Accepts a C<Google::Cloud::Ftp::V1::Service::StartServerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<stop_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ftp.v1.CloudFtp.StopServer>.
+Accepts a C<Google::Cloud::Ftp::V1::Service::StopServerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Ftp::V1::Service::ServerView
+
+Enum values are exposed as constants in C<Google::Cloud::Ftp::V1::Service::ServerView> (e.g. C<Google::Cloud::Ftp::V1::Service::ServerView::SERVER_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Ftp::V1::Service::ServerView::SERVER_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Ftp::V1::Service::ServerView::SERVER_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Ftp::V1::Service::ServerView::SERVER_VIEW_FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Ftp::V1::Service::UserView
+
+Enum values are exposed as constants in C<Google::Cloud::Ftp::V1::Service::UserView> (e.g. C<Google::Cloud::Ftp::V1::Service::UserView::USER_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Ftp::V1::Service::UserView::USER_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Ftp::V1::Service::UserView::USER_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Ftp::V1::Service::UserView::USER_VIEW_FULL> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1305,39 +1468,43 @@ Output only. Service agent used to access the customer bucket.
 
 =back
 
-=head3 Enum: Server::AccessType
+=head3 Enum: Google::Cloud::Ftp::V1::Service::Server::AccessType
+
+Enum values are exposed as constants in C<Google::Cloud::Ftp::V1::Service::Server::AccessType> (e.g. C<Google::Cloud::Ftp::V1::Service::Server::AccessType::ACCESS_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCESS_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ftp::V1::Service::Server::AccessType::ACCESS_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<EXTERNAL> => C<1>
+=item * C<Google::Cloud::Ftp::V1::Service::Server::AccessType::EXTERNAL> => C<1>
 
-=item * C<INTERNAL> => C<2>
+=item * C<Google::Cloud::Ftp::V1::Service::Server::AccessType::INTERNAL> => C<2>
 
 =back
 
-=head3 Enum: Server::State
+=head3 Enum: Google::Cloud::Ftp::V1::Service::Server::State
+
+Enum values are exposed as constants in C<Google::Cloud::Ftp::V1::Service::Server::State> (e.g. C<Google::Cloud::Ftp::V1::Service::Server::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ftp::V1::Service::Server::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Ftp::V1::Service::Server::State::CREATING> => C<1>
 
-=item * C<STARTING> => C<2>
+=item * C<Google::Cloud::Ftp::V1::Service::Server::State::STARTING> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Ftp::V1::Service::Server::State::ACTIVE> => C<3>
 
-=item * C<STOPPING> => C<4>
+=item * C<Google::Cloud::Ftp::V1::Service::Server::State::STOPPING> => C<4>
 
-=item * C<STOPPED> => C<5>
+=item * C<Google::Cloud::Ftp::V1::Service::Server::State::STOPPED> => C<5>
 
-=item * C<DELETING> => C<6>
+=item * C<Google::Cloud::Ftp::V1::Service::Server::State::DELETING> => C<6>
 
-=item * C<ERROR> => C<7>
+=item * C<Google::Cloud::Ftp::V1::Service::Server::State::ERROR> => C<7>
 
-=item * C<UPDATING> => C<8>
+=item * C<Google::Cloud::Ftp::V1::Service::Server::State::UPDATING> => C<8>
 
 =back
 
@@ -1615,15 +1782,17 @@ Required. Permission to the bucket.
 
 =back
 
-=head3 Enum: StorageDirectoryMapping::Permission
+=head3 Enum: Google::Cloud::Ftp::V1::Service::StorageDirectoryMapping::Permission
+
+Enum values are exposed as constants in C<Google::Cloud::Ftp::V1::Service::StorageDirectoryMapping::Permission> (e.g. C<Google::Cloud::Ftp::V1::Service::StorageDirectoryMapping::Permission::PERMISSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PERMISSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ftp::V1::Service::StorageDirectoryMapping::Permission::PERMISSION_UNSPECIFIED> => C<0>
 
-=item * C<READ_ONLY> => C<1>
+=item * C<Google::Cloud::Ftp::V1::Service::StorageDirectoryMapping::Permission::READ_ONLY> => C<1>
 
-=item * C<READ_WRITE> => C<2>
+=item * C<Google::Cloud::Ftp::V1::Service::StorageDirectoryMapping::Permission::READ_WRITE> => C<2>
 
 =back
 
@@ -1696,21 +1865,23 @@ will land in the SFTP server.
 
 =back
 
-=head3 Enum: User::State
+=head3 Enum: Google::Cloud::Ftp::V1::Service::User::State
+
+Enum values are exposed as constants in C<Google::Cloud::Ftp::V1::Service::User::State> (e.g. C<Google::Cloud::Ftp::V1::Service::User::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ftp::V1::Service::User::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Ftp::V1::Service::User::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Ftp::V1::Service::User::State::ACTIVE> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Ftp::V1::Service::User::State::ERROR> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Ftp::V1::Service::User::State::UPDATING> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Ftp::V1::Service::User::State::DELETING> => C<5>
 
 =back
 
@@ -1989,13 +2160,15 @@ Example: "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ..."
 
 =back
 
-=head3 Enum: UserCredential::Type
+=head3 Enum: Google::Cloud::Ftp::V1::Service::UserCredential::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Ftp::V1::Service::UserCredential::Type> (e.g. C<Google::Cloud::Ftp::V1::Service::UserCredential::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ftp::V1::Service::UserCredential::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PUBLIC_KEY> => C<1>
+=item * C<Google::Cloud::Ftp::V1::Service::UserCredential::Type::PUBLIC_KEY> => C<1>
 
 =back
 

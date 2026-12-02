@@ -14,7 +14,7 @@ use Google::Cloud::Managedkafka::V1::Resources;
 use Google::Cloud::Managedkafka::V1::ManagedKafkaConnect;
 use Google::Cloud::Managedkafka::V1::ManagedKafka;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

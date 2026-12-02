@@ -10,7 +10,7 @@ build_requires:
 configure_requires:
   Module::Build: '0.4'
 dynamic_config: 1
-generated_by: 'Module::Build version 0.4234, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Module::Build version 0.4234, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -19,31 +19,31 @@ name: Travel-Status-DE-HAFAS
 provides:
   Travel::Status::DE::HAFAS:
     file: lib/Travel/Status/DE/HAFAS.pm
-    version: '6.25'
+    version: '6.26'
   Travel::Status::DE::HAFAS::Journey:
     file: lib/Travel/Status/DE/HAFAS/Journey.pm
-    version: '6.25'
+    version: '6.26'
   Travel::Status::DE::HAFAS::Location:
     file: lib/Travel/Status/DE/HAFAS/Location.pm
-    version: '6.25'
+    version: '6.26'
   Travel::Status::DE::HAFAS::Message:
     file: lib/Travel/Status/DE/HAFAS/Message.pm
-    version: '6.25'
+    version: '6.26'
   Travel::Status::DE::HAFAS::Polyline:
     file: lib/Travel/Status/DE/HAFAS/Polyline.pm
-    version: '6.25'
+    version: '6.26'
   Travel::Status::DE::HAFAS::Product:
     file: lib/Travel/Status/DE/HAFAS/Product.pm
-    version: '6.25'
+    version: '6.26'
   Travel::Status::DE::HAFAS::Services:
     file: lib/Travel/Status/DE/HAFAS/Services.pm
-    version: '6.25'
+    version: '6.26'
   Travel::Status::DE::HAFAS::Stop:
     file: lib/Travel/Status/DE/HAFAS/Stop.pm
-    version: '6.25'
+    version: '6.26'
   Travel::Status::DE::HAFAS::StopFinder:
     file: lib/Travel/Status/DE/HAFAS/StopFinder.pm
-    version: '6.25'
+    version: '6.26'
 requires:
   Carp: '0'
   Class::Accessor: '0.16'
@@ -60,5 +60,5 @@ requires:
 resources:
   license: http://dev.perl.org/licenses/
   repository: https://github.com/derf/Travel-Status-DE-DeutscheBahn
-version: '6.25'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+version: '6.26'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

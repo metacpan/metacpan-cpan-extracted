@@ -290,7 +290,16 @@ EOF
     # Field: response_type Type: 14 (.google.cloud.dialogflow.cx.v3.ResponseMessage.ResponseType)
     # Field: channel Type: 9 ()
 
-# Enum: ResponseMessage::ResponseType
+# Enum: Google::Cloud::Dialogflow::Cx::V3::ResponseMessage::ResponseMessage::ResponseType
+{
+    package Google::Cloud::Dialogflow::Cx::V3::ResponseMessage::ResponseMessage::ResponseType;
+    use constant {
+        RESPONSE_TYPE_UNSPECIFIED => 0,
+        ENTRY_PROMPT => 1,
+        PARAMETER_PROMPT => 2,
+        HANDLER_PROMPT => 3,
+    };
+}
 our $ResponseMessage_RESPONSE_TYPE_UNSPECIFIED = 0;
 our $ResponseMessage_ENTRY_PROMPT = 1;
 our $ResponseMessage_PARAMETER_PROMPT = 2;
@@ -461,17 +470,19 @@ and only associated channel response will be returned.
 
 =back
 
-=head3 Enum: ResponseMessage::ResponseType
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::ResponseMessage::ResponseMessage::ResponseType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::ResponseMessage::ResponseMessage::ResponseType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::ResponseMessage::ResponseMessage::ResponseType::RESPONSE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESPONSE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ResponseMessage::ResponseMessage::ResponseType::RESPONSE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ENTRY_PROMPT> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ResponseMessage::ResponseMessage::ResponseType::ENTRY_PROMPT> => C<1>
 
-=item * C<PARAMETER_PROMPT> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ResponseMessage::ResponseMessage::ResponseType::PARAMETER_PROMPT> => C<2>
 
-=item * C<HANDLER_PROMPT> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ResponseMessage::ResponseMessage::ResponseType::HANDLER_PROMPT> => C<3>
 
 =back
 

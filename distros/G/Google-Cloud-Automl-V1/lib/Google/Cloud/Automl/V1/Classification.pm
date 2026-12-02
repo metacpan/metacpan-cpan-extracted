@@ -187,6 +187,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Automl::V1::Classification::ClassificationType ===
+{
+    package Google::Cloud::Automl::V1::Classification::ClassificationType;
+    use constant {
+        CLASSIFICATION_TYPE_UNSPECIFIED => 0,
+        MULTICLASS => 1,
+        MULTILABEL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Automl::V1::Classification::ClassificationAnnotation ===
@@ -235,6 +245,22 @@ Google::Cloud::Automl::V1::Classification - Compiled Protocol Buffers messages f
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/automl/v1/classification.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Automl::V1::Classification::ClassificationType
+
+Enum values are exposed as constants in C<Google::Cloud::Automl::V1::Classification::ClassificationType> (e.g. C<Google::Cloud::Automl::V1::Classification::ClassificationType::CLASSIFICATION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Automl::V1::Classification::ClassificationType::CLASSIFICATION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Automl::V1::Classification::ClassificationType::MULTICLASS> => C<1>
+
+=item * C<Google::Cloud::Automl::V1::Classification::ClassificationType::MULTILABEL> => C<2>
+
+=back
 
 =head1 MESSAGES
 

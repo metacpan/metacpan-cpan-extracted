@@ -72,7 +72,18 @@ EOF
     # Fields for ScanRunWarningTrace
     # Field: code Type: 14 (.google.cloud.websecurityscanner.v1.ScanRunWarningTrace.Code)
 
-# Enum: ScanRunWarningTrace::Code
+# Enum: Google::Cloud::Websecurityscanner::V1::ScanRunWarningTrace::ScanRunWarningTrace::Code
+{
+    package Google::Cloud::Websecurityscanner::V1::ScanRunWarningTrace::ScanRunWarningTrace::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        INSUFFICIENT_CRAWL_RESULTS => 1,
+        TOO_MANY_CRAWL_RESULTS => 2,
+        TOO_MANY_FUZZ_TASKS => 3,
+        BLOCKED_BY_IAP => 4,
+        NO_STARTING_URL_FOUND_FOR_MANAGED_SCAN => 5,
+    };
+}
 our $ScanRunWarningTrace_CODE_UNSPECIFIED = 0;
 our $ScanRunWarningTrace_INSUFFICIENT_CRAWL_RESULTS = 1;
 our $ScanRunWarningTrace_TOO_MANY_CRAWL_RESULTS = 2;
@@ -136,21 +147,23 @@ Output only. Indicates the warning code.
 
 =back
 
-=head3 Enum: ScanRunWarningTrace::Code
+=head3 Enum: Google::Cloud::Websecurityscanner::V1::ScanRunWarningTrace::ScanRunWarningTrace::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Websecurityscanner::V1::ScanRunWarningTrace::ScanRunWarningTrace::Code> (e.g. C<Google::Cloud::Websecurityscanner::V1::ScanRunWarningTrace::ScanRunWarningTrace::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunWarningTrace::ScanRunWarningTrace::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<INSUFFICIENT_CRAWL_RESULTS> => C<1>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunWarningTrace::ScanRunWarningTrace::Code::INSUFFICIENT_CRAWL_RESULTS> => C<1>
 
-=item * C<TOO_MANY_CRAWL_RESULTS> => C<2>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunWarningTrace::ScanRunWarningTrace::Code::TOO_MANY_CRAWL_RESULTS> => C<2>
 
-=item * C<TOO_MANY_FUZZ_TASKS> => C<3>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunWarningTrace::ScanRunWarningTrace::Code::TOO_MANY_FUZZ_TASKS> => C<3>
 
-=item * C<BLOCKED_BY_IAP> => C<4>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunWarningTrace::ScanRunWarningTrace::Code::BLOCKED_BY_IAP> => C<4>
 
-=item * C<NO_STARTING_URL_FOUND_FOR_MANAGED_SCAN> => C<5>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunWarningTrace::ScanRunWarningTrace::Code::NO_STARTING_URL_FOUND_FOR_MANAGED_SCAN> => C<5>
 
 =back
 

@@ -196,7 +196,16 @@ EOF
     # Field: annotation_contents Type: 9 ()
     # Field: annotation_metadata Type: 11 (.google.cloud.discoveryengine.v1.Chunk.AnnotationMetadata)
 
-# Enum: Chunk::StructureType
+# Enum: Google::Cloud::Discoveryengine::V1::Chunk::Chunk::StructureType
+{
+    package Google::Cloud::Discoveryengine::V1::Chunk::Chunk::StructureType;
+    use constant {
+        STRUCTURE_TYPE_UNSPECIFIED => 0,
+        SHAREHOLDER_STRUCTURE => 1,
+        SIGNATURE_STRUCTURE => 2,
+        CHECKBOX_STRUCTURE => 3,
+    };
+}
 our $Chunk_STRUCTURE_TYPE_UNSPECIFIED = 0;
 our $Chunk_SHAREHOLDER_STRUCTURE = 1;
 our $Chunk_SIGNATURE_STRUCTURE = 2;
@@ -335,17 +344,19 @@ current chunk.
 
 =back
 
-=head3 Enum: Chunk::StructureType
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Chunk::Chunk::StructureType
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Chunk::Chunk::StructureType> (e.g. C<Google::Cloud::Discoveryengine::V1::Chunk::Chunk::StructureType::STRUCTURE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STRUCTURE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Chunk::Chunk::StructureType::STRUCTURE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SHAREHOLDER_STRUCTURE> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Chunk::Chunk::StructureType::SHAREHOLDER_STRUCTURE> => C<1>
 
-=item * C<SIGNATURE_STRUCTURE> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Chunk::Chunk::StructureType::SIGNATURE_STRUCTURE> => C<2>
 
-=item * C<CHECKBOX_STRUCTURE> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::Chunk::Chunk::StructureType::CHECKBOX_STRUCTURE> => C<3>
 
 =back
 

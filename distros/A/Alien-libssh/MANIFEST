@@ -23,11 +23,11 @@ dist.ini
 lib/Alien/libssh.pm
 misc/agent-context/.claude/agents/alien-libssh-release-manager.md
 misc/agent-context/.claude/agents/alien-libssh-worker.md
+misc/agent-context/.claude/rules/.local.agent-delegation.md
+misc/agent-context/.claude/rules/.local.board-karr.md
 misc/agent-context/.claude/rules/.local.engineering-discipline.md
-misc/agent-context/.claude/rules/.local.getty-agent-delegation.md
 misc/agent-context/.claude/rules/.local.getty-cpan-release.md
-misc/agent-context/.claude/rules/.local.getty-publish-gate.md
-misc/agent-context/.claude/rules/.local.karr-coordination.md
+misc/agent-context/.claude/rules/.local.publish-gate.md
 misc/agent-context/.claude/rules/alien-libssh-rules.md
 misc/agent-context/.claude/skilletor.json
 misc/agent-context/.claude/skilletor.lock.json
@@ -38,6 +38,8 @@ misc/agent-context/.claude/skills/getty-perl-core/SKILL.md
 misc/agent-context/.claude/skills/getty-perl-core/references/dbic.md
 misc/agent-context/.claude/skills/getty-perl-pod/SKILL.md
 misc/agent-context/.claude/skills/getty-perl-release-author-getty/SKILL.md
+misc/agent-context/.claude/skills/getty-perl-release-author-getty/references/bundle-options.md
+misc/agent-context/.claude/skills/getty-perl-release-author-getty/references/license.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/SKILL.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/references/cards.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/references/claims.md
@@ -59,5 +61,6 @@ misc/agent-context/.claude/skills/perl-xs/references/xsub-anatomy.md
 misc/agent-context/CLAUDE.md
 share/libssh-0.12.2.tar.xz
 t/01-alien.t
+t/02-openssl-floor.t
 t/author-pod-syntax.t
 t/release-changes_has_content.t

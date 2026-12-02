@@ -365,7 +365,19 @@ EOF
     # Field: attached_shape_attributes Type: 14 (.google.cloud.oracledatabase.v1.ExascaleDbStorageVaultProperties.ShapeAttribute)
     # Field: available_shape_attributes Type: 14 (.google.cloud.oracledatabase.v1.ExascaleDbStorageVaultProperties.ShapeAttribute)
 
-# Enum: ExascaleDbStorageVaultProperties::State
+# Enum: Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::State
+{
+    package Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        AVAILABLE => 2,
+        UPDATING => 3,
+        TERMINATING => 4,
+        TERMINATED => 5,
+        FAILED => 6,
+    };
+}
 our $ExascaleDbStorageVaultProperties_STATE_UNSPECIFIED = 0;
 our $ExascaleDbStorageVaultProperties_PROVISIONING = 1;
 our $ExascaleDbStorageVaultProperties_AVAILABLE = 2;
@@ -374,7 +386,15 @@ our $ExascaleDbStorageVaultProperties_TERMINATING = 4;
 our $ExascaleDbStorageVaultProperties_TERMINATED = 5;
 our $ExascaleDbStorageVaultProperties_FAILED = 6;
 
-# Enum: ExascaleDbStorageVaultProperties::ShapeAttribute
+# Enum: Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::ShapeAttribute
+{
+    package Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::ShapeAttribute;
+    use constant {
+        SHAPE_ATTRIBUTE_UNSPECIFIED => 0,
+        SMART_STORAGE => 1,
+        BLOCK_STORAGE => 2,
+    };
+}
 our $ExascaleDbStorageVaultProperties_SHAPE_ATTRIBUTE_UNSPECIFIED = 0;
 our $ExascaleDbStorageVaultProperties_SMART_STORAGE = 1;
 our $ExascaleDbStorageVaultProperties_BLOCK_STORAGE = 2;
@@ -614,35 +634,39 @@ attached to the ExascaleDbStorageVault.
 
 =back
 
-=head3 Enum: ExascaleDbStorageVaultProperties::State
+=head3 Enum: Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::State> (e.g. C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::State::PROVISIONING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::State::AVAILABLE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::State::UPDATING> => C<3>
 
-=item * C<TERMINATING> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::State::TERMINATING> => C<4>
 
-=item * C<TERMINATED> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::State::TERMINATED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::State::FAILED> => C<6>
 
 =back
 
-=head3 Enum: ExascaleDbStorageVaultProperties::ShapeAttribute
+=head3 Enum: Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::ShapeAttribute
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::ShapeAttribute> (e.g. C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::ShapeAttribute::SHAPE_ATTRIBUTE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SHAPE_ATTRIBUTE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::ShapeAttribute::SHAPE_ATTRIBUTE_UNSPECIFIED> => C<0>
 
-=item * C<SMART_STORAGE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::ShapeAttribute::SMART_STORAGE> => C<1>
 
-=item * C<BLOCK_STORAGE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVaultProperties::ShapeAttribute::BLOCK_STORAGE> => C<2>
 
 =back
 

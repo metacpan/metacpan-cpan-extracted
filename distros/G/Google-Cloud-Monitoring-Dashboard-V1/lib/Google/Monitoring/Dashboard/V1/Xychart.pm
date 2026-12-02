@@ -184,7 +184,16 @@ EOF
     # Fields for ChartOptions
     # Field: mode Type: 14 (.google.monitoring.dashboard.v1.ChartOptions.Mode)
 
-# Enum: ChartOptions::Mode
+# Enum: Google::Monitoring::Dashboard::V1::Xychart::ChartOptions::Mode
+{
+    package Google::Monitoring::Dashboard::V1::Xychart::ChartOptions::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        COLOR => 1,
+        X_RAY => 2,
+        STATS => 3,
+    };
+}
 our $ChartOptions_MODE_UNSPECIFIED = 0;
 our $ChartOptions_COLOR = 1;
 our $ChartOptions_X_RAY = 2;
@@ -305,17 +314,19 @@ The chart mode.
 
 =back
 
-=head3 Enum: ChartOptions::Mode
+=head3 Enum: Google::Monitoring::Dashboard::V1::Xychart::ChartOptions::Mode
+
+Enum values are exposed as constants in C<Google::Monitoring::Dashboard::V1::Xychart::ChartOptions::Mode> (e.g. C<Google::Monitoring::Dashboard::V1::Xychart::ChartOptions::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::Dashboard::V1::Xychart::ChartOptions::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<COLOR> => C<1>
+=item * C<Google::Monitoring::Dashboard::V1::Xychart::ChartOptions::Mode::COLOR> => C<1>
 
-=item * C<X_RAY> => C<2>
+=item * C<Google::Monitoring::Dashboard::V1::Xychart::ChartOptions::Mode::X_RAY> => C<2>
 
-=item * C<STATS> => C<3>
+=item * C<Google::Monitoring::Dashboard::V1::Xychart::ChartOptions::Mode::STATS> => C<3>
 
 =back
 

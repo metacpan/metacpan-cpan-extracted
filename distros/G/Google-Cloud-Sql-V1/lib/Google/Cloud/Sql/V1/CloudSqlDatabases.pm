@@ -197,22 +197,6 @@ EOF
 # === Service Client: Google::Cloud::Sql::V1::CloudSqlDatabases::SqlDatabasesServiceClient ===
 package Google::Cloud::Sql::V1::CloudSqlDatabases::SqlDatabasesServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Sql::V1::CloudSqlDatabases::SqlDatabasesServiceClient
-
-Client stub representing the remote C<SqlDatabasesService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<sql.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -341,11 +325,62 @@ Google::Cloud::Sql::V1::CloudSqlDatabases - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Sql::V1::CloudSqlDatabases::SqlDatabasesServiceClient->new();
+    my $resp   = $client->delete($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/sql/v1/cloud_sql_databases.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Sql::V1::CloudSqlDatabases::SqlDatabasesServiceClient
+
+gRPC client stub for C<google.cloud.sql.v1.SqlDatabasesService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Sql::V1::CloudSqlDatabases::SqlDatabasesServiceClient->new(
+        target      => 'sql.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<delete>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlDatabasesService.Delete>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlDatabases::SqlDatabasesDeleteRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<get>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlDatabasesService.Get>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlDatabases::SqlDatabasesGetRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Database> object.
+
+=item * B<insert>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlDatabasesService.Insert>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlDatabases::SqlDatabasesInsertRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlDatabasesService.List>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlDatabases::SqlDatabasesListRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlDatabases::DatabasesListResponse> object.
+
+=item * B<patch>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlDatabasesService.Patch>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlDatabases::SqlDatabasesUpdateRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<update>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlDatabasesService.Update>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlDatabases::SqlDatabasesUpdateRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

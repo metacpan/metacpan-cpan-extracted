@@ -11,20 +11,20 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Channel::V1::Operations;
-use Google::Cloud::Channel::V1::SubscriberEvent;
 use Google::Cloud::Channel::V1::Products;
-use Google::Cloud::Channel::V1::Repricing;
 use Google::Cloud::Channel::V1::BillingAccounts;
 use Google::Cloud::Channel::V1::Common;
+use Google::Cloud::Channel::V1::SubscriberEvent;
+use Google::Cloud::Channel::V1::Repricing;
 use Google::Cloud::Channel::V1::ReportsService;
-use Google::Cloud::Channel::V1::Customers;
 use Google::Cloud::Channel::V1::Offers;
+use Google::Cloud::Channel::V1::Customers;
 use Google::Cloud::Channel::V1::ChannelPartnerLinks;
 use Google::Cloud::Channel::V1::Entitlements;
 use Google::Cloud::Channel::V1::EntitlementChanges;
 use Google::Cloud::Channel::V1::Service;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

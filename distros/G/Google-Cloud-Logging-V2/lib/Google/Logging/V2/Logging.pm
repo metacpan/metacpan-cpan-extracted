@@ -527,22 +527,6 @@ EOF
 # === Service Client: Google::Logging::V2::Logging::LoggingServiceV2Client ===
 package Google::Logging::V2::Logging::LoggingServiceV2Client;
 
-=pod
-
-=head2 Service Client: Google::Logging::V2::Logging::LoggingServiceV2Client
-
-Client stub representing the remote C<LoggingServiceV2> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<logging.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -668,11 +652,62 @@ Google::Logging::V2::Logging - Compiled Protocol Buffers messages for google/log
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Logging::V2::Logging::LoggingServiceV2Client->new();
+    my $resp   = $client->delete_log($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/logging/v2/logging.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Logging::V2::Logging::LoggingServiceV2Client
+
+gRPC client stub for C<google.logging.v2.LoggingServiceV2> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Logging::V2::Logging::LoggingServiceV2Client->new(
+        target      => 'logging.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<delete_log>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.LoggingServiceV2.DeleteLog>.
+Accepts a C<Google::Logging::V2::Logging::DeleteLogRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<write_log_entries>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.LoggingServiceV2.WriteLogEntries>.
+Accepts a C<Google::Logging::V2::Logging::WriteLogEntriesRequest> object (or hashref) and returns a C<Google::Logging::V2::Logging::WriteLogEntriesResponse> object.
+
+=item * B<list_log_entries>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.LoggingServiceV2.ListLogEntries>.
+Accepts a C<Google::Logging::V2::Logging::ListLogEntriesRequest> object (or hashref) and returns a C<Google::Logging::V2::Logging::ListLogEntriesResponse> object.
+
+=item * B<list_monitored_resource_descriptors>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.LoggingServiceV2.ListMonitoredResourceDescriptors>.
+Accepts a C<Google::Logging::V2::Logging::ListMonitoredResourceDescriptorsRequest> object (or hashref) and returns a C<Google::Logging::V2::Logging::ListMonitoredResourceDescriptorsResponse> object.
+
+=item * B<list_logs>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.LoggingServiceV2.ListLogs>.
+Accepts a C<Google::Logging::V2::Logging::ListLogsRequest> object (or hashref) and returns a C<Google::Logging::V2::Logging::ListLogsResponse> object.
+
+=item * B<tail_log_entries>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.LoggingServiceV2.TailLogEntries>.
+Accepts a C<Google::Logging::V2::Logging::TailLogEntriesRequest> object (or hashref) and returns a C<Google::Logging::V2::Logging::TailLogEntriesResponse> object.
+
+=back
 
 =head1 MESSAGES
 

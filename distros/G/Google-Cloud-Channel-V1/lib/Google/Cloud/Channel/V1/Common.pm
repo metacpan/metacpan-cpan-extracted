@@ -137,12 +137,33 @@ EOF
     # Field: institute_size Type: 14 (.google.cloud.channel.v1.EduData.InstituteSize)
     # Field: website Type: 9 ()
 
-# Enum: EduData::InstituteType
+# Enum: Google::Cloud::Channel::V1::Common::EduData::InstituteType
+{
+    package Google::Cloud::Channel::V1::Common::EduData::InstituteType;
+    use constant {
+        INSTITUTE_TYPE_UNSPECIFIED => 0,
+        K12 => 1,
+        UNIVERSITY => 2,
+    };
+}
 our $EduData_INSTITUTE_TYPE_UNSPECIFIED = 0;
 our $EduData_K12 = 1;
 our $EduData_UNIVERSITY = 2;
 
-# Enum: EduData::InstituteSize
+# Enum: Google::Cloud::Channel::V1::Common::EduData::InstituteSize
+{
+    package Google::Cloud::Channel::V1::Common::EduData::InstituteSize;
+    use constant {
+        INSTITUTE_SIZE_UNSPECIFIED => 0,
+        SIZE_1_100 => 1,
+        SIZE_101_500 => 2,
+        SIZE_501_1000 => 3,
+        SIZE_1001_2000 => 4,
+        SIZE_2001_5000 => 5,
+        SIZE_5001_10000 => 6,
+        SIZE_10001_OR_MORE => 7,
+    };
+}
 our $EduData_INSTITUTE_SIZE_UNSPECIFIED = 0;
 our $EduData_SIZE_1_100 = 1;
 our $EduData_SIZE_101_500 = 2;
@@ -163,7 +184,15 @@ our $EduData_SIZE_10001_OR_MORE = 7;
     # Field: admin_console_uri Type: 9 ()
     # Field: edu_data Type: 11 (.google.cloud.channel.v1.EduData)
 
-# Enum: CloudIdentityInfo::CustomerType
+# Enum: Google::Cloud::Channel::V1::Common::CloudIdentityInfo::CustomerType
+{
+    package Google::Cloud::Channel::V1::Common::CloudIdentityInfo::CustomerType;
+    use constant {
+        CUSTOMER_TYPE_UNSPECIFIED => 0,
+        DOMAIN => 1,
+        TEAM => 2,
+    };
+}
 our $CloudIdentityInfo_CUSTOMER_TYPE_UNSPECIFIED = 0;
 our $CloudIdentityInfo_DOMAIN = 1;
 our $CloudIdentityInfo_TEAM = 2;
@@ -250,37 +279,41 @@ Web address for the edu customer's institution.
 
 =back
 
-=head3 Enum: EduData::InstituteType
+=head3 Enum: Google::Cloud::Channel::V1::Common::EduData::InstituteType
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Common::EduData::InstituteType> (e.g. C<Google::Cloud::Channel::V1::Common::EduData::InstituteType::INSTITUTE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INSTITUTE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::Common::EduData::InstituteType::INSTITUTE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<K12> => C<1>
+=item * C<Google::Cloud::Channel::V1::Common::EduData::InstituteType::K12> => C<1>
 
-=item * C<UNIVERSITY> => C<2>
+=item * C<Google::Cloud::Channel::V1::Common::EduData::InstituteType::UNIVERSITY> => C<2>
 
 =back
 
-=head3 Enum: EduData::InstituteSize
+=head3 Enum: Google::Cloud::Channel::V1::Common::EduData::InstituteSize
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Common::EduData::InstituteSize> (e.g. C<Google::Cloud::Channel::V1::Common::EduData::InstituteSize::INSTITUTE_SIZE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INSTITUTE_SIZE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::Common::EduData::InstituteSize::INSTITUTE_SIZE_UNSPECIFIED> => C<0>
 
-=item * C<SIZE_1_100> => C<1>
+=item * C<Google::Cloud::Channel::V1::Common::EduData::InstituteSize::SIZE_1_100> => C<1>
 
-=item * C<SIZE_101_500> => C<2>
+=item * C<Google::Cloud::Channel::V1::Common::EduData::InstituteSize::SIZE_101_500> => C<2>
 
-=item * C<SIZE_501_1000> => C<3>
+=item * C<Google::Cloud::Channel::V1::Common::EduData::InstituteSize::SIZE_501_1000> => C<3>
 
-=item * C<SIZE_1001_2000> => C<4>
+=item * C<Google::Cloud::Channel::V1::Common::EduData::InstituteSize::SIZE_1001_2000> => C<4>
 
-=item * C<SIZE_2001_5000> => C<5>
+=item * C<Google::Cloud::Channel::V1::Common::EduData::InstituteSize::SIZE_2001_5000> => C<5>
 
-=item * C<SIZE_5001_10000> => C<6>
+=item * C<Google::Cloud::Channel::V1::Common::EduData::InstituteSize::SIZE_5001_10000> => C<6>
 
-=item * C<SIZE_10001_OR_MORE> => C<7>
+=item * C<Google::Cloud::Channel::V1::Common::EduData::InstituteSize::SIZE_10001_OR_MORE> => C<7>
 
 =back
 
@@ -348,15 +381,17 @@ Edu information about the customer.
 
 =back
 
-=head3 Enum: CloudIdentityInfo::CustomerType
+=head3 Enum: Google::Cloud::Channel::V1::Common::CloudIdentityInfo::CustomerType
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Common::CloudIdentityInfo::CustomerType> (e.g. C<Google::Cloud::Channel::V1::Common::CloudIdentityInfo::CustomerType::CUSTOMER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CUSTOMER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::Common::CloudIdentityInfo::CustomerType::CUSTOMER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DOMAIN> => C<1>
+=item * C<Google::Cloud::Channel::V1::Common::CloudIdentityInfo::CustomerType::DOMAIN> => C<1>
 
-=item * C<TEAM> => C<2>
+=item * C<Google::Cloud::Channel::V1::Common::CloudIdentityInfo::CustomerType::TEAM> => C<2>
 
 =back
 

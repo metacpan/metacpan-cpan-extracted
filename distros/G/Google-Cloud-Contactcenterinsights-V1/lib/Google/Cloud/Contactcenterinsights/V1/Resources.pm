@@ -1908,6 +1908,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Contactcenterinsights::V1::Resources::DatasetValidationWarning ===
+{
+    package Google::Cloud::Contactcenterinsights::V1::Resources::DatasetValidationWarning;
+    use constant {
+        DATASET_VALIDATION_WARNING_UNSPECIFIED => 0,
+        TOO_MANY_INVALID_FEEDBACK_LABELS => 1,
+        INSUFFICIENT_FEEDBACK_LABELS => 2,
+        INSUFFICIENT_FEEDBACK_LABELS_PER_ANSWER => 3,
+        ALL_FEEDBACK_LABELS_HAVE_THE_SAME_ANSWER => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Contactcenterinsights::V1::Resources::Conversation ===
@@ -1935,7 +1947,15 @@ EOF
     # Field: dialogflow_intents Type: 11 (.google.cloud.contactcenterinsights.v1.Conversation.DialogflowIntentsEntry)
     # Field: obfuscated_user_id Type: 9 ()
 
-# Enum: Conversation::Medium
+# Enum: Google::Cloud::Contactcenterinsights::V1::Resources::Conversation::Medium
+{
+    package Google::Cloud::Contactcenterinsights::V1::Resources::Conversation::Medium;
+    use constant {
+        MEDIUM_UNSPECIFIED => 0,
+        PHONE_CALL => 1,
+        CHAT => 2,
+    };
+}
 our $Conversation_MEDIUM_UNSPECIFIED = 0;
 our $Conversation_PHONE_CALL = 1;
 our $Conversation_CHAT = 2;
@@ -2025,7 +2045,25 @@ our $Conversation_CHAT = 2;
     # Field: salience Type: 2 ()
     # Field: sentiment Type: 11 (.google.cloud.contactcenterinsights.v1.SentimentData)
 
-# Enum: Entity::Type
+# Enum: Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type
+{
+    package Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        PERSON => 1,
+        LOCATION => 2,
+        ORGANIZATION => 3,
+        EVENT => 4,
+        WORK_OF_ART => 5,
+        CONSUMER_GOOD => 6,
+        OTHER => 7,
+        PHONE_NUMBER => 9,
+        ADDRESS => 10,
+        DATE => 11,
+        NUMBER => 12,
+        PRICE => 13,
+    };
+}
 our $Entity_TYPE_UNSPECIFIED = 0;
 our $Entity_PERSON = 1;
 our $Entity_LOCATION = 2;
@@ -2069,7 +2107,15 @@ our $Entity_PRICE = 13;
     # Field: type Type: 14 (.google.cloud.contactcenterinsights.v1.EntityMentionData.MentionType)
     # Field: sentiment Type: 11 (.google.cloud.contactcenterinsights.v1.SentimentData)
 
-# Enum: EntityMentionData::MentionType
+# Enum: Google::Cloud::Contactcenterinsights::V1::Resources::EntityMentionData::MentionType
+{
+    package Google::Cloud::Contactcenterinsights::V1::Resources::EntityMentionData::MentionType;
+    use constant {
+        MENTION_TYPE_UNSPECIFIED => 0,
+        PROPER => 1,
+        COMMON => 2,
+    };
+}
 our $EntityMentionData_MENTION_TYPE_UNSPECIFIED = 0;
 our $EntityMentionData_PROPER = 1;
 our $EntityMentionData_COMMON = 2;
@@ -2100,7 +2146,18 @@ our $EntityMentionData_COMMON = 2;
     # Field: model_type Type: 14 (.google.cloud.contactcenterinsights.v1.IssueModel.ModelType)
     # Field: language_code Type: 9 ()
 
-# Enum: IssueModel::State
+# Enum: Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::State
+{
+    package Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        UNDEPLOYED => 1,
+        DEPLOYING => 2,
+        DEPLOYED => 3,
+        UNDEPLOYING => 4,
+        DELETING => 5,
+    };
+}
 our $IssueModel_STATE_UNSPECIFIED = 0;
 our $IssueModel_UNDEPLOYED = 1;
 our $IssueModel_DEPLOYING = 2;
@@ -2108,7 +2165,15 @@ our $IssueModel_DEPLOYED = 3;
 our $IssueModel_UNDEPLOYING = 4;
 our $IssueModel_DELETING = 5;
 
-# Enum: IssueModel::ModelType
+# Enum: Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::ModelType
+{
+    package Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::ModelType;
+    use constant {
+        MODEL_TYPE_UNSPECIFIED => 0,
+        TYPE_V1 => 1,
+        TYPE_V2 => 2,
+    };
+}
 our $IssueModel_MODEL_TYPE_UNSPECIFIED = 0;
 our $IssueModel_TYPE_V1 = 1;
 our $IssueModel_TYPE_V2 = 2;
@@ -2142,7 +2207,15 @@ our $IssueModel_TYPE_V2 = 2;
     # Field: role_match Type: 14 (.google.cloud.contactcenterinsights.v1.ConversationParticipant.Role)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: PhraseMatcher::PhraseMatcherType
+# Enum: Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatcher::PhraseMatcherType
+{
+    package Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatcher::PhraseMatcherType;
+    use constant {
+        PHRASE_MATCHER_TYPE_UNSPECIFIED => 0,
+        ALL_OF => 1,
+        ANY_OF => 2,
+    };
+}
 our $PhraseMatcher_PHRASE_MATCHER_TYPE_UNSPECIFIED = 0;
 our $PhraseMatcher_ALL_OF = 1;
 our $PhraseMatcher_ANY_OF = 2;
@@ -2152,7 +2225,15 @@ our $PhraseMatcher_ANY_OF = 2;
     # Field: type Type: 14 (.google.cloud.contactcenterinsights.v1.PhraseMatchRuleGroup.PhraseMatchRuleGroupType)
     # Field: phrase_match_rules Type: 11 (.google.cloud.contactcenterinsights.v1.PhraseMatchRule)
 
-# Enum: PhraseMatchRuleGroup::PhraseMatchRuleGroupType
+# Enum: Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatchRuleGroup::PhraseMatchRuleGroupType
+{
+    package Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatchRuleGroup::PhraseMatchRuleGroupType;
+    use constant {
+        PHRASE_MATCH_RULE_GROUP_TYPE_UNSPECIFIED => 0,
+        ALL_OF => 1,
+        ANY_OF => 2,
+    };
+}
 our $PhraseMatchRuleGroup_PHRASE_MATCH_RULE_GROUP_TYPE_UNSPECIFIED = 0;
 our $PhraseMatchRuleGroup_ALL_OF = 1;
 our $PhraseMatchRuleGroup_ANY_OF = 2;
@@ -2229,7 +2310,16 @@ our $PhraseMatchRuleGroup_ANY_OF = 2;
     # Field: clicked Type: 8 ()
     # Field: displayed Type: 8 ()
 
-# Enum: AnswerFeedback::CorrectnessLevel
+# Enum: Google::Cloud::Contactcenterinsights::V1::Resources::AnswerFeedback::CorrectnessLevel
+{
+    package Google::Cloud::Contactcenterinsights::V1::Resources::AnswerFeedback::CorrectnessLevel;
+    use constant {
+        CORRECTNESS_LEVEL_UNSPECIFIED => 0,
+        NOT_CORRECT => 1,
+        PARTIALLY_CORRECT => 2,
+        FULLY_CORRECT => 3,
+    };
+}
 our $AnswerFeedback_CORRECTNESS_LEVEL_UNSPECIFIED = 0;
 our $AnswerFeedback_NOT_CORRECT = 1;
 our $AnswerFeedback_PARTIALLY_CORRECT = 2;
@@ -2289,7 +2379,17 @@ our $AnswerFeedback_FULLY_CORRECT = 3;
     # Field: obfuscated_external_user_id Type: 9 ()
     # Field: role Type: 14 (.google.cloud.contactcenterinsights.v1.ConversationParticipant.Role)
 
-# Enum: ConversationParticipant::Role
+# Enum: Google::Cloud::Contactcenterinsights::V1::Resources::ConversationParticipant::Role
+{
+    package Google::Cloud::Contactcenterinsights::V1::Resources::ConversationParticipant::Role;
+    use constant {
+        ROLE_UNSPECIFIED => 0,
+        HUMAN_AGENT => 1,
+        AUTOMATED_AGENT => 2,
+        END_USER => 3,
+        ANY_AGENT => 4,
+    };
+}
 our $ConversationParticipant_ROLE_UNSPECIFIED = 0;
 our $ConversationParticipant_HUMAN_AGENT = 1;
 our $ConversationParticipant_AUTOMATED_AGENT = 2;
@@ -2350,7 +2450,19 @@ our $ConversationParticipant_ANY_AGENT = 4;
     # Field: alternate_ids Type: 9 ()
     # Field: state Type: 14 (.google.cloud.contactcenterinsights.v1.QaScorecardRevision.State)
 
-# Enum: QaScorecardRevision::State
+# Enum: Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision::State
+{
+    package Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        EDITABLE => 12,
+        TRAINING => 2,
+        TRAINING_FAILED => 9,
+        READY => 11,
+        DELETING => 7,
+        TRAINING_CANCELLED => 14,
+    };
+}
 our $QaScorecardRevision_STATE_UNSPECIFIED = 0;
 our $QaScorecardRevision_EDITABLE = 12;
 our $QaScorecardRevision_TRAINING = 2;
@@ -2418,6 +2530,26 @@ Google::Cloud::Contactcenterinsights::V1::Resources - Compiled Protocol Buffers 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/contactcenterinsights/v1/resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Contactcenterinsights::V1::Resources::DatasetValidationWarning
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::Resources::DatasetValidationWarning> (e.g. C<Google::Cloud::Contactcenterinsights::V1::Resources::DatasetValidationWarning::DATASET_VALIDATION_WARNING_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::DatasetValidationWarning::DATASET_VALIDATION_WARNING_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::DatasetValidationWarning::TOO_MANY_INVALID_FEEDBACK_LABELS> => C<1>
+
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::DatasetValidationWarning::INSUFFICIENT_FEEDBACK_LABELS> => C<2>
+
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::DatasetValidationWarning::INSUFFICIENT_FEEDBACK_LABELS_PER_ANSWER> => C<3>
+
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::DatasetValidationWarning::ALL_FEEDBACK_LABELS_HAVE_THE_SAME_ANSWER> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -2577,15 +2709,17 @@ Obfuscated user ID which the customer sent to us.
 
 =back
 
-=head3 Enum: Conversation::Medium
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::Resources::Conversation::Medium
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::Resources::Conversation::Medium> (e.g. C<Google::Cloud::Contactcenterinsights::V1::Resources::Conversation::Medium::MEDIUM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MEDIUM_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Conversation::Medium::MEDIUM_UNSPECIFIED> => C<0>
 
-=item * C<PHONE_CALL> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Conversation::Medium::PHONE_CALL> => C<1>
 
-=item * C<CHAT> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Conversation::Medium::CHAT> => C<2>
 
 =back
 
@@ -3050,35 +3184,37 @@ The aggregate sentiment expressed for this entity in the conversation.
 
 =back
 
-=head3 Enum: Entity::Type
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type> (e.g. C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PERSON> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::PERSON> => C<1>
 
-=item * C<LOCATION> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::LOCATION> => C<2>
 
-=item * C<ORGANIZATION> => C<3>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::ORGANIZATION> => C<3>
 
-=item * C<EVENT> => C<4>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::EVENT> => C<4>
 
-=item * C<WORK_OF_ART> => C<5>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::WORK_OF_ART> => C<5>
 
-=item * C<CONSUMER_GOOD> => C<6>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::CONSUMER_GOOD> => C<6>
 
-=item * C<OTHER> => C<7>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::OTHER> => C<7>
 
-=item * C<PHONE_NUMBER> => C<9>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::PHONE_NUMBER> => C<9>
 
-=item * C<ADDRESS> => C<10>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::ADDRESS> => C<10>
 
-=item * C<DATE> => C<11>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::DATE> => C<11>
 
-=item * C<NUMBER> => C<12>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::NUMBER> => C<12>
 
-=item * C<PRICE> => C<13>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::Entity::Type::PRICE> => C<13>
 
 =back
 
@@ -3201,15 +3337,17 @@ Sentiment expressed for this mention of the entity.
 
 =back
 
-=head3 Enum: EntityMentionData::MentionType
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::Resources::EntityMentionData::MentionType
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::Resources::EntityMentionData::MentionType> (e.g. C<Google::Cloud::Contactcenterinsights::V1::Resources::EntityMentionData::MentionType::MENTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MENTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::EntityMentionData::MentionType::MENTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PROPER> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::EntityMentionData::MentionType::PROPER> => C<1>
 
-=item * C<COMMON> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::EntityMentionData::MentionType::COMMON> => C<2>
 
 =back
 
@@ -3353,33 +3491,37 @@ Language of the model.
 
 =back
 
-=head3 Enum: IssueModel::State
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::State
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::State> (e.g. C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<UNDEPLOYED> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::State::UNDEPLOYED> => C<1>
 
-=item * C<DEPLOYING> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::State::DEPLOYING> => C<2>
 
-=item * C<DEPLOYED> => C<3>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::State::DEPLOYED> => C<3>
 
-=item * C<UNDEPLOYING> => C<4>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::State::UNDEPLOYING> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::State::DELETING> => C<5>
 
 =back
 
-=head3 Enum: IssueModel::ModelType
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::ModelType
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::ModelType> (e.g. C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::ModelType::MODEL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODEL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::ModelType::MODEL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TYPE_V1> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::ModelType::TYPE_V1> => C<1>
 
-=item * C<TYPE_V2> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel::ModelType::TYPE_V2> => C<2>
 
 =back
 
@@ -3553,15 +3695,17 @@ Output only. The most recent time at which the phrase matcher was updated.
 
 =back
 
-=head3 Enum: PhraseMatcher::PhraseMatcherType
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatcher::PhraseMatcherType
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatcher::PhraseMatcherType> (e.g. C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatcher::PhraseMatcherType::PHRASE_MATCHER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PHRASE_MATCHER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatcher::PhraseMatcherType::PHRASE_MATCHER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ALL_OF> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatcher::PhraseMatcherType::ALL_OF> => C<1>
 
-=item * C<ANY_OF> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatcher::PhraseMatcherType::ANY_OF> => C<2>
 
 =back
 
@@ -3589,15 +3733,17 @@ A list of phrase match rules that are included in this group.
 
 =back
 
-=head3 Enum: PhraseMatchRuleGroup::PhraseMatchRuleGroupType
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatchRuleGroup::PhraseMatchRuleGroupType
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatchRuleGroup::PhraseMatchRuleGroupType> (e.g. C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatchRuleGroup::PhraseMatchRuleGroupType::PHRASE_MATCH_RULE_GROUP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PHRASE_MATCH_RULE_GROUP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatchRuleGroup::PhraseMatchRuleGroupType::PHRASE_MATCH_RULE_GROUP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ALL_OF> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatchRuleGroup::PhraseMatchRuleGroupType::ALL_OF> => C<1>
 
-=item * C<ANY_OF> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatchRuleGroup::PhraseMatchRuleGroupType::ANY_OF> => C<2>
 
 =back
 
@@ -4052,17 +4198,19 @@ agent desktop UI.
 
 =back
 
-=head3 Enum: AnswerFeedback::CorrectnessLevel
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::Resources::AnswerFeedback::CorrectnessLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::Resources::AnswerFeedback::CorrectnessLevel> (e.g. C<Google::Cloud::Contactcenterinsights::V1::Resources::AnswerFeedback::CorrectnessLevel::CORRECTNESS_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CORRECTNESS_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::AnswerFeedback::CorrectnessLevel::CORRECTNESS_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<NOT_CORRECT> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::AnswerFeedback::CorrectnessLevel::NOT_CORRECT> => C<1>
 
-=item * C<PARTIALLY_CORRECT> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::AnswerFeedback::CorrectnessLevel::PARTIALLY_CORRECT> => C<2>
 
-=item * C<FULLY_CORRECT> => C<3>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::AnswerFeedback::CorrectnessLevel::FULLY_CORRECT> => C<3>
 
 =back
 
@@ -4384,19 +4532,21 @@ The role of the participant.
 
 =back
 
-=head3 Enum: ConversationParticipant::Role
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::Resources::ConversationParticipant::Role
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::Resources::ConversationParticipant::Role> (e.g. C<Google::Cloud::Contactcenterinsights::V1::Resources::ConversationParticipant::Role::ROLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::ConversationParticipant::Role::ROLE_UNSPECIFIED> => C<0>
 
-=item * C<HUMAN_AGENT> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::ConversationParticipant::Role::HUMAN_AGENT> => C<1>
 
-=item * C<AUTOMATED_AGENT> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::ConversationParticipant::Role::AUTOMATED_AGENT> => C<2>
 
-=item * C<END_USER> => C<3>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::ConversationParticipant::Role::END_USER> => C<3>
 
-=item * C<ANY_AGENT> => C<4>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::ConversationParticipant::Role::ANY_AGENT> => C<4>
 
 =back
 
@@ -4726,23 +4876,25 @@ to be used in analysis.
 
 =back
 
-=head3 Enum: QaScorecardRevision::State
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision::State
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision::State> (e.g. C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<EDITABLE> => C<12>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision::State::EDITABLE> => C<12>
 
-=item * C<TRAINING> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision::State::TRAINING> => C<2>
 
-=item * C<TRAINING_FAILED> => C<9>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision::State::TRAINING_FAILED> => C<9>
 
-=item * C<READY> => C<11>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision::State::READY> => C<11>
 
-=item * C<DELETING> => C<7>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision::State::DELETING> => C<7>
 
-=item * C<TRAINING_CANCELLED> => C<14>
+=item * C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision::State::TRAINING_CANCELLED> => C<14>
 
 =back
 

@@ -849,6 +849,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Bigtable::V2::Session::SessionType ===
+{
+    package Google::Bigtable::V2::Session::SessionType;
+    use constant {
+        SESSION_TYPE_UNSET => 0,
+        SESSION_TYPE_TABLE => 1,
+        SESSION_TYPE_AUTHORIZED_VIEW => 2,
+        SESSION_TYPE_MATERIALIZED_VIEW => 3,
+        SESSION_TYPE_TEST => 9999,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Bigtable::V2::Session::GetClientConfigurationRequest ===
@@ -883,7 +895,17 @@ EOF
     # Fields for TelemetryConfiguration
     # Field: debug_tag_level Type: 14 (.google.bigtable.v2.TelemetryConfiguration.Level)
 
-# Enum: TelemetryConfiguration::Level
+# Enum: Google::Bigtable::V2::Session::TelemetryConfiguration::Level
+{
+    package Google::Bigtable::V2::Session::TelemetryConfiguration::Level;
+    use constant {
+        LEVEL_UNSPECIFIED => 0,
+        DEBUG => 1,
+        INFO => 2,
+        WARN => 3,
+        ERROR => 4,
+    };
+}
 our $TelemetryConfiguration_LEVEL_UNSPECIFIED = 0;
 our $TelemetryConfiguration_DEBUG = 1;
 our $TelemetryConfiguration_INFO = 2;
@@ -940,7 +962,18 @@ our $TelemetryConfiguration_ERROR = 4;
     # Field: reason Type: 14 (.google.bigtable.v2.CloseSessionRequest.CloseSessionReason)
     # Field: description Type: 9 ()
 
-# Enum: CloseSessionRequest::CloseSessionReason
+# Enum: Google::Bigtable::V2::Session::CloseSessionRequest::CloseSessionReason
+{
+    package Google::Bigtable::V2::Session::CloseSessionRequest::CloseSessionReason;
+    use constant {
+        CLOSE_SESSION_REASON_UNSET => 0,
+        CLOSE_SESSION_REASON_GOAWAY => 1,
+        CLOSE_SESSION_REASON_ERROR => 2,
+        CLOSE_SESSION_REASON_USER => 3,
+        CLOSE_SESSION_REASON_DOWNSIZE => 4,
+        CLOSE_SESSION_REASON_MISSED_HEARTBEAT => 5,
+    };
+}
 our $CloseSessionRequest_CLOSE_SESSION_REASON_UNSET = 0;
 our $CloseSessionRequest_CLOSE_SESSION_REASON_GOAWAY = 1;
 our $CloseSessionRequest_CLOSE_SESSION_REASON_ERROR = 2;
@@ -954,7 +987,16 @@ our $CloseSessionRequest_CLOSE_SESSION_REASON_MISSED_HEARTBEAT = 5;
     # Field: app_profile_id Type: 9 ()
     # Field: permission Type: 14 (.google.bigtable.v2.OpenTableRequest.Permission)
 
-# Enum: OpenTableRequest::Permission
+# Enum: Google::Bigtable::V2::Session::OpenTableRequest::Permission
+{
+    package Google::Bigtable::V2::Session::OpenTableRequest::Permission;
+    use constant {
+        PERMISSION_UNSET => 0,
+        PERMISSION_READ => 1,
+        PERMISSION_WRITE => 2,
+        PERMISSION_READ_WRITE => 3,
+    };
+}
 our $OpenTableRequest_PERMISSION_UNSET = 0;
 our $OpenTableRequest_PERMISSION_READ = 1;
 our $OpenTableRequest_PERMISSION_WRITE = 2;
@@ -969,7 +1011,16 @@ our $OpenTableRequest_PERMISSION_READ_WRITE = 3;
     # Field: app_profile_id Type: 9 ()
     # Field: permission Type: 14 (.google.bigtable.v2.OpenAuthorizedViewRequest.Permission)
 
-# Enum: OpenAuthorizedViewRequest::Permission
+# Enum: Google::Bigtable::V2::Session::OpenAuthorizedViewRequest::Permission
+{
+    package Google::Bigtable::V2::Session::OpenAuthorizedViewRequest::Permission;
+    use constant {
+        PERMISSION_UNSET => 0,
+        PERMISSION_READ => 1,
+        PERMISSION_WRITE => 2,
+        PERMISSION_READ_WRITE => 3,
+    };
+}
 our $OpenAuthorizedViewRequest_PERMISSION_UNSET = 0;
 our $OpenAuthorizedViewRequest_PERMISSION_READ = 1;
 our $OpenAuthorizedViewRequest_PERMISSION_WRITE = 2;
@@ -984,7 +1035,14 @@ our $OpenAuthorizedViewRequest_PERMISSION_READ_WRITE = 3;
     # Field: app_profile_id Type: 9 ()
     # Field: permission Type: 14 (.google.bigtable.v2.OpenMaterializedViewRequest.Permission)
 
-# Enum: OpenMaterializedViewRequest::Permission
+# Enum: Google::Bigtable::V2::Session::OpenMaterializedViewRequest::Permission
+{
+    package Google::Bigtable::V2::Session::OpenMaterializedViewRequest::Permission;
+    use constant {
+        PERMISSION_UNSET => 0,
+        PERMISSION_READ => 1,
+    };
+}
 our $OpenMaterializedViewRequest_PERMISSION_UNSET = 0;
 our $OpenMaterializedViewRequest_PERMISSION_READ = 1;
 
@@ -1189,6 +1247,26 @@ Auto-generated L<Protobuf> message classes compiled from C<google/bigtable/v2/se
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Bigtable::V2::Session::SessionType
+
+Enum values are exposed as constants in C<Google::Bigtable::V2::Session::SessionType> (e.g. C<Google::Bigtable::V2::Session::SessionType::SESSION_TYPE_UNSET>).
+
+=over 4
+
+=item * C<Google::Bigtable::V2::Session::SessionType::SESSION_TYPE_UNSET> => C<0>
+
+=item * C<Google::Bigtable::V2::Session::SessionType::SESSION_TYPE_TABLE> => C<1>
+
+=item * C<Google::Bigtable::V2::Session::SessionType::SESSION_TYPE_AUTHORIZED_VIEW> => C<2>
+
+=item * C<Google::Bigtable::V2::Session::SessionType::SESSION_TYPE_MATERIALIZED_VIEW> => C<3>
+
+=item * C<Google::Bigtable::V2::Session::SessionType::SESSION_TYPE_TEST> => C<9999>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Bigtable::V2::Session::GetClientConfigurationRequest
@@ -1357,19 +1435,21 @@ Selector for the debug counters that should be uploaded.
 
 =back
 
-=head3 Enum: TelemetryConfiguration::Level
+=head3 Enum: Google::Bigtable::V2::Session::TelemetryConfiguration::Level
+
+Enum values are exposed as constants in C<Google::Bigtable::V2::Session::TelemetryConfiguration::Level> (e.g. C<Google::Bigtable::V2::Session::TelemetryConfiguration::Level::LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::V2::Session::TelemetryConfiguration::Level::LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<DEBUG> => C<1>
+=item * C<Google::Bigtable::V2::Session::TelemetryConfiguration::Level::DEBUG> => C<1>
 
-=item * C<INFO> => C<2>
+=item * C<Google::Bigtable::V2::Session::TelemetryConfiguration::Level::INFO> => C<2>
 
-=item * C<WARN> => C<3>
+=item * C<Google::Bigtable::V2::Session::TelemetryConfiguration::Level::WARN> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Bigtable::V2::Session::TelemetryConfiguration::Level::ERROR> => C<4>
 
 =back
 
@@ -1622,21 +1702,23 @@ Type: C<String>
 
 =back
 
-=head3 Enum: CloseSessionRequest::CloseSessionReason
+=head3 Enum: Google::Bigtable::V2::Session::CloseSessionRequest::CloseSessionReason
+
+Enum values are exposed as constants in C<Google::Bigtable::V2::Session::CloseSessionRequest::CloseSessionReason> (e.g. C<Google::Bigtable::V2::Session::CloseSessionRequest::CloseSessionReason::CLOSE_SESSION_REASON_UNSET>).
 
 =over 4
 
-=item * C<CLOSE_SESSION_REASON_UNSET> => C<0>
+=item * C<Google::Bigtable::V2::Session::CloseSessionRequest::CloseSessionReason::CLOSE_SESSION_REASON_UNSET> => C<0>
 
-=item * C<CLOSE_SESSION_REASON_GOAWAY> => C<1>
+=item * C<Google::Bigtable::V2::Session::CloseSessionRequest::CloseSessionReason::CLOSE_SESSION_REASON_GOAWAY> => C<1>
 
-=item * C<CLOSE_SESSION_REASON_ERROR> => C<2>
+=item * C<Google::Bigtable::V2::Session::CloseSessionRequest::CloseSessionReason::CLOSE_SESSION_REASON_ERROR> => C<2>
 
-=item * C<CLOSE_SESSION_REASON_USER> => C<3>
+=item * C<Google::Bigtable::V2::Session::CloseSessionRequest::CloseSessionReason::CLOSE_SESSION_REASON_USER> => C<3>
 
-=item * C<CLOSE_SESSION_REASON_DOWNSIZE> => C<4>
+=item * C<Google::Bigtable::V2::Session::CloseSessionRequest::CloseSessionReason::CLOSE_SESSION_REASON_DOWNSIZE> => C<4>
 
-=item * C<CLOSE_SESSION_REASON_MISSED_HEARTBEAT> => C<5>
+=item * C<Google::Bigtable::V2::Session::CloseSessionRequest::CloseSessionReason::CLOSE_SESSION_REASON_MISSED_HEARTBEAT> => C<5>
 
 =back
 
@@ -1664,17 +1746,19 @@ Type: C<Enum> (L<Google::Bigtable::V2::OpenTableRequest::Permission>)
 
 =back
 
-=head3 Enum: OpenTableRequest::Permission
+=head3 Enum: Google::Bigtable::V2::Session::OpenTableRequest::Permission
+
+Enum values are exposed as constants in C<Google::Bigtable::V2::Session::OpenTableRequest::Permission> (e.g. C<Google::Bigtable::V2::Session::OpenTableRequest::Permission::PERMISSION_UNSET>).
 
 =over 4
 
-=item * C<PERMISSION_UNSET> => C<0>
+=item * C<Google::Bigtable::V2::Session::OpenTableRequest::Permission::PERMISSION_UNSET> => C<0>
 
-=item * C<PERMISSION_READ> => C<1>
+=item * C<Google::Bigtable::V2::Session::OpenTableRequest::Permission::PERMISSION_READ> => C<1>
 
-=item * C<PERMISSION_WRITE> => C<2>
+=item * C<Google::Bigtable::V2::Session::OpenTableRequest::Permission::PERMISSION_WRITE> => C<2>
 
-=item * C<PERMISSION_READ_WRITE> => C<3>
+=item * C<Google::Bigtable::V2::Session::OpenTableRequest::Permission::PERMISSION_READ_WRITE> => C<3>
 
 =back
 
@@ -1715,17 +1799,19 @@ Permission for the session.
 
 =back
 
-=head3 Enum: OpenAuthorizedViewRequest::Permission
+=head3 Enum: Google::Bigtable::V2::Session::OpenAuthorizedViewRequest::Permission
+
+Enum values are exposed as constants in C<Google::Bigtable::V2::Session::OpenAuthorizedViewRequest::Permission> (e.g. C<Google::Bigtable::V2::Session::OpenAuthorizedViewRequest::Permission::PERMISSION_UNSET>).
 
 =over 4
 
-=item * C<PERMISSION_UNSET> => C<0>
+=item * C<Google::Bigtable::V2::Session::OpenAuthorizedViewRequest::Permission::PERMISSION_UNSET> => C<0>
 
-=item * C<PERMISSION_READ> => C<1>
+=item * C<Google::Bigtable::V2::Session::OpenAuthorizedViewRequest::Permission::PERMISSION_READ> => C<1>
 
-=item * C<PERMISSION_WRITE> => C<2>
+=item * C<Google::Bigtable::V2::Session::OpenAuthorizedViewRequest::Permission::PERMISSION_WRITE> => C<2>
 
-=item * C<PERMISSION_READ_WRITE> => C<3>
+=item * C<Google::Bigtable::V2::Session::OpenAuthorizedViewRequest::Permission::PERMISSION_READ_WRITE> => C<3>
 
 =back
 
@@ -1766,13 +1852,15 @@ Permission for the session.
 
 =back
 
-=head3 Enum: OpenMaterializedViewRequest::Permission
+=head3 Enum: Google::Bigtable::V2::Session::OpenMaterializedViewRequest::Permission
+
+Enum values are exposed as constants in C<Google::Bigtable::V2::Session::OpenMaterializedViewRequest::Permission> (e.g. C<Google::Bigtable::V2::Session::OpenMaterializedViewRequest::Permission::PERMISSION_UNSET>).
 
 =over 4
 
-=item * C<PERMISSION_UNSET> => C<0>
+=item * C<Google::Bigtable::V2::Session::OpenMaterializedViewRequest::Permission::PERMISSION_UNSET> => C<0>
 
-=item * C<PERMISSION_READ> => C<1>
+=item * C<Google::Bigtable::V2::Session::OpenMaterializedViewRequest::Permission::PERMISSION_READ> => C<1>
 
 =back
 

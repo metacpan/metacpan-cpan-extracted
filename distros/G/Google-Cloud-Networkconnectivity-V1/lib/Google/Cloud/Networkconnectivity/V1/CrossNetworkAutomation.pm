@@ -1263,6 +1263,36 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::Infrastructure ===
+{
+    package Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::Infrastructure;
+    use constant {
+        INFRASTRUCTURE_UNSPECIFIED => 0,
+        PSC => 1,
+    };
+}
+
+# === Enum: Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ConnectionErrorType ===
+{
+    package Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ConnectionErrorType;
+    use constant {
+        CONNECTION_ERROR_TYPE_UNSPECIFIED => 0,
+        ERROR_INTERNAL => 1,
+        ERROR_CONSUMER_SIDE => 2,
+        ERROR_PRODUCER_SIDE => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::IPVersion ===
+{
+    package Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::IPVersion;
+    use constant {
+        IP_VERSION_UNSPECIFIED => 0,
+        IPV4 => 1,
+        IPV6 => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionMap ===
@@ -1332,7 +1362,19 @@ EOF
     # Field: psc_connections Type: 11 (.google.cloud.networkconnectivity.v1.ServiceConnectionPolicy.PscConnection)
     # Field: etag Type: 9 ()
 
-# Enum: ServiceConnectionPolicy::State
+# Enum: Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy::State
+{
+    package Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        FAILED => 2,
+        CREATING => 3,
+        DELETING => 4,
+        CREATE_REPAIRING => 5,
+        DELETE_REPAIRING => 6,
+    };
+}
 our $ServiceConnectionPolicy_STATE_UNSPECIFIED = 0;
 our $ServiceConnectionPolicy_ACTIVE = 1;
 our $ServiceConnectionPolicy_FAILED = 2;
@@ -1463,22 +1505,6 @@ our $ServiceConnectionPolicy_DELETE_REPAIRING = 6;
 
 # === Service Client: Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::CrossNetworkAutomationServiceClient ===
 package Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::CrossNetworkAutomationServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::CrossNetworkAutomationServiceClient
-
-Client stub representing the remote C<CrossNetworkAutomationService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networkconnectivity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1764,11 +1790,166 @@ Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation - Compiled Protoc
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::CrossNetworkAutomationServiceClient->new();
+    my $resp   = $client->list_service_connection_maps($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networkconnectivity/v1/cross_network_automation.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::CrossNetworkAutomationServiceClient
+
+gRPC client stub for C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::CrossNetworkAutomationServiceClient->new(
+        target      => 'networkconnectivity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_service_connection_maps>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.ListServiceConnectionMaps>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ListServiceConnectionMapsRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ListServiceConnectionMapsResponse> object.
+
+=item * B<get_service_connection_map>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.GetServiceConnectionMap>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::GetServiceConnectionMapRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionMap> object.
+
+=item * B<create_service_connection_map>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.CreateServiceConnectionMap>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::CreateServiceConnectionMapRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_service_connection_map>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.UpdateServiceConnectionMap>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::UpdateServiceConnectionMapRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_service_connection_map>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.DeleteServiceConnectionMap>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::DeleteServiceConnectionMapRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_service_connection_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.ListServiceConnectionPolicies>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ListServiceConnectionPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ListServiceConnectionPoliciesResponse> object.
+
+=item * B<get_service_connection_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.GetServiceConnectionPolicy>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::GetServiceConnectionPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy> object.
+
+=item * B<create_service_connection_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.CreateServiceConnectionPolicy>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::CreateServiceConnectionPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_service_connection_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.UpdateServiceConnectionPolicy>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::UpdateServiceConnectionPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_service_connection_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.DeleteServiceConnectionPolicy>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::DeleteServiceConnectionPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_service_classes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.ListServiceClasses>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ListServiceClassesRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ListServiceClassesResponse> object.
+
+=item * B<get_service_class>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.GetServiceClass>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::GetServiceClassRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceClass> object.
+
+=item * B<update_service_class>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.UpdateServiceClass>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::UpdateServiceClassRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_service_class>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.DeleteServiceClass>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::DeleteServiceClassRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_service_connection_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.GetServiceConnectionToken>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::GetServiceConnectionTokenRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionToken> object.
+
+=item * B<list_service_connection_tokens>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.ListServiceConnectionTokens>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ListServiceConnectionTokensRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ListServiceConnectionTokensResponse> object.
+
+=item * B<create_service_connection_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.CreateServiceConnectionToken>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::CreateServiceConnectionTokenRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_service_connection_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.CrossNetworkAutomationService.DeleteServiceConnectionToken>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::DeleteServiceConnectionTokenRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::Infrastructure
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::Infrastructure> (e.g. C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::Infrastructure::INFRASTRUCTURE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::Infrastructure::INFRASTRUCTURE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::Infrastructure::PSC> => C<1>
+
+=back
+
+=head2 Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ConnectionErrorType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ConnectionErrorType> (e.g. C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ConnectionErrorType::CONNECTION_ERROR_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ConnectionErrorType::CONNECTION_ERROR_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ConnectionErrorType::ERROR_INTERNAL> => C<1>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ConnectionErrorType::ERROR_CONSUMER_SIDE> => C<2>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ConnectionErrorType::ERROR_PRODUCER_SIDE> => C<3>
+
+=back
+
+=head2 Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::IPVersion
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::IPVersion> (e.g. C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::IPVersion::IP_VERSION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::IPVersion::IP_VERSION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::IPVersion::IPV4> => C<1>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::IPVersion::IPV6> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -2199,23 +2380,25 @@ proceeding.
 
 =back
 
-=head3 Enum: ServiceConnectionPolicy::State
+=head3 Enum: Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy::State> (e.g. C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy::State::ACTIVE> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy::State::FAILED> => C<2>
 
-=item * C<CREATING> => C<3>
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy::State::CREATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy::State::DELETING> => C<4>
 
-=item * C<CREATE_REPAIRING> => C<5>
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy::State::CREATE_REPAIRING> => C<5>
 
-=item * C<DELETE_REPAIRING> => C<6>
+=item * C<Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation::ServiceConnectionPolicy::State::DELETE_REPAIRING> => C<6>
 
 =back
 

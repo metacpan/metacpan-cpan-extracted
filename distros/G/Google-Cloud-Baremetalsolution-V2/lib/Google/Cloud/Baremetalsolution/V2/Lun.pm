@@ -163,7 +163,18 @@ EOF
     # Field: expire_time Type: 11 (.google.protobuf.Timestamp)
     # Field: instances Type: 9 ()
 
-# Enum: Lun::State
+# Enum: Google::Cloud::Baremetalsolution::V2::Lun::Lun::State
+{
+    package Google::Cloud::Baremetalsolution::V2::Lun::Lun::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        UPDATING => 2,
+        READY => 3,
+        DELETING => 4,
+        COOL_OFF => 5,
+    };
+}
 our $Lun_STATE_UNSPECIFIED = 0;
 our $Lun_CREATING = 1;
 our $Lun_UPDATING = 2;
@@ -171,11 +182,26 @@ our $Lun_READY = 3;
 our $Lun_DELETING = 4;
 our $Lun_COOL_OFF = 5;
 
-# Enum: Lun::MultiprotocolType
+# Enum: Google::Cloud::Baremetalsolution::V2::Lun::Lun::MultiprotocolType
+{
+    package Google::Cloud::Baremetalsolution::V2::Lun::Lun::MultiprotocolType;
+    use constant {
+        MULTIPROTOCOL_TYPE_UNSPECIFIED => 0,
+        LINUX => 1,
+    };
+}
 our $Lun_MULTIPROTOCOL_TYPE_UNSPECIFIED = 0;
 our $Lun_LINUX = 1;
 
-# Enum: Lun::StorageType
+# Enum: Google::Cloud::Baremetalsolution::V2::Lun::Lun::StorageType
+{
+    package Google::Cloud::Baremetalsolution::V2::Lun::Lun::StorageType;
+    use constant {
+        STORAGE_TYPE_UNSPECIFIED => 0,
+        SSD => 1,
+        HDD => 2,
+    };
+}
 our $Lun_STORAGE_TYPE_UNSPECIFIED = 0;
 our $Lun_SSD = 1;
 our $Lun_HDD = 2;
@@ -325,43 +351,49 @@ Output only. Instances this Lun is attached to.
 
 =back
 
-=head3 Enum: Lun::State
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Lun::Lun::State
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::State> (e.g. C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::State::CREATING> => C<1>
 
-=item * C<UPDATING> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::State::UPDATING> => C<2>
 
-=item * C<READY> => C<3>
+=item * C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::State::READY> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::State::DELETING> => C<4>
 
-=item * C<COOL_OFF> => C<5>
+=item * C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::State::COOL_OFF> => C<5>
 
 =back
 
-=head3 Enum: Lun::MultiprotocolType
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Lun::Lun::MultiprotocolType
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::MultiprotocolType> (e.g. C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::MultiprotocolType::MULTIPROTOCOL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MULTIPROTOCOL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::MultiprotocolType::MULTIPROTOCOL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<LINUX> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::MultiprotocolType::LINUX> => C<1>
 
 =back
 
-=head3 Enum: Lun::StorageType
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Lun::Lun::StorageType
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::StorageType> (e.g. C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::StorageType::STORAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::StorageType::STORAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SSD> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::StorageType::SSD> => C<1>
 
-=item * C<HDD> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Lun::Lun::StorageType::HDD> => C<2>
 
 =back
 

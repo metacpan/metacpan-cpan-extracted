@@ -1328,22 +1328,6 @@ EOF
 # === Service Client: Google::Bigtable::Admin::V2::BigtableInstanceAdmin::BigtableInstanceAdminClient ===
 package Google::Bigtable::Admin::V2::BigtableInstanceAdmin::BigtableInstanceAdminClient;
 
-=pod
-
-=head2 Service Client: Google::Bigtable::Admin::V2::BigtableInstanceAdmin::BigtableInstanceAdminClient
-
-Client stub representing the remote C<BigtableInstanceAdmin> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigtable.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1836,11 +1820,202 @@ Google::Bigtable::Admin::V2::BigtableInstanceAdmin - Compiled Protocol Buffers m
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Bigtable::Admin::V2::BigtableInstanceAdmin::BigtableInstanceAdminClient->new();
+    my $resp   = $client->create_instance($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/bigtable/admin/v2/bigtable_instance_admin.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Bigtable::Admin::V2::BigtableInstanceAdmin::BigtableInstanceAdminClient
+
+gRPC client stub for C<google.bigtable.admin.v2.BigtableInstanceAdmin> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Bigtable::Admin::V2::BigtableInstanceAdmin::BigtableInstanceAdminClient->new(
+        target      => 'bigtable.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.CreateInstance>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.GetInstance>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::GetInstanceRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::Instance::Instance> object.
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.ListInstances>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListInstancesRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListInstancesResponse> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.UpdateInstance>.
+Accepts a C<Google::Bigtable::Admin::V2::Instance::Instance> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::Instance::Instance> object.
+
+=item * B<partial_update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.PartialUpdateInstance>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::PartialUpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.DeleteInstance>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.CreateCluster>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::CreateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.GetCluster>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::GetClusterRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::Instance::Cluster> object.
+
+=item * B<list_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.ListClusters>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListClustersRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListClustersResponse> object.
+
+=item * B<update_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.UpdateCluster>.
+Accepts a C<Google::Bigtable::Admin::V2::Instance::Cluster> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<partial_update_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.PartialUpdateCluster>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::PartialUpdateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.DeleteCluster>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::DeleteClusterRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_memory_layer>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.UpdateMemoryLayer>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::UpdateMemoryLayerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_memory_layers>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.ListMemoryLayers>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListMemoryLayersRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListMemoryLayersResponse> object.
+
+=item * B<get_memory_layer>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.GetMemoryLayer>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::GetMemoryLayerRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::Instance::MemoryLayer> object.
+
+=item * B<create_app_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.CreateAppProfile>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::CreateAppProfileRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::Instance::AppProfile> object.
+
+=item * B<get_app_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.GetAppProfile>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::GetAppProfileRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::Instance::AppProfile> object.
+
+=item * B<list_app_profiles>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.ListAppProfiles>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListAppProfilesRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListAppProfilesResponse> object.
+
+=item * B<update_app_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.UpdateAppProfile>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::UpdateAppProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_app_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.DeleteAppProfile>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::DeleteAppProfileRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<list_hot_tablets>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.ListHotTablets>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListHotTabletsRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListHotTabletsResponse> object.
+
+=item * B<create_logical_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.CreateLogicalView>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::CreateLogicalViewRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_logical_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.GetLogicalView>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::GetLogicalViewRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::Instance::LogicalView> object.
+
+=item * B<list_logical_views>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.ListLogicalViews>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListLogicalViewsRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListLogicalViewsResponse> object.
+
+=item * B<update_logical_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.UpdateLogicalView>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::UpdateLogicalViewRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_logical_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.DeleteLogicalView>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::DeleteLogicalViewRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_materialized_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.CreateMaterializedView>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::CreateMaterializedViewRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_materialized_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.GetMaterializedView>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::GetMaterializedViewRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::Instance::MaterializedView> object.
+
+=item * B<list_materialized_views>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.ListMaterializedViews>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListMaterializedViewsRequest> object (or hashref) and returns a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::ListMaterializedViewsResponse> object.
+
+=item * B<update_materialized_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.UpdateMaterializedView>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::UpdateMaterializedViewRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_materialized_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.admin.v2.BigtableInstanceAdmin.DeleteMaterializedView>.
+Accepts a C<Google::Bigtable::Admin::V2::BigtableInstanceAdmin::DeleteMaterializedViewRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

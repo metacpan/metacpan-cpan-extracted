@@ -41,6 +41,9 @@ msgstr "Convert the *lib/\\*\\*.md* files, even if they have not changed."
 msgid "Использовать для тестов утилиту `prove`, а не `yath`."
 msgstr "Use the `prove` utility for tests, not `yath`."
 
+msgid "Использовать для тестов утилиту `yath`, а не `prove`."
+msgstr "Use the `yath` utility for tests, not `prove`."
+
 msgid "Открыть покрытие в браузере."
 msgstr "Open the coating in the browser."
 
@@ -59,16 +62,31 @@ msgstr "**-a**, **--append**"
 msgid "Добавить разделы функций в `*.md` из `*.pm` и завершиться."
 msgstr "Add functions in `*.md` from`*.pm` and end."
 
+msgid "Создать или обновить `livemanrc.md` (секцию `# OPTIONS`)."
+msgstr "Create or update `livemanrc.md` (section `#OPTIONS`)."
+
+msgid "Он создаётся со всеми известными опциями, если файла нет; иначе в него дописываются недостающие опции."
+msgstr "It is created with all known options if the file does not exist; otherwise, the missing options are added to it."
+
 msgid "Создать новый репозиторий."
 msgstr "Create a new repository."
 
-msgid "* *PACKAGE* — это имя нового пакета, например, `Aion::View`.\n"
-"* *LICENSE* — это имя лицензии, например, GPLv3 или perl_5."
+msgid "* *PACKAGE* – это имя нового пакета, например, `Aion::View`.\n"
+"* *LICENSE* – это имя лицензии, например, GPLv3 или perl_5."
 msgstr "* *PACKAGE* - this is the name of the new package, for example, `Aion::View`.\n"
 "* *License* is a license name, for example, GPLv3 or perl_5."
 
 msgid "Добавляет версию в `requires` выводимым `-D`/`--cpanfile` и `-d`/`--diff-cpanfile`"
 msgstr "Adds version to `requires` by outputting `-D`/`--cpanfile` and `-d`/`--diff-cpanfile`"
+
+msgid "Запрещает версию в `requires` выводимым `-D`/`--cpanfile` и `-d`/`--diff-cpanfile`"
+msgstr "Denies the version in `requires` to the output of `-D`/`--cpanfile` and `-d`/`--diff-cpanfile`"
+
+msgid "Генерировать тесты с хелперами `String::Diff`/`Data::Dumper`/`Term::ANSIColor` (диффы в диагностике)."
+msgstr "Generate tests with `String::Diff`/`Data::Dumper`/`Term::ANSIColor` helpers (diffs in diagnostics)."
+
+msgid "Генерировать тесты без хелперов `String::Diff`/`Data::Dumper`/`Term::ANSIColor`. Утверждения – обычные `Test::More` (`is`, `like`, `ok`) без diff-диагностики."
+msgstr "Generate tests without `String::Diff`/`Data::Dumper`/`Term::ANSIColor` helpers. The assertions are regular `Test::More` (`is`, `like`, `ok`) without diff diagnostics."
 
 msgid "Распечатать примерный cpanfile."
 msgstr "Print a sample cpanfile."

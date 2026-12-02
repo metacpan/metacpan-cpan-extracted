@@ -333,12 +333,30 @@ EOF
     # Field: jumbo_frames_enabled Type: 8 ()
     # Field: gateway_ip Type: 9 ()
 
-# Enum: Network::Type
+# Enum: Google::Cloud::Baremetalsolution::V2::Network::Network::Type
+{
+    package Google::Cloud::Baremetalsolution::V2::Network::Network::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        CLIENT => 1,
+        PRIVATE => 2,
+    };
+}
 our $Network_TYPE_UNSPECIFIED = 0;
 our $Network_CLIENT = 1;
 our $Network_PRIVATE = 2;
 
-# Enum: Network::State
+# Enum: Google::Cloud::Baremetalsolution::V2::Network::Network::State
+{
+    package Google::Cloud::Baremetalsolution::V2::Network::Network::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        PROVISIONED => 2,
+        DEPROVISIONING => 3,
+        UPDATING => 4,
+    };
+}
 our $Network_STATE_UNSPECIFIED = 0;
 our $Network_PROVISIONING = 1;
 our $Network_PROVISIONED = 2;
@@ -358,7 +376,15 @@ our $Network_UPDATING = 4;
     # Field: qos_policy Type: 11 (.google.cloud.baremetalsolution.v2.VRF.QosPolicy)
     # Field: vlan_attachments Type: 11 (.google.cloud.baremetalsolution.v2.VRF.VlanAttachment)
 
-# Enum: VRF::State
+# Enum: Google::Cloud::Baremetalsolution::V2::Network::VRF::State
+{
+    package Google::Cloud::Baremetalsolution::V2::Network::VRF::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        PROVISIONED => 2,
+    };
+}
 our $VRF_STATE_UNSPECIFIED = 0;
 our $VRF_PROVISIONING = 1;
 our $VRF_PROVISIONED = 2;
@@ -569,31 +595,35 @@ Output only. Gateway ip address.
 
 =back
 
-=head3 Enum: Network::Type
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Network::Network::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Network::Network::Type> (e.g. C<Google::Cloud::Baremetalsolution::V2::Network::Network::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Network::Network::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLIENT> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Network::Network::Type::CLIENT> => C<1>
 
-=item * C<PRIVATE> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Network::Network::Type::PRIVATE> => C<2>
 
 =back
 
-=head3 Enum: Network::State
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Network::Network::State
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Network::Network::State> (e.g. C<Google::Cloud::Baremetalsolution::V2::Network::Network::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Network::Network::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Network::Network::State::PROVISIONING> => C<1>
 
-=item * C<PROVISIONED> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Network::Network::State::PROVISIONED> => C<2>
 
-=item * C<DEPROVISIONING> => C<3>
+=item * C<Google::Cloud::Baremetalsolution::V2::Network::Network::State::DEPROVISIONING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Baremetalsolution::V2::Network::Network::State::UPDATING> => C<4>
 
 =back
 
@@ -670,15 +700,17 @@ The list of VLAN attachments for the VRF.
 
 =back
 
-=head3 Enum: VRF::State
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Network::VRF::State
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Network::VRF::State> (e.g. C<Google::Cloud::Baremetalsolution::V2::Network::VRF::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Network::VRF::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Network::VRF::State::PROVISIONING> => C<1>
 
-=item * C<PROVISIONED> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Network::VRF::State::PROVISIONED> => C<2>
 
 =back
 

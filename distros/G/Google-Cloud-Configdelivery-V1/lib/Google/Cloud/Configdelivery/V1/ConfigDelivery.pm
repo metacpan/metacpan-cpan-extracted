@@ -1477,6 +1477,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::DeletionPropagationPolicy ===
+{
+    package Google::Cloud::Configdelivery::V1::ConfigDelivery::DeletionPropagationPolicy;
+    use constant {
+        DELETION_PROPAGATION_POLICY_UNSPECIFIED => 0,
+        FOREGROUND => 1,
+        ORPHAN => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundle ===
@@ -1538,7 +1548,15 @@ EOF
     # Field: deletion_propagation_policy Type: 14 (.google.cloud.configdelivery.v1.DeletionPropagationPolicy)
     # Field: state Type: 14 (.google.cloud.configdelivery.v1.FleetPackage.State)
 
-# Enum: FleetPackage::State
+# Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackage::State
+{
+    package Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackage::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        SUSPENDED => 2,
+    };
+}
 our $FleetPackage_STATE_UNSPECIFIED = 0;
 our $FleetPackage_ACTIVE = 1;
 our $FleetPackage_SUSPENDED = 2;
@@ -1550,7 +1568,17 @@ our $FleetPackage_SUSPENDED = 2;
     # Field: state Type: 14 (.google.cloud.configdelivery.v1.FleetPackageInfo.State)
     # Field: errors Type: 11 (.google.cloud.configdelivery.v1.FleetPackageError)
 
-# Enum: FleetPackageInfo::State
+# Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackageInfo::State
+{
+    package Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackageInfo::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        SUSPENDED => 2,
+        FAILED => 3,
+        DELETING => 4,
+    };
+}
 our $FleetPackageInfo_STATE_UNSPECIFIED = 0;
 our $FleetPackageInfo_ACTIVE = 1;
 our $FleetPackageInfo_SUSPENDED = 2;
@@ -1572,7 +1600,22 @@ our $FleetPackageInfo_DELETING = 4;
     # Field: start_time Type: 11 (.google.protobuf.Timestamp)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: ClusterInfo::State
+# Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State
+{
+    package Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        WAITING => 1,
+        IN_PROGRESS => 2,
+        STALLED => 3,
+        COMPLETED => 4,
+        ABORTED => 5,
+        CANCELLED => 6,
+        ERROR => 7,
+        UNCHANGED => 8,
+        SKIPPED => 9,
+    };
+}
 our $ClusterInfo_STATE_UNSPECIFIED = 0;
 our $ClusterInfo_WAITING = 1;
 our $ClusterInfo_IN_PROGRESS = 2;
@@ -1592,7 +1635,21 @@ our $ClusterInfo_SKIPPED = 9;
     # Field: sync_state Type: 14 (.google.cloud.configdelivery.v1.ResourceBundleDeploymentInfo.SyncState)
     # Field: messages Type: 9 ()
 
-# Enum: ResourceBundleDeploymentInfo::SyncState
+# Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState
+{
+    package Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState;
+    use constant {
+        SYNC_STATE_UNSPECIFIED => 0,
+        RECONCILING => 1,
+        STALLED => 2,
+        SYNCED => 3,
+        PENDING => 4,
+        ERROR => 5,
+        DELETION_PENDING => 6,
+        DELETING => 7,
+        DELETED => 8,
+    };
+}
 our $ResourceBundleDeploymentInfo_SYNC_STATE_UNSPECIFIED = 0;
 our $ResourceBundleDeploymentInfo_RECONCILING = 1;
 our $ResourceBundleDeploymentInfo_STALLED = 2;
@@ -1692,7 +1749,15 @@ our $ResourceBundleDeploymentInfo_DELETED = 8;
     # Field: publish_time Type: 11 (.google.protobuf.Timestamp)
     # Field: info Type: 11 (.google.cloud.configdelivery.v1.ReleaseInfo)
 
-# Enum: Release::Lifecycle
+# Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::Release::Lifecycle
+{
+    package Google::Cloud::Configdelivery::V1::ConfigDelivery::Release::Lifecycle;
+    use constant {
+        LIFECYCLE_UNSPECIFIED => 0,
+        DRAFT => 1,
+        PUBLISHED => 2,
+    };
+}
 our $Release_LIFECYCLE_UNSPECIFIED = 0;
 our $Release_DRAFT = 1;
 our $Release_PUBLISHED = 2;
@@ -1809,7 +1874,20 @@ our $Release_PUBLISHED = 2;
     # Field: message Type: 9 ()
     # Field: rollout_strategy_info Type: 11 (.google.cloud.configdelivery.v1.RolloutStrategyInfo)
 
-# Enum: RolloutInfo::State
+# Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State
+{
+    package Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        COMPLETED => 1,
+        SUSPENDED => 2,
+        ABORTED => 3,
+        IN_PROGRESS => 5,
+        STALLED => 6,
+        CANCELLED => 7,
+        ABORTING => 8,
+    };
+}
 our $RolloutInfo_STATE_UNSPECIFIED = 0;
 our $RolloutInfo_COMPLETED = 1;
 our $RolloutInfo_SUSPENDED = 2;
@@ -1846,22 +1924,6 @@ our $RolloutInfo_ABORTING = 8;
 
 # === Service Client: Google::Cloud::Configdelivery::V1::ConfigDelivery::ConfigDeliveryClient ===
 package Google::Cloud::Configdelivery::V1::ConfigDelivery::ConfigDeliveryClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Configdelivery::V1::ConfigDelivery::ConfigDeliveryClient
-
-Client stub representing the remote C<ConfigDelivery> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<configdelivery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2238,11 +2300,173 @@ Google::Cloud::Configdelivery::V1::ConfigDelivery - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Configdelivery::V1::ConfigDelivery::ConfigDeliveryClient->new();
+    my $resp   = $client->list_resource_bundles($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/configdelivery/v1/config_delivery.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Configdelivery::V1::ConfigDelivery::ConfigDeliveryClient
+
+gRPC client stub for C<google.cloud.configdelivery.v1.ConfigDelivery> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Configdelivery::V1::ConfigDelivery::ConfigDeliveryClient->new(
+        target      => 'configdelivery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_resource_bundles>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.ListResourceBundles>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ListResourceBundlesRequest> object (or hashref) and returns a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ListResourceBundlesResponse> object.
+
+=item * B<get_resource_bundle>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.GetResourceBundle>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::GetResourceBundleRequest> object (or hashref) and returns a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundle> object.
+
+=item * B<create_resource_bundle>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.CreateResourceBundle>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::CreateResourceBundleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_resource_bundle>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.UpdateResourceBundle>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::UpdateResourceBundleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_resource_bundle>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.DeleteResourceBundle>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::DeleteResourceBundleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_fleet_packages>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.ListFleetPackages>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ListFleetPackagesRequest> object (or hashref) and returns a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ListFleetPackagesResponse> object.
+
+=item * B<get_fleet_package>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.GetFleetPackage>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::GetFleetPackageRequest> object (or hashref) and returns a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackage> object.
+
+=item * B<create_fleet_package>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.CreateFleetPackage>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::CreateFleetPackageRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_fleet_package>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.UpdateFleetPackage>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::UpdateFleetPackageRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_fleet_package>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.DeleteFleetPackage>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::DeleteFleetPackageRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_releases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.ListReleases>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ListReleasesRequest> object (or hashref) and returns a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ListReleasesResponse> object.
+
+=item * B<get_release>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.GetRelease>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::GetReleaseRequest> object (or hashref) and returns a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::Release> object.
+
+=item * B<create_release>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.CreateRelease>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::CreateReleaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_release>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.UpdateRelease>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::UpdateReleaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_release>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.DeleteRelease>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::DeleteReleaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_variants>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.ListVariants>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ListVariantsRequest> object (or hashref) and returns a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ListVariantsResponse> object.
+
+=item * B<get_variant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.GetVariant>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::GetVariantRequest> object (or hashref) and returns a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::Variant> object.
+
+=item * B<create_variant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.CreateVariant>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::CreateVariantRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_variant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.UpdateVariant>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::UpdateVariantRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_variant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.DeleteVariant>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::DeleteVariantRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_rollouts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.ListRollouts>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ListRolloutsRequest> object (or hashref) and returns a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ListRolloutsResponse> object.
+
+=item * B<get_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.GetRollout>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::GetRolloutRequest> object (or hashref) and returns a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::Rollout> object.
+
+=item * B<suspend_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.SuspendRollout>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::SuspendRolloutRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<resume_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.ResumeRollout>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResumeRolloutRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<abort_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.configdelivery.v1.ConfigDelivery.AbortRollout>.
+Accepts a C<Google::Cloud::Configdelivery::V1::ConfigDelivery::AbortRolloutRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Configdelivery::V1::ConfigDelivery::DeletionPropagationPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Configdelivery::V1::ConfigDelivery::DeletionPropagationPolicy> (e.g. C<Google::Cloud::Configdelivery::V1::ConfigDelivery::DeletionPropagationPolicy::DELETION_PROPAGATION_POLICY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::DeletionPropagationPolicy::DELETION_PROPAGATION_POLICY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::DeletionPropagationPolicy::FOREGROUND> => C<1>
+
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::DeletionPropagationPolicy::ORPHAN> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -2621,15 +2845,17 @@ Optional. The desired state of the fleet package.
 
 =back
 
-=head3 Enum: FleetPackage::State
+=head3 Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackage::State
+
+Enum values are exposed as constants in C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackage::State> (e.g. C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackage::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackage::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackage::State::ACTIVE> => C<1>
 
-=item * C<SUSPENDED> => C<2>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackage::State::SUSPENDED> => C<2>
 
 =back
 
@@ -2673,19 +2899,21 @@ Optional. Output only. Errors encountered during configuration deployment
 
 =back
 
-=head3 Enum: FleetPackageInfo::State
+=head3 Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackageInfo::State
+
+Enum values are exposed as constants in C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackageInfo::State> (e.g. C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackageInfo::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackageInfo::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackageInfo::State::ACTIVE> => C<1>
 
-=item * C<SUSPENDED> => C<2>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackageInfo::State::SUSPENDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackageInfo::State::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::FleetPackageInfo::State::DELETING> => C<4>
 
 =back
 
@@ -2769,29 +2997,31 @@ Output only. Timestamp when reconciliation ends.
 
 =back
 
-=head3 Enum: ClusterInfo::State
+=head3 Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State
+
+Enum values are exposed as constants in C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State> (e.g. C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<WAITING> => C<1>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State::WAITING> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State::IN_PROGRESS> => C<2>
 
-=item * C<STALLED> => C<3>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State::STALLED> => C<3>
 
-=item * C<COMPLETED> => C<4>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State::COMPLETED> => C<4>
 
-=item * C<ABORTED> => C<5>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State::ABORTED> => C<5>
 
-=item * C<CANCELLED> => C<6>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State::CANCELLED> => C<6>
 
-=item * C<ERROR> => C<7>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State::ERROR> => C<7>
 
-=item * C<UNCHANGED> => C<8>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State::UNCHANGED> => C<8>
 
-=item * C<SKIPPED> => C<9>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ClusterInfo::State::SKIPPED> => C<9>
 
 =back
 
@@ -2841,27 +3071,29 @@ deployment of new release is pending.
 
 =back
 
-=head3 Enum: ResourceBundleDeploymentInfo::SyncState
+=head3 Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState
+
+Enum values are exposed as constants in C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState> (e.g. C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState::SYNC_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SYNC_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState::SYNC_STATE_UNSPECIFIED> => C<0>
 
-=item * C<RECONCILING> => C<1>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState::RECONCILING> => C<1>
 
-=item * C<STALLED> => C<2>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState::STALLED> => C<2>
 
-=item * C<SYNCED> => C<3>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState::SYNCED> => C<3>
 
-=item * C<PENDING> => C<4>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState::PENDING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState::ERROR> => C<5>
 
-=item * C<DELETION_PENDING> => C<6>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState::DELETION_PENDING> => C<6>
 
-=item * C<DELETING> => C<7>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState::DELETING> => C<7>
 
-=item * C<DELETED> => C<8>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::ResourceBundleDeploymentInfo::SyncState::DELETED> => C<8>
 
 =back
 
@@ -3370,15 +3602,17 @@ registry image path.
 
 =back
 
-=head3 Enum: Release::Lifecycle
+=head3 Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::Release::Lifecycle
+
+Enum values are exposed as constants in C<Google::Cloud::Configdelivery::V1::ConfigDelivery::Release::Lifecycle> (e.g. C<Google::Cloud::Configdelivery::V1::ConfigDelivery::Release::Lifecycle::LIFECYCLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LIFECYCLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::Release::Lifecycle::LIFECYCLE_UNSPECIFIED> => C<0>
 
-=item * C<DRAFT> => C<1>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::Release::Lifecycle::DRAFT> => C<1>
 
-=item * C<PUBLISHED> => C<2>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::Release::Lifecycle::PUBLISHED> => C<2>
 
 =back
 
@@ -4041,25 +4275,27 @@ rollout strategy.
 
 =back
 
-=head3 Enum: RolloutInfo::State
+=head3 Enum: Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State
+
+Enum values are exposed as constants in C<Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State> (e.g. C<Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<COMPLETED> => C<1>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State::COMPLETED> => C<1>
 
-=item * C<SUSPENDED> => C<2>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State::SUSPENDED> => C<2>
 
-=item * C<ABORTED> => C<3>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State::ABORTED> => C<3>
 
-=item * C<IN_PROGRESS> => C<5>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State::IN_PROGRESS> => C<5>
 
-=item * C<STALLED> => C<6>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State::STALLED> => C<6>
 
-=item * C<CANCELLED> => C<7>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State::CANCELLED> => C<7>
 
-=item * C<ABORTING> => C<8>
+=item * C<Google::Cloud::Configdelivery::V1::ConfigDelivery::RolloutInfo::State::ABORTING> => C<8>
 
 =back
 

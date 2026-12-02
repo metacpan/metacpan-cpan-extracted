@@ -97,7 +97,20 @@ EOF
     # Field: application_frontend_subzone Type: 9 ()
     # Field: transport_type Type: 14 (.google.bigtable.v2.PeerInfo.TransportType)
 
-# Enum: PeerInfo::TransportType
+# Enum: Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType
+{
+    package Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType;
+    use constant {
+        TRANSPORT_TYPE_UNKNOWN => 0,
+        TRANSPORT_TYPE_EXTERNAL => 1,
+        TRANSPORT_TYPE_CLOUD_PATH => 2,
+        TRANSPORT_TYPE_DIRECT_ACCESS => 3,
+        TRANSPORT_TYPE_SESSION_UNKNOWN => 4,
+        TRANSPORT_TYPE_SESSION_EXTERNAL => 5,
+        TRANSPORT_TYPE_SESSION_CLOUD_PATH => 6,
+        TRANSPORT_TYPE_SESSION_DIRECT_ACCESS => 7,
+    };
+}
 our $PeerInfo_TRANSPORT_TYPE_UNKNOWN = 0;
 our $PeerInfo_TRANSPORT_TYPE_EXTERNAL = 1;
 our $PeerInfo_TRANSPORT_TYPE_CLOUD_PATH = 2;
@@ -197,25 +210,27 @@ Type: C<Enum> (L<Google::Bigtable::V2::PeerInfo::TransportType>)
 
 =back
 
-=head3 Enum: PeerInfo::TransportType
+=head3 Enum: Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType
+
+Enum values are exposed as constants in C<Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType> (e.g. C<Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType::TRANSPORT_TYPE_UNKNOWN>).
 
 =over 4
 
-=item * C<TRANSPORT_TYPE_UNKNOWN> => C<0>
+=item * C<Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType::TRANSPORT_TYPE_UNKNOWN> => C<0>
 
-=item * C<TRANSPORT_TYPE_EXTERNAL> => C<1>
+=item * C<Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType::TRANSPORT_TYPE_EXTERNAL> => C<1>
 
-=item * C<TRANSPORT_TYPE_CLOUD_PATH> => C<2>
+=item * C<Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType::TRANSPORT_TYPE_CLOUD_PATH> => C<2>
 
-=item * C<TRANSPORT_TYPE_DIRECT_ACCESS> => C<3>
+=item * C<Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType::TRANSPORT_TYPE_DIRECT_ACCESS> => C<3>
 
-=item * C<TRANSPORT_TYPE_SESSION_UNKNOWN> => C<4>
+=item * C<Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType::TRANSPORT_TYPE_SESSION_UNKNOWN> => C<4>
 
-=item * C<TRANSPORT_TYPE_SESSION_EXTERNAL> => C<5>
+=item * C<Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType::TRANSPORT_TYPE_SESSION_EXTERNAL> => C<5>
 
-=item * C<TRANSPORT_TYPE_SESSION_CLOUD_PATH> => C<6>
+=item * C<Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType::TRANSPORT_TYPE_SESSION_CLOUD_PATH> => C<6>
 
-=item * C<TRANSPORT_TYPE_SESSION_DIRECT_ACCESS> => C<7>
+=item * C<Google::Bigtable::V2::PeerInfo::PeerInfo::TransportType::TRANSPORT_TYPE_SESSION_DIRECT_ACCESS> => C<7>
 
 =back
 

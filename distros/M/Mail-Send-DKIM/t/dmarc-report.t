@@ -398,4 +398,49 @@ subtest 'with no expected sender it stops with a usage error' => sub {
 	like($err, qr/DMARC_EXPECTED/, 'and the environment variable');
 };
 
+sub report_dir
+{
+	my ($name, %files) = @_;
+
+	my $dir = File::Spec->catdir($main::TMP, $name);
+	mkdir($dir) or die "Cannot mkdir $dir: $!";
+	write_file(File::Spec->catfile($dir, $_), $files{$_}) foreach(keys %files);
+
+	return $dir;
+}
+
+subtest 'a report with namespace prefixes is read, and judged' => sub {
+	my $xml = report_xml(name => 'ns', domain => 'example.org', ip => '203.0.113.7', count => 3);
+	$xml =~ s{<(/?)(?=[a-z_])}{<$1d:}g;
+	$xml =~ s/<d:feedback>/<d:feedback xmlns:d="urn:x">/;
+
+	my ($status, $out, $err) = run_script('--dir', report_dir('namespaced', 'ns.xml' => $xml), '--expected', $EXPECTED);
+	is($status, 1, 'the unexpected sender in it is found') or diag($err);
+	like($out, qr/Totals over 1 report\(s\): 1 record\(s\), 3 message\(s\)/, 'and counted');
+};
+
+subtest 'reading no report is never a clean result' => sub {
+	my ($status, $out, $err) = run_script('-d', report_dir('only-junk', 'x.xml' => "<other/>\n"));
+	is($status, 1, 'files that are not reports: exit 1');
+	like($err, qr/No reports found/, 'said to be no reports');
+	unlike($out, qr/Every message came from/, 'with no all clear');
+
+	($status, $out, $err) = run_script('-d', report_dir('damaged', 'x.xml.gz' => "\x1f\x8bnot really"));
+	is($status, 1, 'a damaged report: exit 1');
+	like($err, qr/could not be read, and no report was/, 'said to be unreadable');
+	unlike($err, qr/No reports found/, 'not in the words the weekly run takes for a quiet week');
+};
+
+subtest 'control characters in a report do not reach the output' => sub {
+	my $xml = report_xml(name => "a\x1b[2Jb", domain => 'example.org');
+	my (undef, $out) = run_script('-d', report_dir('escapes', 'x.xml' => $xml));
+	unlike($out, qr/\x1b/, 'no escape character is printed');
+};
+
+subtest '--help' => sub {
+	my ($status, $out) = run_script('--help');
+	is($status, 0, 'exits 0');
+	like($out, qr/--file-list/, 'and lists the options');
+};
+
 done_testing();

@@ -1,7 +1,7 @@
 # -*- encoding: utf-8; indent-tabs-mode: nil -*-
 
 
-use 5.38.0;
+use 5.42.0;
 use utf8;
 use strict;
 use warnings;
@@ -9,13 +9,13 @@ use open ':encoding(UTF-8)';
 use feature      qw/class/;
 use experimental qw/class/;
 
-class Arithmetic::PaperAndPencil::Char 0.01;
+class Arithmetic::PaperAndPencil::Char 0.02;
 
-field $char :param ;
-field $underline = 0;
-field $strike    = 0;
-field $read      = 0;
-field $write     = 0;
+field $char      :reader :writer :param;
+field $underline :reader :writer = 0;
+field $strike    :reader :writer = 0;
+field $read      :reader :writer :param = 0;
+field $write     :reader :writer :param = 0;
 
 method pseudo_html {
   my $result = $char;
@@ -34,16 +34,21 @@ method pseudo_html {
   }
   return $result;
 }
-method set_char     ($c) { $char      = $c; }
-method set_underline($n) { $underline = $n; }
-method set_strike(   $n) { $strike    = $n; }
-method set_read(     $n) { $read      = $n; }
-method set_write(    $n) { $write     = $n; }
-method char      { $char      }
-method underline { $underline }
-method strike    { $strike    }
-method read      { $read      }
-method write     { $write     }
+
+method tex {
+  my $result = $char;
+  if ($result eq '{') {
+    $result = '\\{';
+  }
+  if ($write) {
+    $result = "\\bf $result";
+  }
+  elsif ($read) {
+    # "elsif", because only one of (read|write) will be rendered, and write is more important than read
+    $result = "\\it $result";
+  }
+  return $result;
+}
 
 sub space_char     { return Arithmetic::PaperAndPencil::Char->new(char => ' ' ); }
 sub pipe_char      { return Arithmetic::PaperAndPencil::Char->new(char => '|' ); }
@@ -58,7 +63,7 @@ Arithmetic::PaperAndPencil::Char - individual characters when rendering an arith
 
 =head1 VERSION
 
-Version 0.01
+Version 0.02
 
 =head1 DESCRIPTION
 
@@ -79,6 +84,12 @@ None. The I<xxx>C<_char> functions must be fully qualified when called.
 =head2 pseudo_html
 
 Renders the char with its attributes (underline, etc).
+
+=head2 tex
+
+Renders the char  with its attributes (bold for  written chars, italic
+for read chars) using the TEX syntax (used when displaying char within
+a METAPOST picture).
 
 =head1 AUTHOR
 
@@ -123,7 +134,7 @@ L<https://metacpan.org/release/Arithmetic-PaperAndPencil>
 
 =head1 LICENSE AND COPYRIGHT
 
-This software is Copyright (c) 2024 by jforget.
+This software is Copyright (c) 2024, 2026 by Jean Forget.
 
 This is free software, licensed under:
 

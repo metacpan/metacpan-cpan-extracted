@@ -72,7 +72,15 @@ EOF
     # Field: state Type: 14 (.google.cloud.certificatemanager.logging.v1.CertificatesExpiry.State)
     # Field: expire_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: CertificatesExpiry::State
+# Enum: Google::Cloud::Certificatemanager::Logging::V1::Logs::CertificatesExpiry::State
+{
+    package Google::Cloud::Certificatemanager::Logging::V1::Logs::CertificatesExpiry::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CLOSE_TO_EXPIRY => 1,
+        EXPIRED => 2,
+    };
+}
 our $CertificatesExpiry_STATE_UNSPECIFIED = 0;
 our $CertificatesExpiry_CLOSE_TO_EXPIRY = 1;
 our $CertificatesExpiry_EXPIRED = 2;
@@ -155,15 +163,17 @@ single log, so the timestamp is not precise.
 
 =back
 
-=head3 Enum: CertificatesExpiry::State
+=head3 Enum: Google::Cloud::Certificatemanager::Logging::V1::Logs::CertificatesExpiry::State
+
+Enum values are exposed as constants in C<Google::Cloud::Certificatemanager::Logging::V1::Logs::CertificatesExpiry::State> (e.g. C<Google::Cloud::Certificatemanager::Logging::V1::Logs::CertificatesExpiry::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Certificatemanager::Logging::V1::Logs::CertificatesExpiry::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CLOSE_TO_EXPIRY> => C<1>
+=item * C<Google::Cloud::Certificatemanager::Logging::V1::Logs::CertificatesExpiry::State::CLOSE_TO_EXPIRY> => C<1>
 
-=item * C<EXPIRED> => C<2>
+=item * C<Google::Cloud::Certificatemanager::Logging::V1::Logs::CertificatesExpiry::State::EXPIRED> => C<2>
 
 =back
 

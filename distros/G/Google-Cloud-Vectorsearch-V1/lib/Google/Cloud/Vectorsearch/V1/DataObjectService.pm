@@ -272,22 +272,6 @@ EOF
 # === Service Client: Google::Cloud::Vectorsearch::V1::DataObjectService::DataObjectServiceClient ===
 package Google::Cloud::Vectorsearch::V1::DataObjectService::DataObjectServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Vectorsearch::V1::DataObjectService::DataObjectServiceClient
-
-Client stub representing the remote C<DataObjectService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<vectorsearch.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -428,11 +412,67 @@ Google::Cloud::Vectorsearch::V1::DataObjectService - Compiled Protocol Buffers m
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Vectorsearch::V1::DataObjectService::DataObjectServiceClient->new();
+    my $resp   = $client->create_data_object($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/vectorsearch/v1/data_object_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Vectorsearch::V1::DataObjectService::DataObjectServiceClient
+
+gRPC client stub for C<google.cloud.vectorsearch.v1.DataObjectService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Vectorsearch::V1::DataObjectService::DataObjectServiceClient->new(
+        target      => 'vectorsearch.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_data_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.DataObjectService.CreateDataObject>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::DataObjectService::CreateDataObjectRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::DataObject::DataObject> object.
+
+=item * B<batch_create_data_objects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.DataObjectService.BatchCreateDataObjects>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::DataObjectService::BatchCreateDataObjectsRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::DataObjectService::BatchCreateDataObjectsResponse> object.
+
+=item * B<get_data_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.DataObjectService.GetDataObject>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::DataObjectService::GetDataObjectRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::DataObject::DataObject> object.
+
+=item * B<update_data_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.DataObjectService.UpdateDataObject>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::DataObjectService::UpdateDataObjectRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::DataObject::DataObject> object.
+
+=item * B<batch_update_data_objects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.DataObjectService.BatchUpdateDataObjects>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::DataObjectService::BatchUpdateDataObjectsRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::DataObjectService::BatchUpdateDataObjectsResponse> object.
+
+=item * B<delete_data_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.DataObjectService.DeleteDataObject>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::DataObjectService::DeleteDataObjectRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<batch_delete_data_objects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.DataObjectService.BatchDeleteDataObjects>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::DataObjectService::BatchDeleteDataObjectsRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -95,7 +95,14 @@ EOF
 # === Message: Google::Cloud::Gkebackup::V1::Common::VolumeTypeEnum ===
     # Fields for VolumeTypeEnum
 
-# Enum: VolumeTypeEnum::VolumeType
+# Enum: Google::Cloud::Gkebackup::V1::Common::VolumeTypeEnum::VolumeType
+{
+    package Google::Cloud::Gkebackup::V1::Common::VolumeTypeEnum::VolumeType;
+    use constant {
+        VOLUME_TYPE_UNSPECIFIED => 0,
+        GCE_PERSISTENT_DISK => 1,
+    };
+}
 our $VolumeTypeEnum_VOLUME_TYPE_UNSPECIFIED = 0;
 our $VolumeTypeEnum_GCE_PERSISTENT_DISK = 1;
 
@@ -221,13 +228,15 @@ Message to encapsulate VolumeType enum.
 
 Inherits from L<Protobuf::Message>.
 
-=head3 Enum: VolumeTypeEnum::VolumeType
+=head3 Enum: Google::Cloud::Gkebackup::V1::Common::VolumeTypeEnum::VolumeType
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::V1::Common::VolumeTypeEnum::VolumeType> (e.g. C<Google::Cloud::Gkebackup::V1::Common::VolumeTypeEnum::VolumeType::VOLUME_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VOLUME_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::V1::Common::VolumeTypeEnum::VolumeType::VOLUME_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GCE_PERSISTENT_DISK> => C<1>
+=item * C<Google::Cloud::Gkebackup::V1::Common::VolumeTypeEnum::VolumeType::GCE_PERSISTENT_DISK> => C<1>
 
 =back
 

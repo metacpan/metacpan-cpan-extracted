@@ -230,6 +230,62 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode ===
+{
+    package Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode;
+    use constant {
+        REPORT_CAUSE_CODE_UNSPECIFIED => 0,
+        ROUTE_INVALID_NEXT_HOP_VM_IP_FORWARDING_DISABLED => 1,
+        ROUTE_INVALID_NEXT_HOP_VM_DELETED => 2,
+        ROUTE_INVALID_NEXT_HOP_VM_STOPPED => 3,
+        ROUTE_INVALID_NEXT_HOP_ILB_MISCONFIGURED => 4,
+        ROUTE_INVALID_NEXT_HOP_VPN_TUNNEL_DELETED => 5,
+        ROUTE_INVALID_NEXT_HOP_ILB_BACKEND_IP_FORWARDING_DISABLED => 6,
+        ROUTE_INVALID_NEXT_HOP_ILB_VIP_NOT_ASSIGNED => 7,
+        ROUTE_INVALID_NEXT_HOP_VM_WRONG_NETWORK => 8,
+        ROUTE_INVALID_NEXT_HOP_VM_NON_PRIMARY_IP => 9,
+        ROUTE_INVALID_NEXT_HOP_VPN_TUNNEL_NOT_ESTABLISHED => 10,
+        ROUTE_INVALID_NEXT_HOP_IP_NOT_ASSIGNED => 11,
+        ROUTE_INVALID_NEXT_HOP_FORWARDING_RULE_IP_MISMATCH => 12,
+        ROUTE_INVALID_NEXT_HOP_FORWARDING_RULE_TYPE_INVALID => 13,
+        IP_UTILIZATION_IP_ALLOCATION_RATIO_HIGH => 20,
+        IP_UTILIZATION_IP_ALLOCATION_SUMMARY => 21,
+        GKE_NODE_TO_CONTROL_PLANE_BLOCKED_BY_ROUTING_ISSUE => 201,
+        GKE_NODE_TO_CONTROL_PLANE_PUBLIC_ENDPOINT_BLOCKED_BY_EGRESS_FIREWALL => 202,
+        GKE_NODE_TO_CONTROL_PLANE_PRIVATE_ENDPOINT_BLOCKED_BY_EGRESS_FIREWALL => 203,
+        GKE_CONTROL_PLANE_TO_NODE_BLOCKED_BY_ROUTING_ISSUE => 211,
+        GKE_CONTROL_PLANE_TO_NODE_BLOCKED_BY_INGRESS_FIREWALL_ON_NODE => 212,
+        GKE_IP_UTILIZATION_POD_RANGES_ALLOCATION_HIGH => 221,
+        GKE_IP_UTILIZATION_POD_RANGES_ALLOCATION_LIMITES_AUTOSCALING => 222,
+        GKE_NODE_SERVICE_ACCOUNT_SERVICE_ACCOUNT_DISABLED => 243,
+        GKE_NODE_SERVICE_ACCOUNT_DEFAULT_SERVICE_ACCOUNT_USED => 244,
+        GKE_NODE_SERVICE_ACCOUNT_BAD_OAUTH_SCOPES => 245,
+        GKE_IP_MASQ_AGENT_CONFIG_MAP_NOT_COVERING_POD_CIDR => 251,
+        GKE_IP_MASQ_AGENT_CUSTOM_CONFIG_NOT_COVERING_POD_CIDR => 252,
+        CLOUD_SQL_PRIVATE_IP_BLOCKED_BY_EGRESS_FIREWALL => 601,
+        CLOUD_SQL_PRIVATE_IP_BLOCKED_BY_ROUTING_ISSUE => 602,
+        CLOUD_SQL_PRIVATE_IP_INSTANCE_NOT_RUNNING => 603,
+        DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_SUBNET_ROUTE => 801,
+        DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_PEERING_SUBNET_ROUTE => 802,
+        DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_STATIC_ROUTE => 803,
+        DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_PEERING_STATIC_ROUTE => 804,
+        DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_NCC_SUBNET_ROUTE => 821,
+        NCC_DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_SUBNET_ROUTE => 822,
+        NCC_DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_PEERING_SUBNET_ROUTE => 823,
+        NCC_DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_STATIC_ROUTE => 824,
+        DYNAMIC_ROUTE_SHADOWED_PARTIALLY_SHADOWED_BY_SUBNET_ROUTE => 805,
+        DYNAMIC_ROUTE_SHADOWED_PARTIALLY_SHADOWED_BY_PEERING_SUBNET_ROUTE => 806,
+        DYNAMIC_ROUTE_SHADOWED_PARTIALLY_SHADOWED_BY_STATIC_ROUTE => 807,
+        DYNAMIC_ROUTE_SHADOWED_PARTIALLY_SHADOWED_BY_PEERING_STATIC_ROUTE => 808,
+        LOAD_BALANCER_HEALTH_CHECK_FIREWALL_HEALTH_CHECK_FIREWALL_NOT_CONFIGURED => 1001,
+        LOAD_BALANCER_HEALTH_CHECK_FIREWALL_HEALTH_CHECK_RANGE_BLOCKED => 1002,
+        LOAD_BALANCER_HEALTH_CHECK_FIREWALL_FIREWALL_CONFIG_INCONSISTENT => 1003,
+        LOAD_BALANCER_HEALTH_CHECK_FIREWALL_HEALTH_CHECK_RANGE_PARTIALLY_BLOCKED => 1004,
+        LOAD_BALANCER_BEST_PRACTICES_BACKEND_SERVICE_BALANCING_MODE_BREAKS_SESSION_AFFINITY => 1021,
+        LOAD_BALANCER_BEST_PRACTICES_BACKEND_SERVICE_HEALTH_CHECK_PORT_MISMATCH => 1024,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::IpUtilizationInfo ===
@@ -250,26 +306,65 @@ EOF
     # Field: report_groups Type: 14 (.google.cloud.networkanalyzer.logging.v1.Report.ReportGroup)
     # Field: ip_utilization_info Type: 11 (.google.cloud.networkanalyzer.logging.v1.IpUtilizationInfo)
 
-# Enum: Report::Priority
+# Enum: Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Priority
+{
+    package Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Priority;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        CRITICAL => 1,
+        HIGH => 2,
+        MEDIUM => 3,
+        LOW => 4,
+    };
+}
 our $Report_SEVERITY_UNSPECIFIED = 0;
 our $Report_CRITICAL = 1;
 our $Report_HIGH = 2;
 our $Report_MEDIUM = 3;
 our $Report_LOW = 4;
 
-# Enum: Report::Type
+# Enum: Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Type
+{
+    package Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Type;
+    use constant {
+        REPORT_TYPE_UNSPECIFIED => 0,
+        INFO => 1,
+        WARNING => 2,
+        ERROR => 3,
+    };
+}
 our $Report_REPORT_TYPE_UNSPECIFIED = 0;
 our $Report_INFO = 1;
 our $Report_WARNING = 2;
 our $Report_ERROR = 3;
 
-# Enum: Report::ReportStatus
+# Enum: Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportStatus
+{
+    package Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportStatus;
+    use constant {
+        REPORT_STATUS_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        FIXED => 2,
+        DISMISSED => 3,
+    };
+}
 our $Report_REPORT_STATUS_UNSPECIFIED = 0;
 our $Report_ACTIVE = 1;
 our $Report_FIXED = 2;
 our $Report_DISMISSED = 3;
 
-# Enum: Report::ReportGroup
+# Enum: Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportGroup
+{
+    package Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportGroup;
+    use constant {
+        CATEGORY_UNSPECIFIED => 0,
+        VPC_NETWORK => 1,
+        NETWORK_SERVICES => 2,
+        KUBERNETES_ENGINE => 3,
+        HYBRID_CONNECTIVITY => 4,
+        MANAGED_SERVICES => 5,
+    };
+}
 our $Report_CATEGORY_UNSPECIFIED = 0;
 our $Report_VPC_NETWORK = 1;
 our $Report_NETWORK_SERVICES = 2;
@@ -310,6 +405,114 @@ Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog - Compiled Protocol Buf
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networkanalyzer/logging/v1/analyzer_log.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode
+
+Enum values are exposed as constants in C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode> (e.g. C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::REPORT_CAUSE_CODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::REPORT_CAUSE_CODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_VM_IP_FORWARDING_DISABLED> => C<1>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_VM_DELETED> => C<2>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_VM_STOPPED> => C<3>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_ILB_MISCONFIGURED> => C<4>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_VPN_TUNNEL_DELETED> => C<5>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_ILB_BACKEND_IP_FORWARDING_DISABLED> => C<6>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_ILB_VIP_NOT_ASSIGNED> => C<7>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_VM_WRONG_NETWORK> => C<8>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_VM_NON_PRIMARY_IP> => C<9>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_VPN_TUNNEL_NOT_ESTABLISHED> => C<10>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_IP_NOT_ASSIGNED> => C<11>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_FORWARDING_RULE_IP_MISMATCH> => C<12>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::ROUTE_INVALID_NEXT_HOP_FORWARDING_RULE_TYPE_INVALID> => C<13>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::IP_UTILIZATION_IP_ALLOCATION_RATIO_HIGH> => C<20>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::IP_UTILIZATION_IP_ALLOCATION_SUMMARY> => C<21>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::GKE_NODE_TO_CONTROL_PLANE_BLOCKED_BY_ROUTING_ISSUE> => C<201>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::GKE_NODE_TO_CONTROL_PLANE_PUBLIC_ENDPOINT_BLOCKED_BY_EGRESS_FIREWALL> => C<202>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::GKE_NODE_TO_CONTROL_PLANE_PRIVATE_ENDPOINT_BLOCKED_BY_EGRESS_FIREWALL> => C<203>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::GKE_CONTROL_PLANE_TO_NODE_BLOCKED_BY_ROUTING_ISSUE> => C<211>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::GKE_CONTROL_PLANE_TO_NODE_BLOCKED_BY_INGRESS_FIREWALL_ON_NODE> => C<212>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::GKE_IP_UTILIZATION_POD_RANGES_ALLOCATION_HIGH> => C<221>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::GKE_IP_UTILIZATION_POD_RANGES_ALLOCATION_LIMITES_AUTOSCALING> => C<222>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::GKE_NODE_SERVICE_ACCOUNT_SERVICE_ACCOUNT_DISABLED> => C<243>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::GKE_NODE_SERVICE_ACCOUNT_DEFAULT_SERVICE_ACCOUNT_USED> => C<244>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::GKE_NODE_SERVICE_ACCOUNT_BAD_OAUTH_SCOPES> => C<245>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::GKE_IP_MASQ_AGENT_CONFIG_MAP_NOT_COVERING_POD_CIDR> => C<251>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::GKE_IP_MASQ_AGENT_CUSTOM_CONFIG_NOT_COVERING_POD_CIDR> => C<252>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::CLOUD_SQL_PRIVATE_IP_BLOCKED_BY_EGRESS_FIREWALL> => C<601>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::CLOUD_SQL_PRIVATE_IP_BLOCKED_BY_ROUTING_ISSUE> => C<602>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::CLOUD_SQL_PRIVATE_IP_INSTANCE_NOT_RUNNING> => C<603>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_SUBNET_ROUTE> => C<801>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_PEERING_SUBNET_ROUTE> => C<802>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_STATIC_ROUTE> => C<803>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_PEERING_STATIC_ROUTE> => C<804>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_NCC_SUBNET_ROUTE> => C<821>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::NCC_DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_SUBNET_ROUTE> => C<822>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::NCC_DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_PEERING_SUBNET_ROUTE> => C<823>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::NCC_DYNAMIC_ROUTE_SHADOWED_FULLY_SHADOWED_BY_STATIC_ROUTE> => C<824>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::DYNAMIC_ROUTE_SHADOWED_PARTIALLY_SHADOWED_BY_SUBNET_ROUTE> => C<805>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::DYNAMIC_ROUTE_SHADOWED_PARTIALLY_SHADOWED_BY_PEERING_SUBNET_ROUTE> => C<806>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::DYNAMIC_ROUTE_SHADOWED_PARTIALLY_SHADOWED_BY_STATIC_ROUTE> => C<807>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::DYNAMIC_ROUTE_SHADOWED_PARTIALLY_SHADOWED_BY_PEERING_STATIC_ROUTE> => C<808>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::LOAD_BALANCER_HEALTH_CHECK_FIREWALL_HEALTH_CHECK_FIREWALL_NOT_CONFIGURED> => C<1001>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::LOAD_BALANCER_HEALTH_CHECK_FIREWALL_HEALTH_CHECK_RANGE_BLOCKED> => C<1002>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::LOAD_BALANCER_HEALTH_CHECK_FIREWALL_FIREWALL_CONFIG_INCONSISTENT> => C<1003>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::LOAD_BALANCER_HEALTH_CHECK_FIREWALL_HEALTH_CHECK_RANGE_PARTIALLY_BLOCKED> => C<1004>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::LOAD_BALANCER_BEST_PRACTICES_BACKEND_SERVICE_BALANCING_MODE_BREAKS_SESSION_AFFINITY> => C<1021>
+
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::ReportCauseCode::LOAD_BALANCER_BEST_PRACTICES_BACKEND_SERVICE_HEALTH_CHECK_PORT_MISMATCH> => C<1024>
+
+=back
 
 =head1 MESSAGES
 
@@ -407,65 +610,73 @@ Type: C<Message> (L<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Ip
 
 =back
 
-=head3 Enum: Report::Priority
+=head3 Enum: Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Priority
+
+Enum values are exposed as constants in C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Priority> (e.g. C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Priority::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Priority::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<CRITICAL> => C<1>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Priority::CRITICAL> => C<1>
 
-=item * C<HIGH> => C<2>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Priority::HIGH> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Priority::MEDIUM> => C<3>
 
-=item * C<LOW> => C<4>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Priority::LOW> => C<4>
 
 =back
 
-=head3 Enum: Report::Type
+=head3 Enum: Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Type> (e.g. C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Type::REPORT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REPORT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Type::REPORT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INFO> => C<1>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Type::INFO> => C<1>
 
-=item * C<WARNING> => C<2>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Type::WARNING> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::Type::ERROR> => C<3>
 
 =back
 
-=head3 Enum: Report::ReportStatus
+=head3 Enum: Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportStatus> (e.g. C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportStatus::REPORT_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REPORT_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportStatus::REPORT_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportStatus::ACTIVE> => C<1>
 
-=item * C<FIXED> => C<2>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportStatus::FIXED> => C<2>
 
-=item * C<DISMISSED> => C<3>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportStatus::DISMISSED> => C<3>
 
 =back
 
-=head3 Enum: Report::ReportGroup
+=head3 Enum: Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportGroup
+
+Enum values are exposed as constants in C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportGroup> (e.g. C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportGroup::CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportGroup::CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<VPC_NETWORK> => C<1>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportGroup::VPC_NETWORK> => C<1>
 
-=item * C<NETWORK_SERVICES> => C<2>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportGroup::NETWORK_SERVICES> => C<2>
 
-=item * C<KUBERNETES_ENGINE> => C<3>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportGroup::KUBERNETES_ENGINE> => C<3>
 
-=item * C<HYBRID_CONNECTIVITY> => C<4>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportGroup::HYBRID_CONNECTIVITY> => C<4>
 
-=item * C<MANAGED_SERVICES> => C<5>
+=item * C<Google::Cloud::Networkanalyzer::Logging::V1::AnalyzerLog::Report::ReportGroup::MANAGED_SERVICES> => C<5>
 
 =back
 

@@ -10,19 +10,19 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
+use Google::Cloud::Websecurityscanner::V1::FindingTypeStats;
+use Google::Cloud::Websecurityscanner::V1::CrawledUrl;
 use Google::Cloud::Websecurityscanner::V1::ScanRunWarningTrace;
 use Google::Cloud::Websecurityscanner::V1::FindingAddon;
-use Google::Cloud::Websecurityscanner::V1::CrawledUrl;
-use Google::Cloud::Websecurityscanner::V1::FindingTypeStats;
 use Google::Cloud::Websecurityscanner::V1::ScanConfigError;
-use Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace;
-use Google::Cloud::Websecurityscanner::V1::Finding;
 use Google::Cloud::Websecurityscanner::V1::ScanConfig;
+use Google::Cloud::Websecurityscanner::V1::Finding;
+use Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace;
 use Google::Cloud::Websecurityscanner::V1::ScanRun;
-use Google::Cloud::Websecurityscanner::V1::WebSecurityScanner;
 use Google::Cloud::Websecurityscanner::V1::ScanRunLog;
+use Google::Cloud::Websecurityscanner::V1::WebSecurityScanner;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

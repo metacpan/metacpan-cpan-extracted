@@ -1136,7 +1136,17 @@ EOF
     # Field: state_message Type: 9 ()
     # Field: human_review_operation Type: 9 ()
 
-# Enum: HumanReviewStatus::State
+# Enum: Google::Cloud::Documentai::V1::DocumentProcessorService::HumanReviewStatus::State
+{
+    package Google::Cloud::Documentai::V1::DocumentProcessorService::HumanReviewStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SKIPPED => 1,
+        VALIDATION_PASSED => 2,
+        IN_PROGRESS => 3,
+        ERROR => 4,
+    };
+}
 our $HumanReviewStatus_STATE_UNSPECIFIED = 0;
 our $HumanReviewStatus_SKIPPED = 1;
 our $HumanReviewStatus_VALIDATION_PASSED = 2;
@@ -1168,7 +1178,19 @@ our $HumanReviewStatus_ERROR = 4;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: individual_process_statuses Type: 11 (.google.cloud.documentai.v1.BatchProcessMetadata.IndividualProcessStatus)
 
-# Enum: BatchProcessMetadata::State
+# Enum: Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessMetadata::State
+{
+    package Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        WAITING => 1,
+        RUNNING => 2,
+        SUCCEEDED => 3,
+        CANCELLING => 4,
+        CANCELLED => 5,
+        FAILED => 6,
+    };
+}
 our $BatchProcessMetadata_STATE_UNSPECIFIED = 0;
 our $BatchProcessMetadata_WAITING = 1;
 our $BatchProcessMetadata_RUNNING = 2;
@@ -1335,7 +1357,14 @@ our $BatchProcessMetadata_FAILED = 6;
     # Field: priority Type: 14 (.google.cloud.documentai.v1.ReviewDocumentRequest.Priority)
     # Field: document_schema Type: 11 (.google.cloud.documentai.v1.DocumentSchema)
 
-# Enum: ReviewDocumentRequest::Priority
+# Enum: Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentRequest::Priority
+{
+    package Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentRequest::Priority;
+    use constant {
+        DEFAULT => 0,
+        URGENT => 1,
+    };
+}
 our $ReviewDocumentRequest_DEFAULT = 0;
 our $ReviewDocumentRequest_URGENT = 1;
 
@@ -1345,7 +1374,15 @@ our $ReviewDocumentRequest_URGENT = 1;
     # Field: state Type: 14 (.google.cloud.documentai.v1.ReviewDocumentResponse.State)
     # Field: rejection_reason Type: 9 ()
 
-# Enum: ReviewDocumentResponse::State
+# Enum: Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentResponse::State
+{
+    package Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentResponse::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        REJECTED => 1,
+        SUCCEEDED => 2,
+    };
+}
 our $ReviewDocumentResponse_STATE_UNSPECIFIED = 0;
 our $ReviewDocumentResponse_REJECTED = 1;
 our $ReviewDocumentResponse_SUCCEEDED = 2;
@@ -1385,22 +1422,6 @@ our $ReviewDocumentResponse_SUCCEEDED = 2;
 
 # === Service Client: Google::Cloud::Documentai::V1::DocumentProcessorService::DocumentProcessorServiceClient ===
 package Google::Cloud::Documentai::V1::DocumentProcessorService::DocumentProcessorServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Documentai::V1::DocumentProcessorService::DocumentProcessorServiceClient
-
-Client stub representing the remote C<DocumentProcessorService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<documentai.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1738,11 +1759,142 @@ Google::Cloud::Documentai::V1::DocumentProcessorService - Compiled Protocol Buff
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Documentai::V1::DocumentProcessorService::DocumentProcessorServiceClient->new();
+    my $resp   = $client->process_document($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/documentai/v1/document_processor_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Documentai::V1::DocumentProcessorService::DocumentProcessorServiceClient
+
+gRPC client stub for C<google.cloud.documentai.v1.DocumentProcessorService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Documentai::V1::DocumentProcessorService::DocumentProcessorServiceClient->new(
+        target      => 'documentai.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<process_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.ProcessDocument>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::ProcessRequest> object (or hashref) and returns a C<Google::Cloud::Documentai::V1::DocumentProcessorService::ProcessResponse> object.
+
+=item * B<batch_process_documents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.BatchProcessDocuments>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_processor_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.FetchProcessorTypes>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::FetchProcessorTypesRequest> object (or hashref) and returns a C<Google::Cloud::Documentai::V1::DocumentProcessorService::FetchProcessorTypesResponse> object.
+
+=item * B<list_processor_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.ListProcessorTypes>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::ListProcessorTypesRequest> object (or hashref) and returns a C<Google::Cloud::Documentai::V1::DocumentProcessorService::ListProcessorTypesResponse> object.
+
+=item * B<get_processor_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.GetProcessorType>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::GetProcessorTypeRequest> object (or hashref) and returns a C<Google::Cloud::Documentai::V1::ProcessorType::ProcessorType> object.
+
+=item * B<list_processors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.ListProcessors>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::ListProcessorsRequest> object (or hashref) and returns a C<Google::Cloud::Documentai::V1::DocumentProcessorService::ListProcessorsResponse> object.
+
+=item * B<get_processor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.GetProcessor>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::GetProcessorRequest> object (or hashref) and returns a C<Google::Cloud::Documentai::V1::Processor::Processor> object.
+
+=item * B<train_processor_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.TrainProcessorVersion>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::TrainProcessorVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_processor_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.GetProcessorVersion>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::GetProcessorVersionRequest> object (or hashref) and returns a C<Google::Cloud::Documentai::V1::Processor::ProcessorVersion> object.
+
+=item * B<list_processor_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.ListProcessorVersions>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::ListProcessorVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Documentai::V1::DocumentProcessorService::ListProcessorVersionsResponse> object.
+
+=item * B<delete_processor_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.DeleteProcessorVersion>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::DeleteProcessorVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<deploy_processor_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.DeployProcessorVersion>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::DeployProcessorVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<undeploy_processor_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.UndeployProcessorVersion>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::UndeployProcessorVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_processor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.CreateProcessor>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::CreateProcessorRequest> object (or hashref) and returns a C<Google::Cloud::Documentai::V1::Processor::Processor> object.
+
+=item * B<delete_processor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.DeleteProcessor>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::DeleteProcessorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<enable_processor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.EnableProcessor>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::EnableProcessorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<disable_processor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.DisableProcessor>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::DisableProcessorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<set_default_processor_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.SetDefaultProcessorVersion>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::SetDefaultProcessorVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<review_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.ReviewDocument>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<evaluate_processor_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.EvaluateProcessorVersion>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::EvaluateProcessorVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_evaluation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.GetEvaluation>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::GetEvaluationRequest> object (or hashref) and returns a C<Google::Cloud::Documentai::V1::Evaluation::Evaluation> object.
+
+=item * B<list_evaluations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.documentai.v1.DocumentProcessorService.ListEvaluations>.
+Accepts a C<Google::Cloud::Documentai::V1::DocumentProcessorService::ListEvaluationsRequest> object (or hashref) and returns a C<Google::Cloud::Documentai::V1::DocumentProcessorService::ListEvaluationsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1922,19 +2074,21 @@ the long-running operation returned by
 
 =back
 
-=head3 Enum: HumanReviewStatus::State
+=head3 Enum: Google::Cloud::Documentai::V1::DocumentProcessorService::HumanReviewStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Documentai::V1::DocumentProcessorService::HumanReviewStatus::State> (e.g. C<Google::Cloud::Documentai::V1::DocumentProcessorService::HumanReviewStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::HumanReviewStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SKIPPED> => C<1>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::HumanReviewStatus::State::SKIPPED> => C<1>
 
-=item * C<VALIDATION_PASSED> => C<2>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::HumanReviewStatus::State::VALIDATION_PASSED> => C<2>
 
-=item * C<IN_PROGRESS> => C<3>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::HumanReviewStatus::State::IN_PROGRESS> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::HumanReviewStatus::State::ERROR> => C<4>
 
 =back
 
@@ -2080,23 +2234,25 @@ The list of response details of each document.
 
 =back
 
-=head3 Enum: BatchProcessMetadata::State
+=head3 Enum: Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessMetadata::State> (e.g. C<Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<WAITING> => C<1>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessMetadata::State::WAITING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessMetadata::State::RUNNING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessMetadata::State::SUCCEEDED> => C<3>
 
-=item * C<CANCELLING> => C<4>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessMetadata::State::CANCELLING> => C<4>
 
-=item * C<CANCELLED> => C<5>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessMetadata::State::CANCELLED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::BatchProcessMetadata::State::FAILED> => C<6>
 
 =back
 
@@ -2906,13 +3062,15 @@ The document schema of the human review task.
 
 =back
 
-=head3 Enum: ReviewDocumentRequest::Priority
+=head3 Enum: Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentRequest::Priority
+
+Enum values are exposed as constants in C<Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentRequest::Priority> (e.g. C<Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentRequest::Priority::DEFAULT>).
 
 =over 4
 
-=item * C<DEFAULT> => C<0>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentRequest::Priority::DEFAULT> => C<0>
 
-=item * C<URGENT> => C<1>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentRequest::Priority::URGENT> => C<1>
 
 =back
 
@@ -2949,15 +3107,17 @@ The reason why the review is rejected by reviewer.
 
 =back
 
-=head3 Enum: ReviewDocumentResponse::State
+=head3 Enum: Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentResponse::State
+
+Enum values are exposed as constants in C<Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentResponse::State> (e.g. C<Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentResponse::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentResponse::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<REJECTED> => C<1>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentResponse::State::REJECTED> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Documentai::V1::DocumentProcessorService::ReviewDocumentResponse::State::SUCCEEDED> => C<2>
 
 =back
 

@@ -232,7 +232,18 @@ EOF
     # Field: min_instances Type: 5 ()
     # Field: max_instances Type: 5 ()
 
-# Enum: Connector::State
+# Enum: Google::Cloud::Vpcaccess::V1::VpcAccess::Connector::State
+{
+    package Google::Cloud::Vpcaccess::V1::VpcAccess::Connector::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        READY => 1,
+        CREATING => 2,
+        DELETING => 3,
+        ERROR => 4,
+        UPDATING => 5,
+    };
+}
 our $Connector_STATE_UNSPECIFIED = 0;
 our $Connector_READY = 1;
 our $Connector_CREATING = 2;
@@ -274,22 +285,6 @@ our $Connector_UPDATING = 5;
 
 # === Service Client: Google::Cloud::Vpcaccess::V1::VpcAccess::VpcAccessServiceClient ===
 package Google::Cloud::Vpcaccess::V1::VpcAccess::VpcAccessServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Vpcaccess::V1::VpcAccess::VpcAccessServiceClient
-
-Client stub representing the remote C<VpcAccessService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<vpcaccess.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -393,11 +388,52 @@ Google::Cloud::Vpcaccess::V1::VpcAccess - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Vpcaccess::V1::VpcAccess::VpcAccessServiceClient->new();
+    my $resp   = $client->create_connector($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/vpcaccess/v1/vpc_access.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Vpcaccess::V1::VpcAccess::VpcAccessServiceClient
+
+gRPC client stub for C<google.cloud.vpcaccess.v1.VpcAccessService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Vpcaccess::V1::VpcAccess::VpcAccessServiceClient->new(
+        target      => 'vpcaccess.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vpcaccess.v1.VpcAccessService.CreateConnector>.
+Accepts a C<Google::Cloud::Vpcaccess::V1::VpcAccess::CreateConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vpcaccess.v1.VpcAccessService.GetConnector>.
+Accepts a C<Google::Cloud::Vpcaccess::V1::VpcAccess::GetConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Vpcaccess::V1::VpcAccess::Connector> object.
+
+=item * B<list_connectors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vpcaccess.v1.VpcAccessService.ListConnectors>.
+Accepts a C<Google::Cloud::Vpcaccess::V1::VpcAccess::ListConnectorsRequest> object (or hashref) and returns a C<Google::Cloud::Vpcaccess::V1::VpcAccess::ListConnectorsResponse> object.
+
+=item * B<delete_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vpcaccess.v1.VpcAccessService.DeleteConnector>.
+Accepts a C<Google::Cloud::Vpcaccess::V1::VpcAccess::DeleteConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -480,21 +516,23 @@ Maximum value of instances in autoscaling group underlying the connector.
 
 =back
 
-=head3 Enum: Connector::State
+=head3 Enum: Google::Cloud::Vpcaccess::V1::VpcAccess::Connector::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vpcaccess::V1::VpcAccess::Connector::State> (e.g. C<Google::Cloud::Vpcaccess::V1::VpcAccess::Connector::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vpcaccess::V1::VpcAccess::Connector::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Cloud::Vpcaccess::V1::VpcAccess::Connector::State::READY> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Vpcaccess::V1::VpcAccess::Connector::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Vpcaccess::V1::VpcAccess::Connector::State::DELETING> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Vpcaccess::V1::VpcAccess::Connector::State::ERROR> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Vpcaccess::V1::VpcAccess::Connector::State::UPDATING> => C<5>
 
 =back
 

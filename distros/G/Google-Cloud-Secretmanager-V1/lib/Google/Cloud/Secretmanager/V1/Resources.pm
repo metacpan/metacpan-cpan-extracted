@@ -606,12 +606,31 @@ EOF
     # Field: policy_member Type: 11 (.google.iam.v1.ResourcePolicyMember)
     # Field: state Type: 14 (.google.cloud.secretmanager.v1.Secret.State)
 
-# Enum: Secret::State
+# Enum: Google::Cloud::Secretmanager::V1::Resources::Secret::State
+{
+    package Google::Cloud::Secretmanager::V1::Resources::Secret::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STATE_ACTIVE => 1,
+        STATE_RESTORING => 2,
+    };
+}
 our $Secret_STATE_UNSPECIFIED = 0;
 our $Secret_STATE_ACTIVE = 1;
 our $Secret_STATE_RESTORING = 2;
 
-# Enum: Secret::SecretType
+# Enum: Google::Cloud::Secretmanager::V1::Resources::Secret::SecretType
+{
+    package Google::Cloud::Secretmanager::V1::Resources::Secret::SecretType;
+    use constant {
+        SECRET_TYPE_UNSPECIFIED => 0,
+        CLOUD_SQL_DB_CREDENTIALS => 1,
+        ACCESS_KEY => 2,
+        CERTIFICATE => 3,
+        OTHER_DB_CREDENTIALS => 4,
+        OTHER => 50,
+    };
+}
 our $Secret_SECRET_TYPE_UNSPECIFIED = 0;
 our $Secret_CLOUD_SQL_DB_CREDENTIALS = 1;
 our $Secret_ACCESS_KEY = 2;
@@ -631,7 +650,16 @@ our $Secret_OTHER = 50;
     # Field: scheduled_destroy_time Type: 11 (.google.protobuf.Timestamp)
     # Field: customer_managed_encryption Type: 11 (.google.cloud.secretmanager.v1.CustomerManagedEncryptionStatus)
 
-# Enum: SecretVersion::State
+# Enum: Google::Cloud::Secretmanager::V1::Resources::SecretVersion::State
+{
+    package Google::Cloud::Secretmanager::V1::Resources::SecretVersion::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+        DESTROYED => 3,
+    };
+}
 our $SecretVersion_STATE_UNSPECIFIED = 0;
 our $SecretVersion_ENABLED = 1;
 our $SecretVersion_DISABLED = 2;
@@ -903,33 +931,37 @@ Output only. The current state of the Secret.
 
 =back
 
-=head3 Enum: Secret::State
+=head3 Enum: Google::Cloud::Secretmanager::V1::Resources::Secret::State
+
+Enum values are exposed as constants in C<Google::Cloud::Secretmanager::V1::Resources::Secret::State> (e.g. C<Google::Cloud::Secretmanager::V1::Resources::Secret::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::Secret::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STATE_ACTIVE> => C<1>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::Secret::State::STATE_ACTIVE> => C<1>
 
-=item * C<STATE_RESTORING> => C<2>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::Secret::State::STATE_RESTORING> => C<2>
 
 =back
 
-=head3 Enum: Secret::SecretType
+=head3 Enum: Google::Cloud::Secretmanager::V1::Resources::Secret::SecretType
+
+Enum values are exposed as constants in C<Google::Cloud::Secretmanager::V1::Resources::Secret::SecretType> (e.g. C<Google::Cloud::Secretmanager::V1::Resources::Secret::SecretType::SECRET_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SECRET_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::Secret::SecretType::SECRET_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_SQL_DB_CREDENTIALS> => C<1>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::Secret::SecretType::CLOUD_SQL_DB_CREDENTIALS> => C<1>
 
-=item * C<ACCESS_KEY> => C<2>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::Secret::SecretType::ACCESS_KEY> => C<2>
 
-=item * C<CERTIFICATE> => C<3>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::Secret::SecretType::CERTIFICATE> => C<3>
 
-=item * C<OTHER_DB_CREDENTIALS> => C<4>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::Secret::SecretType::OTHER_DB_CREDENTIALS> => C<4>
 
-=item * C<OTHER> => C<50>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::Secret::SecretType::OTHER> => C<50>
 
 =back
 
@@ -1025,17 +1057,19 @@ populated if customer-managed encryption is used and
 
 =back
 
-=head3 Enum: SecretVersion::State
+=head3 Enum: Google::Cloud::Secretmanager::V1::Resources::SecretVersion::State
+
+Enum values are exposed as constants in C<Google::Cloud::Secretmanager::V1::Resources::SecretVersion::State> (e.g. C<Google::Cloud::Secretmanager::V1::Resources::SecretVersion::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::SecretVersion::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::SecretVersion::State::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::SecretVersion::State::DISABLED> => C<2>
 
-=item * C<DESTROYED> => C<3>
+=item * C<Google::Cloud::Secretmanager::V1::Resources::SecretVersion::State::DESTROYED> => C<3>
 
 =back
 

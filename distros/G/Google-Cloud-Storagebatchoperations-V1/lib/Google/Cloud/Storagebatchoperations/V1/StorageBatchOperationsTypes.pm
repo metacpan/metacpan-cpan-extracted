@@ -582,7 +582,18 @@ EOF
     # Field: dry_run Type: 8 ()
     # Field: is_multi_bucket_job Type: 8 ()
 
-# Enum: Job::State
+# Enum: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::Job::State
+{
+    package Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::Job::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        CANCELED => 3,
+        FAILED => 4,
+        QUEUED => 5,
+    };
+}
 our $Job_STATE_UNSPECIFIED = 0;
 our $Job_RUNNING = 1;
 our $Job_SUCCEEDED = 2;
@@ -608,7 +619,18 @@ our $Job_QUEUED = 5;
     # Field: error_summaries Type: 11 (.google.cloud.storagebatchoperations.v1.ErrorSummary)
     # Field: state Type: 14 (.google.cloud.storagebatchoperations.v1.BucketOperation.State)
 
-# Enum: BucketOperation::State
+# Enum: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::BucketOperation::State
+{
+    package Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::BucketOperation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        QUEUED => 1,
+        RUNNING => 2,
+        SUCCEEDED => 3,
+        CANCELED => 4,
+        FAILED => 5,
+    };
+}
 our $BucketOperation_STATE_UNSPECIFIED = 0;
 our $BucketOperation_QUEUED = 1;
 our $BucketOperation_RUNNING = 2;
@@ -633,7 +655,15 @@ our $BucketOperation_FAILED = 5;
     # Field: temporary_hold Type: 14 (.google.cloud.storagebatchoperations.v1.PutObjectHold.HoldStatus)
     # Field: event_based_hold Type: 14 (.google.cloud.storagebatchoperations.v1.PutObjectHold.HoldStatus)
 
-# Enum: PutObjectHold::HoldStatus
+# Enum: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::PutObjectHold::HoldStatus
+{
+    package Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::PutObjectHold::HoldStatus;
+    use constant {
+        HOLD_STATUS_UNSPECIFIED => 0,
+        SET => 1,
+        UNSET => 2,
+    };
+}
 our $PutObjectHold_HOLD_STATUS_UNSPECIFIED = 0;
 our $PutObjectHold_SET = 1;
 our $PutObjectHold_UNSET = 2;
@@ -651,7 +681,15 @@ our $PutObjectHold_UNSET = 2;
     # Field: retain_until_time Type: 9 ()
     # Field: retention_mode Type: 14 (.google.cloud.storagebatchoperations.v1.ObjectRetention.RetentionMode)
 
-# Enum: ObjectRetention::RetentionMode
+# Enum: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::ObjectRetention::RetentionMode
+{
+    package Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::ObjectRetention::RetentionMode;
+    use constant {
+        RETENTION_MODE_UNSPECIFIED => 0,
+        LOCKED => 1,
+        UNLOCKED => 2,
+    };
+}
 our $ObjectRetention_RETENTION_MODE_UNSPECIFIED = 0;
 our $ObjectRetention_LOCKED = 1;
 our $ObjectRetention_UNLOCKED = 2;
@@ -707,11 +745,26 @@ our $ObjectRetention_UNLOCKED = 2;
     # Field: log_actions Type: 14 (.google.cloud.storagebatchoperations.v1.LoggingConfig.LoggableAction)
     # Field: log_action_states Type: 14 (.google.cloud.storagebatchoperations.v1.LoggingConfig.LoggableActionState)
 
-# Enum: LoggingConfig::LoggableAction
+# Enum: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableAction
+{
+    package Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableAction;
+    use constant {
+        LOGGABLE_ACTION_UNSPECIFIED => 0,
+        TRANSFORM => 6,
+    };
+}
 our $LoggingConfig_LOGGABLE_ACTION_UNSPECIFIED = 0;
 our $LoggingConfig_TRANSFORM = 6;
 
-# Enum: LoggingConfig::LoggableActionState
+# Enum: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableActionState
+{
+    package Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableActionState;
+    use constant {
+        LOGGABLE_ACTION_STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+    };
+}
 our $LoggingConfig_LOGGABLE_ACTION_STATE_UNSPECIFIED = 0;
 our $LoggingConfig_SUCCEEDED = 1;
 our $LoggingConfig_FAILED = 2;
@@ -879,21 +932,23 @@ jobs are subject to different quota limits than single-bucket jobs.
 
 =back
 
-=head3 Enum: Job::State
+=head3 Enum: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::Job::State
+
+Enum values are exposed as constants in C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::Job::State> (e.g. C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::Job::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::Job::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::Job::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::Job::State::SUCCEEDED> => C<2>
 
-=item * C<CANCELED> => C<3>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::Job::State::CANCELED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::Job::State::FAILED> => C<4>
 
-=item * C<QUEUED> => C<5>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::Job::State::QUEUED> => C<5>
 
 =back
 
@@ -1003,21 +1058,23 @@ Output only. State of the BucketOperation.
 
 =back
 
-=head3 Enum: BucketOperation::State
+=head3 Enum: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::BucketOperation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::BucketOperation::State> (e.g. C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::BucketOperation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::BucketOperation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<QUEUED> => C<1>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::BucketOperation::State::QUEUED> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::BucketOperation::State::RUNNING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::BucketOperation::State::SUCCEEDED> => C<3>
 
-=item * C<CANCELED> => C<4>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::BucketOperation::State::CANCELED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::BucketOperation::State::FAILED> => C<5>
 
 =back
 
@@ -1117,15 +1174,17 @@ the bucket for the purposes of the retention period.
 
 =back
 
-=head3 Enum: PutObjectHold::HoldStatus
+=head3 Enum: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::PutObjectHold::HoldStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::PutObjectHold::HoldStatus> (e.g. C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::PutObjectHold::HoldStatus::HOLD_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HOLD_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::PutObjectHold::HoldStatus::HOLD_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<SET> => C<1>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::PutObjectHold::HoldStatus::SET> => C<1>
 
-=item * C<UNSET> => C<2>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::PutObjectHold::HoldStatus::UNSET> => C<2>
 
 =back
 
@@ -1207,15 +1266,17 @@ Required. The retention mode of the object.
 
 =back
 
-=head3 Enum: ObjectRetention::RetentionMode
+=head3 Enum: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::ObjectRetention::RetentionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::ObjectRetention::RetentionMode> (e.g. C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::ObjectRetention::RetentionMode::RETENTION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RETENTION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::ObjectRetention::RetentionMode::RETENTION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<LOCKED> => C<1>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::ObjectRetention::RetentionMode::LOCKED> => C<1>
 
-=item * C<UNLOCKED> => C<2>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::ObjectRetention::RetentionMode::UNLOCKED> => C<2>
 
 =back
 
@@ -1519,25 +1580,29 @@ generated.
 
 =back
 
-=head3 Enum: LoggingConfig::LoggableAction
+=head3 Enum: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableAction
+
+Enum values are exposed as constants in C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableAction> (e.g. C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableAction::LOGGABLE_ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOGGABLE_ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableAction::LOGGABLE_ACTION_UNSPECIFIED> => C<0>
 
-=item * C<TRANSFORM> => C<6>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableAction::TRANSFORM> => C<6>
 
 =back
 
-=head3 Enum: LoggingConfig::LoggableActionState
+=head3 Enum: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableActionState
+
+Enum values are exposed as constants in C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableActionState> (e.g. C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableActionState::LOGGABLE_ACTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOGGABLE_ACTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableActionState::LOGGABLE_ACTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableActionState::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::LoggingConfig::LoggableActionState::FAILED> => C<2>
 
 =back
 

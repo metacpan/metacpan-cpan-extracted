@@ -1,7 +1,7 @@
 # ABSTRACT: Rex filesystem operations via exec channels (no SFTP)
 
 package Rex::Interface::Fs::LibSSH;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use strict;
 use warnings;
 
@@ -63,8 +63,15 @@ sub stat {
     my ( $self, $path ) = @_;
     $path = _q($path);
 
-    # %a = octal perms, %s = size, %u = uid, %g = gid, %X = atime, %Y = mtime
-    my $out = $self->_run("stat -c '%a %s %u %g %X %Y' $path 2>/dev/null");
+    # GNU/BusyBox stat first (-c), BSD stat as fallback (-f): GNU stat has no
+    # -c on BSD and its own -f means "file system". Both print the same six
+    # fields: octal perms, size, uid, gid, atime, mtime (epoch seconds).
+    # BSD %Mp%Lp is the special bits (setuid/setgid/sticky) plus the
+    # user/group/other bits, like GNU %a; %Lp alone would drop the special bits.
+    my $out = $self->_run(
+        "stat -c '%a %s %u %g %X %Y' $path 2>/dev/null"
+          . " || stat -f '%Mp%Lp %z %u %g %a %m' $path 2>/dev/null"
+    );
     return undef unless $out && $out =~ /\S/;
     chomp $out;
     my ( $mode, $size, $uid, $gid, $atime, $mtime ) = split /\s+/, $out;
@@ -250,7 +257,7 @@ Rex::Interface::Fs::LibSSH - Rex filesystem operations via exec channels (no SFT
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

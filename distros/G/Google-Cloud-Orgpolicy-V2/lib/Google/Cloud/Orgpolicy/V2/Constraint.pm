@@ -345,7 +345,15 @@ EOF
     # Field: equivalent_constraint Type: 9 ()
     # Field: supports_simulation Type: 8 ()
 
-# Enum: Constraint::ConstraintDefault
+# Enum: Google::Cloud::Orgpolicy::V2::Constraint::Constraint::ConstraintDefault
+{
+    package Google::Cloud::Orgpolicy::V2::Constraint::Constraint::ConstraintDefault;
+    use constant {
+        CONSTRAINT_DEFAULT_UNSPECIFIED => 0,
+        ALLOW => 1,
+        DENY => 2,
+    };
+}
 our $Constraint_CONSTRAINT_DEFAULT_UNSPECIFIED = 0;
 our $Constraint_ALLOW = 1;
 our $Constraint_DENY = 2;
@@ -361,7 +369,18 @@ our $Constraint_DENY = 2;
     # Field: description Type: 9 ()
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: CustomConstraint::MethodType
+# Enum: Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::MethodType
+{
+    package Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::MethodType;
+    use constant {
+        METHOD_TYPE_UNSPECIFIED => 0,
+        CREATE => 1,
+        UPDATE => 2,
+        DELETE => 3,
+        REMOVE_GRANT => 4,
+        GOVERN_TAGS => 5,
+    };
+}
 our $CustomConstraint_METHOD_TYPE_UNSPECIFIED = 0;
 our $CustomConstraint_CREATE = 1;
 our $CustomConstraint_UPDATE = 2;
@@ -369,7 +388,15 @@ our $CustomConstraint_DELETE = 3;
 our $CustomConstraint_REMOVE_GRANT = 4;
 our $CustomConstraint_GOVERN_TAGS = 5;
 
-# Enum: CustomConstraint::ActionType
+# Enum: Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::ActionType
+{
+    package Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::ActionType;
+    use constant {
+        ACTION_TYPE_UNSPECIFIED => 0,
+        ALLOW => 1,
+        DENY => 2,
+    };
+}
 our $CustomConstraint_ACTION_TYPE_UNSPECIFIED = 0;
 our $CustomConstraint_ALLOW = 1;
 our $CustomConstraint_DENY = 2;
@@ -505,15 +532,17 @@ Shows if simulation is supported for this constraint or not.
 
 =back
 
-=head3 Enum: Constraint::ConstraintDefault
+=head3 Enum: Google::Cloud::Orgpolicy::V2::Constraint::Constraint::ConstraintDefault
+
+Enum values are exposed as constants in C<Google::Cloud::Orgpolicy::V2::Constraint::Constraint::ConstraintDefault> (e.g. C<Google::Cloud::Orgpolicy::V2::Constraint::Constraint::ConstraintDefault::CONSTRAINT_DEFAULT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONSTRAINT_DEFAULT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orgpolicy::V2::Constraint::Constraint::ConstraintDefault::CONSTRAINT_DEFAULT_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Cloud::Orgpolicy::V2::Constraint::Constraint::ConstraintDefault::ALLOW> => C<1>
 
-=item * C<DENY> => C<2>
+=item * C<Google::Cloud::Orgpolicy::V2::Constraint::Constraint::ConstraintDefault::DENY> => C<2>
 
 =back
 
@@ -602,33 +631,37 @@ represents the last time that the `CreateCustomConstraint` or
 
 =back
 
-=head3 Enum: CustomConstraint::MethodType
+=head3 Enum: Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::MethodType
+
+Enum values are exposed as constants in C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::MethodType> (e.g. C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::MethodType::METHOD_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<METHOD_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::MethodType::METHOD_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CREATE> => C<1>
+=item * C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::MethodType::CREATE> => C<1>
 
-=item * C<UPDATE> => C<2>
+=item * C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::MethodType::UPDATE> => C<2>
 
-=item * C<DELETE> => C<3>
+=item * C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::MethodType::DELETE> => C<3>
 
-=item * C<REMOVE_GRANT> => C<4>
+=item * C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::MethodType::REMOVE_GRANT> => C<4>
 
-=item * C<GOVERN_TAGS> => C<5>
+=item * C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::MethodType::GOVERN_TAGS> => C<5>
 
 =back
 
-=head3 Enum: CustomConstraint::ActionType
+=head3 Enum: Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::ActionType
+
+Enum values are exposed as constants in C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::ActionType> (e.g. C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::ActionType::ACTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::ActionType::ACTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::ActionType::ALLOW> => C<1>
 
-=item * C<DENY> => C<2>
+=item * C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint::ActionType::DENY> => C<2>
 
 =back
 

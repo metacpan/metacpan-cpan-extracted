@@ -13,7 +13,7 @@ use Google::Api::Common;
 use Google::Cloud::Vmwareengine::V1::VmwareengineResources;
 use Google::Cloud::Vmwareengine::V1::Vmwareengine;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

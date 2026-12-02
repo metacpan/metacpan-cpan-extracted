@@ -366,6 +366,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Workflows::Executions::V1::Executions::ExecutionView ===
+{
+    package Google::Cloud::Workflows::Executions::V1::Executions::ExecutionView;
+    use constant {
+        EXECUTION_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Workflows::Executions::V1::Executions::Execution ===
@@ -384,7 +394,19 @@ EOF
     # Field: labels Type: 11 (.google.cloud.workflows.executions.v1.Execution.LabelsEntry)
     # Field: state_error Type: 11 (.google.cloud.workflows.executions.v1.Execution.StateError)
 
-# Enum: Execution::State
+# Enum: Google::Cloud::Workflows::Executions::V1::Executions::Execution::State
+{
+    package Google::Cloud::Workflows::Executions::V1::Executions::Execution::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        CANCELLED => 4,
+        UNAVAILABLE => 5,
+        QUEUED => 6,
+    };
+}
 our $Execution_STATE_UNSPECIFIED = 0;
 our $Execution_ACTIVE = 1;
 our $Execution_SUCCEEDED = 2;
@@ -393,7 +415,16 @@ our $Execution_CANCELLED = 4;
 our $Execution_UNAVAILABLE = 5;
 our $Execution_QUEUED = 6;
 
-# Enum: Execution::CallLogLevel
+# Enum: Google::Cloud::Workflows::Executions::V1::Executions::Execution::CallLogLevel
+{
+    package Google::Cloud::Workflows::Executions::V1::Executions::Execution::CallLogLevel;
+    use constant {
+        CALL_LOG_LEVEL_UNSPECIFIED => 0,
+        LOG_ALL_CALLS => 1,
+        LOG_ERRORS_ONLY => 2,
+        LOG_NONE => 3,
+    };
+}
 our $Execution_CALL_LOG_LEVEL_UNSPECIFIED = 0;
 our $Execution_LOG_ALL_CALLS = 1;
 our $Execution_LOG_ERRORS_ONLY = 2;
@@ -429,22 +460,6 @@ our $Execution_LOG_NONE = 3;
 
 # === Service Client: Google::Cloud::Workflows::Executions::V1::Executions::ExecutionsClient ===
 package Google::Cloud::Workflows::Executions::V1::Executions::ExecutionsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Workflows::Executions::V1::Executions::ExecutionsClient
-
-Client stub representing the remote C<Executions> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<workflows.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -548,11 +563,68 @@ Google::Cloud::Workflows::Executions::V1::Executions - Compiled Protocol Buffers
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Workflows::Executions::V1::Executions::ExecutionsClient->new();
+    my $resp   = $client->list_executions($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/workflows/executions/v1/executions.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Workflows::Executions::V1::Executions::ExecutionsClient
+
+gRPC client stub for C<google.cloud.workflows.executions.v1.Executions> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Workflows::Executions::V1::Executions::ExecutionsClient->new(
+        target      => 'workflows.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_executions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workflows.executions.v1.Executions.ListExecutions>.
+Accepts a C<Google::Cloud::Workflows::Executions::V1::Executions::ListExecutionsRequest> object (or hashref) and returns a C<Google::Cloud::Workflows::Executions::V1::Executions::ListExecutionsResponse> object.
+
+=item * B<create_execution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workflows.executions.v1.Executions.CreateExecution>.
+Accepts a C<Google::Cloud::Workflows::Executions::V1::Executions::CreateExecutionRequest> object (or hashref) and returns a C<Google::Cloud::Workflows::Executions::V1::Executions::Execution> object.
+
+=item * B<get_execution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workflows.executions.v1.Executions.GetExecution>.
+Accepts a C<Google::Cloud::Workflows::Executions::V1::Executions::GetExecutionRequest> object (or hashref) and returns a C<Google::Cloud::Workflows::Executions::V1::Executions::Execution> object.
+
+=item * B<cancel_execution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workflows.executions.v1.Executions.CancelExecution>.
+Accepts a C<Google::Cloud::Workflows::Executions::V1::Executions::CancelExecutionRequest> object (or hashref) and returns a C<Google::Cloud::Workflows::Executions::V1::Executions::Execution> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Workflows::Executions::V1::Executions::ExecutionView
+
+Enum values are exposed as constants in C<Google::Cloud::Workflows::Executions::V1::Executions::ExecutionView> (e.g. C<Google::Cloud::Workflows::Executions::V1::Executions::ExecutionView::EXECUTION_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::ExecutionView::EXECUTION_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::ExecutionView::BASIC> => C<1>
+
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::ExecutionView::FULL> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -666,37 +738,41 @@ unavailable due to revoked KMS key permissions.
 
 =back
 
-=head3 Enum: Execution::State
+=head3 Enum: Google::Cloud::Workflows::Executions::V1::Executions::Execution::State
+
+Enum values are exposed as constants in C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::State> (e.g. C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::State::ACTIVE> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::State::FAILED> => C<3>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::State::CANCELLED> => C<4>
 
-=item * C<UNAVAILABLE> => C<5>
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::State::UNAVAILABLE> => C<5>
 
-=item * C<QUEUED> => C<6>
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::State::QUEUED> => C<6>
 
 =back
 
-=head3 Enum: Execution::CallLogLevel
+=head3 Enum: Google::Cloud::Workflows::Executions::V1::Executions::Execution::CallLogLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::CallLogLevel> (e.g. C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::CallLogLevel::CALL_LOG_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CALL_LOG_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::CallLogLevel::CALL_LOG_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<LOG_ALL_CALLS> => C<1>
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::CallLogLevel::LOG_ALL_CALLS> => C<1>
 
-=item * C<LOG_ERRORS_ONLY> => C<2>
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::CallLogLevel::LOG_ERRORS_ONLY> => C<2>
 
-=item * C<LOG_NONE> => C<3>
+=item * C<Google::Cloud::Workflows::Executions::V1::Executions::Execution::CallLogLevel::LOG_NONE> => C<3>
 
 =back
 

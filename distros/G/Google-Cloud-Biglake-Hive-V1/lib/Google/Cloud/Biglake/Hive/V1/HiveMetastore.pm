@@ -1051,7 +1051,15 @@ EOF
     # Field: deserializer_class Type: 9 ()
     # Field: serde_type Type: 14 (.google.cloud.biglake.hive.v1.SerdeInfo.SerdeType)
 
-# Enum: SerdeInfo::SerdeType
+# Enum: Google::Cloud::Biglake::Hive::V1::HiveMetastore::SerdeInfo::SerdeType
+{
+    package Google::Cloud::Biglake::Hive::V1::HiveMetastore::SerdeInfo::SerdeType;
+    use constant {
+        SERDE_TYPE_UNSPECIFIED => 0,
+        HIVE => 1,
+        SCHEMA_REGISTRY => 2,
+    };
+}
 our $SerdeInfo_SERDE_TYPE_UNSPECIFIED = 0;
 our $SerdeInfo_HIVE = 1;
 our $SerdeInfo_SCHEMA_REGISTRY = 2;
@@ -1154,22 +1162,6 @@ our $SerdeInfo_SCHEMA_REGISTRY = 2;
 
 # === Service Client: Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveMetastoreServiceClient ===
 package Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveMetastoreServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveMetastoreServiceClient
-
-Client stub representing the remote C<HiveMetastoreService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<biglake.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1481,11 +1473,132 @@ Google::Cloud::Biglake::Hive::V1::HiveMetastore - Compiled Protocol Buffers mess
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveMetastoreServiceClient->new();
+    my $resp   = $client->create_hive_catalog($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/biglake/hive/v1/hive_metastore.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveMetastoreServiceClient
+
+gRPC client stub for C<google.cloud.biglake.hive.v1.HiveMetastoreService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveMetastoreServiceClient->new(
+        target      => 'biglake.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_hive_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.CreateHiveCatalog>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::CreateHiveCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveCatalog> object.
+
+=item * B<get_hive_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.GetHiveCatalog>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::GetHiveCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveCatalog> object.
+
+=item * B<list_hive_catalogs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.ListHiveCatalogs>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::ListHiveCatalogsRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::ListHiveCatalogsResponse> object.
+
+=item * B<update_hive_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.UpdateHiveCatalog>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::UpdateHiveCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveCatalog> object.
+
+=item * B<delete_hive_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.DeleteHiveCatalog>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::DeleteHiveCatalogRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_hive_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.CreateHiveDatabase>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::CreateHiveDatabaseRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveDatabase> object.
+
+=item * B<get_hive_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.GetHiveDatabase>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::GetHiveDatabaseRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveDatabase> object.
+
+=item * B<list_hive_databases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.ListHiveDatabases>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::ListHiveDatabasesRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::ListHiveDatabasesResponse> object.
+
+=item * B<update_hive_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.UpdateHiveDatabase>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::UpdateHiveDatabaseRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveDatabase> object.
+
+=item * B<delete_hive_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.DeleteHiveDatabase>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::DeleteHiveDatabaseRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_hive_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.CreateHiveTable>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::CreateHiveTableRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveTable> object.
+
+=item * B<get_hive_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.GetHiveTable>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::GetHiveTableRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveTable> object.
+
+=item * B<list_hive_tables>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.ListHiveTables>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::ListHiveTablesRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::ListHiveTablesResponse> object.
+
+=item * B<update_hive_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.UpdateHiveTable>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::UpdateHiveTableRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::HiveTable> object.
+
+=item * B<delete_hive_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.DeleteHiveTable>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::DeleteHiveTableRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<batch_create_partitions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.BatchCreatePartitions>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::BatchCreatePartitionsRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::BatchCreatePartitionsResponse> object.
+
+=item * B<batch_delete_partitions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.BatchDeletePartitions>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::BatchDeletePartitionsRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<batch_update_partitions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.BatchUpdatePartitions>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::BatchUpdatePartitionsRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::BatchUpdatePartitionsResponse> object.
+
+=item * B<list_partitions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.ListPartitions>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::ListPartitionsRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::ListPartitionsResponse> object.
+
+=item * B<failover_hive_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.hive.v1.HiveMetastoreService.FailoverHiveCatalog>.
+Accepts a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::FailoverHiveCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::FailoverHiveCatalogResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2194,15 +2307,17 @@ Optional. The serde type.
 
 =back
 
-=head3 Enum: SerdeInfo::SerdeType
+=head3 Enum: Google::Cloud::Biglake::Hive::V1::HiveMetastore::SerdeInfo::SerdeType
+
+Enum values are exposed as constants in C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::SerdeInfo::SerdeType> (e.g. C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::SerdeInfo::SerdeType::SERDE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SERDE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::SerdeInfo::SerdeType::SERDE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<HIVE> => C<1>
+=item * C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::SerdeInfo::SerdeType::HIVE> => C<1>
 
-=item * C<SCHEMA_REGISTRY> => C<2>
+=item * C<Google::Cloud::Biglake::Hive::V1::HiveMetastore::SerdeInfo::SerdeType::SCHEMA_REGISTRY> => C<2>
 
 =back
 

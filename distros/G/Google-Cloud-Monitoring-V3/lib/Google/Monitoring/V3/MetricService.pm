@@ -556,7 +556,14 @@ EOF
     # Field: page_size Type: 5 ()
     # Field: page_token Type: 9 ()
 
-# Enum: ListTimeSeriesRequest::TimeSeriesView
+# Enum: Google::Monitoring::V3::MetricService::ListTimeSeriesRequest::TimeSeriesView
+{
+    package Google::Monitoring::V3::MetricService::ListTimeSeriesRequest::TimeSeriesView;
+    use constant {
+        FULL => 0,
+        HEADERS => 1,
+    };
+}
 our $ListTimeSeriesRequest_FULL = 0;
 our $ListTimeSeriesRequest_HEADERS = 1;
 
@@ -604,22 +611,6 @@ our $ListTimeSeriesRequest_HEADERS = 1;
 
 # === Service Client: Google::Monitoring::V3::MetricService::MetricServiceClient ===
 package Google::Monitoring::V3::MetricService::MetricServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Monitoring::V3::MetricService::MetricServiceClient
-
-Client stub representing the remote C<MetricService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<monitoring.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -788,11 +779,77 @@ Google::Monitoring::V3::MetricService - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Monitoring::V3::MetricService::MetricServiceClient->new();
+    my $resp   = $client->list_monitored_resource_descriptors($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/monitoring/v3/metric_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Monitoring::V3::MetricService::MetricServiceClient
+
+gRPC client stub for C<google.monitoring.v3.MetricService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Monitoring::V3::MetricService::MetricServiceClient->new(
+        target      => 'monitoring.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_monitored_resource_descriptors>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.MetricService.ListMonitoredResourceDescriptors>.
+Accepts a C<Google::Monitoring::V3::MetricService::ListMonitoredResourceDescriptorsRequest> object (or hashref) and returns a C<Google::Monitoring::V3::MetricService::ListMonitoredResourceDescriptorsResponse> object.
+
+=item * B<get_monitored_resource_descriptor>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.MetricService.GetMonitoredResourceDescriptor>.
+Accepts a C<Google::Monitoring::V3::MetricService::GetMonitoredResourceDescriptorRequest> object (or hashref) and returns a C<Google::Api::MonitoredResource::MonitoredResourceDescriptor> object.
+
+=item * B<list_metric_descriptors>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.MetricService.ListMetricDescriptors>.
+Accepts a C<Google::Monitoring::V3::MetricService::ListMetricDescriptorsRequest> object (or hashref) and returns a C<Google::Monitoring::V3::MetricService::ListMetricDescriptorsResponse> object.
+
+=item * B<get_metric_descriptor>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.MetricService.GetMetricDescriptor>.
+Accepts a C<Google::Monitoring::V3::MetricService::GetMetricDescriptorRequest> object (or hashref) and returns a C<Google::Api::Metric::MetricDescriptor> object.
+
+=item * B<create_metric_descriptor>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.MetricService.CreateMetricDescriptor>.
+Accepts a C<Google::Monitoring::V3::MetricService::CreateMetricDescriptorRequest> object (or hashref) and returns a C<Google::Api::Metric::MetricDescriptor> object.
+
+=item * B<delete_metric_descriptor>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.MetricService.DeleteMetricDescriptor>.
+Accepts a C<Google::Monitoring::V3::MetricService::DeleteMetricDescriptorRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_time_series>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.MetricService.ListTimeSeries>.
+Accepts a C<Google::Monitoring::V3::MetricService::ListTimeSeriesRequest> object (or hashref) and returns a C<Google::Monitoring::V3::MetricService::ListTimeSeriesResponse> object.
+
+=item * B<create_time_series>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.MetricService.CreateTimeSeries>.
+Accepts a C<Google::Monitoring::V3::MetricService::CreateTimeSeriesRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_service_time_series>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.MetricService.CreateServiceTimeSeries>.
+Accepts a C<Google::Monitoring::V3::MetricService::CreateTimeSeriesRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1157,13 +1214,15 @@ method to return additional results from the previous method call.
 
 =back
 
-=head3 Enum: ListTimeSeriesRequest::TimeSeriesView
+=head3 Enum: Google::Monitoring::V3::MetricService::ListTimeSeriesRequest::TimeSeriesView
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::MetricService::ListTimeSeriesRequest::TimeSeriesView> (e.g. C<Google::Monitoring::V3::MetricService::ListTimeSeriesRequest::TimeSeriesView::FULL>).
 
 =over 4
 
-=item * C<FULL> => C<0>
+=item * C<Google::Monitoring::V3::MetricService::ListTimeSeriesRequest::TimeSeriesView::FULL> => C<0>
 
-=item * C<HEADERS> => C<1>
+=item * C<Google::Monitoring::V3::MetricService::ListTimeSeriesRequest::TimeSeriesView::HEADERS> => C<1>
 
 =back
 

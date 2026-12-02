@@ -721,7 +721,16 @@ EOF
     # Field: older_than Type: 11 (.google.protobuf.Duration)
     # Field: newer_than Type: 11 (.google.protobuf.Duration)
 
-# Enum: CleanupPolicyCondition::TagState
+# Enum: Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicyCondition::TagState
+{
+    package Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicyCondition::TagState;
+    use constant {
+        TAG_STATE_UNSPECIFIED => 0,
+        TAGGED => 1,
+        UNTAGGED => 2,
+        ANY => 3,
+    };
+}
 our $CleanupPolicyCondition_TAG_STATE_UNSPECIFIED = 0;
 our $CleanupPolicyCondition_TAGGED = 1;
 our $CleanupPolicyCondition_UNTAGGED = 2;
@@ -739,7 +748,15 @@ our $CleanupPolicyCondition_ANY = 3;
     # Field: id Type: 9 ()
     # Field: action Type: 14 (.google.devtools.artifactregistry.v1.CleanupPolicy.Action)
 
-# Enum: CleanupPolicy::Action
+# Enum: Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicy::Action
+{
+    package Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicy::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        DELETE => 1,
+        KEEP => 2,
+    };
+}
 our $CleanupPolicy_ACTION_UNSPECIFIED = 0;
 our $CleanupPolicy_DELETE = 1;
 our $CleanupPolicy_KEEP = 2;
@@ -784,7 +801,23 @@ our $CleanupPolicy_KEEP = 2;
     # Field: satisfies_pzi Type: 8 ()
     # Field: registry_uri Type: 9 ()
 
-# Enum: Repository::Format
+# Enum: Google::Devtools::Artifactregistry::V1::Repository::Repository::Format
+{
+    package Google::Devtools::Artifactregistry::V1::Repository::Repository::Format;
+    use constant {
+        FORMAT_UNSPECIFIED => 0,
+        DOCKER => 1,
+        MAVEN => 2,
+        NPM => 3,
+        APT => 5,
+        YUM => 6,
+        PYTHON => 8,
+        KFP => 9,
+        GO => 10,
+        GENERIC => 11,
+        RUBY => 12,
+    };
+}
 our $Repository_FORMAT_UNSPECIFIED = 0;
 our $Repository_DOCKER = 1;
 our $Repository_MAVEN = 2;
@@ -797,7 +830,16 @@ our $Repository_GO = 10;
 our $Repository_GENERIC = 11;
 our $Repository_RUBY = 12;
 
-# Enum: Repository::Mode
+# Enum: Google::Devtools::Artifactregistry::V1::Repository::Repository::Mode
+{
+    package Google::Devtools::Artifactregistry::V1::Repository::Repository::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        STANDARD_REPOSITORY => 1,
+        VIRTUAL_REPOSITORY => 2,
+        REMOTE_REPOSITORY => 3,
+    };
+}
 our $Repository_MODE_UNSPECIFIED = 0;
 our $Repository_STANDARD_REPOSITORY = 1;
 our $Repository_VIRTUAL_REPOSITORY = 2;
@@ -954,17 +996,19 @@ Match versions newer than a duration.
 
 =back
 
-=head3 Enum: CleanupPolicyCondition::TagState
+=head3 Enum: Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicyCondition::TagState
+
+Enum values are exposed as constants in C<Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicyCondition::TagState> (e.g. C<Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicyCondition::TagState::TAG_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TAG_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicyCondition::TagState::TAG_STATE_UNSPECIFIED> => C<0>
 
-=item * C<TAGGED> => C<1>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicyCondition::TagState::TAGGED> => C<1>
 
-=item * C<UNTAGGED> => C<2>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicyCondition::TagState::UNTAGGED> => C<2>
 
-=item * C<ANY> => C<3>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicyCondition::TagState::ANY> => C<3>
 
 =back
 
@@ -1030,15 +1074,17 @@ Policy action.
 
 =back
 
-=head3 Enum: CleanupPolicy::Action
+=head3 Enum: Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicy::Action
+
+Enum values are exposed as constants in C<Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicy::Action> (e.g. C<Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicy::Action::ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicy::Action::ACTION_UNSPECIFIED> => C<0>
 
-=item * C<DELETE> => C<1>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicy::Action::DELETE> => C<1>
 
-=item * C<KEEP> => C<2>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::CleanupPolicy::Action::KEEP> => C<2>
 
 =back
 
@@ -1287,45 +1333,49 @@ Output only. The repository endpoint, for example:
 
 =back
 
-=head3 Enum: Repository::Format
+=head3 Enum: Google::Devtools::Artifactregistry::V1::Repository::Repository::Format
+
+Enum values are exposed as constants in C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format> (e.g. C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format::FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format::FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<DOCKER> => C<1>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format::DOCKER> => C<1>
 
-=item * C<MAVEN> => C<2>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format::MAVEN> => C<2>
 
-=item * C<NPM> => C<3>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format::NPM> => C<3>
 
-=item * C<APT> => C<5>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format::APT> => C<5>
 
-=item * C<YUM> => C<6>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format::YUM> => C<6>
 
-=item * C<PYTHON> => C<8>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format::PYTHON> => C<8>
 
-=item * C<KFP> => C<9>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format::KFP> => C<9>
 
-=item * C<GO> => C<10>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format::GO> => C<10>
 
-=item * C<GENERIC> => C<11>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format::GENERIC> => C<11>
 
-=item * C<RUBY> => C<12>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Format::RUBY> => C<12>
 
 =back
 
-=head3 Enum: Repository::Mode
+=head3 Enum: Google::Devtools::Artifactregistry::V1::Repository::Repository::Mode
+
+Enum values are exposed as constants in C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Mode> (e.g. C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD_REPOSITORY> => C<1>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Mode::STANDARD_REPOSITORY> => C<1>
 
-=item * C<VIRTUAL_REPOSITORY> => C<2>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Mode::VIRTUAL_REPOSITORY> => C<2>
 
-=item * C<REMOTE_REPOSITORY> => C<3>
+=item * C<Google::Devtools::Artifactregistry::V1::Repository::Repository::Mode::REMOTE_REPOSITORY> => C<3>
 
 =back
 

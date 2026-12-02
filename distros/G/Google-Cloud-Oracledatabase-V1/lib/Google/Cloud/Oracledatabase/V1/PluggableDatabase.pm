@@ -342,7 +342,26 @@ EOF
     # Field: database_management_config Type: 11 (.google.cloud.oracledatabase.v1.DatabaseManagementConfig)
     # Field: operations_insights_state Type: 14 (.google.cloud.oracledatabase.v1.PluggableDatabaseProperties.OperationsInsightsState)
 
-# Enum: PluggableDatabaseProperties::PluggableDatabaseLifecycleState
+# Enum: Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState
+{
+    package Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState;
+    use constant {
+        PLUGGABLE_DATABASE_LIFECYCLE_STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        AVAILABLE => 2,
+        TERMINATING => 3,
+        TERMINATED => 4,
+        UPDATING => 5,
+        FAILED => 6,
+        RELOCATING => 7,
+        RELOCATED => 8,
+        REFRESHING => 9,
+        RESTORE_IN_PROGRESS => 10,
+        RESTORE_FAILED => 11,
+        BACKUP_IN_PROGRESS => 12,
+        DISABLED => 13,
+    };
+}
 our $PluggableDatabaseProperties_PLUGGABLE_DATABASE_LIFECYCLE_STATE_UNSPECIFIED = 0;
 our $PluggableDatabaseProperties_PROVISIONING = 1;
 our $PluggableDatabaseProperties_AVAILABLE = 2;
@@ -358,7 +377,19 @@ our $PluggableDatabaseProperties_RESTORE_FAILED = 11;
 our $PluggableDatabaseProperties_BACKUP_IN_PROGRESS = 12;
 our $PluggableDatabaseProperties_DISABLED = 13;
 
-# Enum: PluggableDatabaseProperties::OperationsInsightsState
+# Enum: Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::OperationsInsightsState
+{
+    package Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::OperationsInsightsState;
+    use constant {
+        OPERATIONS_INSIGHTS_STATE_UNSPECIFIED => 0,
+        ENABLING => 1,
+        ENABLED => 2,
+        DISABLING => 3,
+        NOT_ENABLED => 4,
+        FAILED_ENABLING => 5,
+        FAILED_DISABLING => 6,
+    };
+}
 our $PluggableDatabaseProperties_OPERATIONS_INSIGHTS_STATE_UNSPECIFIED = 0;
 our $PluggableDatabaseProperties_ENABLING = 1;
 our $PluggableDatabaseProperties_ENABLED = 2;
@@ -379,7 +410,17 @@ our $PluggableDatabaseProperties_FAILED_DISABLING = 6;
     # Field: open_mode Type: 14 (.google.cloud.oracledatabase.v1.PluggableDatabaseNodeLevelDetails.PluggableDatabaseOpenMode)
     # Field: pluggable_database_id Type: 9 ()
 
-# Enum: PluggableDatabaseNodeLevelDetails::PluggableDatabaseOpenMode
+# Enum: Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseNodeLevelDetails::PluggableDatabaseOpenMode
+{
+    package Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseNodeLevelDetails::PluggableDatabaseOpenMode;
+    use constant {
+        PLUGGABLE_DATABASE_OPEN_MODE_UNSPECIFIED => 0,
+        READ_ONLY => 1,
+        READ_WRITE => 2,
+        MOUNTED => 3,
+        MIGRATE => 4,
+    };
+}
 our $PluggableDatabaseNodeLevelDetails_PLUGGABLE_DATABASE_OPEN_MODE_UNSPECIFIED = 0;
 our $PluggableDatabaseNodeLevelDetails_READ_ONLY = 1;
 our $PluggableDatabaseNodeLevelDetails_READ_WRITE = 2;
@@ -391,7 +432,21 @@ our $PluggableDatabaseNodeLevelDetails_MIGRATE = 4;
     # Field: management_state Type: 14 (.google.cloud.oracledatabase.v1.DatabaseManagementConfig.ManagementState)
     # Field: management_type Type: 14 (.google.cloud.oracledatabase.v1.DatabaseManagementConfig.ManagementType)
 
-# Enum: DatabaseManagementConfig::ManagementState
+# Enum: Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState
+{
+    package Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState;
+    use constant {
+        MANAGEMENT_STATE_UNSPECIFIED => 0,
+        ENABLING => 1,
+        ENABLED => 2,
+        DISABLING => 3,
+        DISABLED => 4,
+        UPDATING => 5,
+        FAILED_ENABLING => 6,
+        FAILED_DISABLING => 7,
+        FAILED_UPDATING => 8,
+    };
+}
 our $DatabaseManagementConfig_MANAGEMENT_STATE_UNSPECIFIED = 0;
 our $DatabaseManagementConfig_ENABLING = 1;
 our $DatabaseManagementConfig_ENABLED = 2;
@@ -402,7 +457,15 @@ our $DatabaseManagementConfig_FAILED_ENABLING = 6;
 our $DatabaseManagementConfig_FAILED_DISABLING = 7;
 our $DatabaseManagementConfig_FAILED_UPDATING = 8;
 
-# Enum: DatabaseManagementConfig::ManagementType
+# Enum: Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementType
+{
+    package Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementType;
+    use constant {
+        MANAGEMENT_TYPE_UNSPECIFIED => 0,
+        BASIC => 1,
+        ADVANCED => 2,
+    };
+}
 our $DatabaseManagementConfig_MANAGEMENT_TYPE_UNSPECIFIED = 0;
 our $DatabaseManagementConfig_BASIC = 1;
 our $DatabaseManagementConfig_ADVANCED = 2;
@@ -596,57 +659,61 @@ Output only. The status of Operations Insights for this Database.
 
 =back
 
-=head3 Enum: PluggableDatabaseProperties::PluggableDatabaseLifecycleState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState> (e.g. C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::PLUGGABLE_DATABASE_LIFECYCLE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PLUGGABLE_DATABASE_LIFECYCLE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::PLUGGABLE_DATABASE_LIFECYCLE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::PROVISIONING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::AVAILABLE> => C<2>
 
-=item * C<TERMINATING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::TERMINATING> => C<3>
 
-=item * C<TERMINATED> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::TERMINATED> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::UPDATING> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::FAILED> => C<6>
 
-=item * C<RELOCATING> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::RELOCATING> => C<7>
 
-=item * C<RELOCATED> => C<8>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::RELOCATED> => C<8>
 
-=item * C<REFRESHING> => C<9>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::REFRESHING> => C<9>
 
-=item * C<RESTORE_IN_PROGRESS> => C<10>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::RESTORE_IN_PROGRESS> => C<10>
 
-=item * C<RESTORE_FAILED> => C<11>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::RESTORE_FAILED> => C<11>
 
-=item * C<BACKUP_IN_PROGRESS> => C<12>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::BACKUP_IN_PROGRESS> => C<12>
 
-=item * C<DISABLED> => C<13>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::PluggableDatabaseLifecycleState::DISABLED> => C<13>
 
 =back
 
-=head3 Enum: PluggableDatabaseProperties::OperationsInsightsState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::OperationsInsightsState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::OperationsInsightsState> (e.g. C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::OperationsInsightsState::OPERATIONS_INSIGHTS_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATIONS_INSIGHTS_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::OperationsInsightsState::OPERATIONS_INSIGHTS_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::OperationsInsightsState::ENABLING> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::OperationsInsightsState::ENABLED> => C<2>
 
-=item * C<DISABLING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::OperationsInsightsState::DISABLING> => C<3>
 
-=item * C<NOT_ENABLED> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::OperationsInsightsState::NOT_ENABLED> => C<4>
 
-=item * C<FAILED_ENABLING> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::OperationsInsightsState::FAILED_ENABLING> => C<5>
 
-=item * C<FAILED_DISABLING> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseProperties::OperationsInsightsState::FAILED_DISABLING> => C<6>
 
 =back
 
@@ -713,19 +780,21 @@ Required. The OCID of the Pluggable Database.
 
 =back
 
-=head3 Enum: PluggableDatabaseNodeLevelDetails::PluggableDatabaseOpenMode
+=head3 Enum: Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseNodeLevelDetails::PluggableDatabaseOpenMode
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseNodeLevelDetails::PluggableDatabaseOpenMode> (e.g. C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseNodeLevelDetails::PluggableDatabaseOpenMode::PLUGGABLE_DATABASE_OPEN_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PLUGGABLE_DATABASE_OPEN_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseNodeLevelDetails::PluggableDatabaseOpenMode::PLUGGABLE_DATABASE_OPEN_MODE_UNSPECIFIED> => C<0>
 
-=item * C<READ_ONLY> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseNodeLevelDetails::PluggableDatabaseOpenMode::READ_ONLY> => C<1>
 
-=item * C<READ_WRITE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseNodeLevelDetails::PluggableDatabaseOpenMode::READ_WRITE> => C<2>
 
-=item * C<MOUNTED> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseNodeLevelDetails::PluggableDatabaseOpenMode::MOUNTED> => C<3>
 
-=item * C<MIGRATE> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabaseNodeLevelDetails::PluggableDatabaseOpenMode::MIGRATE> => C<4>
 
 =back
 
@@ -753,39 +822,43 @@ Output only. The Database Management type.
 
 =back
 
-=head3 Enum: DatabaseManagementConfig::ManagementState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState> (e.g. C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState::MANAGEMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MANAGEMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState::MANAGEMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState::ENABLING> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState::ENABLED> => C<2>
 
-=item * C<DISABLING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState::DISABLING> => C<3>
 
-=item * C<DISABLED> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState::DISABLED> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState::UPDATING> => C<5>
 
-=item * C<FAILED_ENABLING> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState::FAILED_ENABLING> => C<6>
 
-=item * C<FAILED_DISABLING> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState::FAILED_DISABLING> => C<7>
 
-=item * C<FAILED_UPDATING> => C<8>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementState::FAILED_UPDATING> => C<8>
 
 =back
 
-=head3 Enum: DatabaseManagementConfig::ManagementType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementType> (e.g. C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementType::MANAGEMENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MANAGEMENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementType::MANAGEMENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementType::BASIC> => C<1>
 
-=item * C<ADVANCED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::DatabaseManagementConfig::ManagementType::ADVANCED> => C<2>
 
 =back
 

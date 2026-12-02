@@ -70,7 +70,15 @@ EOF
     # Field: description Type: 9 ()
     # Field: file_corpus Type: 9 ()
 
-# Enum: FileSearchTool::CorpusType
+# Enum: Google::Cloud::Ces::V1::FileSearchTool::FileSearchTool::CorpusType
+{
+    package Google::Cloud::Ces::V1::FileSearchTool::FileSearchTool::CorpusType;
+    use constant {
+        CORPUS_TYPE_UNSPECIFIED => 0,
+        USER_OWNED => 1,
+        FULLY_MANAGED => 2,
+    };
+}
 our $FileSearchTool_CORPUS_TYPE_UNSPECIFIED = 0;
 our $FileSearchTool_USER_OWNED = 1;
 our $FileSearchTool_FULLY_MANAGED = 2;
@@ -154,15 +162,17 @@ projects/{project}/locations/{location}/ragCorpora/{rag_corpus}
 
 =back
 
-=head3 Enum: FileSearchTool::CorpusType
+=head3 Enum: Google::Cloud::Ces::V1::FileSearchTool::FileSearchTool::CorpusType
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::FileSearchTool::FileSearchTool::CorpusType> (e.g. C<Google::Cloud::Ces::V1::FileSearchTool::FileSearchTool::CorpusType::CORPUS_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CORPUS_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::FileSearchTool::FileSearchTool::CorpusType::CORPUS_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<USER_OWNED> => C<1>
+=item * C<Google::Cloud::Ces::V1::FileSearchTool::FileSearchTool::CorpusType::USER_OWNED> => C<1>
 
-=item * C<FULLY_MANAGED> => C<2>
+=item * C<Google::Cloud::Ces::V1::FileSearchTool::FileSearchTool::CorpusType::FULLY_MANAGED> => C<2>
 
 =back
 

@@ -14,7 +14,7 @@ use Google::Cloud::Video::Livestream::V1::Outputs;
 use Google::Cloud::Video::Livestream::V1::Resources;
 use Google::Cloud::Video::Livestream::V1::Service;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

@@ -94,7 +94,15 @@ EOF
     # Field: exposed_medium_value_resources_count Type: 5 ()
     # Field: exposed_low_value_resources_count Type: 5 ()
 
-# Enum: AttackExposure::State
+# Enum: Google::Cloud::Securitycenter::V2::AttackExposure::AttackExposure::State
+{
+    package Google::Cloud::Securitycenter::V2::AttackExposure::AttackExposure::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CALCULATED => 1,
+        NOT_CALCULATED => 2,
+    };
+}
 our $AttackExposure_STATE_UNSPECIFIED = 0;
 our $AttackExposure_CALCULATED = 1;
 our $AttackExposure_NOT_CALCULATED = 2;
@@ -200,15 +208,17 @@ finding.
 
 =back
 
-=head3 Enum: AttackExposure::State
+=head3 Enum: Google::Cloud::Securitycenter::V2::AttackExposure::AttackExposure::State
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::AttackExposure::AttackExposure::State> (e.g. C<Google::Cloud::Securitycenter::V2::AttackExposure::AttackExposure::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::AttackExposure::AttackExposure::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CALCULATED> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::AttackExposure::AttackExposure::State::CALCULATED> => C<1>
 
-=item * C<NOT_CALCULATED> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::AttackExposure::AttackExposure::State::NOT_CALCULATED> => C<2>
 
 =back
 

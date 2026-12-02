@@ -125,7 +125,14 @@ EOF
     # Field: property_names Type: 9 ()
     # Field: y_axis Type: 14 (.google.cloud.contentwarehouse.v1.HistogramQueryPropertyNameFilter.HistogramYAxis)
 
-# Enum: HistogramQueryPropertyNameFilter::HistogramYAxis
+# Enum: Google::Cloud::Contentwarehouse::V1::Histogram::HistogramQueryPropertyNameFilter::HistogramYAxis
+{
+    package Google::Cloud::Contentwarehouse::V1::Histogram::HistogramQueryPropertyNameFilter::HistogramYAxis;
+    use constant {
+        HISTOGRAM_YAXIS_DOCUMENT => 0,
+        HISTOGRAM_YAXIS_PROPERTY => 1,
+    };
+}
 our $HistogramQueryPropertyNameFilter_HISTOGRAM_YAXIS_DOCUMENT = 0;
 our $HistogramQueryPropertyNameFilter_HISTOGRAM_YAXIS_PROPERTY = 1;
 
@@ -255,13 +262,15 @@ set.
 
 =back
 
-=head3 Enum: HistogramQueryPropertyNameFilter::HistogramYAxis
+=head3 Enum: Google::Cloud::Contentwarehouse::V1::Histogram::HistogramQueryPropertyNameFilter::HistogramYAxis
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::Histogram::HistogramQueryPropertyNameFilter::HistogramYAxis> (e.g. C<Google::Cloud::Contentwarehouse::V1::Histogram::HistogramQueryPropertyNameFilter::HistogramYAxis::HISTOGRAM_YAXIS_DOCUMENT>).
 
 =over 4
 
-=item * C<HISTOGRAM_YAXIS_DOCUMENT> => C<0>
+=item * C<Google::Cloud::Contentwarehouse::V1::Histogram::HistogramQueryPropertyNameFilter::HistogramYAxis::HISTOGRAM_YAXIS_DOCUMENT> => C<0>
 
-=item * C<HISTOGRAM_YAXIS_PROPERTY> => C<1>
+=item * C<Google::Cloud::Contentwarehouse::V1::Histogram::HistogramQueryPropertyNameFilter::HistogramYAxis::HISTOGRAM_YAXIS_PROPERTY> => C<1>
 
 =back
 

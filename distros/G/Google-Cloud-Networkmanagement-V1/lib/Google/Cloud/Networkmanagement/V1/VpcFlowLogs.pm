@@ -461,22 +461,6 @@ EOF
 # === Service Client: Google::Cloud::Networkmanagement::V1::VpcFlowLogs::VpcFlowLogsServiceClient ===
 package Google::Cloud::Networkmanagement::V1::VpcFlowLogs::VpcFlowLogsServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Networkmanagement::V1::VpcFlowLogs::VpcFlowLogsServiceClient
-
-Client stub representing the remote C<VpcFlowLogsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networkmanagement.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -589,22 +573,6 @@ sub show_effective_flow_logs_configs {
 
 # === Service Client: Google::Cloud::Networkmanagement::V1::VpcFlowLogs::OrganizationVpcFlowLogsServiceClient ===
 package Google::Cloud::Networkmanagement::V1::VpcFlowLogs::OrganizationVpcFlowLogsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networkmanagement::V1::VpcFlowLogs::OrganizationVpcFlowLogsServiceClient
-
-Client stub representing the remote C<OrganizationVpcFlowLogsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networkmanagement.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -721,11 +689,107 @@ Google::Cloud::Networkmanagement::V1::VpcFlowLogs - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networkmanagement::V1::VpcFlowLogs::VpcFlowLogsServiceClient->new();
+    my $resp   = $client->list_vpc_flow_logs_configs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networkmanagement/v1/vpc_flow_logs.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networkmanagement::V1::VpcFlowLogs::VpcFlowLogsServiceClient
+
+gRPC client stub for C<google.cloud.networkmanagement.v1.VpcFlowLogsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networkmanagement::V1::VpcFlowLogs::VpcFlowLogsServiceClient->new(
+        target      => 'networkmanagement.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_vpc_flow_logs_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkmanagement.v1.VpcFlowLogsService.ListVpcFlowLogsConfigs>.
+Accepts a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::ListVpcFlowLogsConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::ListVpcFlowLogsConfigsResponse> object.
+
+=item * B<get_vpc_flow_logs_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkmanagement.v1.VpcFlowLogsService.GetVpcFlowLogsConfig>.
+Accepts a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::GetVpcFlowLogsConfigRequest> object (or hashref) and returns a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig> object.
+
+=item * B<create_vpc_flow_logs_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkmanagement.v1.VpcFlowLogsService.CreateVpcFlowLogsConfig>.
+Accepts a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::CreateVpcFlowLogsConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_vpc_flow_logs_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkmanagement.v1.VpcFlowLogsService.UpdateVpcFlowLogsConfig>.
+Accepts a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::UpdateVpcFlowLogsConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_vpc_flow_logs_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkmanagement.v1.VpcFlowLogsService.DeleteVpcFlowLogsConfig>.
+Accepts a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::DeleteVpcFlowLogsConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<query_org_vpc_flow_logs_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkmanagement.v1.VpcFlowLogsService.QueryOrgVpcFlowLogsConfigs>.
+Accepts a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::QueryOrgVpcFlowLogsConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::QueryOrgVpcFlowLogsConfigsResponse> object.
+
+=item * B<show_effective_flow_logs_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkmanagement.v1.VpcFlowLogsService.ShowEffectiveFlowLogsConfigs>.
+Accepts a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::ShowEffectiveFlowLogsConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::ShowEffectiveFlowLogsConfigsResponse> object.
+
+=back
+
+=head2 Google::Cloud::Networkmanagement::V1::VpcFlowLogs::OrganizationVpcFlowLogsServiceClient
+
+gRPC client stub for C<google.cloud.networkmanagement.v1.OrganizationVpcFlowLogsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networkmanagement::V1::VpcFlowLogs::OrganizationVpcFlowLogsServiceClient->new(
+        target      => 'networkmanagement.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_vpc_flow_logs_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkmanagement.v1.OrganizationVpcFlowLogsService.ListVpcFlowLogsConfigs>.
+Accepts a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::ListVpcFlowLogsConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::ListVpcFlowLogsConfigsResponse> object.
+
+=item * B<get_vpc_flow_logs_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkmanagement.v1.OrganizationVpcFlowLogsService.GetVpcFlowLogsConfig>.
+Accepts a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::GetVpcFlowLogsConfigRequest> object (or hashref) and returns a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogsConfig::VpcFlowLogsConfig> object.
+
+=item * B<create_vpc_flow_logs_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkmanagement.v1.OrganizationVpcFlowLogsService.CreateVpcFlowLogsConfig>.
+Accepts a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::CreateVpcFlowLogsConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_vpc_flow_logs_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkmanagement.v1.OrganizationVpcFlowLogsService.UpdateVpcFlowLogsConfig>.
+Accepts a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::UpdateVpcFlowLogsConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_vpc_flow_logs_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkmanagement.v1.OrganizationVpcFlowLogsService.DeleteVpcFlowLogsConfig>.
+Accepts a C<Google::Cloud::Networkmanagement::V1::VpcFlowLogs::DeleteVpcFlowLogsConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

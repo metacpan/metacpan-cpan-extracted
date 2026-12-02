@@ -154,7 +154,17 @@ EOF
     # Field: range_element_type Type: 11 (.google.cloud.datacatalog.v1.ColumnSchema.FieldElementType)
     # Field: gc_rule Type: 9 ()
 
-# Enum: ColumnSchema::IndexingType
+# Enum: Google::Cloud::Datacatalog::V1::Schema::ColumnSchema::IndexingType
+{
+    package Google::Cloud::Datacatalog::V1::Schema::ColumnSchema::IndexingType;
+    use constant {
+        INDEXING_TYPE_UNSPECIFIED => 0,
+        INDEXING_TYPE_NONE => 1,
+        INDEXING_TYPE_NON_UNIQUE => 2,
+        INDEXING_TYPE_UNIQUE => 3,
+        INDEXING_TYPE_PRIMARY_KEY => 4,
+    };
+}
 our $ColumnSchema_INDEXING_TYPE_UNSPECIFIED = 0;
 our $ColumnSchema_INDEXING_TYPE_NONE = 1;
 our $ColumnSchema_INDEXING_TYPE_NON_UNIQUE = 2;
@@ -316,19 +326,21 @@ Applies to systems like Cloud Bigtable.
 
 =back
 
-=head3 Enum: ColumnSchema::IndexingType
+=head3 Enum: Google::Cloud::Datacatalog::V1::Schema::ColumnSchema::IndexingType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Schema::ColumnSchema::IndexingType> (e.g. C<Google::Cloud::Datacatalog::V1::Schema::ColumnSchema::IndexingType::INDEXING_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INDEXING_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Schema::ColumnSchema::IndexingType::INDEXING_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INDEXING_TYPE_NONE> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Schema::ColumnSchema::IndexingType::INDEXING_TYPE_NONE> => C<1>
 
-=item * C<INDEXING_TYPE_NON_UNIQUE> => C<2>
+=item * C<Google::Cloud::Datacatalog::V1::Schema::ColumnSchema::IndexingType::INDEXING_TYPE_NON_UNIQUE> => C<2>
 
-=item * C<INDEXING_TYPE_UNIQUE> => C<3>
+=item * C<Google::Cloud::Datacatalog::V1::Schema::ColumnSchema::IndexingType::INDEXING_TYPE_UNIQUE> => C<3>
 
-=item * C<INDEXING_TYPE_PRIMARY_KEY> => C<4>
+=item * C<Google::Cloud::Datacatalog::V1::Schema::ColumnSchema::IndexingType::INDEXING_TYPE_PRIMARY_KEY> => C<4>
 
 =back
 

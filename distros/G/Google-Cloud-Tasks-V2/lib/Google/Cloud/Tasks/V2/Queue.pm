@@ -366,7 +366,16 @@ EOF
     # Field: purge_time Type: 11 (.google.protobuf.Timestamp)
     # Field: stackdriver_logging_config Type: 11 (.google.cloud.tasks.v2.StackdriverLoggingConfig)
 
-# Enum: Queue::State
+# Enum: Google::Cloud::Tasks::V2::Queue::Queue::State
+{
+    package Google::Cloud::Tasks::V2::Queue::Queue::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        PAUSED => 2,
+        DISABLED => 3,
+    };
+}
 our $Queue_STATE_UNSPECIFIED = 0;
 our $Queue_RUNNING = 1;
 our $Queue_PAUSED = 2;
@@ -576,17 +585,19 @@ field is unset, then no logs are written.
 
 =back
 
-=head3 Enum: Queue::State
+=head3 Enum: Google::Cloud::Tasks::V2::Queue::Queue::State
+
+Enum values are exposed as constants in C<Google::Cloud::Tasks::V2::Queue::Queue::State> (e.g. C<Google::Cloud::Tasks::V2::Queue::Queue::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tasks::V2::Queue::Queue::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Tasks::V2::Queue::Queue::State::RUNNING> => C<1>
 
-=item * C<PAUSED> => C<2>
+=item * C<Google::Cloud::Tasks::V2::Queue::Queue::State::PAUSED> => C<2>
 
-=item * C<DISABLED> => C<3>
+=item * C<Google::Cloud::Tasks::V2::Queue::Queue::State::DISABLED> => C<3>
 
 =back
 

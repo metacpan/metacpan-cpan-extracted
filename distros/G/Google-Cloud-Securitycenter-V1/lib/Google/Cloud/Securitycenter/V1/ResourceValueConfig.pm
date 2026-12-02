@@ -134,6 +134,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Securitycenter::V1::ResourceValueConfig::ResourceValue ===
+{
+    package Google::Cloud::Securitycenter::V1::ResourceValueConfig::ResourceValue;
+    use constant {
+        RESOURCE_VALUE_UNSPECIFIED => 0,
+        HIGH => 1,
+        MEDIUM => 2,
+        LOW => 3,
+        NONE => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Securitycenter::V1::ResourceValueConfig::ResourceValueConfig ===
@@ -186,6 +198,26 @@ Google::Cloud::Securitycenter::V1::ResourceValueConfig - Compiled Protocol Buffe
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/securitycenter/v1/resource_value_config.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Securitycenter::V1::ResourceValueConfig::ResourceValue
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V1::ResourceValueConfig::ResourceValue> (e.g. C<Google::Cloud::Securitycenter::V1::ResourceValueConfig::ResourceValue::RESOURCE_VALUE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Securitycenter::V1::ResourceValueConfig::ResourceValue::RESOURCE_VALUE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Securitycenter::V1::ResourceValueConfig::ResourceValue::HIGH> => C<1>
+
+=item * C<Google::Cloud::Securitycenter::V1::ResourceValueConfig::ResourceValue::MEDIUM> => C<2>
+
+=item * C<Google::Cloud::Securitycenter::V1::ResourceValueConfig::ResourceValue::LOW> => C<3>
+
+=item * C<Google::Cloud::Securitycenter::V1::ResourceValueConfig::ResourceValue::NONE> => C<4>
+
+=back
 
 =head1 MESSAGES
 

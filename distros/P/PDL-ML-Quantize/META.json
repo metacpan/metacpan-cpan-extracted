@@ -1,0 +1,58 @@
+{
+   "abstract" : "Post-training quantization (BF16, FP16, FP8, NVFP4, MXFP4, INT8, Q4_0/Q8_0) for PDL ndarrays",
+   "author" : [
+      "C.J. Collier <cjac@google.com>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "PDL-ML-Quantize",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "PDL" : "2.080",
+            "perl" : "5.016"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0.96"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/PDLPorters/PDL-ML-Quantize/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/PDLPorters/PDL-ML-Quantize.git",
+         "web" : "https://github.com/PDLPorters/PDL-ML-Quantize"
+      }
+   },
+   "version" : "0.012",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

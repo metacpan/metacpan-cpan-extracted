@@ -430,22 +430,6 @@ EOF
 # === Service Client: Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::ManagedIdentitiesServiceClient ===
 package Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::ManagedIdentitiesServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::ManagedIdentitiesServiceClient
-
-Client stub representing the remote C<ManagedIdentitiesService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<managedidentities.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -626,11 +610,82 @@ Google::Cloud::Managedidentities::V1::ManagedIdentitiesService - Compiled Protoc
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::ManagedIdentitiesServiceClient->new();
+    my $resp   = $client->create_microsoft_ad_domain($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/managedidentities/v1/managed_identities_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::ManagedIdentitiesServiceClient
+
+gRPC client stub for C<google.cloud.managedidentities.v1.ManagedIdentitiesService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::ManagedIdentitiesServiceClient->new(
+        target      => 'managedidentities.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_microsoft_ad_domain>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedidentities.v1.ManagedIdentitiesService.CreateMicrosoftAdDomain>.
+Accepts a C<Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::CreateMicrosoftAdDomainRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reset_admin_password>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedidentities.v1.ManagedIdentitiesService.ResetAdminPassword>.
+Accepts a C<Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::ResetAdminPasswordRequest> object (or hashref) and returns a C<Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::ResetAdminPasswordResponse> object.
+
+=item * B<list_domains>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedidentities.v1.ManagedIdentitiesService.ListDomains>.
+Accepts a C<Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::ListDomainsRequest> object (or hashref) and returns a C<Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::ListDomainsResponse> object.
+
+=item * B<get_domain>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedidentities.v1.ManagedIdentitiesService.GetDomain>.
+Accepts a C<Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::GetDomainRequest> object (or hashref) and returns a C<Google::Cloud::Managedidentities::V1::Resource::Domain> object.
+
+=item * B<update_domain>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedidentities.v1.ManagedIdentitiesService.UpdateDomain>.
+Accepts a C<Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::UpdateDomainRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_domain>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedidentities.v1.ManagedIdentitiesService.DeleteDomain>.
+Accepts a C<Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::DeleteDomainRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<attach_trust>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedidentities.v1.ManagedIdentitiesService.AttachTrust>.
+Accepts a C<Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::AttachTrustRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reconfigure_trust>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedidentities.v1.ManagedIdentitiesService.ReconfigureTrust>.
+Accepts a C<Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::ReconfigureTrustRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<detach_trust>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedidentities.v1.ManagedIdentitiesService.DetachTrust>.
+Accepts a C<Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::DetachTrustRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<validate_trust>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedidentities.v1.ManagedIdentitiesService.ValidateTrust>.
+Accepts a C<Google::Cloud::Managedidentities::V1::ManagedIdentitiesService::ValidateTrustRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

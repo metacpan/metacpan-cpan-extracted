@@ -768,7 +768,15 @@ EOF
     # Field: logs_path Type: 9 ()
     # Field: cloud_logging_option Type: 11 (.google.cloud.batch.v1.LogsPolicy.CloudLoggingOption)
 
-# Enum: LogsPolicy::Destination
+# Enum: Google::Cloud::Batch::V1::Job::LogsPolicy::Destination
+{
+    package Google::Cloud::Batch::V1::Job::LogsPolicy::Destination;
+    use constant {
+        DESTINATION_UNSPECIFIED => 0,
+        CLOUD_LOGGING => 1,
+        PATH => 2,
+    };
+}
 our $LogsPolicy_DESTINATION_UNSPECIFIED = 0;
 our $LogsPolicy_CLOUD_LOGGING = 1;
 our $LogsPolicy_PATH = 2;
@@ -780,7 +788,21 @@ our $LogsPolicy_PATH = 2;
     # Field: task_groups Type: 11 (.google.cloud.batch.v1.JobStatus.TaskGroupsEntry)
     # Field: run_duration Type: 11 (.google.protobuf.Duration)
 
-# Enum: JobStatus::State
+# Enum: Google::Cloud::Batch::V1::Job::JobStatus::State
+{
+    package Google::Cloud::Batch::V1::Job::JobStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        QUEUED => 1,
+        SCHEDULED => 2,
+        RUNNING => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+        DELETION_IN_PROGRESS => 6,
+        CANCELLATION_IN_PROGRESS => 7,
+        CANCELLED => 8,
+    };
+}
 our $JobStatus_STATE_UNSPECIFIED = 0;
 our $JobStatus_QUEUED = 1;
 our $JobStatus_SCHEDULED = 2;
@@ -796,7 +818,15 @@ our $JobStatus_CANCELLED = 8;
     # Field: pubsub_topic Type: 9 ()
     # Field: message Type: 11 (.google.cloud.batch.v1.JobNotification.Message)
 
-# Enum: JobNotification::Type
+# Enum: Google::Cloud::Batch::V1::Job::JobNotification::Type
+{
+    package Google::Cloud::Batch::V1::Job::JobNotification::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        JOB_STATE_CHANGED => 1,
+        TASK_STATE_CHANGED => 2,
+    };
+}
 our $JobNotification_TYPE_UNSPECIFIED = 0;
 our $JobNotification_JOB_STATE_CHANGED = 1;
 our $JobNotification_TASK_STATE_CHANGED = 2;
@@ -812,7 +842,18 @@ our $JobNotification_TASK_STATE_CHANGED = 2;
     # Field: tags Type: 9 ()
     # Field: instance_flexibility_policy Type: 11 (.google.cloud.batch.v1.AllocationPolicy.InstanceFlexibilityPolicy)
 
-# Enum: AllocationPolicy::ProvisioningModel
+# Enum: Google::Cloud::Batch::V1::Job::AllocationPolicy::ProvisioningModel
+{
+    package Google::Cloud::Batch::V1::Job::AllocationPolicy::ProvisioningModel;
+    use constant {
+        PROVISIONING_MODEL_UNSPECIFIED => 0,
+        STANDARD => 1,
+        SPOT => 2,
+        PREEMPTIBLE => 3,
+        RESERVATION_BOUND => 4,
+        FLEX_START => 5,
+    };
+}
 our $AllocationPolicy_PROVISIONING_MODEL_UNSPECIFIED = 0;
 our $AllocationPolicy_STANDARD = 1;
 our $AllocationPolicy_SPOT = 2;
@@ -833,7 +874,15 @@ our $AllocationPolicy_FLEX_START = 5;
     # Field: permissive_ssh Type: 8 ()
     # Field: run_as_non_root Type: 8 ()
 
-# Enum: TaskGroup::SchedulingPolicy
+# Enum: Google::Cloud::Batch::V1::Job::TaskGroup::SchedulingPolicy
+{
+    package Google::Cloud::Batch::V1::Job::TaskGroup::SchedulingPolicy;
+    use constant {
+        SCHEDULING_POLICY_UNSPECIFIED => 0,
+        AS_SOON_AS_POSSIBLE => 1,
+        IN_ORDER => 2,
+    };
+}
 our $TaskGroup_SCHEDULING_POLICY_UNSPECIFIED = 0;
 our $TaskGroup_AS_SOON_AS_POSSIBLE = 1;
 our $TaskGroup_IN_ORDER = 2;
@@ -1017,15 +1066,17 @@ set this field to configure additional settings for Cloud Logging.
 
 =back
 
-=head3 Enum: LogsPolicy::Destination
+=head3 Enum: Google::Cloud::Batch::V1::Job::LogsPolicy::Destination
+
+Enum values are exposed as constants in C<Google::Cloud::Batch::V1::Job::LogsPolicy::Destination> (e.g. C<Google::Cloud::Batch::V1::Job::LogsPolicy::Destination::DESTINATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DESTINATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Batch::V1::Job::LogsPolicy::Destination::DESTINATION_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_LOGGING> => C<1>
+=item * C<Google::Cloud::Batch::V1::Job::LogsPolicy::Destination::CLOUD_LOGGING> => C<1>
 
-=item * C<PATH> => C<2>
+=item * C<Google::Cloud::Batch::V1::Job::LogsPolicy::Destination::PATH> => C<2>
 
 =back
 
@@ -1066,27 +1117,29 @@ The duration of time that the Job spent in status RUNNING.
 
 =back
 
-=head3 Enum: JobStatus::State
+=head3 Enum: Google::Cloud::Batch::V1::Job::JobStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Batch::V1::Job::JobStatus::State> (e.g. C<Google::Cloud::Batch::V1::Job::JobStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Batch::V1::Job::JobStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<QUEUED> => C<1>
+=item * C<Google::Cloud::Batch::V1::Job::JobStatus::State::QUEUED> => C<1>
 
-=item * C<SCHEDULED> => C<2>
+=item * C<Google::Cloud::Batch::V1::Job::JobStatus::State::SCHEDULED> => C<2>
 
-=item * C<RUNNING> => C<3>
+=item * C<Google::Cloud::Batch::V1::Job::JobStatus::State::RUNNING> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Batch::V1::Job::JobStatus::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Batch::V1::Job::JobStatus::State::FAILED> => C<5>
 
-=item * C<DELETION_IN_PROGRESS> => C<6>
+=item * C<Google::Cloud::Batch::V1::Job::JobStatus::State::DELETION_IN_PROGRESS> => C<6>
 
-=item * C<CANCELLATION_IN_PROGRESS> => C<7>
+=item * C<Google::Cloud::Batch::V1::Job::JobStatus::State::CANCELLATION_IN_PROGRESS> => C<7>
 
-=item * C<CANCELLED> => C<8>
+=item * C<Google::Cloud::Batch::V1::Job::JobStatus::State::CANCELLED> => C<8>
 
 =back
 
@@ -1127,15 +1180,17 @@ Without this field, no message will be sent.
 
 =back
 
-=head3 Enum: JobNotification::Type
+=head3 Enum: Google::Cloud::Batch::V1::Job::JobNotification::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Batch::V1::Job::JobNotification::Type> (e.g. C<Google::Cloud::Batch::V1::Job::JobNotification::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Batch::V1::Job::JobNotification::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<JOB_STATE_CHANGED> => C<1>
+=item * C<Google::Cloud::Batch::V1::Job::JobNotification::Type::JOB_STATE_CHANGED> => C<1>
 
-=item * C<TASK_STATE_CHANGED> => C<2>
+=item * C<Google::Cloud::Batch::V1::Job::JobNotification::Type::TASK_STATE_CHANGED> => C<2>
 
 =back
 
@@ -1231,21 +1286,23 @@ allowed in task group level.
 
 =back
 
-=head3 Enum: AllocationPolicy::ProvisioningModel
+=head3 Enum: Google::Cloud::Batch::V1::Job::AllocationPolicy::ProvisioningModel
+
+Enum values are exposed as constants in C<Google::Cloud::Batch::V1::Job::AllocationPolicy::ProvisioningModel> (e.g. C<Google::Cloud::Batch::V1::Job::AllocationPolicy::ProvisioningModel::PROVISIONING_MODEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROVISIONING_MODEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Batch::V1::Job::AllocationPolicy::ProvisioningModel::PROVISIONING_MODEL_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Cloud::Batch::V1::Job::AllocationPolicy::ProvisioningModel::STANDARD> => C<1>
 
-=item * C<SPOT> => C<2>
+=item * C<Google::Cloud::Batch::V1::Job::AllocationPolicy::ProvisioningModel::SPOT> => C<2>
 
-=item * C<PREEMPTIBLE> => C<3>
+=item * C<Google::Cloud::Batch::V1::Job::AllocationPolicy::ProvisioningModel::PREEMPTIBLE> => C<3>
 
-=item * C<RESERVATION_BOUND> => C<4>
+=item * C<Google::Cloud::Batch::V1::Job::AllocationPolicy::ProvisioningModel::RESERVATION_BOUND> => C<4>
 
-=item * C<FLEX_START> => C<5>
+=item * C<Google::Cloud::Batch::V1::Job::AllocationPolicy::ProvisioningModel::FLEX_START> => C<5>
 
 =back
 
@@ -1346,15 +1403,17 @@ Login](https://cloud.google.com/compute/docs/oslogin).
 
 =back
 
-=head3 Enum: TaskGroup::SchedulingPolicy
+=head3 Enum: Google::Cloud::Batch::V1::Job::TaskGroup::SchedulingPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Batch::V1::Job::TaskGroup::SchedulingPolicy> (e.g. C<Google::Cloud::Batch::V1::Job::TaskGroup::SchedulingPolicy::SCHEDULING_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCHEDULING_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Batch::V1::Job::TaskGroup::SchedulingPolicy::SCHEDULING_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<AS_SOON_AS_POSSIBLE> => C<1>
+=item * C<Google::Cloud::Batch::V1::Job::TaskGroup::SchedulingPolicy::AS_SOON_AS_POSSIBLE> => C<1>
 
-=item * C<IN_ORDER> => C<2>
+=item * C<Google::Cloud::Batch::V1::Job::TaskGroup::SchedulingPolicy::IN_ORDER> => C<2>
 
 =back
 

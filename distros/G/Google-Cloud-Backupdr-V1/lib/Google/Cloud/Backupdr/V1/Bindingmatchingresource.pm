@@ -196,7 +196,17 @@ EOF
     # Field: data_source Type: 9 ()
     # Field: error Type: 11 (.google.rpc.Status)
 
-# Enum: AutoProtectionDetails::State
+# Enum: Google::Cloud::Backupdr::V1::Bindingmatchingresource::AutoProtectionDetails::State
+{
+    package Google::Cloud::Backupdr::V1::Bindingmatchingresource::AutoProtectionDetails::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROTECTED => 1,
+        PROTECTION_FAILED => 2,
+        UNPROTECTING => 3,
+        UNPROTECTION_FAILED => 4,
+    };
+}
 our $AutoProtectionDetails_STATE_UNSPECIFIED = 0;
 our $AutoProtectionDetails_PROTECTED = 1;
 our $AutoProtectionDetails_PROTECTION_FAILED = 2;
@@ -416,19 +426,21 @@ Output only. Error during last sync for protection/unprotection, if any.
 
 =back
 
-=head3 Enum: AutoProtectionDetails::State
+=head3 Enum: Google::Cloud::Backupdr::V1::Bindingmatchingresource::AutoProtectionDetails::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Bindingmatchingresource::AutoProtectionDetails::State> (e.g. C<Google::Cloud::Backupdr::V1::Bindingmatchingresource::AutoProtectionDetails::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Bindingmatchingresource::AutoProtectionDetails::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROTECTED> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Bindingmatchingresource::AutoProtectionDetails::State::PROTECTED> => C<1>
 
-=item * C<PROTECTION_FAILED> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Bindingmatchingresource::AutoProtectionDetails::State::PROTECTION_FAILED> => C<2>
 
-=item * C<UNPROTECTING> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Bindingmatchingresource::AutoProtectionDetails::State::UNPROTECTING> => C<3>
 
-=item * C<UNPROTECTION_FAILED> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Bindingmatchingresource::AutoProtectionDetails::State::UNPROTECTION_FAILED> => C<4>
 
 =back
 

@@ -260,6 +260,30 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Licensemanager::V1::ApiEntities::LicenseType ===
+{
+    package Google::Cloud::Licensemanager::V1::ApiEntities::LicenseType;
+    use constant {
+        LICENSE_TYPE_UNSPECIFIED => 0,
+        LICENSE_TYPE_PER_MONTH_PER_USER => 1,
+        LICENSE_TYPE_BRING_YOUR_OWN_LICENSE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Licensemanager::V1::ApiEntities::ActivationState ===
+{
+    package Google::Cloud::Licensemanager::V1::ApiEntities::ActivationState;
+    use constant {
+        ACTIVATION_STATE_UNSPECIFIED => 0,
+        ACTIVATION_STATE_KEY_REQUESTED => 1,
+        ACTIVATION_STATE_ACTIVATING => 2,
+        ACTIVATION_STATE_ACTIVATED => 3,
+        ACTIVATION_STATE_DEACTIVATING => 4,
+        ACTIVATION_STATE_DEACTIVATED => 5,
+        ACTIVATION_STATE_TERMINATED => 6,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Licensemanager::V1::ApiEntities::Configuration ===
@@ -275,7 +299,16 @@ EOF
     # Field: labels Type: 11 (.google.cloud.licensemanager.v1.Configuration.LabelsEntry)
     # Field: state Type: 14 (.google.cloud.licensemanager.v1.Configuration.State)
 
-# Enum: Configuration::State
+# Enum: Google::Cloud::Licensemanager::V1::ApiEntities::Configuration::State
+{
+    package Google::Cloud::Licensemanager::V1::ApiEntities::Configuration::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STATE_ACTIVE => 1,
+        STATE_SUSPENDED => 2,
+        STATE_DELETED => 3,
+    };
+}
 our $Configuration_STATE_UNSPECIFIED = 0;
 our $Configuration_STATE_ACTIVE = 1;
 our $Configuration_STATE_SUSPENDED = 2;
@@ -305,7 +338,17 @@ our $Configuration_STATE_DELETED = 3;
     # Field: description Type: 9 ()
     # Field: display_name Type: 9 ()
 
-# Enum: Product::State
+# Enum: Google::Cloud::Licensemanager::V1::ApiEntities::Product::State
+{
+    package Google::Cloud::Licensemanager::V1::ApiEntities::Product::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STATE_PROVISIONING => 1,
+        STATE_RUNNING => 2,
+        STATE_TERMINATING => 3,
+        STATE_TERMINATED => 4,
+    };
+}
 our $Product_STATE_UNSPECIFIED = 0;
 our $Product_STATE_PROVISIONING = 1;
 our $Product_STATE_RUNNING = 2;
@@ -324,7 +367,20 @@ our $Product_STATE_TERMINATED = 4;
     # Field: license_version_id Type: 9 ()
     # Field: compute_instance Type: 9 ()
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State
+{
+    package Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        STAGING => 2,
+        RUNNING => 3,
+        STOPPING => 4,
+        STOPPED => 5,
+        TERMINATED => 6,
+        REPAIRING => 7,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_PROVISIONING = 1;
 our $Instance_STAGING = 2;
@@ -375,6 +431,44 @@ Google::Cloud::Licensemanager::V1::ApiEntities - Compiled Protocol Buffers messa
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/licensemanager/v1/api_entities.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Licensemanager::V1::ApiEntities::LicenseType
+
+Enum values are exposed as constants in C<Google::Cloud::Licensemanager::V1::ApiEntities::LicenseType> (e.g. C<Google::Cloud::Licensemanager::V1::ApiEntities::LicenseType::LICENSE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::LicenseType::LICENSE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::LicenseType::LICENSE_TYPE_PER_MONTH_PER_USER> => C<1>
+
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::LicenseType::LICENSE_TYPE_BRING_YOUR_OWN_LICENSE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Licensemanager::V1::ApiEntities::ActivationState
+
+Enum values are exposed as constants in C<Google::Cloud::Licensemanager::V1::ApiEntities::ActivationState> (e.g. C<Google::Cloud::Licensemanager::V1::ApiEntities::ActivationState::ACTIVATION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::ActivationState::ACTIVATION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::ActivationState::ACTIVATION_STATE_KEY_REQUESTED> => C<1>
+
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::ActivationState::ACTIVATION_STATE_ACTIVATING> => C<2>
+
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::ActivationState::ACTIVATION_STATE_ACTIVATED> => C<3>
+
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::ActivationState::ACTIVATION_STATE_DEACTIVATING> => C<4>
+
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::ActivationState::ACTIVATION_STATE_DEACTIVATED> => C<5>
+
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::ActivationState::ACTIVATION_STATE_TERMINATED> => C<6>
+
+=back
 
 =head1 MESSAGES
 
@@ -450,17 +544,19 @@ Output only. State of the configuration.
 
 =back
 
-=head3 Enum: Configuration::State
+=head3 Enum: Google::Cloud::Licensemanager::V1::ApiEntities::Configuration::State
+
+Enum values are exposed as constants in C<Google::Cloud::Licensemanager::V1::ApiEntities::Configuration::State> (e.g. C<Google::Cloud::Licensemanager::V1::ApiEntities::Configuration::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Configuration::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STATE_ACTIVE> => C<1>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Configuration::State::STATE_ACTIVE> => C<1>
 
-=item * C<STATE_SUSPENDED> => C<2>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Configuration::State::STATE_SUSPENDED> => C<2>
 
-=item * C<STATE_DELETED> => C<3>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Configuration::State::STATE_DELETED> => C<3>
 
 =back
 
@@ -587,19 +683,21 @@ Required. Human-readable name of the Product
 
 =back
 
-=head3 Enum: Product::State
+=head3 Enum: Google::Cloud::Licensemanager::V1::ApiEntities::Product::State
+
+Enum values are exposed as constants in C<Google::Cloud::Licensemanager::V1::ApiEntities::Product::State> (e.g. C<Google::Cloud::Licensemanager::V1::ApiEntities::Product::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Product::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STATE_PROVISIONING> => C<1>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Product::State::STATE_PROVISIONING> => C<1>
 
-=item * C<STATE_RUNNING> => C<2>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Product::State::STATE_RUNNING> => C<2>
 
-=item * C<STATE_TERMINATING> => C<3>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Product::State::STATE_TERMINATING> => C<3>
 
-=item * C<STATE_TERMINATED> => C<4>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Product::State::STATE_TERMINATED> => C<4>
 
 =back
 
@@ -670,25 +768,27 @@ projects/{project}/zones/{zone}/instances/{instance}
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State> (e.g. C<Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State::PROVISIONING> => C<1>
 
-=item * C<STAGING> => C<2>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State::STAGING> => C<2>
 
-=item * C<RUNNING> => C<3>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State::RUNNING> => C<3>
 
-=item * C<STOPPING> => C<4>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State::STOPPING> => C<4>
 
-=item * C<STOPPED> => C<5>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State::STOPPED> => C<5>
 
-=item * C<TERMINATED> => C<6>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State::TERMINATED> => C<6>
 
-=item * C<REPAIRING> => C<7>
+=item * C<Google::Cloud::Licensemanager::V1::ApiEntities::Instance::State::REPAIRING> => C<7>
 
 =back
 

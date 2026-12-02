@@ -105,22 +105,6 @@ EOF
 # === Service Client: Google::Cloud::Policytroubleshooter::V1::Checker::IamCheckerClient ===
 package Google::Cloud::Policytroubleshooter::V1::Checker::IamCheckerClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Policytroubleshooter::V1::Checker::IamCheckerClient
-
-Client stub representing the remote C<IamChecker> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<policytroubleshooter.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -181,11 +165,37 @@ Google::Cloud::Policytroubleshooter::V1::Checker - Compiled Protocol Buffers mes
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Policytroubleshooter::V1::Checker::IamCheckerClient->new();
+    my $resp   = $client->troubleshoot_iam_policy($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/policytroubleshooter/v1/checker.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Policytroubleshooter::V1::Checker::IamCheckerClient
+
+gRPC client stub for C<google.cloud.policytroubleshooter.v1.IamChecker> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Policytroubleshooter::V1::Checker::IamCheckerClient->new(
+        target      => 'policytroubleshooter.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<troubleshoot_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.policytroubleshooter.v1.IamChecker.TroubleshootIamPolicy>.
+Accepts a C<Google::Cloud::Policytroubleshooter::V1::Checker::TroubleshootIamPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Policytroubleshooter::V1::Checker::TroubleshootIamPolicyResponse> object.
+
+=back
 
 =head1 MESSAGES
 

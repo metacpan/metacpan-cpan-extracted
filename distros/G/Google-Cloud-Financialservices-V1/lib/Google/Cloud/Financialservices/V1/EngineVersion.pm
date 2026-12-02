@@ -149,7 +149,16 @@ EOF
     # Field: expected_decommission_time Type: 11 (.google.protobuf.Timestamp)
     # Field: line_of_business Type: 14 (.google.cloud.financialservices.v1.LineOfBusiness)
 
-# Enum: EngineVersion::State
+# Enum: Google::Cloud::Financialservices::V1::EngineVersion::EngineVersion::State
+{
+    package Google::Cloud::Financialservices::V1::EngineVersion::EngineVersion::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        LIMITED => 2,
+        DECOMMISSIONED => 3,
+    };
+}
 our $EngineVersion_STATE_UNSPECIFIED = 0;
 our $EngineVersion_ACTIVE = 1;
 our $EngineVersion_LIMITED = 2;
@@ -261,17 +270,19 @@ is used for.
 
 =back
 
-=head3 Enum: EngineVersion::State
+=head3 Enum: Google::Cloud::Financialservices::V1::EngineVersion::EngineVersion::State
+
+Enum values are exposed as constants in C<Google::Cloud::Financialservices::V1::EngineVersion::EngineVersion::State> (e.g. C<Google::Cloud::Financialservices::V1::EngineVersion::EngineVersion::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Financialservices::V1::EngineVersion::EngineVersion::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Financialservices::V1::EngineVersion::EngineVersion::State::ACTIVE> => C<1>
 
-=item * C<LIMITED> => C<2>
+=item * C<Google::Cloud::Financialservices::V1::EngineVersion::EngineVersion::State::LIMITED> => C<2>
 
-=item * C<DECOMMISSIONED> => C<3>
+=item * C<Google::Cloud::Financialservices::V1::EngineVersion::EngineVersion::State::DECOMMISSIONED> => C<3>
 
 =back
 

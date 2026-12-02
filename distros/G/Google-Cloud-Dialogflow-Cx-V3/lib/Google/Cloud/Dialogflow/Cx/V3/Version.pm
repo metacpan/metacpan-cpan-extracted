@@ -326,7 +326,16 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: state Type: 14 (.google.cloud.dialogflow.cx.v3.Version.State)
 
-# Enum: Version::State
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Version::Version::State
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Version::Version::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+    };
+}
 our $Version_STATE_UNSPECIFIED = 0;
 our $Version_RUNNING = 1;
 our $Version_SUCCEEDED = 2;
@@ -380,22 +389,6 @@ our $Version_FAILED = 3;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Version::VersionsClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Version::VersionsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Version::VersionsClient
-
-Client stub representing the remote C<Versions> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -535,11 +528,67 @@ Google::Cloud::Dialogflow::Cx::V3::Version - Compiled Protocol Buffers messages 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Version::VersionsClient->new();
+    my $resp   = $client->list_versions($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/version.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Version::VersionsClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Versions> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Version::VersionsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Versions.ListVersions>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Version::ListVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Version::ListVersionsResponse> object.
+
+=item * B<get_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Versions.GetVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Version::GetVersionRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Version::Version> object.
+
+=item * B<create_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Versions.CreateVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Version::CreateVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Versions.UpdateVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Version::UpdateVersionRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Version::Version> object.
+
+=item * B<delete_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Versions.DeleteVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Version::DeleteVersionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<load_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Versions.LoadVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Version::LoadVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<compare_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Versions.CompareVersions>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Version::CompareVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Version::CompareVersionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -617,17 +666,19 @@ be set by create and update methods.
 
 =back
 
-=head3 Enum: Version::State
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Version::Version::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Version::Version::State> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Version::Version::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Version::Version::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Version::Version::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Version::Version::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Version::Version::State::FAILED> => C<3>
 
 =back
 

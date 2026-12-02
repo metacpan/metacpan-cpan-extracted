@@ -317,7 +317,17 @@ EOF
     # Field: labels Type: 11 (.google.cloud.financialservices.v1.Instance.LabelsEntry)
     # Field: kms_key Type: 9 ()
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Financialservices::V1::Instance::Instance::State
+{
+    package Google::Cloud::Financialservices::V1::Instance::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_CREATING = 1;
 our $Instance_ACTIVE = 2;
@@ -368,7 +378,15 @@ our $Instance_DELETING = 4;
     # Field: validate_only Type: 8 ()
     # Field: line_of_business Type: 14 (.google.cloud.financialservices.v1.LineOfBusiness)
 
-# Enum: ImportRegisteredPartiesRequest::UpdateMode
+# Enum: Google::Cloud::Financialservices::V1::Instance::ImportRegisteredPartiesRequest::UpdateMode
+{
+    package Google::Cloud::Financialservices::V1::Instance::ImportRegisteredPartiesRequest::UpdateMode;
+    use constant {
+        UPDATE_MODE_UNSPECIFIED => 0,
+        REPLACE => 1,
+        APPEND => 2,
+    };
+}
 our $ImportRegisteredPartiesRequest_UPDATE_MODE_UNSPECIFIED = 0;
 our $ImportRegisteredPartiesRequest_REPLACE = 1;
 our $ImportRegisteredPartiesRequest_APPEND = 2;
@@ -490,19 +508,21 @@ VPC-SC restrictions apply.
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Financialservices::V1::Instance::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Financialservices::V1::Instance::Instance::State> (e.g. C<Google::Cloud::Financialservices::V1::Instance::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Financialservices::V1::Instance::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Financialservices::V1::Instance::Instance::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Financialservices::V1::Instance::Instance::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Financialservices::V1::Instance::Instance::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Financialservices::V1::Instance::Instance::State::DELETING> => C<4>
 
 =back
 
@@ -786,15 +806,17 @@ Required. LineOfBusiness for the specified registered parties.
 
 =back
 
-=head3 Enum: ImportRegisteredPartiesRequest::UpdateMode
+=head3 Enum: Google::Cloud::Financialservices::V1::Instance::ImportRegisteredPartiesRequest::UpdateMode
+
+Enum values are exposed as constants in C<Google::Cloud::Financialservices::V1::Instance::ImportRegisteredPartiesRequest::UpdateMode> (e.g. C<Google::Cloud::Financialservices::V1::Instance::ImportRegisteredPartiesRequest::UpdateMode::UPDATE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<UPDATE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Financialservices::V1::Instance::ImportRegisteredPartiesRequest::UpdateMode::UPDATE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<REPLACE> => C<1>
+=item * C<Google::Cloud::Financialservices::V1::Instance::ImportRegisteredPartiesRequest::UpdateMode::REPLACE> => C<1>
 
-=item * C<APPEND> => C<2>
+=item * C<Google::Cloud::Financialservices::V1::Instance::ImportRegisteredPartiesRequest::UpdateMode::APPEND> => C<2>
 
 =back
 

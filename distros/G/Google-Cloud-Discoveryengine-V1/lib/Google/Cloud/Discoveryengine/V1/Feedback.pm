@@ -176,12 +176,35 @@ EOF
     # Field: component_version Type: 9 ()
     # Field: data_terms_accepted Type: 8 ()
 
-# Enum: Feedback::FeedbackType
+# Enum: Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackType
+{
+    package Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackType;
+    use constant {
+        FEEDBACK_TYPE_UNSPECIFIED => 0,
+        LIKE => 1,
+        DISLIKE => 2,
+    };
+}
 our $Feedback_FEEDBACK_TYPE_UNSPECIFIED = 0;
 our $Feedback_LIKE = 1;
 our $Feedback_DISLIKE = 2;
 
-# Enum: Feedback::Reason
+# Enum: Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason
+{
+    package Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason;
+    use constant {
+        REASON_UNSPECIFIED => 0,
+        INACCURATE_RESPONSE => 1,
+        NOT_RELEVANT => 2,
+        INCOMPREHENSIVE => 3,
+        OFFENSIVE_OR_UNSAFE => 4,
+        FORMAT_AND_STYLES => 6,
+        BAD_CITATION => 7,
+        CANVAS_NOT_GENERATED => 8,
+        CANVAS_QUALITY_BAD => 9,
+        CANVAS_EXPORT_FAILED => 10,
+    };
+}
 our $Feedback_REASON_UNSPECIFIED = 0;
 our $Feedback_INACCURATE_RESPONSE = 1;
 our $Feedback_NOT_RELEVANT = 2;
@@ -193,7 +216,18 @@ our $Feedback_CANVAS_NOT_GENERATED = 8;
 our $Feedback_CANVAS_QUALITY_BAD = 9;
 our $Feedback_CANVAS_EXPORT_FAILED = 10;
 
-# Enum: Feedback::FeedbackSource
+# Enum: Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackSource
+{
+    package Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackSource;
+    use constant {
+        FEEDBACK_SOURCE_UNSPECIFIED => 0,
+        GOOGLE_CONSOLE => 1,
+        GOOGLE_WIDGET => 2,
+        GOOGLE_WEBAPP => 3,
+        GOOGLE_AGENTSPACE_MOBILE => 4,
+        GOOGLE_AGENTSPACE_DESKTOP => 5,
+    };
+}
 our $Feedback_FEEDBACK_SOURCE_UNSPECIFIED = 0;
 our $Feedback_GOOGLE_CONSOLE = 1;
 our $Feedback_GOOGLE_WIDGET = 2;
@@ -305,59 +339,65 @@ Optional. Whether the customer accepted data use terms.
 
 =back
 
-=head3 Enum: Feedback::FeedbackType
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackType
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackType> (e.g. C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackType::FEEDBACK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FEEDBACK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackType::FEEDBACK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<LIKE> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackType::LIKE> => C<1>
 
-=item * C<DISLIKE> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackType::DISLIKE> => C<2>
 
 =back
 
-=head3 Enum: Feedback::Reason
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason> (e.g. C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason::REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason::REASON_UNSPECIFIED> => C<0>
 
-=item * C<INACCURATE_RESPONSE> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason::INACCURATE_RESPONSE> => C<1>
 
-=item * C<NOT_RELEVANT> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason::NOT_RELEVANT> => C<2>
 
-=item * C<INCOMPREHENSIVE> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason::INCOMPREHENSIVE> => C<3>
 
-=item * C<OFFENSIVE_OR_UNSAFE> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason::OFFENSIVE_OR_UNSAFE> => C<4>
 
-=item * C<FORMAT_AND_STYLES> => C<6>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason::FORMAT_AND_STYLES> => C<6>
 
-=item * C<BAD_CITATION> => C<7>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason::BAD_CITATION> => C<7>
 
-=item * C<CANVAS_NOT_GENERATED> => C<8>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason::CANVAS_NOT_GENERATED> => C<8>
 
-=item * C<CANVAS_QUALITY_BAD> => C<9>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason::CANVAS_QUALITY_BAD> => C<9>
 
-=item * C<CANVAS_EXPORT_FAILED> => C<10>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::Reason::CANVAS_EXPORT_FAILED> => C<10>
 
 =back
 
-=head3 Enum: Feedback::FeedbackSource
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackSource
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackSource> (e.g. C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackSource::FEEDBACK_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FEEDBACK_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackSource::FEEDBACK_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_CONSOLE> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackSource::GOOGLE_CONSOLE> => C<1>
 
-=item * C<GOOGLE_WIDGET> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackSource::GOOGLE_WIDGET> => C<2>
 
-=item * C<GOOGLE_WEBAPP> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackSource::GOOGLE_WEBAPP> => C<3>
 
-=item * C<GOOGLE_AGENTSPACE_MOBILE> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackSource::GOOGLE_AGENTSPACE_MOBILE> => C<4>
 
-=item * C<GOOGLE_AGENTSPACE_DESKTOP> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::Feedback::Feedback::FeedbackSource::GOOGLE_AGENTSPACE_DESKTOP> => C<5>
 
 =back
 

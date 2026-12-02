@@ -7,7 +7,7 @@ use Protobuf;
 use Google::Api::Common;
 use Google::Devtools::Artifactregistry::Logging::V1::RequestLog;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Devtools::Artifactregistry::Logging::V1
 
 __END__

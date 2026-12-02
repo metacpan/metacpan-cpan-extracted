@@ -1482,6 +1482,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Agentregistry::V1::AgentregistryService::SearchType ===
+{
+    package Google::Cloud::Agentregistry::V1::AgentregistryService::SearchType;
+    use constant {
+        SEARCH_TYPE_UNSPECIFIED => 0,
+        KEYWORD => 1,
+        SEMANTIC => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Agentregistry::V1::AgentregistryService::ListAgentsRequest ===
@@ -1834,22 +1844,6 @@ EOF
 
 # === Service Client: Google::Cloud::Agentregistry::V1::AgentregistryService::AgentRegistryClient ===
 package Google::Cloud::Agentregistry::V1::AgentregistryService::AgentRegistryClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Agentregistry::V1::AgentregistryService::AgentRegistryClient
-
-Client stub representing the remote C<AgentRegistry> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<agentregistry.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2460,11 +2454,263 @@ Google::Cloud::Agentregistry::V1::AgentregistryService - Compiled Protocol Buffe
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Agentregistry::V1::AgentregistryService::AgentRegistryClient->new();
+    my $resp   = $client->list_agents($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/agentregistry/v1/agentregistry_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Agentregistry::V1::AgentregistryService::AgentRegistryClient
+
+gRPC client stub for C<google.cloud.agentregistry.v1.AgentRegistry> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Agentregistry::V1::AgentregistryService::AgentRegistryClient->new(
+        target      => 'agentregistry.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_agents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListAgents>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListAgentsRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListAgentsResponse> object.
+
+=item * B<search_agents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.SearchAgents>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::SearchAgentsRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::SearchAgentsResponse> object.
+
+=item * B<get_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetAgent>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetAgentRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::Agent::Agent> object.
+
+=item * B<list_endpoints>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListEndpoints>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListEndpointsRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListEndpointsResponse> object.
+
+=item * B<get_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetEndpoint>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetEndpointRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::Endpoint::Endpoint> object.
+
+=item * B<list_mcp_servers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListMcpServers>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListMcpServersRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListMcpServersResponse> object.
+
+=item * B<search_mcp_servers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.SearchMcpServers>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::SearchMcpServersRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::SearchMcpServersResponse> object.
+
+=item * B<get_mcp_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetMcpServer>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetMcpServerRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::McpServer::McpServer> object.
+
+=item * B<list_services>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListServices>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListServicesRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListServicesResponse> object.
+
+=item * B<get_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetService>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetServiceRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::Service::Service> object.
+
+=item * B<create_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.CreateService>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::CreateServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.UpdateService>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::UpdateServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.DeleteService>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::DeleteServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListBindings>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListBindingsRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListBindingsResponse> object.
+
+=item * B<get_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetBinding>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetBindingRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::Binding::Binding> object.
+
+=item * B<create_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.CreateBinding>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::CreateBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.UpdateBinding>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::UpdateBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.DeleteBinding>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::DeleteBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_available_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.FetchAvailableBindings>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::FetchAvailableBindingsRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::FetchAvailableBindingsResponse> object.
+
+=item * B<create_skill>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.CreateSkill>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::CreateSkillRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_skill>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetSkill>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetSkillRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::Skill::Skill> object.
+
+=item * B<update_skill>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.UpdateSkill>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::UpdateSkillRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_skill>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.DeleteSkill>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::DeleteSkillRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_skills>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListSkills>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListSkillsRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListSkillsResponse> object.
+
+=item * B<search_skills>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.SearchSkills>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::SearchSkillsRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::SearchSkillsResponse> object.
+
+=item * B<create_skill_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.CreateSkillRevision>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::CreateSkillRevisionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_skill_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetSkillRevision>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetSkillRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::Skill::SkillRevision> object.
+
+=item * B<delete_skill_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.DeleteSkillRevision>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::DeleteSkillRevisionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_skill_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListSkillRevisions>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListSkillRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListSkillRevisionsResponse> object.
+
+=item * B<get_publisher>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetPublisher>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetPublisherRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::Skill::Publisher> object.
+
+=item * B<list_publishers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListPublishers>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListPublishersRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListPublishersResponse> object.
+
+=item * B<get_ai_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetAiApplication>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetAiApplicationRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AiApplication::AiApplication> object.
+
+=item * B<list_ai_applications>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListAiApplications>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListAiApplicationsRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListAiApplicationsResponse> object.
+
+=item * B<get_ai_application_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetAiApplicationAgent>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetAiApplicationAgentRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::Agent::Agent> object.
+
+=item * B<list_ai_application_agents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListAiApplicationAgents>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListAiApplicationAgentsRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListAiApplicationAgentsResponse> object.
+
+=item * B<get_ai_application_mcp_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetAiApplicationMcpServer>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetAiApplicationMcpServerRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::McpServer::McpServer> object.
+
+=item * B<list_ai_application_mcp_servers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListAiApplicationMcpServers>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListAiApplicationMcpServersRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListAiApplicationMcpServersResponse> object.
+
+=item * B<get_finding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetFinding>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetFindingRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::Finding::Finding> object.
+
+=item * B<list_findings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListFindings>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListFindingsRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListFindingsResponse> object.
+
+=item * B<get_ai_application_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetAiApplicationEndpoint>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetAiApplicationEndpointRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::Endpoint::Endpoint> object.
+
+=item * B<list_ai_application_endpoints>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.ListAiApplicationEndpoints>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListAiApplicationEndpointsRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::AgentregistryService::ListAiApplicationEndpointsResponse> object.
+
+=item * B<get_skill_encryption_spec>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.GetSkillEncryptionSpec>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::GetSkillEncryptionSpecRequest> object (or hashref) and returns a C<Google::Cloud::Agentregistry::V1::SkillEncryptionSpec::SkillEncryptionSpec> object.
+
+=item * B<update_skill_encryption_spec>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.agentregistry.v1.AgentRegistry.UpdateSkillEncryptionSpec>.
+Accepts a C<Google::Cloud::Agentregistry::V1::AgentregistryService::UpdateSkillEncryptionSpecRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Agentregistry::V1::AgentregistryService::SearchType
+
+Enum values are exposed as constants in C<Google::Cloud::Agentregistry::V1::AgentregistryService::SearchType> (e.g. C<Google::Cloud::Agentregistry::V1::AgentregistryService::SearchType::SEARCH_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Agentregistry::V1::AgentregistryService::SearchType::SEARCH_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Agentregistry::V1::AgentregistryService::SearchType::KEYWORD> => C<1>
+
+=item * C<Google::Cloud::Agentregistry::V1::AgentregistryService::SearchType::SEMANTIC> => C<2>
+
+=back
 
 =head1 MESSAGES
 

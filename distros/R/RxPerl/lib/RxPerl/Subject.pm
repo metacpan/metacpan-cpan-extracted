@@ -7,7 +7,7 @@ use base 'RxPerl::Observable';
 use Hash::Ordered;
 use Scalar::Util 'weaken';
 
-our $VERSION = "v6.29.8";
+our $VERSION = "v6.30.0";
 
 # over-rideable
 # sub _on_subscribe {

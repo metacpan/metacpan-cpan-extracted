@@ -154,6 +154,52 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Contentwarehouse::V1::Common::UpdateType ===
+{
+    package Google::Cloud::Contentwarehouse::V1::Common::UpdateType;
+    use constant {
+        UPDATE_TYPE_UNSPECIFIED => 0,
+        UPDATE_TYPE_REPLACE => 1,
+        UPDATE_TYPE_MERGE => 2,
+        UPDATE_TYPE_INSERT_PROPERTIES_BY_NAMES => 3,
+        UPDATE_TYPE_REPLACE_PROPERTIES_BY_NAMES => 4,
+        UPDATE_TYPE_DELETE_PROPERTIES_BY_NAMES => 5,
+        UPDATE_TYPE_MERGE_AND_REPLACE_OR_INSERT_PROPERTIES_BY_NAMES => 6,
+    };
+}
+
+# === Enum: Google::Cloud::Contentwarehouse::V1::Common::DatabaseType ===
+{
+    package Google::Cloud::Contentwarehouse::V1::Common::DatabaseType;
+    use constant {
+        DB_UNKNOWN => 0,
+        DB_INFRA_SPANNER => 1,
+        DB_CLOUD_SQL_POSTGRES => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Contentwarehouse::V1::Common::AccessControlMode ===
+{
+    package Google::Cloud::Contentwarehouse::V1::Common::AccessControlMode;
+    use constant {
+        ACL_MODE_UNKNOWN => 0,
+        ACL_MODE_UNIVERSAL_ACCESS => 1,
+        ACL_MODE_DOCUMENT_LEVEL_ACCESS_CONTROL_BYOID => 2,
+        ACL_MODE_DOCUMENT_LEVEL_ACCESS_CONTROL_GCI => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Contentwarehouse::V1::Common::DocumentCreatorDefaultRole ===
+{
+    package Google::Cloud::Contentwarehouse::V1::Common::DocumentCreatorDefaultRole;
+    use constant {
+        DOCUMENT_CREATOR_DEFAULT_ROLE_UNSPECIFIED => 0,
+        DOCUMENT_ADMIN => 1,
+        DOCUMENT_EDITOR => 2,
+        DOCUMENT_VIEWER => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Contentwarehouse::V1::Common::RequestMetadata ===
@@ -213,6 +259,76 @@ Google::Cloud::Contentwarehouse::V1::Common - Compiled Protocol Buffers messages
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/contentwarehouse/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Contentwarehouse::V1::Common::UpdateType
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::Common::UpdateType> (e.g. C<Google::Cloud::Contentwarehouse::V1::Common::UpdateType::UPDATE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::UpdateType::UPDATE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::UpdateType::UPDATE_TYPE_REPLACE> => C<1>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::UpdateType::UPDATE_TYPE_MERGE> => C<2>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::UpdateType::UPDATE_TYPE_INSERT_PROPERTIES_BY_NAMES> => C<3>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::UpdateType::UPDATE_TYPE_REPLACE_PROPERTIES_BY_NAMES> => C<4>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::UpdateType::UPDATE_TYPE_DELETE_PROPERTIES_BY_NAMES> => C<5>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::UpdateType::UPDATE_TYPE_MERGE_AND_REPLACE_OR_INSERT_PROPERTIES_BY_NAMES> => C<6>
+
+=back
+
+=head2 Google::Cloud::Contentwarehouse::V1::Common::DatabaseType
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::Common::DatabaseType> (e.g. C<Google::Cloud::Contentwarehouse::V1::Common::DatabaseType::DB_UNKNOWN>).
+
+=over 4
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::DatabaseType::DB_UNKNOWN> => C<0>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::DatabaseType::DB_INFRA_SPANNER> => C<1>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::DatabaseType::DB_CLOUD_SQL_POSTGRES> => C<2>
+
+=back
+
+=head2 Google::Cloud::Contentwarehouse::V1::Common::AccessControlMode
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::Common::AccessControlMode> (e.g. C<Google::Cloud::Contentwarehouse::V1::Common::AccessControlMode::ACL_MODE_UNKNOWN>).
+
+=over 4
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::AccessControlMode::ACL_MODE_UNKNOWN> => C<0>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::AccessControlMode::ACL_MODE_UNIVERSAL_ACCESS> => C<1>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::AccessControlMode::ACL_MODE_DOCUMENT_LEVEL_ACCESS_CONTROL_BYOID> => C<2>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::AccessControlMode::ACL_MODE_DOCUMENT_LEVEL_ACCESS_CONTROL_GCI> => C<3>
+
+=back
+
+=head2 Google::Cloud::Contentwarehouse::V1::Common::DocumentCreatorDefaultRole
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::Common::DocumentCreatorDefaultRole> (e.g. C<Google::Cloud::Contentwarehouse::V1::Common::DocumentCreatorDefaultRole::DOCUMENT_CREATOR_DEFAULT_ROLE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::DocumentCreatorDefaultRole::DOCUMENT_CREATOR_DEFAULT_ROLE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::DocumentCreatorDefaultRole::DOCUMENT_ADMIN> => C<1>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::DocumentCreatorDefaultRole::DOCUMENT_EDITOR> => C<2>
+
+=item * C<Google::Cloud::Contentwarehouse::V1::Common::DocumentCreatorDefaultRole::DOCUMENT_VIEWER> => C<3>
+
+=back
 
 =head1 MESSAGES
 

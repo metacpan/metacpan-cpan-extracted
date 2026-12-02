@@ -315,22 +315,6 @@ EOF
 # === Service Client: Google::Iam::V3::AccessPoliciesService::AccessPoliciesClient ===
 package Google::Iam::V3::AccessPoliciesService::AccessPoliciesClient;
 
-=pod
-
-=head2 Service Client: Google::Iam::V3::AccessPoliciesService::AccessPoliciesClient
-
-Client stub representing the remote C<AccessPolicies> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<iam.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -459,11 +443,62 @@ Google::Iam::V3::AccessPoliciesService - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Iam::V3::AccessPoliciesService::AccessPoliciesClient->new();
+    my $resp   = $client->create_access_policy($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/iam/v3/access_policies_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Iam::V3::AccessPoliciesService::AccessPoliciesClient
+
+gRPC client stub for C<google.iam.v3.AccessPolicies> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Iam::V3::AccessPoliciesService::AccessPoliciesClient->new(
+        target      => 'iam.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_access_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.AccessPolicies.CreateAccessPolicy>.
+Accepts a C<Google::Iam::V3::AccessPoliciesService::CreateAccessPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_access_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.AccessPolicies.GetAccessPolicy>.
+Accepts a C<Google::Iam::V3::AccessPoliciesService::GetAccessPolicyRequest> object (or hashref) and returns a C<Google::Iam::V3::AccessPolicyResources::AccessPolicy> object.
+
+=item * B<update_access_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.AccessPolicies.UpdateAccessPolicy>.
+Accepts a C<Google::Iam::V3::AccessPoliciesService::UpdateAccessPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_access_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.AccessPolicies.DeleteAccessPolicy>.
+Accepts a C<Google::Iam::V3::AccessPoliciesService::DeleteAccessPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_access_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.AccessPolicies.ListAccessPolicies>.
+Accepts a C<Google::Iam::V3::AccessPoliciesService::ListAccessPoliciesRequest> object (or hashref) and returns a C<Google::Iam::V3::AccessPoliciesService::ListAccessPoliciesResponse> object.
+
+=item * B<search_access_policy_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.AccessPolicies.SearchAccessPolicyBindings>.
+Accepts a C<Google::Iam::V3::AccessPoliciesService::SearchAccessPolicyBindingsRequest> object (or hashref) and returns a C<Google::Iam::V3::AccessPoliciesService::SearchAccessPolicyBindingsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -1030,22 +1030,6 @@ EOF
 # === Service Client: Google::Cloud::Video::Stitcher::V1::VideoStitcherService::VideoStitcherServiceClient ===
 package Google::Cloud::Video::Stitcher::V1::VideoStitcherService::VideoStitcherServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Video::Stitcher::V1::VideoStitcherService::VideoStitcherServiceClient
-
-Client stub representing the remote C<VideoStitcherService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<video.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1485,11 +1469,182 @@ Google::Cloud::Video::Stitcher::V1::VideoStitcherService - Compiled Protocol Buf
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Video::Stitcher::V1::VideoStitcherService::VideoStitcherServiceClient->new();
+    my $resp   = $client->create_cdn_key($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/video/stitcher/v1/video_stitcher_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Video::Stitcher::V1::VideoStitcherService::VideoStitcherServiceClient
+
+gRPC client stub for C<google.cloud.video.stitcher.v1.VideoStitcherService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Video::Stitcher::V1::VideoStitcherService::VideoStitcherServiceClient->new(
+        target      => 'video.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_cdn_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.CreateCdnKey>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::CreateCdnKeyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_cdn_keys>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.ListCdnKeys>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListCdnKeysRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListCdnKeysResponse> object.
+
+=item * B<get_cdn_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.GetCdnKey>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::GetCdnKeyRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::CdnKeys::CdnKey> object.
+
+=item * B<delete_cdn_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.DeleteCdnKey>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::DeleteCdnKeyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_cdn_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.UpdateCdnKey>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::UpdateCdnKeyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_vod_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.CreateVodSession>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::CreateVodSessionRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::Sessions::VodSession> object.
+
+=item * B<get_vod_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.GetVodSession>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::GetVodSessionRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::Sessions::VodSession> object.
+
+=item * B<list_vod_stitch_details>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.ListVodStitchDetails>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListVodStitchDetailsRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListVodStitchDetailsResponse> object.
+
+=item * B<get_vod_stitch_detail>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.GetVodStitchDetail>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::GetVodStitchDetailRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::StitchDetails::VodStitchDetail> object.
+
+=item * B<list_vod_ad_tag_details>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.ListVodAdTagDetails>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListVodAdTagDetailsRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListVodAdTagDetailsResponse> object.
+
+=item * B<get_vod_ad_tag_detail>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.GetVodAdTagDetail>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::GetVodAdTagDetailRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::AdTagDetails::VodAdTagDetail> object.
+
+=item * B<list_live_ad_tag_details>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.ListLiveAdTagDetails>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListLiveAdTagDetailsRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListLiveAdTagDetailsResponse> object.
+
+=item * B<get_live_ad_tag_detail>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.GetLiveAdTagDetail>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::GetLiveAdTagDetailRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::AdTagDetails::LiveAdTagDetail> object.
+
+=item * B<create_slate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.CreateSlate>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::CreateSlateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_slates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.ListSlates>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListSlatesRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListSlatesResponse> object.
+
+=item * B<get_slate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.GetSlate>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::GetSlateRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::Slates::Slate> object.
+
+=item * B<update_slate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.UpdateSlate>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::UpdateSlateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_slate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.DeleteSlate>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::DeleteSlateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_live_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.CreateLiveSession>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::CreateLiveSessionRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::Sessions::LiveSession> object.
+
+=item * B<get_live_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.GetLiveSession>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::GetLiveSessionRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::Sessions::LiveSession> object.
+
+=item * B<create_live_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.CreateLiveConfig>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::CreateLiveConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_live_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.ListLiveConfigs>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListLiveConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListLiveConfigsResponse> object.
+
+=item * B<get_live_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.GetLiveConfig>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::GetLiveConfigRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig> object.
+
+=item * B<delete_live_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.DeleteLiveConfig>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::DeleteLiveConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_live_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.UpdateLiveConfig>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::UpdateLiveConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_vod_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.CreateVodConfig>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::CreateVodConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_vod_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.ListVodConfigs>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListVodConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::ListVodConfigsResponse> object.
+
+=item * B<get_vod_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.GetVodConfig>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::GetVodConfigRequest> object (or hashref) and returns a C<Google::Cloud::Video::Stitcher::V1::VodConfigs::VodConfig> object.
+
+=item * B<delete_vod_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.DeleteVodConfig>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::DeleteVodConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_vod_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.stitcher.v1.VideoStitcherService.UpdateVodConfig>.
+Accepts a C<Google::Cloud::Video::Stitcher::V1::VideoStitcherService::UpdateVodConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

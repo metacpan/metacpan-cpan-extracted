@@ -52,6 +52,22 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Deploy::V1::LogEnums::Type ===
+{
+    package Google::Cloud::Deploy::V1::LogEnums::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TYPE_PUBSUB_NOTIFICATION_FAILURE => 1,
+        TYPE_RESOURCE_STATE_CHANGE => 3,
+        TYPE_PROCESS_ABORTED => 4,
+        TYPE_RESTRICTION_VIOLATED => 5,
+        TYPE_RESOURCE_DELETED => 6,
+        TYPE_ROLLOUT_UPDATE => 7,
+        TYPE_DEPLOY_POLICY_EVALUATION => 8,
+        TYPE_RENDER_STATUES_CHANGE => 2,
+    };
+}
+
 # Message definitions
 
 1;
@@ -69,6 +85,34 @@ Google::Cloud::Deploy::V1::LogEnums - Compiled Protocol Buffers messages for goo
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/deploy/v1/log_enums.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Deploy::V1::LogEnums::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::LogEnums::Type> (e.g. C<Google::Cloud::Deploy::V1::LogEnums::Type::TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Deploy::V1::LogEnums::Type::TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Deploy::V1::LogEnums::Type::TYPE_PUBSUB_NOTIFICATION_FAILURE> => C<1>
+
+=item * C<Google::Cloud::Deploy::V1::LogEnums::Type::TYPE_RESOURCE_STATE_CHANGE> => C<3>
+
+=item * C<Google::Cloud::Deploy::V1::LogEnums::Type::TYPE_PROCESS_ABORTED> => C<4>
+
+=item * C<Google::Cloud::Deploy::V1::LogEnums::Type::TYPE_RESTRICTION_VIOLATED> => C<5>
+
+=item * C<Google::Cloud::Deploy::V1::LogEnums::Type::TYPE_RESOURCE_DELETED> => C<6>
+
+=item * C<Google::Cloud::Deploy::V1::LogEnums::Type::TYPE_ROLLOUT_UPDATE> => C<7>
+
+=item * C<Google::Cloud::Deploy::V1::LogEnums::Type::TYPE_DEPLOY_POLICY_EVALUATION> => C<8>
+
+=item * C<Google::Cloud::Deploy::V1::LogEnums::Type::TYPE_RENDER_STATUES_CHANGE> => C<2>
+
+=back
 
 =head1 SEE ALSO
 

@@ -179,6 +179,35 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Apigeeconnect::V1::Tether::Action ===
+{
+    package Google::Cloud::Apigeeconnect::V1::Tether::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        OPEN_NEW_STREAM => 1,
+    };
+}
+
+# === Enum: Google::Cloud::Apigeeconnect::V1::Tether::TetherEndpoint ===
+{
+    package Google::Cloud::Apigeeconnect::V1::Tether::TetherEndpoint;
+    use constant {
+        TETHER_ENDPOINT_UNSPECIFIED => 0,
+        APIGEE_MART => 1,
+        APIGEE_RUNTIME => 2,
+        APIGEE_MINT_RATING => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Apigeeconnect::V1::Tether::Scheme ===
+{
+    package Google::Cloud::Apigeeconnect::V1::Tether::Scheme;
+    use constant {
+        SCHEME_UNSPECIFIED => 0,
+        HTTPS => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Apigeeconnect::V1::Tether::EgressRequest ===
@@ -240,22 +269,6 @@ EOF
 
 # === Service Client: Google::Cloud::Apigeeconnect::V1::Tether::TetherClient ===
 package Google::Cloud::Apigeeconnect::V1::Tether::TetherClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Apigeeconnect::V1::Tether::TetherClient
-
-Client stub representing the remote C<Tether> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<apigeeconnect.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -320,11 +333,79 @@ Google::Cloud::Apigeeconnect::V1::Tether - Compiled Protocol Buffers messages fo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Apigeeconnect::V1::Tether::TetherClient->new();
+    my $resp   = $client->egress($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apigeeconnect/v1/tether.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Apigeeconnect::V1::Tether::TetherClient
+
+gRPC client stub for C<google.cloud.apigeeconnect.v1.Tether> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Apigeeconnect::V1::Tether::TetherClient->new(
+        target      => 'apigeeconnect.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<egress>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigeeconnect.v1.Tether.Egress>.
+Accepts a C<Google::Cloud::Apigeeconnect::V1::Tether::EgressResponse> object (or hashref) and returns a C<Google::Cloud::Apigeeconnect::V1::Tether::EgressRequest> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Apigeeconnect::V1::Tether::Action
+
+Enum values are exposed as constants in C<Google::Cloud::Apigeeconnect::V1::Tether::Action> (e.g. C<Google::Cloud::Apigeeconnect::V1::Tether::Action::ACTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apigeeconnect::V1::Tether::Action::ACTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apigeeconnect::V1::Tether::Action::OPEN_NEW_STREAM> => C<1>
+
+=back
+
+=head2 Google::Cloud::Apigeeconnect::V1::Tether::TetherEndpoint
+
+Enum values are exposed as constants in C<Google::Cloud::Apigeeconnect::V1::Tether::TetherEndpoint> (e.g. C<Google::Cloud::Apigeeconnect::V1::Tether::TetherEndpoint::TETHER_ENDPOINT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apigeeconnect::V1::Tether::TetherEndpoint::TETHER_ENDPOINT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apigeeconnect::V1::Tether::TetherEndpoint::APIGEE_MART> => C<1>
+
+=item * C<Google::Cloud::Apigeeconnect::V1::Tether::TetherEndpoint::APIGEE_RUNTIME> => C<2>
+
+=item * C<Google::Cloud::Apigeeconnect::V1::Tether::TetherEndpoint::APIGEE_MINT_RATING> => C<3>
+
+=back
+
+=head2 Google::Cloud::Apigeeconnect::V1::Tether::Scheme
+
+Enum values are exposed as constants in C<Google::Cloud::Apigeeconnect::V1::Tether::Scheme> (e.g. C<Google::Cloud::Apigeeconnect::V1::Tether::Scheme::SCHEME_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apigeeconnect::V1::Tether::Scheme::SCHEME_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apigeeconnect::V1::Tether::Scheme::HTTPS> => C<1>
+
+=back
 
 =head1 MESSAGES
 

@@ -1189,22 +1189,6 @@ EOF
 # === Service Client: Google::Firestore::Admin::V1::FirestoreAdmin::FirestoreAdminClient ===
 package Google::Firestore::Admin::V1::FirestoreAdmin::FirestoreAdminClient;
 
-=pod
-
-=head2 Service Client: Google::Firestore::Admin::V1::FirestoreAdmin::FirestoreAdminClient
-
-Client stub representing the remote C<FirestoreAdmin> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<firestore.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1669,11 +1653,192 @@ Google::Firestore::Admin::V1::FirestoreAdmin - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Firestore::Admin::V1::FirestoreAdmin::FirestoreAdminClient->new();
+    my $resp   = $client->create_index($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/firestore/admin/v1/firestore_admin.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Firestore::Admin::V1::FirestoreAdmin::FirestoreAdminClient
+
+gRPC client stub for C<google.firestore.admin.v1.FirestoreAdmin> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Firestore::Admin::V1::FirestoreAdmin::FirestoreAdminClient->new(
+        target      => 'firestore.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.CreateIndex>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::CreateIndexRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_indexes>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.ListIndexes>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::ListIndexesRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::FirestoreAdmin::ListIndexesResponse> object.
+
+=item * B<get_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.GetIndex>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::GetIndexRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::Index::Index> object.
+
+=item * B<delete_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.DeleteIndex>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::DeleteIndexRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_field>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.GetField>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::GetFieldRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::Field::Field> object.
+
+=item * B<update_field>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.UpdateField>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::UpdateFieldRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_fields>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.ListFields>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::ListFieldsRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::FirestoreAdmin::ListFieldsResponse> object.
+
+=item * B<export_documents>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.ExportDocuments>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::ExportDocumentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_documents>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.ImportDocuments>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::ImportDocumentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<bulk_delete_documents>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.BulkDeleteDocuments>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::BulkDeleteDocumentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.CreateDatabase>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::CreateDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.GetDatabase>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::GetDatabaseRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::Database::Database> object.
+
+=item * B<list_databases>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.ListDatabases>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::ListDatabasesRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::FirestoreAdmin::ListDatabasesResponse> object.
+
+=item * B<update_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.UpdateDatabase>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::UpdateDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.DeleteDatabase>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::DeleteDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_user_creds>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.CreateUserCreds>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::CreateUserCredsRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::UserCreds::UserCreds> object.
+
+=item * B<get_user_creds>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.GetUserCreds>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::GetUserCredsRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::UserCreds::UserCreds> object.
+
+=item * B<list_user_creds>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.ListUserCreds>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::ListUserCredsRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::FirestoreAdmin::ListUserCredsResponse> object.
+
+=item * B<enable_user_creds>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.EnableUserCreds>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::EnableUserCredsRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::UserCreds::UserCreds> object.
+
+=item * B<disable_user_creds>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.DisableUserCreds>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::DisableUserCredsRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::UserCreds::UserCreds> object.
+
+=item * B<reset_user_password>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.ResetUserPassword>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::ResetUserPasswordRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::UserCreds::UserCreds> object.
+
+=item * B<delete_user_creds>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.DeleteUserCreds>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::DeleteUserCredsRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.GetBackup>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::GetBackupRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::Backup::Backup> object.
+
+=item * B<list_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.ListBackups>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::ListBackupsRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::FirestoreAdmin::ListBackupsResponse> object.
+
+=item * B<delete_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.DeleteBackup>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::DeleteBackupRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<restore_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.RestoreDatabase>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::RestoreDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_backup_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.CreateBackupSchedule>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::CreateBackupScheduleRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::Schedule::BackupSchedule> object.
+
+=item * B<get_backup_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.GetBackupSchedule>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::GetBackupScheduleRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::Schedule::BackupSchedule> object.
+
+=item * B<list_backup_schedules>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.ListBackupSchedules>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::ListBackupSchedulesRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::FirestoreAdmin::ListBackupSchedulesResponse> object.
+
+=item * B<update_backup_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.UpdateBackupSchedule>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::UpdateBackupScheduleRequest> object (or hashref) and returns a C<Google::Firestore::Admin::V1::Schedule::BackupSchedule> object.
+
+=item * B<delete_backup_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.DeleteBackupSchedule>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::DeleteBackupScheduleRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<clone_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.admin.v1.FirestoreAdmin.CloneDatabase>.
+Accepts a C<Google::Firestore::Admin::V1::FirestoreAdmin::CloneDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

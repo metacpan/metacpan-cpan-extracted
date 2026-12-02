@@ -113,7 +113,17 @@ EOF
     # Field: connection_state Type: 14 (.google.cloud.cloudcontrolspartner.v1.EkmConnection.ConnectionState)
     # Field: connection_error Type: 11 (.google.cloud.cloudcontrolspartner.v1.EkmConnection.ConnectionError)
 
-# Enum: EkmConnection::ConnectionState
+# Enum: Google::Cloud::Cloudcontrolspartner::V1::EkmConnections::EkmConnection::ConnectionState
+{
+    package Google::Cloud::Cloudcontrolspartner::V1::EkmConnections::EkmConnection::ConnectionState;
+    use constant {
+        CONNECTION_STATE_UNSPECIFIED => 0,
+        AVAILABLE => 1,
+        NOT_AVAILABLE => 2,
+        ERROR => 3,
+        PERMISSION_DENIED => 4,
+    };
+}
 our $EkmConnection_CONNECTION_STATE_UNSPECIFIED = 0;
 our $EkmConnection_AVAILABLE = 1;
 our $EkmConnection_NOT_AVAILABLE = 2;
@@ -232,19 +242,21 @@ The connection error that occurred if any
 
 =back
 
-=head3 Enum: EkmConnection::ConnectionState
+=head3 Enum: Google::Cloud::Cloudcontrolspartner::V1::EkmConnections::EkmConnection::ConnectionState
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudcontrolspartner::V1::EkmConnections::EkmConnection::ConnectionState> (e.g. C<Google::Cloud::Cloudcontrolspartner::V1::EkmConnections::EkmConnection::ConnectionState::CONNECTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::EkmConnections::EkmConnection::ConnectionState::CONNECTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<AVAILABLE> => C<1>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::EkmConnections::EkmConnection::ConnectionState::AVAILABLE> => C<1>
 
-=item * C<NOT_AVAILABLE> => C<2>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::EkmConnections::EkmConnection::ConnectionState::NOT_AVAILABLE> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::EkmConnections::EkmConnection::ConnectionState::ERROR> => C<3>
 
-=item * C<PERMISSION_DENIED> => C<4>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::EkmConnections::EkmConnection::ConnectionState::PERMISSION_DENIED> => C<4>
 
 =back
 

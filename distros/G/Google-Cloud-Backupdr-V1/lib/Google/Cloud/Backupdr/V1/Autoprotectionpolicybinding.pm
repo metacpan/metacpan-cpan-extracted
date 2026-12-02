@@ -239,7 +239,16 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: etag Type: 9 ()
 
-# Enum: AutoProtectionPolicyBinding::State
+# Enum: Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::AutoProtectionPolicyBinding::State
+{
+    package Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::AutoProtectionPolicyBinding::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETION_INITIATED => 3,
+    };
+}
 our $AutoProtectionPolicyBinding_STATE_UNSPECIFIED = 0;
 our $AutoProtectionPolicyBinding_CREATING = 1;
 our $AutoProtectionPolicyBinding_ACTIVE = 2;
@@ -389,17 +398,19 @@ If this is provided on update, it must match the server's etag.
 
 =back
 
-=head3 Enum: AutoProtectionPolicyBinding::State
+=head3 Enum: Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::AutoProtectionPolicyBinding::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::AutoProtectionPolicyBinding::State> (e.g. C<Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::AutoProtectionPolicyBinding::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::AutoProtectionPolicyBinding::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::AutoProtectionPolicyBinding::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::AutoProtectionPolicyBinding::State::ACTIVE> => C<2>
 
-=item * C<DELETION_INITIATED> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::AutoProtectionPolicyBinding::State::DELETION_INITIATED> => C<3>
 
 =back
 

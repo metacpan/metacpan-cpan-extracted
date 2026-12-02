@@ -248,7 +248,19 @@ EOF
     # Field: retry_number Type: 5 ()
     # Field: repeat_number Type: 5 ()
 
-# Enum: TestCase::Result
+# Enum: Google::Devtools::Resultstore::V2::TestSuite::TestCase::Result
+{
+    package Google::Devtools::Resultstore::V2::TestSuite::TestCase::Result;
+    use constant {
+        RESULT_UNSPECIFIED => 0,
+        COMPLETED => 1,
+        INTERRUPTED => 2,
+        CANCELLED => 3,
+        FILTERED => 4,
+        SKIPPED => 5,
+        SUPPRESSED => 6,
+    };
+}
 our $TestCase_RESULT_UNSPECIFIED = 0;
 our $TestCase_COMPLETED = 1;
 our $TestCase_INTERRUPTED = 2;
@@ -487,23 +499,25 @@ were requested.
 
 =back
 
-=head3 Enum: TestCase::Result
+=head3 Enum: Google::Devtools::Resultstore::V2::TestSuite::TestCase::Result
+
+Enum values are exposed as constants in C<Google::Devtools::Resultstore::V2::TestSuite::TestCase::Result> (e.g. C<Google::Devtools::Resultstore::V2::TestSuite::TestCase::Result::RESULT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESULT_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Resultstore::V2::TestSuite::TestCase::Result::RESULT_UNSPECIFIED> => C<0>
 
-=item * C<COMPLETED> => C<1>
+=item * C<Google::Devtools::Resultstore::V2::TestSuite::TestCase::Result::COMPLETED> => C<1>
 
-=item * C<INTERRUPTED> => C<2>
+=item * C<Google::Devtools::Resultstore::V2::TestSuite::TestCase::Result::INTERRUPTED> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Devtools::Resultstore::V2::TestSuite::TestCase::Result::CANCELLED> => C<3>
 
-=item * C<FILTERED> => C<4>
+=item * C<Google::Devtools::Resultstore::V2::TestSuite::TestCase::Result::FILTERED> => C<4>
 
-=item * C<SKIPPED> => C<5>
+=item * C<Google::Devtools::Resultstore::V2::TestSuite::TestCase::Result::SKIPPED> => C<5>
 
-=item * C<SUPPRESSED> => C<6>
+=item * C<Google::Devtools::Resultstore::V2::TestSuite::TestCase::Result::SUPPRESSED> => C<6>
 
 =back
 

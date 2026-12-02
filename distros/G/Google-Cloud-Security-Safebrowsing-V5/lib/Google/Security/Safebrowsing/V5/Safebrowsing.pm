@@ -566,6 +566,39 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Security::Safebrowsing::V5::Safebrowsing::ThreatType ===
+{
+    package Google::Security::Safebrowsing::V5::Safebrowsing::ThreatType;
+    use constant {
+        THREAT_TYPE_UNSPECIFIED => 0,
+        MALWARE => 1,
+        SOCIAL_ENGINEERING => 2,
+        UNWANTED_SOFTWARE => 3,
+        POTENTIALLY_HARMFUL_APPLICATION => 4,
+    };
+}
+
+# === Enum: Google::Security::Safebrowsing::V5::Safebrowsing::LikelySafeType ===
+{
+    package Google::Security::Safebrowsing::V5::Safebrowsing::LikelySafeType;
+    use constant {
+        LIKELY_SAFE_TYPE_UNSPECIFIED => 0,
+        GENERAL_BROWSING => 1,
+        CSD => 2,
+        DOWNLOAD => 3,
+    };
+}
+
+# === Enum: Google::Security::Safebrowsing::V5::Safebrowsing::ThreatAttribute ===
+{
+    package Google::Security::Safebrowsing::V5::Safebrowsing::ThreatAttribute;
+    use constant {
+        THREAT_ATTRIBUTE_UNSPECIFIED => 0,
+        CANARY => 1,
+        FRAME_ONLY => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Security::Safebrowsing::V5::Safebrowsing::SearchHashesRequest ===
@@ -632,7 +665,17 @@ EOF
     # Field: description Type: 9 ()
     # Field: hash_length Type: 14 (.google.security.safebrowsing.v5.HashListMetadata.HashLength)
 
-# Enum: HashListMetadata::HashLength
+# Enum: Google::Security::Safebrowsing::V5::Safebrowsing::HashListMetadata::HashLength
+{
+    package Google::Security::Safebrowsing::V5::Safebrowsing::HashListMetadata::HashLength;
+    use constant {
+        HASH_LENGTH_UNSPECIFIED => 0,
+        FOUR_BYTES => 2,
+        EIGHT_BYTES => 3,
+        SIXTEEN_BYTES => 4,
+        THIRTY_TWO_BYTES => 5,
+    };
+}
 our $HashListMetadata_HASH_LENGTH_UNSPECIFIED = 0;
 our $HashListMetadata_FOUR_BYTES = 2;
 our $HashListMetadata_EIGHT_BYTES = 3;
@@ -675,22 +718,6 @@ our $HashListMetadata_THIRTY_TWO_BYTES = 5;
 
 # === Service Client: Google::Security::Safebrowsing::V5::Safebrowsing::SafeBrowsingClient ===
 package Google::Security::Safebrowsing::V5::Safebrowsing::SafeBrowsingClient;
-
-=pod
-
-=head2 Service Client: Google::Security::Safebrowsing::V5::Safebrowsing::SafeBrowsingClient
-
-Client stub representing the remote C<SafeBrowsing> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<security.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -791,11 +818,102 @@ Google::Security::Safebrowsing::V5::Safebrowsing - Compiled Protocol Buffers mes
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Security::Safebrowsing::V5::Safebrowsing::SafeBrowsingClient->new();
+    my $resp   = $client->search_hashes($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/security/safebrowsing/v5/safebrowsing.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Security::Safebrowsing::V5::Safebrowsing::SafeBrowsingClient
+
+gRPC client stub for C<google.security.safebrowsing.v5.SafeBrowsing> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Security::Safebrowsing::V5::Safebrowsing::SafeBrowsingClient->new(
+        target      => 'security.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<search_hashes>( $request | \%args )
+
+Invokes gRPC RPC C<google.security.safebrowsing.v5.SafeBrowsing.SearchHashes>.
+Accepts a C<Google::Security::Safebrowsing::V5::Safebrowsing::SearchHashesRequest> object (or hashref) and returns a C<Google::Security::Safebrowsing::V5::Safebrowsing::SearchHashesResponse> object.
+
+=item * B<get_hash_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.security.safebrowsing.v5.SafeBrowsing.GetHashList>.
+Accepts a C<Google::Security::Safebrowsing::V5::Safebrowsing::GetHashListRequest> object (or hashref) and returns a C<Google::Security::Safebrowsing::V5::Safebrowsing::HashList> object.
+
+=item * B<list_hash_lists>( $request | \%args )
+
+Invokes gRPC RPC C<google.security.safebrowsing.v5.SafeBrowsing.ListHashLists>.
+Accepts a C<Google::Security::Safebrowsing::V5::Safebrowsing::ListHashListsRequest> object (or hashref) and returns a C<Google::Security::Safebrowsing::V5::Safebrowsing::ListHashListsResponse> object.
+
+=item * B<batch_get_hash_lists>( $request | \%args )
+
+Invokes gRPC RPC C<google.security.safebrowsing.v5.SafeBrowsing.BatchGetHashLists>.
+Accepts a C<Google::Security::Safebrowsing::V5::Safebrowsing::BatchGetHashListsRequest> object (or hashref) and returns a C<Google::Security::Safebrowsing::V5::Safebrowsing::BatchGetHashListsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Security::Safebrowsing::V5::Safebrowsing::ThreatType
+
+Enum values are exposed as constants in C<Google::Security::Safebrowsing::V5::Safebrowsing::ThreatType> (e.g. C<Google::Security::Safebrowsing::V5::Safebrowsing::ThreatType::THREAT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::ThreatType::THREAT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::ThreatType::MALWARE> => C<1>
+
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::ThreatType::SOCIAL_ENGINEERING> => C<2>
+
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::ThreatType::UNWANTED_SOFTWARE> => C<3>
+
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::ThreatType::POTENTIALLY_HARMFUL_APPLICATION> => C<4>
+
+=back
+
+=head2 Google::Security::Safebrowsing::V5::Safebrowsing::LikelySafeType
+
+Enum values are exposed as constants in C<Google::Security::Safebrowsing::V5::Safebrowsing::LikelySafeType> (e.g. C<Google::Security::Safebrowsing::V5::Safebrowsing::LikelySafeType::LIKELY_SAFE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::LikelySafeType::LIKELY_SAFE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::LikelySafeType::GENERAL_BROWSING> => C<1>
+
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::LikelySafeType::CSD> => C<2>
+
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::LikelySafeType::DOWNLOAD> => C<3>
+
+=back
+
+=head2 Google::Security::Safebrowsing::V5::Safebrowsing::ThreatAttribute
+
+Enum values are exposed as constants in C<Google::Security::Safebrowsing::V5::Safebrowsing::ThreatAttribute> (e.g. C<Google::Security::Safebrowsing::V5::Safebrowsing::ThreatAttribute::THREAT_ATTRIBUTE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::ThreatAttribute::THREAT_ATTRIBUTE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::ThreatAttribute::CANARY> => C<1>
+
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::ThreatAttribute::FRAME_ONLY> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1235,19 +1353,21 @@ with a distinct name and respective hash length set.
 
 =back
 
-=head3 Enum: HashListMetadata::HashLength
+=head3 Enum: Google::Security::Safebrowsing::V5::Safebrowsing::HashListMetadata::HashLength
+
+Enum values are exposed as constants in C<Google::Security::Safebrowsing::V5::Safebrowsing::HashListMetadata::HashLength> (e.g. C<Google::Security::Safebrowsing::V5::Safebrowsing::HashListMetadata::HashLength::HASH_LENGTH_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HASH_LENGTH_UNSPECIFIED> => C<0>
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::HashListMetadata::HashLength::HASH_LENGTH_UNSPECIFIED> => C<0>
 
-=item * C<FOUR_BYTES> => C<2>
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::HashListMetadata::HashLength::FOUR_BYTES> => C<2>
 
-=item * C<EIGHT_BYTES> => C<3>
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::HashListMetadata::HashLength::EIGHT_BYTES> => C<3>
 
-=item * C<SIXTEEN_BYTES> => C<4>
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::HashListMetadata::HashLength::SIXTEEN_BYTES> => C<4>
 
-=item * C<THIRTY_TWO_BYTES> => C<5>
+=item * C<Google::Security::Safebrowsing::V5::Safebrowsing::HashListMetadata::HashLength::THIRTY_TWO_BYTES> => C<5>
 
 =back
 

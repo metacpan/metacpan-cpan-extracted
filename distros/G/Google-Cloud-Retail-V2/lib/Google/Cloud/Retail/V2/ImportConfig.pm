@@ -411,7 +411,15 @@ EOF
     # Field: reconciliation_mode Type: 14 (.google.cloud.retail.v2.ImportProductsRequest.ReconciliationMode)
     # Field: notification_pubsub_topic Type: 9 ()
 
-# Enum: ImportProductsRequest::ReconciliationMode
+# Enum: Google::Cloud::Retail::V2::ImportConfig::ImportProductsRequest::ReconciliationMode
+{
+    package Google::Cloud::Retail::V2::ImportConfig::ImportProductsRequest::ReconciliationMode;
+    use constant {
+        RECONCILIATION_MODE_UNSPECIFIED => 0,
+        INCREMENTAL => 1,
+        FULL => 2,
+    };
+}
 our $ImportProductsRequest_RECONCILIATION_MODE_UNSPECIFIED = 0;
 our $ImportProductsRequest_INCREMENTAL = 1;
 our $ImportProductsRequest_FULL = 2;
@@ -781,15 +789,17 @@ is set to `FULL`.
 
 =back
 
-=head3 Enum: ImportProductsRequest::ReconciliationMode
+=head3 Enum: Google::Cloud::Retail::V2::ImportConfig::ImportProductsRequest::ReconciliationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::ImportConfig::ImportProductsRequest::ReconciliationMode> (e.g. C<Google::Cloud::Retail::V2::ImportConfig::ImportProductsRequest::ReconciliationMode::RECONCILIATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RECONCILIATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::ImportConfig::ImportProductsRequest::ReconciliationMode::RECONCILIATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<INCREMENTAL> => C<1>
+=item * C<Google::Cloud::Retail::V2::ImportConfig::ImportProductsRequest::ReconciliationMode::INCREMENTAL> => C<1>
 
-=item * C<FULL> => C<2>
+=item * C<Google::Cloud::Retail::V2::ImportConfig::ImportProductsRequest::ReconciliationMode::FULL> => C<2>
 
 =back
 

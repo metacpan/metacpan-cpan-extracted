@@ -13,11 +13,11 @@ use Google::Api::Common;
 use Google::Cloud::Pubsublite::V1::Common;
 use Google::Cloud::Pubsublite::V1::Publisher;
 use Google::Cloud::Pubsublite::V1::TopicStats;
-use Google::Cloud::Pubsublite::V1::Cursor;
-use Google::Cloud::Pubsublite::V1::Subscriber;
 use Google::Cloud::Pubsublite::V1::Admin;
+use Google::Cloud::Pubsublite::V1::Subscriber;
+use Google::Cloud::Pubsublite::V1::Cursor;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

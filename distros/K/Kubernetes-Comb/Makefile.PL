@@ -17,9 +17,9 @@ my %WriteMakefileArgs = (
   "NAME" => "Kubernetes::Comb",
   "PREREQ_PM" => {
     "Future" => 0,
-    "IO::K8s" => "1.109",
+    "IO::K8s" => "1.113",
     "JSON::MaybeXS" => 0,
-    "Kubernetes::REST" => "1.109",
+    "Kubernetes::REST" => "1.113",
     "Module::Runtime" => 0,
     "Moo" => 0,
     "Path::Tiny" => 0,
@@ -30,7 +30,7 @@ my %WriteMakefileArgs = (
   "TEST_REQUIRES" => {
     "Test::More" => 0
   },
-  "VERSION" => "0.002",
+  "VERSION" => "0.003",
   "test" => {
     "TESTS" => "t/*.t t/integration/*.t"
   }
@@ -39,9 +39,9 @@ my %WriteMakefileArgs = (
 
 my %FallbackPrereqs = (
   "Future" => 0,
-  "IO::K8s" => "1.109",
+  "IO::K8s" => "1.113",
   "JSON::MaybeXS" => 0,
-  "Kubernetes::REST" => "1.109",
+  "Kubernetes::REST" => "1.113",
   "Module::Runtime" => 0,
   "Moo" => 0,
   "Path::Tiny" => 0,

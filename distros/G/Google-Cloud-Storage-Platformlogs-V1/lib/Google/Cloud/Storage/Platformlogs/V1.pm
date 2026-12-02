@@ -7,7 +7,7 @@ use Protobuf;
 use Google::Api::Common;
 use Google::Storage::Platformlogs::V1::RelocateBucketError;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Storage::Platformlogs::V1
 
 __END__

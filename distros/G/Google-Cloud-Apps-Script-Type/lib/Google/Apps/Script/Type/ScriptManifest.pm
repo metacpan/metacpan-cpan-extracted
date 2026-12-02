@@ -113,6 +113,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Apps::Script::Type::ScriptManifest::HttpAuthorizationHeader ===
+{
+    package Google::Apps::Script::Type::ScriptManifest::HttpAuthorizationHeader;
+    use constant {
+        HTTP_AUTHORIZATION_HEADER_UNSPECIFIED => 0,
+        SYSTEM_ID_TOKEN => 1,
+        USER_ID_TOKEN => 2,
+        NONE => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Apps::Script::Type::ScriptManifest::CommonAddOnManifest ===
@@ -171,6 +182,24 @@ Google::Apps::Script::Type::ScriptManifest - Compiled Protocol Buffers messages 
 Auto-generated L<Protobuf> message classes compiled from C<google/apps/script/type/script_manifest.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Apps::Script::Type::ScriptManifest::HttpAuthorizationHeader
+
+Enum values are exposed as constants in C<Google::Apps::Script::Type::ScriptManifest::HttpAuthorizationHeader> (e.g. C<Google::Apps::Script::Type::ScriptManifest::HttpAuthorizationHeader::HTTP_AUTHORIZATION_HEADER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Apps::Script::Type::ScriptManifest::HttpAuthorizationHeader::HTTP_AUTHORIZATION_HEADER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Apps::Script::Type::ScriptManifest::HttpAuthorizationHeader::SYSTEM_ID_TOKEN> => C<1>
+
+=item * C<Google::Apps::Script::Type::ScriptManifest::HttpAuthorizationHeader::USER_ID_TOKEN> => C<2>
+
+=item * C<Google::Apps::Script::Type::ScriptManifest::HttpAuthorizationHeader::NONE> => C<3>
+
+=back
 
 =head1 MESSAGES
 

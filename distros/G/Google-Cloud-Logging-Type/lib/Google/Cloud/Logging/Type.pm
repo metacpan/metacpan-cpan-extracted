@@ -8,7 +8,7 @@ use Google::Api::Common;
 use Google::Logging::Type::LogSeverity;
 use Google::Logging::Type::HttpRequest;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Logging::Type
 
 __END__

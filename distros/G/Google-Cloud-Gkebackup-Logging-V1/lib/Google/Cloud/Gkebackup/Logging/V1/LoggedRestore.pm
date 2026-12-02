@@ -87,7 +87,19 @@ EOF
     # Field: state Type: 14 (.google.cloud.gkebackup.logging.v1.LoggedRestore.State)
     # Field: state_reason Type: 9 ()
 
-# Enum: LoggedRestore::State
+# Enum: Google::Cloud::Gkebackup::Logging::V1::LoggedRestore::LoggedRestore::State
+{
+    package Google::Cloud::Gkebackup::Logging::V1::LoggedRestore::LoggedRestore::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        IN_PROGRESS => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        DELETING => 5,
+        VALIDATING => 6,
+    };
+}
 our $LoggedRestore_STATE_UNSPECIFIED = 0;
 our $LoggedRestore_CREATING = 1;
 our $LoggedRestore_IN_PROGRESS = 2;
@@ -180,23 +192,25 @@ Human-readable description of why the Restore is in its current state.
 
 =back
 
-=head3 Enum: LoggedRestore::State
+=head3 Enum: Google::Cloud::Gkebackup::Logging::V1::LoggedRestore::LoggedRestore::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::Logging::V1::LoggedRestore::LoggedRestore::State> (e.g. C<Google::Cloud::Gkebackup::Logging::V1::LoggedRestore::LoggedRestore::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedRestore::LoggedRestore::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedRestore::LoggedRestore::State::CREATING> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedRestore::LoggedRestore::State::IN_PROGRESS> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedRestore::LoggedRestore::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedRestore::LoggedRestore::State::FAILED> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedRestore::LoggedRestore::State::DELETING> => C<5>
 
-=item * C<VALIDATING> => C<6>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedRestore::LoggedRestore::State::VALIDATING> => C<6>
 
 =back
 

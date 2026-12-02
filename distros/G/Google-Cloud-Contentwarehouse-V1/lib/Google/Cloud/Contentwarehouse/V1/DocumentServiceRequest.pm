@@ -390,7 +390,15 @@ EOF
     # Field: total_result_size Type: 14 (.google.cloud.contentwarehouse.v1.SearchDocumentsRequest.TotalResultSize)
     # Field: qa_size_limit Type: 5 ()
 
-# Enum: SearchDocumentsRequest::TotalResultSize
+# Enum: Google::Cloud::Contentwarehouse::V1::DocumentServiceRequest::SearchDocumentsRequest::TotalResultSize
+{
+    package Google::Cloud::Contentwarehouse::V1::DocumentServiceRequest::SearchDocumentsRequest::TotalResultSize;
+    use constant {
+        TOTAL_RESULT_SIZE_UNSPECIFIED => 0,
+        ESTIMATED_SIZE => 1,
+        ACTUAL_SIZE => 2,
+    };
+}
 our $SearchDocumentsRequest_TOTAL_RESULT_SIZE_UNSPECIFIED = 0;
 our $SearchDocumentsRequest_ESTIMATED_SIZE = 1;
 our $SearchDocumentsRequest_ACTUAL_SIZE = 2;
@@ -794,15 +802,17 @@ feature. To enable the question-answering feature, set
 
 =back
 
-=head3 Enum: SearchDocumentsRequest::TotalResultSize
+=head3 Enum: Google::Cloud::Contentwarehouse::V1::DocumentServiceRequest::SearchDocumentsRequest::TotalResultSize
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::DocumentServiceRequest::SearchDocumentsRequest::TotalResultSize> (e.g. C<Google::Cloud::Contentwarehouse::V1::DocumentServiceRequest::SearchDocumentsRequest::TotalResultSize::TOTAL_RESULT_SIZE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TOTAL_RESULT_SIZE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentServiceRequest::SearchDocumentsRequest::TotalResultSize::TOTAL_RESULT_SIZE_UNSPECIFIED> => C<0>
 
-=item * C<ESTIMATED_SIZE> => C<1>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentServiceRequest::SearchDocumentsRequest::TotalResultSize::ESTIMATED_SIZE> => C<1>
 
-=item * C<ACTUAL_SIZE> => C<2>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentServiceRequest::SearchDocumentsRequest::TotalResultSize::ACTUAL_SIZE> => C<2>
 
 =back
 

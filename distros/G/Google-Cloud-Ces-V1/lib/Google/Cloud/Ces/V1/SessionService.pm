@@ -516,6 +516,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Ces::V1::SessionService::AudioEncoding ===
+{
+    package Google::Cloud::Ces::V1::SessionService::AudioEncoding;
+    use constant {
+        AUDIO_ENCODING_UNSPECIFIED => 0,
+        LINEAR16 => 1,
+        MULAW => 2,
+        ALAW => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Ces::V1::SessionService::MockConfig ===
@@ -523,7 +534,15 @@ EOF
     # Field: mocked_tool_calls Type: 11 (.google.cloud.ces.v1.MockedToolCall)
     # Field: unmatched_tool_call_behavior Type: 14 (.google.cloud.ces.v1.MockConfig.UnmatchedToolCallBehavior)
 
-# Enum: MockConfig::UnmatchedToolCallBehavior
+# Enum: Google::Cloud::Ces::V1::SessionService::MockConfig::UnmatchedToolCallBehavior
+{
+    package Google::Cloud::Ces::V1::SessionService::MockConfig::UnmatchedToolCallBehavior;
+    use constant {
+        UNMATCHED_TOOL_CALL_BEHAVIOR_UNSPECIFIED => 0,
+        FAIL => 1,
+        PASS_THROUGH => 2,
+    };
+}
 our $MockConfig_UNMATCHED_TOOL_CALL_BEHAVIOR_UNSPECIFIED = 0;
 our $MockConfig_FAIL = 1;
 our $MockConfig_PASS_THROUGH = 2;
@@ -634,22 +653,6 @@ our $MockConfig_PASS_THROUGH = 2;
 # === Service Client: Google::Cloud::Ces::V1::SessionService::SessionServiceClient ===
 package Google::Cloud::Ces::V1::SessionService::SessionServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Ces::V1::SessionService::SessionServiceClient
-
-Client stub representing the remote C<SessionService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<ces.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -737,11 +740,65 @@ Google::Cloud::Ces::V1::SessionService - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Ces::V1::SessionService::SessionServiceClient->new();
+    my $resp   = $client->run_session($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/ces/v1/session_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Ces::V1::SessionService::SessionServiceClient
+
+gRPC client stub for C<google.cloud.ces.v1.SessionService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Ces::V1::SessionService::SessionServiceClient->new(
+        target      => 'ces.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<run_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.SessionService.RunSession>.
+Accepts a C<Google::Cloud::Ces::V1::SessionService::RunSessionRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::SessionService::RunSessionResponse> object.
+
+=item * B<stream_run_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.SessionService.StreamRunSession>.
+Accepts a C<Google::Cloud::Ces::V1::SessionService::RunSessionRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::SessionService::RunSessionResponse> object.
+
+=item * B<bidi_run_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.SessionService.BidiRunSession>.
+Accepts a C<Google::Cloud::Ces::V1::SessionService::BidiSessionClientMessage> object (or hashref) and returns a C<Google::Cloud::Ces::V1::SessionService::BidiSessionServerMessage> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Ces::V1::SessionService::AudioEncoding
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::SessionService::AudioEncoding> (e.g. C<Google::Cloud::Ces::V1::SessionService::AudioEncoding::AUDIO_ENCODING_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Ces::V1::SessionService::AudioEncoding::AUDIO_ENCODING_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Ces::V1::SessionService::AudioEncoding::LINEAR16> => C<1>
+
+=item * C<Google::Cloud::Ces::V1::SessionService::AudioEncoding::MULAW> => C<2>
+
+=item * C<Google::Cloud::Ces::V1::SessionService::AudioEncoding::ALAW> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -770,15 +827,17 @@ mocked_tool_calls.
 
 =back
 
-=head3 Enum: MockConfig::UnmatchedToolCallBehavior
+=head3 Enum: Google::Cloud::Ces::V1::SessionService::MockConfig::UnmatchedToolCallBehavior
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::SessionService::MockConfig::UnmatchedToolCallBehavior> (e.g. C<Google::Cloud::Ces::V1::SessionService::MockConfig::UnmatchedToolCallBehavior::UNMATCHED_TOOL_CALL_BEHAVIOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNMATCHED_TOOL_CALL_BEHAVIOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::SessionService::MockConfig::UnmatchedToolCallBehavior::UNMATCHED_TOOL_CALL_BEHAVIOR_UNSPECIFIED> => C<0>
 
-=item * C<FAIL> => C<1>
+=item * C<Google::Cloud::Ces::V1::SessionService::MockConfig::UnmatchedToolCallBehavior::FAIL> => C<1>
 
-=item * C<PASS_THROUGH> => C<2>
+=item * C<Google::Cloud::Ces::V1::SessionService::MockConfig::UnmatchedToolCallBehavior::PASS_THROUGH> => C<2>
 
 =back
 

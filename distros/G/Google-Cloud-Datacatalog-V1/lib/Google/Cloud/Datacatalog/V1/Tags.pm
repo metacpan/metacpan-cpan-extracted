@@ -309,7 +309,15 @@ EOF
     # Field: fields Type: 11 (.google.cloud.datacatalog.v1.TagTemplate.FieldsEntry)
     # Field: dataplex_transfer_status Type: 14 (.google.cloud.datacatalog.v1.TagTemplate.DataplexTransferStatus)
 
-# Enum: TagTemplate::DataplexTransferStatus
+# Enum: Google::Cloud::Datacatalog::V1::Tags::TagTemplate::DataplexTransferStatus
+{
+    package Google::Cloud::Datacatalog::V1::Tags::TagTemplate::DataplexTransferStatus;
+    use constant {
+        DATAPLEX_TRANSFER_STATUS_UNSPECIFIED => 0,
+        MIGRATED => 1,
+        TRANSFERRED => 2,
+    };
+}
 our $TagTemplate_DATAPLEX_TRANSFER_STATUS_UNSPECIFIED = 0;
 our $TagTemplate_MIGRATED = 1;
 our $TagTemplate_TRANSFERRED = 2;
@@ -328,7 +336,18 @@ our $TagTemplate_TRANSFERRED = 2;
     # Field: primitive_type Type: 14 (.google.cloud.datacatalog.v1.FieldType.PrimitiveType)
     # Field: enum_type Type: 11 (.google.cloud.datacatalog.v1.FieldType.EnumType)
 
-# Enum: FieldType::PrimitiveType
+# Enum: Google::Cloud::Datacatalog::V1::Tags::FieldType::PrimitiveType
+{
+    package Google::Cloud::Datacatalog::V1::Tags::FieldType::PrimitiveType;
+    use constant {
+        PRIMITIVE_TYPE_UNSPECIFIED => 0,
+        DOUBLE => 1,
+        STRING => 2,
+        BOOL => 3,
+        TIMESTAMP => 4,
+        RICHTEXT => 5,
+    };
+}
 our $FieldType_PRIMITIVE_TYPE_UNSPECIFIED = 0;
 our $FieldType_DOUBLE = 1;
 our $FieldType_STRING = 2;
@@ -591,15 +610,17 @@ Optional. Transfer status of the TagTemplate
 
 =back
 
-=head3 Enum: TagTemplate::DataplexTransferStatus
+=head3 Enum: Google::Cloud::Datacatalog::V1::Tags::TagTemplate::DataplexTransferStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Tags::TagTemplate::DataplexTransferStatus> (e.g. C<Google::Cloud::Datacatalog::V1::Tags::TagTemplate::DataplexTransferStatus::DATAPLEX_TRANSFER_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATAPLEX_TRANSFER_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Tags::TagTemplate::DataplexTransferStatus::DATAPLEX_TRANSFER_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<MIGRATED> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Tags::TagTemplate::DataplexTransferStatus::MIGRATED> => C<1>
 
-=item * C<TRANSFERRED> => C<2>
+=item * C<Google::Cloud::Datacatalog::V1::Tags::TagTemplate::DataplexTransferStatus::TRANSFERRED> => C<2>
 
 =back
 
@@ -692,21 +713,23 @@ An enum type.
 
 =back
 
-=head3 Enum: FieldType::PrimitiveType
+=head3 Enum: Google::Cloud::Datacatalog::V1::Tags::FieldType::PrimitiveType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Tags::FieldType::PrimitiveType> (e.g. C<Google::Cloud::Datacatalog::V1::Tags::FieldType::PrimitiveType::PRIMITIVE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PRIMITIVE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Tags::FieldType::PrimitiveType::PRIMITIVE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DOUBLE> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Tags::FieldType::PrimitiveType::DOUBLE> => C<1>
 
-=item * C<STRING> => C<2>
+=item * C<Google::Cloud::Datacatalog::V1::Tags::FieldType::PrimitiveType::STRING> => C<2>
 
-=item * C<BOOL> => C<3>
+=item * C<Google::Cloud::Datacatalog::V1::Tags::FieldType::PrimitiveType::BOOL> => C<3>
 
-=item * C<TIMESTAMP> => C<4>
+=item * C<Google::Cloud::Datacatalog::V1::Tags::FieldType::PrimitiveType::TIMESTAMP> => C<4>
 
-=item * C<RICHTEXT> => C<5>
+=item * C<Google::Cloud::Datacatalog::V1::Tags::FieldType::PrimitiveType::RICHTEXT> => C<5>
 
 =back
 

@@ -109,14 +109,32 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: connector_config Type: 11 (.google.cloud.ces.v1.DataStore.ConnectorConfig)
 
-# Enum: DataStore::DataStoreType
+# Enum: Google::Cloud::Ces::V1::DataStore::DataStore::DataStoreType
+{
+    package Google::Cloud::Ces::V1::DataStore::DataStore::DataStoreType;
+    use constant {
+        DATA_STORE_TYPE_UNSPECIFIED => 0,
+        PUBLIC_WEB => 1,
+        UNSTRUCTURED => 2,
+        FAQ => 3,
+        CONNECTOR => 4,
+    };
+}
 our $DataStore_DATA_STORE_TYPE_UNSPECIFIED = 0;
 our $DataStore_PUBLIC_WEB = 1;
 our $DataStore_UNSTRUCTURED = 2;
 our $DataStore_FAQ = 3;
 our $DataStore_CONNECTOR = 4;
 
-# Enum: DataStore::DocumentProcessingMode
+# Enum: Google::Cloud::Ces::V1::DataStore::DataStore::DocumentProcessingMode
+{
+    package Google::Cloud::Ces::V1::DataStore::DataStore::DocumentProcessingMode;
+    use constant {
+        DOCUMENT_PROCESSING_MODE_UNSPECIFIED => 0,
+        DOCUMENTS => 1,
+        CHUNKS => 2,
+    };
+}
 our $DataStore_DOCUMENT_PROCESSING_MODE_UNSPECIFIED = 0;
 our $DataStore_DOCUMENTS = 1;
 our $DataStore_CHUNKS = 2;
@@ -212,31 +230,35 @@ Output only. The connector config for the data store connection.
 
 =back
 
-=head3 Enum: DataStore::DataStoreType
+=head3 Enum: Google::Cloud::Ces::V1::DataStore::DataStore::DataStoreType
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::DataStore::DataStore::DataStoreType> (e.g. C<Google::Cloud::Ces::V1::DataStore::DataStore::DataStoreType::DATA_STORE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_STORE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::DataStore::DataStore::DataStoreType::DATA_STORE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PUBLIC_WEB> => C<1>
+=item * C<Google::Cloud::Ces::V1::DataStore::DataStore::DataStoreType::PUBLIC_WEB> => C<1>
 
-=item * C<UNSTRUCTURED> => C<2>
+=item * C<Google::Cloud::Ces::V1::DataStore::DataStore::DataStoreType::UNSTRUCTURED> => C<2>
 
-=item * C<FAQ> => C<3>
+=item * C<Google::Cloud::Ces::V1::DataStore::DataStore::DataStoreType::FAQ> => C<3>
 
-=item * C<CONNECTOR> => C<4>
+=item * C<Google::Cloud::Ces::V1::DataStore::DataStore::DataStoreType::CONNECTOR> => C<4>
 
 =back
 
-=head3 Enum: DataStore::DocumentProcessingMode
+=head3 Enum: Google::Cloud::Ces::V1::DataStore::DataStore::DocumentProcessingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::DataStore::DataStore::DocumentProcessingMode> (e.g. C<Google::Cloud::Ces::V1::DataStore::DataStore::DocumentProcessingMode::DOCUMENT_PROCESSING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DOCUMENT_PROCESSING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::DataStore::DataStore::DocumentProcessingMode::DOCUMENT_PROCESSING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DOCUMENTS> => C<1>
+=item * C<Google::Cloud::Ces::V1::DataStore::DataStore::DocumentProcessingMode::DOCUMENTS> => C<1>
 
-=item * C<CHUNKS> => C<2>
+=item * C<Google::Cloud::Ces::V1::DataStore::DataStore::DocumentProcessingMode::CHUNKS> => C<2>
 
 =back
 

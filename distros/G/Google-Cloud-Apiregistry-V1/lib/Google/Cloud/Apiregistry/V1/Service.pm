@@ -207,22 +207,6 @@ EOF
 # === Service Client: Google::Cloud::Apiregistry::V1::Service::CloudApiRegistryClient ===
 package Google::Cloud::Apiregistry::V1::Service::CloudApiRegistryClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Apiregistry::V1::Service::CloudApiRegistryClient
-
-Client stub representing the remote C<CloudApiRegistry> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<apiregistry.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -322,11 +306,52 @@ Google::Cloud::Apiregistry::V1::Service - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Apiregistry::V1::Service::CloudApiRegistryClient->new();
+    my $resp   = $client->get_mcp_server($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apiregistry/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Apiregistry::V1::Service::CloudApiRegistryClient
+
+gRPC client stub for C<google.cloud.apiregistry.v1.CloudApiRegistry> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Apiregistry::V1::Service::CloudApiRegistryClient->new(
+        target      => 'apiregistry.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_mcp_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apiregistry.v1.CloudApiRegistry.GetMcpServer>.
+Accepts a C<Google::Cloud::Apiregistry::V1::Service::GetMcpServerRequest> object (or hashref) and returns a C<Google::Cloud::Apiregistry::V1::Resources::McpServer> object.
+
+=item * B<list_mcp_servers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apiregistry.v1.CloudApiRegistry.ListMcpServers>.
+Accepts a C<Google::Cloud::Apiregistry::V1::Service::ListMcpServersRequest> object (or hashref) and returns a C<Google::Cloud::Apiregistry::V1::Service::ListMcpServersResponse> object.
+
+=item * B<get_mcp_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apiregistry.v1.CloudApiRegistry.GetMcpTool>.
+Accepts a C<Google::Cloud::Apiregistry::V1::Service::GetMcpToolRequest> object (or hashref) and returns a C<Google::Cloud::Apiregistry::V1::Resources::McpTool> object.
+
+=item * B<list_mcp_tools>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apiregistry.v1.CloudApiRegistry.ListMcpTools>.
+Accepts a C<Google::Cloud::Apiregistry::V1::Service::ListMcpToolsRequest> object (or hashref) and returns a C<Google::Cloud::Apiregistry::V1::Service::ListMcpToolsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

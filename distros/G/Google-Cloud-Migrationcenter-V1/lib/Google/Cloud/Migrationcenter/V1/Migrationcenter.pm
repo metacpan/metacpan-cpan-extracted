@@ -3576,6 +3576,125 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::AssetView ===
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::AssetView;
+    use constant {
+        ASSET_VIEW_UNSPECIFIED => 0,
+        ASSET_VIEW_BASIC => 1,
+        ASSET_VIEW_FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::OperatingSystemFamily ===
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::OperatingSystemFamily;
+    use constant {
+        OS_FAMILY_UNKNOWN => 0,
+        OS_FAMILY_WINDOWS => 1,
+        OS_FAMILY_LINUX => 2,
+        OS_FAMILY_UNIX => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobFormat ===
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobFormat;
+    use constant {
+        IMPORT_JOB_FORMAT_UNSPECIFIED => 0,
+        IMPORT_JOB_FORMAT_RVTOOLS_XLSX => 1,
+        IMPORT_JOB_FORMAT_RVTOOLS_CSV => 2,
+        IMPORT_JOB_FORMAT_EXPORTED_AWS_CSV => 4,
+        IMPORT_JOB_FORMAT_EXPORTED_AZURE_CSV => 5,
+        IMPORT_JOB_FORMAT_STRATOZONE_CSV => 6,
+    };
+}
+
+# === Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobView ===
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobView;
+    use constant {
+        IMPORT_JOB_VIEW_UNSPECIFIED => 0,
+        IMPORT_JOB_VIEW_BASIC => 1,
+        IMPORT_JOB_VIEW_FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::ErrorFrameView ===
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::ErrorFrameView;
+    use constant {
+        ERROR_FRAME_VIEW_UNSPECIFIED => 0,
+        ERROR_FRAME_VIEW_BASIC => 1,
+        ERROR_FRAME_VIEW_FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::PersistentDiskType ===
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::PersistentDiskType;
+    use constant {
+        PERSISTENT_DISK_TYPE_UNSPECIFIED => 0,
+        PERSISTENT_DISK_TYPE_STANDARD => 1,
+        PERSISTENT_DISK_TYPE_BALANCED => 2,
+        PERSISTENT_DISK_TYPE_SSD => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::LicenseType ===
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::LicenseType;
+    use constant {
+        LICENSE_TYPE_UNSPECIFIED => 0,
+        LICENSE_TYPE_DEFAULT => 1,
+        LICENSE_TYPE_BRING_YOUR_OWN_LICENSE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::SizingOptimizationStrategy ===
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::SizingOptimizationStrategy;
+    use constant {
+        SIZING_OPTIMIZATION_STRATEGY_UNSPECIFIED => 0,
+        SIZING_OPTIMIZATION_STRATEGY_SAME_AS_SOURCE => 1,
+        SIZING_OPTIMIZATION_STRATEGY_MODERATE => 2,
+        SIZING_OPTIMIZATION_STRATEGY_AGGRESSIVE => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::CommitmentPlan ===
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::CommitmentPlan;
+    use constant {
+        COMMITMENT_PLAN_UNSPECIFIED => 0,
+        COMMITMENT_PLAN_NONE => 1,
+        COMMITMENT_PLAN_ONE_YEAR => 2,
+        COMMITMENT_PLAN_THREE_YEARS => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::ComputeMigrationTargetProduct ===
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::ComputeMigrationTargetProduct;
+    use constant {
+        COMPUTE_MIGRATION_TARGET_PRODUCT_UNSPECIFIED => 0,
+        COMPUTE_MIGRATION_TARGET_PRODUCT_COMPUTE_ENGINE => 1,
+        COMPUTE_MIGRATION_TARGET_PRODUCT_VMWARE_ENGINE => 2,
+        COMPUTE_MIGRATION_TARGET_PRODUCT_SOLE_TENANCY => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::ReportView ===
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::ReportView;
+    use constant {
+        REPORT_VIEW_UNSPECIFIED => 0,
+        REPORT_VIEW_BASIC => 1,
+        REPORT_VIEW_FULL => 2,
+        REPORT_VIEW_STANDARD => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Migrationcenter::V1::Migrationcenter::Asset ===
@@ -3613,7 +3732,20 @@ EOF
     # Field: validation_report Type: 11 (.google.cloud.migrationcenter.v1.ValidationReport)
     # Field: execution_report Type: 11 (.google.cloud.migrationcenter.v1.ExecutionReport)
 
-# Enum: ImportJob::ImportJobState
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState;
+    use constant {
+        IMPORT_JOB_STATE_UNSPECIFIED => 0,
+        IMPORT_JOB_STATE_PENDING => 1,
+        IMPORT_JOB_STATE_RUNNING => 2,
+        IMPORT_JOB_STATE_COMPLETED => 3,
+        IMPORT_JOB_STATE_FAILED => 4,
+        IMPORT_JOB_STATE_VALIDATING => 5,
+        IMPORT_JOB_STATE_FAILED_VALIDATION => 6,
+        IMPORT_JOB_STATE_READY => 7,
+    };
+}
 our $ImportJob_IMPORT_JOB_STATE_UNSPECIFIED = 0;
 our $ImportJob_IMPORT_JOB_STATE_PENDING = 1;
 our $ImportJob_IMPORT_JOB_STATE_RUNNING = 2;
@@ -3632,7 +3764,15 @@ our $ImportJob_IMPORT_JOB_STATE_READY = 7;
     # Field: state Type: 14 (.google.cloud.migrationcenter.v1.ImportDataFile.State)
     # Field: upload_file_info Type: 11 (.google.cloud.migrationcenter.v1.UploadFileInfo)
 
-# Enum: ImportDataFile::State
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportDataFile::State
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportDataFile::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+    };
+}
 our $ImportDataFile_STATE_UNSPECIFIED = 0;
 our $ImportDataFile_CREATING = 1;
 our $ImportDataFile_ACTIVE = 2;
@@ -3667,14 +3807,33 @@ our $ImportDataFile_ACTIVE = 2;
     # Field: error_frame_count Type: 5 ()
     # Field: state Type: 14 (.google.cloud.migrationcenter.v1.Source.State)
 
-# Enum: Source::SourceType
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::SourceType
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::SourceType;
+    use constant {
+        SOURCE_TYPE_UNKNOWN => 0,
+        SOURCE_TYPE_UPLOAD => 1,
+        SOURCE_TYPE_GUEST_OS_SCAN => 2,
+        SOURCE_TYPE_INVENTORY_SCAN => 3,
+        SOURCE_TYPE_CUSTOM => 4,
+    };
+}
 our $Source_SOURCE_TYPE_UNKNOWN = 0;
 our $Source_SOURCE_TYPE_UPLOAD = 1;
 our $Source_SOURCE_TYPE_GUEST_OS_SCAN = 2;
 our $Source_SOURCE_TYPE_INVENTORY_SCAN = 3;
 our $Source_SOURCE_TYPE_CUSTOM = 4;
 
-# Enum: Source::State
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::State
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        DELETING => 2,
+        INVALID => 3,
+    };
+}
 our $Source_STATE_UNSPECIFIED = 0;
 our $Source_ACTIVE = 1;
 our $Source_DELETING = 2;
@@ -3700,11 +3859,27 @@ our $Source_INVALID = 3;
     # Field: state Type: 14 (.google.cloud.migrationcenter.v1.Report.State)
     # Field: summary Type: 11 (.google.cloud.migrationcenter.v1.ReportSummary)
 
-# Enum: Report::Type
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::Type
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TOTAL_COST_OF_OWNERSHIP => 1,
+    };
+}
 our $Report_TYPE_UNSPECIFIED = 0;
 our $Report_TOTAL_COST_OF_OWNERSHIP = 1;
 
-# Enum: Report::State
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::State
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+    };
+}
 our $Report_STATE_UNSPECIFIED = 0;
 our $Report_PENDING = 1;
 our $Report_SUCCEEDED = 2;
@@ -4103,7 +4278,19 @@ our $Report_FAILED = 3;
     # Field: disks Type: 11 (.google.cloud.migrationcenter.v1.MachineDiskDetails)
     # Field: platform Type: 11 (.google.cloud.migrationcenter.v1.PlatformDetails)
 
-# Enum: MachineDetails::PowerState
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineDetails::PowerState
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineDetails::PowerState;
+    use constant {
+        POWER_STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        ACTIVE => 2,
+        SUSPENDING => 3,
+        SUSPENDED => 4,
+        DELETING => 5,
+        DELETED => 6,
+    };
+}
 our $MachineDetails_POWER_STATE_UNSPECIFIED = 0;
 our $MachineDetails_PENDING = 1;
 our $MachineDetails_ACTIVE = 2;
@@ -4123,12 +4310,28 @@ our $MachineDetails_DELETED = 6;
     # Field: firmware_type Type: 14 (.google.cloud.migrationcenter.v1.MachineArchitectureDetails.FirmwareType)
     # Field: hyperthreading Type: 14 (.google.cloud.migrationcenter.v1.MachineArchitectureDetails.CpuHyperThreading)
 
-# Enum: MachineArchitectureDetails::FirmwareType
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::FirmwareType
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::FirmwareType;
+    use constant {
+        FIRMWARE_TYPE_UNSPECIFIED => 0,
+        BIOS => 1,
+        EFI => 2,
+    };
+}
 our $MachineArchitectureDetails_FIRMWARE_TYPE_UNSPECIFIED = 0;
 our $MachineArchitectureDetails_BIOS = 1;
 our $MachineArchitectureDetails_EFI = 2;
 
-# Enum: MachineArchitectureDetails::CpuHyperThreading
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::CpuHyperThreading
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::CpuHyperThreading;
+    use constant {
+        CPU_HYPER_THREADING_UNSPECIFIED => 0,
+        DISABLED => 1,
+        ENABLED => 2,
+    };
+}
 our $MachineArchitectureDetails_CPU_HYPER_THREADING_UNSPECIFIED = 0;
 our $MachineArchitectureDetails_DISABLED = 1;
 our $MachineArchitectureDetails_ENABLED = 2;
@@ -4171,7 +4374,15 @@ our $MachineArchitectureDetails_ENABLED = 2;
     # Field: fqdn Type: 9 ()
     # Field: assignment Type: 14 (.google.cloud.migrationcenter.v1.NetworkAddress.AddressAssignment)
 
-# Enum: NetworkAddress::AddressAssignment
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkAddress::AddressAssignment
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkAddress::AddressAssignment;
+    use constant {
+        ADDRESS_ASSIGNMENT_UNSPECIFIED => 0,
+        ADDRESS_ASSIGNMENT_STATIC => 1,
+        ADDRESS_ASSIGNMENT_DHCP => 2,
+    };
+}
 our $NetworkAddress_ADDRESS_ASSIGNMENT_UNSPECIFIED = 0;
 our $NetworkAddress_ADDRESS_ASSIGNMENT_STATIC = 1;
 our $NetworkAddress_ADDRESS_ASSIGNMENT_DHCP = 2;
@@ -4197,7 +4408,20 @@ our $NetworkAddress_ADDRESS_ASSIGNMENT_DHCP = 2;
     # Field: hw_address Type: 9 ()
     # Field: vmware Type: 11 (.google.cloud.migrationcenter.v1.VmwareDiskConfig)
 
-# Enum: DiskEntry::InterfaceType
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType;
+    use constant {
+        INTERFACE_TYPE_UNSPECIFIED => 0,
+        IDE => 1,
+        SATA => 2,
+        SAS => 3,
+        SCSI => 4,
+        NVME => 5,
+        FC => 6,
+        ISCSI => 7,
+    };
+}
 our $DiskEntry_INTERFACE_TYPE_UNSPECIFIED = 0;
 our $DiskEntry_IDE = 1;
 our $DiskEntry_SATA = 2;
@@ -4228,7 +4452,21 @@ our $DiskEntry_ISCSI = 7;
     # Field: vmdk_mode Type: 14 (.google.cloud.migrationcenter.v1.VmwareDiskConfig.VmdkMode)
     # Field: rdm_compatibility Type: 14 (.google.cloud.migrationcenter.v1.VmwareDiskConfig.RdmCompatibility)
 
-# Enum: VmwareDiskConfig::BackingType
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType;
+    use constant {
+        BACKING_TYPE_UNSPECIFIED => 0,
+        BACKING_TYPE_FLAT_V1 => 1,
+        BACKING_TYPE_FLAT_V2 => 2,
+        BACKING_TYPE_PMEM => 3,
+        BACKING_TYPE_RDM_V1 => 4,
+        BACKING_TYPE_RDM_V2 => 5,
+        BACKING_TYPE_SESPARSE => 6,
+        BACKING_TYPE_SESPARSE_V1 => 7,
+        BACKING_TYPE_SESPARSE_V2 => 8,
+    };
+}
 our $VmwareDiskConfig_BACKING_TYPE_UNSPECIFIED = 0;
 our $VmwareDiskConfig_BACKING_TYPE_FLAT_V1 = 1;
 our $VmwareDiskConfig_BACKING_TYPE_FLAT_V2 = 2;
@@ -4239,13 +4477,30 @@ our $VmwareDiskConfig_BACKING_TYPE_SESPARSE = 6;
 our $VmwareDiskConfig_BACKING_TYPE_SESPARSE_V1 = 7;
 our $VmwareDiskConfig_BACKING_TYPE_SESPARSE_V2 = 8;
 
-# Enum: VmwareDiskConfig::VmdkMode
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::VmdkMode
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::VmdkMode;
+    use constant {
+        VMDK_MODE_UNSPECIFIED => 0,
+        DEPENDENT => 1,
+        INDEPENDENT_PERSISTENT => 2,
+        INDEPENDENT_NONPERSISTENT => 3,
+    };
+}
 our $VmwareDiskConfig_VMDK_MODE_UNSPECIFIED = 0;
 our $VmwareDiskConfig_DEPENDENT = 1;
 our $VmwareDiskConfig_INDEPENDENT_PERSISTENT = 2;
 our $VmwareDiskConfig_INDEPENDENT_NONPERSISTENT = 3;
 
-# Enum: VmwareDiskConfig::RdmCompatibility
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::RdmCompatibility
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::RdmCompatibility;
+    use constant {
+        RDM_COMPATIBILITY_UNSPECIFIED => 0,
+        PHYSICAL_COMPATIBILITY => 1,
+        VIRTUAL_COMPATIBILITY => 2,
+    };
+}
 our $VmwareDiskConfig_RDM_COMPATIBILITY_UNSPECIFIED = 0;
 our $VmwareDiskConfig_PHYSICAL_COMPATIBILITY = 1;
 our $VmwareDiskConfig_VIRTUAL_COMPATIBILITY = 2;
@@ -4266,7 +4521,16 @@ our $VmwareDiskConfig_VIRTUAL_COMPATIBILITY = 2;
     # Field: nfs_exports Type: 11 (.google.cloud.migrationcenter.v1.NfsExportList)
     # Field: selinux_mode Type: 14 (.google.cloud.migrationcenter.v1.GuestConfigDetails.SeLinuxMode)
 
-# Enum: GuestConfigDetails::SeLinuxMode
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::GuestConfigDetails::SeLinuxMode
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::GuestConfigDetails::SeLinuxMode;
+    use constant {
+        SE_LINUX_MODE_UNSPECIFIED => 0,
+        SE_LINUX_MODE_DISABLED => 1,
+        SE_LINUX_MODE_PERMISSIVE => 2,
+        SE_LINUX_MODE_ENFORCING => 3,
+    };
+}
 our $GuestConfigDetails_SE_LINUX_MODE_UNSPECIFIED = 0;
 our $GuestConfigDetails_SE_LINUX_MODE_DISABLED = 1;
 our $GuestConfigDetails_SE_LINUX_MODE_PERMISSIVE = 2;
@@ -4327,13 +4591,33 @@ our $GuestConfigDetails_SE_LINUX_MODE_ENFORCING = 3;
     # Field: cmdline Type: 9 ()
     # Field: pid Type: 3 ()
 
-# Enum: RunningService::State
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::State
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        PAUSED => 2,
+        STOPPED => 3,
+    };
+}
 our $RunningService_STATE_UNSPECIFIED = 0;
 our $RunningService_ACTIVE = 1;
 our $RunningService_PAUSED = 2;
 our $RunningService_STOPPED = 3;
 
-# Enum: RunningService::StartMode
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::StartMode
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::StartMode;
+    use constant {
+        START_MODE_UNSPECIFIED => 0,
+        BOOT => 1,
+        SYSTEM => 2,
+        AUTO => 3,
+        MANUAL => 4,
+        DISABLED => 5,
+    };
+}
 our $RunningService_START_MODE_UNSPECIFIED = 0;
 our $RunningService_BOOT = 1;
 our $RunningService_SYSTEM = 2;
@@ -4373,7 +4657,18 @@ our $RunningService_DISABLED = 5;
     # Field: pid Type: 3 ()
     # Field: process_name Type: 9 ()
 
-# Enum: NetworkConnection::State
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkConnection::State
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkConnection::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        OPENING => 1,
+        OPEN => 2,
+        LISTEN => 3,
+        CLOSING => 4,
+        CLOSED => 5,
+    };
+}
 our $NetworkConnection_STATE_UNSPECIFIED = 0;
 our $NetworkConnection_OPENING = 1;
 our $NetworkConnection_OPEN = 2;
@@ -4520,7 +4815,16 @@ our $NetworkConnection_CLOSED = 5;
     # Fields for FitDescriptor
     # Field: fit_level Type: 14 (.google.cloud.migrationcenter.v1.FitDescriptor.FitLevel)
 
-# Enum: FitDescriptor::FitLevel
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::FitDescriptor::FitLevel
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::FitDescriptor::FitLevel;
+    use constant {
+        FIT_LEVEL_UNSPECIFIED => 0,
+        FIT => 1,
+        NO_FIT => 2,
+        REQUIRES_EFFORT => 3,
+    };
+}
 our $FitDescriptor_FIT_LEVEL_UNSPECIFIED = 0;
 our $FitDescriptor_FIT = 1;
 our $FitDescriptor_NO_FIT = 2;
@@ -4565,7 +4869,16 @@ our $FitDescriptor_REQUIRES_EFFORT = 3;
     # Field: error_details Type: 9 ()
     # Field: severity Type: 14 (.google.cloud.migrationcenter.v1.ImportError.Severity)
 
-# Enum: ImportError::Severity
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportError::Severity
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportError::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        ERROR => 1,
+        WARNING => 2,
+        INFO => 3,
+    };
+}
 our $ImportError_SEVERITY_UNSPECIFIED = 0;
 our $ImportError_ERROR = 1;
 our $ImportError_WARNING = 2;
@@ -4623,7 +4936,18 @@ our $ImportError_INFO = 3;
     # Field: storage_deduplication_compression_ratio Type: 1 ()
     # Field: commitment_plan Type: 14 (.google.cloud.migrationcenter.v1.VmwareEnginePreferences.CommitmentPlan)
 
-# Enum: VmwareEnginePreferences::CommitmentPlan
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareEnginePreferences::CommitmentPlan
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareEnginePreferences::CommitmentPlan;
+    use constant {
+        COMMITMENT_PLAN_UNSPECIFIED => 0,
+        ON_DEMAND => 1,
+        COMMITMENT_1_YEAR_MONTHLY_PAYMENTS => 2,
+        COMMITMENT_3_YEAR_MONTHLY_PAYMENTS => 3,
+        COMMITMENT_1_YEAR_UPFRONT_PAYMENT => 4,
+        COMMITMENT_3_YEAR_UPFRONT_PAYMENT => 5,
+    };
+}
 our $VmwareEnginePreferences_COMMITMENT_PLAN_UNSPECIFIED = 0;
 our $VmwareEnginePreferences_ON_DEMAND = 1;
 our $VmwareEnginePreferences_COMMITMENT_1_YEAR_MONTHLY_PAYMENTS = 2;
@@ -4638,13 +4962,31 @@ our $VmwareEnginePreferences_COMMITMENT_3_YEAR_UPFRONT_PAYMENT = 5;
     # Field: commitment_plan Type: 14 (.google.cloud.migrationcenter.v1.SoleTenancyPreferences.CommitmentPlan)
     # Field: node_types Type: 11 (.google.cloud.migrationcenter.v1.SoleTenantNodeType)
 
-# Enum: SoleTenancyPreferences::HostMaintenancePolicy
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::HostMaintenancePolicy
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::HostMaintenancePolicy;
+    use constant {
+        HOST_MAINTENANCE_POLICY_UNSPECIFIED => 0,
+        HOST_MAINTENANCE_POLICY_DEFAULT => 1,
+        HOST_MAINTENANCE_POLICY_RESTART_IN_PLACE => 2,
+        HOST_MAINTENANCE_POLICY_MIGRATE_WITHIN_NODE_GROUP => 3,
+    };
+}
 our $SoleTenancyPreferences_HOST_MAINTENANCE_POLICY_UNSPECIFIED = 0;
 our $SoleTenancyPreferences_HOST_MAINTENANCE_POLICY_DEFAULT = 1;
 our $SoleTenancyPreferences_HOST_MAINTENANCE_POLICY_RESTART_IN_PLACE = 2;
 our $SoleTenancyPreferences_HOST_MAINTENANCE_POLICY_MIGRATE_WITHIN_NODE_GROUP = 3;
 
-# Enum: SoleTenancyPreferences::CommitmentPlan
+# Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::CommitmentPlan
+{
+    package Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::CommitmentPlan;
+    use constant {
+        COMMITMENT_PLAN_UNSPECIFIED => 0,
+        ON_DEMAND => 1,
+        COMMITMENT_1_YEAR => 2,
+        COMMITMENT_3_YEAR => 3,
+    };
+}
 our $SoleTenancyPreferences_COMMITMENT_PLAN_UNSPECIFIED = 0;
 our $SoleTenancyPreferences_ON_DEMAND = 1;
 our $SoleTenancyPreferences_COMMITMENT_1_YEAR = 2;
@@ -4670,22 +5012,6 @@ our $SoleTenancyPreferences_COMMITMENT_3_YEAR = 3;
 
 # === Service Client: Google::Cloud::Migrationcenter::V1::Migrationcenter::MigrationCenterClient ===
 package Google::Cloud::Migrationcenter::V1::Migrationcenter::MigrationCenterClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Migrationcenter::V1::Migrationcenter::MigrationCenterClient
-
-Client stub representing the remote C<MigrationCenter> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<migrationcenter.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -5361,11 +5687,446 @@ Google::Cloud::Migrationcenter::V1::Migrationcenter - Compiled Protocol Buffers 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Migrationcenter::V1::Migrationcenter::MigrationCenterClient->new();
+    my $resp   = $client->list_assets($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/migrationcenter/v1/migrationcenter.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Migrationcenter::V1::Migrationcenter::MigrationCenterClient
+
+gRPC client stub for C<google.cloud.migrationcenter.v1.MigrationCenter> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Migrationcenter::V1::Migrationcenter::MigrationCenterClient->new(
+        target      => 'migrationcenter.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.ListAssets>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListAssetsRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListAssetsResponse> object.
+
+=item * B<get_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.GetAsset>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GetAssetRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Asset> object.
+
+=item * B<update_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.UpdateAsset>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::UpdateAssetRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Asset> object.
+
+=item * B<batch_update_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.BatchUpdateAssets>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::BatchUpdateAssetsRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::BatchUpdateAssetsResponse> object.
+
+=item * B<delete_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.DeleteAsset>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DeleteAssetRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<batch_delete_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.BatchDeleteAssets>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::BatchDeleteAssetsRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<report_asset_frames>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.ReportAssetFrames>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ReportAssetFramesRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ReportAssetFramesResponse> object.
+
+=item * B<aggregate_assets_values>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.AggregateAssetsValues>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::AggregateAssetsValuesRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::AggregateAssetsValuesResponse> object.
+
+=item * B<create_import_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.CreateImportJob>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CreateImportJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_import_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.ListImportJobs>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListImportJobsRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListImportJobsResponse> object.
+
+=item * B<get_import_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.GetImportJob>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GetImportJobRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob> object.
+
+=item * B<delete_import_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.DeleteImportJob>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DeleteImportJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_import_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.UpdateImportJob>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::UpdateImportJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<validate_import_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.ValidateImportJob>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ValidateImportJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<run_import_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.RunImportJob>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunImportJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_import_data_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.GetImportDataFile>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GetImportDataFileRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportDataFile> object.
+
+=item * B<list_import_data_files>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.ListImportDataFiles>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListImportDataFilesRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListImportDataFilesResponse> object.
+
+=item * B<create_import_data_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.CreateImportDataFile>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CreateImportDataFileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_import_data_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.DeleteImportDataFile>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DeleteImportDataFileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.ListGroups>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListGroupsResponse> object.
+
+=item * B<get_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.GetGroup>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GetGroupRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Group> object.
+
+=item * B<create_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.CreateGroup>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CreateGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.UpdateGroup>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::UpdateGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.DeleteGroup>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DeleteGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<add_assets_to_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.AddAssetsToGroup>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::AddAssetsToGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<remove_assets_from_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.RemoveAssetsFromGroup>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RemoveAssetsFromGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_error_frames>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.ListErrorFrames>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListErrorFramesRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListErrorFramesResponse> object.
+
+=item * B<get_error_frame>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.GetErrorFrame>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GetErrorFrameRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ErrorFrame> object.
+
+=item * B<list_sources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.ListSources>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListSourcesRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListSourcesResponse> object.
+
+=item * B<get_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.GetSource>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GetSourceRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source> object.
+
+=item * B<create_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.CreateSource>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CreateSourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.UpdateSource>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::UpdateSourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.DeleteSource>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DeleteSourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_preference_sets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.ListPreferenceSets>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListPreferenceSetsRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListPreferenceSetsResponse> object.
+
+=item * B<get_preference_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.GetPreferenceSet>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GetPreferenceSetRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::PreferenceSet> object.
+
+=item * B<create_preference_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.CreatePreferenceSet>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CreatePreferenceSetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_preference_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.UpdatePreferenceSet>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::UpdatePreferenceSetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_preference_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.DeletePreferenceSet>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DeletePreferenceSetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.GetSettings>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GetSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Settings> object.
+
+=item * B<update_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.UpdateSettings>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::UpdateSettingsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_report_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.CreateReportConfig>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CreateReportConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_report_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.GetReportConfig>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GetReportConfigRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ReportConfig> object.
+
+=item * B<list_report_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.ListReportConfigs>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListReportConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListReportConfigsResponse> object.
+
+=item * B<delete_report_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.DeleteReportConfig>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DeleteReportConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.CreateReport>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CreateReportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.GetReport>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GetReportRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Report> object.
+
+=item * B<list_reports>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.ListReports>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListReportsRequest> object (or hashref) and returns a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ListReportsResponse> object.
+
+=item * B<delete_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.migrationcenter.v1.MigrationCenter.DeleteReport>.
+Accepts a C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DeleteReportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Migrationcenter::V1::Migrationcenter::AssetView
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::AssetView> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::AssetView::ASSET_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::AssetView::ASSET_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::AssetView::ASSET_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::AssetView::ASSET_VIEW_FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Migrationcenter::V1::Migrationcenter::OperatingSystemFamily
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::OperatingSystemFamily> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::OperatingSystemFamily::OS_FAMILY_UNKNOWN>).
+
+=over 4
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::OperatingSystemFamily::OS_FAMILY_UNKNOWN> => C<0>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::OperatingSystemFamily::OS_FAMILY_WINDOWS> => C<1>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::OperatingSystemFamily::OS_FAMILY_LINUX> => C<2>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::OperatingSystemFamily::OS_FAMILY_UNIX> => C<3>
+
+=back
+
+=head2 Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobFormat> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobFormat::IMPORT_JOB_FORMAT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobFormat::IMPORT_JOB_FORMAT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobFormat::IMPORT_JOB_FORMAT_RVTOOLS_XLSX> => C<1>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobFormat::IMPORT_JOB_FORMAT_RVTOOLS_CSV> => C<2>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobFormat::IMPORT_JOB_FORMAT_EXPORTED_AWS_CSV> => C<4>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobFormat::IMPORT_JOB_FORMAT_EXPORTED_AZURE_CSV> => C<5>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobFormat::IMPORT_JOB_FORMAT_STRATOZONE_CSV> => C<6>
+
+=back
+
+=head2 Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobView
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobView> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobView::IMPORT_JOB_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobView::IMPORT_JOB_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobView::IMPORT_JOB_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJobView::IMPORT_JOB_VIEW_FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Migrationcenter::V1::Migrationcenter::ErrorFrameView
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ErrorFrameView> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ErrorFrameView::ERROR_FRAME_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ErrorFrameView::ERROR_FRAME_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ErrorFrameView::ERROR_FRAME_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ErrorFrameView::ERROR_FRAME_VIEW_FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Migrationcenter::V1::Migrationcenter::PersistentDiskType
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::PersistentDiskType> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::PersistentDiskType::PERSISTENT_DISK_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::PersistentDiskType::PERSISTENT_DISK_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::PersistentDiskType::PERSISTENT_DISK_TYPE_STANDARD> => C<1>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::PersistentDiskType::PERSISTENT_DISK_TYPE_BALANCED> => C<2>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::PersistentDiskType::PERSISTENT_DISK_TYPE_SSD> => C<3>
+
+=back
+
+=head2 Google::Cloud::Migrationcenter::V1::Migrationcenter::LicenseType
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::LicenseType> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::LicenseType::LICENSE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::LicenseType::LICENSE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::LicenseType::LICENSE_TYPE_DEFAULT> => C<1>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::LicenseType::LICENSE_TYPE_BRING_YOUR_OWN_LICENSE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Migrationcenter::V1::Migrationcenter::SizingOptimizationStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SizingOptimizationStrategy> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SizingOptimizationStrategy::SIZING_OPTIMIZATION_STRATEGY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SizingOptimizationStrategy::SIZING_OPTIMIZATION_STRATEGY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SizingOptimizationStrategy::SIZING_OPTIMIZATION_STRATEGY_SAME_AS_SOURCE> => C<1>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SizingOptimizationStrategy::SIZING_OPTIMIZATION_STRATEGY_MODERATE> => C<2>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SizingOptimizationStrategy::SIZING_OPTIMIZATION_STRATEGY_AGGRESSIVE> => C<3>
+
+=back
+
+=head2 Google::Cloud::Migrationcenter::V1::Migrationcenter::CommitmentPlan
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CommitmentPlan> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CommitmentPlan::COMMITMENT_PLAN_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CommitmentPlan::COMMITMENT_PLAN_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CommitmentPlan::COMMITMENT_PLAN_NONE> => C<1>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CommitmentPlan::COMMITMENT_PLAN_ONE_YEAR> => C<2>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::CommitmentPlan::COMMITMENT_PLAN_THREE_YEARS> => C<3>
+
+=back
+
+=head2 Google::Cloud::Migrationcenter::V1::Migrationcenter::ComputeMigrationTargetProduct
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ComputeMigrationTargetProduct> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ComputeMigrationTargetProduct::COMPUTE_MIGRATION_TARGET_PRODUCT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ComputeMigrationTargetProduct::COMPUTE_MIGRATION_TARGET_PRODUCT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ComputeMigrationTargetProduct::COMPUTE_MIGRATION_TARGET_PRODUCT_COMPUTE_ENGINE> => C<1>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ComputeMigrationTargetProduct::COMPUTE_MIGRATION_TARGET_PRODUCT_VMWARE_ENGINE> => C<2>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ComputeMigrationTargetProduct::COMPUTE_MIGRATION_TARGET_PRODUCT_SOLE_TENANCY> => C<3>
+
+=back
+
+=head2 Google::Cloud::Migrationcenter::V1::Migrationcenter::ReportView
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ReportView> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ReportView::REPORT_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ReportView::REPORT_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ReportView::REPORT_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ReportView::REPORT_VIEW_FULL> => C<2>
+
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ReportView::REPORT_VIEW_STANDARD> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -5563,25 +6324,27 @@ Output only. The report with the results of running the import job.
 
 =back
 
-=head3 Enum: ImportJob::ImportJobState
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState::IMPORT_JOB_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IMPORT_JOB_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState::IMPORT_JOB_STATE_UNSPECIFIED> => C<0>
 
-=item * C<IMPORT_JOB_STATE_PENDING> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState::IMPORT_JOB_STATE_PENDING> => C<1>
 
-=item * C<IMPORT_JOB_STATE_RUNNING> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState::IMPORT_JOB_STATE_RUNNING> => C<2>
 
-=item * C<IMPORT_JOB_STATE_COMPLETED> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState::IMPORT_JOB_STATE_COMPLETED> => C<3>
 
-=item * C<IMPORT_JOB_STATE_FAILED> => C<4>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState::IMPORT_JOB_STATE_FAILED> => C<4>
 
-=item * C<IMPORT_JOB_STATE_VALIDATING> => C<5>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState::IMPORT_JOB_STATE_VALIDATING> => C<5>
 
-=item * C<IMPORT_JOB_STATE_FAILED_VALIDATION> => C<6>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState::IMPORT_JOB_STATE_FAILED_VALIDATION> => C<6>
 
-=item * C<IMPORT_JOB_STATE_READY> => C<7>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportJob::ImportJobState::IMPORT_JOB_STATE_READY> => C<7>
 
 =back
 
@@ -5633,15 +6396,17 @@ Information about a file that is uploaded to a storage service.
 
 =back
 
-=head3 Enum: ImportDataFile::State
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportDataFile::State
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportDataFile::State> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportDataFile::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportDataFile::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportDataFile::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportDataFile::State::ACTIVE> => C<2>
 
 =back
 
@@ -5813,33 +6578,37 @@ Output only. The state of the source.
 
 =back
 
-=head3 Enum: Source::SourceType
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::SourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::SourceType> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::SourceType::SOURCE_TYPE_UNKNOWN>).
 
 =over 4
 
-=item * C<SOURCE_TYPE_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::SourceType::SOURCE_TYPE_UNKNOWN> => C<0>
 
-=item * C<SOURCE_TYPE_UPLOAD> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::SourceType::SOURCE_TYPE_UPLOAD> => C<1>
 
-=item * C<SOURCE_TYPE_GUEST_OS_SCAN> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::SourceType::SOURCE_TYPE_GUEST_OS_SCAN> => C<2>
 
-=item * C<SOURCE_TYPE_INVENTORY_SCAN> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::SourceType::SOURCE_TYPE_INVENTORY_SCAN> => C<3>
 
-=item * C<SOURCE_TYPE_CUSTOM> => C<4>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::SourceType::SOURCE_TYPE_CUSTOM> => C<4>
 
 =back
 
-=head3 Enum: Source::State
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::State
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::State> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::State::ACTIVE> => C<1>
 
-=item * C<DELETING> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::State::DELETING> => C<2>
 
-=item * C<INVALID> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Source::State::INVALID> => C<3>
 
 =back
 
@@ -5952,27 +6721,31 @@ Output only. Summary view of the Report.
 
 =back
 
-=head3 Enum: Report::Type
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::Type> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TOTAL_COST_OF_OWNERSHIP> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::Type::TOTAL_COST_OF_OWNERSHIP> => C<1>
 
 =back
 
-=head3 Enum: Report::State
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::State
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::State> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::State::PENDING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::Report::State::FAILED> => C<3>
 
 =back
 
@@ -8345,23 +9118,25 @@ Platform specific information.
 
 =back
 
-=head3 Enum: MachineDetails::PowerState
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineDetails::PowerState
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineDetails::PowerState> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineDetails::PowerState::POWER_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POWER_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineDetails::PowerState::POWER_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineDetails::PowerState::PENDING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineDetails::PowerState::ACTIVE> => C<2>
 
-=item * C<SUSPENDING> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineDetails::PowerState::SUSPENDING> => C<3>
 
-=item * C<SUSPENDED> => C<4>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineDetails::PowerState::SUSPENDED> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineDetails::PowerState::DELETING> => C<5>
 
-=item * C<DELETED> => C<6>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineDetails::PowerState::DELETED> => C<6>
 
 =back
 
@@ -8425,27 +9200,31 @@ CPU hyper-threading support.
 
 =back
 
-=head3 Enum: MachineArchitectureDetails::FirmwareType
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::FirmwareType
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::FirmwareType> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::FirmwareType::FIRMWARE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FIRMWARE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::FirmwareType::FIRMWARE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BIOS> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::FirmwareType::BIOS> => C<1>
 
-=item * C<EFI> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::FirmwareType::EFI> => C<2>
 
 =back
 
-=head3 Enum: MachineArchitectureDetails::CpuHyperThreading
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::CpuHyperThreading
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::CpuHyperThreading> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::CpuHyperThreading::CPU_HYPER_THREADING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CPU_HYPER_THREADING_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::CpuHyperThreading::CPU_HYPER_THREADING_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::CpuHyperThreading::DISABLED> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::MachineArchitectureDetails::CpuHyperThreading::ENABLED> => C<2>
 
 =back
 
@@ -8643,15 +9422,17 @@ Whether DHCP is used to assign addresses.
 
 =back
 
-=head3 Enum: NetworkAddress::AddressAssignment
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkAddress::AddressAssignment
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkAddress::AddressAssignment> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkAddress::AddressAssignment::ADDRESS_ASSIGNMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ADDRESS_ASSIGNMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkAddress::AddressAssignment::ADDRESS_ASSIGNMENT_UNSPECIFIED> => C<0>
 
-=item * C<ADDRESS_ASSIGNMENT_STATIC> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkAddress::AddressAssignment::ADDRESS_ASSIGNMENT_STATIC> => C<1>
 
-=item * C<ADDRESS_ASSIGNMENT_DHCP> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkAddress::AddressAssignment::ADDRESS_ASSIGNMENT_DHCP> => C<2>
 
 =back
 
@@ -8763,25 +9544,27 @@ VMware disk details.
 
 =back
 
-=head3 Enum: DiskEntry::InterfaceType
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType::INTERFACE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INTERFACE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType::INTERFACE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IDE> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType::IDE> => C<1>
 
-=item * C<SATA> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType::SATA> => C<2>
 
-=item * C<SAS> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType::SAS> => C<3>
 
-=item * C<SCSI> => C<4>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType::SCSI> => C<4>
 
-=item * C<NVME> => C<5>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType::NVME> => C<5>
 
-=item * C<FC> => C<6>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType::FC> => C<6>
 
-=item * C<ISCSI> => C<7>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::DiskEntry::InterfaceType::ISCSI> => C<7>
 
 =back
 
@@ -8893,53 +9676,59 @@ RDM compatibility mode.
 
 =back
 
-=head3 Enum: VmwareDiskConfig::BackingType
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType::BACKING_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKING_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType::BACKING_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BACKING_TYPE_FLAT_V1> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType::BACKING_TYPE_FLAT_V1> => C<1>
 
-=item * C<BACKING_TYPE_FLAT_V2> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType::BACKING_TYPE_FLAT_V2> => C<2>
 
-=item * C<BACKING_TYPE_PMEM> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType::BACKING_TYPE_PMEM> => C<3>
 
-=item * C<BACKING_TYPE_RDM_V1> => C<4>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType::BACKING_TYPE_RDM_V1> => C<4>
 
-=item * C<BACKING_TYPE_RDM_V2> => C<5>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType::BACKING_TYPE_RDM_V2> => C<5>
 
-=item * C<BACKING_TYPE_SESPARSE> => C<6>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType::BACKING_TYPE_SESPARSE> => C<6>
 
-=item * C<BACKING_TYPE_SESPARSE_V1> => C<7>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType::BACKING_TYPE_SESPARSE_V1> => C<7>
 
-=item * C<BACKING_TYPE_SESPARSE_V2> => C<8>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::BackingType::BACKING_TYPE_SESPARSE_V2> => C<8>
 
 =back
 
-=head3 Enum: VmwareDiskConfig::VmdkMode
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::VmdkMode
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::VmdkMode> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::VmdkMode::VMDK_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VMDK_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::VmdkMode::VMDK_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DEPENDENT> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::VmdkMode::DEPENDENT> => C<1>
 
-=item * C<INDEPENDENT_PERSISTENT> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::VmdkMode::INDEPENDENT_PERSISTENT> => C<2>
 
-=item * C<INDEPENDENT_NONPERSISTENT> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::VmdkMode::INDEPENDENT_NONPERSISTENT> => C<3>
 
 =back
 
-=head3 Enum: VmwareDiskConfig::RdmCompatibility
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::RdmCompatibility
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::RdmCompatibility> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::RdmCompatibility::RDM_COMPATIBILITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RDM_COMPATIBILITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::RdmCompatibility::RDM_COMPATIBILITY_UNSPECIFIED> => C<0>
 
-=item * C<PHYSICAL_COMPATIBILITY> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::RdmCompatibility::PHYSICAL_COMPATIBILITY> => C<1>
 
-=item * C<VIRTUAL_COMPATIBILITY> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareDiskConfig::RdmCompatibility::VIRTUAL_COMPATIBILITY> => C<2>
 
 =back
 
@@ -9027,17 +9816,19 @@ Security-Enhanced Linux (SELinux) mode.
 
 =back
 
-=head3 Enum: GuestConfigDetails::SeLinuxMode
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::GuestConfigDetails::SeLinuxMode
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GuestConfigDetails::SeLinuxMode> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GuestConfigDetails::SeLinuxMode::SE_LINUX_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SE_LINUX_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GuestConfigDetails::SeLinuxMode::SE_LINUX_MODE_UNSPECIFIED> => C<0>
 
-=item * C<SE_LINUX_MODE_DISABLED> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GuestConfigDetails::SeLinuxMode::SE_LINUX_MODE_DISABLED> => C<1>
 
-=item * C<SE_LINUX_MODE_PERMISSIVE> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GuestConfigDetails::SeLinuxMode::SE_LINUX_MODE_PERMISSIVE> => C<2>
 
-=item * C<SE_LINUX_MODE_ENFORCING> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::GuestConfigDetails::SeLinuxMode::SE_LINUX_MODE_ENFORCING> => C<3>
 
 =back
 
@@ -9318,35 +10109,39 @@ Service pid.
 
 =back
 
-=head3 Enum: RunningService::State
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::State
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::State> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::State::ACTIVE> => C<1>
 
-=item * C<PAUSED> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::State::PAUSED> => C<2>
 
-=item * C<STOPPED> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::State::STOPPED> => C<3>
 
 =back
 
-=head3 Enum: RunningService::StartMode
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::StartMode
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::StartMode> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::StartMode::START_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<START_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::StartMode::START_MODE_UNSPECIFIED> => C<0>
 
-=item * C<BOOT> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::StartMode::BOOT> => C<1>
 
-=item * C<SYSTEM> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::StartMode::SYSTEM> => C<2>
 
-=item * C<AUTO> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::StartMode::AUTO> => C<3>
 
-=item * C<MANUAL> => C<4>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::StartMode::MANUAL> => C<4>
 
-=item * C<DISABLED> => C<5>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::RunningService::StartMode::DISABLED> => C<5>
 
 =back
 
@@ -9510,21 +10305,23 @@ Process or service name.
 
 =back
 
-=head3 Enum: NetworkConnection::State
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkConnection::State
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkConnection::State> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkConnection::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkConnection::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<OPENING> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkConnection::State::OPENING> => C<1>
 
-=item * C<OPEN> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkConnection::State::OPEN> => C<2>
 
-=item * C<LISTEN> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkConnection::State::LISTEN> => C<3>
 
-=item * C<CLOSING> => C<4>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkConnection::State::CLOSING> => C<4>
 
-=item * C<CLOSED> => C<5>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::NetworkConnection::State::CLOSED> => C<5>
 
 =back
 
@@ -10229,17 +11026,19 @@ Fit level.
 
 =back
 
-=head3 Enum: FitDescriptor::FitLevel
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::FitDescriptor::FitLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::FitDescriptor::FitLevel> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::FitDescriptor::FitLevel::FIT_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FIT_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::FitDescriptor::FitLevel::FIT_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<FIT> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::FitDescriptor::FitLevel::FIT> => C<1>
 
-=item * C<NO_FIT> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::FitDescriptor::FitLevel::NO_FIT> => C<2>
 
-=item * C<REQUIRES_EFFORT> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::FitDescriptor::FitLevel::REQUIRES_EFFORT> => C<3>
 
 =back
 
@@ -10434,17 +11233,19 @@ The severity of the error.
 
 =back
 
-=head3 Enum: ImportError::Severity
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportError::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportError::Severity> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportError::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportError::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<ERROR> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportError::Severity::ERROR> => C<1>
 
-=item * C<WARNING> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportError::Severity::WARNING> => C<2>
 
-=item * C<INFO> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::ImportError::Severity::INFO> => C<3>
 
 =back
 
@@ -10742,21 +11543,23 @@ good value to start with.
 
 =back
 
-=head3 Enum: VmwareEnginePreferences::CommitmentPlan
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareEnginePreferences::CommitmentPlan
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareEnginePreferences::CommitmentPlan> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareEnginePreferences::CommitmentPlan::COMMITMENT_PLAN_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMMITMENT_PLAN_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareEnginePreferences::CommitmentPlan::COMMITMENT_PLAN_UNSPECIFIED> => C<0>
 
-=item * C<ON_DEMAND> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareEnginePreferences::CommitmentPlan::ON_DEMAND> => C<1>
 
-=item * C<COMMITMENT_1_YEAR_MONTHLY_PAYMENTS> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareEnginePreferences::CommitmentPlan::COMMITMENT_1_YEAR_MONTHLY_PAYMENTS> => C<2>
 
-=item * C<COMMITMENT_3_YEAR_MONTHLY_PAYMENTS> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareEnginePreferences::CommitmentPlan::COMMITMENT_3_YEAR_MONTHLY_PAYMENTS> => C<3>
 
-=item * C<COMMITMENT_1_YEAR_UPFRONT_PAYMENT> => C<4>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareEnginePreferences::CommitmentPlan::COMMITMENT_1_YEAR_UPFRONT_PAYMENT> => C<4>
 
-=item * C<COMMITMENT_3_YEAR_UPFRONT_PAYMENT> => C<5>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::VmwareEnginePreferences::CommitmentPlan::COMMITMENT_3_YEAR_UPFRONT_PAYMENT> => C<5>
 
 =back
 
@@ -10801,31 +11604,35 @@ An empty list means that all possible node types will be considered.
 
 =back
 
-=head3 Enum: SoleTenancyPreferences::HostMaintenancePolicy
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::HostMaintenancePolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::HostMaintenancePolicy> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::HostMaintenancePolicy::HOST_MAINTENANCE_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HOST_MAINTENANCE_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::HostMaintenancePolicy::HOST_MAINTENANCE_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<HOST_MAINTENANCE_POLICY_DEFAULT> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::HostMaintenancePolicy::HOST_MAINTENANCE_POLICY_DEFAULT> => C<1>
 
-=item * C<HOST_MAINTENANCE_POLICY_RESTART_IN_PLACE> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::HostMaintenancePolicy::HOST_MAINTENANCE_POLICY_RESTART_IN_PLACE> => C<2>
 
-=item * C<HOST_MAINTENANCE_POLICY_MIGRATE_WITHIN_NODE_GROUP> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::HostMaintenancePolicy::HOST_MAINTENANCE_POLICY_MIGRATE_WITHIN_NODE_GROUP> => C<3>
 
 =back
 
-=head3 Enum: SoleTenancyPreferences::CommitmentPlan
+=head3 Enum: Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::CommitmentPlan
+
+Enum values are exposed as constants in C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::CommitmentPlan> (e.g. C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::CommitmentPlan::COMMITMENT_PLAN_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMMITMENT_PLAN_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::CommitmentPlan::COMMITMENT_PLAN_UNSPECIFIED> => C<0>
 
-=item * C<ON_DEMAND> => C<1>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::CommitmentPlan::ON_DEMAND> => C<1>
 
-=item * C<COMMITMENT_1_YEAR> => C<2>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::CommitmentPlan::COMMITMENT_1_YEAR> => C<2>
 
-=item * C<COMMITMENT_3_YEAR> => C<3>
+=item * C<Google::Cloud::Migrationcenter::V1::Migrationcenter::SoleTenancyPreferences::CommitmentPlan::COMMITMENT_3_YEAR> => C<3>
 
 =back
 

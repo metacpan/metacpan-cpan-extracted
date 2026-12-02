@@ -608,7 +608,15 @@ EOF
     # Field: medium Type: 14 (.google.cloud.run.v2.EmptyDirVolumeSource.Medium)
     # Field: size_limit Type: 9 ()
 
-# Enum: EmptyDirVolumeSource::Medium
+# Enum: Google::Cloud::Run::V2::K8sMin::EmptyDirVolumeSource::Medium
+{
+    package Google::Cloud::Run::V2::K8sMin::EmptyDirVolumeSource::Medium;
+    use constant {
+        MEDIUM_UNSPECIFIED => 0,
+        MEMORY => 1,
+        DISK => 2,
+    };
+}
 our $EmptyDirVolumeSource_MEDIUM_UNSPECIFIED = 0;
 our $EmptyDirVolumeSource_MEMORY = 1;
 our $EmptyDirVolumeSource_DISK = 2;
@@ -1250,15 +1258,17 @@ documentation](https://kubernetes.io/docs/concepts/storage/volumes/#emptydir).
 
 =back
 
-=head3 Enum: EmptyDirVolumeSource::Medium
+=head3 Enum: Google::Cloud::Run::V2::K8sMin::EmptyDirVolumeSource::Medium
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::K8sMin::EmptyDirVolumeSource::Medium> (e.g. C<Google::Cloud::Run::V2::K8sMin::EmptyDirVolumeSource::Medium::MEDIUM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MEDIUM_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Run::V2::K8sMin::EmptyDirVolumeSource::Medium::MEDIUM_UNSPECIFIED> => C<0>
 
-=item * C<MEMORY> => C<1>
+=item * C<Google::Cloud::Run::V2::K8sMin::EmptyDirVolumeSource::Medium::MEMORY> => C<1>
 
-=item * C<DISK> => C<2>
+=item * C<Google::Cloud::Run::V2::K8sMin::EmptyDirVolumeSource::Medium::DISK> => C<2>
 
 =back
 

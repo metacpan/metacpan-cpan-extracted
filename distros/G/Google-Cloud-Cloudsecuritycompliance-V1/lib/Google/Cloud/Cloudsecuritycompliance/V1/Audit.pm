@@ -477,6 +477,19 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Audit::ComplianceState ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Audit::ComplianceState;
+    use constant {
+        COMPLIANCE_STATE_UNSPECIFIED => 0,
+        COMPLIANT => 1,
+        VIOLATION => 2,
+        MANUAL_REVIEW_NEEDED => 3,
+        ERROR => 4,
+        AUDIT_NOT_SUPPORTED => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Cloudsecuritycompliance::V1::Audit::GenerateFrameworkAuditScopeReportRequest ===
@@ -485,7 +498,14 @@ EOF
     # Field: report_format Type: 14 (.google.cloud.cloudsecuritycompliance.v1.GenerateFrameworkAuditScopeReportRequest.Format)
     # Field: compliance_framework Type: 9 ()
 
-# Enum: GenerateFrameworkAuditScopeReportRequest::Format
+# Enum: Google::Cloud::Cloudsecuritycompliance::V1::Audit::GenerateFrameworkAuditScopeReportRequest::Format
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Audit::GenerateFrameworkAuditScopeReportRequest::Format;
+    use constant {
+        FORMAT_UNSPECIFIED => 0,
+        ODF => 1,
+    };
+}
 our $GenerateFrameworkAuditScopeReportRequest_FORMAT_UNSPECIFIED = 0;
 our $GenerateFrameworkAuditScopeReportRequest_ODF = 1;
 
@@ -518,7 +538,14 @@ our $GenerateFrameworkAuditScopeReportRequest_ODF = 1;
     # Field: bucket_uri Type: 9 ()
     # Field: framework_audit_format Type: 14 (.google.cloud.cloudsecuritycompliance.v1.BucketDestination.Format)
 
-# Enum: BucketDestination::Format
+# Enum: Google::Cloud::Cloudsecuritycompliance::V1::Audit::BucketDestination::Format
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Audit::BucketDestination::Format;
+    use constant {
+        FORMAT_UNSPECIFIED => 0,
+        ODF => 1,
+    };
+}
 our $BucketDestination_FORMAT_UNSPECIFIED = 0;
 our $BucketDestination_ODF = 1;
 
@@ -538,7 +565,18 @@ our $BucketDestination_ODF = 1;
     # Field: operation_id Type: 9 ()
     # Field: state Type: 14 (.google.cloud.cloudsecuritycompliance.v1.FrameworkAudit.State)
 
-# Enum: FrameworkAudit::State
+# Enum: Google::Cloud::Cloudsecuritycompliance::V1::Audit::FrameworkAudit::State
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Audit::FrameworkAudit::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SCHEDULED => 1,
+        RUNNING => 2,
+        UPLOADING => 3,
+        FAILED => 4,
+        SUCCEEDED => 5,
+    };
+}
 our $FrameworkAudit_STATE_UNSPECIFIED = 0;
 our $FrameworkAudit_SCHEDULED = 1;
 our $FrameworkAudit_RUNNING = 2;
@@ -608,22 +646,6 @@ our $FrameworkAudit_SUCCEEDED = 5;
 
 # === Service Client: Google::Cloud::Cloudsecuritycompliance::V1::Audit::AuditClient ===
 package Google::Cloud::Cloudsecuritycompliance::V1::Audit::AuditClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Cloudsecuritycompliance::V1::Audit::AuditClient
-
-Client stub representing the remote C<Audit> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<cloudsecuritycompliance.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -726,11 +748,74 @@ Google::Cloud::Cloudsecuritycompliance::V1::Audit - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Cloudsecuritycompliance::V1::Audit::AuditClient->new();
+    my $resp   = $client->generate_framework_audit_scope_report($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/cloudsecuritycompliance/v1/audit.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Audit::AuditClient
+
+gRPC client stub for C<google.cloud.cloudsecuritycompliance.v1.Audit> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Cloudsecuritycompliance::V1::Audit::AuditClient->new(
+        target      => 'cloudsecuritycompliance.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<generate_framework_audit_scope_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Audit.GenerateFrameworkAuditScopeReport>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::GenerateFrameworkAuditScopeReportRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::GenerateFrameworkAuditScopeReportResponse> object.
+
+=item * B<create_framework_audit>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Audit.CreateFrameworkAudit>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::CreateFrameworkAuditRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_framework_audits>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Audit.ListFrameworkAudits>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::ListFrameworkAuditsRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::ListFrameworkAuditsResponse> object.
+
+=item * B<get_framework_audit>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Audit.GetFrameworkAudit>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::GetFrameworkAuditRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::FrameworkAudit> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Audit::ComplianceState
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::ComplianceState> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::ComplianceState::COMPLIANCE_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::ComplianceState::COMPLIANCE_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::ComplianceState::COMPLIANT> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::ComplianceState::VIOLATION> => C<2>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::ComplianceState::MANUAL_REVIEW_NEEDED> => C<3>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::ComplianceState::ERROR> => C<4>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::ComplianceState::AUDIT_NOT_SUPPORTED> => C<5>
+
+=back
 
 =head1 MESSAGES
 
@@ -770,13 +855,15 @@ Required. The compliance framework that the scope report is generated for.
 
 =back
 
-=head3 Enum: GenerateFrameworkAuditScopeReportRequest::Format
+=head3 Enum: Google::Cloud::Cloudsecuritycompliance::V1::Audit::GenerateFrameworkAuditScopeReportRequest::Format
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::GenerateFrameworkAuditScopeReportRequest::Format> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::GenerateFrameworkAuditScopeReportRequest::Format::FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::GenerateFrameworkAuditScopeReportRequest::Format::FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<ODF> => C<1>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::GenerateFrameworkAuditScopeReportRequest::Format::ODF> => C<1>
 
 =back
 
@@ -936,13 +1023,15 @@ Optional. The format of the framework audit.
 
 =back
 
-=head3 Enum: BucketDestination::Format
+=head3 Enum: Google::Cloud::Cloudsecuritycompliance::V1::Audit::BucketDestination::Format
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::BucketDestination::Format> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::BucketDestination::Format::FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::BucketDestination::Format::FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<ODF> => C<1>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::BucketDestination::Format::ODF> => C<1>
 
 =back
 
@@ -1036,21 +1125,23 @@ Output only. The framework audit state of the audit.
 
 =back
 
-=head3 Enum: FrameworkAudit::State
+=head3 Enum: Google::Cloud::Cloudsecuritycompliance::V1::Audit::FrameworkAudit::State
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::FrameworkAudit::State> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::FrameworkAudit::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::FrameworkAudit::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SCHEDULED> => C<1>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::FrameworkAudit::State::SCHEDULED> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::FrameworkAudit::State::RUNNING> => C<2>
 
-=item * C<UPLOADING> => C<3>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::FrameworkAudit::State::UPLOADING> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::FrameworkAudit::State::FAILED> => C<4>
 
-=item * C<SUCCEEDED> => C<5>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Audit::FrameworkAudit::State::SUCCEEDED> => C<5>
 
 =back
 

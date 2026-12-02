@@ -262,22 +262,6 @@ EOF
 # === Service Client: Google::Cloud::Retail::V2::ServingConfigService::ServingConfigServiceClient ===
 package Google::Cloud::Retail::V2::ServingConfigService::ServingConfigServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Retail::V2::ServingConfigService::ServingConfigServiceClient
-
-Client stub representing the remote C<ServingConfigService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<retail.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -418,11 +402,67 @@ Google::Cloud::Retail::V2::ServingConfigService - Compiled Protocol Buffers mess
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Retail::V2::ServingConfigService::ServingConfigServiceClient->new();
+    my $resp   = $client->create_serving_config($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/retail/v2/serving_config_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Retail::V2::ServingConfigService::ServingConfigServiceClient
+
+gRPC client stub for C<google.cloud.retail.v2.ServingConfigService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Retail::V2::ServingConfigService::ServingConfigServiceClient->new(
+        target      => 'retail.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_serving_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ServingConfigService.CreateServingConfig>.
+Accepts a C<Google::Cloud::Retail::V2::ServingConfigService::CreateServingConfigRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::ServingConfig::ServingConfig> object.
+
+=item * B<delete_serving_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ServingConfigService.DeleteServingConfig>.
+Accepts a C<Google::Cloud::Retail::V2::ServingConfigService::DeleteServingConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_serving_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ServingConfigService.UpdateServingConfig>.
+Accepts a C<Google::Cloud::Retail::V2::ServingConfigService::UpdateServingConfigRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::ServingConfig::ServingConfig> object.
+
+=item * B<get_serving_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ServingConfigService.GetServingConfig>.
+Accepts a C<Google::Cloud::Retail::V2::ServingConfigService::GetServingConfigRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::ServingConfig::ServingConfig> object.
+
+=item * B<list_serving_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ServingConfigService.ListServingConfigs>.
+Accepts a C<Google::Cloud::Retail::V2::ServingConfigService::ListServingConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::ServingConfigService::ListServingConfigsResponse> object.
+
+=item * B<add_control>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ServingConfigService.AddControl>.
+Accepts a C<Google::Cloud::Retail::V2::ServingConfigService::AddControlRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::ServingConfig::ServingConfig> object.
+
+=item * B<remove_control>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ServingConfigService.RemoveControl>.
+Accepts a C<Google::Cloud::Retail::V2::ServingConfigService::RemoveControlRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::ServingConfig::ServingConfig> object.
+
+=back
 
 =head1 MESSAGES
 

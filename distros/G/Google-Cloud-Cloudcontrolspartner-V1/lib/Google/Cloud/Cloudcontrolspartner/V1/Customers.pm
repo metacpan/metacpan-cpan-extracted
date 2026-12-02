@@ -218,7 +218,15 @@ EOF
     # Field: completion_time Type: 11 (.google.protobuf.Timestamp)
     # Field: completion_state Type: 14 (.google.cloud.cloudcontrolspartner.v1.CompletionState)
 
-# Enum: CustomerOnboardingStep::Step
+# Enum: Google::Cloud::Cloudcontrolspartner::V1::Customers::CustomerOnboardingStep::Step
+{
+    package Google::Cloud::Cloudcontrolspartner::V1::Customers::CustomerOnboardingStep::Step;
+    use constant {
+        STEP_UNSPECIFIED => 0,
+        KAJ_ENROLLMENT => 1,
+        CUSTOMER_ENVIRONMENT => 2,
+    };
+}
 our $CustomerOnboardingStep_STEP_UNSPECIFIED = 0;
 our $CustomerOnboardingStep_KAJ_ENROLLMENT = 1;
 our $CustomerOnboardingStep_CUSTOMER_ENVIRONMENT = 2;
@@ -497,15 +505,17 @@ Output only. Current state of the step
 
 =back
 
-=head3 Enum: CustomerOnboardingStep::Step
+=head3 Enum: Google::Cloud::Cloudcontrolspartner::V1::Customers::CustomerOnboardingStep::Step
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudcontrolspartner::V1::Customers::CustomerOnboardingStep::Step> (e.g. C<Google::Cloud::Cloudcontrolspartner::V1::Customers::CustomerOnboardingStep::Step::STEP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STEP_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::Customers::CustomerOnboardingStep::Step::STEP_UNSPECIFIED> => C<0>
 
-=item * C<KAJ_ENROLLMENT> => C<1>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::Customers::CustomerOnboardingStep::Step::KAJ_ENROLLMENT> => C<1>
 
-=item * C<CUSTOMER_ENVIRONMENT> => C<2>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::Customers::CustomerOnboardingStep::Step::CUSTOMER_ENVIRONMENT> => C<2>
 
 =back
 

@@ -335,22 +335,6 @@ EOF
 # === Service Client: Google::Cloud::Apptopology::V1::Service::AppTopologyClient ===
 package Google::Cloud::Apptopology::V1::Service::AppTopologyClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Apptopology::V1::Service::AppTopologyClient
-
-Client stub representing the remote C<AppTopology> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<apptopology.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -466,11 +450,57 @@ Google::Cloud::Apptopology::V1::Service - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Apptopology::V1::Service::AppTopologyClient->new();
+    my $resp   = $client->generate_discovered_resources_topology($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apptopology/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Apptopology::V1::Service::AppTopologyClient
+
+gRPC client stub for C<google.cloud.apptopology.v1.AppTopology> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Apptopology::V1::Service::AppTopologyClient->new(
+        target      => 'apptopology.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<generate_discovered_resources_topology>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apptopology.v1.AppTopology.GenerateDiscoveredResourcesTopology>.
+Accepts a C<Google::Cloud::Apptopology::V1::Service::GenerateDiscoveredResourcesTopologyRequest> object (or hashref) and returns a C<Google::Cloud::Apptopology::V1::Service::GenerateDiscoveredResourcesTopologyResponse> object.
+
+=item * B<get_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apptopology.v1.AppTopology.GetSchema>.
+Accepts a C<Google::Cloud::Apptopology::V1::Service::GetSchemaRequest> object (or hashref) and returns a C<Google::Cloud::Apptopology::V1::Schema::Schema> object.
+
+=item * B<explore_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apptopology.v1.AppTopology.ExploreSchema>.
+Accepts a C<Google::Cloud::Apptopology::V1::Service::ExploreSchemaRequest> object (or hashref) and returns a C<Google::Cloud::Apptopology::V1::Service::ExploreSchemaResponse> object.
+
+=item * B<get_domain>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apptopology.v1.AppTopology.GetDomain>.
+Accepts a C<Google::Cloud::Apptopology::V1::Service::GetDomainRequest> object (or hashref) and returns a C<Google::Cloud::Apptopology::V1::Schema::Domain> object.
+
+=item * B<list_domains>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apptopology.v1.AppTopology.ListDomains>.
+Accepts a C<Google::Cloud::Apptopology::V1::Service::ListDomainsRequest> object (or hashref) and returns a C<Google::Cloud::Apptopology::V1::Service::ListDomainsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

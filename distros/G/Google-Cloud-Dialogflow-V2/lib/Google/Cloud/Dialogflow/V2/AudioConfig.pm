@@ -609,6 +609,82 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf ===
+{
+    package Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf;
+    use constant {
+        TELEPHONY_DTMF_UNSPECIFIED => 0,
+        DTMF_ONE => 1,
+        DTMF_TWO => 2,
+        DTMF_THREE => 3,
+        DTMF_FOUR => 4,
+        DTMF_FIVE => 5,
+        DTMF_SIX => 6,
+        DTMF_SEVEN => 7,
+        DTMF_EIGHT => 8,
+        DTMF_NINE => 9,
+        DTMF_ZERO => 10,
+        DTMF_A => 11,
+        DTMF_B => 12,
+        DTMF_C => 13,
+        DTMF_D => 14,
+        DTMF_STAR => 15,
+        DTMF_POUND => 16,
+    };
+}
+
+# === Enum: Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding ===
+{
+    package Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding;
+    use constant {
+        AUDIO_ENCODING_UNSPECIFIED => 0,
+        AUDIO_ENCODING_LINEAR_16 => 1,
+        AUDIO_ENCODING_FLAC => 2,
+        AUDIO_ENCODING_MULAW => 3,
+        AUDIO_ENCODING_AMR => 4,
+        AUDIO_ENCODING_AMR_WB => 5,
+        AUDIO_ENCODING_OGG_OPUS => 6,
+        AUDIO_ENCODING_SPEEX_WITH_HEADER_BYTE => 7,
+        AUDIO_ENCODING_ALAW => 8,
+    };
+}
+
+# === Enum: Google::Cloud::Dialogflow::V2::AudioConfig::SpeechModelVariant ===
+{
+    package Google::Cloud::Dialogflow::V2::AudioConfig::SpeechModelVariant;
+    use constant {
+        SPEECH_MODEL_VARIANT_UNSPECIFIED => 0,
+        USE_BEST_AVAILABLE => 1,
+        USE_STANDARD => 2,
+        USE_ENHANCED => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Dialogflow::V2::AudioConfig::SsmlVoiceGender ===
+{
+    package Google::Cloud::Dialogflow::V2::AudioConfig::SsmlVoiceGender;
+    use constant {
+        SSML_VOICE_GENDER_UNSPECIFIED => 0,
+        SSML_VOICE_GENDER_MALE => 1,
+        SSML_VOICE_GENDER_FEMALE => 2,
+        SSML_VOICE_GENDER_NEUTRAL => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Dialogflow::V2::AudioConfig::OutputAudioEncoding ===
+{
+    package Google::Cloud::Dialogflow::V2::AudioConfig::OutputAudioEncoding;
+    use constant {
+        OUTPUT_AUDIO_ENCODING_UNSPECIFIED => 0,
+        OUTPUT_AUDIO_ENCODING_LINEAR_16 => 1,
+        OUTPUT_AUDIO_ENCODING_MP3 => 2,
+        OUTPUT_AUDIO_ENCODING_MP3_64_KBPS => 4,
+        OUTPUT_AUDIO_ENCODING_OGG_OPUS => 3,
+        OUTPUT_AUDIO_ENCODING_MULAW => 5,
+        OUTPUT_AUDIO_ENCODING_ALAW => 6,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dialogflow::V2::AudioConfig::SpeechContext ===
@@ -663,7 +739,15 @@ EOF
     # Field: phonetic_encoding Type: 14 (.google.cloud.dialogflow.v2.CustomPronunciationParams.PhoneticEncoding)
     # Field: pronunciation Type: 9 ()
 
-# Enum: CustomPronunciationParams::PhoneticEncoding
+# Enum: Google::Cloud::Dialogflow::V2::AudioConfig::CustomPronunciationParams::PhoneticEncoding
+{
+    package Google::Cloud::Dialogflow::V2::AudioConfig::CustomPronunciationParams::PhoneticEncoding;
+    use constant {
+        PHONETIC_ENCODING_UNSPECIFIED => 0,
+        PHONETIC_ENCODING_IPA => 1,
+        PHONETIC_ENCODING_X_SAMPA => 2,
+    };
+}
 our $CustomPronunciationParams_PHONETIC_ENCODING_UNSPECIFIED = 0;
 our $CustomPronunciationParams_PHONETIC_ENCODING_IPA = 1;
 our $CustomPronunciationParams_PHONETIC_ENCODING_X_SAMPA = 2;
@@ -726,6 +810,130 @@ Google::Cloud::Dialogflow::V2::AudioConfig - Compiled Protocol Buffers messages 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/audio_config.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf> (e.g. C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::TELEPHONY_DTMF_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::TELEPHONY_DTMF_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_ONE> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_TWO> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_THREE> => C<3>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_FOUR> => C<4>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_FIVE> => C<5>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_SIX> => C<6>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_SEVEN> => C<7>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_EIGHT> => C<8>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_NINE> => C<9>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_ZERO> => C<10>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_A> => C<11>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_B> => C<12>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_C> => C<13>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_D> => C<14>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_STAR> => C<15>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::TelephonyDtmf::DTMF_POUND> => C<16>
+
+=back
+
+=head2 Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding> (e.g. C<Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding::AUDIO_ENCODING_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding::AUDIO_ENCODING_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding::AUDIO_ENCODING_LINEAR_16> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding::AUDIO_ENCODING_FLAC> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding::AUDIO_ENCODING_MULAW> => C<3>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding::AUDIO_ENCODING_AMR> => C<4>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding::AUDIO_ENCODING_AMR_WB> => C<5>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding::AUDIO_ENCODING_OGG_OPUS> => C<6>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding::AUDIO_ENCODING_SPEEX_WITH_HEADER_BYTE> => C<7>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::AudioEncoding::AUDIO_ENCODING_ALAW> => C<8>
+
+=back
+
+=head2 Google::Cloud::Dialogflow::V2::AudioConfig::SpeechModelVariant
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::AudioConfig::SpeechModelVariant> (e.g. C<Google::Cloud::Dialogflow::V2::AudioConfig::SpeechModelVariant::SPEECH_MODEL_VARIANT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::SpeechModelVariant::SPEECH_MODEL_VARIANT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::SpeechModelVariant::USE_BEST_AVAILABLE> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::SpeechModelVariant::USE_STANDARD> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::SpeechModelVariant::USE_ENHANCED> => C<3>
+
+=back
+
+=head2 Google::Cloud::Dialogflow::V2::AudioConfig::SsmlVoiceGender
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::AudioConfig::SsmlVoiceGender> (e.g. C<Google::Cloud::Dialogflow::V2::AudioConfig::SsmlVoiceGender::SSML_VOICE_GENDER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::SsmlVoiceGender::SSML_VOICE_GENDER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::SsmlVoiceGender::SSML_VOICE_GENDER_MALE> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::SsmlVoiceGender::SSML_VOICE_GENDER_FEMALE> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::SsmlVoiceGender::SSML_VOICE_GENDER_NEUTRAL> => C<3>
+
+=back
+
+=head2 Google::Cloud::Dialogflow::V2::AudioConfig::OutputAudioEncoding
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::AudioConfig::OutputAudioEncoding> (e.g. C<Google::Cloud::Dialogflow::V2::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_LINEAR_16> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_MP3> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_MP3_64_KBPS> => C<4>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_OGG_OPUS> => C<3>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_MULAW> => C<5>
+
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_ALAW> => C<6>
+
+=back
 
 =head1 MESSAGES
 
@@ -1113,15 +1321,17 @@ specified above.
 
 =back
 
-=head3 Enum: CustomPronunciationParams::PhoneticEncoding
+=head3 Enum: Google::Cloud::Dialogflow::V2::AudioConfig::CustomPronunciationParams::PhoneticEncoding
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::AudioConfig::CustomPronunciationParams::PhoneticEncoding> (e.g. C<Google::Cloud::Dialogflow::V2::AudioConfig::CustomPronunciationParams::PhoneticEncoding::PHONETIC_ENCODING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PHONETIC_ENCODING_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::CustomPronunciationParams::PhoneticEncoding::PHONETIC_ENCODING_UNSPECIFIED> => C<0>
 
-=item * C<PHONETIC_ENCODING_IPA> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::CustomPronunciationParams::PhoneticEncoding::PHONETIC_ENCODING_IPA> => C<1>
 
-=item * C<PHONETIC_ENCODING_X_SAMPA> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::AudioConfig::CustomPronunciationParams::PhoneticEncoding::PHONETIC_ENCODING_X_SAMPA> => C<2>
 
 =back
 

@@ -56,6 +56,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticLinkPrompt::UrlHint ===
+{
+    package Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticLinkPrompt::UrlHint;
+    use constant {
+        HINT_UNSPECIFIED => 0,
+        AMP => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticLinkPrompt::StaticLinkPrompt ===
@@ -102,6 +111,20 @@ Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticLinkPrompt - Compiled 
 Auto-generated L<Protobuf> message classes compiled from C<google/actions/sdk/v2/interactionmodel/prompt/content/static_link_prompt.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticLinkPrompt::UrlHint
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticLinkPrompt::UrlHint> (e.g. C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticLinkPrompt::UrlHint::HINT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticLinkPrompt::UrlHint::HINT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticLinkPrompt::UrlHint::AMP> => C<1>
+
+=back
 
 =head1 MESSAGES
 

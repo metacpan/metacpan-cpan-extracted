@@ -16,7 +16,7 @@ use Google::Datastore::V1::Query;
 use Google::Datastore::V1::AggregationResult;
 use Google::Datastore::V1::Datastore;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

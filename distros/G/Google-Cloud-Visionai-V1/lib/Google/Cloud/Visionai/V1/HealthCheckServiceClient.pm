@@ -11,19 +11,19 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Visionai::V1::Lva;
-use Google::Cloud::Visionai::V1::HealthService;
 use Google::Cloud::Visionai::V1::Annotations;
-use Google::Cloud::Visionai::V1::LvaResources;
-use Google::Cloud::Visionai::V1::StreamingResources;
-use Google::Cloud::Visionai::V1::StreamsResources;
 use Google::Cloud::Visionai::V1::Common;
-use Google::Cloud::Visionai::V1::StreamingService;
+use Google::Cloud::Visionai::V1::LvaResources;
+use Google::Cloud::Visionai::V1::StreamsResources;
+use Google::Cloud::Visionai::V1::StreamingResources;
+use Google::Cloud::Visionai::V1::HealthService;
+use Google::Cloud::Visionai::V1::Platform;
 use Google::Cloud::Visionai::V1::Warehouse;
 use Google::Cloud::Visionai::V1::LvaService;
-use Google::Cloud::Visionai::V1::Platform;
 use Google::Cloud::Visionai::V1::StreamsService;
+use Google::Cloud::Visionai::V1::StreamingService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

@@ -84,7 +84,15 @@ EOF
     # Field: urls Type: 9 ()
     # Field: priority Type: 5 ()
 
-# Enum: UrlFilter::UrlFilteringAction
+# Enum: Google::Cloud::Networksecurity::V1::SecurityProfileGroupUrlfiltering::UrlFilter::UrlFilteringAction
+{
+    package Google::Cloud::Networksecurity::V1::SecurityProfileGroupUrlfiltering::UrlFilter::UrlFilteringAction;
+    use constant {
+        URL_FILTERING_ACTION_UNSPECIFIED => 0,
+        ALLOW => 1,
+        DENY => 2,
+    };
+}
 our $UrlFilter_URL_FILTERING_ACTION_UNSPECIFIED = 0;
 our $UrlFilter_ALLOW = 1;
 our $UrlFilter_DENY = 2;
@@ -177,15 +185,17 @@ unique within a URL Filtering Profile.
 
 =back
 
-=head3 Enum: UrlFilter::UrlFilteringAction
+=head3 Enum: Google::Cloud::Networksecurity::V1::SecurityProfileGroupUrlfiltering::UrlFilter::UrlFilteringAction
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupUrlfiltering::UrlFilter::UrlFilteringAction> (e.g. C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupUrlfiltering::UrlFilter::UrlFilteringAction::URL_FILTERING_ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<URL_FILTERING_ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupUrlfiltering::UrlFilter::UrlFilteringAction::URL_FILTERING_ACTION_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupUrlfiltering::UrlFilter::UrlFilteringAction::ALLOW> => C<1>
 
-=item * C<DENY> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroupUrlfiltering::UrlFilter::UrlFilteringAction::DENY> => C<2>
 
 =back
 

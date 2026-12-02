@@ -228,19 +228,45 @@ EOF
     # Field: requested_size_gib Type: 3 ()
     # Field: storage_type Type: 14 (.google.cloud.baremetalsolution.v2.NfsShare.StorageType)
 
-# Enum: NfsShare::State
+# Enum: Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::State
+{
+    package Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONED => 1,
+        CREATING => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $NfsShare_STATE_UNSPECIFIED = 0;
 our $NfsShare_PROVISIONED = 1;
 our $NfsShare_CREATING = 2;
 our $NfsShare_UPDATING = 3;
 our $NfsShare_DELETING = 4;
 
-# Enum: NfsShare::MountPermissions
+# Enum: Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::MountPermissions
+{
+    package Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::MountPermissions;
+    use constant {
+        MOUNT_PERMISSIONS_UNSPECIFIED => 0,
+        READ => 1,
+        READ_WRITE => 2,
+    };
+}
 our $NfsShare_MOUNT_PERMISSIONS_UNSPECIFIED = 0;
 our $NfsShare_READ = 1;
 our $NfsShare_READ_WRITE = 2;
 
-# Enum: NfsShare::StorageType
+# Enum: Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::StorageType
+{
+    package Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::StorageType;
+    use constant {
+        STORAGE_TYPE_UNSPECIFIED => 0,
+        SSD => 1,
+        HDD => 2,
+    };
+}
 our $NfsShare_STORAGE_TYPE_UNSPECIFIED = 0;
 our $NfsShare_SSD = 1;
 our $NfsShare_HDD = 2;
@@ -389,43 +415,49 @@ Immutable. The storage type of the underlying volume.
 
 =back
 
-=head3 Enum: NfsShare::State
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::State
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::State> (e.g. C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONED> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::State::PROVISIONED> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::State::CREATING> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::State::DELETING> => C<4>
 
 =back
 
-=head3 Enum: NfsShare::MountPermissions
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::MountPermissions
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::MountPermissions> (e.g. C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::MountPermissions::MOUNT_PERMISSIONS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MOUNT_PERMISSIONS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::MountPermissions::MOUNT_PERMISSIONS_UNSPECIFIED> => C<0>
 
-=item * C<READ> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::MountPermissions::READ> => C<1>
 
-=item * C<READ_WRITE> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::MountPermissions::READ_WRITE> => C<2>
 
 =back
 
-=head3 Enum: NfsShare::StorageType
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::StorageType
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::StorageType> (e.g. C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::StorageType::STORAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::StorageType::STORAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SSD> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::StorageType::SSD> => C<1>
 
-=item * C<HDD> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare::StorageType::HDD> => C<2>
 
 =back
 

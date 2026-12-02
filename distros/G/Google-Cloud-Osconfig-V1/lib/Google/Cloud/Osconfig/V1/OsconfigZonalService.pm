@@ -192,22 +192,6 @@ EOF
 # === Service Client: Google::Cloud::Osconfig::V1::OsconfigZonalService::OsConfigZonalServiceClient ===
 package Google::Cloud::Osconfig::V1::OsconfigZonalService::OsConfigZonalServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Osconfig::V1::OsconfigZonalService::OsConfigZonalServiceClient
-
-Client stub representing the remote C<OsConfigZonalService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<osconfig.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -398,6 +382,83 @@ Google::Cloud::Osconfig::V1::OsconfigZonalService - Compiled Protocol Buffers me
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/osconfig/v1/osconfig_zonal_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Osconfig::V1::OsconfigZonalService::OsConfigZonalServiceClient
+
+gRPC client stub for C<google.cloud.osconfig.v1.OsConfigZonalService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Osconfig::V1::OsconfigZonalService::OsConfigZonalServiceClient->new(
+        target      => 'osconfig.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_o_s_policy_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigZonalService.CreateOSPolicyAssignment>.
+Accepts a C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::CreateOSPolicyAssignmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_o_s_policy_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigZonalService.UpdateOSPolicyAssignment>.
+Accepts a C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::UpdateOSPolicyAssignmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_o_s_policy_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigZonalService.GetOSPolicyAssignment>.
+Accepts a C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::GetOSPolicyAssignmentRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignment> object.
+
+=item * B<list_o_s_policy_assignments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigZonalService.ListOSPolicyAssignments>.
+Accepts a C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::ListOSPolicyAssignmentsRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::ListOSPolicyAssignmentsResponse> object.
+
+=item * B<list_o_s_policy_assignment_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigZonalService.ListOSPolicyAssignmentRevisions>.
+Accepts a C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::ListOSPolicyAssignmentRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::ListOSPolicyAssignmentRevisionsResponse> object.
+
+=item * B<delete_o_s_policy_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigZonalService.DeleteOSPolicyAssignment>.
+Accepts a C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::DeleteOSPolicyAssignmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_o_s_policy_assignment_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigZonalService.GetOSPolicyAssignmentReport>.
+Accepts a C<Google::Cloud::Osconfig::V1::OsPolicyAssignmentReports::GetOSPolicyAssignmentReportRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::OsPolicyAssignmentReports::OSPolicyAssignmentReport> object.
+
+=item * B<list_o_s_policy_assignment_reports>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigZonalService.ListOSPolicyAssignmentReports>.
+Accepts a C<Google::Cloud::Osconfig::V1::OsPolicyAssignmentReports::ListOSPolicyAssignmentReportsRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::OsPolicyAssignmentReports::ListOSPolicyAssignmentReportsResponse> object.
+
+=item * B<get_inventory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigZonalService.GetInventory>.
+Accepts a C<Google::Cloud::Osconfig::V1::Inventory::GetInventoryRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::Inventory::Inventory> object.
+
+=item * B<list_inventories>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigZonalService.ListInventories>.
+Accepts a C<Google::Cloud::Osconfig::V1::Inventory::ListInventoriesRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::Inventory::ListInventoriesResponse> object.
+
+=item * B<get_vulnerability_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigZonalService.GetVulnerabilityReport>.
+Accepts a C<Google::Cloud::Osconfig::V1::Vulnerability::GetVulnerabilityReportRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::Vulnerability::VulnerabilityReport> object.
+
+=item * B<list_vulnerability_reports>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigZonalService.ListVulnerabilityReports>.
+Accepts a C<Google::Cloud::Osconfig::V1::Vulnerability::ListVulnerabilityReportsRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::Vulnerability::ListVulnerabilityReportsResponse> object.
+
+=back
 
 =head1 SEE ALSO
 

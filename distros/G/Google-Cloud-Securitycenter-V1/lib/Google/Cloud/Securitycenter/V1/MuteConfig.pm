@@ -146,7 +146,15 @@ EOF
     # Field: type Type: 14 (.google.cloud.securitycenter.v1.MuteConfig.MuteConfigType)
     # Field: expiry_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: MuteConfig::MuteConfigType
+# Enum: Google::Cloud::Securitycenter::V1::MuteConfig::MuteConfig::MuteConfigType
+{
+    package Google::Cloud::Securitycenter::V1::MuteConfig::MuteConfig::MuteConfigType;
+    use constant {
+        MUTE_CONFIG_TYPE_UNSPECIFIED => 0,
+        STATIC => 1,
+        DYNAMIC => 2,
+    };
+}
 our $MuteConfig_MUTE_CONFIG_TYPE_UNSPECIFIED = 0;
 our $MuteConfig_STATIC = 1;
 our $MuteConfig_DYNAMIC = 2;
@@ -293,15 +301,17 @@ all findings.
 
 =back
 
-=head3 Enum: MuteConfig::MuteConfigType
+=head3 Enum: Google::Cloud::Securitycenter::V1::MuteConfig::MuteConfig::MuteConfigType
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V1::MuteConfig::MuteConfig::MuteConfigType> (e.g. C<Google::Cloud::Securitycenter::V1::MuteConfig::MuteConfig::MuteConfigType::MUTE_CONFIG_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MUTE_CONFIG_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V1::MuteConfig::MuteConfig::MuteConfigType::MUTE_CONFIG_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STATIC> => C<1>
+=item * C<Google::Cloud::Securitycenter::V1::MuteConfig::MuteConfig::MuteConfigType::STATIC> => C<1>
 
-=item * C<DYNAMIC> => C<2>
+=item * C<Google::Cloud::Securitycenter::V1::MuteConfig::MuteConfig::MuteConfigType::DYNAMIC> => C<2>
 
 =back
 

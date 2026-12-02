@@ -1,6 +1,18 @@
 Revision history for Arithmetic-PaperAndPencil
 
-0.01    2024-04-xx
+0.02    2026-12-01
+        Object definitions: add ":reader" and ":writer" attributes to fields
+        Various bug fixes
+        Direct output to file without needing an in-memory variable
+        Output format: LATEX + METAPOST
+        Option "skip-zero" for additions
+        New operation in A::PP::Number: numeric shift left which multiplies the number by radix ** n
+        New method in A::PP giving the number of operations in a worksheet
+        New type "light" for radix conversions
+        "Iron" division
+        Example programs
+
+0.01    2024-04-22
         First version, with the four basic operations, plus square-root, GCD and radix conversion.
-	And HTML rendering
+        And HTML rendering
 

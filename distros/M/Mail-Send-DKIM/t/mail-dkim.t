@@ -58,9 +58,10 @@ my $DEVNULL = File::Spec->devnull;
 
 sub gen_key
 {
-	my $path = shift;
+	my ($path, $bits) = @_;
+	$bits //= 2048;
 
-	return system(qq{"$openssl" genrsa -out "$path" 2048 2>"$DEVNULL"}) == 0;
+	return system(qq{"$openssl" genrsa -out "$path" $bits 2>"$DEVNULL"}) == 0;
 }
 
 my $KEY = File::Spec->catfile($KEYS, 'selector1.private');
@@ -216,13 +217,55 @@ subtest 'a message from a domain we sign for is signed, and the signature verifi
 	unlike($signed, qr/\r/, 'and no carriage return is handed to sendmail');
 };
 
+subtest 'the signature is relaxed/relaxed, covers the whole body and is folded' => sub {
+	my $signed = signer(domains => ['example.org'])->sign(message('from' => 'a@example.org'));
+	my ($header) = $signed =~ /\A(DKIM-Signature:.*?\n)(?![ \t])/s;
+
+	like($header, qr{\sc=relaxed/relaxed;}, 'both halves are relaxed');
+	unlike($header, qr/[;\s]l=/, 'no l= tag');
+	unlike($header, qr/\r/, 'no carriage return');
+	cmp_ok(scalar(split(/\n/, $header)), '>', 1, 'it is folded');
+	is(scalar(grep { length($_) > 998 } split(/\n/, $signed)), 0, 'no line is over the limit');
+
+	(my $respaced = $signed) =~ s/Body line one\./Body  line one. /;
+	is(verify_signature($respaced), 'pass', 'changed spacing in the body is allowed');
+	is(verify_signature("${signed}more\n"), 'fail', 'appended text is not');
+};
+
+subtest 'From: is oversigned' => sub {
+	my $signed = signer(domains => ['example.org'])->sign(message('from' => 'a@example.org'));
+	is(verify_signature($signed), 'pass', 'it verifies as signed');
+
+	foreach my $where (qr/^From: /m, qr/^To: /m) {
+		(my $forged = $signed) =~ s/($where)/From: b\@example.com\n$1/;
+		is(verify_signature($forged), 'fail', 'an added From: breaks the signature');
+	}
+};
+
+subtest 'a message that starts with a blank line is not signed' => sub {
+	foreach my $start ("\n", "\r\n") {
+		my ($result, $warnings) = quietly(sub { signer(domains => ['example.org'])->sign($start . message('from' => 'a@example.org')) });
+		is($result->[0], undef, 'undef');
+		like($warnings, qr/would not cover From:/, 'and a warning');
+	}
+};
+
+subtest 'a key under 1024 bits is not used' => sub {
+	my $small = File::Spec->catfile($TMP, 'small.private');
+	gen_key($small, 768) or plan(skip_all => 'this openssl will not make a 768 bit key');
+
+	my ($result, $warnings) = quietly(sub { signer(domains => ['example.org'], keyfile => $small)->sign(message('from' => 'a@example.org')) });
+	is($result->[0], undef, 'undef');
+	like($warnings, qr/has 768 bits, fewer than 1024/, 'and a warning that says why');
+};
+
 subtest 'signing_domain replaces the From: domain in the signature' => sub {
 	my $signer = signer(domains => ['example.org'], signing_domain => 'Mail.Example.NET');
 	my $signed = $signer->sign(message(from => 'alerts@example.org'));
 
 	ok(defined($signed), 'a message from a domain in domains is still signed');
-	like($signed, qr/d=mail\.example\.net/, 'the signature is for the signing domain, in lower case');
-	unlike($signed, qr/d=example\.org/, 'and not for the From: domain');
+	like($signed, qr/d=\s*mail\.example\.net/, 'the signature is for the signing domain, in lower case');
+	unlike($signed, qr/d=\s*example\.org/, 'and not for the From: domain');
 
 	my $other = signer(domains => ['example.org'], signing_domain => 'mail.example.net');
 	is($other->sign(message(from => 'alerts@example.com')), undef, 'domains still decides which messages are signed');
@@ -231,7 +274,7 @@ subtest 'signing_domain replaces the From: domain in the signature' => sub {
 subtest 'signing_domain comes from the environment when the caller gives none' => sub {
 	local $ENV{'DKIM_SIGNING_DOMAIN'} = 'mail.example.net';
 	my $signed = signer(domains => ['example.org'])->sign(message(from => 'alerts@example.org'));
-	like($signed, qr/d=mail\.example\.net/, 'DKIM_SIGNING_DOMAIN is used');
+	like($signed, qr/d=\s*mail\.example\.net/, 'DKIM_SIGNING_DOMAIN is used');
 
 	local $ENV{'DKIM_SIGNING_DOMAIN'} = ' ';
 	$signed = signer(domains => ['example.org'])->sign(message(from => 'alerts@example.org'));
@@ -442,6 +485,15 @@ subtest 'an installed copy finds the module under lib/perl5' => sub {
 		File::Spec->catfile($installed_lib, 'DKIM.pm'))
 		or BAIL_OUT("Cannot copy the module into the prefix: $!");
 
+	# Stands for any other copy of the module, so that a script which does not
+	# look under its own prefix cannot pass by finding one of those.
+	my $decoy = File::Spec->catdir($TMP, 'decoy');
+	my $decoy_lib = File::Spec->catdir($decoy, 'Mail', 'Send');
+	make_path($decoy_lib) or BAIL_OUT("Cannot make the decoy: $!");
+	open(my $fh, '>', File::Spec->catfile($decoy_lib, 'DKIM.pm')) or BAIL_OUT("Cannot write the decoy: $!");
+	print $fh "die qq{the installed copy was not found\\n};\n";
+	close($fh) or BAIL_OUT("Cannot write the decoy: $!");
+
 	foreach my $script (qw(mail-dkim dmarc-check-mail.pl)) {
 		my $installed = File::Spec->catfile($bin, $script);
 		copy(File::Spec->catfile($Bin, File::Spec->updir(), 'bin', $script), $installed)
@@ -452,16 +504,11 @@ subtest 'an installed copy finds the module under lib/perl5' => sub {
 		die "fork: $!" unless(defined($pid));
 
 		if(!$pid) {
-			# Keep the dependencies' directories (CI installs Mail::DKIM into
-			# local/lib/perl5), but drop any that could supply the module under
-			# test, so the script has to find it by itself.
-			my @keep = grep { length($_) && !-e File::Spec->catfile($_, 'Mail', 'Send', 'DKIM.pm') }
-				split(/\Q$Config::Config{path_sep}\E/, $ENV{'PERL5LIB'} // '');
-			if(@keep) {
-				$ENV{'PERL5LIB'} = join($Config::Config{path_sep}, @keep);
-			} else {
-				delete($ENV{'PERL5LIB'});
-			}
+			# Every directory in PERL5LIB stays: the one holding an installed
+			# copy of the module may be the one holding Mail::DKIM too.  The
+			# decoy goes ahead of them, and only what the script itself adds
+			# to @INC comes before it.
+			$ENV{'PERL5LIB'} = join($Config::Config{path_sep}, grep { length } $decoy, $ENV{'PERL5LIB'});
 			open(STDOUT, '>', $out) or exit 127;
 			open(STDERR, '>&', \*STDOUT) or exit 127;
 			exec($^X, '-c', $installed) or exit 127;
@@ -469,10 +516,10 @@ subtest 'an installed copy finds the module under lib/perl5' => sub {
 
 		waitpid($pid, 0);
 
-		is($? >> 8, 0, "$script compiles with no PERL5LIB");
+		is($? >> 8, 0, "$script compiles with nothing in PERL5LIB pointing at the prefix");
 		like(slurp($out), qr/syntax OK/, 'and it found the module, rather than failing on @INC')
 			or diag(slurp($out));
-		unlike(slurp($out), qr/Can't locate Mail\/Send\/DKIM/, 'no missing-module error');
+		unlike(slurp($out), qr/the installed copy was not found/, 'no other copy of the module was loaded');
 	}
 };
 

@@ -837,7 +837,19 @@ EOF
     # Field: errors Type: 11 (.google.cloud.gkemulticloud.v1.AzureClusterError)
     # Field: monitoring_config Type: 11 (.google.cloud.gkemulticloud.v1.MonitoringConfig)
 
-# Enum: AzureCluster::State
+# Enum: Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster::State
+{
+    package Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        RUNNING => 2,
+        RECONCILING => 3,
+        STOPPING => 4,
+        ERROR => 5,
+        DEGRADED => 6,
+    };
+}
 our $AzureCluster_STATE_UNSPECIFIED = 0;
 our $AzureCluster_PROVISIONING = 1;
 our $AzureCluster_RUNNING = 2;
@@ -940,7 +952,19 @@ our $AzureCluster_DEGRADED = 6;
     # Field: errors Type: 11 (.google.cloud.gkemulticloud.v1.AzureNodePoolError)
     # Field: management Type: 11 (.google.cloud.gkemulticloud.v1.AzureNodeManagement)
 
-# Enum: AzureNodePool::State
+# Enum: Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool::State
+{
+    package Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        RUNNING => 2,
+        RECONCILING => 3,
+        STOPPING => 4,
+        ERROR => 5,
+        DEGRADED => 6,
+    };
+}
 our $AzureNodePool_STATE_UNSPECIFIED = 0;
 our $AzureNodePool_PROVISIONING = 1;
 our $AzureNodePool_RUNNING = 2;
@@ -1252,23 +1276,25 @@ Optional. Monitoring configuration for this cluster.
 
 =back
 
-=head3 Enum: AzureCluster::State
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster::State> (e.g. C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster::State::PROVISIONING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster::State::RUNNING> => C<2>
 
-=item * C<RECONCILING> => C<3>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster::State::RECONCILING> => C<3>
 
-=item * C<STOPPING> => C<4>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster::State::STOPPING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster::State::ERROR> => C<5>
 
-=item * C<DEGRADED> => C<6>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster::State::DEGRADED> => C<6>
 
 =back
 
@@ -1915,23 +1941,25 @@ Optional. The Management configuration for this node pool.
 
 =back
 
-=head3 Enum: AzureNodePool::State
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool::State> (e.g. C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool::State::PROVISIONING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool::State::RUNNING> => C<2>
 
-=item * C<RECONCILING> => C<3>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool::State::RECONCILING> => C<3>
 
-=item * C<STOPPING> => C<4>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool::State::STOPPING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool::State::ERROR> => C<5>
 
-=item * C<DEGRADED> => C<6>
+=item * C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool::State::DEGRADED> => C<6>
 
 =back
 

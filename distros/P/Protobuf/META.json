@@ -67,7 +67,7 @@
             "Moo" : "0",
             "Type::Tiny" : "0",
             "Types::Standard" : "0",
-            "perl" : "0.120"
+            "perl" : "5.012"
          }
       },
       "test" : {
@@ -90,6 +90,6 @@
          "web" : "https://github.com/GoogleCloudPlatform/google-auth-library-perl"
       }
    },
-   "version" : "0.14",
+   "version" : "0.141",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

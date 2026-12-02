@@ -689,22 +689,6 @@ EOF
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Page::PagesClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Page::PagesClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Page::PagesClient
-
-Client stub representing the remote C<Pages> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -820,11 +804,57 @@ Google::Cloud::Dialogflow::Cx::V3::Page - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Page::PagesClient->new();
+    my $resp   = $client->list_pages($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/page.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Page::PagesClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Pages> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Page::PagesClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_pages>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Pages.ListPages>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Page::ListPagesRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Page::ListPagesResponse> object.
+
+=item * B<get_page>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Pages.GetPage>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Page::GetPageRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Page::Page> object.
+
+=item * B<create_page>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Pages.CreatePage>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Page::CreatePageRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Page::Page> object.
+
+=item * B<update_page>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Pages.UpdatePage>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Page::UpdatePageRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Page::Page> object.
+
+=item * B<delete_page>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Pages.DeletePage>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Page::DeletePageRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

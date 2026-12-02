@@ -56,9 +56,9 @@ requires:
   Moo: '0'
   Type::Tiny: '0'
   Types::Standard: '0'
-  perl: '0.120'
+  perl: '5.012'
 resources:
   bugtracker: https://github.com/GoogleCloudPlatform/google-auth-library-perl/issues
   repository: https://github.com/GoogleCloudPlatform/google-auth-library-perl.git
-version: '0.14'
+version: '0.141'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -572,11 +572,32 @@ EOF
     # Field: state Type: 14 (.google.cloud.blockchainnodeengine.v1.BlockchainNode.State)
     # Field: private_service_connect_enabled Type: 8 ()
 
-# Enum: BlockchainNode::BlockchainType
+# Enum: Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::BlockchainType
+{
+    package Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::BlockchainType;
+    use constant {
+        BLOCKCHAIN_TYPE_UNSPECIFIED => 0,
+        ETHEREUM => 1,
+    };
+}
 our $BlockchainNode_BLOCKCHAIN_TYPE_UNSPECIFIED = 0;
 our $BlockchainNode_ETHEREUM = 1;
 
-# Enum: BlockchainNode::State
+# Enum: Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State
+{
+    package Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        DELETING => 2,
+        RUNNING => 4,
+        ERROR => 5,
+        UPDATING => 6,
+        REPAIRING => 7,
+        RECONCILING => 8,
+        SYNCING => 9,
+    };
+}
 our $BlockchainNode_STATE_UNSPECIFIED = 0;
 our $BlockchainNode_CREATING = 1;
 our $BlockchainNode_DELETING = 2;
@@ -635,22 +656,6 @@ our $BlockchainNode_SYNCING = 9;
 
 # === Service Client: Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNodeEngineClient ===
 package Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNodeEngineClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNodeEngineClient
-
-Client stub representing the remote C<BlockchainNodeEngine> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<blockchainnodeengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -767,11 +772,57 @@ Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine - Compiled Protoco
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNodeEngineClient->new();
+    my $resp   = $client->list_blockchain_nodes($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/blockchainnodeengine/v1/blockchainnodeengine.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNodeEngineClient
+
+gRPC client stub for C<google.cloud.blockchainnodeengine.v1.BlockchainNodeEngine> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNodeEngineClient->new(
+        target      => 'blockchainnodeengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_blockchain_nodes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.blockchainnodeengine.v1.BlockchainNodeEngine.ListBlockchainNodes>.
+Accepts a C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::ListBlockchainNodesRequest> object (or hashref) and returns a C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::ListBlockchainNodesResponse> object.
+
+=item * B<get_blockchain_node>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.blockchainnodeengine.v1.BlockchainNodeEngine.GetBlockchainNode>.
+Accepts a C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::GetBlockchainNodeRequest> object (or hashref) and returns a C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode> object.
+
+=item * B<create_blockchain_node>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.blockchainnodeengine.v1.BlockchainNodeEngine.CreateBlockchainNode>.
+Accepts a C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::CreateBlockchainNodeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_blockchain_node>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.blockchainnodeengine.v1.BlockchainNodeEngine.UpdateBlockchainNode>.
+Accepts a C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::UpdateBlockchainNodeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_blockchain_node>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.blockchainnodeengine.v1.BlockchainNodeEngine.DeleteBlockchainNode>.
+Accepts a C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::DeleteBlockchainNodeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -846,37 +897,41 @@ please use public endpoints instead.
 
 =back
 
-=head3 Enum: BlockchainNode::BlockchainType
+=head3 Enum: Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::BlockchainType
+
+Enum values are exposed as constants in C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::BlockchainType> (e.g. C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::BlockchainType::BLOCKCHAIN_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BLOCKCHAIN_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::BlockchainType::BLOCKCHAIN_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ETHEREUM> => C<1>
+=item * C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::BlockchainType::ETHEREUM> => C<1>
 
 =back
 
-=head3 Enum: BlockchainNode::State
+=head3 Enum: Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State
+
+Enum values are exposed as constants in C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State> (e.g. C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State::CREATING> => C<1>
 
-=item * C<DELETING> => C<2>
+=item * C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State::DELETING> => C<2>
 
-=item * C<RUNNING> => C<4>
+=item * C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State::RUNNING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State::ERROR> => C<5>
 
-=item * C<UPDATING> => C<6>
+=item * C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State::UPDATING> => C<6>
 
-=item * C<REPAIRING> => C<7>
+=item * C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State::REPAIRING> => C<7>
 
-=item * C<RECONCILING> => C<8>
+=item * C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State::RECONCILING> => C<8>
 
-=item * C<SYNCING> => C<9>
+=item * C<Google::Cloud::Blockchainnodeengine::V1::Blockchainnodeengine::BlockchainNode::State::SYNCING> => C<9>
 
 =back
 

@@ -2881,22 +2881,6 @@ EOF
 # === Service Client: Google::Cloud::Kms::V1::Service::KeyManagementServiceClient ===
 package Google::Cloud::Kms::V1::Service::KeyManagementServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Kms::V1::Service::KeyManagementServiceClient
-
-Client stub representing the remote C<KeyManagementService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<kms.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -3402,11 +3386,207 @@ Google::Cloud::Kms::V1::Service - Compiled Protocol Buffers messages for google/
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Kms::V1::Service::KeyManagementServiceClient->new();
+    my $resp   = $client->list_key_rings($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/kms/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Kms::V1::Service::KeyManagementServiceClient
+
+gRPC client stub for C<google.cloud.kms.v1.KeyManagementService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Kms::V1::Service::KeyManagementServiceClient->new(
+        target      => 'kms.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_key_rings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.ListKeyRings>.
+Accepts a C<Google::Cloud::Kms::V1::Service::ListKeyRingsRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::ListKeyRingsResponse> object.
+
+=item * B<list_crypto_keys>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.ListCryptoKeys>.
+Accepts a C<Google::Cloud::Kms::V1::Service::ListCryptoKeysRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::ListCryptoKeysResponse> object.
+
+=item * B<list_crypto_key_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.ListCryptoKeyVersions>.
+Accepts a C<Google::Cloud::Kms::V1::Service::ListCryptoKeyVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::ListCryptoKeyVersionsResponse> object.
+
+=item * B<list_import_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.ListImportJobs>.
+Accepts a C<Google::Cloud::Kms::V1::Service::ListImportJobsRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::ListImportJobsResponse> object.
+
+=item * B<list_retired_resources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.ListRetiredResources>.
+Accepts a C<Google::Cloud::Kms::V1::Service::ListRetiredResourcesRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::ListRetiredResourcesResponse> object.
+
+=item * B<get_key_ring>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.GetKeyRing>.
+Accepts a C<Google::Cloud::Kms::V1::Service::GetKeyRingRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::KeyRing> object.
+
+=item * B<get_crypto_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.GetCryptoKey>.
+Accepts a C<Google::Cloud::Kms::V1::Service::GetCryptoKeyRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::CryptoKey> object.
+
+=item * B<get_crypto_key_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.GetCryptoKeyVersion>.
+Accepts a C<Google::Cloud::Kms::V1::Service::GetCryptoKeyVersionRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion> object.
+
+=item * B<get_public_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.GetPublicKey>.
+Accepts a C<Google::Cloud::Kms::V1::Service::GetPublicKeyRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::PublicKey> object.
+
+=item * B<get_import_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.GetImportJob>.
+Accepts a C<Google::Cloud::Kms::V1::Service::GetImportJobRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::ImportJob> object.
+
+=item * B<get_retired_resource>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.GetRetiredResource>.
+Accepts a C<Google::Cloud::Kms::V1::Service::GetRetiredResourceRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::RetiredResource> object.
+
+=item * B<create_key_ring>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.CreateKeyRing>.
+Accepts a C<Google::Cloud::Kms::V1::Service::CreateKeyRingRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::KeyRing> object.
+
+=item * B<create_crypto_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.CreateCryptoKey>.
+Accepts a C<Google::Cloud::Kms::V1::Service::CreateCryptoKeyRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::CryptoKey> object.
+
+=item * B<create_crypto_key_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.CreateCryptoKeyVersion>.
+Accepts a C<Google::Cloud::Kms::V1::Service::CreateCryptoKeyVersionRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion> object.
+
+=item * B<delete_crypto_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.DeleteCryptoKey>.
+Accepts a C<Google::Cloud::Kms::V1::Service::DeleteCryptoKeyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_crypto_key_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.DeleteCryptoKeyVersion>.
+Accepts a C<Google::Cloud::Kms::V1::Service::DeleteCryptoKeyVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_crypto_key_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.ImportCryptoKeyVersion>.
+Accepts a C<Google::Cloud::Kms::V1::Service::ImportCryptoKeyVersionRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion> object.
+
+=item * B<import_trusted_key_wrapped_crypto_key_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.ImportTrustedKeyWrappedCryptoKeyVersion>.
+Accepts a C<Google::Cloud::Kms::V1::Service::ImportTrustedKeyWrappedCryptoKeyVersionRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion> object.
+
+=item * B<export_trusted_key_wrapped_crypto_key_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.ExportTrustedKeyWrappedCryptoKeyVersion>.
+Accepts a C<Google::Cloud::Kms::V1::Service::ExportTrustedKeyWrappedCryptoKeyVersionRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::ExportTrustedKeyWrappedCryptoKeyVersionResponse> object.
+
+=item * B<create_import_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.CreateImportJob>.
+Accepts a C<Google::Cloud::Kms::V1::Service::CreateImportJobRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::ImportJob> object.
+
+=item * B<update_crypto_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.UpdateCryptoKey>.
+Accepts a C<Google::Cloud::Kms::V1::Service::UpdateCryptoKeyRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::CryptoKey> object.
+
+=item * B<update_crypto_key_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.UpdateCryptoKeyVersion>.
+Accepts a C<Google::Cloud::Kms::V1::Service::UpdateCryptoKeyVersionRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion> object.
+
+=item * B<update_crypto_key_primary_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.UpdateCryptoKeyPrimaryVersion>.
+Accepts a C<Google::Cloud::Kms::V1::Service::UpdateCryptoKeyPrimaryVersionRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::CryptoKey> object.
+
+=item * B<destroy_crypto_key_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.DestroyCryptoKeyVersion>.
+Accepts a C<Google::Cloud::Kms::V1::Service::DestroyCryptoKeyVersionRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion> object.
+
+=item * B<restore_crypto_key_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.RestoreCryptoKeyVersion>.
+Accepts a C<Google::Cloud::Kms::V1::Service::RestoreCryptoKeyVersionRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Resources::CryptoKeyVersion> object.
+
+=item * B<encrypt>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.Encrypt>.
+Accepts a C<Google::Cloud::Kms::V1::Service::EncryptRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::EncryptResponse> object.
+
+=item * B<decrypt>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.Decrypt>.
+Accepts a C<Google::Cloud::Kms::V1::Service::DecryptRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::DecryptResponse> object.
+
+=item * B<raw_encrypt>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.RawEncrypt>.
+Accepts a C<Google::Cloud::Kms::V1::Service::RawEncryptRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::RawEncryptResponse> object.
+
+=item * B<raw_decrypt>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.RawDecrypt>.
+Accepts a C<Google::Cloud::Kms::V1::Service::RawDecryptRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::RawDecryptResponse> object.
+
+=item * B<asymmetric_sign>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.AsymmetricSign>.
+Accepts a C<Google::Cloud::Kms::V1::Service::AsymmetricSignRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::AsymmetricSignResponse> object.
+
+=item * B<asymmetric_decrypt>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.AsymmetricDecrypt>.
+Accepts a C<Google::Cloud::Kms::V1::Service::AsymmetricDecryptRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::AsymmetricDecryptResponse> object.
+
+=item * B<mac_sign>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.MacSign>.
+Accepts a C<Google::Cloud::Kms::V1::Service::MacSignRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::MacSignResponse> object.
+
+=item * B<mac_verify>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.MacVerify>.
+Accepts a C<Google::Cloud::Kms::V1::Service::MacVerifyRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::MacVerifyResponse> object.
+
+=item * B<decapsulate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.Decapsulate>.
+Accepts a C<Google::Cloud::Kms::V1::Service::DecapsulateRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::DecapsulateResponse> object.
+
+=item * B<generate_random_bytes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.KeyManagementService.GenerateRandomBytes>.
+Accepts a C<Google::Cloud::Kms::V1::Service::GenerateRandomBytesRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Service::GenerateRandomBytesResponse> object.
+
+=back
 
 =head1 MESSAGES
 

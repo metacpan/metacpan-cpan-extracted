@@ -1689,6 +1689,43 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Logging::V2::LoggingConfig::OperationState ===
+{
+    package Google::Logging::V2::LoggingConfig::OperationState;
+    use constant {
+        OPERATION_STATE_UNSPECIFIED => 0,
+        OPERATION_STATE_SCHEDULED => 1,
+        OPERATION_STATE_WAITING_FOR_PERMISSIONS => 2,
+        OPERATION_STATE_RUNNING => 3,
+        OPERATION_STATE_SUCCEEDED => 4,
+        OPERATION_STATE_FAILED => 5,
+        OPERATION_STATE_CANCELLED => 6,
+    };
+}
+
+# === Enum: Google::Logging::V2::LoggingConfig::LifecycleState ===
+{
+    package Google::Logging::V2::LoggingConfig::LifecycleState;
+    use constant {
+        LIFECYCLE_STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        DELETE_REQUESTED => 2,
+        UPDATING => 3,
+        CREATING => 4,
+        FAILED => 5,
+    };
+}
+
+# === Enum: Google::Logging::V2::LoggingConfig::IndexType ===
+{
+    package Google::Logging::V2::LoggingConfig::IndexType;
+    use constant {
+        INDEX_TYPE_UNSPECIFIED => 0,
+        INDEX_TYPE_STRING => 1,
+        INDEX_TYPE_INTEGER => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Logging::V2::LoggingConfig::IndexConfig ===
@@ -1734,7 +1771,15 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: LogSink::VersionFormat
+# Enum: Google::Logging::V2::LoggingConfig::LogSink::VersionFormat
+{
+    package Google::Logging::V2::LoggingConfig::LogSink::VersionFormat;
+    use constant {
+        VERSION_FORMAT_UNSPECIFIED => 0,
+        V2 => 1,
+        V1 => 2,
+    };
+}
 our $LogSink_VERSION_FORMAT_UNSPECIFIED = 0;
 our $LogSink_V2 = 1;
 our $LogSink_V1 = 2;
@@ -1995,22 +2040,6 @@ our $LogSink_V1 = 2;
 
 # === Service Client: Google::Logging::V2::LoggingConfig::ConfigServiceV2Client ===
 package Google::Logging::V2::LoggingConfig::ConfigServiceV2Client;
-
-=pod
-
-=head2 Service Client: Google::Logging::V2::LoggingConfig::ConfigServiceV2Client
-
-Client stub representing the remote C<ConfigServiceV2> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<logging.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2477,11 +2506,250 @@ Google::Logging::V2::LoggingConfig - Compiled Protocol Buffers messages for goog
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Logging::V2::LoggingConfig::ConfigServiceV2Client->new();
+    my $resp   = $client->list_buckets($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/logging/v2/logging_config.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Logging::V2::LoggingConfig::ConfigServiceV2Client
+
+gRPC client stub for C<google.logging.v2.ConfigServiceV2> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Logging::V2::LoggingConfig::ConfigServiceV2Client->new(
+        target      => 'logging.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_buckets>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.ListBuckets>.
+Accepts a C<Google::Logging::V2::LoggingConfig::ListBucketsRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::ListBucketsResponse> object.
+
+=item * B<get_bucket>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.GetBucket>.
+Accepts a C<Google::Logging::V2::LoggingConfig::GetBucketRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::LogBucket> object.
+
+=item * B<create_bucket_async>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.CreateBucketAsync>.
+Accepts a C<Google::Logging::V2::LoggingConfig::CreateBucketRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_bucket_async>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.UpdateBucketAsync>.
+Accepts a C<Google::Logging::V2::LoggingConfig::UpdateBucketRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_bucket>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.CreateBucket>.
+Accepts a C<Google::Logging::V2::LoggingConfig::CreateBucketRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::LogBucket> object.
+
+=item * B<update_bucket>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.UpdateBucket>.
+Accepts a C<Google::Logging::V2::LoggingConfig::UpdateBucketRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::LogBucket> object.
+
+=item * B<delete_bucket>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.DeleteBucket>.
+Accepts a C<Google::Logging::V2::LoggingConfig::DeleteBucketRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<undelete_bucket>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.UndeleteBucket>.
+Accepts a C<Google::Logging::V2::LoggingConfig::UndeleteBucketRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_views>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.ListViews>.
+Accepts a C<Google::Logging::V2::LoggingConfig::ListViewsRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::ListViewsResponse> object.
+
+=item * B<get_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.GetView>.
+Accepts a C<Google::Logging::V2::LoggingConfig::GetViewRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::LogView> object.
+
+=item * B<create_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.CreateView>.
+Accepts a C<Google::Logging::V2::LoggingConfig::CreateViewRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::LogView> object.
+
+=item * B<update_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.UpdateView>.
+Accepts a C<Google::Logging::V2::LoggingConfig::UpdateViewRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::LogView> object.
+
+=item * B<delete_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.DeleteView>.
+Accepts a C<Google::Logging::V2::LoggingConfig::DeleteViewRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_sinks>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.ListSinks>.
+Accepts a C<Google::Logging::V2::LoggingConfig::ListSinksRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::ListSinksResponse> object.
+
+=item * B<get_sink>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.GetSink>.
+Accepts a C<Google::Logging::V2::LoggingConfig::GetSinkRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::LogSink> object.
+
+=item * B<create_sink>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.CreateSink>.
+Accepts a C<Google::Logging::V2::LoggingConfig::CreateSinkRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::LogSink> object.
+
+=item * B<update_sink>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.UpdateSink>.
+Accepts a C<Google::Logging::V2::LoggingConfig::UpdateSinkRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::LogSink> object.
+
+=item * B<delete_sink>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.DeleteSink>.
+Accepts a C<Google::Logging::V2::LoggingConfig::DeleteSinkRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.CreateLink>.
+Accepts a C<Google::Logging::V2::LoggingConfig::CreateLinkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.DeleteLink>.
+Accepts a C<Google::Logging::V2::LoggingConfig::DeleteLinkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_links>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.ListLinks>.
+Accepts a C<Google::Logging::V2::LoggingConfig::ListLinksRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::ListLinksResponse> object.
+
+=item * B<get_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.GetLink>.
+Accepts a C<Google::Logging::V2::LoggingConfig::GetLinkRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::Link> object.
+
+=item * B<list_exclusions>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.ListExclusions>.
+Accepts a C<Google::Logging::V2::LoggingConfig::ListExclusionsRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::ListExclusionsResponse> object.
+
+=item * B<get_exclusion>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.GetExclusion>.
+Accepts a C<Google::Logging::V2::LoggingConfig::GetExclusionRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::LogExclusion> object.
+
+=item * B<create_exclusion>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.CreateExclusion>.
+Accepts a C<Google::Logging::V2::LoggingConfig::CreateExclusionRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::LogExclusion> object.
+
+=item * B<update_exclusion>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.UpdateExclusion>.
+Accepts a C<Google::Logging::V2::LoggingConfig::UpdateExclusionRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::LogExclusion> object.
+
+=item * B<delete_exclusion>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.DeleteExclusion>.
+Accepts a C<Google::Logging::V2::LoggingConfig::DeleteExclusionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_cmek_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.GetCmekSettings>.
+Accepts a C<Google::Logging::V2::LoggingConfig::GetCmekSettingsRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::CmekSettings> object.
+
+=item * B<update_cmek_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.UpdateCmekSettings>.
+Accepts a C<Google::Logging::V2::LoggingConfig::UpdateCmekSettingsRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::CmekSettings> object.
+
+=item * B<get_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.GetSettings>.
+Accepts a C<Google::Logging::V2::LoggingConfig::GetSettingsRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::Settings> object.
+
+=item * B<update_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.UpdateSettings>.
+Accepts a C<Google::Logging::V2::LoggingConfig::UpdateSettingsRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingConfig::Settings> object.
+
+=item * B<copy_log_entries>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.ConfigServiceV2.CopyLogEntries>.
+Accepts a C<Google::Logging::V2::LoggingConfig::CopyLogEntriesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Logging::V2::LoggingConfig::OperationState
+
+Enum values are exposed as constants in C<Google::Logging::V2::LoggingConfig::OperationState> (e.g. C<Google::Logging::V2::LoggingConfig::OperationState::OPERATION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Logging::V2::LoggingConfig::OperationState::OPERATION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Logging::V2::LoggingConfig::OperationState::OPERATION_STATE_SCHEDULED> => C<1>
+
+=item * C<Google::Logging::V2::LoggingConfig::OperationState::OPERATION_STATE_WAITING_FOR_PERMISSIONS> => C<2>
+
+=item * C<Google::Logging::V2::LoggingConfig::OperationState::OPERATION_STATE_RUNNING> => C<3>
+
+=item * C<Google::Logging::V2::LoggingConfig::OperationState::OPERATION_STATE_SUCCEEDED> => C<4>
+
+=item * C<Google::Logging::V2::LoggingConfig::OperationState::OPERATION_STATE_FAILED> => C<5>
+
+=item * C<Google::Logging::V2::LoggingConfig::OperationState::OPERATION_STATE_CANCELLED> => C<6>
+
+=back
+
+=head2 Google::Logging::V2::LoggingConfig::LifecycleState
+
+Enum values are exposed as constants in C<Google::Logging::V2::LoggingConfig::LifecycleState> (e.g. C<Google::Logging::V2::LoggingConfig::LifecycleState::LIFECYCLE_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Logging::V2::LoggingConfig::LifecycleState::LIFECYCLE_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Logging::V2::LoggingConfig::LifecycleState::ACTIVE> => C<1>
+
+=item * C<Google::Logging::V2::LoggingConfig::LifecycleState::DELETE_REQUESTED> => C<2>
+
+=item * C<Google::Logging::V2::LoggingConfig::LifecycleState::UPDATING> => C<3>
+
+=item * C<Google::Logging::V2::LoggingConfig::LifecycleState::CREATING> => C<4>
+
+=item * C<Google::Logging::V2::LoggingConfig::LifecycleState::FAILED> => C<5>
+
+=back
+
+=head2 Google::Logging::V2::LoggingConfig::IndexType
+
+Enum values are exposed as constants in C<Google::Logging::V2::LoggingConfig::IndexType> (e.g. C<Google::Logging::V2::LoggingConfig::IndexType::INDEX_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Logging::V2::LoggingConfig::IndexType::INDEX_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Logging::V2::LoggingConfig::IndexType::INDEX_TYPE_STRING> => C<1>
+
+=item * C<Google::Logging::V2::LoggingConfig::IndexType::INDEX_TYPE_INTEGER> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -2847,15 +3115,17 @@ This field may not be present for older sinks.
 
 =back
 
-=head3 Enum: LogSink::VersionFormat
+=head3 Enum: Google::Logging::V2::LoggingConfig::LogSink::VersionFormat
+
+Enum values are exposed as constants in C<Google::Logging::V2::LoggingConfig::LogSink::VersionFormat> (e.g. C<Google::Logging::V2::LoggingConfig::LogSink::VersionFormat::VERSION_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VERSION_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Logging::V2::LoggingConfig::LogSink::VersionFormat::VERSION_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<V2> => C<1>
+=item * C<Google::Logging::V2::LoggingConfig::LogSink::VersionFormat::V2> => C<1>
 
-=item * C<V1> => C<2>
+=item * C<Google::Logging::V2::LoggingConfig::LogSink::VersionFormat::V1> => C<2>
 
 =back
 

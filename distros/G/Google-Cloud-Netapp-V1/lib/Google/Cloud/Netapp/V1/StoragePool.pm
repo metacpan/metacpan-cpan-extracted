@@ -325,6 +325,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Netapp::V1::StoragePool::Mode ===
+{
+    package Google::Cloud::Netapp::V1::StoragePool::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        DEFAULT => 1,
+        ONTAP => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Netapp::V1::StoragePool::GetStoragePoolRequest ===
@@ -401,7 +411,20 @@ EOF
     # Field: mode Type: 14 (.google.cloud.netapp.v1.Mode)
     # Field: scale_type Type: 14 (.google.cloud.netapp.v1.ScaleType)
 
-# Enum: StoragePool::State
+# Enum: Google::Cloud::Netapp::V1::StoragePool::StoragePool::State
+{
+    package Google::Cloud::Netapp::V1::StoragePool::StoragePool::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        READY => 1,
+        CREATING => 2,
+        DELETING => 3,
+        UPDATING => 4,
+        RESTORING => 5,
+        DISABLED => 6,
+        ERROR => 7,
+    };
+}
 our $StoragePool_STATE_UNSPECIFIED = 0;
 our $StoragePool_READY = 1;
 our $StoragePool_CREATING = 2;
@@ -449,6 +472,22 @@ Google::Cloud::Netapp::V1::StoragePool - Compiled Protocol Buffers messages for 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/netapp/v1/storage_pool.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Netapp::V1::StoragePool::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::StoragePool::Mode> (e.g. C<Google::Cloud::Netapp::V1::StoragePool::Mode::MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::StoragePool::Mode::MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::StoragePool::Mode::DEFAULT> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::StoragePool::Mode::ONTAP> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -882,25 +921,27 @@ Optional. The scale type of the storage pool. Defaults to
 
 =back
 
-=head3 Enum: StoragePool::State
+=head3 Enum: Google::Cloud::Netapp::V1::StoragePool::StoragePool::State
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::StoragePool::StoragePool::State> (e.g. C<Google::Cloud::Netapp::V1::StoragePool::StoragePool::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::StoragePool::StoragePool::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Cloud::Netapp::V1::StoragePool::StoragePool::State::READY> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Netapp::V1::StoragePool::StoragePool::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Netapp::V1::StoragePool::StoragePool::State::DELETING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Netapp::V1::StoragePool::StoragePool::State::UPDATING> => C<4>
 
-=item * C<RESTORING> => C<5>
+=item * C<Google::Cloud::Netapp::V1::StoragePool::StoragePool::State::RESTORING> => C<5>
 
-=item * C<DISABLED> => C<6>
+=item * C<Google::Cloud::Netapp::V1::StoragePool::StoragePool::State::DISABLED> => C<6>
 
-=item * C<ERROR> => C<7>
+=item * C<Google::Cloud::Netapp::V1::StoragePool::StoragePool::State::ERROR> => C<7>
 
 =back
 

@@ -410,22 +410,6 @@ EOF
 # === Service Client: Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::WebSecurityScannerClient ===
 package Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::WebSecurityScannerClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::WebSecurityScannerClient
-
-Client stub representing the remote C<WebSecurityScanner> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<websecurityscanner.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -643,11 +627,97 @@ Google::Cloud::Websecurityscanner::V1::WebSecurityScanner - Compiled Protocol Bu
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::WebSecurityScannerClient->new();
+    my $resp   = $client->create_scan_config($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/websecurityscanner/v1/web_security_scanner.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::WebSecurityScannerClient
+
+gRPC client stub for C<google.cloud.websecurityscanner.v1.WebSecurityScanner> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::WebSecurityScannerClient->new(
+        target      => 'websecurityscanner.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_scan_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.CreateScanConfig>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::CreateScanConfigRequest> object (or hashref) and returns a C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig> object.
+
+=item * B<delete_scan_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.DeleteScanConfig>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::DeleteScanConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_scan_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.GetScanConfig>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::GetScanConfigRequest> object (or hashref) and returns a C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig> object.
+
+=item * B<list_scan_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.ListScanConfigs>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::ListScanConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::ListScanConfigsResponse> object.
+
+=item * B<update_scan_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.UpdateScanConfig>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::UpdateScanConfigRequest> object (or hashref) and returns a C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig> object.
+
+=item * B<start_scan_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.StartScanRun>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::StartScanRunRequest> object (or hashref) and returns a C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun> object.
+
+=item * B<get_scan_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.GetScanRun>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::GetScanRunRequest> object (or hashref) and returns a C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun> object.
+
+=item * B<list_scan_runs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.ListScanRuns>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::ListScanRunsRequest> object (or hashref) and returns a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::ListScanRunsResponse> object.
+
+=item * B<stop_scan_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.StopScanRun>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::StopScanRunRequest> object (or hashref) and returns a C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun> object.
+
+=item * B<list_crawled_urls>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.ListCrawledUrls>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::ListCrawledUrlsRequest> object (or hashref) and returns a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::ListCrawledUrlsResponse> object.
+
+=item * B<get_finding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.GetFinding>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::GetFindingRequest> object (or hashref) and returns a C<Google::Cloud::Websecurityscanner::V1::Finding::Finding> object.
+
+=item * B<list_findings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.ListFindings>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::ListFindingsRequest> object (or hashref) and returns a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::ListFindingsResponse> object.
+
+=item * B<list_finding_type_stats>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.websecurityscanner.v1.WebSecurityScanner.ListFindingTypeStats>.
+Accepts a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::ListFindingTypeStatsRequest> object (or hashref) and returns a C<Google::Cloud::Websecurityscanner::V1::WebSecurityScanner::ListFindingTypeStatsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

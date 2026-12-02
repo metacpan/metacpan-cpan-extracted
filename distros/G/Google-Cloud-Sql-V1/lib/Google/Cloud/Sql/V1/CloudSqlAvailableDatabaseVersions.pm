@@ -49,22 +49,6 @@ EOF
 # === Service Client: Google::Cloud::Sql::V1::CloudSqlAvailableDatabaseVersions::SqlAvailableDatabaseVersionsServiceClient ===
 package Google::Cloud::Sql::V1::CloudSqlAvailableDatabaseVersions::SqlAvailableDatabaseVersionsServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Sql::V1::CloudSqlAvailableDatabaseVersions::SqlAvailableDatabaseVersionsServiceClient
-
-Client stub representing the remote C<SqlAvailableDatabaseVersionsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<sql.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -99,6 +83,23 @@ Google::Cloud::Sql::V1::CloudSqlAvailableDatabaseVersions - Compiled Protocol Bu
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/sql/v1/cloud_sql_available_database_versions.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Sql::V1::CloudSqlAvailableDatabaseVersions::SqlAvailableDatabaseVersionsServiceClient
+
+gRPC client stub for C<google.cloud.sql.v1.SqlAvailableDatabaseVersionsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Sql::V1::CloudSqlAvailableDatabaseVersions::SqlAvailableDatabaseVersionsServiceClient->new(
+        target      => 'sql.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=back
 
 =head1 SEE ALSO
 

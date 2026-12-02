@@ -24,6 +24,8 @@ my %WriteMakefileArgs = (
     "Alien::Build" => "2.00",
     "Alien::Build::MM" => "2.00",
     "Alien::Build::Plugin::Build::CMake" => "0.99",
+    "Capture::Tiny" => 0,
+    "ExtUtils::CBuilder" => 0,
     "ExtUtils::MakeMaker" => "6.52",
     "File::ShareDir::Install" => "0.06",
     "Path::Tiny" => 0
@@ -35,10 +37,13 @@ my %WriteMakefileArgs = (
     "Alien::Base" => "2.00"
   },
   "TEST_REQUIRES" => {
+    "Capture::Tiny" => 0,
+    "ExtUtils::CBuilder" => 0,
     "Test2::V0" => 0,
-    "Test::Alien" => 0
+    "Test::Alien" => 0,
+    "version" => "0.77"
   },
-  "VERSION" => "0.003",
+  "VERSION" => "0.004",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -49,9 +54,12 @@ my %FallbackPrereqs = (
   "Alien::Base" => "2.00",
   "Alien::Build" => "2.00",
   "Alien::Build::MM" => "2.00",
+  "Capture::Tiny" => 0,
+  "ExtUtils::CBuilder" => 0,
   "ExtUtils::MakeMaker" => "6.52",
   "Test2::V0" => 0,
-  "Test::Alien" => 0
+  "Test::Alien" => 0,
+  "version" => "0.77"
 );
 
 

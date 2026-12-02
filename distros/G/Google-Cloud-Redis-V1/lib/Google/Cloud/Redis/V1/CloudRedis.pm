@@ -933,7 +933,21 @@ EOF
     # Field: maintenance_version Type: 9 ()
     # Field: available_maintenance_versions Type: 9 ()
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Redis::V1::CloudRedis::Instance::State
+{
+    package Google::Cloud::Redis::V1::CloudRedis::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        REPAIRING => 5,
+        MAINTENANCE => 6,
+        IMPORTING => 8,
+        FAILING_OVER => 9,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_CREATING = 1;
 our $Instance_READY = 2;
@@ -944,27 +958,66 @@ our $Instance_MAINTENANCE = 6;
 our $Instance_IMPORTING = 8;
 our $Instance_FAILING_OVER = 9;
 
-# Enum: Instance::Tier
+# Enum: Google::Cloud::Redis::V1::CloudRedis::Instance::Tier
+{
+    package Google::Cloud::Redis::V1::CloudRedis::Instance::Tier;
+    use constant {
+        TIER_UNSPECIFIED => 0,
+        BASIC => 1,
+        STANDARD_HA => 3,
+    };
+}
 our $Instance_TIER_UNSPECIFIED = 0;
 our $Instance_BASIC = 1;
 our $Instance_STANDARD_HA = 3;
 
-# Enum: Instance::ConnectMode
+# Enum: Google::Cloud::Redis::V1::CloudRedis::Instance::ConnectMode
+{
+    package Google::Cloud::Redis::V1::CloudRedis::Instance::ConnectMode;
+    use constant {
+        CONNECT_MODE_UNSPECIFIED => 0,
+        DIRECT_PEERING => 1,
+        PRIVATE_SERVICE_ACCESS => 2,
+    };
+}
 our $Instance_CONNECT_MODE_UNSPECIFIED = 0;
 our $Instance_DIRECT_PEERING = 1;
 our $Instance_PRIVATE_SERVICE_ACCESS = 2;
 
-# Enum: Instance::TransitEncryptionMode
+# Enum: Google::Cloud::Redis::V1::CloudRedis::Instance::TransitEncryptionMode
+{
+    package Google::Cloud::Redis::V1::CloudRedis::Instance::TransitEncryptionMode;
+    use constant {
+        TRANSIT_ENCRYPTION_MODE_UNSPECIFIED => 0,
+        SERVER_AUTHENTICATION => 1,
+        DISABLED => 2,
+    };
+}
 our $Instance_TRANSIT_ENCRYPTION_MODE_UNSPECIFIED = 0;
 our $Instance_SERVER_AUTHENTICATION = 1;
 our $Instance_DISABLED = 2;
 
-# Enum: Instance::ReadReplicasMode
+# Enum: Google::Cloud::Redis::V1::CloudRedis::Instance::ReadReplicasMode
+{
+    package Google::Cloud::Redis::V1::CloudRedis::Instance::ReadReplicasMode;
+    use constant {
+        READ_REPLICAS_MODE_UNSPECIFIED => 0,
+        READ_REPLICAS_DISABLED => 1,
+        READ_REPLICAS_ENABLED => 2,
+    };
+}
 our $Instance_READ_REPLICAS_MODE_UNSPECIFIED = 0;
 our $Instance_READ_REPLICAS_DISABLED = 1;
 our $Instance_READ_REPLICAS_ENABLED = 2;
 
-# Enum: Instance::SuspensionReason
+# Enum: Google::Cloud::Redis::V1::CloudRedis::Instance::SuspensionReason
+{
+    package Google::Cloud::Redis::V1::CloudRedis::Instance::SuspensionReason;
+    use constant {
+        SUSPENSION_REASON_UNSPECIFIED => 0,
+        CUSTOMER_MANAGED_KEY_ISSUE => 1,
+    };
+}
 our $Instance_SUSPENSION_REASON_UNSPECIFIED = 0;
 our $Instance_CUSTOMER_MANAGED_KEY_ISSUE = 1;
 
@@ -975,12 +1028,30 @@ our $Instance_CUSTOMER_MANAGED_KEY_ISSUE = 1;
     # Field: rdb_next_snapshot_time Type: 11 (.google.protobuf.Timestamp)
     # Field: rdb_snapshot_start_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: PersistenceConfig::PersistenceMode
+# Enum: Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::PersistenceMode
+{
+    package Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::PersistenceMode;
+    use constant {
+        PERSISTENCE_MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        RDB => 2,
+    };
+}
 our $PersistenceConfig_PERSISTENCE_MODE_UNSPECIFIED = 0;
 our $PersistenceConfig_DISABLED = 1;
 our $PersistenceConfig_RDB = 2;
 
-# Enum: PersistenceConfig::SnapshotPeriod
+# Enum: Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::SnapshotPeriod
+{
+    package Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::SnapshotPeriod;
+    use constant {
+        SNAPSHOT_PERIOD_UNSPECIFIED => 0,
+        ONE_HOUR => 3,
+        SIX_HOURS => 4,
+        TWELVE_HOURS => 5,
+        TWENTY_FOUR_HOURS => 6,
+    };
+}
 our $PersistenceConfig_SNAPSHOT_PERIOD_UNSPECIFIED = 0;
 our $PersistenceConfig_ONE_HOUR = 3;
 our $PersistenceConfig_SIX_HOURS = 4;
@@ -993,7 +1064,16 @@ our $PersistenceConfig_TWENTY_FOUR_HOURS = 6;
     # Field: reschedule_type Type: 14 (.google.cloud.redis.v1.RescheduleMaintenanceRequest.RescheduleType)
     # Field: schedule_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: RescheduleMaintenanceRequest::RescheduleType
+# Enum: Google::Cloud::Redis::V1::CloudRedis::RescheduleMaintenanceRequest::RescheduleType
+{
+    package Google::Cloud::Redis::V1::CloudRedis::RescheduleMaintenanceRequest::RescheduleType;
+    use constant {
+        RESCHEDULE_TYPE_UNSPECIFIED => 0,
+        IMMEDIATE => 1,
+        NEXT_AVAILABLE_WINDOW => 2,
+        SPECIFIC_TIME => 3,
+    };
+}
 our $RescheduleMaintenanceRequest_RESCHEDULE_TYPE_UNSPECIFIED = 0;
 our $RescheduleMaintenanceRequest_IMMEDIATE = 1;
 our $RescheduleMaintenanceRequest_NEXT_AVAILABLE_WINDOW = 2;
@@ -1094,7 +1174,15 @@ our $RescheduleMaintenanceRequest_SPECIFIC_TIME = 3;
     # Field: name Type: 9 ()
     # Field: data_protection_mode Type: 14 (.google.cloud.redis.v1.FailoverInstanceRequest.DataProtectionMode)
 
-# Enum: FailoverInstanceRequest::DataProtectionMode
+# Enum: Google::Cloud::Redis::V1::CloudRedis::FailoverInstanceRequest::DataProtectionMode
+{
+    package Google::Cloud::Redis::V1::CloudRedis::FailoverInstanceRequest::DataProtectionMode;
+    use constant {
+        DATA_PROTECTION_MODE_UNSPECIFIED => 0,
+        LIMITED_DATA_LOSS => 1,
+        FORCE_DATA_LOSS => 2,
+    };
+}
 our $FailoverInstanceRequest_DATA_PROTECTION_MODE_UNSPECIFIED = 0;
 our $FailoverInstanceRequest_LIMITED_DATA_LOSS = 1;
 our $FailoverInstanceRequest_FORCE_DATA_LOSS = 2;
@@ -1126,22 +1214,6 @@ our $FailoverInstanceRequest_FORCE_DATA_LOSS = 2;
 
 # === Service Client: Google::Cloud::Redis::V1::CloudRedis::CloudRedisClient ===
 package Google::Cloud::Redis::V1::CloudRedis::CloudRedisClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Redis::V1::CloudRedis::CloudRedisClient
-
-Client stub representing the remote C<CloudRedis> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<redis.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1334,11 +1406,87 @@ Google::Cloud::Redis::V1::CloudRedis - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Redis::V1::CloudRedis::CloudRedisClient->new();
+    my $resp   = $client->list_instances($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/redis/v1/cloud_redis.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Redis::V1::CloudRedis::CloudRedisClient
+
+gRPC client stub for C<google.cloud.redis.v1.CloudRedis> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Redis::V1::CloudRedis::CloudRedisClient->new(
+        target      => 'redis.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.v1.CloudRedis.ListInstances>.
+Accepts a C<Google::Cloud::Redis::V1::CloudRedis::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Redis::V1::CloudRedis::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.v1.CloudRedis.GetInstance>.
+Accepts a C<Google::Cloud::Redis::V1::CloudRedis::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Redis::V1::CloudRedis::Instance> object.
+
+=item * B<get_instance_auth_string>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.v1.CloudRedis.GetInstanceAuthString>.
+Accepts a C<Google::Cloud::Redis::V1::CloudRedis::GetInstanceAuthStringRequest> object (or hashref) and returns a C<Google::Cloud::Redis::V1::CloudRedis::InstanceAuthString> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.v1.CloudRedis.CreateInstance>.
+Accepts a C<Google::Cloud::Redis::V1::CloudRedis::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.v1.CloudRedis.UpdateInstance>.
+Accepts a C<Google::Cloud::Redis::V1::CloudRedis::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<upgrade_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.v1.CloudRedis.UpgradeInstance>.
+Accepts a C<Google::Cloud::Redis::V1::CloudRedis::UpgradeInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.v1.CloudRedis.ImportInstance>.
+Accepts a C<Google::Cloud::Redis::V1::CloudRedis::ImportInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.v1.CloudRedis.ExportInstance>.
+Accepts a C<Google::Cloud::Redis::V1::CloudRedis::ExportInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<failover_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.v1.CloudRedis.FailoverInstance>.
+Accepts a C<Google::Cloud::Redis::V1::CloudRedis::FailoverInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.v1.CloudRedis.DeleteInstance>.
+Accepts a C<Google::Cloud::Redis::V1::CloudRedis::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reschedule_maintenance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.v1.CloudRedis.RescheduleMaintenance>.
+Accepts a C<Google::Cloud::Redis::V1::CloudRedis::RescheduleMaintenanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1672,85 +1820,97 @@ to.
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Redis::V1::CloudRedis::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::V1::CloudRedis::Instance::State> (e.g. C<Google::Cloud::Redis::V1::CloudRedis::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::State::READY> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::State::DELETING> => C<4>
 
-=item * C<REPAIRING> => C<5>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::State::REPAIRING> => C<5>
 
-=item * C<MAINTENANCE> => C<6>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::State::MAINTENANCE> => C<6>
 
-=item * C<IMPORTING> => C<8>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::State::IMPORTING> => C<8>
 
-=item * C<FAILING_OVER> => C<9>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::State::FAILING_OVER> => C<9>
 
 =back
 
-=head3 Enum: Instance::Tier
+=head3 Enum: Google::Cloud::Redis::V1::CloudRedis::Instance::Tier
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::V1::CloudRedis::Instance::Tier> (e.g. C<Google::Cloud::Redis::V1::CloudRedis::Instance::Tier::TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::Tier::TIER_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::Tier::BASIC> => C<1>
 
-=item * C<STANDARD_HA> => C<3>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::Tier::STANDARD_HA> => C<3>
 
 =back
 
-=head3 Enum: Instance::ConnectMode
+=head3 Enum: Google::Cloud::Redis::V1::CloudRedis::Instance::ConnectMode
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::V1::CloudRedis::Instance::ConnectMode> (e.g. C<Google::Cloud::Redis::V1::CloudRedis::Instance::ConnectMode::CONNECT_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECT_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::ConnectMode::CONNECT_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DIRECT_PEERING> => C<1>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::ConnectMode::DIRECT_PEERING> => C<1>
 
-=item * C<PRIVATE_SERVICE_ACCESS> => C<2>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::ConnectMode::PRIVATE_SERVICE_ACCESS> => C<2>
 
 =back
 
-=head3 Enum: Instance::TransitEncryptionMode
+=head3 Enum: Google::Cloud::Redis::V1::CloudRedis::Instance::TransitEncryptionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::V1::CloudRedis::Instance::TransitEncryptionMode> (e.g. C<Google::Cloud::Redis::V1::CloudRedis::Instance::TransitEncryptionMode::TRANSIT_ENCRYPTION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRANSIT_ENCRYPTION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::TransitEncryptionMode::TRANSIT_ENCRYPTION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<SERVER_AUTHENTICATION> => C<1>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::TransitEncryptionMode::SERVER_AUTHENTICATION> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::TransitEncryptionMode::DISABLED> => C<2>
 
 =back
 
-=head3 Enum: Instance::ReadReplicasMode
+=head3 Enum: Google::Cloud::Redis::V1::CloudRedis::Instance::ReadReplicasMode
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::V1::CloudRedis::Instance::ReadReplicasMode> (e.g. C<Google::Cloud::Redis::V1::CloudRedis::Instance::ReadReplicasMode::READ_REPLICAS_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<READ_REPLICAS_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::ReadReplicasMode::READ_REPLICAS_MODE_UNSPECIFIED> => C<0>
 
-=item * C<READ_REPLICAS_DISABLED> => C<1>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::ReadReplicasMode::READ_REPLICAS_DISABLED> => C<1>
 
-=item * C<READ_REPLICAS_ENABLED> => C<2>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::ReadReplicasMode::READ_REPLICAS_ENABLED> => C<2>
 
 =back
 
-=head3 Enum: Instance::SuspensionReason
+=head3 Enum: Google::Cloud::Redis::V1::CloudRedis::Instance::SuspensionReason
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::V1::CloudRedis::Instance::SuspensionReason> (e.g. C<Google::Cloud::Redis::V1::CloudRedis::Instance::SuspensionReason::SUSPENSION_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SUSPENSION_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::SuspensionReason::SUSPENSION_REASON_UNSPECIFIED> => C<0>
 
-=item * C<CUSTOMER_MANAGED_KEY_ISSUE> => C<1>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::Instance::SuspensionReason::CUSTOMER_MANAGED_KEY_ISSUE> => C<1>
 
 =back
 
@@ -1798,31 +1958,35 @@ time will be used.
 
 =back
 
-=head3 Enum: PersistenceConfig::PersistenceMode
+=head3 Enum: Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::PersistenceMode
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::PersistenceMode> (e.g. C<Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::PersistenceMode::PERSISTENCE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PERSISTENCE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::PersistenceMode::PERSISTENCE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::PersistenceMode::DISABLED> => C<1>
 
-=item * C<RDB> => C<2>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::PersistenceMode::RDB> => C<2>
 
 =back
 
-=head3 Enum: PersistenceConfig::SnapshotPeriod
+=head3 Enum: Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::SnapshotPeriod
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::SnapshotPeriod> (e.g. C<Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::SnapshotPeriod::SNAPSHOT_PERIOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SNAPSHOT_PERIOD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::SnapshotPeriod::SNAPSHOT_PERIOD_UNSPECIFIED> => C<0>
 
-=item * C<ONE_HOUR> => C<3>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::SnapshotPeriod::ONE_HOUR> => C<3>
 
-=item * C<SIX_HOURS> => C<4>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::SnapshotPeriod::SIX_HOURS> => C<4>
 
-=item * C<TWELVE_HOURS> => C<5>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::SnapshotPeriod::TWELVE_HOURS> => C<5>
 
-=item * C<TWENTY_FOUR_HOURS> => C<6>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::PersistenceConfig::SnapshotPeriod::TWENTY_FOUR_HOURS> => C<6>
 
 =back
 
@@ -1862,17 +2026,19 @@ example `2012-11-15T16:19:00.094Z`.
 
 =back
 
-=head3 Enum: RescheduleMaintenanceRequest::RescheduleType
+=head3 Enum: Google::Cloud::Redis::V1::CloudRedis::RescheduleMaintenanceRequest::RescheduleType
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::V1::CloudRedis::RescheduleMaintenanceRequest::RescheduleType> (e.g. C<Google::Cloud::Redis::V1::CloudRedis::RescheduleMaintenanceRequest::RescheduleType::RESCHEDULE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESCHEDULE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::RescheduleMaintenanceRequest::RescheduleType::RESCHEDULE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IMMEDIATE> => C<1>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::RescheduleMaintenanceRequest::RescheduleType::IMMEDIATE> => C<1>
 
-=item * C<NEXT_AVAILABLE_WINDOW> => C<2>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::RescheduleMaintenanceRequest::RescheduleType::NEXT_AVAILABLE_WINDOW> => C<2>
 
-=item * C<SPECIFIC_TIME> => C<3>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::RescheduleMaintenanceRequest::RescheduleType::SPECIFIC_TIME> => C<3>
 
 =back
 
@@ -2401,15 +2567,17 @@ unspecified, data protection mode will be LIMITED_DATA_LOSS by default.
 
 =back
 
-=head3 Enum: FailoverInstanceRequest::DataProtectionMode
+=head3 Enum: Google::Cloud::Redis::V1::CloudRedis::FailoverInstanceRequest::DataProtectionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::V1::CloudRedis::FailoverInstanceRequest::DataProtectionMode> (e.g. C<Google::Cloud::Redis::V1::CloudRedis::FailoverInstanceRequest::DataProtectionMode::DATA_PROTECTION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_PROTECTION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::FailoverInstanceRequest::DataProtectionMode::DATA_PROTECTION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<LIMITED_DATA_LOSS> => C<1>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::FailoverInstanceRequest::DataProtectionMode::LIMITED_DATA_LOSS> => C<1>
 
-=item * C<FORCE_DATA_LOSS> => C<2>
+=item * C<Google::Cloud::Redis::V1::CloudRedis::FailoverInstanceRequest::DataProtectionMode::FORCE_DATA_LOSS> => C<2>
 
 =back
 

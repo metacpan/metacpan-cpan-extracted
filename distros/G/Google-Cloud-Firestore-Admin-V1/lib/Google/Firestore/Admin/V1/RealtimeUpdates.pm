@@ -47,6 +47,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Firestore::Admin::V1::RealtimeUpdates::RealtimeUpdatesMode ===
+{
+    package Google::Firestore::Admin::V1::RealtimeUpdates::RealtimeUpdatesMode;
+    use constant {
+        REALTIME_UPDATES_MODE_UNSPECIFIED => 0,
+        REALTIME_UPDATES_MODE_ENABLED => 1,
+        REALTIME_UPDATES_MODE_DISABLED => 2,
+    };
+}
+
 # Message definitions
 
 1;
@@ -64,6 +74,22 @@ Google::Firestore::Admin::V1::RealtimeUpdates - Compiled Protocol Buffers messag
 Auto-generated L<Protobuf> message classes compiled from C<google/firestore/admin/v1/realtime_updates.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Firestore::Admin::V1::RealtimeUpdates::RealtimeUpdatesMode
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::RealtimeUpdates::RealtimeUpdatesMode> (e.g. C<Google::Firestore::Admin::V1::RealtimeUpdates::RealtimeUpdatesMode::REALTIME_UPDATES_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Firestore::Admin::V1::RealtimeUpdates::RealtimeUpdatesMode::REALTIME_UPDATES_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Firestore::Admin::V1::RealtimeUpdates::RealtimeUpdatesMode::REALTIME_UPDATES_MODE_ENABLED> => C<1>
+
+=item * C<Google::Firestore::Admin::V1::RealtimeUpdates::RealtimeUpdatesMode::REALTIME_UPDATES_MODE_DISABLED> => C<2>
+
+=back
 
 =head1 SEE ALSO
 

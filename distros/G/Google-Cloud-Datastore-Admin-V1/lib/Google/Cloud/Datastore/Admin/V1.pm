@@ -14,7 +14,7 @@ use Google::Datastore::Admin::V1::Migration;
 use Google::Datastore::Admin::V1::Index;
 use Google::Datastore::Admin::V1::DatastoreAdmin;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

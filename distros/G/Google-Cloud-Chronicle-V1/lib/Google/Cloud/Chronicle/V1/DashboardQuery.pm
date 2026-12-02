@@ -543,6 +543,80 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Chronicle::V1::DashboardQuery::LanguageFeature ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardQuery::LanguageFeature;
+    use constant {
+        LANGUAGE_FEATURE_UNSPECIFIED => 0,
+        JOINS => 1,
+        STAGES => 2,
+        DATA_TABLES => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator;
+    use constant {
+        FILTER_OPERATOR_UNSPECIFIED => 0,
+        EQUAL => 1,
+        NOT_EQUAL => 2,
+        IN => 3,
+        GREATER_THAN => 4,
+        GREATER_THAN_OR_EQUAL_TO => 5,
+        LESS_THAN => 6,
+        LESS_THAN_OR_EQUAL_TO => 7,
+        BETWEEN => 8,
+        PAST => 9,
+        IS_NULL => 10,
+        IS_NOT_NULL => 11,
+        STARTS_WITH => 12,
+        ENDS_WITH => 13,
+        DOES_NOT_STARTS_WITH => 14,
+        DOES_NOT_ENDS_WITH => 15,
+        NOT_IN => 16,
+        CONTAINS => 17,
+        DOES_NOT_CONTAIN => 18,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardQuery::DataSource ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardQuery::DataSource;
+    use constant {
+        DATA_SOURCE_UNSPECIFIED => 0,
+        UDM => 1,
+        ENTITY => 2,
+        INGESTION_METRICS => 3,
+        RULE_DETECTIONS => 4,
+        RULESETS => 5,
+        GLOBAL => 6,
+        IOC_MATCHES => 7,
+        RULES => 8,
+        SOAR_CASES => 9,
+        SOAR_PLAYBOOKS => 10,
+        SOAR_CASE_HISTORY => 11,
+        DATA_TABLE => 12,
+        INVESTIGATION => 13,
+        INVESTIGATION_FEEDBACK => 14,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit;
+    use constant {
+        TIME_UNIT_UNSPECIFIED => 0,
+        SECOND => 1,
+        MINUTE => 2,
+        HOUR => 3,
+        DAY => 4,
+        WEEK => 5,
+        MONTH => 6,
+        YEAR => 7,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Chronicle::V1::DashboardQuery::DashboardQuery ===
@@ -573,16 +647,40 @@ EOF
     # Field: metadata Type: 11 (.google.cloud.chronicle.v1.QueryRuntimeError.QueryRuntimeErrorMetadata)
     # Field: warning_reason Type: 14 (.google.cloud.chronicle.v1.QueryRuntimeError.WarningReason)
 
-# Enum: QueryRuntimeError::ErrorSeverity
+# Enum: Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::ErrorSeverity
+{
+    package Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::ErrorSeverity;
+    use constant {
+        ERROR_SEVERITY_UNSPECIFIED => 0,
+        WARNING => 1,
+        SEVERE => 2,
+    };
+}
 our $QueryRuntimeError_ERROR_SEVERITY_UNSPECIFIED = 0;
 our $QueryRuntimeError_WARNING = 1;
 our $QueryRuntimeError_SEVERE = 2;
 
-# Enum: QueryRuntimeError::MetadataKey
+# Enum: Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::MetadataKey
+{
+    package Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::MetadataKey;
+    use constant {
+        METADATA_KEY_UNSPECIFIED => 0,
+        ROW_LIMIT => 1,
+    };
+}
 our $QueryRuntimeError_METADATA_KEY_UNSPECIFIED = 0;
 our $QueryRuntimeError_ROW_LIMIT = 1;
 
-# Enum: QueryRuntimeError::WarningReason
+# Enum: Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::WarningReason
+{
+    package Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::WarningReason;
+    use constant {
+        WARNING_REASON_UNSPECIFIED => 0,
+        ROW_LIMIT_EXCEEDED => 1,
+        DEFAULT_ROW_LIMIT_EXCEEDED => 2,
+        CURATED_QUERY_DEFAULT_ROW_LIMIT_EXCEEDED => 3,
+    };
+}
 our $QueryRuntimeError_WARNING_REASON_UNSPECIFIED = 0;
 our $QueryRuntimeError_ROW_LIMIT_EXCEEDED = 1;
 our $QueryRuntimeError_DEFAULT_ROW_LIMIT_EXCEEDED = 2;
@@ -655,22 +753,6 @@ our $QueryRuntimeError_CURATED_QUERY_DEFAULT_ROW_LIMIT_EXCEEDED = 3;
 
 # === Service Client: Google::Cloud::Chronicle::V1::DashboardQuery::DashboardQueryServiceClient ===
 package Google::Cloud::Chronicle::V1::DashboardQuery::DashboardQueryServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::DashboardQuery::DashboardQueryServiceClient
-
-Client stub representing the remote C<DashboardQueryService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -748,11 +830,168 @@ Google::Cloud::Chronicle::V1::DashboardQuery - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::DashboardQuery::DashboardQueryServiceClient->new();
+    my $resp   = $client->get_dashboard_query($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/dashboard_query.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::DashboardQuery::DashboardQueryServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.DashboardQueryService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::DashboardQuery::DashboardQueryServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_dashboard_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DashboardQueryService.GetDashboardQuery>.
+Accepts a C<Google::Cloud::Chronicle::V1::DashboardQuery::GetDashboardQueryRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DashboardQuery::DashboardQuery> object.
+
+=item * B<execute_dashboard_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DashboardQueryService.ExecuteDashboardQuery>.
+Accepts a C<Google::Cloud::Chronicle::V1::DashboardQuery::ExecuteDashboardQueryRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DashboardQuery::ExecuteDashboardQueryResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Chronicle::V1::DashboardQuery::LanguageFeature
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardQuery::LanguageFeature> (e.g. C<Google::Cloud::Chronicle::V1::DashboardQuery::LanguageFeature::LANGUAGE_FEATURE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::LanguageFeature::LANGUAGE_FEATURE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::LanguageFeature::JOINS> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::LanguageFeature::STAGES> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::LanguageFeature::DATA_TABLES> => C<3>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator> (e.g. C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::FILTER_OPERATOR_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::FILTER_OPERATOR_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::EQUAL> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::NOT_EQUAL> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::IN> => C<3>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::GREATER_THAN> => C<4>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::GREATER_THAN_OR_EQUAL_TO> => C<5>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::LESS_THAN> => C<6>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::LESS_THAN_OR_EQUAL_TO> => C<7>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::BETWEEN> => C<8>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::PAST> => C<9>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::IS_NULL> => C<10>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::IS_NOT_NULL> => C<11>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::STARTS_WITH> => C<12>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::ENDS_WITH> => C<13>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::DOES_NOT_STARTS_WITH> => C<14>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::DOES_NOT_ENDS_WITH> => C<15>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::NOT_IN> => C<16>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::CONTAINS> => C<17>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::FilterOperator::DOES_NOT_CONTAIN> => C<18>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardQuery::DataSource
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource> (e.g. C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::DATA_SOURCE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::DATA_SOURCE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::UDM> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::ENTITY> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::INGESTION_METRICS> => C<3>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::RULE_DETECTIONS> => C<4>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::RULESETS> => C<5>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::GLOBAL> => C<6>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::IOC_MATCHES> => C<7>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::RULES> => C<8>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::SOAR_CASES> => C<9>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::SOAR_PLAYBOOKS> => C<10>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::SOAR_CASE_HISTORY> => C<11>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::DATA_TABLE> => C<12>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::INVESTIGATION> => C<13>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::DataSource::INVESTIGATION_FEEDBACK> => C<14>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit> (e.g. C<Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit::TIME_UNIT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit::TIME_UNIT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit::SECOND> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit::MINUTE> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit::HOUR> => C<3>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit::DAY> => C<4>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit::WEEK> => C<5>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit::MONTH> => C<6>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::TimeUnit::YEAR> => C<7>
+
+=back
 
 =head1 MESSAGES
 
@@ -910,39 +1149,45 @@ Reason for the error.
 
 =back
 
-=head3 Enum: QueryRuntimeError::ErrorSeverity
+=head3 Enum: Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::ErrorSeverity
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::ErrorSeverity> (e.g. C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::ErrorSeverity::ERROR_SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::ErrorSeverity::ERROR_SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<WARNING> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::ErrorSeverity::WARNING> => C<1>
 
-=item * C<SEVERE> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::ErrorSeverity::SEVERE> => C<2>
 
 =back
 
-=head3 Enum: QueryRuntimeError::MetadataKey
+=head3 Enum: Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::MetadataKey
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::MetadataKey> (e.g. C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::MetadataKey::METADATA_KEY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<METADATA_KEY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::MetadataKey::METADATA_KEY_UNSPECIFIED> => C<0>
 
-=item * C<ROW_LIMIT> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::MetadataKey::ROW_LIMIT> => C<1>
 
 =back
 
-=head3 Enum: QueryRuntimeError::WarningReason
+=head3 Enum: Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::WarningReason
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::WarningReason> (e.g. C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::WarningReason::WARNING_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WARNING_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::WarningReason::WARNING_REASON_UNSPECIFIED> => C<0>
 
-=item * C<ROW_LIMIT_EXCEEDED> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::WarningReason::ROW_LIMIT_EXCEEDED> => C<1>
 
-=item * C<DEFAULT_ROW_LIMIT_EXCEEDED> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::WarningReason::DEFAULT_ROW_LIMIT_EXCEEDED> => C<2>
 
-=item * C<CURATED_QUERY_DEFAULT_ROW_LIMIT_EXCEEDED> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::DashboardQuery::QueryRuntimeError::WarningReason::CURATED_QUERY_DEFAULT_ROW_LIMIT_EXCEEDED> => C<3>
 
 =back
 

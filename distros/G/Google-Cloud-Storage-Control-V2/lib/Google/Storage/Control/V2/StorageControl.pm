@@ -2342,6 +2342,37 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Storage::Control::V2::StorageControl::FindingType ===
+{
+    package Google::Storage::Control::V2::StorageControl::FindingType;
+    use constant {
+        FINDING_TYPE_UNSPECIFIED => 0,
+        FINDING_TYPE_COLDLINE_AND_ARCHIVAL_STORAGE_OPERATIONS_SPIKE => 1,
+        FINDING_TYPE_THROTTLED_REQUEST_SPIKE => 2,
+        FINDING_TYPE_CROSS_REGION_EGRESS_SPIKE => 3,
+        FINDING_TYPE_STORAGE_GROWTH_ABOVE_TREND => 4,
+    };
+}
+
+# === Enum: Google::Storage::Control::V2::StorageControl::FindingCategory ===
+{
+    package Google::Storage::Control::V2::StorageControl::FindingCategory;
+    use constant {
+        FINDING_CATEGORY_UNSPECIFIED => 0,
+        FINDING_CATEGORY_DATA_MANAGEMENT => 1,
+        FINDING_CATEGORY_PERFORMANCE => 2,
+    };
+}
+
+# === Enum: Google::Storage::Control::V2::StorageControl::FindingSeverity ===
+{
+    package Google::Storage::Control::V2::StorageControl::FindingSeverity;
+    use constant {
+        FINDING_SEVERITY_UNSPECIFIED => 0,
+        FINDING_SEVERITY_CRITICAL => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Storage::Control::V2::StorageControl::PendingRenameInfo ===
@@ -2651,7 +2682,18 @@ EOF
     # Field: effective_intelligence_config Type: 11 (.google.storage.control.v2.IntelligenceConfig.EffectiveIntelligenceConfig)
     # Field: trial_config Type: 11 (.google.storage.control.v2.IntelligenceConfig.TrialConfig)
 
-# Enum: IntelligenceConfig::EditionConfig
+# Enum: Google::Storage::Control::V2::StorageControl::IntelligenceConfig::EditionConfig
+{
+    package Google::Storage::Control::V2::StorageControl::IntelligenceConfig::EditionConfig;
+    use constant {
+        EDITION_CONFIG_UNSPECIFIED => 0,
+        INHERIT => 1,
+        DISABLED => 2,
+        STANDARD => 3,
+        TRIAL => 5,
+        ESSENTIALS => 6,
+    };
+}
 our $IntelligenceConfig_EDITION_CONFIG_UNSPECIFIED = 0;
 our $IntelligenceConfig_INHERIT = 1;
 our $IntelligenceConfig_DISABLED = 2;
@@ -2736,7 +2778,15 @@ our $IntelligenceConfig_ESSENTIALS = 6;
     # Field: page_size Type: 5 ()
     # Field: page_token Type: 9 ()
 
-# Enum: SummarizeIntelligenceFindingsRequest::ResourceScope
+# Enum: Google::Storage::Control::V2::StorageControl::SummarizeIntelligenceFindingsRequest::ResourceScope
+{
+    package Google::Storage::Control::V2::StorageControl::SummarizeIntelligenceFindingsRequest::ResourceScope;
+    use constant {
+        RESOURCE_SCOPE_UNSPECIFIED => 0,
+        PARENT => 1,
+        PROJECT => 2,
+    };
+}
 our $SummarizeIntelligenceFindingsRequest_RESOURCE_SCOPE_UNSPECIFIED = 0;
 our $SummarizeIntelligenceFindingsRequest_PARENT = 1;
 our $SummarizeIntelligenceFindingsRequest_PROJECT = 2;
@@ -2780,7 +2830,15 @@ our $SummarizeIntelligenceFindingsRequest_PROJECT = 2;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: extended_data Type: 11 (.google.protobuf.Any)
 
-# Enum: ObjectFullContext::Type
+# Enum: Google::Storage::Control::V2::StorageControl::ObjectFullContext::Type
+{
+    package Google::Storage::Control::V2::StorageControl::ObjectFullContext::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        CUSTOM => 1,
+        GOOGLE => 2,
+    };
+}
 our $ObjectFullContext_TYPE_UNSPECIFIED = 0;
 our $ObjectFullContext_CUSTOM = 1;
 our $ObjectFullContext_GOOGLE = 2;
@@ -2793,22 +2851,6 @@ our $ObjectFullContext_GOOGLE = 2;
 
 # === Service Client: Google::Storage::Control::V2::StorageControl::StorageControlClient ===
 package Google::Storage::Control::V2::StorageControl::StorageControlClient;
-
-=pod
-
-=head2 Service Client: Google::Storage::Control::V2::StorageControl::StorageControlClient
-
-Client stub representing the remote C<StorageControl> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<storage.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3364,11 +3406,273 @@ Google::Storage::Control::V2::StorageControl - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Storage::Control::V2::StorageControl::StorageControlClient->new();
+    my $resp   = $client->create_folder($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/storage/control/v2/storage_control.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Storage::Control::V2::StorageControl::StorageControlClient
+
+gRPC client stub for C<google.storage.control.v2.StorageControl> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Storage::Control::V2::StorageControl::StorageControlClient->new(
+        target      => 'storage.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.CreateFolder>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::CreateFolderRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::Folder> object.
+
+=item * B<delete_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.DeleteFolder>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::DeleteFolderRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.GetFolder>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::GetFolderRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::Folder> object.
+
+=item * B<list_folders>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.ListFolders>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::ListFoldersRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::ListFoldersResponse> object.
+
+=item * B<rename_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.RenameFolder>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::RenameFolderRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_folder_recursive>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.DeleteFolderRecursive>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::DeleteFolderRecursiveRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_storage_layout>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.GetStorageLayout>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::GetStorageLayoutRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::StorageLayout> object.
+
+=item * B<create_managed_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.CreateManagedFolder>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::CreateManagedFolderRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::ManagedFolder> object.
+
+=item * B<delete_managed_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.DeleteManagedFolder>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::DeleteManagedFolderRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_managed_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.GetManagedFolder>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::GetManagedFolderRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::ManagedFolder> object.
+
+=item * B<list_managed_folders>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.ListManagedFolders>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::ListManagedFoldersRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::ListManagedFoldersResponse> object.
+
+=item * B<update_managed_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.UpdateManagedFolder>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::UpdateManagedFolderRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::ManagedFolder> object.
+
+=item * B<create_anywhere_cache>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.CreateAnywhereCache>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::CreateAnywhereCacheRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_anywhere_cache>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.UpdateAnywhereCache>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::UpdateAnywhereCacheRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<disable_anywhere_cache>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.DisableAnywhereCache>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::DisableAnywhereCacheRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::AnywhereCache> object.
+
+=item * B<pause_anywhere_cache>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.PauseAnywhereCache>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::PauseAnywhereCacheRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::AnywhereCache> object.
+
+=item * B<resume_anywhere_cache>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.ResumeAnywhereCache>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::ResumeAnywhereCacheRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::AnywhereCache> object.
+
+=item * B<get_anywhere_cache>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.GetAnywhereCache>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::GetAnywhereCacheRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::AnywhereCache> object.
+
+=item * B<list_anywhere_caches>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.ListAnywhereCaches>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::ListAnywhereCachesRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::ListAnywhereCachesResponse> object.
+
+=item * B<create_rapid_cache>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.CreateRapidCache>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::CreateRapidCacheRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_rapid_cache>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.UpdateRapidCache>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::UpdateRapidCacheRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<disable_rapid_cache>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.DisableRapidCache>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::DisableRapidCacheRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_rapid_cache>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.GetRapidCache>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::GetRapidCacheRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::RapidCache> object.
+
+=item * B<list_rapid_caches>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.ListRapidCaches>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::ListRapidCachesRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::ListRapidCachesResponse> object.
+
+=item * B<get_project_intelligence_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.GetProjectIntelligenceConfig>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::GetProjectIntelligenceConfigRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig> object.
+
+=item * B<update_project_intelligence_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.UpdateProjectIntelligenceConfig>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::UpdateProjectIntelligenceConfigRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig> object.
+
+=item * B<get_folder_intelligence_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.GetFolderIntelligenceConfig>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::GetFolderIntelligenceConfigRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig> object.
+
+=item * B<update_folder_intelligence_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.UpdateFolderIntelligenceConfig>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::UpdateFolderIntelligenceConfigRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig> object.
+
+=item * B<get_organization_intelligence_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.GetOrganizationIntelligenceConfig>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::GetOrganizationIntelligenceConfigRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig> object.
+
+=item * B<update_organization_intelligence_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.UpdateOrganizationIntelligenceConfig>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::UpdateOrganizationIntelligenceConfigRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<get_intelligence_finding>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.GetIntelligenceFinding>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::GetIntelligenceFindingRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::IntelligenceFinding> object.
+
+=item * B<list_intelligence_findings>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.ListIntelligenceFindings>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::ListIntelligenceFindingsRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::ListIntelligenceFindingsResponse> object.
+
+=item * B<summarize_intelligence_findings>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.SummarizeIntelligenceFindings>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::SummarizeIntelligenceFindingsRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::SummarizeIntelligenceFindingsResponse> object.
+
+=item * B<get_intelligence_finding_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.GetIntelligenceFindingRevision>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::GetIntelligenceFindingRevisionRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::IntelligenceFindingRevision> object.
+
+=item * B<list_intelligence_finding_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.ListIntelligenceFindingRevisions>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::ListIntelligenceFindingRevisionsRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::ListIntelligenceFindingRevisionsResponse> object.
+
+=item * B<view_object_full_context>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.control.v2.StorageControl.ViewObjectFullContext>.
+Accepts a C<Google::Storage::Control::V2::StorageControl::ViewObjectFullContextRequest> object (or hashref) and returns a C<Google::Storage::Control::V2::StorageControl::ObjectFullContext> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Storage::Control::V2::StorageControl::FindingType
+
+Enum values are exposed as constants in C<Google::Storage::Control::V2::StorageControl::FindingType> (e.g. C<Google::Storage::Control::V2::StorageControl::FindingType::FINDING_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Storage::Control::V2::StorageControl::FindingType::FINDING_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Storage::Control::V2::StorageControl::FindingType::FINDING_TYPE_COLDLINE_AND_ARCHIVAL_STORAGE_OPERATIONS_SPIKE> => C<1>
+
+=item * C<Google::Storage::Control::V2::StorageControl::FindingType::FINDING_TYPE_THROTTLED_REQUEST_SPIKE> => C<2>
+
+=item * C<Google::Storage::Control::V2::StorageControl::FindingType::FINDING_TYPE_CROSS_REGION_EGRESS_SPIKE> => C<3>
+
+=item * C<Google::Storage::Control::V2::StorageControl::FindingType::FINDING_TYPE_STORAGE_GROWTH_ABOVE_TREND> => C<4>
+
+=back
+
+=head2 Google::Storage::Control::V2::StorageControl::FindingCategory
+
+Enum values are exposed as constants in C<Google::Storage::Control::V2::StorageControl::FindingCategory> (e.g. C<Google::Storage::Control::V2::StorageControl::FindingCategory::FINDING_CATEGORY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Storage::Control::V2::StorageControl::FindingCategory::FINDING_CATEGORY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Storage::Control::V2::StorageControl::FindingCategory::FINDING_CATEGORY_DATA_MANAGEMENT> => C<1>
+
+=item * C<Google::Storage::Control::V2::StorageControl::FindingCategory::FINDING_CATEGORY_PERFORMANCE> => C<2>
+
+=back
+
+=head2 Google::Storage::Control::V2::StorageControl::FindingSeverity
+
+Enum values are exposed as constants in C<Google::Storage::Control::V2::StorageControl::FindingSeverity> (e.g. C<Google::Storage::Control::V2::StorageControl::FindingSeverity::FINDING_SEVERITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Storage::Control::V2::StorageControl::FindingSeverity::FINDING_SEVERITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Storage::Control::V2::StorageControl::FindingSeverity::FINDING_SEVERITY_CRITICAL> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -5184,21 +5488,23 @@ The trial configuration of the `IntelligenceConfig` resource.
 
 =back
 
-=head3 Enum: IntelligenceConfig::EditionConfig
+=head3 Enum: Google::Storage::Control::V2::StorageControl::IntelligenceConfig::EditionConfig
+
+Enum values are exposed as constants in C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig::EditionConfig> (e.g. C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig::EditionConfig::EDITION_CONFIG_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EDITION_CONFIG_UNSPECIFIED> => C<0>
+=item * C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig::EditionConfig::EDITION_CONFIG_UNSPECIFIED> => C<0>
 
-=item * C<INHERIT> => C<1>
+=item * C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig::EditionConfig::INHERIT> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig::EditionConfig::DISABLED> => C<2>
 
-=item * C<STANDARD> => C<3>
+=item * C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig::EditionConfig::STANDARD> => C<3>
 
-=item * C<TRIAL> => C<5>
+=item * C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig::EditionConfig::TRIAL> => C<5>
 
-=item * C<ESSENTIALS> => C<6>
+=item * C<Google::Storage::Control::V2::StorageControl::IntelligenceConfig::EditionConfig::ESSENTIALS> => C<6>
 
 =back
 
@@ -5678,15 +5984,17 @@ token.
 
 =back
 
-=head3 Enum: SummarizeIntelligenceFindingsRequest::ResourceScope
+=head3 Enum: Google::Storage::Control::V2::StorageControl::SummarizeIntelligenceFindingsRequest::ResourceScope
+
+Enum values are exposed as constants in C<Google::Storage::Control::V2::StorageControl::SummarizeIntelligenceFindingsRequest::ResourceScope> (e.g. C<Google::Storage::Control::V2::StorageControl::SummarizeIntelligenceFindingsRequest::ResourceScope::RESOURCE_SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESOURCE_SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Storage::Control::V2::StorageControl::SummarizeIntelligenceFindingsRequest::ResourceScope::RESOURCE_SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<PARENT> => C<1>
+=item * C<Google::Storage::Control::V2::StorageControl::SummarizeIntelligenceFindingsRequest::ResourceScope::PARENT> => C<1>
 
-=item * C<PROJECT> => C<2>
+=item * C<Google::Storage::Control::V2::StorageControl::SummarizeIntelligenceFindingsRequest::ResourceScope::PROJECT> => C<2>
 
 =back
 
@@ -5910,15 +6218,17 @@ The extended data of the object context.
 
 =back
 
-=head3 Enum: ObjectFullContext::Type
+=head3 Enum: Google::Storage::Control::V2::StorageControl::ObjectFullContext::Type
+
+Enum values are exposed as constants in C<Google::Storage::Control::V2::StorageControl::ObjectFullContext::Type> (e.g. C<Google::Storage::Control::V2::StorageControl::ObjectFullContext::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Storage::Control::V2::StorageControl::ObjectFullContext::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CUSTOM> => C<1>
+=item * C<Google::Storage::Control::V2::StorageControl::ObjectFullContext::Type::CUSTOM> => C<1>
 
-=item * C<GOOGLE> => C<2>
+=item * C<Google::Storage::Control::V2::StorageControl::ObjectFullContext::Type::GOOGLE> => C<2>
 
 =back
 

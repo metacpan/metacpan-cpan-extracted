@@ -111,7 +111,17 @@ EOF
     # Fields for Criticality
     # Field: type Type: 14 (.google.cloud.apphub.v1.Criticality.Type)
 
-# Enum: Criticality::Type
+# Enum: Google::Cloud::Apphub::V1::Attributes::Criticality::Type
+{
+    package Google::Cloud::Apphub::V1::Attributes::Criticality::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        MISSION_CRITICAL => 1,
+        HIGH => 2,
+        MEDIUM => 3,
+        LOW => 4,
+    };
+}
 our $Criticality_TYPE_UNSPECIFIED = 0;
 our $Criticality_MISSION_CRITICAL = 1;
 our $Criticality_HIGH = 2;
@@ -122,7 +132,17 @@ our $Criticality_LOW = 4;
     # Fields for Environment
     # Field: type Type: 14 (.google.cloud.apphub.v1.Environment.Type)
 
-# Enum: Environment::Type
+# Enum: Google::Cloud::Apphub::V1::Attributes::Environment::Type
+{
+    package Google::Cloud::Apphub::V1::Attributes::Environment::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        PRODUCTION => 1,
+        STAGING => 2,
+        TEST => 3,
+        DEVELOPMENT => 4,
+    };
+}
 our $Environment_TYPE_UNSPECIFIED = 0;
 our $Environment_PRODUCTION = 1;
 our $Environment_STAGING = 2;
@@ -234,19 +254,21 @@ Required. Criticality Type.
 
 =back
 
-=head3 Enum: Criticality::Type
+=head3 Enum: Google::Cloud::Apphub::V1::Attributes::Criticality::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Apphub::V1::Attributes::Criticality::Type> (e.g. C<Google::Cloud::Apphub::V1::Attributes::Criticality::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apphub::V1::Attributes::Criticality::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MISSION_CRITICAL> => C<1>
+=item * C<Google::Cloud::Apphub::V1::Attributes::Criticality::Type::MISSION_CRITICAL> => C<1>
 
-=item * C<HIGH> => C<2>
+=item * C<Google::Cloud::Apphub::V1::Attributes::Criticality::Type::HIGH> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Apphub::V1::Attributes::Criticality::Type::MEDIUM> => C<3>
 
-=item * C<LOW> => C<4>
+=item * C<Google::Cloud::Apphub::V1::Attributes::Criticality::Type::LOW> => C<4>
 
 =back
 
@@ -268,19 +290,21 @@ Required. Environment Type.
 
 =back
 
-=head3 Enum: Environment::Type
+=head3 Enum: Google::Cloud::Apphub::V1::Attributes::Environment::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Apphub::V1::Attributes::Environment::Type> (e.g. C<Google::Cloud::Apphub::V1::Attributes::Environment::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apphub::V1::Attributes::Environment::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PRODUCTION> => C<1>
+=item * C<Google::Cloud::Apphub::V1::Attributes::Environment::Type::PRODUCTION> => C<1>
 
-=item * C<STAGING> => C<2>
+=item * C<Google::Cloud::Apphub::V1::Attributes::Environment::Type::STAGING> => C<2>
 
-=item * C<TEST> => C<3>
+=item * C<Google::Cloud::Apphub::V1::Attributes::Environment::Type::TEST> => C<3>
 
-=item * C<DEVELOPMENT> => C<4>
+=item * C<Google::Cloud::Apphub::V1::Attributes::Environment::Type::DEVELOPMENT> => C<4>
 
 =back
 

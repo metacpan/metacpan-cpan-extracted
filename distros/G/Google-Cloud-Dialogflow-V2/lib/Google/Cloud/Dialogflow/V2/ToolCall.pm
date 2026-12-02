@@ -175,7 +175,15 @@ EOF
     # Field: answer_record Type: 9 ()
     # Field: state Type: 14 (.google.cloud.dialogflow.v2.ToolCall.State)
 
-# Enum: ToolCall::State
+# Enum: Google::Cloud::Dialogflow::V2::ToolCall::ToolCall::State
+{
+    package Google::Cloud::Dialogflow::V2::ToolCall::ToolCall::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        TRIGGERED => 1,
+        NEEDS_CONFIRMATION => 2,
+    };
+}
 our $ToolCall_STATE_UNSPECIFIED = 0;
 our $ToolCall_TRIGGERED = 1;
 our $ToolCall_NEEDS_CONFIRMATION = 2;
@@ -318,15 +326,17 @@ Output only. State of the tool call.
 
 =back
 
-=head3 Enum: ToolCall::State
+=head3 Enum: Google::Cloud::Dialogflow::V2::ToolCall::ToolCall::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::ToolCall::ToolCall::State> (e.g. C<Google::Cloud::Dialogflow::V2::ToolCall::ToolCall::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::ToolCall::ToolCall::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<TRIGGERED> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::ToolCall::ToolCall::State::TRIGGERED> => C<1>
 
-=item * C<NEEDS_CONFIRMATION> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::ToolCall::ToolCall::State::NEEDS_CONFIRMATION> => C<2>
 
 =back
 

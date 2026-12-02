@@ -10,18 +10,18 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
+use Google::Cloud::Apihub::V1::HostProjectRegistrationService;
 use Google::Cloud::Apihub::V1::RuntimeProjectAttachmentService;
 use Google::Cloud::Apihub::V1::CurateService;
-use Google::Cloud::Apihub::V1::HostProjectRegistrationService;
 use Google::Cloud::Apihub::V1::CommonFields;
-use Google::Cloud::Apihub::V1::LintingService;
-use Google::Cloud::Apihub::V1::ApihubService;
-use Google::Cloud::Apihub::V1::DiscoveryService;
 use Google::Cloud::Apihub::V1::PluginService;
-use Google::Cloud::Apihub::V1::CollectService;
+use Google::Cloud::Apihub::V1::ApihubService;
+use Google::Cloud::Apihub::V1::LintingService;
 use Google::Cloud::Apihub::V1::ProvisioningService;
+use Google::Cloud::Apihub::V1::DiscoveryService;
+use Google::Cloud::Apihub::V1::CollectService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

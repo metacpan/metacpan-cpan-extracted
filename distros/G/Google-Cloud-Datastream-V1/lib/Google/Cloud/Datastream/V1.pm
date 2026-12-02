@@ -13,7 +13,7 @@ use Google::Api::Common;
 use Google::Cloud::Datastream::V1::DatastreamResources;
 use Google::Cloud::Datastream::V1::Datastream;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

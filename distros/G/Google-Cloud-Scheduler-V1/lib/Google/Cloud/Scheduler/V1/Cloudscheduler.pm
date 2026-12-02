@@ -272,22 +272,6 @@ EOF
 # === Service Client: Google::Cloud::Scheduler::V1::Cloudscheduler::CloudSchedulerClient ===
 package Google::Cloud::Scheduler::V1::Cloudscheduler::CloudSchedulerClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Scheduler::V1::Cloudscheduler::CloudSchedulerClient
-
-Client stub representing the remote C<CloudScheduler> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<scheduler.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -441,11 +425,72 @@ Google::Cloud::Scheduler::V1::Cloudscheduler - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Scheduler::V1::Cloudscheduler::CloudSchedulerClient->new();
+    my $resp   = $client->list_jobs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/scheduler/v1/cloudscheduler.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Scheduler::V1::Cloudscheduler::CloudSchedulerClient
+
+gRPC client stub for C<google.cloud.scheduler.v1.CloudScheduler> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Scheduler::V1::Cloudscheduler::CloudSchedulerClient->new(
+        target      => 'scheduler.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.scheduler.v1.CloudScheduler.ListJobs>.
+Accepts a C<Google::Cloud::Scheduler::V1::Cloudscheduler::ListJobsRequest> object (or hashref) and returns a C<Google::Cloud::Scheduler::V1::Cloudscheduler::ListJobsResponse> object.
+
+=item * B<get_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.scheduler.v1.CloudScheduler.GetJob>.
+Accepts a C<Google::Cloud::Scheduler::V1::Cloudscheduler::GetJobRequest> object (or hashref) and returns a C<Google::Cloud::Scheduler::V1::Job::Job> object.
+
+=item * B<create_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.scheduler.v1.CloudScheduler.CreateJob>.
+Accepts a C<Google::Cloud::Scheduler::V1::Cloudscheduler::CreateJobRequest> object (or hashref) and returns a C<Google::Cloud::Scheduler::V1::Job::Job> object.
+
+=item * B<update_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.scheduler.v1.CloudScheduler.UpdateJob>.
+Accepts a C<Google::Cloud::Scheduler::V1::Cloudscheduler::UpdateJobRequest> object (or hashref) and returns a C<Google::Cloud::Scheduler::V1::Job::Job> object.
+
+=item * B<delete_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.scheduler.v1.CloudScheduler.DeleteJob>.
+Accepts a C<Google::Cloud::Scheduler::V1::Cloudscheduler::DeleteJobRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<pause_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.scheduler.v1.CloudScheduler.PauseJob>.
+Accepts a C<Google::Cloud::Scheduler::V1::Cloudscheduler::PauseJobRequest> object (or hashref) and returns a C<Google::Cloud::Scheduler::V1::Job::Job> object.
+
+=item * B<resume_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.scheduler.v1.CloudScheduler.ResumeJob>.
+Accepts a C<Google::Cloud::Scheduler::V1::Cloudscheduler::ResumeJobRequest> object (or hashref) and returns a C<Google::Cloud::Scheduler::V1::Job::Job> object.
+
+=item * B<run_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.scheduler.v1.CloudScheduler.RunJob>.
+Accepts a C<Google::Cloud::Scheduler::V1::Cloudscheduler::RunJobRequest> object (or hashref) and returns a C<Google::Cloud::Scheduler::V1::Job::Job> object.
+
+=back
 
 =head1 MESSAGES
 

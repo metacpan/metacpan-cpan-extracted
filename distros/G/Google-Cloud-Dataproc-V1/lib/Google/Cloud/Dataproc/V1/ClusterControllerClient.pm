@@ -11,17 +11,17 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Dataproc::V1::Operations;
+use Google::Cloud::Dataproc::V1::Jobs;
 use Google::Cloud::Dataproc::V1::AutoscalingPolicies;
 use Google::Cloud::Dataproc::V1::Shared;
-use Google::Cloud::Dataproc::V1::Jobs;
+use Google::Cloud::Dataproc::V1::Clusters;
 use Google::Cloud::Dataproc::V1::Batches;
 use Google::Cloud::Dataproc::V1::Sessions;
-use Google::Cloud::Dataproc::V1::Clusters;
-use Google::Cloud::Dataproc::V1::SessionTemplates;
-use Google::Cloud::Dataproc::V1::WorkflowTemplates;
 use Google::Cloud::Dataproc::V1::NodeGroups;
+use Google::Cloud::Dataproc::V1::WorkflowTemplates;
+use Google::Cloud::Dataproc::V1::SessionTemplates;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

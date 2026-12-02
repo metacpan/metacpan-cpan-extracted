@@ -194,7 +194,23 @@ EOF
     # Field: target_technologies Type: 9 ()
     # Field: default_username Type: 9 ()
 
-# Enum: GoldengateDeploymentType::DeploymentType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType;
+    use constant {
+        DEPLOYMENT_TYPE_UNSPECIFIED => 0,
+        OGG => 1,
+        DATABASE_ORACLE => 2,
+        BIGDATA => 3,
+        DATABASE_MICROSOFT_SQLSERVER => 4,
+        DATABASE_MYSQL => 5,
+        DATABASE_POSTGRESQL => 6,
+        DATABASE_DB2ZOS => 7,
+        DATABASE_DB2I => 8,
+        GGSA => 9,
+        DATA_TRANSFORMS => 10,
+    };
+}
 our $GoldengateDeploymentType_DEPLOYMENT_TYPE_UNSPECIFIED = 0;
 our $GoldengateDeploymentType_OGG = 1;
 our $GoldengateDeploymentType_DATABASE_ORACLE = 2;
@@ -207,7 +223,15 @@ our $GoldengateDeploymentType_DATABASE_DB2I = 8;
 our $GoldengateDeploymentType_GGSA = 9;
 our $GoldengateDeploymentType_DATA_TRANSFORMS = 10;
 
-# Enum: GoldengateDeploymentType::DeploymentCategory
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentCategory
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentCategory;
+    use constant {
+        DEPLOYMENT_CATEGORY_UNSPECIFIED => 0,
+        DATA_REPLICATION_CATEGORY => 1,
+        DATA_TRANSFORMS_CATEGORY => 2,
+    };
+}
 our $GoldengateDeploymentType_DEPLOYMENT_CATEGORY_UNSPECIFIED = 0;
 our $GoldengateDeploymentType_DATA_REPLICATION_CATEGORY = 1;
 our $GoldengateDeploymentType_DATA_TRANSFORMS_CATEGORY = 2;
@@ -352,43 +376,47 @@ resource.
 
 =back
 
-=head3 Enum: GoldengateDeploymentType::DeploymentType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType::DEPLOYMENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType::DEPLOYMENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<OGG> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType::OGG> => C<1>
 
-=item * C<DATABASE_ORACLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType::DATABASE_ORACLE> => C<2>
 
-=item * C<BIGDATA> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType::BIGDATA> => C<3>
 
-=item * C<DATABASE_MICROSOFT_SQLSERVER> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType::DATABASE_MICROSOFT_SQLSERVER> => C<4>
 
-=item * C<DATABASE_MYSQL> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType::DATABASE_MYSQL> => C<5>
 
-=item * C<DATABASE_POSTGRESQL> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType::DATABASE_POSTGRESQL> => C<6>
 
-=item * C<DATABASE_DB2ZOS> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType::DATABASE_DB2ZOS> => C<7>
 
-=item * C<DATABASE_DB2I> => C<8>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType::DATABASE_DB2I> => C<8>
 
-=item * C<GGSA> => C<9>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType::GGSA> => C<9>
 
-=item * C<DATA_TRANSFORMS> => C<10>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentType::DATA_TRANSFORMS> => C<10>
 
 =back
 
-=head3 Enum: GoldengateDeploymentType::DeploymentCategory
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentCategory> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentCategory::DEPLOYMENT_CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentCategory::DEPLOYMENT_CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<DATA_REPLICATION_CATEGORY> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentCategory::DATA_REPLICATION_CATEGORY> => C<1>
 
-=item * C<DATA_TRANSFORMS_CATEGORY> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::GoldengateDeploymentType::DeploymentCategory::DATA_TRANSFORMS_CATEGORY> => C<2>
 
 =back
 

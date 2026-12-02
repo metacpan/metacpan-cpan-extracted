@@ -1,5 +1,33 @@
 Revision history for App-SlimPacker
 
+0.12  2026-12-02
+    - New: bundled modules see their original path, next to the bundle, in
+      __FILE__. Modules that read files beside themselves, like Mojo::Util,
+      work once those files are copied next to the bundle.
+    - New: slimpack shows each step and the sizes as it goes (--progress,
+      on by default on a terminal; -q turns it off).
+    - Fix: errors in the packed script name the bundle instead of
+      "(eval 6)".
+    - Fix: --no-compress bundles ran each module's code in a string eval,
+      so __FILE__ was "(eval 1)" inside bundled modules.
+
+0.11  2026-12-01
+    - Fix: sub names shared with code outside the bundle are no longer
+      renamed. A bundled module defining croak or canonpath broke every
+      Carp::croak and File::Spec->canonpath call in the bundle; bundles
+      using Path::Tiny or Mojo did not run at all.
+    - Fix: --no-rename-subs is honored when bundling; the bundle-wide sub
+      map used to be applied regardless.
+    - Fix: --no-rename-vars is honored when bundling; package globals were
+      still renamed through the bundle-wide map.
+    - Fix: package variables read inside regexes, or from another package,
+      kept their old name while their declaration was renamed. Bundling
+      Module::Runtime broke every module-name check (and with it Moo).
+    - Fix: --include bundles a module the building perl counts as core, so
+      an older target perl still gets it (e.g. --include Term::Table).
+    - Fix: require PPI 1.277; older PPI mis-parses a constant following a
+      ternary `?`, leaving glob-installed constants broken after renaming.
+
 0.10  2026-12-01
     - Fix: bundles built on Windows now contain their modules; --lib and
       --fatlib paths with backslashes left every dependency unresolved and

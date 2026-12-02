@@ -258,7 +258,15 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: state Type: 14 (.google.cloud.contentwarehouse.v1.DocumentLink.State)
 
-# Enum: DocumentLink::State
+# Enum: Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLink::State
+{
+    package Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLink::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        SOFT_DELETED => 2,
+    };
+}
 our $DocumentLink_STATE_UNSPECIFIED = 0;
 our $DocumentLink_ACTIVE = 1;
 our $DocumentLink_SOFT_DELETED = 2;
@@ -276,22 +284,6 @@ our $DocumentLink_SOFT_DELETED = 2;
 
 # === Service Client: Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLinkServiceClient ===
 package Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLinkServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLinkServiceClient
-
-Client stub representing the remote C<DocumentLinkService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<contentwarehouse.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -393,11 +385,52 @@ Google::Cloud::Contentwarehouse::V1::DocumentLinkService - Compiled Protocol Buf
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLinkServiceClient->new();
+    my $resp   = $client->list_linked_targets($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/contentwarehouse/v1/document_link_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLinkServiceClient
+
+gRPC client stub for C<google.cloud.contentwarehouse.v1.DocumentLinkService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLinkServiceClient->new(
+        target      => 'contentwarehouse.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_linked_targets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.DocumentLinkService.ListLinkedTargets>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::DocumentLinkService::ListLinkedTargetsRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::DocumentLinkService::ListLinkedTargetsResponse> object.
+
+=item * B<list_linked_sources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.DocumentLinkService.ListLinkedSources>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::DocumentLinkService::ListLinkedSourcesRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::DocumentLinkService::ListLinkedSourcesResponse> object.
+
+=item * B<create_document_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.DocumentLinkService.CreateDocumentLink>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::DocumentLinkService::CreateDocumentLinkRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLink> object.
+
+=item * B<delete_document_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.DocumentLinkService.DeleteDocumentLink>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DeleteDocumentLinkRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -585,15 +618,17 @@ of all associated links.
 
 =back
 
-=head3 Enum: DocumentLink::State
+=head3 Enum: Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLink::State
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLink::State> (e.g. C<Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLink::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLink::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLink::State::ACTIVE> => C<1>
 
-=item * C<SOFT_DELETED> => C<2>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentLinkService::DocumentLink::State::SOFT_DELETED> => C<2>
 
 =back
 

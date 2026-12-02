@@ -423,22 +423,6 @@ EOF
 # === Service Client: Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::IdentityMappingStoreServiceClient ===
 package Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::IdentityMappingStoreServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::IdentityMappingStoreServiceClient
-
-Client stub representing the remote C<IdentityMappingStoreService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -580,11 +564,67 @@ Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService - Compiled Proto
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::IdentityMappingStoreServiceClient->new();
+    my $resp   = $client->create_identity_mapping_store($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/identity_mapping_store_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::IdentityMappingStoreServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.IdentityMappingStoreService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::IdentityMappingStoreServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_identity_mapping_store>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.IdentityMappingStoreService.CreateIdentityMappingStore>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::CreateIdentityMappingStoreRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::IdentityMappingStore::IdentityMappingStore> object.
+
+=item * B<get_identity_mapping_store>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.IdentityMappingStoreService.GetIdentityMappingStore>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::GetIdentityMappingStoreRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::IdentityMappingStore::IdentityMappingStore> object.
+
+=item * B<delete_identity_mapping_store>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.IdentityMappingStoreService.DeleteIdentityMappingStore>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::DeleteIdentityMappingStoreRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_identity_mappings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.IdentityMappingStoreService.ImportIdentityMappings>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::ImportIdentityMappingsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<purge_identity_mappings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.IdentityMappingStoreService.PurgeIdentityMappings>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::PurgeIdentityMappingsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_identity_mappings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.IdentityMappingStoreService.ListIdentityMappings>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::ListIdentityMappingsRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::ListIdentityMappingsResponse> object.
+
+=item * B<list_identity_mapping_stores>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.IdentityMappingStoreService.ListIdentityMappingStores>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::ListIdentityMappingStoresRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::IdentityMappingStoreService::ListIdentityMappingStoresResponse> object.
+
+=back
 
 =head1 MESSAGES
 

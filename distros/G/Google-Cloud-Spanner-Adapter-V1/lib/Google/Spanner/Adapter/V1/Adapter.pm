@@ -154,22 +154,6 @@ EOF
 # === Service Client: Google::Spanner::Adapter::V1::Adapter::AdapterClient ===
 package Google::Spanner::Adapter::V1::Adapter::AdapterClient;
 
-=pod
-
-=head2 Service Client: Google::Spanner::Adapter::V1::Adapter::AdapterClient
-
-Client stub representing the remote C<Adapter> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<spanner.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -246,11 +230,42 @@ Google::Spanner::Adapter::V1::Adapter - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Spanner::Adapter::V1::Adapter::AdapterClient->new();
+    my $resp   = $client->create_session($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/spanner/adapter/v1/adapter.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Spanner::Adapter::V1::Adapter::AdapterClient
+
+gRPC client stub for C<google.spanner.adapter.v1.Adapter> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Spanner::Adapter::V1::Adapter::AdapterClient->new(
+        target      => 'spanner.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.adapter.v1.Adapter.CreateSession>.
+Accepts a C<Google::Spanner::Adapter::V1::Adapter::CreateSessionRequest> object (or hashref) and returns a C<Google::Spanner::Adapter::V1::Adapter::Session> object.
+
+=item * B<adapt_message>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.adapter.v1.Adapter.AdaptMessage>.
+Accepts a C<Google::Spanner::Adapter::V1::Adapter::AdaptMessageRequest> object (or hashref) and returns a C<Google::Spanner::Adapter::V1::Adapter::AdaptMessageResponse> object.
+
+=back
 
 =head1 MESSAGES
 

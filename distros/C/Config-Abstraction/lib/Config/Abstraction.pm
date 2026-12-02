@@ -1,7 +1,5 @@
 package Config::Abstraction;
 
-# TODO: import from __DATA__ like Config::Auto in Geo::Coder::Free
-
 use strict;
 use warnings;
 
@@ -14,6 +12,7 @@ use File::Spec;
 use Hash::Merge qw(merge);
 use Params::Get 0.15;
 use Params::Validate::Strict 0.37;
+use File::Temp ();
 use Scalar::Util;
 use Readonly;
 
@@ -26,6 +25,21 @@ Readonly::Scalar my $_HEX_KEY_LEN     => 64;	# 32 bytes expressed as hexadecimal
 Readonly::Scalar my $_B64_KEY_MIN     => 43;	# minimum base64/base64url chars for 32 bytes
 Readonly::Scalar my $_B64_KEY_MAX     => 44;	# maximum base64/base64url chars for 32 bytes
 
+# An external XML entity declaration: the marker of an XXE attack.  Any file
+# containing one is refused before a parser sees it.
+my $_XXE_ENTITY = qr/<!ENTITY\s+\w+\s+(?:SYSTEM|PUBLIC)\b/i;
+
+# Parser method for each tier-file extension (see _parse_tier_file)
+my %_TIER_PARSER = (
+	yaml => '_parse_yaml_file',
+	yml  => '_parse_yaml_file',
+	json => '_parse_json_file',
+	xml  => '_parse_xml_file',
+	ini  => '_parse_ini_file',
+	toml => '_parse_toml_file',
+	conf => '_parse_conf_file',
+);
+
 # The running script, resolved when the module is loaded, while a relative $0
 # still means what it did when the program started.  Undef under perl -e and
 # the like.  _load_config() never reads this file as configuration.
@@ -37,11 +51,11 @@ Config::Abstraction - Merge and manage configuration data from different sources
 
 =head1 VERSION
 
-Version 0.43
+Version 0.44
 
 =cut
 
-our $VERSION = '0.43';
+our $VERSION = '0.44';
 
 =head1 SYNOPSIS
 
@@ -155,6 +169,7 @@ source always determines the final value - including when that value is C<undef>
   Priority   Source                         Set with
   --------   ------                         --------
      1 (lo)  data constructor argument      data => { key => 'default' }
+     1b       __DATA__ section              data_handle => \*DATA
      2        base.*  config files          config/base.yaml, base.json, ...
      3        base.{env}.* config files     config/base.prod.yaml, ...
      4        local.* config files          config/local.yaml, local.json, ...
@@ -588,6 +603,19 @@ Synonym for C<config_file>
 
 If true, returns a flat hash structure like C<{database.user}> (default: C<0>) instead of C<{database}{user}>.
 `
+=item * C<data_handle>
+
+An open filehandle, normally C<\*DATA>, whose text is read as configuration, so a
+program can carry its own defaults after C<__DATA__>.  The format is detected from
+the content, as for C<config_file> (XML, JSON, YAML, TOML, INI and so on).  It is
+merged above C<data> and below every file, environment variable and argument.
+Includes are not followed.  The handle is read once and the text kept, so
+C<reload()> and C<lazy> work.  A handle that is not open croaks; text that is not
+a configuration hash carps and is ignored.
+
+As with C<config_file>, text that none of the strict parsers recognise falls through
+to C<Config::Auto>, which accepts nearly any C<key value> text, so the carp is rare.
+
 =item * C<allow_includes>
 
 If true, a top-level C<include> key in any configuration file (YAML, JSON,
@@ -634,6 +662,27 @@ or a filename.
 =item * C<path>
 
 A synonym of C<config_dirs>.
+
+=item * C<required>
+
+When true, C<new()> croaks instead of returning C<undef> if no configuration
+is found.  The message names the configuration files it looked for and the
+directories it searched, so a mistyped C<config_dirs> entry or a file in the
+wrong place is visible without adding debugging output:
+
+  my $config = Config::Abstraction->new(
+      config_dirs => ['/etc/myapp'],
+      required    => 1,
+  );
+  # dies with: Config::Abstraction: no configuration found: searched for
+  #   base.yaml, base.yml, ... in /etc/myapp
+
+Configuration supplied by C<data>, environment variables or command-line
+arguments counts, so only a completely empty merge croaks.
+
+False by default: C<new()> returns C<undef> when nothing is found, as described
+under L</COMMON PITFALLS>.  With C<lazy =E<gt> 1> the croak is deferred to the
+first accessor call, in the same way as schema validation.
 
 =item * C<sep_char>
 
@@ -757,7 +806,8 @@ C<data> was supplied, so a missing config is caught at the point of construction
 In lazy mode, C<new()> always returns a blessed object.  If the configuration
 directories do not exist, the files are missing, or the prefix is wrong, you will
 not find out until the first accessor call - which may be deep inside your business
-logic, far from where the object was created.
+logic, far from where the object was created.  With C<required =E<gt> 1> that
+first accessor call croaks, naming the files and directories that were searched.
 
   # Problem: the typo in config_dirs goes unnoticed until runtime
   my $cfg = Config::Abstraction->new(
@@ -821,21 +871,28 @@ If just one argument is given, it is assumed to be the name of a file.
   A hash or hashref of the options above, or a single SCALAR (a file name).
   All are optional.
 
+  data_handle         -- FILEHANDLE -- open handle (e.g. \*DATA) holding configuration text
   allow_includes      -- BOOLEAN  -- follow the include key (default 0)
   include_key         -- SCALAR   -- name of the include key (default 'include')
   include_dirs        -- SCALAR | ARRAYREF -- extra directories includes may read
   include_max_depth   -- INTEGER  -- deepest include nesting (default 10)
   interpolate         -- BOOLEAN  -- expand ${...} references (default 0)
   interpolate_strict  -- BOOLEAN  -- croak on an unresolved reference (default 1)
+  required            -- BOOLEAN  -- croak when no configuration is found (default 0)
 
 =head4 Output
 
   Config::Abstraction object, or undef when no configuration was found and
-  lazy is not set.
+  lazy is not set.  When required is true, a croak is raised instead of
+  returning undef (in lazy mode the croak comes from the first accessor).
 
 =head3 MESSAGES
 
   croaks   encryption_key_file does not exist
+  croaks   data_handle is not an open filehandle
+  carps    data_handle text that is not a configuration hash
+  croaks   no configuration found: the files and directories searched
+           (when required is true)
   croaks   invalid environment name
   croaks   an include outside the permitted directories, a circular include,
            or includes nested more than include_max_depth deep
@@ -904,10 +961,19 @@ sub new
 	# recompile it on every key lookup.
 	$self->{'_sep_re'} = qr/\Q$self->{'sep_char'}\E/;
 
+	# Keep the validation settings for reload(), copied from the same place the
+	# initial load takes them from: eager mode validates against the constructor
+	# options, lazy mode against the object's own (which include any supplied
+	# through 'defaults'), and lazy mode consumes the public keys on first use.
+	my $validation = $self->{'lazy'} ? $self : $params;
+	$self->{'_reload_schema'}     = $validation->{'schema'}     if($validation->{'schema'});
+	$self->{'_reload_validators'} = $validation->{'validators'} if($validation->{'validators'});
+	$self->{'_reload_checker'}    = $validation->{'checker'}    if($validation->{'checker'});
+
 	if(my $logger = $self->{'logger'}) {
 		if(!Scalar::Util::blessed($logger)) {
 			# Don't call $self->_load_driver('Log::Abstraction') as it can make a call to logger, which is yet to be set up
-			eval "require Log::Abstraction";
+			eval { require Log::Abstraction; 1 };
 			if($@) {
 				carp(ref($self), ": Log::Abstraction failed to load: $@, disabling logging");
 				if(ref($logger) eq 'ARRAY') {
@@ -930,6 +996,10 @@ sub new
 		Carp::croak(ref($self) . ": encryption_key_file '$kf' does not exist") unless -f $kf;
 	}
 
+	if(defined($self->{'data_handle'}) && !Scalar::Util::openhandle($self->{'data_handle'})) {
+		Carp::croak(ref($self) . ': data_handle must be an open filehandle');
+	}
+
 	if($self->{'lazy'}) {
 		# Defer all source scanning to the first accessor call.
 		# Stash validators/checker/schema for later (after _load_config runs).
@@ -941,6 +1011,13 @@ sub new
 
 	$self->_load_config();
 
+	# With required => 1 a missing configuration is fatal.  Reported before
+	# validation, so the message is about the files that were not found rather
+	# than about keys that never had a chance to be loaded.
+	if($self->{'required'} && !$self->_config_found()) {
+		Carp::croak($self->_no_config_message());
+	}
+
 	if(my $schema = $params->{'schema'}) {
 		$self->{'config'} = Params::Validate::Strict::validate_strict(schema => $schema, input => $self->{'config'});
 	}
@@ -951,10 +1028,45 @@ sub new
 		$self->_run_checker($checker);
 	}
 
-	if(defined($self->{'config'}) && scalar(keys %{$self->{'config'}})) {
+	if($self->_config_found()) {
 		return $self;
 	}
 	return undef;
+}
+
+# True when at least one configuration key was loaded from any source.
+sub _config_found
+{
+	my $self = shift;
+	my $config = $self->{'config'};
+
+	return (defined($config) && (ref($config) eq 'HASH') && scalar(keys %{$config})) ? 1 : 0;
+}
+
+# The message for a required => 1 constructor that found nothing.  Naming the
+# files and directories that were searched turns "it returned undef" into a
+# diagnosis: a typo in config_dirs, a wrong env_prefix, or an override file put
+# in the wrong directory can all be seen at once.
+sub _no_config_message
+{
+	my $self = shift;
+
+	my @files = @{$self->{'_searched_files'} // []};
+	my @named = ($self->{'config_file'}, @{$self->{'config_files'} // []});
+	if(my $script = $self->{'script_name'}) {
+		unshift @named, 'default', $script, "$script.cfg", "$script.conf", "$script.config";
+	}
+	push @files, grep { defined($_) && length($_) } @named;
+
+	# '' and File::Spec->curdir() both mean the current directory.
+	my @dirs = map { (defined($_) && length($_)) ? $_ : File::Spec->curdir() }
+		@{$self->{'_searched_dirs'} // []};
+
+	# There is always at least one file name (the base.* and local.* tiers).
+	my $file_list = join(', ', @files);
+	my $dir_list  = @dirs ? join(', ', @dirs) : '(no directories)';
+
+	return ref($self) . ": no configuration found: searched for $file_list in $dir_list";
 }
 
 # Trigger deferred loading when the object was constructed with lazy => 1.
@@ -965,6 +1077,9 @@ sub _ensure_loaded
 	return unless $self->{'lazy'};    # fast-path: not a lazy object
 	delete $self->{'lazy'};           # prevent re-entry on recursive calls
 	$self->_load_config();
+	if($self->{'required'} && !$self->_config_found()) {
+		Carp::croak($self->_no_config_message());
+	}
 	if(my $schema = delete $self->{'_lazy_schema'}) {
 		$self->{'config'} = Params::Validate::Strict::validate_strict(schema => $schema, input => $self->{'config'});
 	}
@@ -1318,6 +1433,15 @@ sub _load_config
 
 	my $self = shift;
 
+	# Every load starts from scratch: reload() must not accumulate source
+	# records, and share_dir() or the required message must not report the
+	# findings of an earlier load.
+	$self->{'_source_records'} = [];
+	delete $self->{'_last_config_file'};
+	delete $self->{'_searched_dirs'};
+	delete $self->{'_searched_files'};
+	delete $self->{'_loaded_files'};
+
 	# Disable Hash::Merge cloning for the duration of this method.
 	# Storable::dclone (used when clone=1) cannot handle coderefs or blessed
 	# objects that may appear in the 'data' argument; sharing references is
@@ -1340,6 +1464,8 @@ sub _load_config
 			Carp::carp(ref($self) . ': data argument must be a hashref; ignoring non-hashref value');
 		}
 	}
+
+	$self->_merge_data_handle(\%merged);
 
 	my $logger = $self->{'logger'};
 	if($logger) {
@@ -1365,6 +1491,9 @@ sub _load_config
 			push @dirs, File::Spec->curdir();
 		}
 	}
+	# Remember what was searched, so that required => 1 can report it.
+	$self->{'_searched_dirs'}  = [ @dirs ];
+	$self->{'_searched_files'} = [ @_file_list ];
 	for my $dir (@dirs) {
 		next if(!defined($dir));
 
@@ -1399,121 +1528,24 @@ sub _load_config
 				$logger->debug(ref($self), ' ', __LINE__, ": Loading data from $path");
 			}
 
-			my $data;
-			# Only load config modules when they are needed
-			if ($file =~ /\.ya?ml$/) {
-				$self->_load_driver('YAML::XS', ['LoadFile']);
-				$data = eval { LoadFile($path) };
-				if($@) {
-					if($logger) {
-						$logger->notice("Failed to load YAML from $path: $@");
-					} else {
-						Carp::carp("Failed to load YAML from $path: $@");
-					}
-					next;
-				}
-				$data = $self->_sanitize_yaml_values($data) if defined($data) && ref($data);
-			} elsif ($file =~ /\.json$/) {
-				$data = eval { decode_json(read_file($path)) };
-					if($@) {
-						if($logger) {
-							$logger->notice("Failed to load JSON from $path: $@");
-						} else {
-							Carp::carp("Failed to load JSON from $path: $@");
-						}
-						next;
-					}
-			} elsif($file =~ /\.xml$/) {
-				my $rc;
-				if($self->_load_driver('XML::Simple', ['XMLin'])) {
-					my $xml_raw = eval { read_file($path) };
-					if(defined($xml_raw) && $xml_raw =~ /<!ENTITY\s+\w+\s+(?:SYSTEM|PUBLIC)\b/i) {
-						Carp::carp(ref($self) . ": skipping $path: XML external entity declarations not permitted");
-					} elsif(defined($xml_raw)) {
-						eval { $rc = XMLin(\$xml_raw, ForceArray => 0, KeyAttr => []) };
-						if($@) {
-							if($logger) {
-								$logger->notice("Failed to load XML from $path: $@");
-							} else {
-								Carp::carp("Failed to load XML from $path: $@");
-							}
-							undef $rc;
-						} elsif($rc) {
-							$data = $rc;
-						}
-					}
-				}
-				if((!defined($rc)) && $self->_load_driver('XML::PP')) {
-					my $xml_pp = XML::PP->new();
-					$data = read_file($path);
-					if(my $tree = $xml_pp->parse(\$data)) {
-						if($data = $xml_pp->collapse_structure($tree)) {
-							$self->{'type'} = 'XML';
-							if($data->{'config'}) {
-								$data = $data->{'config'};
-							}
-						}
-					}
-				}
-			} elsif ($file =~ /\.ini$/) {
-				$self->_load_driver('Config::IniFiles');
-				if(my $ini = Config::IniFiles->new(-file => $path)) {
-					$data = { map {
-						my $section = $_;
-						$section => { map { $_ => $ini->val($section, $_) } $ini->Parameters($section) }
-					} $ini->Sections() };
-				} else {
-					if($logger) {
-						$logger->notice("Failed to load INI from $path: $@");
-					} else {
-						Carp::carp("Failed to load INI from $path: $@");
-					}
-				}
-			} elsif ($file =~ /\.toml$/) {
-				if($self->_load_driver('TOML::Tiny', ['from_toml'])) {
-					# scalar() forces read_file into scalar context; without it
-					# read_file returns a list of lines and from_toml (no prototype)
-					# only sees the first line.
-					my ($toml_data, $toml_err) = from_toml(scalar(read_file($path)));
-					if($toml_err) {
-						if($logger) {
-							$logger->notice("Failed to load TOML from $path: $toml_err");
-						} else {
-							Carp::carp("Failed to load TOML from $path: $toml_err");
-						}
-					} elsif(ref($toml_data) eq 'HASH' && scalar(keys %$toml_data)) {
-						$data = $toml_data;
-					}
-				}
-			} elsif ($file =~ /\.conf$/) {
-				$data = $self->_load_config_general($path);
-			}
-			if($data) {
-				if(!ref($data)) {
-					if($logger) {
-						$logger->debug(ref($self), ' ', __LINE__, ": ignoring data from $path ($data)");
-					}
-					next;
-				}
-				if(ref($data) ne 'HASH') {
-					if($logger) {
-						$logger->debug(ref($self), ' ', __LINE__, ": ignoring data from $path (not a hashref)");
-					}
-					next;
-				}
+			my $data = $self->_parse_tier_file($path, $file);
+			next unless $data;
+			if(!ref($data)) {
 				if($logger) {
-					$logger->debug(ref($self), ' ', __LINE__, ": Loaded data from $path");
+					$logger->debug(ref($self), ' ', __LINE__, ": ignoring data from $path ($data)");
 				}
-				my ($full, $inc_paths);
-				($data, $full, $inc_paths) = $self->_process_includes($data, $path);
-				push @{$self->{'_source_records'}}, {
-					type      => 'file',
-					label     => $path,
-					flat_data => { _flatten_keys($data) },
-				};
-				%merged = %{ merge( $full, \%merged ) };
-				push @{$merged{'config_path'}}, $path, @{$inc_paths};
+				next;
 			}
+			if(ref($data) ne 'HASH') {
+				if($logger) {
+					$logger->debug(ref($self), ' ', __LINE__, ": ignoring data from $path (not a hashref)");
+				}
+				next;
+			}
+			if($logger) {
+				$logger->debug(ref($self), ' ', __LINE__, ": Loaded data from $path");
+			}
+			$self->_merge_file_data(\%merged, $data, $path);
 		}
 
 		# Put $self->{config_file} through all parsers, ignoring all errors, then merge that in
@@ -1531,285 +1563,44 @@ sub _load_config
 			if($logger) {
 				$logger->debug(ref($self), ' ', __LINE__, ": Looking for configuration $path");
 			}
-			if((-f $path) && (-r $path)) {
-				# Never read the running script as its own configuration.  Its
-				# name is on the list above, and the Config::Auto fallback below
-				# would eval it as Perl, running the program again inside
-				# itself.  Comparing real paths catches every way of reaching
-				# it - CONFIG_DIR set to the script's own directory, a symlink,
-				# a relative path - where comparing names in the current
-				# directory only caught one.
-				if(defined($_RUNNING_SCRIPT) && (my $real_path = Cwd::abs_path($path))) {
-					if($real_path eq $_RUNNING_SCRIPT) {
-						if($logger) {
-							$logger->debug(ref($self), ' ', __LINE__, ": Skipping $path: it is the running script");
-						}
-						next;
-					}
-				}
-				my $data = read_file($path);
-				# A file that starts with #! is a program, not configuration,
-				# whatever it is called and wherever it is: for example a copy
-				# of the script.  It must never reach the Perl parsers below.
-				if($data =~ /\A#!/) {
-					if($logger) {
-						$logger->debug(ref($self), ' ', __LINE__, ": Skipping $path: it is a program (starts with #!)");
-					}
-					next;
-				}
-				my $raw_content = $data;
-				if($logger) {
-					$logger->debug(ref($self), ' ', __LINE__, ": Loading data from $path");
-				}
-				eval {
-					if(($data =~ /^\s*<\?xml/) || ($data =~ /<\/[^>]+>/)) {
-						if($self->_load_driver('XML::Simple', ['XMLin'])) {
-							if($data =~ /<!ENTITY\s+\w+\s+(?:SYSTEM|PUBLIC)\b/i) {
-								Carp::carp(ref($self) . ": skipping $path: XML external entity declarations not permitted");
-								undef $data;
-							} else {
-								my $xml_data = eval { XMLin(\$data, ForceArray => 0, KeyAttr => []) };
-								my $xml_err = $@;
-								if($xml_data) {
-									$data = $xml_data;
-									$self->{'type'} = 'XML';
-								} elsif($xml_err) {
-									# Apache-style <block>...</block> looks like XML.  Real XML, which
-									# starts with a declaration, is never second-guessed.
-									my $general = ($data !~ /^\s*<\?xml/) ? $self->_load_config_general($path, $data) : undef;
-									die $xml_err unless($general);
-									$data = $general;
-									$self->{'type'} = 'Config::General';
-								}
-							}
-						} elsif($self->_load_driver('XML::PP')) {
-							my $xml_pp = XML::PP->new();
-							if(my $tree = $xml_pp->parse(\$data)) {
-								if($data = $xml_pp->collapse_structure($tree)) {
-									$self->{'type'} = 'XML';
-									if($data->{'config'}) {
-										$data = $data->{'config'};
-									}
-								}
-							}
-						}
-					} elsif($data =~ /
-						\{		# opening brace
-						.+		# key material; dot matches newlines because of the s modifier
-						:		# colon separator
-						.		# one value character
-						\}		# closing brace
-					/xs) {
-						$self->_load_driver('JSON::Parse');
-						# CPanel::JSON is very noisy, so be careful before attempting to use it
-						my $is_json;
-						eval { $is_json = JSON::Parse::parse_json($data) };
-						if($is_json) {
-							eval { $data = decode_json($data) };
-							if($@) {
-								undef $data;
-							}
-						} else {
-							undef $data;
-						}
-						if($data) {
-							$self->{'type'} = 'JSON';
-						}
-					} else {
-						undef $data;
-					}
-					if(!$data && $raw_content !~ /<!ENTITY\s+\w+\s+(?:SYSTEM|PUBLIC)\b/i) {
-						$self->_load_driver('YAML::XS', ['LoadFile']);
-						if((eval { $data = LoadFile($path) }) && (ref($data) eq 'HASH')) {
-							$data = $self->_sanitize_yaml_values($data);
-							# Could be colon file, could be YAML, whichever it is break the configuration fields
-							# foreach my($k, $v) (%{$data}) {
-							foreach my $k (keys %{$data}) {
-								my $v = $data->{$k};
-								if(!defined($v)) {
-									# e.g. a simple line
-									#	foo:
-									# with nothing under it
-									$data->{$k} = undef;
-									next;
-								}
-								# Do not inspect or modify coderefs, blessed objects, or any reference
-								next unless _is_plain_scalar($v);
+			next unless((-f $path) && (-r $path));
+			next if($self->_is_running_script($path));
 
-								next if($v =~ /^"[^"]+"$/);	# Single-quoted field - skip comma-splitting
-								if($v =~ /,/) {
-									my @vals = split(/\s*,\s*/, $v);
-									delete $data->{$k};
-									foreach my $val (@vals) {
-										if($val =~ /([^=]+)=(.+)/) {
-											$data->{$k}{$1} = $2;
-										} else {
-											$data->{$k}{$val} = 1;
-										}
-									}
-								}
-							}
-							if($data) {
-								$self->{'type'} = 'YAML';
-							}
-						}
-						if((!$data) || (ref($data) ne 'HASH')) {
-							if($self->_load_driver('TOML::Tiny', ['from_toml'])) {
-								# scalar() forces read_file into scalar context; without it
-								# read_file returns a list of lines and from_toml (no prototype)
-								# only sees the first line.
-								my ($toml_data, $toml_err) = eval { from_toml(scalar(read_file($path))) };
-								if(!$toml_err && ref($toml_data) eq 'HASH' && scalar(keys %$toml_data)) {
-									$data = $toml_data;
-									$self->{'type'} = 'TOML';
-								}
-							}
-						}
-						if((!$data) || (ref($data) ne 'HASH')) {
-							$self->_load_driver('Config::IniFiles');
-							if(my $ini = Config::IniFiles->new(-file => $path)) {
-								$data = { map {
-									my $section = $_;
-									$section => { map { $_ => $ini->val($section, $_) } $ini->Parameters($section) }
-								} $ini->Sections() };
-								if($data) {
-									$self->{'type'} = 'INI';
-								}
-							}
-							if((!$data) || (ref($data) ne 'HASH')) {
-								# Maybe XML without the leading XML header
-								if($self->_load_driver('XML::Simple', ['XMLin'])) {
-									my $xml_raw = eval { read_file($path) };
-									if(defined($xml_raw) && $xml_raw !~ /<!ENTITY\s+\w+\s+(?:SYSTEM|PUBLIC)\b/i) {
-										eval { $data = XMLin(\$xml_raw, ForceArray => 0, KeyAttr => []) };
-									}
-								}
-								if((!$data) || (ref($data) ne 'HASH')) {
-									if($self->_load_driver('Config::Abstract')) {
-										# Handle RT#164587
-										open my $oldSTDERR, '>&STDERR';
-										close STDERR;
-										eval { $data = Config::Abstract->new($path) };
-										my $err = $@;
-										open STDERR, '>&', $oldSTDERR;
-										if($err) {
-											undef $data;
-										} elsif($data) {
-											$data = $data->get_all_settings();
-											if(scalar(keys %{$data}) == 0) {
-												undef $data;
-											}
-										}
-										$self->{'type'} = 'Perl';
-									}
-								}
-								if((!$data) || (ref($data) ne 'HASH')) {
-									$self->_load_driver('Config::Auto');
-									# Config::Auto dies on content it mistakes for XML, which would skip the
-									# Config::General attempt below; keep the error and raise it only if
-									# nothing else reads the file.
-									my $auto_err;
-									eval {
-										my $ca = Config::Auto->new(source => $path);
-										if($data = $ca->parse()) {
-											$self->{'type'} = $ca->format();
-										}
-									};
-									$auto_err = $@;
-									if((!$data) || (ref($data) ne 'HASH')) {
-										# Last resort: Apache-style configuration
-										if($data = $self->_load_config_general($path, $raw_content)) {
-											$self->{'type'} = 'Config::General';
-											undef $auto_err;
-										}
-									}
-									die $auto_err if($auto_err);
-								}
-							}
-						}
-					}
-				};
+			my $text = read_file($path);
+			# A file that starts with #! is a program, not configuration,
+			# whatever it is called and wherever it is: for example a copy
+			# of the script.  It must never reach the Perl parsers.
+			if($text =~ /\A#!/) {
 				if($logger) {
-					if($@) {
-						$logger->warn(ref($self), ' ', __LINE__, ": $@");
-						undef $data;
-					} else {
-						$logger->debug(ref($self), ' ', __LINE__, ': Loaded data from', $self->{'type'}, "file $path");
-					}
+					$logger->debug(ref($self), ' ', __LINE__, ": Skipping $path: it is a program (starts with #!)");
 				}
-				my ($full, $inc_paths) = ($data, []);
-				if($data && ref($data) eq 'HASH') {
-					($data, $full, $inc_paths) = $self->_process_includes($data, $path);
-					push @{$self->{'_source_records'}}, {
-						type      => 'file',
-						label     => $path,
-						flat_data => { _flatten_keys($data) },
-					};
+				next;
+			}
+			if($logger) {
+				$logger->debug(ref($self), ' ', __LINE__, ": Loading data from $path");
+			}
+
+			# Parser errors are contained here: a bad file must not abort construction
+			my $data = eval { $self->_parse_unknown_file($path, $text) };
+			my $parse_err = $@;
+			if($parse_err) {
+				undef $data;
+				if($logger) {
+					$logger->warn(ref($self), ' ', __LINE__, ": $parse_err");
 				}
-				if(scalar(keys %merged)) {
-					if($full) {
-						%merged = %{ merge($full, \%merged) };
-					}
-				} elsif($full && (ref($full) eq 'HASH')) {
-					%merged = %{$full};
-				} elsif((!$@) && $logger) {
+			} elsif($logger) {
+				if(ref($data) eq 'HASH') {
+					$logger->debug(ref($self), ' ', __LINE__, ': Loaded data from', $self->{'type'}, "file $path");
+				} else {
 					$logger->debug(ref($self), ' ', __LINE__, ': No configuration file loaded');
 				}
-
-				push @{$merged{'config_path'}}, $path, @{$inc_paths};
 			}
+			$self->_merge_file_data(\%merged, $data, $path);
 		}
 	}
 
-	# Merge ENV vars
-	my $prefix = $self->{env_prefix};
-	$prefix =~ s/__$//;
-	$prefix =~ s/_$//;
-	$prefix =~ s/::$//;
-	for my $key (keys %ENV) {
-		next unless $key =~ /^\Q$self->{env_prefix}\E(.*)$/i;
-		my $path = lc($1);
-		if($path =~ /__/) {
-			my @parts = split /__/, $path;
-			my $ref = \%merged;
-			$ref = ($ref->{$_} //= {}) for @parts[0..$#parts-1];
-			$ref->{ $parts[-1] } = $ENV{$key};
-			push @{$self->{'_source_records'}}, {
-				type      => 'env',
-				label     => $key,
-				flat_data => { join('.', @parts) => $ENV{$key} },
-			};
-		} else {
-			$merged{$prefix}->{$path} = $ENV{$key};
-			push @{$self->{'_source_records'}}, {
-				type      => 'env',
-				label     => $key,
-				flat_data => { "$prefix.$path" => $ENV{$key} },
-			};
-		}
-	}
-
-	# Merge command line options
-	foreach my $arg(@ARGV) {
-		next unless($arg =~ /=/);
-		my ($key, $value) = split(/=/, $arg, 2);
-		next unless $key =~ /^--\Q$self->{env_prefix}\E(.*)$/;
-
-		my $path = lc($1);
-		my @parts = split(/__/, $path);
-		if(scalar(@parts) > 0) {
-			my $ref = \%merged;
-			if(scalar(@parts) > 1) {
-				$ref = ($ref->{$_} //= {}) for @parts[0..$#parts-1];
-			}
-			$ref->{$parts[-1]} = $value;
-			push @{$self->{'_source_records'}}, {
-				type      => 'argv',
-				label     => $arg,
-				flat_data => { join('.', @parts) => $value },
-			};
-		}
-	}
+	$self->_merge_env(\%merged);
+	$self->_merge_argv(\%merged);
 
 	if($self->{'interpolate'}) {
 		%merged = %{ $self->_interpolate_tree(\%merged) };
@@ -1824,11 +1615,717 @@ sub _load_config
 	# Don't unflatten because of RT#166761
 	$self->{config} = $self->{flatten} ? flatten(\%merged) : \%merged;
 
+	# Keep the list of files for found().  In flatten mode config_path itself is
+	# flattened, so it cannot be read back from the config.
+	$self->{'_loaded_files'} = [ @{$merged{'config_path'} // []} ];
+
 	Hash::Merge::set_clone_behavior($saved_clone);
 
 	if(my $enc_key = $self->_get_encryption_key()) {
 		$self->_decrypt_config_values($self->{'config'}, $enc_key);
 	}
+}
+
+# Purpose:      Merge the configuration held in the data_handle option, usually
+#               the program's own __DATA__ section.
+# Entry:        $merged is the hashref being accumulated; data_handle, when set,
+#               has been checked to be an open filehandle by new().
+# Exit status:  None; $merged is updated in place.
+# Side effects: Reads the handle (once: the text is kept in _data_text so that
+#               reload() and lazy loading still see it, as a handle cannot be
+#               rewound portably); writes then deletes a temporary file;
+#               appends a 'data' record to _source_records; carps when the text
+#               is not a configuration hash.
+# Why:          The format parsers read files, so the text is parsed through a
+#               temporary file with the same sniffing as config_file.  The
+#               source is in memory, so includes are not followed and the
+#               #! check does not apply.
+sub _merge_data_handle
+{
+	my ($self, $merged) = @_;
+
+	my $handle = $self->{'data_handle'} or return;
+	# Read once: a handle such as DATA cannot be rewound portably
+	if(!defined($self->{'_data_text'})) {
+		local $/;
+		$self->{'_data_text'} = <$handle>;
+		$self->{'_data_text'} //= '';
+	}
+	my $text = $self->{'_data_text'};
+	return unless($text =~ /\S/);
+
+	# Same content sniffing as config_file, which needs a file name
+	my $tmp = File::Temp->new(SUFFIX => '.cfg', UNLINK => 1);
+	print {$tmp} $text;
+	$tmp->flush();
+	my $data = eval { $self->_parse_unknown_file($tmp->filename(), $text) };
+	my $err = $@;
+	if(ref($data) ne 'HASH') {
+		Carp::carp(ref($self) . ': data_handle holds no usable configuration' . ($err ? ": $err" : ''));
+		return;
+	}
+
+	# Recorded as 'data' (an in-memory default), so prefer_data() sees it
+	push @{$self->{'_source_records'}}, {
+		type      => 'data',
+		label     => '__DATA__ section',
+		flat_data => { _flatten_keys($data) },
+	};
+	%{$merged} = %{ merge($data, $merged) };
+	return;
+}
+
+# Purpose:      Merge environment variables that start with env_prefix.
+# Entry:        $merged is the hashref being accumulated.
+# Exit status:  None; $merged is updated in place.
+# Side effects: Appends an 'env' record to _source_records per variable.
+# Why:          A double underscore nests (APP_A__B is a.b); a name without
+#               one goes under the prefix itself (APP_PORT is APP.port).
+sub _merge_env
+{
+	my ($self, $merged) = @_;
+
+	# Strip trailing separators so APP_ and APP__ both name the APP namespace
+	my $prefix = $self->{env_prefix};
+	$prefix =~ s/__$//;
+	$prefix =~ s/_$//;
+	$prefix =~ s/::$//;
+	# Environment names are matched case-insensitively; keys are stored lower case
+	for my $key (keys %ENV) {
+		next unless $key =~ /^\Q$self->{env_prefix}\E(.*)$/i;
+		my $path = lc($1);
+		if($path =~ /__/) {
+			my @parts = split /__/, $path;
+			# Walk down, creating each level, then set the leaf
+			my $ref = $merged;
+			$ref = ($ref->{$_} //= {}) for @parts[0..$#parts-1];
+			$ref->{ $parts[-1] } = $ENV{$key};
+			push @{$self->{'_source_records'}}, {
+				type      => 'env',
+				label     => $key,
+				flat_data => { join('.', @parts) => $ENV{$key} },
+			};
+		} else {
+			$merged->{$prefix}->{$path} = $ENV{$key};
+			push @{$self->{'_source_records'}}, {
+				type      => 'env',
+				label     => $key,
+				flat_data => { "$prefix.$path" => $ENV{$key} },
+			};
+		}
+	}
+	return;
+}
+
+# Purpose:      Merge --PREFIXkey=value command line arguments.
+# Entry:        $merged is the hashref being accumulated.
+# Exit status:  None; $merged is updated in place.
+# Side effects: Appends an 'argv' record to _source_records per argument.
+sub _merge_argv
+{
+	my ($self, $merged) = @_;
+
+	foreach my $arg (@ARGV) {
+		next unless($arg =~ /=/);
+		my ($key, $value) = split(/=/, $arg, 2);
+		# Only --PREFIXname=value is ours; other options belong to the program
+		next unless $key =~ /^--\Q$self->{env_prefix}\E(.*)$/;
+
+		my @parts = split(/__/, lc($1));
+		next unless(scalar(@parts));
+
+		my $ref = $merged;
+		$ref = ($ref->{$_} //= {}) for @parts[0..$#parts-1];
+		$ref->{$parts[-1]} = $value;
+		push @{$self->{'_source_records'}}, {
+			type      => 'argv',
+			label     => $arg,
+			flat_data => { join('.', @parts) => $value },
+		};
+	}
+	return;
+}
+
+# Purpose:      Report a configuration file that could not be parsed.
+# Entry:        $format is a label such as 'YAML'; $path the file; $err the
+#               parser's message.
+# Exit status:  Always returns an empty list, so callers can write
+#               "return $self->_report_parse_failure(...)".
+# Side effects: Calls the logger's notice() when one is set, else carp().
+#               Having one place for this keeps the wording identical.
+sub _report_parse_failure
+{
+	my ($self, $format, $path, $err) = @_;
+
+	my $message = "Failed to load $format from $path: $err";
+	if(my $logger = $self->{'logger'}) {
+		$logger->notice($message);
+	} else {
+		Carp::carp($message);
+	}
+	return;
+}
+
+# Purpose:      Tell whether the running program is the file at $path.
+# Entry:        $path names a readable file.
+# Exit status:  True when $path is the running script, false otherwise (also
+#               false when the script's path is unknown, e.g. under perl -e).
+# Side effects: Logs a debug line when it matches.
+# Why:          The script's own name is on the config_file candidate list.
+#               Reading it would let Config::Auto eval it as Perl, running the
+#               program again inside itself.  Comparing real paths catches
+#               every way of reaching it - CONFIG_DIR set to the script's own
+#               directory, a symlink, a relative path.
+sub _is_running_script
+{
+	my ($self, $path) = @_;
+
+	return 0 unless defined($_RUNNING_SCRIPT);
+	my $real_path = Cwd::abs_path($path);
+	return 0 unless(defined($real_path) && ($real_path eq $_RUNNING_SCRIPT));
+
+	if(my $logger = $self->{'logger'}) {
+		$logger->debug(ref($self), ' ', __LINE__, ": Skipping $path: it is the running script");
+	}
+	return 1;
+}
+
+# Purpose:      Fold one parsed file into the merged configuration.
+# Entry:        $merged is the hashref being accumulated; $data is the parsed
+#               content (a hashref, or anything else when the file yielded
+#               nothing usable); $path is the file it came from.
+# Exit status:  None; $merged is updated in place.
+# Side effects: Follows includes (may croak, see _process_includes), appends a
+#               record to _source_records, appends to config_path and sets
+#               _last_config_file.  The path is recorded even when $data is
+#               unusable, because found() has always listed every file read.
+sub _merge_file_data
+{
+	my ($self, $merged, $data, $path) = @_;
+
+	my ($full, $inc_paths) = ($data, []);
+	if(ref($data) eq 'HASH') {
+		($data, $full, $inc_paths) = $self->_process_includes($data, $path);
+		push @{$self->{'_source_records'}}, {
+			type      => 'file',
+			label     => $path,
+			flat_data => { _flatten_keys($data) },
+		};
+	}
+	# Only a hash can be merged; a scalar here (e.g. a plain-text file that
+	# a parser returned as a string) used to die under strict refs.
+	if(ref($full) eq 'HASH') {
+		%{$merged} = %{ merge($full, $merged) };
+	}
+	push @{$merged->{'config_path'}}, $path, @{$inc_paths};
+	# share_dir() needs this in flat mode too, where config_path is flattened.
+	$self->{'_last_config_file'} = @{$inc_paths} ? $inc_paths->[-1] : $path;
+	return;
+}
+
+# Purpose:      Parse a base.* / local.* tier file, chosen by its extension.
+# Entry:        $path is a readable file; $file its name, whose extension is
+#               one of the formats in @_formats.
+# Exit status:  The parsed data, or undef when the file is unusable.
+# Side effects: Whatever the format parser does (loads drivers, carps).
+sub _parse_tier_file
+{
+	my ($self, $path, $file) = @_;
+
+	my ($extension) = $file =~ /\.([^.]+)$/;
+	my $parser = $_TIER_PARSER{$extension // ''};
+	return unless defined($parser);
+	return $self->$parser($path);
+}
+
+# Purpose:      Parse a YAML file.
+# Entry:        $path is a readable file.
+# Exit status:  The data (code and glob references removed), or undef on error.
+# Side effects: Loads YAML::XS; reports a parse failure.
+sub _parse_yaml_file
+{
+	my ($self, $path) = @_;
+
+	$self->_load_driver('YAML::XS', ['LoadFile']);
+	my $data = eval { LoadFile($path) };
+	return $self->_report_parse_failure('YAML', $path, $@) if($@);
+	# YAML::XS can build live CODE refs from !!perl/code: see CLAUDE.md
+	return (defined($data) && ref($data)) ? $self->_sanitize_yaml_values($data) : $data;
+}
+
+# Purpose:      Parse a JSON file.
+# Entry:        $path is a readable file.
+# Exit status:  The data, or undef on error.
+# Side effects: Reports a parse failure.
+sub _parse_json_file
+{
+	my ($self, $path) = @_;
+
+	my $data = eval { decode_json(read_file($path)) };
+	return $self->_report_parse_failure('JSON', $path, $@) if($@);
+	return $data;
+}
+
+# Purpose:      Parse an XML file, refusing external entities.
+# Entry:        $path is a readable file.
+# Exit status:  The data, or undef when it cannot be read.
+# Side effects: Loads XML::Simple or XML::PP; carps for an entity declaration
+#               or a parse failure.
+# Why:          The text is read first and passed as a string reference so the
+#               XXE check happens before any parser sees the content.
+sub _parse_xml_file
+{
+	my ($self, $path) = @_;
+
+	# Read first so the entity check runs before any parser sees the text
+	my $xml_raw = eval { read_file($path) };
+	return unless defined($xml_raw);
+	if($xml_raw =~ $_XXE_ENTITY) {
+		Carp::carp(ref($self) . ": skipping $path: XML external entity declarations not permitted");
+		return;
+	}
+
+	my $parsed;
+	if($self->_load_driver('XML::Simple', ['XMLin'])) {
+		my $err;
+		($parsed, $err) = $self->_xmlin($xml_raw);
+		if($err) {
+			$self->_report_parse_failure('XML', $path, $err);
+			undef $parsed;
+		}
+	}
+	return $parsed if($parsed);
+	# XML::PP is only the fallback when XML::Simple produced nothing at all
+	return if(defined($parsed));
+	return $self->_load_driver('XML::PP') ? $self->_parse_xml_pp($xml_raw) : undef;
+}
+
+# Purpose:      Parse an INI file.
+# Entry:        $path is a readable file.
+# Exit status:  A hashref of section => { key => value }, or undef when the
+#               file cannot be read as INI.
+# Side effects: Loads Config::IniFiles.
+sub _parse_ini
+{
+	my ($self, $path) = @_;
+
+	$self->_load_driver('Config::IniFiles');
+	my $ini = Config::IniFiles->new(-file => $path) or return;
+	return { map {
+		my $section = $_;
+		$section => { map { $_ => $ini->val($section, $_) } $ini->Parameters($section) }
+	} $ini->Sections() };
+}
+
+# Purpose:      Parse a TOML file.
+# Entry:        $path is a readable file.
+# Exit status:  ($data, $err).  $data is a non-empty hashref, or undef when
+#               the file is empty, unparsable, or TOML::Tiny is absent; $err
+#               is the parser's message, or false.
+# Side effects: Loads TOML::Tiny.
+# Why:          scalar() forces read_file into scalar context; without it
+#               read_file returns a list of lines and from_toml (no prototype)
+#               only sees the first line.  from_toml("") gives an empty hashref
+#               and an empty error, so an empty result is rejected explicitly.
+sub _parse_toml
+{
+	my ($self, $path) = @_;
+
+	return unless $self->_load_driver('TOML::Tiny', ['from_toml']);
+	my ($toml_data, $toml_err) = eval { from_toml(scalar(read_file($path))) };
+	$toml_err ||= $@;
+	return (undef, $toml_err) if($toml_err);
+	return ((ref($toml_data) eq 'HASH' && scalar(keys %{$toml_data})) ? $toml_data : undef, undef);
+}
+
+# Purpose:      Parse an INI tier file.
+# Entry/Exit:   As _parse_yaml_file.
+# Side effects: Reports a parse failure.
+sub _parse_ini_file
+{
+	my ($self, $path) = @_;
+
+	my $data = $self->_parse_ini($path);
+	return $data // $self->_report_parse_failure('INI', $path, $@);
+}
+
+# Purpose:      Parse a TOML tier file.
+# Entry/Exit:   As _parse_yaml_file.
+# Side effects: Reports a parse failure.
+sub _parse_toml_file
+{
+	my ($self, $path) = @_;
+
+	my ($data, $err) = $self->_parse_toml($path);
+	return $self->_report_parse_failure('TOML', $path, $err) if($err);
+	return $data;
+}
+
+# Purpose:      Parse an Apache-style .conf tier file.
+# Entry/Exit:   As _parse_yaml_file.
+# Side effects: See _load_config_general.
+sub _parse_conf_file
+{
+	my ($self, $path) = @_;
+
+	return $self->_load_config_general($path);
+}
+
+# Purpose:      Run XML::Simple on a string.
+# Entry:        XML::Simple has been loaded; $text is the document.
+# Exit status:  ($data, $err); $err is the empty string on success.
+# Side effects: None.
+sub _xmlin
+{
+	my ($self, $text) = @_;
+
+	my $data = eval { XMLin(\$text, ForceArray => 0, KeyAttr => []) };
+	return ($data, $@);
+}
+
+# Purpose:      Parse XML with XML::PP, for when XML::Simple is absent.
+# Entry:        XML::PP has been loaded; $text is the document.
+# Exit status:  The data (the <config> element's content when present), or
+#               undef when the text does not parse.
+# Side effects: Sets $self->{type} to 'XML'.
+sub _parse_xml_pp
+{
+	my ($self, $text) = @_;
+
+	my $xml_pp = XML::PP->new();
+	my $tree = $xml_pp->parse(\$text) or return;
+	my $data = $xml_pp->collapse_structure($tree) or return;
+	$self->{'type'} = 'XML';
+	return $data->{'config'} ? $data->{'config'} : $data;
+}
+
+# Purpose:      Parse a config_file, whose format is not known in advance.
+# Entry:        $path is a readable file and $text its content, which does
+#               not start with #!.
+# Exit status:  A hashref, or undef when nothing could read the file.  May
+#               croak when the only parser that recognised the file failed.
+# Side effects: Loads drivers; sets $self->{type} to the format found.
+# Why:          Tried in this order: XML, JSON, YAML, TOML, INI, XML without a
+#               declaration, Config::Abstract, Config::Auto, Config::General.
+#               A file that declares an external XML entity is never offered
+#               to the later parsers, since Config::Auto would expand it.
+sub _parse_unknown_file
+{
+	my ($self, $path, $text) = @_;
+
+	my $data = $self->_parse_markup_or_json($path, $text);
+	# Any true result ends the search (even a string, which means the file was
+	# recognised as XML but nothing could read it), and so does an XXE guard.
+	return $data if($data);
+	return if($text =~ $_XXE_ENTITY);
+
+	for my $stage (qw(_try_yaml _try_toml _try_ini _try_headerless_xml _try_config_abstract _try_config_auto)) {
+		$data = $self->$stage($path, $text);
+		return $data if(ref($data) eq 'HASH');
+	}
+	return;
+}
+
+# Purpose:      First stage of _parse_unknown_file: recognise XML or JSON by
+#               sniffing the content.
+# Entry:        $path and $text as _parse_unknown_file.
+# Exit status:  The data; a true non-hash value when XML was recognised but not
+#               parsed; or false when the text looks like neither.
+# Side effects: As _parse_xml_text and _parse_json_text.
+sub _parse_markup_or_json
+{
+	my ($self, $path, $text) = @_;
+
+	if(($text =~ /^\s*<\?xml/) || ($text =~ /<\/[^>]+>/)) {
+		return $self->_parse_xml_text($path, $text);
+	}
+	if($text =~ /
+		\{		# opening brace
+		.+		# key material; dot matches newlines because of the s modifier
+		:		# colon separator
+		.		# one value character
+		\}		# closing brace
+	/xs) {
+		return $self->_parse_json_text($text);
+	}
+	return;
+}
+
+# Purpose:      Parse content that looks like XML.
+# Entry:        $text contains a closing tag or an XML declaration.
+# Exit status:  The data; $text itself when no XML driver is installed or the
+#               parser returned nothing, which stops the other parsers from
+#               being tried on it; undef when an entity declaration is refused.
+# Side effects: Sets type; carps for an entity declaration; croaks with the
+#               XML error when the text is real XML that does not parse.
+sub _parse_xml_text
+{
+	my ($self, $path, $text) = @_;
+
+	# Refused whichever parser would have read it
+	if($text =~ $_XXE_ENTITY) {
+		Carp::carp(ref($self) . ": skipping $path: XML external entity declarations not permitted");
+		return;
+	}
+
+	if($self->_load_driver('XML::Simple', ['XMLin'])) {
+		# Parse first; only a failure justifies trying Config::General
+		my ($xml_data, $xml_err) = $self->_xmlin($text);
+		if($xml_data) {
+			$self->{'type'} = 'XML';
+			return $xml_data;
+		}
+		if($xml_err) {
+			# Apache-style <block>...</block> looks like XML.  Real XML, which
+			# starts with a declaration, is never second-guessed.
+			my $general = ($text !~ /^\s*<\?xml/) ? $self->_load_config_general($path, $text) : undef;
+			croak($xml_err) unless($general);
+			$self->{'type'} = 'Config::General';
+			return $general;
+		}
+		# Recognised as XML but empty result: keep the text so no other parser is tried
+		return $text;
+	}
+	# XML::PP is the fallback when XML::Simple is absent
+	if($self->_load_driver('XML::PP')) {
+		my $parsed = $self->_parse_xml_pp($text);
+		# XML::PP is lenient: it reports no error for Apache-style blocks or
+		# trailing text, and just drops what follows the first element.  So,
+		# as in the XML::Simple branch, give Config::General a turn when the
+		# text without a declaration cannot be one XML document.
+		if(($text !~ /^\s*<\?xml/) && (!$parsed || !_is_single_xml_document($text))) {
+			if(my $general = $self->_load_config_general($path, $text)) {
+				$self->{'type'} = 'Config::General';
+				return $general;
+			}
+		}
+		return $parsed // $text;
+	}
+	return $text;
+}
+
+# Purpose:      Tell whether text could be one XML document.
+# Entry:        $text is the content of a file.
+# Exit status:  True when, ignoring comments and CDATA, the text is exactly
+#               one element with nothing before or after it; false for
+#               several top-level elements, stray text, or unbalanced tags.
+# Side effects: None.
+# Why:          Apache-style configuration (<block>...</block> beside plain
+#               "key value" lines) looks like XML, and XML::PP does not
+#               complain about it.  This is a cheap shape test, not a
+#               validator: it does not check tag names against each other.
+sub _is_single_xml_document
+{
+	my $text = $_[0];
+
+	$text =~ s/<!--.*?-->//sg;
+	$text =~ s/<!\[CDATA\[.*?\]\]>//sg;
+	$text =~ s/<\?.*?\?>//sg;
+	$text =~ s/^\s+|\s+$//g;
+
+	my ($depth, $roots) = (0, 0);
+	my $position = 0;
+	# Walk the tags; text at depth 0 means something sits outside the root
+	while($text =~ /\G([^<]*)<(\/?)[^\s<>\/!?][^<>]*?(\/?)>/gc) {
+		my ($before, $closing, $self_closing) = ($1, $2, $3);
+		return 0 if(!$depth && length($before));
+		if($closing) {
+			return 0 unless $depth--;
+		} elsif($self_closing) {
+			$roots++ unless $depth;
+		} else {
+			$roots++ unless $depth;
+			$depth++;
+		}
+		$position = pos($text);
+		# A second root element means it is not one document
+		return 0 if($roots > 1);
+	}
+	return (($depth == 0) && ($roots == 1) && ($position == length($text))) ? 1 : 0;
+}
+
+# Purpose:      Parse content that looks like JSON.
+# Entry:        $text has the shape {...:...}.
+# Exit status:  The data, or undef when it is not valid JSON.
+# Side effects: Loads JSON::Parse; sets type to 'JSON'.
+# Why:          JSON::Parse::parse_json is a cheap validity probe that does
+#               not throw; CPanel::JSON::XS is noisy on malformed input, so it
+#               only sees text that has already passed the probe.
+sub _parse_json_text
+{
+	my ($self, $text) = @_;
+
+	$self->_load_driver('JSON::Parse');
+	# Probe first, so malformed text never reaches the noisy decoder
+	my $is_json;
+	eval { $is_json = JSON::Parse::parse_json($text) };
+	return unless $is_json;
+	# Only now decode, for the structured result
+	my $data = eval { decode_json($text) };
+	return unless $data;
+	$self->{'type'} = 'JSON';
+	return $data;
+}
+
+# Purpose:      Parser stage: YAML (which also accepts colon-style files).
+# Entry:        $path is a readable file.
+# Exit status:  A hashref, or undef when the file is not a YAML mapping.
+# Side effects: Loads YAML::XS; sets type to 'YAML'.
+sub _try_yaml
+{
+	my ($self, $path) = @_;
+
+	$self->_load_driver('YAML::XS', ['LoadFile']);
+	my $data;
+	return unless((eval { $data = LoadFile($path) }) && (ref($data) eq 'HASH'));
+
+	$data = $self->_sanitize_yaml_values($data);
+	$self->_split_comma_values($data);
+	$self->{'type'} = 'YAML';
+	return $data;
+}
+
+# Purpose:      Turn "a, b=c" scalars into hashes, for colon-style files that
+#               YAML reads as plain strings.
+# Entry:        $data is a hashref, already sanitised.
+# Exit status:  None; $data is modified in place.
+# Side effects: None.
+sub _split_comma_values
+{
+	my ($self, $data) = @_;
+
+	# Could be colon file, could be YAML, whichever it is break the configuration fields
+	foreach my $k (keys %{$data}) {
+		my $v = $data->{$k};
+		if(!defined($v)) {
+			# e.g. a simple line
+			#	foo:
+			# with nothing under it
+			$data->{$k} = undef;
+			next;
+		}
+		# Do not inspect or modify coderefs, blessed objects, or any reference
+		next unless _is_plain_scalar($v);
+
+		next if($v =~ /^"[^"]+"$/);	# Single-quoted field - skip comma-splitting
+		next unless($v =~ /,/);
+
+		my @vals = split(/\s*,\s*/, $v);
+		delete $data->{$k};
+		foreach my $val (@vals) {
+			if($val =~ /([^=]+)=(.+)/) {
+				$data->{$k}{$1} = $2;
+			} else {
+				$data->{$k}{$val} = 1;
+			}
+		}
+	}
+	return;
+}
+
+# Purpose:      Parser stage: TOML.
+# Entry:        $path is a readable file.
+# Exit status:  A hashref, or undef.  Errors are ignored: later stages try.
+# Side effects: Sets type to 'TOML' on success.
+sub _try_toml
+{
+	my ($self, $path) = @_;
+
+	my ($data, $err) = $self->_parse_toml($path);
+	return if($err || !$data);
+	$self->{'type'} = 'TOML';
+	return $data;
+}
+
+# Purpose:      Parser stage: INI.
+# Entry:        $path is a readable file.
+# Exit status:  A hashref, or undef.
+# Side effects: Sets type to 'INI' on success.
+sub _try_ini
+{
+	my ($self, $path) = @_;
+
+	my $data = $self->_parse_ini($path) or return;
+	$self->{'type'} = 'INI';
+	return $data;
+}
+
+# Purpose:      Parser stage: XML that lacks the leading declaration.
+# Entry:        $path is a readable file.
+# Exit status:  A hashref, or undef.
+# Side effects: Loads XML::Simple.  An entity declaration is refused silently
+#               here, since the XML stage has already warned about it.
+sub _try_headerless_xml
+{
+	my ($self, $path) = @_;
+
+	return unless $self->_load_driver('XML::Simple', ['XMLin']);
+	my $xml_raw = eval { read_file($path) };
+	return if(!defined($xml_raw) || ($xml_raw =~ $_XXE_ENTITY));
+	my ($data) = $self->_xmlin($xml_raw);
+	return $data;
+}
+
+# Purpose:      Parser stage: Config::Abstract, for .pl-style files.
+# Entry:        $path is a readable file.
+# Exit status:  A hashref, or undef when the file is not a Perl settings file
+#               or has no settings.
+# Side effects: Sets type to 'Perl' (also when it finds nothing, as it
+#               always has).  STDERR is closed and restored around the call
+#               because Config::Abstract writes to it (RT#164587).
+sub _try_config_abstract
+{
+	my ($self, $path) = @_;
+
+	return unless $self->_load_driver('Config::Abstract');
+	# Silence STDERR while Config::Abstract runs, keeping a copy to restore
+	# TODO: Data Flow Anomaly - O~: $old_stderr is duplicated but never explicitly closed (relies on scope exit)
+	open(my $old_stderr, '>&', \*STDERR) or croak(ref($self), ": cannot duplicate STDERR: $!");
+	close STDERR;
+	my $settings = eval { Config::Abstract->new($path) };
+	my $err = $@;
+	# TODO: Data Flow Anomaly - the restoring open() result is not checked; STDERR stays closed if it fails
+	open STDERR, '>&', $old_stderr;
+	# Set even on failure: callers have always seen 'Perl' after this stage
+	$self->{'type'} = 'Perl';
+	return if($err || !$settings);
+
+	my $data = $settings->get_all_settings();
+	return scalar(keys %{$data}) ? $data : undef;
+}
+
+# Purpose:      Last parser stage: Config::Auto, then Config::General.
+# Entry:        $path is a readable file; $text its content.
+# Exit status:  A hashref, or undef when neither can read it.
+# Side effects: Loads Config::Auto; sets type to the format found.  Croaks with
+#               Config::Auto's error when that failed and Config::General
+#               could not read the file either.
+# Why:          Config::Auto dies on content it mistakes for XML, which would
+#               skip the Config::General attempt; the error is kept and
+#               raised only if nothing else reads the file.
+sub _try_config_auto
+{
+	my ($self, $path, $text) = @_;
+
+	$self->_load_driver('Config::Auto');
+	my $data;
+	# Config::Auto can die on content it takes for XML; contain it
+	eval {
+		my $parser = Config::Auto->new(source => $path);
+		if($data = $parser->parse()) {
+			$self->{'type'} = $parser->format();
+		}
+	};
+	my $auto_err = $@;
+	if(ref($data) ne 'HASH') {
+		# Last resort: Apache-style configuration
+		if($data = $self->_load_config_general($path, $text)) {
+			$self->{'type'} = 'Config::General';
+			undef $auto_err;
+		}
+	}
+	croak($auto_err) if($auto_err);
+	return $data;
 }
 
 =head2 get(key)
@@ -2046,6 +2543,243 @@ sub all
 	# }
 
 	return(scalar(keys %{$self->{'config'}})) ? $self->{'config'} : undef;
+}
+
+=head2 share_dir()
+
+Returns the directory holding the last configuration file that was loaded - the
+last entry in C<config_path> - so that a data file kept beside the configuration
+(templates, SQL, certificates) can be found without the caller knowing where the
+configuration came from.
+
+Returns C<undef> when no configuration file was loaded, for example when the
+configuration came from C<data>, environment variables or the command line only.
+
+=head3 EXAMPLE
+
+  my $cfg = Config::Abstraction->new(config_dirs => ['/etc/myapp']);
+  my $dir = $cfg->share_dir();    # /etc/myapp
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+  (none)
+
+=head4 Output
+
+  SCALAR  -- the directory of the last file in C<config_path>.
+  undef   -- when no configuration file was loaded.
+
+=head3 MESSAGES
+
+  (none)
+
+=cut
+
+sub share_dir
+{
+	my $self = shift;
+
+	$self->_ensure_loaded();
+
+	# Recorded while loading, because flatten mode turns config_path itself into
+	# dotted keys and the arrayref can no longer be read back.
+	my $file = $self->{'_last_config_file'};
+	return undef unless defined($file);
+
+	return File::Basename::dirname($file);
+}
+
+=head2 share_file(path, ...)
+
+Returns the full path of a data file stored beside the configuration file, by
+joining the parts onto C<share_dir()>.  An absolute first part is returned
+unchanged, in the same way that an absolute C<config_file> is used as it is.
+
+=head3 EXAMPLE
+
+  my $template = $cfg->share_file('templates', 'email.tt');
+  # /etc/myapp/templates/email.tt
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+  path    -- zero or more SCALAR parts of the path, joined under share_dir().
+             When the first part is absolute it is used as it is.
+  (none)  -- returns share_dir() itself.
+
+=head4 Output
+
+  SCALAR  -- the full path.
+
+=head3 MESSAGES
+
+  croaks   share_file() called with no configuration file loaded
+
+=cut
+
+sub share_file
+{
+	my ($self, @path) = @_;
+
+	my $dir = $self->share_dir()
+		or Carp::croak(ref($self) . ': share_file() called with no configuration file loaded');
+
+	if(@path && File::Spec->file_name_is_absolute($path[0])) {
+		return File::Spec->catfile(@path);
+	}
+
+	return File::Spec->catfile($dir, @path);
+}
+
+=head2 found()
+
+Returns an arrayref of the configuration files read by the most recent
+successful load, in load order - the same list as C<config_path>, but readable
+in flatten mode, where C<config_path> itself is flattened.  Returns an empty
+arrayref when the configuration came from C<data>, environment variables or the
+command line only.
+
+=head3 EXAMPLE
+
+  for my $file (@{$cfg->found()}) {
+      say "read $file";
+  }
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+  (none)
+
+=head4 Output
+
+  ARRAYREF  -- the files read by the last load, in load order.  Always
+               returns a new arrayref, so the caller cannot alter the object.
+
+=head3 MESSAGES
+
+  (none)
+
+=cut
+
+sub found
+{
+	my $self = shift;
+
+	$self->_ensure_loaded();
+
+	return [ @{$self->{'_loaded_files'} // []} ];
+}
+
+=head2 reload()
+
+Rebuilds the configuration from the original sources - files, environment
+variables and command-line arguments - on the same object, so that a long-running
+process can pick up a changed configuration without restarting:
+
+  $cfg->reload();
+  my $port = $cfg->get('database.port');
+
+Schema, validators, checker and the C<required> check run again against the new
+configuration.  If loading or validation fails, the object keeps the
+configuration it had before the call and the error is rethrown, so a process can
+carry on with the settings it already has:
+
+  eval { $cfg->reload() };
+  warn "still using the old configuration: $@" if $@;
+
+Without C<required =E<gt> 1> a reload that finds no configuration at all is not
+an error: it leaves the object empty, just as C<new()> would have returned
+C<undef>.  Set C<required =E<gt> 1> when a process should treat a vanished
+configuration as an error and keep the one it already has.
+
+Each load starts a fresh audit trail, so C<explain_sources()> reports one entry
+per source rather than one per load, and C<found()> lists only the files read by
+the latest load.  The environment (including C<{env_prefix}ENV>, C<PLACK_ENV>
+and C<NODE_ENV>), C<@ARGV> and the encryption key file are read again, so a
+changed environment, a different environment name and a rotated key all take
+effect.  References already returned by C<all()> or C<get()> still point at the
+old data: ask the object again after reloading.  On a C<lazy =E<gt> 1> object
+that has not been loaded yet, C<reload()> simply performs the first load.
+
+=head3 EXAMPLE
+
+  my $cfg = Config::Abstraction->new(config_dirs => ['/etc/myapp']);
+  # ... later, after editing /etc/myapp/local.yaml
+  $cfg->reload();
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+  (none)
+
+=head4 Output
+
+  the object itself, so calls can be chained.
+
+=head3 MESSAGES
+
+  croaks   any error raised while loading or validating the new configuration;
+           the previous configuration has been restored when it does.
+
+=cut
+
+sub reload
+{
+	my $self = shift;
+
+	# The previous configuration stays in place until the new one is complete,
+	# so a failed reload leaves a long-running process serving what it had.
+	my @state = qw(config lazy _source_records _last_config_file _searched_dirs _searched_files _loaded_files);
+	my %saved = map { $_ => $self->{$_} } @state;
+	my $clone_behavior = Hash::Merge::get_clone_behavior();
+
+	my $ok = eval {
+		delete $self->{'lazy'};
+		$self->_load_config();
+		$self->_run_reload_validation();
+		1;
+	};
+
+	if(!$ok) {
+		my $error = $@;
+		for my $key (@state) {
+			if(defined($saved{$key})) {
+				$self->{$key} = $saved{$key};
+			} else {
+				delete $self->{$key};
+			}
+		}
+		# _load_config() cannot restore this itself if it dies partway through.
+		Hash::Merge::set_clone_behavior($clone_behavior);
+		Carp::croak($error);
+	}
+
+	return $self;
+}
+
+# Validate a freshly loaded configuration for reload(), from the copies taken at
+# construction: lazy mode moves the public options into _lazy_* keys.
+sub _run_reload_validation
+{
+	my $self = shift;
+
+	if($self->{'required'} && !$self->_config_found()) {
+		Carp::croak($self->_no_config_message());
+	}
+	if(my $schema = $self->{'_reload_schema'}) {
+		$self->{'config'} = Params::Validate::Strict::validate_strict(schema => $schema, input => $self->{'config'});
+	}
+	if(my $validators = $self->{'_reload_validators'}) {
+		$self->_run_validators($validators);
+	}
+	if(my $checker = $self->{'_reload_checker'}) {
+		$self->_run_checker($checker);
+	}
 }
 
 =head2 explain_sources()
@@ -2518,7 +3252,10 @@ sub _load_driver
 	return 1 if($self->{'loaded'}{$driver});
 	return 0 if($self->{'failed'}{$driver});
 
-	eval "require $driver";
+	# Block eval of a file path: no string-eval, so an odd driver name cannot inject code
+	my $driver_file = "$driver.pm";
+	$driver_file =~ s{::}{/}g;
+	eval { require $driver_file; 1 };
 	if($@) {
 		if(my $logger = $self->{'logger'}) {
 			$logger->warn(ref($self), ": $driver failed to load: $@");
@@ -2586,17 +3323,7 @@ sub _parse_file
 	# A program is never configuration
 	return undef if $raw =~ /\A#!/;
 
-	my $logger = $self->{'logger'};
-	my $fail = sub {
-		my ($what, $err) = @_;
-		if($logger) {
-			$logger->notice("Failed to load $what from $path: $err");
-		} else {
-			Carp::carp("Failed to load $what from $path: $err");
-		}
-		return undef;
-	};
-	my $xxe = qr/<!ENTITY\s+\w+\s+(?:SYSTEM|PUBLIC)\b/i;
+	my $fail = sub { return $self->_report_parse_failure($_[0], $path, $_[1]) };
 
 	my $data;
 	if($path =~ /\.ya?ml$/i) {
@@ -2608,7 +3335,7 @@ sub _parse_file
 		$data = eval { decode_json($raw) };
 		return $fail->('JSON', $@) if($@);
 	} elsif($path =~ /\.xml$/i) {
-		if($raw =~ $xxe) {
+		if($raw =~ $_XXE_ENTITY) {
 			Carp::carp(ref($self) . ": skipping $path: XML external entity declarations not permitted");
 			return undef;
 		}
@@ -2624,12 +3351,8 @@ sub _parse_file
 		}
 	} elsif($path =~ /\.ini$/i) {
 		$self->_load_driver('Config::IniFiles') or return undef;
-		if(my $ini = Config::IniFiles->new(-file => $path)) {
-			$data = { map {
-				my $section = $_;
-				$section => { map { $_ => $ini->val($section, $_) } $ini->Parameters($section) }
-			} $ini->Sections() };
-		} else {
+		$data = $self->_parse_ini($path);
+		if(!$data) {
 			my @errors = do { no warnings "once"; @Config::IniFiles::errors };
 			return $fail->('INI', join(q{; }, @errors));
 		}
@@ -2645,7 +3368,7 @@ sub _parse_file
 			my $is_json = eval { JSON::Parse::parse_json($raw) };
 			$data = eval { decode_json($raw) } if($is_json);
 		}
-		if(ref($data) ne 'HASH' && $raw !~ $xxe && $self->_load_driver('YAML::XS', ['Load'])) {
+		if(ref($data) ne 'HASH' && $raw !~ $_XXE_ENTITY && $self->_load_driver('YAML::XS', ['Load'])) {
 			$data = eval { YAML::XS::Load($raw) };
 			$data = $self->_sanitize_yaml_values($data) if ref($data);
 		}
@@ -3191,10 +3914,11 @@ sub _parse_config_string
 			$data = decode_json($raw);
 
 		} elsif($filename =~ /\.xml$/i) {
-			if($self->_load_driver('XML::Simple', ['XMLin'])) {
-				if($raw !~ /<!ENTITY\s+\w+\s+(?:SYSTEM|PUBLIC)\b/i) {
-					$data = XMLin(\$raw, ForceArray => 0, KeyAttr => []);
-				}
+			if($raw =~ $_XXE_ENTITY) {
+				# Refused whichever parser would have read it
+				Carp::carp(ref($self) . ": skipping $label: XML external entity declarations not permitted");
+			} elsif($self->_load_driver('XML::Simple', ['XMLin'])) {
+				$data = XMLin(\$raw, ForceArray => 0, KeyAttr => []);
 			} elsif($self->_load_driver('XML::PP')) {
 				my $pp = XML::PP->new();
 				if(my $tree = $pp->parse(\$raw)) {
@@ -3204,17 +3928,10 @@ sub _parse_config_string
 			}
 
 		} elsif($filename =~ /\.ini$/i) {
-			$self->_load_driver('Config::IniFiles');
-			require File::Temp;
 			my $tmp = File::Temp->new(SUFFIX => '.ini', UNLINK => 1);
 			print {$tmp} $raw;
 			$tmp->flush();
-			if(my $ini = Config::IniFiles->new(-file => $tmp->filename())) {
-				$data = { map {
-					my $section = $_;
-					$section => { map { $_ => $ini->val($section, $_) } $ini->Parameters($section) }
-				} $ini->Sections() };
-			}
+			$data = $self->_parse_ini($tmp->filename());
 		}
 	};
 
@@ -3379,6 +4096,8 @@ found and no C<data> argument was supplied.  Every caller must check the return 
 
 Forgetting the check leads to a cryptic "Can't call method on undef" error later,
 with a stack trace that points to C<get()> rather than to the missing config file.
+Pass C<required =E<gt> 1> to have C<new()> croak instead, naming the files and
+directories it searched (see L</new>).
 
 =head2 2. merge_defaults() requires a named argument, not a bare hashref
 
@@ -3590,7 +4309,7 @@ the default.  Workaround: set C<sep_char> to a character not present in any key.
 =item * B<Data::Reuse fixation disabled>
 
 The C<Data::Reuse::fixate()> call inside C<get()> is currently a no-op because the
-behaviour of C<Crypt::Storable::dclone> differs between Linux and macOS in a way
+behaviour of C<Storable::dclone> differs between Linux and macOS in a way
 that cannot be resolved portably (RT#100461).  Hash values returned by C<get()> are
 mutable references, not read-only copies.
 

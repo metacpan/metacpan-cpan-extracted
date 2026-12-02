@@ -2049,7 +2049,16 @@ EOF
     # Field: type Type: 14 (.google.spanner.admin.instance.v1.ReplicaInfo.ReplicaType)
     # Field: default_leader_location Type: 8 ()
 
-# Enum: ReplicaInfo::ReplicaType
+# Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ReplicaInfo::ReplicaType
+{
+    package Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ReplicaInfo::ReplicaType;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        READ_WRITE => 1,
+        READ_ONLY => 2,
+        WITNESS => 3,
+    };
+}
 our $ReplicaInfo_TYPE_UNSPECIFIED = 0;
 our $ReplicaInfo_READ_WRITE = 1;
 our $ReplicaInfo_READ_ONLY = 2;
@@ -2073,24 +2082,59 @@ our $ReplicaInfo_WITNESS = 3;
     # Field: quorum_type Type: 14 (.google.spanner.admin.instance.v1.InstanceConfig.QuorumType)
     # Field: storage_limit_per_processing_unit Type: 3 ()
 
-# Enum: InstanceConfig::Type
+# Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::Type
+{
+    package Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        GOOGLE_MANAGED => 1,
+        USER_MANAGED => 2,
+    };
+}
 our $InstanceConfig_TYPE_UNSPECIFIED = 0;
 our $InstanceConfig_GOOGLE_MANAGED = 1;
 our $InstanceConfig_USER_MANAGED = 2;
 
-# Enum: InstanceConfig::State
+# Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::State
+{
+    package Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+    };
+}
 our $InstanceConfig_STATE_UNSPECIFIED = 0;
 our $InstanceConfig_CREATING = 1;
 our $InstanceConfig_READY = 2;
 
-# Enum: InstanceConfig::FreeInstanceAvailability
+# Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::FreeInstanceAvailability
+{
+    package Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::FreeInstanceAvailability;
+    use constant {
+        FREE_INSTANCE_AVAILABILITY_UNSPECIFIED => 0,
+        AVAILABLE => 1,
+        UNSUPPORTED => 2,
+        DISABLED => 3,
+        QUOTA_EXCEEDED => 4,
+    };
+}
 our $InstanceConfig_FREE_INSTANCE_AVAILABILITY_UNSPECIFIED = 0;
 our $InstanceConfig_AVAILABLE = 1;
 our $InstanceConfig_UNSUPPORTED = 2;
 our $InstanceConfig_DISABLED = 3;
 our $InstanceConfig_QUOTA_EXCEEDED = 4;
 
-# Enum: InstanceConfig::QuorumType
+# Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::QuorumType
+{
+    package Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::QuorumType;
+    use constant {
+        QUORUM_TYPE_UNSPECIFIED => 0,
+        REGION => 1,
+        DUAL_REGION => 2,
+        MULTI_REGION => 3,
+    };
+}
 our $InstanceConfig_QUORUM_TYPE_UNSPECIFIED = 0;
 our $InstanceConfig_REGION = 1;
 our $InstanceConfig_DUAL_REGION = 2;
@@ -2127,23 +2171,56 @@ our $InstanceConfig_MULTI_REGION = 3;
     # Field: edition Type: 14 (.google.spanner.admin.instance.v1.Instance.Edition)
     # Field: default_backup_schedule_type Type: 14 (.google.spanner.admin.instance.v1.Instance.DefaultBackupScheduleType)
 
-# Enum: Instance::State
+# Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::State
+{
+    package Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_CREATING = 1;
 our $Instance_READY = 2;
 
-# Enum: Instance::InstanceType
+# Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::InstanceType
+{
+    package Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::InstanceType;
+    use constant {
+        INSTANCE_TYPE_UNSPECIFIED => 0,
+        PROVISIONED => 1,
+        FREE_INSTANCE => 2,
+    };
+}
 our $Instance_INSTANCE_TYPE_UNSPECIFIED = 0;
 our $Instance_PROVISIONED = 1;
 our $Instance_FREE_INSTANCE = 2;
 
-# Enum: Instance::Edition
+# Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::Edition
+{
+    package Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::Edition;
+    use constant {
+        EDITION_UNSPECIFIED => 0,
+        STANDARD => 1,
+        ENTERPRISE => 2,
+        ENTERPRISE_PLUS => 3,
+    };
+}
 our $Instance_EDITION_UNSPECIFIED = 0;
 our $Instance_STANDARD = 1;
 our $Instance_ENTERPRISE = 2;
 our $Instance_ENTERPRISE_PLUS = 3;
 
-# Enum: Instance::DefaultBackupScheduleType
+# Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::DefaultBackupScheduleType
+{
+    package Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::DefaultBackupScheduleType;
+    use constant {
+        DEFAULT_BACKUP_SCHEDULE_TYPE_UNSPECIFIED => 0,
+        NONE => 1,
+        AUTOMATIC => 2,
+    };
+}
 our $Instance_DEFAULT_BACKUP_SCHEDULE_TYPE_UNSPECIFIED = 0;
 our $Instance_NONE = 1;
 our $Instance_AUTOMATIC = 2;
@@ -2250,7 +2327,15 @@ our $Instance_AUTOMATIC = 2;
     # Field: upgrade_time Type: 11 (.google.protobuf.Timestamp)
     # Field: expire_behavior Type: 14 (.google.spanner.admin.instance.v1.FreeInstanceMetadata.ExpireBehavior)
 
-# Enum: FreeInstanceMetadata::ExpireBehavior
+# Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::FreeInstanceMetadata::ExpireBehavior
+{
+    package Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::FreeInstanceMetadata::ExpireBehavior;
+    use constant {
+        EXPIRE_BEHAVIOR_UNSPECIFIED => 0,
+        FREE_TO_PROVISIONED => 1,
+        REMOVE_AFTER_GRACE_PERIOD => 2,
+    };
+}
 our $FreeInstanceMetadata_EXPIRE_BEHAVIOR_UNSPECIFIED = 0;
 our $FreeInstanceMetadata_FREE_TO_PROVISIONED = 1;
 our $FreeInstanceMetadata_REMOVE_AFTER_GRACE_PERIOD = 2;
@@ -2282,7 +2367,15 @@ our $FreeInstanceMetadata_REMOVE_AFTER_GRACE_PERIOD = 2;
     # Field: referencing_backups Type: 9 ()
     # Field: etag Type: 9 ()
 
-# Enum: InstancePartition::State
+# Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstancePartition::State
+{
+    package Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstancePartition::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+    };
+}
 our $InstancePartition_STATE_UNSPECIFIED = 0;
 our $InstancePartition_CREATING = 1;
 our $InstancePartition_READY = 2;
@@ -2364,22 +2457,6 @@ our $InstancePartition_READY = 2;
 
 # === Service Client: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceAdminClient ===
 package Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceAdminClient;
-
-=pod
-
-=head2 Service Client: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceAdminClient
-
-Client stub representing the remote C<InstanceAdmin> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<spanner.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2703,11 +2780,137 @@ Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin - Compiled Protocol B
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceAdminClient->new();
+    my $resp   = $client->list_instance_configs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/spanner/admin/instance/v1/spanner_instance_admin.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceAdminClient
+
+gRPC client stub for C<google.spanner.admin.instance.v1.InstanceAdmin> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceAdminClient->new(
+        target      => 'spanner.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_instance_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.ListInstanceConfigs>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ListInstanceConfigsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ListInstanceConfigsResponse> object.
+
+=item * B<get_instance_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.GetInstanceConfig>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::GetInstanceConfigRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig> object.
+
+=item * B<create_instance_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.CreateInstanceConfig>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::CreateInstanceConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.UpdateInstanceConfig>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::UpdateInstanceConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.DeleteInstanceConfig>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::DeleteInstanceConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_instance_config_operations>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.ListInstanceConfigOperations>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ListInstanceConfigOperationsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ListInstanceConfigOperationsResponse> object.
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.ListInstances>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ListInstancesRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ListInstancesResponse> object.
+
+=item * B<list_instance_partitions>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.ListInstancePartitions>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ListInstancePartitionsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ListInstancePartitionsResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.GetInstance>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::GetInstanceRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.CreateInstance>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.UpdateInstance>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.DeleteInstance>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<get_instance_partition>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.GetInstancePartition>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::GetInstancePartitionRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstancePartition> object.
+
+=item * B<create_instance_partition>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.CreateInstancePartition>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::CreateInstancePartitionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance_partition>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.DeleteInstancePartition>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::DeleteInstancePartitionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_instance_partition>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.UpdateInstancePartition>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::UpdateInstancePartitionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_instance_partition_operations>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.ListInstancePartitionOperations>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ListInstancePartitionOperationsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ListInstancePartitionOperationsResponse> object.
+
+=item * B<move_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.instance.v1.InstanceAdmin.MoveInstance>.
+Accepts a C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::MoveInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2742,17 +2945,19 @@ for more details.
 
 =back
 
-=head3 Enum: ReplicaInfo::ReplicaType
+=head3 Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ReplicaInfo::ReplicaType
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ReplicaInfo::ReplicaType> (e.g. C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ReplicaInfo::ReplicaType::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ReplicaInfo::ReplicaType::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<READ_WRITE> => C<1>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ReplicaInfo::ReplicaType::READ_WRITE> => C<1>
 
-=item * C<READ_ONLY> => C<2>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ReplicaInfo::ReplicaType::READ_ONLY> => C<2>
 
-=item * C<WITNESS> => C<3>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::ReplicaInfo::ReplicaType::WITNESS> => C<3>
 
 =back
 
@@ -2919,57 +3124,65 @@ Output only. The storage limit in bytes per processing unit.
 
 =back
 
-=head3 Enum: InstanceConfig::Type
+=head3 Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::Type
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::Type> (e.g. C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_MANAGED> => C<1>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::Type::GOOGLE_MANAGED> => C<1>
 
-=item * C<USER_MANAGED> => C<2>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::Type::USER_MANAGED> => C<2>
 
 =back
 
-=head3 Enum: InstanceConfig::State
+=head3 Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::State
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::State> (e.g. C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::State::READY> => C<2>
 
 =back
 
-=head3 Enum: InstanceConfig::FreeInstanceAvailability
+=head3 Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::FreeInstanceAvailability
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::FreeInstanceAvailability> (e.g. C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::FreeInstanceAvailability::FREE_INSTANCE_AVAILABILITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FREE_INSTANCE_AVAILABILITY_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::FreeInstanceAvailability::FREE_INSTANCE_AVAILABILITY_UNSPECIFIED> => C<0>
 
-=item * C<AVAILABLE> => C<1>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::FreeInstanceAvailability::AVAILABLE> => C<1>
 
-=item * C<UNSUPPORTED> => C<2>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::FreeInstanceAvailability::UNSUPPORTED> => C<2>
 
-=item * C<DISABLED> => C<3>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::FreeInstanceAvailability::DISABLED> => C<3>
 
-=item * C<QUOTA_EXCEEDED> => C<4>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::FreeInstanceAvailability::QUOTA_EXCEEDED> => C<4>
 
 =back
 
-=head3 Enum: InstanceConfig::QuorumType
+=head3 Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::QuorumType
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::QuorumType> (e.g. C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::QuorumType::QUORUM_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<QUORUM_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::QuorumType::QUORUM_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<REGION> => C<1>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::QuorumType::REGION> => C<1>
 
-=item * C<DUAL_REGION> => C<2>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::QuorumType::DUAL_REGION> => C<2>
 
-=item * C<MULTI_REGION> => C<3>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstanceConfig::QuorumType::MULTI_REGION> => C<3>
 
 =back
 
@@ -3233,53 +3446,61 @@ create a default backup schedule for new databases in the instance.
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::State
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::State> (e.g. C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::State::READY> => C<2>
 
 =back
 
-=head3 Enum: Instance::InstanceType
+=head3 Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::InstanceType
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::InstanceType> (e.g. C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::InstanceType::INSTANCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INSTANCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::InstanceType::INSTANCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONED> => C<1>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::InstanceType::PROVISIONED> => C<1>
 
-=item * C<FREE_INSTANCE> => C<2>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::InstanceType::FREE_INSTANCE> => C<2>
 
 =back
 
-=head3 Enum: Instance::Edition
+=head3 Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::Edition
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::Edition> (e.g. C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::Edition::EDITION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EDITION_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::Edition::EDITION_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::Edition::STANDARD> => C<1>
 
-=item * C<ENTERPRISE> => C<2>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::Edition::ENTERPRISE> => C<2>
 
-=item * C<ENTERPRISE_PLUS> => C<3>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::Edition::ENTERPRISE_PLUS> => C<3>
 
 =back
 
-=head3 Enum: Instance::DefaultBackupScheduleType
+=head3 Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::DefaultBackupScheduleType
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::DefaultBackupScheduleType> (e.g. C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::DefaultBackupScheduleType::DEFAULT_BACKUP_SCHEDULE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEFAULT_BACKUP_SCHEDULE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::DefaultBackupScheduleType::DEFAULT_BACKUP_SCHEDULE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::DefaultBackupScheduleType::NONE> => C<1>
 
-=item * C<AUTOMATIC> => C<2>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::Instance::DefaultBackupScheduleType::AUTOMATIC> => C<2>
 
 =back
 
@@ -3965,15 +4186,17 @@ or after creation, and before expiration.
 
 =back
 
-=head3 Enum: FreeInstanceMetadata::ExpireBehavior
+=head3 Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::FreeInstanceMetadata::ExpireBehavior
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::FreeInstanceMetadata::ExpireBehavior> (e.g. C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::FreeInstanceMetadata::ExpireBehavior::EXPIRE_BEHAVIOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXPIRE_BEHAVIOR_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::FreeInstanceMetadata::ExpireBehavior::EXPIRE_BEHAVIOR_UNSPECIFIED> => C<0>
 
-=item * C<FREE_TO_PROVISIONED> => C<1>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::FreeInstanceMetadata::ExpireBehavior::FREE_TO_PROVISIONED> => C<1>
 
-=item * C<REMOVE_AFTER_GRACE_PERIOD> => C<2>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::FreeInstanceMetadata::ExpireBehavior::REMOVE_AFTER_GRACE_PERIOD> => C<2>
 
 =back
 
@@ -4169,15 +4392,17 @@ existing instance partition is overwritten blindly.
 
 =back
 
-=head3 Enum: InstancePartition::State
+=head3 Enum: Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstancePartition::State
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstancePartition::State> (e.g. C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstancePartition::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstancePartition::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstancePartition::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Spanner::Admin::Instance::V1::SpannerInstanceAdmin::InstancePartition::State::READY> => C<2>
 
 =back
 

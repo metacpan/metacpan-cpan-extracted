@@ -329,4 +329,41 @@ subtest 'options that cannot be used are refused, and nothing is signed' => sub 
 	}
 };
 
+subtest 'the Date: header has the RFC 5322 form' => sub {
+	my ($status, $out) = run_script($EMPTY_HOME, '--plain', '--dry-run');
+	is($status, 0, 'it exits 0');
+	like($out, qr/^Date: (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d\d (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d\d:\d\d:\d\d [+-]\d{4}$/m,
+		'day name, day, month name, year, time and numeric zone');
+	like($out, qr/^To: test\@example\.org$/m, 'and the default recipient is a documentation address');
+};
+
+subtest 'a sendmail that leaves without reading is a failure, not a signal' => sub {
+	my $deaf = File::Spec->catfile($TMP, 'sendmail-deaf');
+	open(my $fh, '>', $deaf) or BAIL_OUT("Cannot write $deaf: $!");
+	print $fh "#!/bin/sh\nexit 75\n";
+	close($fh);
+	chmod(0755, $deaf) or BAIL_OUT("Cannot make $deaf executable: $!");
+
+	# More than a pipe holds, so the write cannot finish before sendmail goes.
+	my $to = ('a' x 100_000) . '@example.org';
+	my ($status, undef, $err) = run_script($EMPTY_HOME, '--plain', '--to' => $to, '--sendmail' => $deaf);
+	is($status, 1, 'it exits 1');
+	like($err, qr/sendmail reported a failure/, 'and says so');
+};
+
+subtest '--save keeps what was sent, and --sendmail is what sends it' => sub {
+	my ($sendmail, $capture) = stub_sendmail('sendmail-ok', 0);
+	my $saved = File::Spec->catfile($TMP, 'saved.txt');
+
+	my ($status, $out, $err) = run_script($EMPTY_HOME, '--plain', '--save' => $saved, '--sendmail' => $sendmail);
+	is($status, 0, 'it exits 0') or diag($err);
+	is(slurp($saved), slurp($capture), 'the two are the same bytes');
+};
+
+subtest '--help' => sub {
+	my ($status, $out) = run_script($EMPTY_HOME, '--help');
+	is($status, 0, 'exits 0');
+	like($out, qr/--sendmail/, 'and lists the options');
+};
+
 done_testing();

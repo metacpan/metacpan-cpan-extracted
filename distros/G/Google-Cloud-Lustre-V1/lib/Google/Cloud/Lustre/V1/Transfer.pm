@@ -295,6 +295,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Lustre::V1::Transfer::TransferType ===
+{
+    package Google::Cloud::Lustre::V1::Transfer::TransferType;
+    use constant {
+        TRANSFER_TYPE_UNSPECIFIED => 0,
+        IMPORT => 1,
+        EXPORT => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Lustre::V1::Transfer::ImportDataRequest ===
@@ -416,6 +426,22 @@ Google::Cloud::Lustre::V1::Transfer - Compiled Protocol Buffers messages for goo
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/lustre/v1/transfer.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Lustre::V1::Transfer::TransferType
+
+Enum values are exposed as constants in C<Google::Cloud::Lustre::V1::Transfer::TransferType> (e.g. C<Google::Cloud::Lustre::V1::Transfer::TransferType::TRANSFER_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Lustre::V1::Transfer::TransferType::TRANSFER_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Lustre::V1::Transfer::TransferType::IMPORT> => C<1>
+
+=item * C<Google::Cloud::Lustre::V1::Transfer::TransferType::EXPORT> => C<2>
+
+=back
 
 =head1 MESSAGES
 

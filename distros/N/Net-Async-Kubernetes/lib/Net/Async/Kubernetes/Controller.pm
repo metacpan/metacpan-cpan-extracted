@@ -1,6 +1,6 @@
 package Net::Async::Kubernetes::Controller;
 # ABSTRACT: Minimal controller runtime for Net::Async::Kubernetes
-our $VERSION = '0.012';
+our $VERSION = '0.013';
 use strict;
 use warnings;
 use parent 'IO::Async::Notifier';
@@ -417,7 +417,7 @@ Net::Async::Kubernetes::Controller - Minimal controller runtime for Net::Async::
 
 =head1 VERSION
 
-version 0.012
+version 0.013
 
 =head1 SYNOPSIS
 
@@ -692,7 +692,7 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHOR
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 

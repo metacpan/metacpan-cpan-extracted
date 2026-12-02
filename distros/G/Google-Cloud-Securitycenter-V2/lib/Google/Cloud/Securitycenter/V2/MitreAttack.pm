@@ -336,7 +336,27 @@ EOF
     # Field: additional_techniques Type: 14 (.google.cloud.securitycenter.v2.MitreAttack.Technique)
     # Field: version Type: 9 ()
 
-# Enum: MitreAttack::Tactic
+# Enum: Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic
+{
+    package Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic;
+    use constant {
+        TACTIC_UNSPECIFIED => 0,
+        RECONNAISSANCE => 1,
+        RESOURCE_DEVELOPMENT => 2,
+        INITIAL_ACCESS => 5,
+        EXECUTION => 3,
+        PERSISTENCE => 6,
+        PRIVILEGE_ESCALATION => 8,
+        DEFENSE_EVASION => 7,
+        CREDENTIAL_ACCESS => 9,
+        DISCOVERY => 10,
+        LATERAL_MOVEMENT => 11,
+        COLLECTION => 12,
+        COMMAND_AND_CONTROL => 4,
+        EXFILTRATION => 13,
+        IMPACT => 14,
+    };
+}
 our $MitreAttack_TACTIC_UNSPECIFIED = 0;
 our $MitreAttack_RECONNAISSANCE = 1;
 our $MitreAttack_RESOURCE_DEVELOPMENT = 2;
@@ -353,7 +373,150 @@ our $MitreAttack_COMMAND_AND_CONTROL = 4;
 our $MitreAttack_EXFILTRATION = 13;
 our $MitreAttack_IMPACT = 14;
 
-# Enum: MitreAttack::Technique
+# Enum: Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique
+{
+    package Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique;
+    use constant {
+        TECHNIQUE_UNSPECIFIED => 0,
+        DATA_OBFUSCATION => 70,
+        DATA_OBFUSCATION_STEGANOGRAPHY => 71,
+        OS_CREDENTIAL_DUMPING => 114,
+        OS_CREDENTIAL_DUMPING_PROC_FILESYSTEM => 115,
+        OS_CREDENTIAL_DUMPING_ETC_PASSWORD_AND_ETC_SHADOW => 122,
+        DATA_FROM_LOCAL_SYSTEM => 117,
+        AUTOMATED_EXFILTRATION => 68,
+        OBFUSCATED_FILES_OR_INFO => 72,
+        STEGANOGRAPHY => 73,
+        COMPILE_AFTER_DELIVERY => 74,
+        COMMAND_OBFUSCATION => 75,
+        SCHEDULED_TRANSFER => 120,
+        SYSTEM_OWNER_USER_DISCOVERY => 118,
+        MASQUERADING => 49,
+        MATCH_LEGITIMATE_NAME_OR_LOCATION => 50,
+        BOOT_OR_LOGON_INITIALIZATION_SCRIPTS => 37,
+        STARTUP_ITEMS => 38,
+        NETWORK_SERVICE_DISCOVERY => 32,
+        SCHEDULED_TASK_JOB => 89,
+        SCHEDULED_TASK_JOB_CRON => 119,
+        CONTAINER_ORCHESTRATION_JOB => 90,
+        PROCESS_INJECTION => 93,
+        INPUT_CAPTURE => 103,
+        INPUT_CAPTURE_KEYLOGGING => 104,
+        PROCESS_DISCOVERY => 56,
+        COMMAND_AND_SCRIPTING_INTERPRETER => 6,
+        UNIX_SHELL => 7,
+        PYTHON => 59,
+        EXPLOITATION_FOR_PRIVILEGE_ESCALATION => 63,
+        PERMISSION_GROUPS_DISCOVERY => 18,
+        CLOUD_GROUPS => 19,
+        INDICATOR_REMOVAL => 123,
+        INDICATOR_REMOVAL_CLEAR_LINUX_OR_MAC_SYSTEM_LOGS => 124,
+        INDICATOR_REMOVAL_CLEAR_COMMAND_HISTORY => 125,
+        INDICATOR_REMOVAL_FILE_DELETION => 64,
+        INDICATOR_REMOVAL_TIMESTOMP => 128,
+        INDICATOR_REMOVAL_CLEAR_MAILBOX_DATA => 126,
+        APPLICATION_LAYER_PROTOCOL => 45,
+        DNS => 46,
+        SOFTWARE_DEPLOYMENT_TOOLS => 47,
+        VALID_ACCOUNTS => 14,
+        DEFAULT_ACCOUNTS => 35,
+        LOCAL_ACCOUNTS => 15,
+        CLOUD_ACCOUNTS => 16,
+        FILE_AND_DIRECTORY_DISCOVERY => 121,
+        ACCOUNT_DISCOVERY_LOCAL_ACCOUNT => 116,
+        PROXY => 9,
+        EXTERNAL_PROXY => 10,
+        MULTI_HOP_PROXY => 11,
+        ACCOUNT_MANIPULATION => 22,
+        ADDITIONAL_CLOUD_CREDENTIALS => 40,
+        ADDITIONAL_CLOUD_ROLES => 67,
+        SSH_AUTHORIZED_KEYS => 23,
+        ADDITIONAL_CONTAINER_CLUSTER_ROLES => 58,
+        MULTI_STAGE_CHANNELS => 76,
+        INGRESS_TOOL_TRANSFER => 3,
+        NATIVE_API => 4,
+        BRUTE_FORCE => 44,
+        AUTOMATED_COLLECTION => 94,
+        SHARED_MODULES => 5,
+        DATA_ENCODING => 77,
+        STANDARD_ENCODING => 78,
+        ACCESS_TOKEN_MANIPULATION => 33,
+        TOKEN_IMPERSONATION_OR_THEFT => 39,
+        CREATE_ACCOUNT => 79,
+        LOCAL_ACCOUNT => 80,
+        DEOBFUSCATE_DECODE_FILES_OR_INFO => 95,
+        EXPLOIT_PUBLIC_FACING_APPLICATION => 27,
+        SUPPLY_CHAIN_COMPROMISE => 129,
+        COMPROMISE_SOFTWARE_DEPENDENCIES_AND_DEVELOPMENT_TOOLS => 130,
+        EXPLOITATION_FOR_CLIENT_EXECUTION => 134,
+        USER_EXECUTION => 69,
+        LINUX_AND_MAC_FILE_AND_DIRECTORY_PERMISSIONS_MODIFICATION => 135,
+        DOMAIN_POLICY_MODIFICATION => 30,
+        DATA_DESTRUCTION => 29,
+        DATA_ENCRYPTED_FOR_IMPACT => 132,
+        SERVICE_STOP => 52,
+        INHIBIT_SYSTEM_RECOVERY => 36,
+        FIRMWARE_CORRUPTION => 81,
+        RESOURCE_HIJACKING => 8,
+        NETWORK_DENIAL_OF_SERVICE => 17,
+        CLOUD_SERVICE_DISCOVERY => 48,
+        STEAL_APPLICATION_ACCESS_TOKEN => 42,
+        ACCOUNT_ACCESS_REMOVAL => 51,
+        TRANSFER_DATA_TO_CLOUD_ACCOUNT => 91,
+        STEAL_WEB_SESSION_COOKIE => 25,
+        CREATE_OR_MODIFY_SYSTEM_PROCESS => 24,
+        EVENT_TRIGGERED_EXECUTION => 65,
+        BOOT_OR_LOGON_AUTOSTART_EXECUTION => 82,
+        KERNEL_MODULES_AND_EXTENSIONS => 83,
+        SHORTCUT_MODIFICATION => 127,
+        ABUSE_ELEVATION_CONTROL_MECHANISM => 34,
+        ABUSE_ELEVATION_CONTROL_MECHANISM_SETUID_AND_SETGID => 136,
+        ABUSE_ELEVATION_CONTROL_MECHANISM_SUDO_AND_SUDO_CACHING => 109,
+        UNSECURED_CREDENTIALS => 13,
+        CREDENTIALS_IN_FILES => 105,
+        BASH_HISTORY => 96,
+        PRIVATE_KEYS => 97,
+        SUBVERT_TRUST_CONTROL => 106,
+        INSTALL_ROOT_CERTIFICATE => 107,
+        COMPROMISE_HOST_SOFTWARE_BINARY => 84,
+        CREDENTIALS_FROM_PASSWORD_STORES => 98,
+        MODIFY_AUTHENTICATION_PROCESS => 28,
+        PLUGGABLE_AUTHENTICATION_MODULES => 108,
+        MULTI_FACTOR_AUTHENTICATION => 137,
+        IMPAIR_DEFENSES => 31,
+        DISABLE_OR_MODIFY_TOOLS => 55,
+        INDICATOR_BLOCKING => 110,
+        DISABLE_OR_MODIFY_LINUX_AUDIT_SYSTEM => 111,
+        HIDE_ARTIFACTS => 85,
+        HIDDEN_FILES_AND_DIRECTORIES => 86,
+        HIDDEN_USERS => 87,
+        EXFILTRATION_OVER_WEB_SERVICE => 20,
+        EXFILTRATION_TO_CLOUD_STORAGE => 21,
+        DYNAMIC_RESOLUTION => 12,
+        LATERAL_TOOL_TRANSFER => 41,
+        HIJACK_EXECUTION_FLOW => 112,
+        HIJACK_EXECUTION_FLOW_DYNAMIC_LINKER_HIJACKING => 113,
+        MODIFY_CLOUD_COMPUTE_INFRASTRUCTURE => 26,
+        CREATE_SNAPSHOT => 54,
+        CLOUD_INFRASTRUCTURE_DISCOVERY => 53,
+        DEVELOP_CAPABILITIES => 99,
+        DEVELOP_CAPABILITIES_MALWARE => 100,
+        OBTAIN_CAPABILITIES => 43,
+        OBTAIN_CAPABILITIES_MALWARE => 101,
+        OBTAIN_CAPABILITIES_VULNERABILITIES => 133,
+        ACTIVE_SCANNING => 1,
+        SCANNING_IP_BLOCKS => 2,
+        STAGE_CAPABILITIES => 88,
+        UPLOAD_MALWARE => 102,
+        CONTAINER_ADMINISTRATION_COMMAND => 60,
+        DEPLOY_CONTAINER => 66,
+        ESCAPE_TO_HOST => 61,
+        CONTAINER_AND_RESOURCE_DISCOVERY => 57,
+        REFLECTIVE_CODE_LOADING => 92,
+        STEAL_OR_FORGE_AUTHENTICATION_CERTIFICATES => 62,
+        FINANCIAL_THEFT => 131,
+    };
+}
 our $MitreAttack_TECHNIQUE_UNSPECIFIED = 0;
 our $MitreAttack_DATA_OBFUSCATION = 70;
 our $MitreAttack_DATA_OBFUSCATION_STEGANOGRAPHY = 71;
@@ -581,321 +744,325 @@ The MITRE ATT&CK version referenced by the above fields. E.g. "8".
 
 =back
 
-=head3 Enum: MitreAttack::Tactic
+=head3 Enum: Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic> (e.g. C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::TACTIC_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TACTIC_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::TACTIC_UNSPECIFIED> => C<0>
 
-=item * C<RECONNAISSANCE> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::RECONNAISSANCE> => C<1>
 
-=item * C<RESOURCE_DEVELOPMENT> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::RESOURCE_DEVELOPMENT> => C<2>
 
-=item * C<INITIAL_ACCESS> => C<5>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::INITIAL_ACCESS> => C<5>
 
-=item * C<EXECUTION> => C<3>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::EXECUTION> => C<3>
 
-=item * C<PERSISTENCE> => C<6>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::PERSISTENCE> => C<6>
 
-=item * C<PRIVILEGE_ESCALATION> => C<8>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::PRIVILEGE_ESCALATION> => C<8>
 
-=item * C<DEFENSE_EVASION> => C<7>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::DEFENSE_EVASION> => C<7>
 
-=item * C<CREDENTIAL_ACCESS> => C<9>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::CREDENTIAL_ACCESS> => C<9>
 
-=item * C<DISCOVERY> => C<10>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::DISCOVERY> => C<10>
 
-=item * C<LATERAL_MOVEMENT> => C<11>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::LATERAL_MOVEMENT> => C<11>
 
-=item * C<COLLECTION> => C<12>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::COLLECTION> => C<12>
 
-=item * C<COMMAND_AND_CONTROL> => C<4>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::COMMAND_AND_CONTROL> => C<4>
 
-=item * C<EXFILTRATION> => C<13>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::EXFILTRATION> => C<13>
 
-=item * C<IMPACT> => C<14>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Tactic::IMPACT> => C<14>
 
 =back
 
-=head3 Enum: MitreAttack::Technique
+=head3 Enum: Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique> (e.g. C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::TECHNIQUE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TECHNIQUE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::TECHNIQUE_UNSPECIFIED> => C<0>
 
-=item * C<DATA_OBFUSCATION> => C<70>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DATA_OBFUSCATION> => C<70>
 
-=item * C<DATA_OBFUSCATION_STEGANOGRAPHY> => C<71>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DATA_OBFUSCATION_STEGANOGRAPHY> => C<71>
 
-=item * C<OS_CREDENTIAL_DUMPING> => C<114>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::OS_CREDENTIAL_DUMPING> => C<114>
 
-=item * C<OS_CREDENTIAL_DUMPING_PROC_FILESYSTEM> => C<115>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::OS_CREDENTIAL_DUMPING_PROC_FILESYSTEM> => C<115>
 
-=item * C<OS_CREDENTIAL_DUMPING_ETC_PASSWORD_AND_ETC_SHADOW> => C<122>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::OS_CREDENTIAL_DUMPING_ETC_PASSWORD_AND_ETC_SHADOW> => C<122>
 
-=item * C<DATA_FROM_LOCAL_SYSTEM> => C<117>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DATA_FROM_LOCAL_SYSTEM> => C<117>
 
-=item * C<AUTOMATED_EXFILTRATION> => C<68>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::AUTOMATED_EXFILTRATION> => C<68>
 
-=item * C<OBFUSCATED_FILES_OR_INFO> => C<72>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::OBFUSCATED_FILES_OR_INFO> => C<72>
 
-=item * C<STEGANOGRAPHY> => C<73>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::STEGANOGRAPHY> => C<73>
 
-=item * C<COMPILE_AFTER_DELIVERY> => C<74>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::COMPILE_AFTER_DELIVERY> => C<74>
 
-=item * C<COMMAND_OBFUSCATION> => C<75>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::COMMAND_OBFUSCATION> => C<75>
 
-=item * C<SCHEDULED_TRANSFER> => C<120>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::SCHEDULED_TRANSFER> => C<120>
 
-=item * C<SYSTEM_OWNER_USER_DISCOVERY> => C<118>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::SYSTEM_OWNER_USER_DISCOVERY> => C<118>
 
-=item * C<MASQUERADING> => C<49>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::MASQUERADING> => C<49>
 
-=item * C<MATCH_LEGITIMATE_NAME_OR_LOCATION> => C<50>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::MATCH_LEGITIMATE_NAME_OR_LOCATION> => C<50>
 
-=item * C<BOOT_OR_LOGON_INITIALIZATION_SCRIPTS> => C<37>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::BOOT_OR_LOGON_INITIALIZATION_SCRIPTS> => C<37>
 
-=item * C<STARTUP_ITEMS> => C<38>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::STARTUP_ITEMS> => C<38>
 
-=item * C<NETWORK_SERVICE_DISCOVERY> => C<32>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::NETWORK_SERVICE_DISCOVERY> => C<32>
 
-=item * C<SCHEDULED_TASK_JOB> => C<89>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::SCHEDULED_TASK_JOB> => C<89>
 
-=item * C<SCHEDULED_TASK_JOB_CRON> => C<119>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::SCHEDULED_TASK_JOB_CRON> => C<119>
 
-=item * C<CONTAINER_ORCHESTRATION_JOB> => C<90>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::CONTAINER_ORCHESTRATION_JOB> => C<90>
 
-=item * C<PROCESS_INJECTION> => C<93>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::PROCESS_INJECTION> => C<93>
 
-=item * C<INPUT_CAPTURE> => C<103>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::INPUT_CAPTURE> => C<103>
 
-=item * C<INPUT_CAPTURE_KEYLOGGING> => C<104>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::INPUT_CAPTURE_KEYLOGGING> => C<104>
 
-=item * C<PROCESS_DISCOVERY> => C<56>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::PROCESS_DISCOVERY> => C<56>
 
-=item * C<COMMAND_AND_SCRIPTING_INTERPRETER> => C<6>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::COMMAND_AND_SCRIPTING_INTERPRETER> => C<6>
 
-=item * C<UNIX_SHELL> => C<7>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::UNIX_SHELL> => C<7>
 
-=item * C<PYTHON> => C<59>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::PYTHON> => C<59>
 
-=item * C<EXPLOITATION_FOR_PRIVILEGE_ESCALATION> => C<63>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::EXPLOITATION_FOR_PRIVILEGE_ESCALATION> => C<63>
 
-=item * C<PERMISSION_GROUPS_DISCOVERY> => C<18>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::PERMISSION_GROUPS_DISCOVERY> => C<18>
 
-=item * C<CLOUD_GROUPS> => C<19>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::CLOUD_GROUPS> => C<19>
 
-=item * C<INDICATOR_REMOVAL> => C<123>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::INDICATOR_REMOVAL> => C<123>
 
-=item * C<INDICATOR_REMOVAL_CLEAR_LINUX_OR_MAC_SYSTEM_LOGS> => C<124>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::INDICATOR_REMOVAL_CLEAR_LINUX_OR_MAC_SYSTEM_LOGS> => C<124>
 
-=item * C<INDICATOR_REMOVAL_CLEAR_COMMAND_HISTORY> => C<125>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::INDICATOR_REMOVAL_CLEAR_COMMAND_HISTORY> => C<125>
 
-=item * C<INDICATOR_REMOVAL_FILE_DELETION> => C<64>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::INDICATOR_REMOVAL_FILE_DELETION> => C<64>
 
-=item * C<INDICATOR_REMOVAL_TIMESTOMP> => C<128>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::INDICATOR_REMOVAL_TIMESTOMP> => C<128>
 
-=item * C<INDICATOR_REMOVAL_CLEAR_MAILBOX_DATA> => C<126>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::INDICATOR_REMOVAL_CLEAR_MAILBOX_DATA> => C<126>
 
-=item * C<APPLICATION_LAYER_PROTOCOL> => C<45>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::APPLICATION_LAYER_PROTOCOL> => C<45>
 
-=item * C<DNS> => C<46>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DNS> => C<46>
 
-=item * C<SOFTWARE_DEPLOYMENT_TOOLS> => C<47>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::SOFTWARE_DEPLOYMENT_TOOLS> => C<47>
 
-=item * C<VALID_ACCOUNTS> => C<14>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::VALID_ACCOUNTS> => C<14>
 
-=item * C<DEFAULT_ACCOUNTS> => C<35>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DEFAULT_ACCOUNTS> => C<35>
 
-=item * C<LOCAL_ACCOUNTS> => C<15>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::LOCAL_ACCOUNTS> => C<15>
 
-=item * C<CLOUD_ACCOUNTS> => C<16>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::CLOUD_ACCOUNTS> => C<16>
 
-=item * C<FILE_AND_DIRECTORY_DISCOVERY> => C<121>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::FILE_AND_DIRECTORY_DISCOVERY> => C<121>
 
-=item * C<ACCOUNT_DISCOVERY_LOCAL_ACCOUNT> => C<116>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::ACCOUNT_DISCOVERY_LOCAL_ACCOUNT> => C<116>
 
-=item * C<PROXY> => C<9>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::PROXY> => C<9>
 
-=item * C<EXTERNAL_PROXY> => C<10>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::EXTERNAL_PROXY> => C<10>
 
-=item * C<MULTI_HOP_PROXY> => C<11>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::MULTI_HOP_PROXY> => C<11>
 
-=item * C<ACCOUNT_MANIPULATION> => C<22>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::ACCOUNT_MANIPULATION> => C<22>
 
-=item * C<ADDITIONAL_CLOUD_CREDENTIALS> => C<40>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::ADDITIONAL_CLOUD_CREDENTIALS> => C<40>
 
-=item * C<ADDITIONAL_CLOUD_ROLES> => C<67>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::ADDITIONAL_CLOUD_ROLES> => C<67>
 
-=item * C<SSH_AUTHORIZED_KEYS> => C<23>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::SSH_AUTHORIZED_KEYS> => C<23>
 
-=item * C<ADDITIONAL_CONTAINER_CLUSTER_ROLES> => C<58>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::ADDITIONAL_CONTAINER_CLUSTER_ROLES> => C<58>
 
-=item * C<MULTI_STAGE_CHANNELS> => C<76>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::MULTI_STAGE_CHANNELS> => C<76>
 
-=item * C<INGRESS_TOOL_TRANSFER> => C<3>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::INGRESS_TOOL_TRANSFER> => C<3>
 
-=item * C<NATIVE_API> => C<4>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::NATIVE_API> => C<4>
 
-=item * C<BRUTE_FORCE> => C<44>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::BRUTE_FORCE> => C<44>
 
-=item * C<AUTOMATED_COLLECTION> => C<94>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::AUTOMATED_COLLECTION> => C<94>
 
-=item * C<SHARED_MODULES> => C<5>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::SHARED_MODULES> => C<5>
 
-=item * C<DATA_ENCODING> => C<77>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DATA_ENCODING> => C<77>
 
-=item * C<STANDARD_ENCODING> => C<78>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::STANDARD_ENCODING> => C<78>
 
-=item * C<ACCESS_TOKEN_MANIPULATION> => C<33>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::ACCESS_TOKEN_MANIPULATION> => C<33>
 
-=item * C<TOKEN_IMPERSONATION_OR_THEFT> => C<39>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::TOKEN_IMPERSONATION_OR_THEFT> => C<39>
 
-=item * C<CREATE_ACCOUNT> => C<79>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::CREATE_ACCOUNT> => C<79>
 
-=item * C<LOCAL_ACCOUNT> => C<80>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::LOCAL_ACCOUNT> => C<80>
 
-=item * C<DEOBFUSCATE_DECODE_FILES_OR_INFO> => C<95>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DEOBFUSCATE_DECODE_FILES_OR_INFO> => C<95>
 
-=item * C<EXPLOIT_PUBLIC_FACING_APPLICATION> => C<27>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::EXPLOIT_PUBLIC_FACING_APPLICATION> => C<27>
 
-=item * C<SUPPLY_CHAIN_COMPROMISE> => C<129>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::SUPPLY_CHAIN_COMPROMISE> => C<129>
 
-=item * C<COMPROMISE_SOFTWARE_DEPENDENCIES_AND_DEVELOPMENT_TOOLS> => C<130>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::COMPROMISE_SOFTWARE_DEPENDENCIES_AND_DEVELOPMENT_TOOLS> => C<130>
 
-=item * C<EXPLOITATION_FOR_CLIENT_EXECUTION> => C<134>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::EXPLOITATION_FOR_CLIENT_EXECUTION> => C<134>
 
-=item * C<USER_EXECUTION> => C<69>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::USER_EXECUTION> => C<69>
 
-=item * C<LINUX_AND_MAC_FILE_AND_DIRECTORY_PERMISSIONS_MODIFICATION> => C<135>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::LINUX_AND_MAC_FILE_AND_DIRECTORY_PERMISSIONS_MODIFICATION> => C<135>
 
-=item * C<DOMAIN_POLICY_MODIFICATION> => C<30>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DOMAIN_POLICY_MODIFICATION> => C<30>
 
-=item * C<DATA_DESTRUCTION> => C<29>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DATA_DESTRUCTION> => C<29>
 
-=item * C<DATA_ENCRYPTED_FOR_IMPACT> => C<132>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DATA_ENCRYPTED_FOR_IMPACT> => C<132>
 
-=item * C<SERVICE_STOP> => C<52>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::SERVICE_STOP> => C<52>
 
-=item * C<INHIBIT_SYSTEM_RECOVERY> => C<36>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::INHIBIT_SYSTEM_RECOVERY> => C<36>
 
-=item * C<FIRMWARE_CORRUPTION> => C<81>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::FIRMWARE_CORRUPTION> => C<81>
 
-=item * C<RESOURCE_HIJACKING> => C<8>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::RESOURCE_HIJACKING> => C<8>
 
-=item * C<NETWORK_DENIAL_OF_SERVICE> => C<17>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::NETWORK_DENIAL_OF_SERVICE> => C<17>
 
-=item * C<CLOUD_SERVICE_DISCOVERY> => C<48>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::CLOUD_SERVICE_DISCOVERY> => C<48>
 
-=item * C<STEAL_APPLICATION_ACCESS_TOKEN> => C<42>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::STEAL_APPLICATION_ACCESS_TOKEN> => C<42>
 
-=item * C<ACCOUNT_ACCESS_REMOVAL> => C<51>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::ACCOUNT_ACCESS_REMOVAL> => C<51>
 
-=item * C<TRANSFER_DATA_TO_CLOUD_ACCOUNT> => C<91>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::TRANSFER_DATA_TO_CLOUD_ACCOUNT> => C<91>
 
-=item * C<STEAL_WEB_SESSION_COOKIE> => C<25>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::STEAL_WEB_SESSION_COOKIE> => C<25>
 
-=item * C<CREATE_OR_MODIFY_SYSTEM_PROCESS> => C<24>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::CREATE_OR_MODIFY_SYSTEM_PROCESS> => C<24>
 
-=item * C<EVENT_TRIGGERED_EXECUTION> => C<65>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::EVENT_TRIGGERED_EXECUTION> => C<65>
 
-=item * C<BOOT_OR_LOGON_AUTOSTART_EXECUTION> => C<82>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::BOOT_OR_LOGON_AUTOSTART_EXECUTION> => C<82>
 
-=item * C<KERNEL_MODULES_AND_EXTENSIONS> => C<83>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::KERNEL_MODULES_AND_EXTENSIONS> => C<83>
 
-=item * C<SHORTCUT_MODIFICATION> => C<127>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::SHORTCUT_MODIFICATION> => C<127>
 
-=item * C<ABUSE_ELEVATION_CONTROL_MECHANISM> => C<34>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::ABUSE_ELEVATION_CONTROL_MECHANISM> => C<34>
 
-=item * C<ABUSE_ELEVATION_CONTROL_MECHANISM_SETUID_AND_SETGID> => C<136>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::ABUSE_ELEVATION_CONTROL_MECHANISM_SETUID_AND_SETGID> => C<136>
 
-=item * C<ABUSE_ELEVATION_CONTROL_MECHANISM_SUDO_AND_SUDO_CACHING> => C<109>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::ABUSE_ELEVATION_CONTROL_MECHANISM_SUDO_AND_SUDO_CACHING> => C<109>
 
-=item * C<UNSECURED_CREDENTIALS> => C<13>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::UNSECURED_CREDENTIALS> => C<13>
 
-=item * C<CREDENTIALS_IN_FILES> => C<105>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::CREDENTIALS_IN_FILES> => C<105>
 
-=item * C<BASH_HISTORY> => C<96>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::BASH_HISTORY> => C<96>
 
-=item * C<PRIVATE_KEYS> => C<97>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::PRIVATE_KEYS> => C<97>
 
-=item * C<SUBVERT_TRUST_CONTROL> => C<106>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::SUBVERT_TRUST_CONTROL> => C<106>
 
-=item * C<INSTALL_ROOT_CERTIFICATE> => C<107>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::INSTALL_ROOT_CERTIFICATE> => C<107>
 
-=item * C<COMPROMISE_HOST_SOFTWARE_BINARY> => C<84>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::COMPROMISE_HOST_SOFTWARE_BINARY> => C<84>
 
-=item * C<CREDENTIALS_FROM_PASSWORD_STORES> => C<98>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::CREDENTIALS_FROM_PASSWORD_STORES> => C<98>
 
-=item * C<MODIFY_AUTHENTICATION_PROCESS> => C<28>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::MODIFY_AUTHENTICATION_PROCESS> => C<28>
 
-=item * C<PLUGGABLE_AUTHENTICATION_MODULES> => C<108>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::PLUGGABLE_AUTHENTICATION_MODULES> => C<108>
 
-=item * C<MULTI_FACTOR_AUTHENTICATION> => C<137>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::MULTI_FACTOR_AUTHENTICATION> => C<137>
 
-=item * C<IMPAIR_DEFENSES> => C<31>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::IMPAIR_DEFENSES> => C<31>
 
-=item * C<DISABLE_OR_MODIFY_TOOLS> => C<55>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DISABLE_OR_MODIFY_TOOLS> => C<55>
 
-=item * C<INDICATOR_BLOCKING> => C<110>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::INDICATOR_BLOCKING> => C<110>
 
-=item * C<DISABLE_OR_MODIFY_LINUX_AUDIT_SYSTEM> => C<111>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DISABLE_OR_MODIFY_LINUX_AUDIT_SYSTEM> => C<111>
 
-=item * C<HIDE_ARTIFACTS> => C<85>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::HIDE_ARTIFACTS> => C<85>
 
-=item * C<HIDDEN_FILES_AND_DIRECTORIES> => C<86>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::HIDDEN_FILES_AND_DIRECTORIES> => C<86>
 
-=item * C<HIDDEN_USERS> => C<87>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::HIDDEN_USERS> => C<87>
 
-=item * C<EXFILTRATION_OVER_WEB_SERVICE> => C<20>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::EXFILTRATION_OVER_WEB_SERVICE> => C<20>
 
-=item * C<EXFILTRATION_TO_CLOUD_STORAGE> => C<21>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::EXFILTRATION_TO_CLOUD_STORAGE> => C<21>
 
-=item * C<DYNAMIC_RESOLUTION> => C<12>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DYNAMIC_RESOLUTION> => C<12>
 
-=item * C<LATERAL_TOOL_TRANSFER> => C<41>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::LATERAL_TOOL_TRANSFER> => C<41>
 
-=item * C<HIJACK_EXECUTION_FLOW> => C<112>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::HIJACK_EXECUTION_FLOW> => C<112>
 
-=item * C<HIJACK_EXECUTION_FLOW_DYNAMIC_LINKER_HIJACKING> => C<113>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::HIJACK_EXECUTION_FLOW_DYNAMIC_LINKER_HIJACKING> => C<113>
 
-=item * C<MODIFY_CLOUD_COMPUTE_INFRASTRUCTURE> => C<26>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::MODIFY_CLOUD_COMPUTE_INFRASTRUCTURE> => C<26>
 
-=item * C<CREATE_SNAPSHOT> => C<54>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::CREATE_SNAPSHOT> => C<54>
 
-=item * C<CLOUD_INFRASTRUCTURE_DISCOVERY> => C<53>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::CLOUD_INFRASTRUCTURE_DISCOVERY> => C<53>
 
-=item * C<DEVELOP_CAPABILITIES> => C<99>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DEVELOP_CAPABILITIES> => C<99>
 
-=item * C<DEVELOP_CAPABILITIES_MALWARE> => C<100>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DEVELOP_CAPABILITIES_MALWARE> => C<100>
 
-=item * C<OBTAIN_CAPABILITIES> => C<43>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::OBTAIN_CAPABILITIES> => C<43>
 
-=item * C<OBTAIN_CAPABILITIES_MALWARE> => C<101>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::OBTAIN_CAPABILITIES_MALWARE> => C<101>
 
-=item * C<OBTAIN_CAPABILITIES_VULNERABILITIES> => C<133>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::OBTAIN_CAPABILITIES_VULNERABILITIES> => C<133>
 
-=item * C<ACTIVE_SCANNING> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::ACTIVE_SCANNING> => C<1>
 
-=item * C<SCANNING_IP_BLOCKS> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::SCANNING_IP_BLOCKS> => C<2>
 
-=item * C<STAGE_CAPABILITIES> => C<88>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::STAGE_CAPABILITIES> => C<88>
 
-=item * C<UPLOAD_MALWARE> => C<102>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::UPLOAD_MALWARE> => C<102>
 
-=item * C<CONTAINER_ADMINISTRATION_COMMAND> => C<60>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::CONTAINER_ADMINISTRATION_COMMAND> => C<60>
 
-=item * C<DEPLOY_CONTAINER> => C<66>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::DEPLOY_CONTAINER> => C<66>
 
-=item * C<ESCAPE_TO_HOST> => C<61>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::ESCAPE_TO_HOST> => C<61>
 
-=item * C<CONTAINER_AND_RESOURCE_DISCOVERY> => C<57>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::CONTAINER_AND_RESOURCE_DISCOVERY> => C<57>
 
-=item * C<REFLECTIVE_CODE_LOADING> => C<92>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::REFLECTIVE_CODE_LOADING> => C<92>
 
-=item * C<STEAL_OR_FORGE_AUTHENTICATION_CERTIFICATES> => C<62>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::STEAL_OR_FORGE_AUTHENTICATION_CERTIFICATES> => C<62>
 
-=item * C<FINANCIAL_THEFT> => C<131>
+=item * C<Google::Cloud::Securitycenter::V2::MitreAttack::MitreAttack::Technique::FINANCIAL_THEFT> => C<131>
 
 =back
 

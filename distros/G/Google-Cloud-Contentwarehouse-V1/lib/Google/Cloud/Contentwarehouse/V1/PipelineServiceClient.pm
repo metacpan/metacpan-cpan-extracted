@@ -10,26 +10,26 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
+use Google::Cloud::Contentwarehouse::V1::RuleEngine;
+use Google::Cloud::Contentwarehouse::V1::DocumentSchema;
+use Google::Cloud::Contentwarehouse::V1::Common;
 use Google::Cloud::Contentwarehouse::V1::Synonymset;
 use Google::Cloud::Contentwarehouse::V1::Histogram;
 use Google::Cloud::Contentwarehouse::V1::AsyncDocumentServiceRequest;
-use Google::Cloud::Contentwarehouse::V1::DocumentSchema;
-use Google::Cloud::Contentwarehouse::V1::RuleEngine;
-use Google::Cloud::Contentwarehouse::V1::Common;
 use Google::Cloud::Contentwarehouse::V1::Filters;
 use Google::Cloud::Contentwarehouse::V1::Document;
-use Google::Cloud::Contentwarehouse::V1::SynonymsetServiceRequest;
-use Google::Cloud::Contentwarehouse::V1::DocumentSchemaService;
 use Google::Cloud::Contentwarehouse::V1::RulesetServiceRequest;
+use Google::Cloud::Contentwarehouse::V1::DocumentSchemaService;
 use Google::Cloud::Contentwarehouse::V1::Pipelines;
+use Google::Cloud::Contentwarehouse::V1::SynonymsetServiceRequest;
 use Google::Cloud::Contentwarehouse::V1::DocumentServiceRequest;
 use Google::Cloud::Contentwarehouse::V1::DocumentLinkService;
-use Google::Cloud::Contentwarehouse::V1::SynonymsetService;
 use Google::Cloud::Contentwarehouse::V1::RulesetService;
 use Google::Cloud::Contentwarehouse::V1::PipelineService;
+use Google::Cloud::Contentwarehouse::V1::SynonymsetService;
 use Google::Cloud::Contentwarehouse::V1::DocumentService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

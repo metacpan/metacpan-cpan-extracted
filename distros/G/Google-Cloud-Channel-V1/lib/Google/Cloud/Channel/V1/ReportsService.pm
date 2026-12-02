@@ -491,7 +491,19 @@ EOF
     # Field: display_name Type: 9 ()
     # Field: data_type Type: 14 (.google.cloud.channel.v1.Column.DataType)
 
-# Enum: Column::DataType
+# Enum: Google::Cloud::Channel::V1::ReportsService::Column::DataType
+{
+    package Google::Cloud::Channel::V1::ReportsService::Column::DataType;
+    use constant {
+        DATA_TYPE_UNSPECIFIED => 0,
+        STRING => 1,
+        INT => 2,
+        DECIMAL => 3,
+        MONEY => 4,
+        DATE => 5,
+        DATE_TIME => 6,
+    };
+}
 our $Column_DATA_TYPE_UNSPECIFIED = 0;
 our $Column_STRING = 1;
 our $Column_INT = 2;
@@ -527,7 +539,17 @@ our $Column_DATE_TIME = 6;
     # Field: start_time Type: 11 (.google.protobuf.Timestamp)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: ReportStatus::State
+# Enum: Google::Cloud::Channel::V1::ReportsService::ReportStatus::State
+{
+    package Google::Cloud::Channel::V1::ReportsService::ReportStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STARTED => 1,
+        WRITING => 2,
+        AVAILABLE => 3,
+        FAILED => 4,
+    };
+}
 our $ReportStatus_STATE_UNSPECIFIED = 0;
 our $ReportStatus_STARTED = 1;
 our $ReportStatus_WRITING = 2;
@@ -543,22 +565,6 @@ our $ReportStatus_FAILED = 4;
 
 # === Service Client: Google::Cloud::Channel::V1::ReportsService::CloudChannelReportsServiceClient ===
 package Google::Cloud::Channel::V1::ReportsService::CloudChannelReportsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Channel::V1::ReportsService::CloudChannelReportsServiceClient
-
-Client stub representing the remote C<CloudChannelReportsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<channel.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -649,11 +655,47 @@ Google::Cloud::Channel::V1::ReportsService - Compiled Protocol Buffers messages 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Channel::V1::ReportsService::CloudChannelReportsServiceClient->new();
+    my $resp   = $client->run_report_job($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/channel/v1/reports_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Channel::V1::ReportsService::CloudChannelReportsServiceClient
+
+gRPC client stub for C<google.cloud.channel.v1.CloudChannelReportsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Channel::V1::ReportsService::CloudChannelReportsServiceClient->new(
+        target      => 'channel.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<run_report_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelReportsService.RunReportJob>.
+Accepts a C<Google::Cloud::Channel::V1::ReportsService::RunReportJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_report_results>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelReportsService.FetchReportResults>.
+Accepts a C<Google::Cloud::Channel::V1::ReportsService::FetchReportResultsRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::ReportsService::FetchReportResultsResponse> object.
+
+=item * B<list_reports>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.channel.v1.CloudChannelReportsService.ListReports>.
+Accepts a C<Google::Cloud::Channel::V1::ReportsService::ListReportsRequest> object (or hashref) and returns a C<Google::Cloud::Channel::V1::ReportsService::ListReportsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1008,23 +1050,25 @@ The type of the values for this column.
 
 =back
 
-=head3 Enum: Column::DataType
+=head3 Enum: Google::Cloud::Channel::V1::ReportsService::Column::DataType
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::ReportsService::Column::DataType> (e.g. C<Google::Cloud::Channel::V1::ReportsService::Column::DataType::DATA_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::ReportsService::Column::DataType::DATA_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<1>
+=item * C<Google::Cloud::Channel::V1::ReportsService::Column::DataType::STRING> => C<1>
 
-=item * C<INT> => C<2>
+=item * C<Google::Cloud::Channel::V1::ReportsService::Column::DataType::INT> => C<2>
 
-=item * C<DECIMAL> => C<3>
+=item * C<Google::Cloud::Channel::V1::ReportsService::Column::DataType::DECIMAL> => C<3>
 
-=item * C<MONEY> => C<4>
+=item * C<Google::Cloud::Channel::V1::ReportsService::Column::DataType::MONEY> => C<4>
 
-=item * C<DATE> => C<5>
+=item * C<Google::Cloud::Channel::V1::ReportsService::Column::DataType::DATE> => C<5>
 
-=item * C<DATE_TIME> => C<6>
+=item * C<Google::Cloud::Channel::V1::ReportsService::Column::DataType::DATE_TIME> => C<6>
 
 =back
 
@@ -1186,19 +1230,21 @@ The report generation's completion time.
 
 =back
 
-=head3 Enum: ReportStatus::State
+=head3 Enum: Google::Cloud::Channel::V1::ReportsService::ReportStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::ReportsService::ReportStatus::State> (e.g. C<Google::Cloud::Channel::V1::ReportsService::ReportStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::ReportsService::ReportStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STARTED> => C<1>
+=item * C<Google::Cloud::Channel::V1::ReportsService::ReportStatus::State::STARTED> => C<1>
 
-=item * C<WRITING> => C<2>
+=item * C<Google::Cloud::Channel::V1::ReportsService::ReportStatus::State::WRITING> => C<2>
 
-=item * C<AVAILABLE> => C<3>
+=item * C<Google::Cloud::Channel::V1::ReportsService::ReportStatus::State::AVAILABLE> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Channel::V1::ReportsService::ReportStatus::State::FAILED> => C<4>
 
 =back
 

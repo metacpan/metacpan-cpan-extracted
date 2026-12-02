@@ -125,17 +125,43 @@ EOF
     # Field: properties Type: 11 (.google.datastore.admin.v1.Index.IndexedProperty)
     # Field: state Type: 14 (.google.datastore.admin.v1.Index.State)
 
-# Enum: Index::AncestorMode
+# Enum: Google::Datastore::Admin::V1::Index::Index::AncestorMode
+{
+    package Google::Datastore::Admin::V1::Index::Index::AncestorMode;
+    use constant {
+        ANCESTOR_MODE_UNSPECIFIED => 0,
+        NONE => 1,
+        ALL_ANCESTORS => 2,
+    };
+}
 our $Index_ANCESTOR_MODE_UNSPECIFIED = 0;
 our $Index_NONE = 1;
 our $Index_ALL_ANCESTORS = 2;
 
-# Enum: Index::Direction
+# Enum: Google::Datastore::Admin::V1::Index::Index::Direction
+{
+    package Google::Datastore::Admin::V1::Index::Index::Direction;
+    use constant {
+        DIRECTION_UNSPECIFIED => 0,
+        ASCENDING => 1,
+        DESCENDING => 2,
+    };
+}
 our $Index_DIRECTION_UNSPECIFIED = 0;
 our $Index_ASCENDING = 1;
 our $Index_DESCENDING = 2;
 
-# Enum: Index::State
+# Enum: Google::Datastore::Admin::V1::Index::Index::State
+{
+    package Google::Datastore::Admin::V1::Index::Index::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+        ERROR => 4,
+    };
+}
 our $Index_STATE_UNSPECIFIED = 0;
 our $Index_CREATING = 1;
 our $Index_READY = 2;
@@ -234,43 +260,49 @@ Output only. The state of the index.
 
 =back
 
-=head3 Enum: Index::AncestorMode
+=head3 Enum: Google::Datastore::Admin::V1::Index::Index::AncestorMode
+
+Enum values are exposed as constants in C<Google::Datastore::Admin::V1::Index::Index::AncestorMode> (e.g. C<Google::Datastore::Admin::V1::Index::Index::AncestorMode::ANCESTOR_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ANCESTOR_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::Admin::V1::Index::Index::AncestorMode::ANCESTOR_MODE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Datastore::Admin::V1::Index::Index::AncestorMode::NONE> => C<1>
 
-=item * C<ALL_ANCESTORS> => C<2>
+=item * C<Google::Datastore::Admin::V1::Index::Index::AncestorMode::ALL_ANCESTORS> => C<2>
 
 =back
 
-=head3 Enum: Index::Direction
+=head3 Enum: Google::Datastore::Admin::V1::Index::Index::Direction
+
+Enum values are exposed as constants in C<Google::Datastore::Admin::V1::Index::Index::Direction> (e.g. C<Google::Datastore::Admin::V1::Index::Index::Direction::DIRECTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIRECTION_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::Admin::V1::Index::Index::Direction::DIRECTION_UNSPECIFIED> => C<0>
 
-=item * C<ASCENDING> => C<1>
+=item * C<Google::Datastore::Admin::V1::Index::Index::Direction::ASCENDING> => C<1>
 
-=item * C<DESCENDING> => C<2>
+=item * C<Google::Datastore::Admin::V1::Index::Index::Direction::DESCENDING> => C<2>
 
 =back
 
-=head3 Enum: Index::State
+=head3 Enum: Google::Datastore::Admin::V1::Index::Index::State
+
+Enum values are exposed as constants in C<Google::Datastore::Admin::V1::Index::Index::State> (e.g. C<Google::Datastore::Admin::V1::Index::Index::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::Admin::V1::Index::Index::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Datastore::Admin::V1::Index::Index::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Datastore::Admin::V1::Index::Index::State::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Datastore::Admin::V1::Index::Index::State::DELETING> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Datastore::Admin::V1::Index::Index::State::ERROR> => C<4>
 
 =back
 

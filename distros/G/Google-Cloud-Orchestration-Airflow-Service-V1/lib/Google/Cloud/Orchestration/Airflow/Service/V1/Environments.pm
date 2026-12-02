@@ -2097,7 +2097,21 @@ EOF
     # Field: workloads Type: 11 (.google.cloud.orchestration.airflow.service.v1.ListWorkloadsResponse.ComposerWorkload)
     # Field: next_page_token Type: 9 ()
 
-# Enum: ListWorkloadsResponse::ComposerWorkloadType
+# Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType
+{
+    package Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType;
+    use constant {
+        COMPOSER_WORKLOAD_TYPE_UNSPECIFIED => 0,
+        CELERY_WORKER => 1,
+        KUBERNETES_WORKER => 2,
+        KUBERNETES_OPERATOR_POD => 3,
+        SCHEDULER => 4,
+        DAG_PROCESSOR => 5,
+        TRIGGERER => 6,
+        WEB_SERVER => 7,
+        REDIS => 8,
+    };
+}
 our $ListWorkloadsResponse_COMPOSER_WORKLOAD_TYPE_UNSPECIFIED = 0;
 our $ListWorkloadsResponse_CELERY_WORKER = 1;
 our $ListWorkloadsResponse_KUBERNETES_WORKER = 2;
@@ -2108,7 +2122,19 @@ our $ListWorkloadsResponse_TRIGGERER = 6;
 our $ListWorkloadsResponse_WEB_SERVER = 7;
 our $ListWorkloadsResponse_REDIS = 8;
 
-# Enum: ListWorkloadsResponse::ComposerWorkloadState
+# Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadState
+{
+    package Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadState;
+    use constant {
+        COMPOSER_WORKLOAD_STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        OK => 2,
+        WARNING => 3,
+        ERROR => 4,
+        SUCCEEDED => 5,
+        FAILED => 6,
+    };
+}
 our $ListWorkloadsResponse_COMPOSER_WORKLOAD_STATE_UNSPECIFIED = 0;
 our $ListWorkloadsResponse_PENDING = 1;
 our $ListWorkloadsResponse_OK = 2;
@@ -2181,13 +2207,29 @@ our $ListWorkloadsResponse_FAILED = 6;
     # Field: resilience_mode Type: 14 (.google.cloud.orchestration.airflow.service.v1.EnvironmentConfig.ResilienceMode)
     # Field: data_retention_config Type: 11 (.google.cloud.orchestration.airflow.service.v1.DataRetentionConfig)
 
-# Enum: EnvironmentConfig::EnvironmentSize
+# Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::EnvironmentSize
+{
+    package Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::EnvironmentSize;
+    use constant {
+        ENVIRONMENT_SIZE_UNSPECIFIED => 0,
+        ENVIRONMENT_SIZE_SMALL => 1,
+        ENVIRONMENT_SIZE_MEDIUM => 2,
+        ENVIRONMENT_SIZE_LARGE => 3,
+    };
+}
 our $EnvironmentConfig_ENVIRONMENT_SIZE_UNSPECIFIED = 0;
 our $EnvironmentConfig_ENVIRONMENT_SIZE_SMALL = 1;
 our $EnvironmentConfig_ENVIRONMENT_SIZE_MEDIUM = 2;
 our $EnvironmentConfig_ENVIRONMENT_SIZE_LARGE = 3;
 
-# Enum: EnvironmentConfig::ResilienceMode
+# Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::ResilienceMode
+{
+    package Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::ResilienceMode;
+    use constant {
+        RESILIENCE_MODE_UNSPECIFIED => 0,
+        HIGH_RESILIENCE => 1,
+    };
+}
 our $EnvironmentConfig_RESILIENCE_MODE_UNSPECIFIED = 0;
 our $EnvironmentConfig_HIGH_RESILIENCE = 1;
 
@@ -2225,7 +2267,15 @@ our $EnvironmentConfig_HIGH_RESILIENCE = 1;
     # Field: cloud_data_lineage_integration Type: 11 (.google.cloud.orchestration.airflow.service.v1.CloudDataLineageIntegration)
     # Field: web_server_plugins_mode Type: 14 (.google.cloud.orchestration.airflow.service.v1.SoftwareConfig.WebServerPluginsMode)
 
-# Enum: SoftwareConfig::WebServerPluginsMode
+# Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::SoftwareConfig::WebServerPluginsMode
+{
+    package Google::Cloud::Orchestration::Airflow::Service::V1::Environments::SoftwareConfig::WebServerPluginsMode;
+    use constant {
+        WEB_SERVER_PLUGINS_MODE_UNSPECIFIED => 0,
+        PLUGINS_DISABLED => 1,
+        PLUGINS_ENABLED => 2,
+    };
+}
 our $SoftwareConfig_WEB_SERVER_PLUGINS_MODE_UNSPECIFIED = 0;
 our $SoftwareConfig_PLUGINS_DISABLED = 1;
 our $SoftwareConfig_PLUGINS_ENABLED = 2;
@@ -2263,7 +2313,15 @@ our $SoftwareConfig_PLUGINS_ENABLED = 2;
     # Fields for NetworkingConfig
     # Field: connection_type Type: 14 (.google.cloud.orchestration.airflow.service.v1.NetworkingConfig.ConnectionType)
 
-# Enum: NetworkingConfig::ConnectionType
+# Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::NetworkingConfig::ConnectionType
+{
+    package Google::Cloud::Orchestration::Airflow::Service::V1::Environments::NetworkingConfig::ConnectionType;
+    use constant {
+        CONNECTION_TYPE_UNSPECIFIED => 0,
+        VPC_PEERING => 1,
+        PRIVATE_SERVICE_CONNECT => 2,
+    };
+}
 our $NetworkingConfig_CONNECTION_TYPE_UNSPECIFIED = 0;
 our $NetworkingConfig_VPC_PEERING = 1;
 our $NetworkingConfig_PRIVATE_SERVICE_CONNECT = 2;
@@ -2323,7 +2381,18 @@ our $NetworkingConfig_PRIVATE_SERVICE_CONNECT = 2;
     # Field: satisfies_pzi Type: 8 ()
     # Field: storage_config Type: 11 (.google.cloud.orchestration.airflow.service.v1.StorageConfig)
 
-# Enum: Environment::State
+# Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::Environment::State
+{
+    package Google::Cloud::Orchestration::Airflow::Service::V1::Environments::Environment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        RUNNING => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        ERROR => 5,
+    };
+}
 our $Environment_STATE_UNSPECIFIED = 0;
 our $Environment_CREATING = 1;
 our $Environment_RUNNING = 2;
@@ -2344,7 +2413,15 @@ our $Environment_ERROR = 5;
     # Field: image_version Type: 9 ()
     # Field: pypi_dependencies Type: 11 (.google.cloud.orchestration.airflow.service.v1.CheckUpgradeResponse.PypiDependenciesEntry)
 
-# Enum: CheckUpgradeResponse::ConflictResult
+# Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::CheckUpgradeResponse::ConflictResult
+{
+    package Google::Cloud::Orchestration::Airflow::Service::V1::Environments::CheckUpgradeResponse::ConflictResult;
+    use constant {
+        CONFLICT_RESULT_UNSPECIFIED => 0,
+        CONFLICT => 1,
+        NO_CONFLICT => 2,
+    };
+}
 our $CheckUpgradeResponse_CONFLICT_RESULT_UNSPECIFIED = 0;
 our $CheckUpgradeResponse_CONFLICT = 1;
 our $CheckUpgradeResponse_NO_CONFLICT = 2;
@@ -2358,7 +2435,15 @@ our $CheckUpgradeResponse_NO_CONFLICT = 2;
     # Fields for TaskLogsRetentionConfig
     # Field: storage_mode Type: 14 (.google.cloud.orchestration.airflow.service.v1.TaskLogsRetentionConfig.TaskLogsStorageMode)
 
-# Enum: TaskLogsRetentionConfig::TaskLogsStorageMode
+# Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::TaskLogsRetentionConfig::TaskLogsStorageMode
+{
+    package Google::Cloud::Orchestration::Airflow::Service::V1::Environments::TaskLogsRetentionConfig::TaskLogsStorageMode;
+    use constant {
+        TASK_LOGS_STORAGE_MODE_UNSPECIFIED => 0,
+        CLOUD_LOGGING_AND_CLOUD_STORAGE => 1,
+        CLOUD_LOGGING_ONLY => 2,
+    };
+}
 our $TaskLogsRetentionConfig_TASK_LOGS_STORAGE_MODE_UNSPECIFIED = 0;
 our $TaskLogsRetentionConfig_CLOUD_LOGGING_AND_CLOUD_STORAGE = 1;
 our $TaskLogsRetentionConfig_CLOUD_LOGGING_ONLY = 2;
@@ -2368,29 +2453,21 @@ our $TaskLogsRetentionConfig_CLOUD_LOGGING_ONLY = 2;
     # Field: retention_mode Type: 14 (.google.cloud.orchestration.airflow.service.v1.AirflowMetadataRetentionPolicyConfig.RetentionMode)
     # Field: retention_days Type: 5 ()
 
-# Enum: AirflowMetadataRetentionPolicyConfig::RetentionMode
+# Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::AirflowMetadataRetentionPolicyConfig::RetentionMode
+{
+    package Google::Cloud::Orchestration::Airflow::Service::V1::Environments::AirflowMetadataRetentionPolicyConfig::RetentionMode;
+    use constant {
+        RETENTION_MODE_UNSPECIFIED => 0,
+        RETENTION_MODE_ENABLED => 1,
+        RETENTION_MODE_DISABLED => 2,
+    };
+}
 our $AirflowMetadataRetentionPolicyConfig_RETENTION_MODE_UNSPECIFIED = 0;
 our $AirflowMetadataRetentionPolicyConfig_RETENTION_MODE_ENABLED = 1;
 our $AirflowMetadataRetentionPolicyConfig_RETENTION_MODE_DISABLED = 2;
 
 # === Service Client: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentsClient ===
 package Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentsClient
-
-Client stub representing the remote C<Environments> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<orchestration.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2752,11 +2829,152 @@ Google::Cloud::Orchestration::Airflow::Service::V1::Environments - Compiled Prot
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentsClient->new();
+    my $resp   = $client->create_environment($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/orchestration/airflow/service/v1/environments.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentsClient
+
+gRPC client stub for C<google.cloud.orchestration.airflow.service.v1.Environments> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentsClient->new(
+        target      => 'orchestration.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.CreateEnvironment>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::CreateEnvironmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.GetEnvironment>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::GetEnvironmentRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::Environment> object.
+
+=item * B<list_environments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.ListEnvironments>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListEnvironmentsRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListEnvironmentsResponse> object.
+
+=item * B<update_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.UpdateEnvironment>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::UpdateEnvironmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.DeleteEnvironment>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::DeleteEnvironmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<execute_airflow_command>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.ExecuteAirflowCommand>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ExecuteAirflowCommandRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ExecuteAirflowCommandResponse> object.
+
+=item * B<stop_airflow_command>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.StopAirflowCommand>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::StopAirflowCommandRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::StopAirflowCommandResponse> object.
+
+=item * B<poll_airflow_command>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.PollAirflowCommand>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::PollAirflowCommandRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::PollAirflowCommandResponse> object.
+
+=item * B<list_workloads>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.ListWorkloads>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse> object.
+
+=item * B<check_upgrade>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.CheckUpgrade>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::CheckUpgradeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_user_workloads_secret>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.CreateUserWorkloadsSecret>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::CreateUserWorkloadsSecretRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::UserWorkloadsSecret> object.
+
+=item * B<get_user_workloads_secret>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.GetUserWorkloadsSecret>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::GetUserWorkloadsSecretRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::UserWorkloadsSecret> object.
+
+=item * B<list_user_workloads_secrets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.ListUserWorkloadsSecrets>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListUserWorkloadsSecretsRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListUserWorkloadsSecretsResponse> object.
+
+=item * B<update_user_workloads_secret>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.UpdateUserWorkloadsSecret>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::UpdateUserWorkloadsSecretRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::UserWorkloadsSecret> object.
+
+=item * B<delete_user_workloads_secret>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.DeleteUserWorkloadsSecret>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::DeleteUserWorkloadsSecretRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_user_workloads_config_map>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.CreateUserWorkloadsConfigMap>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::CreateUserWorkloadsConfigMapRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::UserWorkloadsConfigMap> object.
+
+=item * B<get_user_workloads_config_map>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.GetUserWorkloadsConfigMap>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::GetUserWorkloadsConfigMapRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::UserWorkloadsConfigMap> object.
+
+=item * B<list_user_workloads_config_maps>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.ListUserWorkloadsConfigMaps>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListUserWorkloadsConfigMapsRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListUserWorkloadsConfigMapsResponse> object.
+
+=item * B<update_user_workloads_config_map>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.UpdateUserWorkloadsConfigMap>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::UpdateUserWorkloadsConfigMapRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::UserWorkloadsConfigMap> object.
+
+=item * B<delete_user_workloads_config_map>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.DeleteUserWorkloadsConfigMap>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::DeleteUserWorkloadsConfigMapRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<save_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.SaveSnapshot>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::SaveSnapshotRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<load_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.LoadSnapshot>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::LoadSnapshotRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<database_failover>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.DatabaseFailover>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::DatabaseFailoverRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_database_properties>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.Environments.FetchDatabaseProperties>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::FetchDatabasePropertiesRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::FetchDatabasePropertiesResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -3662,47 +3880,51 @@ The page token used to query for the next page if one exists.
 
 =back
 
-=head3 Enum: ListWorkloadsResponse::ComposerWorkloadType
+=head3 Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType
+
+Enum values are exposed as constants in C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType> (e.g. C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType::COMPOSER_WORKLOAD_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPOSER_WORKLOAD_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType::COMPOSER_WORKLOAD_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CELERY_WORKER> => C<1>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType::CELERY_WORKER> => C<1>
 
-=item * C<KUBERNETES_WORKER> => C<2>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType::KUBERNETES_WORKER> => C<2>
 
-=item * C<KUBERNETES_OPERATOR_POD> => C<3>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType::KUBERNETES_OPERATOR_POD> => C<3>
 
-=item * C<SCHEDULER> => C<4>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType::SCHEDULER> => C<4>
 
-=item * C<DAG_PROCESSOR> => C<5>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType::DAG_PROCESSOR> => C<5>
 
-=item * C<TRIGGERER> => C<6>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType::TRIGGERER> => C<6>
 
-=item * C<WEB_SERVER> => C<7>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType::WEB_SERVER> => C<7>
 
-=item * C<REDIS> => C<8>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadType::REDIS> => C<8>
 
 =back
 
-=head3 Enum: ListWorkloadsResponse::ComposerWorkloadState
+=head3 Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadState
+
+Enum values are exposed as constants in C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadState> (e.g. C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadState::COMPOSER_WORKLOAD_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPOSER_WORKLOAD_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadState::COMPOSER_WORKLOAD_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadState::PENDING> => C<1>
 
-=item * C<OK> => C<2>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadState::OK> => C<2>
 
-=item * C<WARNING> => C<3>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadState::WARNING> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadState::ERROR> => C<4>
 
-=item * C<SUCCEEDED> => C<5>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadState::SUCCEEDED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::ListWorkloadsResponse::ComposerWorkloadState::FAILED> => C<6>
 
 =back
 
@@ -4089,27 +4311,31 @@ mechanism.
 
 =back
 
-=head3 Enum: EnvironmentConfig::EnvironmentSize
+=head3 Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::EnvironmentSize
+
+Enum values are exposed as constants in C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::EnvironmentSize> (e.g. C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::EnvironmentSize::ENVIRONMENT_SIZE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENVIRONMENT_SIZE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::EnvironmentSize::ENVIRONMENT_SIZE_UNSPECIFIED> => C<0>
 
-=item * C<ENVIRONMENT_SIZE_SMALL> => C<1>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::EnvironmentSize::ENVIRONMENT_SIZE_SMALL> => C<1>
 
-=item * C<ENVIRONMENT_SIZE_MEDIUM> => C<2>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::EnvironmentSize::ENVIRONMENT_SIZE_MEDIUM> => C<2>
 
-=item * C<ENVIRONMENT_SIZE_LARGE> => C<3>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::EnvironmentSize::ENVIRONMENT_SIZE_LARGE> => C<3>
 
 =back
 
-=head3 Enum: EnvironmentConfig::ResilienceMode
+=head3 Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::ResilienceMode
+
+Enum values are exposed as constants in C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::ResilienceMode> (e.g. C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::ResilienceMode::RESILIENCE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESILIENCE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::ResilienceMode::RESILIENCE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<HIGH_RESILIENCE> => C<1>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::EnvironmentConfig::ResilienceMode::HIGH_RESILIENCE> => C<1>
 
 =back
 
@@ -4398,15 +4624,17 @@ composer-3-airflow-*.*.*-build.* and newer.
 
 =back
 
-=head3 Enum: SoftwareConfig::WebServerPluginsMode
+=head3 Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::SoftwareConfig::WebServerPluginsMode
+
+Enum values are exposed as constants in C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::SoftwareConfig::WebServerPluginsMode> (e.g. C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::SoftwareConfig::WebServerPluginsMode::WEB_SERVER_PLUGINS_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WEB_SERVER_PLUGINS_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::SoftwareConfig::WebServerPluginsMode::WEB_SERVER_PLUGINS_MODE_UNSPECIFIED> => C<0>
 
-=item * C<PLUGINS_DISABLED> => C<1>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::SoftwareConfig::WebServerPluginsMode::PLUGINS_DISABLED> => C<1>
 
-=item * C<PLUGINS_ENABLED> => C<2>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::SoftwareConfig::WebServerPluginsMode::PLUGINS_ENABLED> => C<2>
 
 =back
 
@@ -4733,15 +4961,17 @@ public IP environment.
 
 =back
 
-=head3 Enum: NetworkingConfig::ConnectionType
+=head3 Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::NetworkingConfig::ConnectionType
+
+Enum values are exposed as constants in C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::NetworkingConfig::ConnectionType> (e.g. C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::NetworkingConfig::ConnectionType::CONNECTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::NetworkingConfig::ConnectionType::CONNECTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<VPC_PEERING> => C<1>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::NetworkingConfig::ConnectionType::VPC_PEERING> => C<1>
 
-=item * C<PRIVATE_SERVICE_CONNECT> => C<2>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::NetworkingConfig::ConnectionType::PRIVATE_SERVICE_CONNECT> => C<2>
 
 =back
 
@@ -5098,21 +5328,23 @@ Optional. Storage configuration for this environment.
 
 =back
 
-=head3 Enum: Environment::State
+=head3 Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::Environment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::Environment::State> (e.g. C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::Environment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::Environment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::Environment::State::CREATING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::Environment::State::RUNNING> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::Environment::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::Environment::State::DELETING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::Environment::State::ERROR> => C<5>
 
 =back
 
@@ -5210,15 +5442,17 @@ when the build was triggered.
 
 =back
 
-=head3 Enum: CheckUpgradeResponse::ConflictResult
+=head3 Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::CheckUpgradeResponse::ConflictResult
+
+Enum values are exposed as constants in C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::CheckUpgradeResponse::ConflictResult> (e.g. C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::CheckUpgradeResponse::ConflictResult::CONFLICT_RESULT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONFLICT_RESULT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::CheckUpgradeResponse::ConflictResult::CONFLICT_RESULT_UNSPECIFIED> => C<0>
 
-=item * C<CONFLICT> => C<1>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::CheckUpgradeResponse::ConflictResult::CONFLICT> => C<1>
 
-=item * C<NO_CONFLICT> => C<2>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::CheckUpgradeResponse::ConflictResult::NO_CONFLICT> => C<2>
 
 =back
 
@@ -5264,15 +5498,17 @@ Optional. The mode of storage for Airflow workers task logs.
 
 =back
 
-=head3 Enum: TaskLogsRetentionConfig::TaskLogsStorageMode
+=head3 Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::TaskLogsRetentionConfig::TaskLogsStorageMode
+
+Enum values are exposed as constants in C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::TaskLogsRetentionConfig::TaskLogsStorageMode> (e.g. C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::TaskLogsRetentionConfig::TaskLogsStorageMode::TASK_LOGS_STORAGE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TASK_LOGS_STORAGE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::TaskLogsRetentionConfig::TaskLogsStorageMode::TASK_LOGS_STORAGE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_LOGGING_AND_CLOUD_STORAGE> => C<1>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::TaskLogsRetentionConfig::TaskLogsStorageMode::CLOUD_LOGGING_AND_CLOUD_STORAGE> => C<1>
 
-=item * C<CLOUD_LOGGING_ONLY> => C<2>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::TaskLogsRetentionConfig::TaskLogsStorageMode::CLOUD_LOGGING_ONLY> => C<2>
 
 =back
 
@@ -5300,15 +5536,17 @@ Optional. How many days data should be retained for.
 
 =back
 
-=head3 Enum: AirflowMetadataRetentionPolicyConfig::RetentionMode
+=head3 Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Environments::AirflowMetadataRetentionPolicyConfig::RetentionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::AirflowMetadataRetentionPolicyConfig::RetentionMode> (e.g. C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::AirflowMetadataRetentionPolicyConfig::RetentionMode::RETENTION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RETENTION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::AirflowMetadataRetentionPolicyConfig::RetentionMode::RETENTION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<RETENTION_MODE_ENABLED> => C<1>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::AirflowMetadataRetentionPolicyConfig::RetentionMode::RETENTION_MODE_ENABLED> => C<1>
 
-=item * C<RETENTION_MODE_DISABLED> => C<2>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Environments::AirflowMetadataRetentionPolicyConfig::RetentionMode::RETENTION_MODE_DISABLED> => C<2>
 
 =back
 

@@ -248,7 +248,16 @@ EOF
     # Field: folder_id Type: 3 ()
     # Field: remediation Type: 11 (.google.cloud.cloudcontrolspartner.v1.Violation.Remediation)
 
-# Enum: Violation::State
+# Enum: Google::Cloud::Cloudcontrolspartner::V1::Violations::Violation::State
+{
+    package Google::Cloud::Cloudcontrolspartner::V1::Violations::Violation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RESOLVED => 1,
+        UNRESOLVED => 2,
+        EXCEPTION => 3,
+    };
+}
 our $Violation_STATE_UNSPECIFIED = 0;
 our $Violation_RESOLVED = 1;
 our $Violation_UNRESOLVED = 2;
@@ -392,17 +401,19 @@ Output only. Compliance violation remediation
 
 =back
 
-=head3 Enum: Violation::State
+=head3 Enum: Google::Cloud::Cloudcontrolspartner::V1::Violations::Violation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudcontrolspartner::V1::Violations::Violation::State> (e.g. C<Google::Cloud::Cloudcontrolspartner::V1::Violations::Violation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::Violations::Violation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RESOLVED> => C<1>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::Violations::Violation::State::RESOLVED> => C<1>
 
-=item * C<UNRESOLVED> => C<2>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::Violations::Violation::State::UNRESOLVED> => C<2>
 
-=item * C<EXCEPTION> => C<3>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::Violations::Violation::State::EXCEPTION> => C<3>
 
 =back
 

@@ -1440,22 +1440,54 @@ EOF
     # Field: protocol Type: 14 (.google.storagetransfer.v1.S3CompatibleMetadata.NetworkProtocol)
     # Field: list_api Type: 14 (.google.storagetransfer.v1.S3CompatibleMetadata.ListApi)
 
-# Enum: S3CompatibleMetadata::AuthMethod
+# Enum: Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::AuthMethod
+{
+    package Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::AuthMethod;
+    use constant {
+        AUTH_METHOD_UNSPECIFIED => 0,
+        AUTH_METHOD_AWS_SIGNATURE_V4 => 1,
+        AUTH_METHOD_AWS_SIGNATURE_V2 => 2,
+    };
+}
 our $S3CompatibleMetadata_AUTH_METHOD_UNSPECIFIED = 0;
 our $S3CompatibleMetadata_AUTH_METHOD_AWS_SIGNATURE_V4 = 1;
 our $S3CompatibleMetadata_AUTH_METHOD_AWS_SIGNATURE_V2 = 2;
 
-# Enum: S3CompatibleMetadata::RequestModel
+# Enum: Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::RequestModel
+{
+    package Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::RequestModel;
+    use constant {
+        REQUEST_MODEL_UNSPECIFIED => 0,
+        REQUEST_MODEL_VIRTUAL_HOSTED_STYLE => 1,
+        REQUEST_MODEL_PATH_STYLE => 2,
+    };
+}
 our $S3CompatibleMetadata_REQUEST_MODEL_UNSPECIFIED = 0;
 our $S3CompatibleMetadata_REQUEST_MODEL_VIRTUAL_HOSTED_STYLE = 1;
 our $S3CompatibleMetadata_REQUEST_MODEL_PATH_STYLE = 2;
 
-# Enum: S3CompatibleMetadata::NetworkProtocol
+# Enum: Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::NetworkProtocol
+{
+    package Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::NetworkProtocol;
+    use constant {
+        NETWORK_PROTOCOL_UNSPECIFIED => 0,
+        NETWORK_PROTOCOL_HTTPS => 1,
+        NETWORK_PROTOCOL_HTTP => 2,
+    };
+}
 our $S3CompatibleMetadata_NETWORK_PROTOCOL_UNSPECIFIED = 0;
 our $S3CompatibleMetadata_NETWORK_PROTOCOL_HTTPS = 1;
 our $S3CompatibleMetadata_NETWORK_PROTOCOL_HTTP = 2;
 
-# Enum: S3CompatibleMetadata::ListApi
+# Enum: Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::ListApi
+{
+    package Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::ListApi;
+    use constant {
+        LIST_API_UNSPECIFIED => 0,
+        LIST_OBJECTS_V2 => 1,
+        LIST_OBJECTS => 2,
+    };
+}
 our $S3CompatibleMetadata_LIST_API_UNSPECIFIED = 0;
 our $S3CompatibleMetadata_LIST_OBJECTS_V2 = 1;
 our $S3CompatibleMetadata_LIST_OBJECTS = 2;
@@ -1467,7 +1499,16 @@ our $S3CompatibleMetadata_LIST_OBJECTS = 2;
     # Field: state Type: 14 (.google.storagetransfer.v1.AgentPool.State)
     # Field: bandwidth_limit Type: 11 (.google.storagetransfer.v1.AgentPool.BandwidthLimit)
 
-# Enum: AgentPool::State
+# Enum: Google::Storagetransfer::V1::TransferTypes::AgentPool::State
+{
+    package Google::Storagetransfer::V1::TransferTypes::AgentPool::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        CREATED => 2,
+        DELETING => 3,
+    };
+}
 our $AgentPool_STATE_UNSPECIFIED = 0;
 our $AgentPool_CREATING = 1;
 our $AgentPool_CREATED = 2;
@@ -1481,7 +1522,16 @@ our $AgentPool_DELETING = 3;
     # Field: overwrite_when Type: 14 (.google.storagetransfer.v1.TransferOptions.OverwriteWhen)
     # Field: metadata_options Type: 11 (.google.storagetransfer.v1.MetadataOptions)
 
-# Enum: TransferOptions::OverwriteWhen
+# Enum: Google::Storagetransfer::V1::TransferTypes::TransferOptions::OverwriteWhen
+{
+    package Google::Storagetransfer::V1::TransferTypes::TransferOptions::OverwriteWhen;
+    use constant {
+        OVERWRITE_WHEN_UNSPECIFIED => 0,
+        DIFFERENT => 1,
+        NEVER => 2,
+        ALWAYS => 3,
+    };
+}
 our $TransferOptions_OVERWRITE_WHEN_UNSPECIFIED = 0;
 our $TransferOptions_DIFFERENT = 1;
 our $TransferOptions_NEVER = 2;
@@ -1524,32 +1574,84 @@ our $TransferOptions_ALWAYS = 3;
     # Field: kms_key Type: 14 (.google.storagetransfer.v1.MetadataOptions.KmsKey)
     # Field: time_created Type: 14 (.google.storagetransfer.v1.MetadataOptions.TimeCreated)
 
-# Enum: MetadataOptions::Symlink
+# Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Symlink
+{
+    package Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Symlink;
+    use constant {
+        SYMLINK_UNSPECIFIED => 0,
+        SYMLINK_SKIP => 1,
+        SYMLINK_PRESERVE => 2,
+    };
+}
 our $MetadataOptions_SYMLINK_UNSPECIFIED = 0;
 our $MetadataOptions_SYMLINK_SKIP = 1;
 our $MetadataOptions_SYMLINK_PRESERVE = 2;
 
-# Enum: MetadataOptions::Mode
+# Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Mode
+{
+    package Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        MODE_SKIP => 1,
+        MODE_PRESERVE => 2,
+    };
+}
 our $MetadataOptions_MODE_UNSPECIFIED = 0;
 our $MetadataOptions_MODE_SKIP = 1;
 our $MetadataOptions_MODE_PRESERVE = 2;
 
-# Enum: MetadataOptions::GID
+# Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::GID
+{
+    package Google::Storagetransfer::V1::TransferTypes::MetadataOptions::GID;
+    use constant {
+        GID_UNSPECIFIED => 0,
+        GID_SKIP => 1,
+        GID_NUMBER => 2,
+    };
+}
 our $MetadataOptions_GID_UNSPECIFIED = 0;
 our $MetadataOptions_GID_SKIP = 1;
 our $MetadataOptions_GID_NUMBER = 2;
 
-# Enum: MetadataOptions::UID
+# Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::UID
+{
+    package Google::Storagetransfer::V1::TransferTypes::MetadataOptions::UID;
+    use constant {
+        UID_UNSPECIFIED => 0,
+        UID_SKIP => 1,
+        UID_NUMBER => 2,
+    };
+}
 our $MetadataOptions_UID_UNSPECIFIED = 0;
 our $MetadataOptions_UID_SKIP = 1;
 our $MetadataOptions_UID_NUMBER = 2;
 
-# Enum: MetadataOptions::Acl
+# Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Acl
+{
+    package Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Acl;
+    use constant {
+        ACL_UNSPECIFIED => 0,
+        ACL_DESTINATION_BUCKET_DEFAULT => 1,
+        ACL_PRESERVE => 2,
+    };
+}
 our $MetadataOptions_ACL_UNSPECIFIED = 0;
 our $MetadataOptions_ACL_DESTINATION_BUCKET_DEFAULT = 1;
 our $MetadataOptions_ACL_PRESERVE = 2;
 
-# Enum: MetadataOptions::StorageClass
+# Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::StorageClass
+{
+    package Google::Storagetransfer::V1::TransferTypes::MetadataOptions::StorageClass;
+    use constant {
+        STORAGE_CLASS_UNSPECIFIED => 0,
+        STORAGE_CLASS_DESTINATION_BUCKET_DEFAULT => 1,
+        STORAGE_CLASS_PRESERVE => 2,
+        STORAGE_CLASS_STANDARD => 3,
+        STORAGE_CLASS_NEARLINE => 4,
+        STORAGE_CLASS_COLDLINE => 5,
+        STORAGE_CLASS_ARCHIVE => 6,
+    };
+}
 our $MetadataOptions_STORAGE_CLASS_UNSPECIFIED = 0;
 our $MetadataOptions_STORAGE_CLASS_DESTINATION_BUCKET_DEFAULT = 1;
 our $MetadataOptions_STORAGE_CLASS_PRESERVE = 2;
@@ -1558,17 +1660,41 @@ our $MetadataOptions_STORAGE_CLASS_NEARLINE = 4;
 our $MetadataOptions_STORAGE_CLASS_COLDLINE = 5;
 our $MetadataOptions_STORAGE_CLASS_ARCHIVE = 6;
 
-# Enum: MetadataOptions::TemporaryHold
+# Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TemporaryHold
+{
+    package Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TemporaryHold;
+    use constant {
+        TEMPORARY_HOLD_UNSPECIFIED => 0,
+        TEMPORARY_HOLD_SKIP => 1,
+        TEMPORARY_HOLD_PRESERVE => 2,
+    };
+}
 our $MetadataOptions_TEMPORARY_HOLD_UNSPECIFIED = 0;
 our $MetadataOptions_TEMPORARY_HOLD_SKIP = 1;
 our $MetadataOptions_TEMPORARY_HOLD_PRESERVE = 2;
 
-# Enum: MetadataOptions::KmsKey
+# Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::KmsKey
+{
+    package Google::Storagetransfer::V1::TransferTypes::MetadataOptions::KmsKey;
+    use constant {
+        KMS_KEY_UNSPECIFIED => 0,
+        KMS_KEY_DESTINATION_BUCKET_DEFAULT => 1,
+        KMS_KEY_PRESERVE => 2,
+    };
+}
 our $MetadataOptions_KMS_KEY_UNSPECIFIED = 0;
 our $MetadataOptions_KMS_KEY_DESTINATION_BUCKET_DEFAULT = 1;
 our $MetadataOptions_KMS_KEY_PRESERVE = 2;
 
-# Enum: MetadataOptions::TimeCreated
+# Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TimeCreated
+{
+    package Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TimeCreated;
+    use constant {
+        TIME_CREATED_UNSPECIFIED => 0,
+        TIME_CREATED_SKIP => 1,
+        TIME_CREATED_PRESERVE_AS_CUSTOM_TIME => 2,
+    };
+}
 our $MetadataOptions_TIME_CREATED_UNSPECIFIED = 0;
 our $MetadataOptions_TIME_CREATED_SKIP = 1;
 our $MetadataOptions_TIME_CREATED_PRESERVE_AS_CUSTOM_TIME = 2;
@@ -1609,7 +1735,16 @@ our $MetadataOptions_TIME_CREATED_PRESERVE_AS_CUSTOM_TIME = 2;
     # Field: deletion_time Type: 11 (.google.protobuf.Timestamp)
     # Field: latest_operation_name Type: 9 ()
 
-# Enum: TransferJob::Status
+# Enum: Google::Storagetransfer::V1::TransferTypes::TransferJob::Status
+{
+    package Google::Storagetransfer::V1::TransferTypes::TransferJob::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+        DELETED => 3,
+    };
+}
 our $TransferJob_STATUS_UNSPECIFIED = 0;
 our $TransferJob_ENABLED = 1;
 our $TransferJob_DISABLED = 2;
@@ -1656,13 +1791,30 @@ our $TransferJob_DELETED = 3;
     # Field: event_types Type: 14 (.google.storagetransfer.v1.NotificationConfig.EventType)
     # Field: payload_format Type: 14 (.google.storagetransfer.v1.NotificationConfig.PayloadFormat)
 
-# Enum: NotificationConfig::EventType
+# Enum: Google::Storagetransfer::V1::TransferTypes::NotificationConfig::EventType
+{
+    package Google::Storagetransfer::V1::TransferTypes::NotificationConfig::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        TRANSFER_OPERATION_SUCCESS => 1,
+        TRANSFER_OPERATION_FAILED => 2,
+        TRANSFER_OPERATION_ABORTED => 3,
+    };
+}
 our $NotificationConfig_EVENT_TYPE_UNSPECIFIED = 0;
 our $NotificationConfig_TRANSFER_OPERATION_SUCCESS = 1;
 our $NotificationConfig_TRANSFER_OPERATION_FAILED = 2;
 our $NotificationConfig_TRANSFER_OPERATION_ABORTED = 3;
 
-# Enum: NotificationConfig::PayloadFormat
+# Enum: Google::Storagetransfer::V1::TransferTypes::NotificationConfig::PayloadFormat
+{
+    package Google::Storagetransfer::V1::TransferTypes::NotificationConfig::PayloadFormat;
+    use constant {
+        PAYLOAD_FORMAT_UNSPECIFIED => 0,
+        NONE => 1,
+        JSON => 2,
+    };
+}
 our $NotificationConfig_PAYLOAD_FORMAT_UNSPECIFIED = 0;
 our $NotificationConfig_NONE = 1;
 our $NotificationConfig_JSON = 2;
@@ -1673,13 +1825,31 @@ our $NotificationConfig_JSON = 2;
     # Field: log_action_states Type: 14 (.google.storagetransfer.v1.LoggingConfig.LoggableActionState)
     # Field: enable_onprem_gcs_transfer_logs Type: 8 ()
 
-# Enum: LoggingConfig::LoggableAction
+# Enum: Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableAction
+{
+    package Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableAction;
+    use constant {
+        LOGGABLE_ACTION_UNSPECIFIED => 0,
+        FIND => 1,
+        DELETE => 2,
+        COPY => 3,
+    };
+}
 our $LoggingConfig_LOGGABLE_ACTION_UNSPECIFIED = 0;
 our $LoggingConfig_FIND = 1;
 our $LoggingConfig_DELETE = 2;
 our $LoggingConfig_COPY = 3;
 
-# Enum: LoggingConfig::LoggableActionState
+# Enum: Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableActionState
+{
+    package Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableActionState;
+    use constant {
+        LOGGABLE_ACTION_STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+        SKIPPED => 3,
+    };
+}
 our $LoggingConfig_LOGGABLE_ACTION_STATE_UNSPECIFIED = 0;
 our $LoggingConfig_SUCCEEDED = 1;
 our $LoggingConfig_FAILED = 2;
@@ -1699,7 +1869,20 @@ our $LoggingConfig_SKIPPED = 3;
     # Field: error_breakdowns Type: 11 (.google.storagetransfer.v1.ErrorSummary)
     # Field: transfer_job_name Type: 9 ()
 
-# Enum: TransferOperation::Status
+# Enum: Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status
+{
+    package Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        PAUSED => 2,
+        SUCCESS => 3,
+        FAILED => 4,
+        ABORTED => 5,
+        QUEUED => 6,
+        SUSPENDING => 7,
+    };
+}
 our $TransferOperation_STATUS_UNSPECIFIED = 0;
 our $TransferOperation_IN_PROGRESS = 1;
 our $TransferOperation_PAUSED = 2;
@@ -2409,51 +2592,59 @@ Transfer Service will attempt to determine the right API to use.
 
 =back
 
-=head3 Enum: S3CompatibleMetadata::AuthMethod
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::AuthMethod
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::AuthMethod> (e.g. C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::AuthMethod::AUTH_METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTH_METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::AuthMethod::AUTH_METHOD_UNSPECIFIED> => C<0>
 
-=item * C<AUTH_METHOD_AWS_SIGNATURE_V4> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::AuthMethod::AUTH_METHOD_AWS_SIGNATURE_V4> => C<1>
 
-=item * C<AUTH_METHOD_AWS_SIGNATURE_V2> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::AuthMethod::AUTH_METHOD_AWS_SIGNATURE_V2> => C<2>
 
 =back
 
-=head3 Enum: S3CompatibleMetadata::RequestModel
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::RequestModel
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::RequestModel> (e.g. C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::RequestModel::REQUEST_MODEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REQUEST_MODEL_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::RequestModel::REQUEST_MODEL_UNSPECIFIED> => C<0>
 
-=item * C<REQUEST_MODEL_VIRTUAL_HOSTED_STYLE> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::RequestModel::REQUEST_MODEL_VIRTUAL_HOSTED_STYLE> => C<1>
 
-=item * C<REQUEST_MODEL_PATH_STYLE> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::RequestModel::REQUEST_MODEL_PATH_STYLE> => C<2>
 
 =back
 
-=head3 Enum: S3CompatibleMetadata::NetworkProtocol
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::NetworkProtocol
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::NetworkProtocol> (e.g. C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::NetworkProtocol::NETWORK_PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NETWORK_PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::NetworkProtocol::NETWORK_PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<NETWORK_PROTOCOL_HTTPS> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::NetworkProtocol::NETWORK_PROTOCOL_HTTPS> => C<1>
 
-=item * C<NETWORK_PROTOCOL_HTTP> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::NetworkProtocol::NETWORK_PROTOCOL_HTTP> => C<2>
 
 =back
 
-=head3 Enum: S3CompatibleMetadata::ListApi
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::ListApi
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::ListApi> (e.g. C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::ListApi::LIST_API_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LIST_API_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::ListApi::LIST_API_UNSPECIFIED> => C<0>
 
-=item * C<LIST_OBJECTS_V2> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::ListApi::LIST_OBJECTS_V2> => C<1>
 
-=item * C<LIST_OBJECTS> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::S3CompatibleMetadata::ListApi::LIST_OBJECTS> => C<2>
 
 =back
 
@@ -2496,17 +2687,19 @@ default value is set as 'No Limit'.
 
 =back
 
-=head3 Enum: AgentPool::State
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::AgentPool::State
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::AgentPool::State> (e.g. C<Google::Storagetransfer::V1::TransferTypes::AgentPool::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::AgentPool::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::AgentPool::State::CREATING> => C<1>
 
-=item * C<CREATED> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::AgentPool::State::CREATED> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Storagetransfer::V1::TransferTypes::AgentPool::State::DELETING> => C<3>
 
 =back
 
@@ -2566,17 +2759,19 @@ Represents the selected metadata options for a transfer job.
 
 =back
 
-=head3 Enum: TransferOptions::OverwriteWhen
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::TransferOptions::OverwriteWhen
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::TransferOptions::OverwriteWhen> (e.g. C<Google::Storagetransfer::V1::TransferTypes::TransferOptions::OverwriteWhen::OVERWRITE_WHEN_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OVERWRITE_WHEN_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferOptions::OverwriteWhen::OVERWRITE_WHEN_UNSPECIFIED> => C<0>
 
-=item * C<DIFFERENT> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferOptions::OverwriteWhen::DIFFERENT> => C<1>
 
-=item * C<NEVER> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferOptions::OverwriteWhen::NEVER> => C<2>
 
-=item * C<ALWAYS> => C<3>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferOptions::OverwriteWhen::ALWAYS> => C<3>
 
 =back
 
@@ -2829,119 +3024,137 @@ Cloud Storage, Amazon S3, S3-compatible storage, and Azure sources.
 
 =back
 
-=head3 Enum: MetadataOptions::Symlink
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Symlink
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Symlink> (e.g. C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Symlink::SYMLINK_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SYMLINK_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Symlink::SYMLINK_UNSPECIFIED> => C<0>
 
-=item * C<SYMLINK_SKIP> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Symlink::SYMLINK_SKIP> => C<1>
 
-=item * C<SYMLINK_PRESERVE> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Symlink::SYMLINK_PRESERVE> => C<2>
 
 =back
 
-=head3 Enum: MetadataOptions::Mode
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Mode
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Mode> (e.g. C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<MODE_SKIP> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Mode::MODE_SKIP> => C<1>
 
-=item * C<MODE_PRESERVE> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Mode::MODE_PRESERVE> => C<2>
 
 =back
 
-=head3 Enum: MetadataOptions::GID
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::GID
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::GID> (e.g. C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::GID::GID_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GID_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::GID::GID_UNSPECIFIED> => C<0>
 
-=item * C<GID_SKIP> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::GID::GID_SKIP> => C<1>
 
-=item * C<GID_NUMBER> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::GID::GID_NUMBER> => C<2>
 
 =back
 
-=head3 Enum: MetadataOptions::UID
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::UID
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::UID> (e.g. C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::UID::UID_UNSPECIFIED>).
 
 =over 4
 
-=item * C<UID_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::UID::UID_UNSPECIFIED> => C<0>
 
-=item * C<UID_SKIP> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::UID::UID_SKIP> => C<1>
 
-=item * C<UID_NUMBER> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::UID::UID_NUMBER> => C<2>
 
 =back
 
-=head3 Enum: MetadataOptions::Acl
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Acl
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Acl> (e.g. C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Acl::ACL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACL_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Acl::ACL_UNSPECIFIED> => C<0>
 
-=item * C<ACL_DESTINATION_BUCKET_DEFAULT> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Acl::ACL_DESTINATION_BUCKET_DEFAULT> => C<1>
 
-=item * C<ACL_PRESERVE> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::Acl::ACL_PRESERVE> => C<2>
 
 =back
 
-=head3 Enum: MetadataOptions::StorageClass
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::StorageClass
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::StorageClass> (e.g. C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::StorageClass::STORAGE_CLASS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_CLASS_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::StorageClass::STORAGE_CLASS_UNSPECIFIED> => C<0>
 
-=item * C<STORAGE_CLASS_DESTINATION_BUCKET_DEFAULT> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::StorageClass::STORAGE_CLASS_DESTINATION_BUCKET_DEFAULT> => C<1>
 
-=item * C<STORAGE_CLASS_PRESERVE> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::StorageClass::STORAGE_CLASS_PRESERVE> => C<2>
 
-=item * C<STORAGE_CLASS_STANDARD> => C<3>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::StorageClass::STORAGE_CLASS_STANDARD> => C<3>
 
-=item * C<STORAGE_CLASS_NEARLINE> => C<4>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::StorageClass::STORAGE_CLASS_NEARLINE> => C<4>
 
-=item * C<STORAGE_CLASS_COLDLINE> => C<5>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::StorageClass::STORAGE_CLASS_COLDLINE> => C<5>
 
-=item * C<STORAGE_CLASS_ARCHIVE> => C<6>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::StorageClass::STORAGE_CLASS_ARCHIVE> => C<6>
 
 =back
 
-=head3 Enum: MetadataOptions::TemporaryHold
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TemporaryHold
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TemporaryHold> (e.g. C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TemporaryHold::TEMPORARY_HOLD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TEMPORARY_HOLD_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TemporaryHold::TEMPORARY_HOLD_UNSPECIFIED> => C<0>
 
-=item * C<TEMPORARY_HOLD_SKIP> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TemporaryHold::TEMPORARY_HOLD_SKIP> => C<1>
 
-=item * C<TEMPORARY_HOLD_PRESERVE> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TemporaryHold::TEMPORARY_HOLD_PRESERVE> => C<2>
 
 =back
 
-=head3 Enum: MetadataOptions::KmsKey
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::KmsKey
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::KmsKey> (e.g. C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::KmsKey::KMS_KEY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KMS_KEY_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::KmsKey::KMS_KEY_UNSPECIFIED> => C<0>
 
-=item * C<KMS_KEY_DESTINATION_BUCKET_DEFAULT> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::KmsKey::KMS_KEY_DESTINATION_BUCKET_DEFAULT> => C<1>
 
-=item * C<KMS_KEY_PRESERVE> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::KmsKey::KMS_KEY_PRESERVE> => C<2>
 
 =back
 
-=head3 Enum: MetadataOptions::TimeCreated
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TimeCreated
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TimeCreated> (e.g. C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TimeCreated::TIME_CREATED_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIME_CREATED_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TimeCreated::TIME_CREATED_UNSPECIFIED> => C<0>
 
-=item * C<TIME_CREATED_SKIP> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TimeCreated::TIME_CREATED_SKIP> => C<1>
 
-=item * C<TIME_CREATED_PRESERVE_AS_CUSTOM_TIME> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::MetadataOptions::TimeCreated::TIME_CREATED_PRESERVE_AS_CUSTOM_TIME> => C<2>
 
 =back
 
@@ -3257,17 +3470,19 @@ Present if a TransferOperation has been created for this JobConfig.
 
 =back
 
-=head3 Enum: TransferJob::Status
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::TransferJob::Status
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::TransferJob::Status> (e.g. C<Google::Storagetransfer::V1::TransferTypes::TransferJob::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferJob::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferJob::Status::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferJob::Status::DISABLED> => C<2>
 
-=item * C<DELETED> => C<3>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferJob::Status::DELETED> => C<3>
 
 =back
 
@@ -3543,29 +3758,33 @@ Required. The desired format of the notification message payloads.
 
 =back
 
-=head3 Enum: NotificationConfig::EventType
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::NotificationConfig::EventType
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::NotificationConfig::EventType> (e.g. C<Google::Storagetransfer::V1::TransferTypes::NotificationConfig::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::NotificationConfig::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TRANSFER_OPERATION_SUCCESS> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::NotificationConfig::EventType::TRANSFER_OPERATION_SUCCESS> => C<1>
 
-=item * C<TRANSFER_OPERATION_FAILED> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::NotificationConfig::EventType::TRANSFER_OPERATION_FAILED> => C<2>
 
-=item * C<TRANSFER_OPERATION_ABORTED> => C<3>
+=item * C<Google::Storagetransfer::V1::TransferTypes::NotificationConfig::EventType::TRANSFER_OPERATION_ABORTED> => C<3>
 
 =back
 
-=head3 Enum: NotificationConfig::PayloadFormat
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::NotificationConfig::PayloadFormat
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::NotificationConfig::PayloadFormat> (e.g. C<Google::Storagetransfer::V1::TransferTypes::NotificationConfig::PayloadFormat::PAYLOAD_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PAYLOAD_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::NotificationConfig::PayloadFormat::PAYLOAD_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::NotificationConfig::PayloadFormat::NONE> => C<1>
 
-=item * C<JSON> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::NotificationConfig::PayloadFormat::JSON> => C<2>
 
 =back
 
@@ -3610,31 +3829,35 @@ are set, Cloud Logging will also be enabled for this transfer.
 
 =back
 
-=head3 Enum: LoggingConfig::LoggableAction
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableAction
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableAction> (e.g. C<Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableAction::LOGGABLE_ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOGGABLE_ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableAction::LOGGABLE_ACTION_UNSPECIFIED> => C<0>
 
-=item * C<FIND> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableAction::FIND> => C<1>
 
-=item * C<DELETE> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableAction::DELETE> => C<2>
 
-=item * C<COPY> => C<3>
+=item * C<Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableAction::COPY> => C<3>
 
 =back
 
-=head3 Enum: LoggingConfig::LoggableActionState
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableActionState
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableActionState> (e.g. C<Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableActionState::LOGGABLE_ACTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOGGABLE_ACTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableActionState::LOGGABLE_ACTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableActionState::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableActionState::FAILED> => C<2>
 
-=item * C<SKIPPED> => C<3>
+=item * C<Google::Storagetransfer::V1::TransferTypes::LoggingConfig::LoggableActionState::SKIPPED> => C<3>
 
 =back
 
@@ -3716,25 +3939,27 @@ The name of the transfer job that triggers this transfer operation.
 
 =back
 
-=head3 Enum: TransferOperation::Status
+=head3 Enum: Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status
+
+Enum values are exposed as constants in C<Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status> (e.g. C<Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status::IN_PROGRESS> => C<1>
 
-=item * C<PAUSED> => C<2>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status::PAUSED> => C<2>
 
-=item * C<SUCCESS> => C<3>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status::SUCCESS> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status::FAILED> => C<4>
 
-=item * C<ABORTED> => C<5>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status::ABORTED> => C<5>
 
-=item * C<QUEUED> => C<6>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status::QUEUED> => C<6>
 
-=item * C<SUSPENDING> => C<7>
+=item * C<Google::Storagetransfer::V1::TransferTypes::TransferOperation::Status::SUSPENDING> => C<7>
 
 =back
 

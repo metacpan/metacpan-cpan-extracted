@@ -11,13 +11,13 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Networkconnectivity::V1::Common;
-use Google::Cloud::Networkconnectivity::V1::InternalRange;
+use Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation;
 use Google::Cloud::Networkconnectivity::V1::Hub;
+use Google::Cloud::Networkconnectivity::V1::InternalRange;
 use Google::Cloud::Networkconnectivity::V1::DataTransfer;
 use Google::Cloud::Networkconnectivity::V1::PolicyBasedRouting;
-use Google::Cloud::Networkconnectivity::V1::CrossNetworkAutomation;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

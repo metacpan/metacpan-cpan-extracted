@@ -1370,6 +1370,55 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Iam::Admin::V1::Iam::ServiceAccountKeyAlgorithm ===
+{
+    package Google::Iam::Admin::V1::Iam::ServiceAccountKeyAlgorithm;
+    use constant {
+        KEY_ALG_UNSPECIFIED => 0,
+        KEY_ALG_RSA_1024 => 1,
+        KEY_ALG_RSA_2048 => 2,
+    };
+}
+
+# === Enum: Google::Iam::Admin::V1::Iam::ServiceAccountPrivateKeyType ===
+{
+    package Google::Iam::Admin::V1::Iam::ServiceAccountPrivateKeyType;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TYPE_PKCS12_FILE => 1,
+        TYPE_GOOGLE_CREDENTIALS_FILE => 2,
+    };
+}
+
+# === Enum: Google::Iam::Admin::V1::Iam::ServiceAccountPublicKeyType ===
+{
+    package Google::Iam::Admin::V1::Iam::ServiceAccountPublicKeyType;
+    use constant {
+        TYPE_NONE => 0,
+        TYPE_X509_PEM_FILE => 1,
+        TYPE_RAW_PUBLIC_KEY => 2,
+    };
+}
+
+# === Enum: Google::Iam::Admin::V1::Iam::ServiceAccountKeyOrigin ===
+{
+    package Google::Iam::Admin::V1::Iam::ServiceAccountKeyOrigin;
+    use constant {
+        ORIGIN_UNSPECIFIED => 0,
+        USER_PROVIDED => 1,
+        GOOGLE_PROVIDED => 2,
+    };
+}
+
+# === Enum: Google::Iam::Admin::V1::Iam::RoleView ===
+{
+    package Google::Iam::Admin::V1::Iam::RoleView;
+    use constant {
+        BASIC => 0,
+        FULL => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Iam::Admin::V1::Iam::ServiceAccount ===
@@ -1435,7 +1484,15 @@ EOF
     # Field: name Type: 9 ()
     # Field: key_types Type: 14 (.google.iam.admin.v1.ListServiceAccountKeysRequest.KeyType)
 
-# Enum: ListServiceAccountKeysRequest::KeyType
+# Enum: Google::Iam::Admin::V1::Iam::ListServiceAccountKeysRequest::KeyType
+{
+    package Google::Iam::Admin::V1::Iam::ListServiceAccountKeysRequest::KeyType;
+    use constant {
+        KEY_TYPE_UNSPECIFIED => 0,
+        USER_MANAGED => 1,
+        SYSTEM_MANAGED => 2,
+    };
+}
 our $ListServiceAccountKeysRequest_KEY_TYPE_UNSPECIFIED = 0;
 our $ListServiceAccountKeysRequest_USER_MANAGED = 1;
 our $ListServiceAccountKeysRequest_SYSTEM_MANAGED = 2;
@@ -1515,7 +1572,18 @@ our $ListServiceAccountKeysRequest_SYSTEM_MANAGED = 2;
     # Field: etag Type: 12 ()
     # Field: deleted Type: 8 ()
 
-# Enum: Role::RoleLaunchStage
+# Enum: Google::Iam::Admin::V1::Iam::Role::RoleLaunchStage
+{
+    package Google::Iam::Admin::V1::Iam::Role::RoleLaunchStage;
+    use constant {
+        ALPHA => 0,
+        BETA => 1,
+        GA => 2,
+        DEPRECATED => 4,
+        DISABLED => 5,
+        EAP => 6,
+    };
+}
 our $Role_ALPHA = 0;
 our $Role_BETA = 1;
 our $Role_GA = 2;
@@ -1585,13 +1653,30 @@ our $Role_EAP = 6;
     # Field: api_disabled Type: 8 ()
     # Field: primary_permission Type: 9 ()
 
-# Enum: Permission::PermissionLaunchStage
+# Enum: Google::Iam::Admin::V1::Iam::Permission::PermissionLaunchStage
+{
+    package Google::Iam::Admin::V1::Iam::Permission::PermissionLaunchStage;
+    use constant {
+        ALPHA => 0,
+        BETA => 1,
+        GA => 2,
+        DEPRECATED => 3,
+    };
+}
 our $Permission_ALPHA = 0;
 our $Permission_BETA = 1;
 our $Permission_GA = 2;
 our $Permission_DEPRECATED = 3;
 
-# Enum: Permission::CustomRolesSupportLevel
+# Enum: Google::Iam::Admin::V1::Iam::Permission::CustomRolesSupportLevel
+{
+    package Google::Iam::Admin::V1::Iam::Permission::CustomRolesSupportLevel;
+    use constant {
+        SUPPORTED => 0,
+        TESTING => 1,
+        NOT_SUPPORTED => 2,
+    };
+}
 our $Permission_SUPPORTED = 0;
 our $Permission_TESTING = 1;
 our $Permission_NOT_SUPPORTED = 2;
@@ -1629,11 +1714,29 @@ our $Permission_NOT_SUPPORTED = 2;
     # Field: location_offset Type: 5 ()
     # Field: debug_message Type: 9 ()
 
-# Enum: LintResult::Level
+# Enum: Google::Iam::Admin::V1::Iam::LintResult::Level
+{
+    package Google::Iam::Admin::V1::Iam::LintResult::Level;
+    use constant {
+        LEVEL_UNSPECIFIED => 0,
+        CONDITION => 3,
+    };
+}
 our $LintResult_LEVEL_UNSPECIFIED = 0;
 our $LintResult_CONDITION = 3;
 
-# Enum: LintResult::Severity
+# Enum: Google::Iam::Admin::V1::Iam::LintResult::Severity
+{
+    package Google::Iam::Admin::V1::Iam::LintResult::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        ERROR => 1,
+        WARNING => 2,
+        NOTICE => 3,
+        INFO => 4,
+        DEPRECATED => 5,
+    };
+}
 our $LintResult_SEVERITY_UNSPECIFIED = 0;
 our $LintResult_ERROR = 1;
 our $LintResult_WARNING = 2;
@@ -1647,22 +1750,6 @@ our $LintResult_DEPRECATED = 5;
 
 # === Service Client: Google::Iam::Admin::V1::Iam::IAMClient ===
 package Google::Iam::Admin::V1::Iam::IAMClient;
-
-=pod
-
-=head2 Service Client: Google::Iam::Admin::V1::Iam::IAMClient
-
-Client stub representing the remote C<IAM> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<iam.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2117,11 +2204,257 @@ Google::Iam::Admin::V1::Iam - Compiled Protocol Buffers messages for google/iam/
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Iam::Admin::V1::Iam::IAMClient->new();
+    my $resp   = $client->list_service_accounts($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/iam/admin/v1/iam.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Iam::Admin::V1::Iam::IAMClient
+
+gRPC client stub for C<google.iam.admin.v1.IAM> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Iam::Admin::V1::Iam::IAMClient->new(
+        target      => 'iam.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_service_accounts>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.ListServiceAccounts>.
+Accepts a C<Google::Iam::Admin::V1::Iam::ListServiceAccountsRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::ListServiceAccountsResponse> object.
+
+=item * B<get_service_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.GetServiceAccount>.
+Accepts a C<Google::Iam::Admin::V1::Iam::GetServiceAccountRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::ServiceAccount> object.
+
+=item * B<create_service_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.CreateServiceAccount>.
+Accepts a C<Google::Iam::Admin::V1::Iam::CreateServiceAccountRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::ServiceAccount> object.
+
+=item * B<update_service_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.UpdateServiceAccount>.
+Accepts a C<Google::Iam::Admin::V1::Iam::ServiceAccount> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::ServiceAccount> object.
+
+=item * B<patch_service_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.PatchServiceAccount>.
+Accepts a C<Google::Iam::Admin::V1::Iam::PatchServiceAccountRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::ServiceAccount> object.
+
+=item * B<delete_service_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.DeleteServiceAccount>.
+Accepts a C<Google::Iam::Admin::V1::Iam::DeleteServiceAccountRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<undelete_service_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.UndeleteServiceAccount>.
+Accepts a C<Google::Iam::Admin::V1::Iam::UndeleteServiceAccountRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::UndeleteServiceAccountResponse> object.
+
+=item * B<enable_service_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.EnableServiceAccount>.
+Accepts a C<Google::Iam::Admin::V1::Iam::EnableServiceAccountRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<disable_service_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.DisableServiceAccount>.
+Accepts a C<Google::Iam::Admin::V1::Iam::DisableServiceAccountRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_service_account_keys>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.ListServiceAccountKeys>.
+Accepts a C<Google::Iam::Admin::V1::Iam::ListServiceAccountKeysRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::ListServiceAccountKeysResponse> object.
+
+=item * B<get_service_account_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.GetServiceAccountKey>.
+Accepts a C<Google::Iam::Admin::V1::Iam::GetServiceAccountKeyRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::ServiceAccountKey> object.
+
+=item * B<create_service_account_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.CreateServiceAccountKey>.
+Accepts a C<Google::Iam::Admin::V1::Iam::CreateServiceAccountKeyRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::ServiceAccountKey> object.
+
+=item * B<upload_service_account_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.UploadServiceAccountKey>.
+Accepts a C<Google::Iam::Admin::V1::Iam::UploadServiceAccountKeyRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::ServiceAccountKey> object.
+
+=item * B<delete_service_account_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.DeleteServiceAccountKey>.
+Accepts a C<Google::Iam::Admin::V1::Iam::DeleteServiceAccountKeyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<disable_service_account_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.DisableServiceAccountKey>.
+Accepts a C<Google::Iam::Admin::V1::Iam::DisableServiceAccountKeyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<enable_service_account_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.EnableServiceAccountKey>.
+Accepts a C<Google::Iam::Admin::V1::Iam::EnableServiceAccountKeyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<sign_blob>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.SignBlob>.
+Accepts a C<Google::Iam::Admin::V1::Iam::SignBlobRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::SignBlobResponse> object.
+
+=item * B<sign_jwt>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.SignJwt>.
+Accepts a C<Google::Iam::Admin::V1::Iam::SignJwtRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::SignJwtResponse> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<query_grantable_roles>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.QueryGrantableRoles>.
+Accepts a C<Google::Iam::Admin::V1::Iam::QueryGrantableRolesRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::QueryGrantableRolesResponse> object.
+
+=item * B<list_roles>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.ListRoles>.
+Accepts a C<Google::Iam::Admin::V1::Iam::ListRolesRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::ListRolesResponse> object.
+
+=item * B<get_role>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.GetRole>.
+Accepts a C<Google::Iam::Admin::V1::Iam::GetRoleRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::Role> object.
+
+=item * B<create_role>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.CreateRole>.
+Accepts a C<Google::Iam::Admin::V1::Iam::CreateRoleRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::Role> object.
+
+=item * B<update_role>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.UpdateRole>.
+Accepts a C<Google::Iam::Admin::V1::Iam::UpdateRoleRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::Role> object.
+
+=item * B<delete_role>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.DeleteRole>.
+Accepts a C<Google::Iam::Admin::V1::Iam::DeleteRoleRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::Role> object.
+
+=item * B<undelete_role>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.UndeleteRole>.
+Accepts a C<Google::Iam::Admin::V1::Iam::UndeleteRoleRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::Role> object.
+
+=item * B<query_testable_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.QueryTestablePermissions>.
+Accepts a C<Google::Iam::Admin::V1::Iam::QueryTestablePermissionsRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::QueryTestablePermissionsResponse> object.
+
+=item * B<query_auditable_services>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.QueryAuditableServices>.
+Accepts a C<Google::Iam::Admin::V1::Iam::QueryAuditableServicesRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::QueryAuditableServicesResponse> object.
+
+=item * B<lint_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.admin.v1.IAM.LintPolicy>.
+Accepts a C<Google::Iam::Admin::V1::Iam::LintPolicyRequest> object (or hashref) and returns a C<Google::Iam::Admin::V1::Iam::LintPolicyResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Iam::Admin::V1::Iam::ServiceAccountKeyAlgorithm
+
+Enum values are exposed as constants in C<Google::Iam::Admin::V1::Iam::ServiceAccountKeyAlgorithm> (e.g. C<Google::Iam::Admin::V1::Iam::ServiceAccountKeyAlgorithm::KEY_ALG_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Iam::Admin::V1::Iam::ServiceAccountKeyAlgorithm::KEY_ALG_UNSPECIFIED> => C<0>
+
+=item * C<Google::Iam::Admin::V1::Iam::ServiceAccountKeyAlgorithm::KEY_ALG_RSA_1024> => C<1>
+
+=item * C<Google::Iam::Admin::V1::Iam::ServiceAccountKeyAlgorithm::KEY_ALG_RSA_2048> => C<2>
+
+=back
+
+=head2 Google::Iam::Admin::V1::Iam::ServiceAccountPrivateKeyType
+
+Enum values are exposed as constants in C<Google::Iam::Admin::V1::Iam::ServiceAccountPrivateKeyType> (e.g. C<Google::Iam::Admin::V1::Iam::ServiceAccountPrivateKeyType::TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Iam::Admin::V1::Iam::ServiceAccountPrivateKeyType::TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Iam::Admin::V1::Iam::ServiceAccountPrivateKeyType::TYPE_PKCS12_FILE> => C<1>
+
+=item * C<Google::Iam::Admin::V1::Iam::ServiceAccountPrivateKeyType::TYPE_GOOGLE_CREDENTIALS_FILE> => C<2>
+
+=back
+
+=head2 Google::Iam::Admin::V1::Iam::ServiceAccountPublicKeyType
+
+Enum values are exposed as constants in C<Google::Iam::Admin::V1::Iam::ServiceAccountPublicKeyType> (e.g. C<Google::Iam::Admin::V1::Iam::ServiceAccountPublicKeyType::TYPE_NONE>).
+
+=over 4
+
+=item * C<Google::Iam::Admin::V1::Iam::ServiceAccountPublicKeyType::TYPE_NONE> => C<0>
+
+=item * C<Google::Iam::Admin::V1::Iam::ServiceAccountPublicKeyType::TYPE_X509_PEM_FILE> => C<1>
+
+=item * C<Google::Iam::Admin::V1::Iam::ServiceAccountPublicKeyType::TYPE_RAW_PUBLIC_KEY> => C<2>
+
+=back
+
+=head2 Google::Iam::Admin::V1::Iam::ServiceAccountKeyOrigin
+
+Enum values are exposed as constants in C<Google::Iam::Admin::V1::Iam::ServiceAccountKeyOrigin> (e.g. C<Google::Iam::Admin::V1::Iam::ServiceAccountKeyOrigin::ORIGIN_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Iam::Admin::V1::Iam::ServiceAccountKeyOrigin::ORIGIN_UNSPECIFIED> => C<0>
+
+=item * C<Google::Iam::Admin::V1::Iam::ServiceAccountKeyOrigin::USER_PROVIDED> => C<1>
+
+=item * C<Google::Iam::Admin::V1::Iam::ServiceAccountKeyOrigin::GOOGLE_PROVIDED> => C<2>
+
+=back
+
+=head2 Google::Iam::Admin::V1::Iam::RoleView
+
+Enum values are exposed as constants in C<Google::Iam::Admin::V1::Iam::RoleView> (e.g. C<Google::Iam::Admin::V1::Iam::RoleView::BASIC>).
+
+=over 4
+
+=item * C<Google::Iam::Admin::V1::Iam::RoleView::BASIC> => C<0>
+
+=item * C<Google::Iam::Admin::V1::Iam::RoleView::FULL> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -2507,15 +2840,17 @@ is provided, all keys are returned.
 
 =back
 
-=head3 Enum: ListServiceAccountKeysRequest::KeyType
+=head3 Enum: Google::Iam::Admin::V1::Iam::ListServiceAccountKeysRequest::KeyType
+
+Enum values are exposed as constants in C<Google::Iam::Admin::V1::Iam::ListServiceAccountKeysRequest::KeyType> (e.g. C<Google::Iam::Admin::V1::Iam::ListServiceAccountKeysRequest::KeyType::KEY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KEY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Iam::Admin::V1::Iam::ListServiceAccountKeysRequest::KeyType::KEY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<USER_MANAGED> => C<1>
+=item * C<Google::Iam::Admin::V1::Iam::ListServiceAccountKeysRequest::KeyType::USER_MANAGED> => C<1>
 
-=item * C<SYSTEM_MANAGED> => C<2>
+=item * C<Google::Iam::Admin::V1::Iam::ListServiceAccountKeysRequest::KeyType::SYSTEM_MANAGED> => C<2>
 
 =back
 
@@ -3027,21 +3362,23 @@ It will be ignored in calls to CreateRole and UpdateRole.
 
 =back
 
-=head3 Enum: Role::RoleLaunchStage
+=head3 Enum: Google::Iam::Admin::V1::Iam::Role::RoleLaunchStage
+
+Enum values are exposed as constants in C<Google::Iam::Admin::V1::Iam::Role::RoleLaunchStage> (e.g. C<Google::Iam::Admin::V1::Iam::Role::RoleLaunchStage::ALPHA>).
 
 =over 4
 
-=item * C<ALPHA> => C<0>
+=item * C<Google::Iam::Admin::V1::Iam::Role::RoleLaunchStage::ALPHA> => C<0>
 
-=item * C<BETA> => C<1>
+=item * C<Google::Iam::Admin::V1::Iam::Role::RoleLaunchStage::BETA> => C<1>
 
-=item * C<GA> => C<2>
+=item * C<Google::Iam::Admin::V1::Iam::Role::RoleLaunchStage::GA> => C<2>
 
-=item * C<DEPRECATED> => C<4>
+=item * C<Google::Iam::Admin::V1::Iam::Role::RoleLaunchStage::DEPRECATED> => C<4>
 
-=item * C<DISABLED> => C<5>
+=item * C<Google::Iam::Admin::V1::Iam::Role::RoleLaunchStage::DISABLED> => C<5>
 
-=item * C<EAP> => C<6>
+=item * C<Google::Iam::Admin::V1::Iam::Role::RoleLaunchStage::EAP> => C<6>
 
 =back
 
@@ -3520,29 +3857,33 @@ an alias of, and equivalent to, the listed primary_permission.
 
 =back
 
-=head3 Enum: Permission::PermissionLaunchStage
+=head3 Enum: Google::Iam::Admin::V1::Iam::Permission::PermissionLaunchStage
+
+Enum values are exposed as constants in C<Google::Iam::Admin::V1::Iam::Permission::PermissionLaunchStage> (e.g. C<Google::Iam::Admin::V1::Iam::Permission::PermissionLaunchStage::ALPHA>).
 
 =over 4
 
-=item * C<ALPHA> => C<0>
+=item * C<Google::Iam::Admin::V1::Iam::Permission::PermissionLaunchStage::ALPHA> => C<0>
 
-=item * C<BETA> => C<1>
+=item * C<Google::Iam::Admin::V1::Iam::Permission::PermissionLaunchStage::BETA> => C<1>
 
-=item * C<GA> => C<2>
+=item * C<Google::Iam::Admin::V1::Iam::Permission::PermissionLaunchStage::GA> => C<2>
 
-=item * C<DEPRECATED> => C<3>
+=item * C<Google::Iam::Admin::V1::Iam::Permission::PermissionLaunchStage::DEPRECATED> => C<3>
 
 =back
 
-=head3 Enum: Permission::CustomRolesSupportLevel
+=head3 Enum: Google::Iam::Admin::V1::Iam::Permission::CustomRolesSupportLevel
+
+Enum values are exposed as constants in C<Google::Iam::Admin::V1::Iam::Permission::CustomRolesSupportLevel> (e.g. C<Google::Iam::Admin::V1::Iam::Permission::CustomRolesSupportLevel::SUPPORTED>).
 
 =over 4
 
-=item * C<SUPPORTED> => C<0>
+=item * C<Google::Iam::Admin::V1::Iam::Permission::CustomRolesSupportLevel::SUPPORTED> => C<0>
 
-=item * C<TESTING> => C<1>
+=item * C<Google::Iam::Admin::V1::Iam::Permission::CustomRolesSupportLevel::TESTING> => C<1>
 
-=item * C<NOT_SUPPORTED> => C<2>
+=item * C<Google::Iam::Admin::V1::Iam::Permission::CustomRolesSupportLevel::NOT_SUPPORTED> => C<2>
 
 =back
 
@@ -3739,31 +4080,35 @@ Human readable debug message associated with the issue.
 
 =back
 
-=head3 Enum: LintResult::Level
+=head3 Enum: Google::Iam::Admin::V1::Iam::LintResult::Level
+
+Enum values are exposed as constants in C<Google::Iam::Admin::V1::Iam::LintResult::Level> (e.g. C<Google::Iam::Admin::V1::Iam::LintResult::Level::LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Iam::Admin::V1::Iam::LintResult::Level::LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<CONDITION> => C<3>
+=item * C<Google::Iam::Admin::V1::Iam::LintResult::Level::CONDITION> => C<3>
 
 =back
 
-=head3 Enum: LintResult::Severity
+=head3 Enum: Google::Iam::Admin::V1::Iam::LintResult::Severity
+
+Enum values are exposed as constants in C<Google::Iam::Admin::V1::Iam::LintResult::Severity> (e.g. C<Google::Iam::Admin::V1::Iam::LintResult::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Iam::Admin::V1::Iam::LintResult::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<ERROR> => C<1>
+=item * C<Google::Iam::Admin::V1::Iam::LintResult::Severity::ERROR> => C<1>
 
-=item * C<WARNING> => C<2>
+=item * C<Google::Iam::Admin::V1::Iam::LintResult::Severity::WARNING> => C<2>
 
-=item * C<NOTICE> => C<3>
+=item * C<Google::Iam::Admin::V1::Iam::LintResult::Severity::NOTICE> => C<3>
 
-=item * C<INFO> => C<4>
+=item * C<Google::Iam::Admin::V1::Iam::LintResult::Severity::INFO> => C<4>
 
-=item * C<DEPRECATED> => C<5>
+=item * C<Google::Iam::Admin::V1::Iam::LintResult::Severity::DEPRECATED> => C<5>
 
 =back
 

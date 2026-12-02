@@ -551,6 +551,32 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Appengine::V1::Version::InboundServiceType ===
+{
+    package Google::Appengine::V1::Version::InboundServiceType;
+    use constant {
+        INBOUND_SERVICE_UNSPECIFIED => 0,
+        INBOUND_SERVICE_MAIL => 1,
+        INBOUND_SERVICE_MAIL_BOUNCE => 2,
+        INBOUND_SERVICE_XMPP_ERROR => 3,
+        INBOUND_SERVICE_XMPP_MESSAGE => 4,
+        INBOUND_SERVICE_XMPP_SUBSCRIBE => 5,
+        INBOUND_SERVICE_XMPP_PRESENCE => 6,
+        INBOUND_SERVICE_CHANNEL_PRESENCE => 7,
+        INBOUND_SERVICE_WARMUP => 9,
+    };
+}
+
+# === Enum: Google::Appengine::V1::Version::ServingStatus ===
+{
+    package Google::Appengine::V1::Version::ServingStatus;
+    use constant {
+        SERVING_STATUS_UNSPECIFIED => 0,
+        SERVING => 1,
+        STOPPED => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Appengine::V1::Version::Version ===
@@ -603,7 +629,15 @@ EOF
     # Field: rollout_strategy Type: 14 (.google.appengine.v1.EndpointsApiService.RolloutStrategy)
     # Field: disable_trace_sampling Type: 8 ()
 
-# Enum: EndpointsApiService::RolloutStrategy
+# Enum: Google::Appengine::V1::Version::EndpointsApiService::RolloutStrategy
+{
+    package Google::Appengine::V1::Version::EndpointsApiService::RolloutStrategy;
+    use constant {
+        UNSPECIFIED_ROLLOUT_STRATEGY => 0,
+        FIXED => 1,
+        MANAGED => 2,
+    };
+}
 our $EndpointsApiService_UNSPECIFIED_ROLLOUT_STRATEGY = 0;
 our $EndpointsApiService_FIXED = 1;
 our $EndpointsApiService_MANAGED = 2;
@@ -691,7 +725,15 @@ our $EndpointsApiService_MANAGED = 2;
     # Field: name Type: 9 ()
     # Field: egress_setting Type: 14 (.google.appengine.v1.VpcAccessConnector.EgressSetting)
 
-# Enum: VpcAccessConnector::EgressSetting
+# Enum: Google::Appengine::V1::Version::VpcAccessConnector::EgressSetting
+{
+    package Google::Appengine::V1::Version::VpcAccessConnector::EgressSetting;
+    use constant {
+        EGRESS_SETTING_UNSPECIFIED => 0,
+        ALL_TRAFFIC => 1,
+        PRIVATE_IP_RANGES => 2,
+    };
+}
 our $VpcAccessConnector_EGRESS_SETTING_UNSPECIFIED = 0;
 our $VpcAccessConnector_ALL_TRAFFIC = 1;
 our $VpcAccessConnector_PRIVATE_IP_RANGES = 2;
@@ -736,6 +778,48 @@ Google::Appengine::V1::Version - Compiled Protocol Buffers messages for google/a
 Auto-generated L<Protobuf> message classes compiled from C<google/appengine/v1/version.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Appengine::V1::Version::InboundServiceType
+
+Enum values are exposed as constants in C<Google::Appengine::V1::Version::InboundServiceType> (e.g. C<Google::Appengine::V1::Version::InboundServiceType::INBOUND_SERVICE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Appengine::V1::Version::InboundServiceType::INBOUND_SERVICE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Appengine::V1::Version::InboundServiceType::INBOUND_SERVICE_MAIL> => C<1>
+
+=item * C<Google::Appengine::V1::Version::InboundServiceType::INBOUND_SERVICE_MAIL_BOUNCE> => C<2>
+
+=item * C<Google::Appengine::V1::Version::InboundServiceType::INBOUND_SERVICE_XMPP_ERROR> => C<3>
+
+=item * C<Google::Appengine::V1::Version::InboundServiceType::INBOUND_SERVICE_XMPP_MESSAGE> => C<4>
+
+=item * C<Google::Appengine::V1::Version::InboundServiceType::INBOUND_SERVICE_XMPP_SUBSCRIBE> => C<5>
+
+=item * C<Google::Appengine::V1::Version::InboundServiceType::INBOUND_SERVICE_XMPP_PRESENCE> => C<6>
+
+=item * C<Google::Appengine::V1::Version::InboundServiceType::INBOUND_SERVICE_CHANNEL_PRESENCE> => C<7>
+
+=item * C<Google::Appengine::V1::Version::InboundServiceType::INBOUND_SERVICE_WARMUP> => C<9>
+
+=back
+
+=head2 Google::Appengine::V1::Version::ServingStatus
+
+Enum values are exposed as constants in C<Google::Appengine::V1::Version::ServingStatus> (e.g. C<Google::Appengine::V1::Version::ServingStatus::SERVING_STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Appengine::V1::Version::ServingStatus::SERVING_STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Appengine::V1::Version::ServingStatus::SERVING> => C<1>
+
+=item * C<Google::Appengine::V1::Version::ServingStatus::STOPPED> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1131,15 +1215,17 @@ enabled.
 
 =back
 
-=head3 Enum: EndpointsApiService::RolloutStrategy
+=head3 Enum: Google::Appengine::V1::Version::EndpointsApiService::RolloutStrategy
+
+Enum values are exposed as constants in C<Google::Appengine::V1::Version::EndpointsApiService::RolloutStrategy> (e.g. C<Google::Appengine::V1::Version::EndpointsApiService::RolloutStrategy::UNSPECIFIED_ROLLOUT_STRATEGY>).
 
 =over 4
 
-=item * C<UNSPECIFIED_ROLLOUT_STRATEGY> => C<0>
+=item * C<Google::Appengine::V1::Version::EndpointsApiService::RolloutStrategy::UNSPECIFIED_ROLLOUT_STRATEGY> => C<0>
 
-=item * C<FIXED> => C<1>
+=item * C<Google::Appengine::V1::Version::EndpointsApiService::RolloutStrategy::FIXED> => C<1>
 
-=item * C<MANAGED> => C<2>
+=item * C<Google::Appengine::V1::Version::EndpointsApiService::RolloutStrategy::MANAGED> => C<2>
 
 =back
 
@@ -1627,15 +1713,17 @@ through it.
 
 =back
 
-=head3 Enum: VpcAccessConnector::EgressSetting
+=head3 Enum: Google::Appengine::V1::Version::VpcAccessConnector::EgressSetting
+
+Enum values are exposed as constants in C<Google::Appengine::V1::Version::VpcAccessConnector::EgressSetting> (e.g. C<Google::Appengine::V1::Version::VpcAccessConnector::EgressSetting::EGRESS_SETTING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EGRESS_SETTING_UNSPECIFIED> => C<0>
+=item * C<Google::Appengine::V1::Version::VpcAccessConnector::EgressSetting::EGRESS_SETTING_UNSPECIFIED> => C<0>
 
-=item * C<ALL_TRAFFIC> => C<1>
+=item * C<Google::Appengine::V1::Version::VpcAccessConnector::EgressSetting::ALL_TRAFFIC> => C<1>
 
-=item * C<PRIVATE_IP_RANGES> => C<2>
+=item * C<Google::Appengine::V1::Version::VpcAccessConnector::EgressSetting::PRIVATE_IP_RANGES> => C<2>
 
 =back
 

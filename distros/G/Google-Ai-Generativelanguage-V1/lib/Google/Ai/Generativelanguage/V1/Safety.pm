@@ -128,6 +128,25 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Ai::Generativelanguage::V1::Safety::HarmCategory ===
+{
+    package Google::Ai::Generativelanguage::V1::Safety::HarmCategory;
+    use constant {
+        HARM_CATEGORY_UNSPECIFIED => 0,
+        HARM_CATEGORY_DEROGATORY => 1,
+        HARM_CATEGORY_TOXICITY => 2,
+        HARM_CATEGORY_VIOLENCE => 3,
+        HARM_CATEGORY_SEXUAL => 4,
+        HARM_CATEGORY_MEDICAL => 5,
+        HARM_CATEGORY_DANGEROUS => 6,
+        HARM_CATEGORY_HARASSMENT => 7,
+        HARM_CATEGORY_HATE_SPEECH => 8,
+        HARM_CATEGORY_SEXUALLY_EXPLICIT => 9,
+        HARM_CATEGORY_DANGEROUS_CONTENT => 10,
+        HARM_CATEGORY_CIVIC_INTEGRITY => 11,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Ai::Generativelanguage::V1::Safety::SafetyRating ===
@@ -136,7 +155,17 @@ EOF
     # Field: probability Type: 14 (.google.ai.generativelanguage.v1.SafetyRating.HarmProbability)
     # Field: blocked Type: 8 ()
 
-# Enum: SafetyRating::HarmProbability
+# Enum: Google::Ai::Generativelanguage::V1::Safety::SafetyRating::HarmProbability
+{
+    package Google::Ai::Generativelanguage::V1::Safety::SafetyRating::HarmProbability;
+    use constant {
+        HARM_PROBABILITY_UNSPECIFIED => 0,
+        NEGLIGIBLE => 1,
+        LOW => 2,
+        MEDIUM => 3,
+        HIGH => 4,
+    };
+}
 our $SafetyRating_HARM_PROBABILITY_UNSPECIFIED = 0;
 our $SafetyRating_NEGLIGIBLE = 1;
 our $SafetyRating_LOW = 2;
@@ -148,7 +177,18 @@ our $SafetyRating_HIGH = 4;
     # Field: category Type: 14 (.google.ai.generativelanguage.v1.HarmCategory)
     # Field: threshold Type: 14 (.google.ai.generativelanguage.v1.SafetySetting.HarmBlockThreshold)
 
-# Enum: SafetySetting::HarmBlockThreshold
+# Enum: Google::Ai::Generativelanguage::V1::Safety::SafetySetting::HarmBlockThreshold
+{
+    package Google::Ai::Generativelanguage::V1::Safety::SafetySetting::HarmBlockThreshold;
+    use constant {
+        HARM_BLOCK_THRESHOLD_UNSPECIFIED => 0,
+        BLOCK_LOW_AND_ABOVE => 1,
+        BLOCK_MEDIUM_AND_ABOVE => 2,
+        BLOCK_ONLY_HIGH => 3,
+        BLOCK_NONE => 4,
+        OFF => 5,
+    };
+}
 our $SafetySetting_HARM_BLOCK_THRESHOLD_UNSPECIFIED = 0;
 our $SafetySetting_BLOCK_LOW_AND_ABOVE = 1;
 our $SafetySetting_BLOCK_MEDIUM_AND_ABOVE = 2;
@@ -192,6 +232,40 @@ Auto-generated L<Protobuf> message classes compiled from C<google/ai/generativel
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Ai::Generativelanguage::V1::Safety::HarmCategory
+
+Enum values are exposed as constants in C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory> (e.g. C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_DEROGATORY> => C<1>
+
+=item * C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_TOXICITY> => C<2>
+
+=item * C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_VIOLENCE> => C<3>
+
+=item * C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_SEXUAL> => C<4>
+
+=item * C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_MEDICAL> => C<5>
+
+=item * C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_DANGEROUS> => C<6>
+
+=item * C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_HARASSMENT> => C<7>
+
+=item * C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_HATE_SPEECH> => C<8>
+
+=item * C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_SEXUALLY_EXPLICIT> => C<9>
+
+=item * C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_DANGEROUS_CONTENT> => C<10>
+
+=item * C<Google::Ai::Generativelanguage::V1::Safety::HarmCategory::HARM_CATEGORY_CIVIC_INTEGRITY> => C<11>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Ai::Generativelanguage::V1::Safety::SafetyRating
@@ -230,19 +304,21 @@ Was this content blocked because of this rating?
 
 =back
 
-=head3 Enum: SafetyRating::HarmProbability
+=head3 Enum: Google::Ai::Generativelanguage::V1::Safety::SafetyRating::HarmProbability
+
+Enum values are exposed as constants in C<Google::Ai::Generativelanguage::V1::Safety::SafetyRating::HarmProbability> (e.g. C<Google::Ai::Generativelanguage::V1::Safety::SafetyRating::HarmProbability::HARM_PROBABILITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HARM_PROBABILITY_UNSPECIFIED> => C<0>
+=item * C<Google::Ai::Generativelanguage::V1::Safety::SafetyRating::HarmProbability::HARM_PROBABILITY_UNSPECIFIED> => C<0>
 
-=item * C<NEGLIGIBLE> => C<1>
+=item * C<Google::Ai::Generativelanguage::V1::Safety::SafetyRating::HarmProbability::NEGLIGIBLE> => C<1>
 
-=item * C<LOW> => C<2>
+=item * C<Google::Ai::Generativelanguage::V1::Safety::SafetyRating::HarmProbability::LOW> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Ai::Generativelanguage::V1::Safety::SafetyRating::HarmProbability::MEDIUM> => C<3>
 
-=item * C<HIGH> => C<4>
+=item * C<Google::Ai::Generativelanguage::V1::Safety::SafetyRating::HarmProbability::HIGH> => C<4>
 
 =back
 
@@ -273,21 +349,23 @@ Required. Controls the probability threshold at which harm is blocked.
 
 =back
 
-=head3 Enum: SafetySetting::HarmBlockThreshold
+=head3 Enum: Google::Ai::Generativelanguage::V1::Safety::SafetySetting::HarmBlockThreshold
+
+Enum values are exposed as constants in C<Google::Ai::Generativelanguage::V1::Safety::SafetySetting::HarmBlockThreshold> (e.g. C<Google::Ai::Generativelanguage::V1::Safety::SafetySetting::HarmBlockThreshold::HARM_BLOCK_THRESHOLD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HARM_BLOCK_THRESHOLD_UNSPECIFIED> => C<0>
+=item * C<Google::Ai::Generativelanguage::V1::Safety::SafetySetting::HarmBlockThreshold::HARM_BLOCK_THRESHOLD_UNSPECIFIED> => C<0>
 
-=item * C<BLOCK_LOW_AND_ABOVE> => C<1>
+=item * C<Google::Ai::Generativelanguage::V1::Safety::SafetySetting::HarmBlockThreshold::BLOCK_LOW_AND_ABOVE> => C<1>
 
-=item * C<BLOCK_MEDIUM_AND_ABOVE> => C<2>
+=item * C<Google::Ai::Generativelanguage::V1::Safety::SafetySetting::HarmBlockThreshold::BLOCK_MEDIUM_AND_ABOVE> => C<2>
 
-=item * C<BLOCK_ONLY_HIGH> => C<3>
+=item * C<Google::Ai::Generativelanguage::V1::Safety::SafetySetting::HarmBlockThreshold::BLOCK_ONLY_HIGH> => C<3>
 
-=item * C<BLOCK_NONE> => C<4>
+=item * C<Google::Ai::Generativelanguage::V1::Safety::SafetySetting::HarmBlockThreshold::BLOCK_NONE> => C<4>
 
-=item * C<OFF> => C<5>
+=item * C<Google::Ai::Generativelanguage::V1::Safety::SafetySetting::HarmBlockThreshold::OFF> => C<5>
 
 =back
 

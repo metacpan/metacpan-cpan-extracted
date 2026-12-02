@@ -1,6 +1,6 @@
 package Kubernetes::Comb::CRD::Comb;
 # ABSTRACT: The Comb custom resource
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 use IO::K8s::APIObject
   api_version     => 'comb.internal/v1',
@@ -58,7 +58,7 @@ Kubernetes::Comb::CRD::Comb - The Comb custom resource
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

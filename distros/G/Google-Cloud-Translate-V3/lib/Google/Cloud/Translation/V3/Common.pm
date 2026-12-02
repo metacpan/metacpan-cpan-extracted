@@ -123,6 +123,19 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Translation::V3::Common::OperationState ===
+{
+    package Google::Cloud::Translation::V3::Common::OperationState;
+    use constant {
+        OPERATION_STATE_UNSPECIFIED => 0,
+        OPERATION_STATE_RUNNING => 1,
+        OPERATION_STATE_SUCCEEDED => 2,
+        OPERATION_STATE_FAILED => 3,
+        OPERATION_STATE_CANCELLING => 4,
+        OPERATION_STATE_CANCELLED => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Translation::V3::Common::GcsInputSource ===
@@ -184,6 +197,28 @@ Google::Cloud::Translation::V3::Common - Compiled Protocol Buffers messages for 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/translate/v3/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Translation::V3::Common::OperationState
+
+Enum values are exposed as constants in C<Google::Cloud::Translation::V3::Common::OperationState> (e.g. C<Google::Cloud::Translation::V3::Common::OperationState::OPERATION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Translation::V3::Common::OperationState::OPERATION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Translation::V3::Common::OperationState::OPERATION_STATE_RUNNING> => C<1>
+
+=item * C<Google::Cloud::Translation::V3::Common::OperationState::OPERATION_STATE_SUCCEEDED> => C<2>
+
+=item * C<Google::Cloud::Translation::V3::Common::OperationState::OPERATION_STATE_FAILED> => C<3>
+
+=item * C<Google::Cloud::Translation::V3::Common::OperationState::OPERATION_STATE_CANCELLING> => C<4>
+
+=item * C<Google::Cloud::Translation::V3::Common::OperationState::OPERATION_STATE_CANCELLED> => C<5>
+
+=back
 
 =head1 MESSAGES
 

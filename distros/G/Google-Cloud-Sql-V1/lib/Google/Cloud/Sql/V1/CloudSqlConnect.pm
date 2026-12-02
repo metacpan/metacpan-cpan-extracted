@@ -266,13 +266,29 @@ EOF
     # Field: mdx_protocol_support Type: 14 (.google.cloud.sql.v1.ConnectSettings.MdxProtocolSupport)
     # Field: connection_name Type: 9 ()
 
-# Enum: ConnectSettings::CaMode
+# Enum: Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::CaMode
+{
+    package Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::CaMode;
+    use constant {
+        CA_MODE_UNSPECIFIED => 0,
+        GOOGLE_MANAGED_INTERNAL_CA => 1,
+        GOOGLE_MANAGED_CAS_CA => 2,
+        CUSTOMER_MANAGED_CAS_CA => 3,
+    };
+}
 our $ConnectSettings_CA_MODE_UNSPECIFIED = 0;
 our $ConnectSettings_GOOGLE_MANAGED_INTERNAL_CA = 1;
 our $ConnectSettings_GOOGLE_MANAGED_CAS_CA = 2;
 our $ConnectSettings_CUSTOMER_MANAGED_CAS_CA = 3;
 
-# Enum: ConnectSettings::MdxProtocolSupport
+# Enum: Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::MdxProtocolSupport
+{
+    package Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::MdxProtocolSupport;
+    use constant {
+        MDX_PROTOCOL_SUPPORT_UNSPECIFIED => 0,
+        CLIENT_PROTOCOL_TYPE => 1,
+    };
+}
 our $ConnectSettings_MDX_PROTOCOL_SUPPORT_UNSPECIFIED = 0;
 our $ConnectSettings_CLIENT_PROTOCOL_TYPE = 1;
 
@@ -291,22 +307,6 @@ our $ConnectSettings_CLIENT_PROTOCOL_TYPE = 1;
 
 # === Service Client: Google::Cloud::Sql::V1::CloudSqlConnect::SqlConnectServiceClient ===
 package Google::Cloud::Sql::V1::CloudSqlConnect::SqlConnectServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Sql::V1::CloudSqlConnect::SqlConnectServiceClient
-
-Client stub representing the remote C<SqlConnectService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<sql.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -396,11 +396,47 @@ Google::Cloud::Sql::V1::CloudSqlConnect - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Sql::V1::CloudSqlConnect::SqlConnectServiceClient->new();
+    my $resp   = $client->get_connect_settings($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/sql/v1/cloud_sql_connect.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Sql::V1::CloudSqlConnect::SqlConnectServiceClient
+
+gRPC client stub for C<google.cloud.sql.v1.SqlConnectService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Sql::V1::CloudSqlConnect::SqlConnectServiceClient->new(
+        target      => 'sql.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_connect_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlConnectService.GetConnectSettings>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlConnect::GetConnectSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings> object.
+
+=item * B<resolve_connect_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlConnectService.ResolveConnectSettings>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlConnect::ResolveConnectSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings> object.
+
+=item * B<generate_ephemeral_cert>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlConnectService.GenerateEphemeralCert>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlConnect::GenerateEphemeralCertRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlConnect::GenerateEphemeralCertResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -581,27 +617,31 @@ connection strings, in the format project:region:instance.
 
 =back
 
-=head3 Enum: ConnectSettings::CaMode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::CaMode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::CaMode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::CaMode::CA_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CA_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::CaMode::CA_MODE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_MANAGED_INTERNAL_CA> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::CaMode::GOOGLE_MANAGED_INTERNAL_CA> => C<1>
 
-=item * C<GOOGLE_MANAGED_CAS_CA> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::CaMode::GOOGLE_MANAGED_CAS_CA> => C<2>
 
-=item * C<CUSTOMER_MANAGED_CAS_CA> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::CaMode::CUSTOMER_MANAGED_CAS_CA> => C<3>
 
 =back
 
-=head3 Enum: ConnectSettings::MdxProtocolSupport
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::MdxProtocolSupport
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::MdxProtocolSupport> (e.g. C<Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::MdxProtocolSupport::MDX_PROTOCOL_SUPPORT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MDX_PROTOCOL_SUPPORT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::MdxProtocolSupport::MDX_PROTOCOL_SUPPORT_UNSPECIFIED> => C<0>
 
-=item * C<CLIENT_PROTOCOL_TYPE> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlConnect::ConnectSettings::MdxProtocolSupport::CLIENT_PROTOCOL_TYPE> => C<1>
 
 =back
 

@@ -405,7 +405,15 @@ EOF
     # Field: distance Type: 13 ()
     # Field: skip Type: 8 ()
 
-# Enum: Tablet::Role
+# Enum: Google::Spanner::V1::Location::Tablet::Role
+{
+    package Google::Spanner::V1::Location::Tablet::Role;
+    use constant {
+        ROLE_UNSPECIFIED => 0,
+        READ_WRITE => 1,
+        READ_ONLY => 2,
+    };
+}
 our $Tablet_ROLE_UNSPECIFIED = 0;
 our $Tablet_READ_WRITE = 1;
 our $Tablet_READ_ONLY = 2;
@@ -646,15 +654,17 @@ information for this tablet should it become usable again.
 
 =back
 
-=head3 Enum: Tablet::Role
+=head3 Enum: Google::Spanner::V1::Location::Tablet::Role
+
+Enum values are exposed as constants in C<Google::Spanner::V1::Location::Tablet::Role> (e.g. C<Google::Spanner::V1::Location::Tablet::Role::ROLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::V1::Location::Tablet::Role::ROLE_UNSPECIFIED> => C<0>
 
-=item * C<READ_WRITE> => C<1>
+=item * C<Google::Spanner::V1::Location::Tablet::Role::READ_WRITE> => C<1>
 
-=item * C<READ_ONLY> => C<2>
+=item * C<Google::Spanner::V1::Location::Tablet::Role::READ_ONLY> => C<2>
 
 =back
 

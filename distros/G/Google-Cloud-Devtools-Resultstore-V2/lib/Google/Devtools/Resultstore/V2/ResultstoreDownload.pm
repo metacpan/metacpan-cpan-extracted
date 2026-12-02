@@ -942,22 +942,6 @@ EOF
 # === Service Client: Google::Devtools::Resultstore::V2::ResultstoreDownload::ResultStoreDownloadClient ===
 package Google::Devtools::Resultstore::V2::ResultstoreDownload::ResultStoreDownloadClient;
 
-=pod
-
-=head2 Service Client: Google::Devtools::Resultstore::V2::ResultstoreDownload::ResultStoreDownloadClient
-
-Client stub representing the remote C<ResultStoreDownload> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devtools.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1226,11 +1210,117 @@ Google::Devtools::Resultstore::V2::ResultstoreDownload - Compiled Protocol Buffe
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devtools::Resultstore::V2::ResultstoreDownload::ResultStoreDownloadClient->new();
+    my $resp   = $client->export_invocation($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/resultstore/v2/resultstore_download.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devtools::Resultstore::V2::ResultstoreDownload::ResultStoreDownloadClient
+
+gRPC client stub for C<google.devtools.resultstore.v2.ResultStoreDownload> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devtools::Resultstore::V2::ResultstoreDownload::ResultStoreDownloadClient->new(
+        target      => 'devtools.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<export_invocation>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.ExportInvocation>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::ExportInvocationRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::ExportInvocationResponse> object.
+
+=item * B<get_invocation>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.GetInvocation>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::GetInvocationRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Invocation::Invocation> object.
+
+=item * B<search_invocations>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.SearchInvocations>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::SearchInvocationsRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::SearchInvocationsResponse> object.
+
+=item * B<get_invocation_download_metadata>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.GetInvocationDownloadMetadata>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::GetInvocationDownloadMetadataRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::DownloadMetadata::DownloadMetadata> object.
+
+=item * B<get_configuration>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.GetConfiguration>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::GetConfigurationRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Configuration::Configuration> object.
+
+=item * B<list_configurations>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.ListConfigurations>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::ListConfigurationsRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::ListConfigurationsResponse> object.
+
+=item * B<get_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.GetTarget>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::GetTargetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Target::Target> object.
+
+=item * B<list_targets>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.ListTargets>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::ListTargetsRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::ListTargetsResponse> object.
+
+=item * B<get_configured_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.GetConfiguredTarget>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::GetConfiguredTargetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ConfiguredTarget::ConfiguredTarget> object.
+
+=item * B<list_configured_targets>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.ListConfiguredTargets>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::ListConfiguredTargetsRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::ListConfiguredTargetsResponse> object.
+
+=item * B<search_configured_targets>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.SearchConfiguredTargets>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::SearchConfiguredTargetsRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::SearchConfiguredTargetsResponse> object.
+
+=item * B<get_action>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.GetAction>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::GetActionRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Action::Action> object.
+
+=item * B<list_actions>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.ListActions>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::ListActionsRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::ListActionsResponse> object.
+
+=item * B<batch_list_actions>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.BatchListActions>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::BatchListActionsRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::BatchListActionsResponse> object.
+
+=item * B<get_file_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.GetFileSet>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::GetFileSetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::FileSet::FileSet> object.
+
+=item * B<list_file_sets>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.ListFileSets>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::ListFileSetsRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::ListFileSetsResponse> object.
+
+=item * B<traverse_file_sets>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreDownload.TraverseFileSets>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::TraverseFileSetsRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreDownload::TraverseFileSetsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

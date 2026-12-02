@@ -130,13 +130,31 @@ EOF
     # Field: delete_time Type: 11 (.google.protobuf.Timestamp)
     # Field: purge_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: SupportEventSubscription::State
+# Enum: Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::State
+{
+    package Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        WORKING => 1,
+        FAILING => 2,
+        DELETED => 3,
+    };
+}
 our $SupportEventSubscription_STATE_UNSPECIFIED = 0;
 our $SupportEventSubscription_WORKING = 1;
 our $SupportEventSubscription_FAILING = 2;
 our $SupportEventSubscription_DELETED = 3;
 
-# Enum: SupportEventSubscription::FailureReason
+# Enum: Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::FailureReason
+{
+    package Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::FailureReason;
+    use constant {
+        FAILURE_REASON_UNSPECIFIED => 0,
+        PERMISSION_DENIED => 1,
+        TOPIC_NOT_FOUND => 2,
+        OTHER => 3,
+    };
+}
 our $SupportEventSubscription_FAILURE_REASON_UNSPECIFIED = 0;
 our $SupportEventSubscription_PERMISSION_DENIED = 1;
 our $SupportEventSubscription_TOPIC_NOT_FOUND = 2;
@@ -256,31 +274,35 @@ Output only. The time at which the subscription will be purged.
 
 =back
 
-=head3 Enum: SupportEventSubscription::State
+=head3 Enum: Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::State
+
+Enum values are exposed as constants in C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::State> (e.g. C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<WORKING> => C<1>
+=item * C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::State::WORKING> => C<1>
 
-=item * C<FAILING> => C<2>
+=item * C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::State::FAILING> => C<2>
 
-=item * C<DELETED> => C<3>
+=item * C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::State::DELETED> => C<3>
 
 =back
 
-=head3 Enum: SupportEventSubscription::FailureReason
+=head3 Enum: Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::FailureReason
+
+Enum values are exposed as constants in C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::FailureReason> (e.g. C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::FailureReason::FAILURE_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FAILURE_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::FailureReason::FAILURE_REASON_UNSPECIFIED> => C<0>
 
-=item * C<PERMISSION_DENIED> => C<1>
+=item * C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::FailureReason::PERMISSION_DENIED> => C<1>
 
-=item * C<TOPIC_NOT_FOUND> => C<2>
+=item * C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::FailureReason::TOPIC_NOT_FOUND> => C<2>
 
-=item * C<OTHER> => C<3>
+=item * C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription::FailureReason::OTHER> => C<3>
 
 =back
 

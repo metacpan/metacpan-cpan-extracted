@@ -225,6 +225,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Connectors::V1::ConnectorVersion::ConnectorVersionView ===
+{
+    package Google::Cloud::Connectors::V1::ConnectorVersion::ConnectorVersionView;
+    use constant {
+        CONNECTOR_VERSION_VIEW_UNSPECIFIED => 0,
+        CONNECTOR_VERSION_VIEW_BASIC => 1,
+        CONNECTOR_VERSION_VIEW_FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Connectors::V1::ConnectorVersion::ConnectorVersion ===
@@ -282,7 +292,14 @@ EOF
     # Field: source Type: 11 (.google.cloud.connectors.v1.ExtractionRule.Source)
     # Field: extraction_regex Type: 9 ()
 
-# Enum: ExtractionRule::SourceType
+# Enum: Google::Cloud::Connectors::V1::ConnectorVersion::ExtractionRule::SourceType
+{
+    package Google::Cloud::Connectors::V1::ConnectorVersion::ExtractionRule::SourceType;
+    use constant {
+        SOURCE_TYPE_UNSPECIFIED => 0,
+        CONFIG_VARIABLE => 1,
+    };
+}
 our $ExtractionRule_SOURCE_TYPE_UNSPECIFIED = 0;
 our $ExtractionRule_CONFIG_VARIABLE = 1;
 
@@ -322,6 +339,22 @@ Google::Cloud::Connectors::V1::ConnectorVersion - Compiled Protocol Buffers mess
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/connectors/v1/connector_version.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Connectors::V1::ConnectorVersion::ConnectorVersionView
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::ConnectorVersion::ConnectorVersionView> (e.g. C<Google::Cloud::Connectors::V1::ConnectorVersion::ConnectorVersionView::CONNECTOR_VERSION_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Connectors::V1::ConnectorVersion::ConnectorVersionView::CONNECTOR_VERSION_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Connectors::V1::ConnectorVersion::ConnectorVersionView::CONNECTOR_VERSION_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Connectors::V1::ConnectorVersion::ConnectorVersionView::CONNECTOR_VERSION_VIEW_FULL> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -632,13 +665,15 @@ value will be used.
 
 =back
 
-=head3 Enum: ExtractionRule::SourceType
+=head3 Enum: Google::Cloud::Connectors::V1::ConnectorVersion::ExtractionRule::SourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::ConnectorVersion::ExtractionRule::SourceType> (e.g. C<Google::Cloud::Connectors::V1::ConnectorVersion::ExtractionRule::SourceType::SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Connectors::V1::ConnectorVersion::ExtractionRule::SourceType::SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CONFIG_VARIABLE> => C<1>
+=item * C<Google::Cloud::Connectors::V1::ConnectorVersion::ExtractionRule::SourceType::CONFIG_VARIABLE> => C<1>
 
 =back
 

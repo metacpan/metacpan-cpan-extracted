@@ -291,7 +291,17 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: lifecycle_details Type: 9 ()
 
-# Enum: DatabaseConnection::State
+# Enum: Google::Cloud::Oracledatabase::V1::DatabaseConnection::DatabaseConnection::State
+{
+    package Google::Cloud::Oracledatabase::V1::DatabaseConnection::DatabaseConnection::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        FAILED => 3,
+        DELETING => 4,
+    };
+}
 our $DatabaseConnection_STATE_UNSPECIFIED = 0;
 our $DatabaseConnection_CREATING = 1;
 our $DatabaseConnection_ACTIVE = 2;
@@ -480,19 +490,21 @@ connection.
 
 =back
 
-=head3 Enum: DatabaseConnection::State
+=head3 Enum: Google::Cloud::Oracledatabase::V1::DatabaseConnection::DatabaseConnection::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::DatabaseConnection::State> (e.g. C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::DatabaseConnection::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::DatabaseConnection::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::DatabaseConnection::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::DatabaseConnection::State::ACTIVE> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::DatabaseConnection::State::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::DatabaseConnection::State::DELETING> => C<4>
 
 =back
 

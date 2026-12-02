@@ -9,7 +9,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Types ();
 
-our $VERSION   = '0.011';
+our $VERSION   = '0.012';
 our @EXPORT_OK = qw(rgguf wgguf gguf_header);
 
 # GGUF v3 constants
@@ -46,8 +46,17 @@ my %PDL_TO_GGML = (
     double   => GGML_TYPE_F64(),
 );
 
+use constant {
+    MAX_KV_COUNT     => 1_000_000,
+    MAX_TENSOR_COUNT => 1_000_000,
+    MAX_NDIMS        => 16,
+    MAX_STR_LEN      => 16 * 1024 * 1024,
+    MAX_SAFE_INT     => 9_007_199_254_740_991, # 2^53 - 1
+};
+
 sub _read_exact {
     my ($fh, $len) = @_;
+    croak 'Invalid negative read length' if !defined $len || $len < 0;
     return '' if $len == 0;
     my $buf = '';
     my $n   = read($fh, $buf, $len);
@@ -56,13 +65,15 @@ sub _read_exact {
 }
 
 sub _read_str {
-    my ($fh) = @_;
+    my ($fh, $file_size) = @_;
     my $len = unpack('Q<', _read_exact($fh, 8));
+    croak "GGUF string length $len exceeds limit"
+        if $len > MAX_STR_LEN || (defined $file_size && $len > $file_size);
     return _read_exact($fh, $len);
 }
 
 sub _read_kv_val {
-    my ($fh, $vtype) = @_;
+    my ($fh, $vtype, $file_size) = @_;
     return unpack('C',  _read_exact($fh, 1)) if $vtype == 0;
     return unpack('c',  _read_exact($fh, 1)) if $vtype == 1;
     return unpack('S<', _read_exact($fh, 2)) if $vtype == 2;
@@ -71,13 +82,15 @@ sub _read_kv_val {
     return unpack('l<', _read_exact($fh, 4)) if $vtype == 5;
     return unpack('f<', _read_exact($fh, 4)) if $vtype == 6;
     return unpack('C',  _read_exact($fh, 1)) ? 1 : 0 if $vtype == 7;
-    return _read_str($fh) if $vtype == 8;
+    return _read_str($fh, $file_size) if $vtype == 8;
     if ($vtype == 9) {
         my $elem_type = unpack('L<', _read_exact($fh, 4));
         my $count     = unpack('Q<', _read_exact($fh, 8));
+        croak "GGUF array count $count exceeds file size"
+            if defined $file_size && $count > $file_size;
         my @arr;
         for (1 .. $count) {
-            push @arr, _read_kv_val($fh, $elem_type);
+            push @arr, _read_kv_val($fh, $elem_type, $file_size);
         }
         return \@arr;
     }
@@ -89,23 +102,33 @@ sub _read_kv_val {
 
 sub _parse_header_fh {
     my ($fh) = @_;
+    my $file_size = -s $fh;
+    croak 'Cannot determine GGUF file size' unless defined $file_size;
+
     my $magic = _read_exact($fh, 4);
     croak "Invalid GGUF magic: '$magic'" unless $magic eq GGUF_MAGIC;
     my $version      = unpack('L<', _read_exact($fh, 4));
     my $tensor_count = unpack('Q<', _read_exact($fh, 8));
     my $kv_count     = unpack('Q<', _read_exact($fh, 8));
 
+    croak "GGUF tensor_count $tensor_count exceeds limit"
+        if $tensor_count > MAX_TENSOR_COUNT || $tensor_count > $file_size;
+    croak "GGUF kv_count $kv_count exceeds limit"
+        if $kv_count > MAX_KV_COUNT || $kv_count > $file_size;
+
     my %kv;
     for (1 .. $kv_count) {
-        my $key   = _read_str($fh);
+        my $key   = _read_str($fh, $file_size);
         my $vtype = unpack('L<', _read_exact($fh, 4));
-        $kv{$key} = _read_kv_val($fh, $vtype);
+        $kv{$key} = _read_kv_val($fh, $vtype, $file_size);
     }
 
     my @tensors;
     for (1 .. $tensor_count) {
-        my $name   = _read_str($fh);
+        my $name   = _read_str($fh, $file_size);
         my $n_dims = unpack('L<', _read_exact($fh, 4));
+        croak "GGUF tensor '$name' n_dims $n_dims exceeds limit"
+            if $n_dims > MAX_NDIMS;
         my @dims;
         for (1 .. $n_dims) {
             push @dims, unpack('Q<', _read_exact($fh, 8));
@@ -121,6 +144,7 @@ sub _parse_header_fh {
     }
 
     my $align = $kv{'general.alignment'} || GGUF_DEFAULT_ALIGN;
+    croak "Invalid GGUF alignment: $align" unless $align > 0;
     my $pos   = tell($fh);
     my $pad   = ($align - ($pos % $align)) % $align;
     my $data_offset = $pos + $pad;
@@ -130,6 +154,7 @@ sub _parse_header_fh {
         metadata    => \%kv,
         tensors     => \@tensors,
         data_offset => $data_offset,
+        file_size   => $file_size,
     };
 }
 
@@ -146,7 +171,8 @@ sub rgguf {
     my ($file) = @_;
     croak 'Filename required' unless defined $file;
     open my $fh, '<:raw', $file or croak "Cannot open '$file': $!";
-    my $hdr = _parse_header_fh($fh);
+    my $hdr       = _parse_header_fh($fh);
+    my $file_size = $hdr->{file_size};
 
     my %out;
     for my $t (@{ $hdr->{tensors} }) {
@@ -154,13 +180,30 @@ sub rgguf {
             // croak "Unsupported GGML tensor type $t->{type} for '$t->{name}'";
         my ($pdl_type, $elem_bytes) = @{$spec};
         my $nelem = 1;
-        $nelem *= $_ for @{ $t->{dims} };
+        for my $d (@{ $t->{dims} }) {
+            croak "Invalid dimension $d for tensor '$t->{name}'" if $d < 0;
+            croak "Element count overflow for tensor '$t->{name}'"
+                if $d > 0 && $nelem > int(MAX_SAFE_INT / $d);
+            $nelem *= $d;
+        }
+        croak "Byte size overflow for tensor '$t->{name}'"
+            if $nelem > int(MAX_SAFE_INT / $elem_bytes);
         my $byte_len = $nelem * $elem_bytes;
 
-        seek($fh, $hdr->{data_offset} + $t->{offset}, 0) or croak "seek failed: $!";
+        my $offset = $t->{offset};
+        croak "Invalid tensor offset for '$t->{name}'"
+            if $offset < 0 || $offset > $file_size;
+        my $abs_offset = $hdr->{data_offset} + $offset;
+        croak "Tensor '$t->{name}' exceeds file size ($abs_offset + $byte_len > $file_size)"
+            if $abs_offset > $file_size || $byte_len > $file_size - $abs_offset;
+
+        seek($fh, $abs_offset, 0) or croak "seek failed: $!";
         my $raw = _read_exact($fh, $byte_len);
 
         my $pdl = PDL->zeroes($pdl_type, @{ $t->{dims} });
+        my $expected = $pdl->nelem * PDL::Core::howbig($pdl->type);
+        croak "Raw payload length mismatch for '$t->{name}'"
+            unless length($raw) == $expected;
         ${ $pdl->get_dataref } = $raw;
         $pdl->upd_data;
         $out{ $t->{name} } = $pdl;

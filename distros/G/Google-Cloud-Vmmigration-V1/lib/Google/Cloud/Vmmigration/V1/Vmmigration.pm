@@ -4807,6 +4807,99 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineDiskType ===
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineDiskType;
+    use constant {
+        COMPUTE_ENGINE_DISK_TYPE_UNSPECIFIED => 0,
+        COMPUTE_ENGINE_DISK_TYPE_STANDARD => 1,
+        COMPUTE_ENGINE_DISK_TYPE_SSD => 2,
+        COMPUTE_ENGINE_DISK_TYPE_BALANCED => 3,
+        COMPUTE_ENGINE_DISK_TYPE_HYPERDISK_BALANCED => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineLicenseType ===
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineLicenseType;
+    use constant {
+        COMPUTE_ENGINE_LICENSE_TYPE_DEFAULT => 0,
+        COMPUTE_ENGINE_LICENSE_TYPE_PAYG => 1,
+        COMPUTE_ENGINE_LICENSE_TYPE_BYOL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineBootOption ===
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineBootOption;
+    use constant {
+        COMPUTE_ENGINE_BOOT_OPTION_UNSPECIFIED => 0,
+        COMPUTE_ENGINE_BOOT_OPTION_EFI => 1,
+        COMPUTE_ENGINE_BOOT_OPTION_BIOS => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Vmmigration::V1::Vmmigration::OsCapability ===
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::OsCapability;
+    use constant {
+        OS_CAPABILITY_UNSPECIFIED => 0,
+        OS_CAPABILITY_NVME_STORAGE_ACCESS => 1,
+        OS_CAPABILITY_GVNIC_NETWORK_INTERFACE => 2,
+        OS_CAPABILITY_IDPF_NETWORK_INTERFACE => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Vmmigration::V1::Vmmigration::BootConversion ===
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::BootConversion;
+    use constant {
+        BOOT_CONVERSION_UNSPECIFIED => 0,
+        NONE => 1,
+        BIOS_TO_EFI => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReportView ===
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReportView;
+    use constant {
+        UTILIZATION_REPORT_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVmView ===
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVmView;
+    use constant {
+        MIGRATING_VM_VIEW_UNSPECIFIED => 0,
+        MIGRATING_VM_VIEW_BASIC => 1,
+        MIGRATING_VM_VIEW_FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Vmmigration::V1::Vmmigration::VmArchitecture ===
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::VmArchitecture;
+    use constant {
+        VM_ARCHITECTURE_UNSPECIFIED => 0,
+        VM_ARCHITECTURE_X86_FAMILY => 1,
+        VM_ARCHITECTURE_ARM64 => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineNetworkTier ===
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineNetworkTier;
+    use constant {
+        COMPUTE_ENGINE_NETWORK_TIER_UNSPECIFIED => 0,
+        NETWORK_TIER_STANDARD => 1,
+        NETWORK_TIER_PREMIUM => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Vmmigration::V1::Vmmigration::ReplicationCycle ===
@@ -4822,7 +4915,17 @@ EOF
     # Field: error Type: 11 (.google.rpc.Status)
     # Field: warnings Type: 11 (.google.cloud.vmmigration.v1.MigrationWarning)
 
-# Enum: ReplicationCycle::State
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ReplicationCycle::State
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::ReplicationCycle::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        PAUSED => 2,
+        FAILED => 3,
+        SUCCEEDED => 4,
+    };
+}
 our $ReplicationCycle_STATE_UNSPECIFIED = 0;
 our $ReplicationCycle_RUNNING = 1;
 our $ReplicationCycle_PAUSED = 2;
@@ -4881,7 +4984,26 @@ our $ReplicationCycle_SUCCEEDED = 4;
     # Field: cutover_forecast Type: 11 (.google.cloud.vmmigration.v1.CutoverForecast)
     # Field: expiration Type: 11 (.google.cloud.vmmigration.v1.MigratingVm.Expiration)
 
-# Enum: MigratingVm::State
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        READY => 2,
+        FIRST_SYNC => 3,
+        ACTIVE => 4,
+        CUTTING_OVER => 7,
+        CUTOVER => 8,
+        FINAL_SYNC => 9,
+        PAUSED => 10,
+        FINALIZING => 11,
+        FINALIZED => 12,
+        ERROR => 13,
+        EXPIRED => 14,
+        FINALIZED_EXPIRED => 17,
+    };
+}
 our $MigratingVm_STATE_UNSPECIFIED = 0;
 our $MigratingVm_PENDING = 1;
 our $MigratingVm_READY = 2;
@@ -4913,7 +5035,20 @@ our $MigratingVm_FINALIZED_EXPIRED = 17;
     # Field: error Type: 11 (.google.rpc.Status)
     # Field: steps Type: 11 (.google.cloud.vmmigration.v1.CloneStep)
 
-# Enum: CloneJob::State
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        ACTIVE => 2,
+        FAILED => 3,
+        SUCCEEDED => 4,
+        CANCELLED => 5,
+        CANCELLING => 6,
+        ADAPTING_OS => 7,
+    };
+}
 our $CloneJob_STATE_UNSPECIFIED = 0;
 our $CloneJob_PENDING = 1;
 our $CloneJob_ACTIVE = 2;
@@ -4954,7 +5089,20 @@ our $CloneJob_ADAPTING_OS = 7;
     # Field: state_message Type: 9 ()
     # Field: steps Type: 11 (.google.cloud.vmmigration.v1.CutoverStep)
 
-# Enum: CutoverJob::State
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        FAILED => 2,
+        SUCCEEDED => 3,
+        CANCELLED => 4,
+        CANCELLING => 5,
+        ACTIVE => 6,
+        ADAPTING_OS => 7,
+    };
+}
 our $CutoverJob_STATE_UNSPECIFIED = 0;
 our $CutoverJob_PENDING = 1;
 our $CutoverJob_FAILED = 2;
@@ -5044,7 +5192,16 @@ our $CutoverJob_ADAPTING_OS = 7;
     # Field: migration_resources_user_tags Type: 11 (.google.cloud.vmmigration.v1.AwsSourceDetails.MigrationResourcesUserTagsEntry)
     # Field: public_ip Type: 9 ()
 
-# Enum: AwsSourceDetails::State
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDetails::State
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDetails::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        FAILED => 2,
+        ACTIVE => 3,
+    };
+}
 our $AwsSourceDetails_STATE_UNSPECIFIED = 0;
 our $AwsSourceDetails_PENDING = 1;
 our $AwsSourceDetails_FAILED = 2;
@@ -5060,7 +5217,16 @@ our $AwsSourceDetails_ACTIVE = 3;
     # Field: migration_resources_user_tags Type: 11 (.google.cloud.vmmigration.v1.AzureSourceDetails.MigrationResourcesUserTagsEntry)
     # Field: resource_group_id Type: 9 ()
 
-# Enum: AzureSourceDetails::State
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceDetails::State
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceDetails::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        FAILED => 2,
+        ACTIVE => 3,
+    };
+}
 our $AzureSourceDetails_STATE_UNSPECIFIED = 0;
 our $AzureSourceDetails_PENDING = 1;
 our $AzureSourceDetails_FAILED = 2;
@@ -5083,7 +5249,17 @@ our $AzureSourceDetails_ACTIVE = 3;
     # Field: available_versions Type: 11 (.google.cloud.vmmigration.v1.AvailableUpdates)
     # Field: upgrade_status Type: 11 (.google.cloud.vmmigration.v1.UpgradeStatus)
 
-# Enum: DatacenterConnector::State
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::DatacenterConnector::State
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::DatacenterConnector::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        OFFLINE => 2,
+        FAILED => 3,
+        ACTIVE => 4,
+    };
+}
 our $DatacenterConnector_STATE_UNSPECIFIED = 0;
 our $DatacenterConnector_PENDING = 1;
 our $DatacenterConnector_OFFLINE = 2;
@@ -5098,7 +5274,16 @@ our $DatacenterConnector_ACTIVE = 4;
     # Field: start_time Type: 11 (.google.protobuf.Timestamp)
     # Field: previous_version Type: 9 ()
 
-# Enum: UpgradeStatus::State
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::UpgradeStatus::State
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::UpgradeStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        FAILED => 2,
+        SUCCEEDED => 3,
+    };
+}
 our $UpgradeStatus_STATE_UNSPECIFIED = 0;
 our $UpgradeStatus_RUNNING = 1;
 our $UpgradeStatus_FAILED = 2;
@@ -5173,18 +5358,43 @@ our $UpgradeStatus_SUCCEEDED = 3;
     # Field: boot_option Type: 14 (.google.cloud.vmmigration.v1.VmwareVmDetails.BootOption)
     # Field: architecture Type: 14 (.google.cloud.vmmigration.v1.VmwareVmDetails.VmArchitecture)
 
-# Enum: VmwareVmDetails::PowerState
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::PowerState
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::PowerState;
+    use constant {
+        POWER_STATE_UNSPECIFIED => 0,
+        ON => 1,
+        OFF => 2,
+        SUSPENDED => 3,
+    };
+}
 our $VmwareVmDetails_POWER_STATE_UNSPECIFIED = 0;
 our $VmwareVmDetails_ON = 1;
 our $VmwareVmDetails_OFF = 2;
 our $VmwareVmDetails_SUSPENDED = 3;
 
-# Enum: VmwareVmDetails::BootOption
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::BootOption
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::BootOption;
+    use constant {
+        BOOT_OPTION_UNSPECIFIED => 0,
+        EFI => 1,
+        BIOS => 2,
+    };
+}
 our $VmwareVmDetails_BOOT_OPTION_UNSPECIFIED = 0;
 our $VmwareVmDetails_EFI = 1;
 our $VmwareVmDetails_BIOS = 2;
 
-# Enum: VmwareVmDetails::VmArchitecture
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::VmArchitecture
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::VmArchitecture;
+    use constant {
+        VM_ARCHITECTURE_UNSPECIFIED => 0,
+        VM_ARCHITECTURE_X86_FAMILY => 1,
+        VM_ARCHITECTURE_ARM64 => 2,
+    };
+}
 our $VmwareVmDetails_VM_ARCHITECTURE_UNSPECIFIED = 0;
 our $VmwareVmDetails_VM_ARCHITECTURE_X86_FAMILY = 1;
 our $VmwareVmDetails_VM_ARCHITECTURE_ARM64 = 2;
@@ -5211,24 +5421,60 @@ our $VmwareVmDetails_VM_ARCHITECTURE_ARM64 = 2;
     # Field: architecture Type: 14 (.google.cloud.vmmigration.v1.AwsVmDetails.VmArchitecture)
     # Field: vcpu_count Type: 5 ()
 
-# Enum: AwsVmDetails::PowerState
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::PowerState
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::PowerState;
+    use constant {
+        POWER_STATE_UNSPECIFIED => 0,
+        ON => 1,
+        OFF => 2,
+        SUSPENDED => 3,
+        PENDING => 4,
+    };
+}
 our $AwsVmDetails_POWER_STATE_UNSPECIFIED = 0;
 our $AwsVmDetails_ON = 1;
 our $AwsVmDetails_OFF = 2;
 our $AwsVmDetails_SUSPENDED = 3;
 our $AwsVmDetails_PENDING = 4;
 
-# Enum: AwsVmDetails::BootOption
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::BootOption
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::BootOption;
+    use constant {
+        BOOT_OPTION_UNSPECIFIED => 0,
+        EFI => 1,
+        BIOS => 2,
+    };
+}
 our $AwsVmDetails_BOOT_OPTION_UNSPECIFIED = 0;
 our $AwsVmDetails_EFI = 1;
 our $AwsVmDetails_BIOS = 2;
 
-# Enum: AwsVmDetails::VmVirtualizationType
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmVirtualizationType
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmVirtualizationType;
+    use constant {
+        VM_VIRTUALIZATION_TYPE_UNSPECIFIED => 0,
+        HVM => 1,
+        PARAVIRTUAL => 2,
+    };
+}
 our $AwsVmDetails_VM_VIRTUALIZATION_TYPE_UNSPECIFIED = 0;
 our $AwsVmDetails_HVM = 1;
 our $AwsVmDetails_PARAVIRTUAL = 2;
 
-# Enum: AwsVmDetails::VmArchitecture
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmArchitecture
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmArchitecture;
+    use constant {
+        VM_ARCHITECTURE_UNSPECIFIED => 0,
+        I386 => 1,
+        X86_64 => 2,
+        ARM64 => 3,
+        X86_64_MAC => 4,
+    };
+}
 our $AwsVmDetails_VM_ARCHITECTURE_UNSPECIFIED = 0;
 our $AwsVmDetails_I386 = 1;
 our $AwsVmDetails_X86_64 = 2;
@@ -5257,7 +5503,20 @@ our $AwsVmDetails_X86_64_MAC = 4;
     # Field: computer_name Type: 9 ()
     # Field: architecture Type: 14 (.google.cloud.vmmigration.v1.AzureVmDetails.VmArchitecture)
 
-# Enum: AzureVmDetails::PowerState
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState;
+    use constant {
+        POWER_STATE_UNSPECIFIED => 0,
+        STARTING => 1,
+        RUNNING => 2,
+        STOPPING => 3,
+        STOPPED => 4,
+        DEALLOCATING => 5,
+        DEALLOCATED => 6,
+        UNKNOWN => 7,
+    };
+}
 our $AzureVmDetails_POWER_STATE_UNSPECIFIED = 0;
 our $AzureVmDetails_STARTING = 1;
 our $AzureVmDetails_RUNNING = 2;
@@ -5267,12 +5526,28 @@ our $AzureVmDetails_DEALLOCATING = 5;
 our $AzureVmDetails_DEALLOCATED = 6;
 our $AzureVmDetails_UNKNOWN = 7;
 
-# Enum: AzureVmDetails::BootOption
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::BootOption
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::BootOption;
+    use constant {
+        BOOT_OPTION_UNSPECIFIED => 0,
+        EFI => 1,
+        BIOS => 2,
+    };
+}
 our $AzureVmDetails_BOOT_OPTION_UNSPECIFIED = 0;
 our $AzureVmDetails_EFI = 1;
 our $AzureVmDetails_BIOS = 2;
 
-# Enum: AzureVmDetails::VmArchitecture
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::VmArchitecture
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::VmArchitecture;
+    use constant {
+        VM_ARCHITECTURE_UNSPECIFIED => 0,
+        VM_ARCHITECTURE_X86_FAMILY => 1,
+        VM_ARCHITECTURE_ARM64 => 2,
+    };
+}
 our $AzureVmDetails_VM_ARCHITECTURE_UNSPECIFIED = 0;
 our $AzureVmDetails_VM_ARCHITECTURE_X86_FAMILY = 1;
 our $AzureVmDetails_VM_ARCHITECTURE_ARM64 = 2;
@@ -5304,7 +5579,15 @@ our $AzureVmDetails_VM_ARCHITECTURE_ARM64 = 2;
     # Field: page_size Type: 5 ()
     # Field: page_token Type: 9 ()
 
-# Enum: FetchStorageInventoryRequest::StorageType
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::FetchStorageInventoryRequest::StorageType
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::FetchStorageInventoryRequest::StorageType;
+    use constant {
+        STORAGE_TYPE_UNSPECIFIED => 0,
+        DISKS => 1,
+        SNAPSHOTS => 2,
+    };
+}
 our $FetchStorageInventoryRequest_STORAGE_TYPE_UNSPECIFIED = 0;
 our $FetchStorageInventoryRequest_DISKS = 1;
 our $FetchStorageInventoryRequest_SNAPSHOTS = 2;
@@ -5332,13 +5615,31 @@ our $FetchStorageInventoryRequest_SNAPSHOTS = 2;
     # Field: vm_count Type: 5 ()
     # Field: vms Type: 11 (.google.cloud.vmmigration.v1.VmUtilizationInfo)
 
-# Enum: UtilizationReport::State
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::State
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+    };
+}
 our $UtilizationReport_STATE_UNSPECIFIED = 0;
 our $UtilizationReport_CREATING = 1;
 our $UtilizationReport_SUCCEEDED = 2;
 our $UtilizationReport_FAILED = 3;
 
-# Enum: UtilizationReport::TimeFrame
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::TimeFrame
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::TimeFrame;
+    use constant {
+        TIME_FRAME_UNSPECIFIED => 0,
+        WEEK => 1,
+        MONTH => 2,
+        YEAR => 3,
+    };
+}
 our $UtilizationReport_TIME_FRAME_UNSPECIFIED = 0;
 our $UtilizationReport_WEEK = 1;
 our $UtilizationReport_MONTH = 2;
@@ -5505,7 +5806,16 @@ our $UtilizationReport_YEAR = 3;
     # Field: type Type: 14 (.google.cloud.vmmigration.v1.AppliedLicense.Type)
     # Field: os_license Type: 9 ()
 
-# Enum: AppliedLicense::Type
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AppliedLicense::Type
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AppliedLicense::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        NONE => 1,
+        PAYG => 2,
+        BYOL => 3,
+    };
+}
 our $AppliedLicense_TYPE_UNSPECIFIED = 0;
 our $AppliedLicense_NONE = 1;
 our $AppliedLicense_PAYG = 2;
@@ -5517,7 +5827,15 @@ our $AppliedLicense_BYOL = 3;
     # Field: operator Type: 14 (.google.cloud.vmmigration.v1.SchedulingNodeAffinity.Operator)
     # Field: values Type: 9 ()
 
-# Enum: SchedulingNodeAffinity::Operator
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::SchedulingNodeAffinity::Operator
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::SchedulingNodeAffinity::Operator;
+    use constant {
+        OPERATOR_UNSPECIFIED => 0,
+        IN => 1,
+        NOT_IN => 2,
+    };
+}
 our $SchedulingNodeAffinity_OPERATOR_UNSPECIFIED = 0;
 our $SchedulingNodeAffinity_IN = 1;
 our $SchedulingNodeAffinity_NOT_IN = 2;
@@ -5529,12 +5847,28 @@ our $SchedulingNodeAffinity_NOT_IN = 2;
     # Field: node_affinities Type: 11 (.google.cloud.vmmigration.v1.SchedulingNodeAffinity)
     # Field: min_node_cpus Type: 5 ()
 
-# Enum: ComputeScheduling::OnHostMaintenance
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::OnHostMaintenance
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::OnHostMaintenance;
+    use constant {
+        ON_HOST_MAINTENANCE_UNSPECIFIED => 0,
+        TERMINATE => 1,
+        MIGRATE => 2,
+    };
+}
 our $ComputeScheduling_ON_HOST_MAINTENANCE_UNSPECIFIED = 0;
 our $ComputeScheduling_TERMINATE = 1;
 our $ComputeScheduling_MIGRATE = 2;
 
-# Enum: ComputeScheduling::RestartType
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::RestartType
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::RestartType;
+    use constant {
+        RESTART_TYPE_UNSPECIFIED => 0,
+        AUTOMATIC_RESTART => 1,
+        NO_AUTOMATIC_RESTART => 2,
+    };
+}
 our $ComputeScheduling_RESTART_TYPE_UNSPECIFIED = 0;
 our $ComputeScheduling_AUTOMATIC_RESTART = 1;
 our $ComputeScheduling_NO_AUTOMATIC_RESTART = 2;
@@ -5738,7 +6072,15 @@ our $ComputeScheduling_NO_AUTOMATIC_RESTART = 2;
     # Field: display_name Type: 9 ()
     # Field: migration_target_type Type: 14 (.google.cloud.vmmigration.v1.Group.MigrationTargetType)
 
-# Enum: Group::MigrationTargetType
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::Group::MigrationTargetType
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::Group::MigrationTargetType;
+    use constant {
+        MIGRATION_TARGET_TYPE_UNSPECIFIED => 0,
+        MIGRATION_TARGET_TYPE_GCE => 1,
+        MIGRATION_TARGET_TYPE_DISKS => 2,
+    };
+}
 our $Group_MIGRATION_TARGET_TYPE_UNSPECIFIED = 0;
 our $Group_MIGRATION_TARGET_TYPE_GCE = 1;
 our $Group_MIGRATION_TARGET_TYPE_DISKS = 2;
@@ -5845,7 +6187,24 @@ our $Group_MIGRATION_TARGET_TYPE_DISKS = 2;
     # Field: help_links Type: 11 (.google.rpc.Help.Link)
     # Field: error_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: MigrationError::ErrorCode
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode;
+    use constant {
+        ERROR_CODE_UNSPECIFIED => 0,
+        UNKNOWN_ERROR => 1,
+        SOURCE_VALIDATION_ERROR => 2,
+        SOURCE_REPLICATION_ERROR => 3,
+        TARGET_REPLICATION_ERROR => 4,
+        OS_ADAPTATION_ERROR => 5,
+        CLONE_ERROR => 6,
+        CUTOVER_ERROR => 7,
+        UTILIZATION_REPORT_ERROR => 8,
+        APPLIANCE_UPGRADE_ERROR => 9,
+        IMAGE_IMPORT_ERROR => 10,
+        DISK_MIGRATION_ERROR => 11,
+    };
+}
 our $MigrationError_ERROR_CODE_UNSPECIFIED = 0;
 our $MigrationError_UNKNOWN_ERROR = 1;
 our $MigrationError_SOURCE_VALIDATION_ERROR = 2;
@@ -5867,7 +6226,14 @@ our $MigrationError_DISK_MIGRATION_ERROR = 11;
     # Field: help_links Type: 11 (.google.rpc.Help.Link)
     # Field: warning_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: MigrationWarning::WarningCode
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::MigrationWarning::WarningCode
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::MigrationWarning::WarningCode;
+    use constant {
+        WARNING_CODE_UNSPECIFIED => 0,
+        ADAPTATION_WARNING => 1,
+    };
+}
 our $MigrationWarning_WARNING_CODE_UNSPECIFIED = 0;
 our $MigrationWarning_ADAPTATION_WARNING = 1;
 
@@ -5879,7 +6245,15 @@ our $MigrationWarning_ADAPTATION_WARNING = 1;
     # Field: vm_capabilities_info Type: 11 (.google.cloud.vmmigration.v1.VmCapabilities)
     # Field: architecture Type: 14 (.google.cloud.vmmigration.v1.VmArchitecture)
 
-# Enum: VmwareSourceVmDetails::Firmware
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::VmwareSourceVmDetails::Firmware
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::VmwareSourceVmDetails::Firmware;
+    use constant {
+        FIRMWARE_UNSPECIFIED => 0,
+        EFI => 1,
+        BIOS => 2,
+    };
+}
 our $VmwareSourceVmDetails_FIRMWARE_UNSPECIFIED = 0;
 our $VmwareSourceVmDetails_EFI = 1;
 our $VmwareSourceVmDetails_BIOS = 2;
@@ -5892,7 +6266,15 @@ our $VmwareSourceVmDetails_BIOS = 2;
     # Field: vm_capabilities_info Type: 11 (.google.cloud.vmmigration.v1.VmCapabilities)
     # Field: architecture Type: 14 (.google.cloud.vmmigration.v1.VmArchitecture)
 
-# Enum: AwsSourceVmDetails::Firmware
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceVmDetails::Firmware
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceVmDetails::Firmware;
+    use constant {
+        FIRMWARE_UNSPECIFIED => 0,
+        EFI => 1,
+        BIOS => 2,
+    };
+}
 our $AwsSourceVmDetails_FIRMWARE_UNSPECIFIED = 0;
 our $AwsSourceVmDetails_EFI = 1;
 our $AwsSourceVmDetails_BIOS = 2;
@@ -5905,7 +6287,15 @@ our $AwsSourceVmDetails_BIOS = 2;
     # Field: vm_capabilities_info Type: 11 (.google.cloud.vmmigration.v1.VmCapabilities)
     # Field: architecture Type: 14 (.google.cloud.vmmigration.v1.VmArchitecture)
 
-# Enum: AzureSourceVmDetails::Firmware
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceVmDetails::Firmware
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceVmDetails::Firmware;
+    use constant {
+        FIRMWARE_UNSPECIFIED => 0,
+        EFI => 1,
+        BIOS => 2,
+    };
+}
 our $AzureSourceVmDetails_FIRMWARE_UNSPECIFIED = 0;
 our $AzureSourceVmDetails_EFI = 1;
 our $AzureSourceVmDetails_BIOS = 2;
@@ -5957,7 +6347,19 @@ our $AzureSourceVmDetails_BIOS = 2;
     # Field: warnings Type: 11 (.google.cloud.vmmigration.v1.MigrationWarning)
     # Field: steps Type: 11 (.google.cloud.vmmigration.v1.ImageImportStep)
 
-# Enum: ImageImportJob::State
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob::State
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        CANCELLING => 5,
+        CANCELLED => 6,
+    };
+}
 our $ImageImportJob_STATE_UNSPECIFIED = 0;
 our $ImageImportJob_PENDING = 1;
 our $ImageImportJob_RUNNING = 2;
@@ -6025,7 +6427,15 @@ our $ImageImportJob_CANCELLED = 6;
     # Field: enable_vtpm Type: 8 ()
     # Field: enable_integrity_monitoring Type: 8 ()
 
-# Enum: ShieldedInstanceConfig::SecureBoot
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ShieldedInstanceConfig::SecureBoot
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::ShieldedInstanceConfig::SecureBoot;
+    use constant {
+        SECURE_BOOT_UNSPECIFIED => 0,
+        TRUE => 1,
+        FALSE => 2,
+    };
+}
 our $ShieldedInstanceConfig_SECURE_BOOT_UNSPECIFIED = 0;
 our $ShieldedInstanceConfig_TRUE = 1;
 our $ShieldedInstanceConfig_FALSE = 2;
@@ -6114,7 +6524,19 @@ our $ShieldedInstanceConfig_FALSE = 2;
     # Field: errors Type: 11 (.google.rpc.Status)
     # Field: steps Type: 11 (.google.cloud.vmmigration.v1.DiskMigrationStep)
 
-# Enum: DiskMigrationJob::State
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob::State
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        READY => 1,
+        RUNNING => 3,
+        SUCCEEDED => 4,
+        CANCELLING => 5,
+        CANCELLED => 6,
+        FAILED => 7,
+    };
+}
 our $DiskMigrationJob_STATE_UNSPECIFIED = 0;
 our $DiskMigrationJob_READY = 1;
 our $DiskMigrationJob_RUNNING = 3;
@@ -6161,7 +6583,20 @@ our $DiskMigrationJob_FAILED = 7;
     # Field: disk_type Type: 14 (.google.cloud.vmmigration.v1.AwsSourceDiskDetails.Type)
     # Field: tags Type: 11 (.google.cloud.vmmigration.v1.AwsSourceDiskDetails.TagsEntry)
 
-# Enum: AwsSourceDiskDetails::Type
+# Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type
+{
+    package Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        GP2 => 1,
+        GP3 => 2,
+        IO1 => 3,
+        IO2 => 4,
+        ST1 => 5,
+        SC1 => 6,
+        STANDARD => 7,
+    };
+}
 our $AwsSourceDiskDetails_TYPE_UNSPECIFIED = 0;
 our $AwsSourceDiskDetails_GP2 = 1;
 our $AwsSourceDiskDetails_GP3 = 2;
@@ -6222,22 +6657,6 @@ our $AwsSourceDiskDetails_STANDARD = 7;
 
 # === Service Client: Google::Cloud::Vmmigration::V1::Vmmigration::VmMigrationClient ===
 package Google::Cloud::Vmmigration::V1::Vmmigration::VmMigrationClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Vmmigration::V1::Vmmigration::VmMigrationClient
-
-Client stub representing the remote C<VmMigration> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<vmmigration.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -7095,11 +7514,476 @@ Google::Cloud::Vmmigration::V1::Vmmigration - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Vmmigration::V1::Vmmigration::VmMigrationClient->new();
+    my $resp   = $client->list_sources($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/vmmigration/v1/vmmigration.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Vmmigration::V1::Vmmigration::VmMigrationClient
+
+gRPC client stub for C<google.cloud.vmmigration.v1.VmMigration> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Vmmigration::V1::Vmmigration::VmMigrationClient->new(
+        target      => 'vmmigration.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_sources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ListSources>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListSourcesRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListSourcesResponse> object.
+
+=item * B<get_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.GetSource>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::GetSourceRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::Source> object.
+
+=item * B<create_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CreateSource>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CreateSourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.UpdateSource>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::UpdateSourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.DeleteSource>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::DeleteSourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_inventory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.FetchInventory>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::FetchInventoryRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::FetchInventoryResponse> object.
+
+=item * B<fetch_storage_inventory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.FetchStorageInventory>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::FetchStorageInventoryRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::FetchStorageInventoryResponse> object.
+
+=item * B<list_utilization_reports>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ListUtilizationReports>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListUtilizationReportsRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListUtilizationReportsResponse> object.
+
+=item * B<get_utilization_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.GetUtilizationReport>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::GetUtilizationReportRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport> object.
+
+=item * B<create_utilization_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CreateUtilizationReport>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CreateUtilizationReportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_utilization_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.DeleteUtilizationReport>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::DeleteUtilizationReportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_datacenter_connectors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ListDatacenterConnectors>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListDatacenterConnectorsRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListDatacenterConnectorsResponse> object.
+
+=item * B<get_datacenter_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.GetDatacenterConnector>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::GetDatacenterConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::DatacenterConnector> object.
+
+=item * B<create_datacenter_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CreateDatacenterConnector>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CreateDatacenterConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_datacenter_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.DeleteDatacenterConnector>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::DeleteDatacenterConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<upgrade_appliance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.UpgradeAppliance>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::UpgradeApplianceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_migrating_vm>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CreateMigratingVm>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CreateMigratingVmRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_migrating_vms>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ListMigratingVms>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListMigratingVmsRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListMigratingVmsResponse> object.
+
+=item * B<get_migrating_vm>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.GetMigratingVm>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::GetMigratingVmRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm> object.
+
+=item * B<update_migrating_vm>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.UpdateMigratingVm>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::UpdateMigratingVmRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_migrating_vm>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.DeleteMigratingVm>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::DeleteMigratingVmRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_migration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.StartMigration>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::StartMigrationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<resume_migration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ResumeMigration>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ResumeMigrationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<pause_migration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.PauseMigration>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::PauseMigrationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<finalize_migration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.FinalizeMigration>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::FinalizeMigrationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<extend_migration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ExtendMigration>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ExtendMigrationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_clone_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CreateCloneJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CreateCloneJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<cancel_clone_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CancelCloneJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CancelCloneJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_clone_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ListCloneJobs>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListCloneJobsRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListCloneJobsResponse> object.
+
+=item * B<get_clone_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.GetCloneJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::GetCloneJobRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob> object.
+
+=item * B<create_cutover_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CreateCutoverJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CreateCutoverJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<cancel_cutover_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CancelCutoverJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CancelCutoverJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_cutover_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ListCutoverJobs>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListCutoverJobsRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListCutoverJobsResponse> object.
+
+=item * B<get_cutover_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.GetCutoverJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::GetCutoverJobRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob> object.
+
+=item * B<list_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ListGroups>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListGroupsResponse> object.
+
+=item * B<get_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.GetGroup>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::GetGroupRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::Group> object.
+
+=item * B<create_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CreateGroup>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CreateGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.UpdateGroup>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::UpdateGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.DeleteGroup>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::DeleteGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<add_group_migration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.AddGroupMigration>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::AddGroupMigrationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<remove_group_migration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.RemoveGroupMigration>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::RemoveGroupMigrationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_target_projects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ListTargetProjects>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListTargetProjectsRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListTargetProjectsResponse> object.
+
+=item * B<get_target_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.GetTargetProject>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::GetTargetProjectRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::TargetProject> object.
+
+=item * B<create_target_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CreateTargetProject>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CreateTargetProjectRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_target_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.UpdateTargetProject>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::UpdateTargetProjectRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_target_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.DeleteTargetProject>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::DeleteTargetProjectRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_replication_cycles>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ListReplicationCycles>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListReplicationCyclesRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListReplicationCyclesResponse> object.
+
+=item * B<get_replication_cycle>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.GetReplicationCycle>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::GetReplicationCycleRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ReplicationCycle> object.
+
+=item * B<list_image_imports>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ListImageImports>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListImageImportsRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListImageImportsResponse> object.
+
+=item * B<get_image_import>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.GetImageImport>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::GetImageImportRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ImageImport> object.
+
+=item * B<create_image_import>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CreateImageImport>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CreateImageImportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_image_import>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.DeleteImageImport>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::DeleteImageImportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_image_import_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ListImageImportJobs>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListImageImportJobsRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListImageImportJobsResponse> object.
+
+=item * B<get_image_import_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.GetImageImportJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::GetImageImportJobRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob> object.
+
+=item * B<cancel_image_import_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CancelImageImportJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CancelImageImportJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_disk_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CreateDiskMigrationJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CreateDiskMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_disk_migration_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.ListDiskMigrationJobs>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListDiskMigrationJobsRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::ListDiskMigrationJobsResponse> object.
+
+=item * B<get_disk_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.GetDiskMigrationJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::GetDiskMigrationJobRequest> object (or hashref) and returns a C<Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob> object.
+
+=item * B<update_disk_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.UpdateDiskMigrationJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::UpdateDiskMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_disk_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.DeleteDiskMigrationJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::DeleteDiskMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<run_disk_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.RunDiskMigrationJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::RunDiskMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<cancel_disk_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vmmigration.v1.VmMigration.CancelDiskMigrationJob>.
+Accepts a C<Google::Cloud::Vmmigration::V1::Vmmigration::CancelDiskMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineDiskType
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineDiskType> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineDiskType::COMPUTE_ENGINE_DISK_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineDiskType::COMPUTE_ENGINE_DISK_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineDiskType::COMPUTE_ENGINE_DISK_TYPE_STANDARD> => C<1>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineDiskType::COMPUTE_ENGINE_DISK_TYPE_SSD> => C<2>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineDiskType::COMPUTE_ENGINE_DISK_TYPE_BALANCED> => C<3>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineDiskType::COMPUTE_ENGINE_DISK_TYPE_HYPERDISK_BALANCED> => C<4>
+
+=back
+
+=head2 Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineLicenseType
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineLicenseType> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineLicenseType::COMPUTE_ENGINE_LICENSE_TYPE_DEFAULT>).
+
+=over 4
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineLicenseType::COMPUTE_ENGINE_LICENSE_TYPE_DEFAULT> => C<0>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineLicenseType::COMPUTE_ENGINE_LICENSE_TYPE_PAYG> => C<1>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineLicenseType::COMPUTE_ENGINE_LICENSE_TYPE_BYOL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineBootOption
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineBootOption> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineBootOption::COMPUTE_ENGINE_BOOT_OPTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineBootOption::COMPUTE_ENGINE_BOOT_OPTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineBootOption::COMPUTE_ENGINE_BOOT_OPTION_EFI> => C<1>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineBootOption::COMPUTE_ENGINE_BOOT_OPTION_BIOS> => C<2>
+
+=back
+
+=head2 Google::Cloud::Vmmigration::V1::Vmmigration::OsCapability
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::OsCapability> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::OsCapability::OS_CAPABILITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::OsCapability::OS_CAPABILITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::OsCapability::OS_CAPABILITY_NVME_STORAGE_ACCESS> => C<1>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::OsCapability::OS_CAPABILITY_GVNIC_NETWORK_INTERFACE> => C<2>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::OsCapability::OS_CAPABILITY_IDPF_NETWORK_INTERFACE> => C<3>
+
+=back
+
+=head2 Google::Cloud::Vmmigration::V1::Vmmigration::BootConversion
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::BootConversion> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::BootConversion::BOOT_CONVERSION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::BootConversion::BOOT_CONVERSION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::BootConversion::NONE> => C<1>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::BootConversion::BIOS_TO_EFI> => C<2>
+
+=back
+
+=head2 Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReportView
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReportView> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReportView::UTILIZATION_REPORT_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReportView::UTILIZATION_REPORT_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReportView::BASIC> => C<1>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReportView::FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVmView
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVmView> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVmView::MIGRATING_VM_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVmView::MIGRATING_VM_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVmView::MIGRATING_VM_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVmView::MIGRATING_VM_VIEW_FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Vmmigration::V1::Vmmigration::VmArchitecture
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::VmArchitecture> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::VmArchitecture::VM_ARCHITECTURE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmArchitecture::VM_ARCHITECTURE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmArchitecture::VM_ARCHITECTURE_X86_FAMILY> => C<1>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmArchitecture::VM_ARCHITECTURE_ARM64> => C<2>
+
+=back
+
+=head2 Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineNetworkTier
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineNetworkTier> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineNetworkTier::COMPUTE_ENGINE_NETWORK_TIER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineNetworkTier::COMPUTE_ENGINE_NETWORK_TIER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineNetworkTier::NETWORK_TIER_STANDARD> => C<1>
+
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeEngineNetworkTier::NETWORK_TIER_PREMIUM> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -7179,19 +8063,21 @@ Output only. Warnings that occurred during the cycle.
 
 =back
 
-=head3 Enum: ReplicationCycle::State
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ReplicationCycle::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::ReplicationCycle::State> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::ReplicationCycle::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ReplicationCycle::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ReplicationCycle::State::RUNNING> => C<1>
 
-=item * C<PAUSED> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ReplicationCycle::State::PAUSED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ReplicationCycle::State::FAILED> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ReplicationCycle::State::SUCCEEDED> => C<4>
 
 =back
 
@@ -7482,37 +8368,39 @@ VM.
 
 =back
 
-=head3 Enum: MigratingVm::State
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::PENDING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::READY> => C<2>
 
-=item * C<FIRST_SYNC> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::FIRST_SYNC> => C<3>
 
-=item * C<ACTIVE> => C<4>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::ACTIVE> => C<4>
 
-=item * C<CUTTING_OVER> => C<7>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::CUTTING_OVER> => C<7>
 
-=item * C<CUTOVER> => C<8>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::CUTOVER> => C<8>
 
-=item * C<FINAL_SYNC> => C<9>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::FINAL_SYNC> => C<9>
 
-=item * C<PAUSED> => C<10>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::PAUSED> => C<10>
 
-=item * C<FINALIZING> => C<11>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::FINALIZING> => C<11>
 
-=item * C<FINALIZED> => C<12>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::FINALIZED> => C<12>
 
-=item * C<ERROR> => C<13>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::ERROR> => C<13>
 
-=item * C<EXPIRED> => C<14>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::EXPIRED> => C<14>
 
-=item * C<FINALIZED_EXPIRED> => C<17>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigratingVm::State::FINALIZED_EXPIRED> => C<17>
 
 =back
 
@@ -7611,25 +8499,27 @@ Output only. The clone steps list representing its progress.
 
 =back
 
-=head3 Enum: CloneJob::State
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State::PENDING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State::ACTIVE> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State::FAILED> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State::SUCCEEDED> => C<4>
 
-=item * C<CANCELLED> => C<5>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State::CANCELLED> => C<5>
 
-=item * C<CANCELLING> => C<6>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State::CANCELLING> => C<6>
 
-=item * C<ADAPTING_OS> => C<7>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CloneJob::State::ADAPTING_OS> => C<7>
 
 =back
 
@@ -7776,25 +8666,27 @@ Output only. The cutover steps list representing its progress.
 
 =back
 
-=head3 Enum: CutoverJob::State
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State::PENDING> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State::FAILED> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State::SUCCEEDED> => C<3>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State::CANCELLED> => C<4>
 
-=item * C<CANCELLING> => C<5>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State::CANCELLING> => C<5>
 
-=item * C<ACTIVE> => C<6>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State::ACTIVE> => C<6>
 
-=item * C<ADAPTING_OS> => C<7>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::CutoverJob::State::ADAPTING_OS> => C<7>
 
 =back
 
@@ -8226,17 +9118,19 @@ source will originate from this IP.
 
 =back
 
-=head3 Enum: AwsSourceDetails::State
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDetails::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDetails::State> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDetails::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDetails::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDetails::State::PENDING> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDetails::State::FAILED> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDetails::State::ACTIVE> => C<3>
 
 =back
 
@@ -8301,17 +9195,19 @@ related to the migration process of this source.
 
 =back
 
-=head3 Enum: AzureSourceDetails::State
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceDetails::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceDetails::State> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceDetails::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceDetails::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceDetails::State::PENDING> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceDetails::State::FAILED> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceDetails::State::ACTIVE> => C<3>
 
 =back
 
@@ -8426,19 +9322,21 @@ Output only. The status of the current / last upgradeAppliance operation.
 
 =back
 
-=head3 Enum: DatacenterConnector::State
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::DatacenterConnector::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::DatacenterConnector::State> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::DatacenterConnector::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::DatacenterConnector::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::DatacenterConnector::State::PENDING> => C<1>
 
-=item * C<OFFLINE> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::DatacenterConnector::State::OFFLINE> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::DatacenterConnector::State::FAILED> => C<3>
 
-=item * C<ACTIVE> => C<4>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::DatacenterConnector::State::ACTIVE> => C<4>
 
 =back
 
@@ -8485,17 +9383,19 @@ The version from which we upgraded.
 
 =back
 
-=head3 Enum: UpgradeStatus::State
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::UpgradeStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::UpgradeStatus::State> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::UpgradeStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UpgradeStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UpgradeStatus::State::RUNNING> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UpgradeStatus::State::FAILED> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UpgradeStatus::State::SUCCEEDED> => C<3>
 
 =back
 
@@ -8910,41 +9810,47 @@ Output only. The CPU architecture.
 
 =back
 
-=head3 Enum: VmwareVmDetails::PowerState
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::PowerState
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::PowerState> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::PowerState::POWER_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POWER_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::PowerState::POWER_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ON> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::PowerState::ON> => C<1>
 
-=item * C<OFF> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::PowerState::OFF> => C<2>
 
-=item * C<SUSPENDED> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::PowerState::SUSPENDED> => C<3>
 
 =back
 
-=head3 Enum: VmwareVmDetails::BootOption
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::BootOption
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::BootOption> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::BootOption::BOOT_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BOOT_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::BootOption::BOOT_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<EFI> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::BootOption::EFI> => C<1>
 
-=item * C<BIOS> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::BootOption::BIOS> => C<2>
 
 =back
 
-=head3 Enum: VmwareVmDetails::VmArchitecture
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::VmArchitecture
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::VmArchitecture> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::VmArchitecture::VM_ARCHITECTURE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VM_ARCHITECTURE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::VmArchitecture::VM_ARCHITECTURE_UNSPECIFIED> => C<0>
 
-=item * C<VM_ARCHITECTURE_X86_FAMILY> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::VmArchitecture::VM_ARCHITECTURE_X86_FAMILY> => C<1>
 
-=item * C<VM_ARCHITECTURE_ARM64> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareVmDetails::VmArchitecture::VM_ARCHITECTURE_ARM64> => C<2>
 
 =back
 
@@ -9075,59 +9981,67 @@ number of CPU cores * threads per CPU the VM has.
 
 =back
 
-=head3 Enum: AwsVmDetails::PowerState
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::PowerState
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::PowerState> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::PowerState::POWER_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POWER_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::PowerState::POWER_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ON> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::PowerState::ON> => C<1>
 
-=item * C<OFF> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::PowerState::OFF> => C<2>
 
-=item * C<SUSPENDED> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::PowerState::SUSPENDED> => C<3>
 
-=item * C<PENDING> => C<4>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::PowerState::PENDING> => C<4>
 
 =back
 
-=head3 Enum: AwsVmDetails::BootOption
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::BootOption
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::BootOption> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::BootOption::BOOT_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BOOT_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::BootOption::BOOT_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<EFI> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::BootOption::EFI> => C<1>
 
-=item * C<BIOS> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::BootOption::BIOS> => C<2>
 
 =back
 
-=head3 Enum: AwsVmDetails::VmVirtualizationType
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmVirtualizationType
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmVirtualizationType> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmVirtualizationType::VM_VIRTUALIZATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VM_VIRTUALIZATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmVirtualizationType::VM_VIRTUALIZATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<HVM> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmVirtualizationType::HVM> => C<1>
 
-=item * C<PARAVIRTUAL> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmVirtualizationType::PARAVIRTUAL> => C<2>
 
 =back
 
-=head3 Enum: AwsVmDetails::VmArchitecture
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmArchitecture
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmArchitecture> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmArchitecture::VM_ARCHITECTURE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VM_ARCHITECTURE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmArchitecture::VM_ARCHITECTURE_UNSPECIFIED> => C<0>
 
-=item * C<I386> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmArchitecture::I386> => C<1>
 
-=item * C<X86_64> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmArchitecture::X86_64> => C<2>
 
-=item * C<ARM64> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmArchitecture::ARM64> => C<3>
 
-=item * C<X86_64_MAC> => C<4>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsVmDetails::VmArchitecture::X86_64_MAC> => C<4>
 
 =back
 
@@ -9251,49 +10165,55 @@ The CPU architecture.
 
 =back
 
-=head3 Enum: AzureVmDetails::PowerState
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState::POWER_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POWER_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState::POWER_STATE_UNSPECIFIED> => C<0>
 
-=item * C<STARTING> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState::STARTING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState::RUNNING> => C<2>
 
-=item * C<STOPPING> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState::STOPPING> => C<3>
 
-=item * C<STOPPED> => C<4>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState::STOPPED> => C<4>
 
-=item * C<DEALLOCATING> => C<5>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState::DEALLOCATING> => C<5>
 
-=item * C<DEALLOCATED> => C<6>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState::DEALLOCATED> => C<6>
 
-=item * C<UNKNOWN> => C<7>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::PowerState::UNKNOWN> => C<7>
 
 =back
 
-=head3 Enum: AzureVmDetails::BootOption
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::BootOption
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::BootOption> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::BootOption::BOOT_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BOOT_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::BootOption::BOOT_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<EFI> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::BootOption::EFI> => C<1>
 
-=item * C<BIOS> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::BootOption::BIOS> => C<2>
 
 =back
 
-=head3 Enum: AzureVmDetails::VmArchitecture
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::VmArchitecture
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::VmArchitecture> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::VmArchitecture::VM_ARCHITECTURE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VM_ARCHITECTURE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::VmArchitecture::VM_ARCHITECTURE_UNSPECIFIED> => C<0>
 
-=item * C<VM_ARCHITECTURE_X86_FAMILY> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::VmArchitecture::VM_ARCHITECTURE_X86_FAMILY> => C<1>
 
-=item * C<VM_ARCHITECTURE_ARM64> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureVmDetails::VmArchitecture::VM_ARCHITECTURE_ARM64> => C<2>
 
 =back
 
@@ -9437,15 +10357,17 @@ that provided the page token.
 
 =back
 
-=head3 Enum: FetchStorageInventoryRequest::StorageType
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::FetchStorageInventoryRequest::StorageType
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::FetchStorageInventoryRequest::StorageType> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::FetchStorageInventoryRequest::StorageType::STORAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::FetchStorageInventoryRequest::StorageType::STORAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DISKS> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::FetchStorageInventoryRequest::StorageType::DISKS> => C<1>
 
-=item * C<SNAPSHOTS> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::FetchStorageInventoryRequest::StorageType::SNAPSHOTS> => C<2>
 
 =back
 
@@ -9581,31 +10503,35 @@ are ignored.
 
 =back
 
-=head3 Enum: UtilizationReport::State
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::State> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::State::CREATING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::State::FAILED> => C<3>
 
 =back
 
-=head3 Enum: UtilizationReport::TimeFrame
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::TimeFrame
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::TimeFrame> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::TimeFrame::TIME_FRAME_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIME_FRAME_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::TimeFrame::TIME_FRAME_UNSPECIFIED> => C<0>
 
-=item * C<WEEK> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::TimeFrame::WEEK> => C<1>
 
-=item * C<MONTH> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::TimeFrame::MONTH> => C<2>
 
-=item * C<YEAR> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::UtilizationReport::TimeFrame::YEAR> => C<3>
 
 =back
 
@@ -10589,17 +11515,19 @@ The OS license returned from the adaptation module's report.
 
 =back
 
-=head3 Enum: AppliedLicense::Type
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AppliedLicense::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AppliedLicense::Type> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AppliedLicense::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AppliedLicense::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AppliedLicense::Type::NONE> => C<1>
 
-=item * C<PAYG> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AppliedLicense::Type::PAYG> => C<2>
 
-=item * C<BYOL> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AppliedLicense::Type::BYOL> => C<3>
 
 =back
 
@@ -10636,15 +11564,17 @@ Corresponds to the label values of Node resource.
 
 =back
 
-=head3 Enum: SchedulingNodeAffinity::Operator
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::SchedulingNodeAffinity::Operator
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::SchedulingNodeAffinity::Operator> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::SchedulingNodeAffinity::Operator::OPERATOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::SchedulingNodeAffinity::Operator::OPERATOR_UNSPECIFIED> => C<0>
 
-=item * C<IN> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::SchedulingNodeAffinity::Operator::IN> => C<1>
 
-=item * C<NOT_IN> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::SchedulingNodeAffinity::Operator::NOT_IN> => C<2>
 
 =back
 
@@ -10696,27 +11626,31 @@ configured.
 
 =back
 
-=head3 Enum: ComputeScheduling::OnHostMaintenance
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::OnHostMaintenance
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::OnHostMaintenance> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::OnHostMaintenance::ON_HOST_MAINTENANCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ON_HOST_MAINTENANCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::OnHostMaintenance::ON_HOST_MAINTENANCE_UNSPECIFIED> => C<0>
 
-=item * C<TERMINATE> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::OnHostMaintenance::TERMINATE> => C<1>
 
-=item * C<MIGRATE> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::OnHostMaintenance::MIGRATE> => C<2>
 
 =back
 
-=head3 Enum: ComputeScheduling::RestartType
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::RestartType
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::RestartType> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::RestartType::RESTART_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESTART_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::RestartType::RESTART_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATIC_RESTART> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::RestartType::AUTOMATIC_RESTART> => C<1>
 
-=item * C<NO_AUTOMATIC_RESTART> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ComputeScheduling::RestartType::NO_AUTOMATIC_RESTART> => C<2>
 
 =back
 
@@ -11768,15 +12702,17 @@ Immutable. The target type of this group.
 
 =back
 
-=head3 Enum: Group::MigrationTargetType
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::Group::MigrationTargetType
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::Group::MigrationTargetType> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::Group::MigrationTargetType::MIGRATION_TARGET_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MIGRATION_TARGET_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::Group::MigrationTargetType::MIGRATION_TARGET_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MIGRATION_TARGET_TYPE_GCE> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::Group::MigrationTargetType::MIGRATION_TARGET_TYPE_GCE> => C<1>
 
-=item * C<MIGRATION_TARGET_TYPE_DISKS> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::Group::MigrationTargetType::MIGRATION_TARGET_TYPE_DISKS> => C<2>
 
 =back
 
@@ -12341,33 +13277,35 @@ Output only. The time the error occurred.
 
 =back
 
-=head3 Enum: MigrationError::ErrorCode
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::ERROR_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::ERROR_CODE_UNSPECIFIED> => C<0>
 
-=item * C<UNKNOWN_ERROR> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::UNKNOWN_ERROR> => C<1>
 
-=item * C<SOURCE_VALIDATION_ERROR> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::SOURCE_VALIDATION_ERROR> => C<2>
 
-=item * C<SOURCE_REPLICATION_ERROR> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::SOURCE_REPLICATION_ERROR> => C<3>
 
-=item * C<TARGET_REPLICATION_ERROR> => C<4>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::TARGET_REPLICATION_ERROR> => C<4>
 
-=item * C<OS_ADAPTATION_ERROR> => C<5>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::OS_ADAPTATION_ERROR> => C<5>
 
-=item * C<CLONE_ERROR> => C<6>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::CLONE_ERROR> => C<6>
 
-=item * C<CUTOVER_ERROR> => C<7>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::CUTOVER_ERROR> => C<7>
 
-=item * C<UTILIZATION_REPORT_ERROR> => C<8>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::UTILIZATION_REPORT_ERROR> => C<8>
 
-=item * C<APPLIANCE_UPGRADE_ERROR> => C<9>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::APPLIANCE_UPGRADE_ERROR> => C<9>
 
-=item * C<IMAGE_IMPORT_ERROR> => C<10>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::IMAGE_IMPORT_ERROR> => C<10>
 
-=item * C<DISK_MIGRATION_ERROR> => C<11>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationError::ErrorCode::DISK_MIGRATION_ERROR> => C<11>
 
 =back
 
@@ -12416,13 +13354,15 @@ The time the warning occurred.
 
 =back
 
-=head3 Enum: MigrationWarning::WarningCode
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::MigrationWarning::WarningCode
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationWarning::WarningCode> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationWarning::WarningCode::WARNING_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WARNING_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationWarning::WarningCode::WARNING_CODE_UNSPECIFIED> => C<0>
 
-=item * C<ADAPTATION_WARNING> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::MigrationWarning::WarningCode::ADAPTATION_WARNING> => C<1>
 
 =back
 
@@ -12469,15 +13409,17 @@ Output only. The VM architecture.
 
 =back
 
-=head3 Enum: VmwareSourceVmDetails::Firmware
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::VmwareSourceVmDetails::Firmware
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareSourceVmDetails::Firmware> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareSourceVmDetails::Firmware::FIRMWARE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FIRMWARE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareSourceVmDetails::Firmware::FIRMWARE_UNSPECIFIED> => C<0>
 
-=item * C<EFI> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareSourceVmDetails::Firmware::EFI> => C<1>
 
-=item * C<BIOS> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::VmwareSourceVmDetails::Firmware::BIOS> => C<2>
 
 =back
 
@@ -12524,15 +13466,17 @@ Output only. The VM architecture.
 
 =back
 
-=head3 Enum: AwsSourceVmDetails::Firmware
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceVmDetails::Firmware
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceVmDetails::Firmware> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceVmDetails::Firmware::FIRMWARE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FIRMWARE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceVmDetails::Firmware::FIRMWARE_UNSPECIFIED> => C<0>
 
-=item * C<EFI> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceVmDetails::Firmware::EFI> => C<1>
 
-=item * C<BIOS> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceVmDetails::Firmware::BIOS> => C<2>
 
 =back
 
@@ -12579,15 +13523,17 @@ Output only. The VM architecture.
 
 =back
 
-=head3 Enum: AzureSourceVmDetails::Firmware
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceVmDetails::Firmware
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceVmDetails::Firmware> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceVmDetails::Firmware::FIRMWARE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FIRMWARE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceVmDetails::Firmware::FIRMWARE_UNSPECIFIED> => C<0>
 
-=item * C<EFI> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceVmDetails::Firmware::EFI> => C<1>
 
-=item * C<BIOS> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AzureSourceVmDetails::Firmware::BIOS> => C<2>
 
 =back
 
@@ -12856,23 +13802,25 @@ Output only. The image import steps list representing its progress.
 
 =back
 
-=head3 Enum: ImageImportJob::State
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob::State> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob::State::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob::State::RUNNING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob::State::FAILED> => C<4>
 
-=item * C<CANCELLING> => C<5>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob::State::CANCELLING> => C<5>
 
-=item * C<CANCELLED> => C<6>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ImageImportJob::State::CANCELLED> => C<6>
 
 =back
 
@@ -13192,15 +14140,17 @@ boot option is EFI, and vTPM is enabled.
 
 =back
 
-=head3 Enum: ShieldedInstanceConfig::SecureBoot
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::ShieldedInstanceConfig::SecureBoot
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::ShieldedInstanceConfig::SecureBoot> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::ShieldedInstanceConfig::SecureBoot::SECURE_BOOT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SECURE_BOOT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ShieldedInstanceConfig::SecureBoot::SECURE_BOOT_UNSPECIFIED> => C<0>
 
-=item * C<TRUE> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ShieldedInstanceConfig::SecureBoot::TRUE> => C<1>
 
-=item * C<FALSE> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::ShieldedInstanceConfig::SecureBoot::FALSE> => C<2>
 
 =back
 
@@ -13679,23 +14629,25 @@ Output only. The disk migration steps list representing its progress.
 
 =back
 
-=head3 Enum: DiskMigrationJob::State
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob::State> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob::State::READY> => C<1>
 
-=item * C<RUNNING> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob::State::RUNNING> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob::State::SUCCEEDED> => C<4>
 
-=item * C<CANCELLING> => C<5>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob::State::CANCELLING> => C<5>
 
-=item * C<CANCELLED> => C<6>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob::State::CANCELLED> => C<6>
 
-=item * C<FAILED> => C<7>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::DiskMigrationJob::State::FAILED> => C<7>
 
 =back
 
@@ -13877,25 +14829,27 @@ Optional. Output only. A map of AWS volume tags.
 
 =back
 
-=head3 Enum: AwsSourceDiskDetails::Type
+=head3 Enum: Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type> (e.g. C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GP2> => C<1>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type::GP2> => C<1>
 
-=item * C<GP3> => C<2>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type::GP3> => C<2>
 
-=item * C<IO1> => C<3>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type::IO1> => C<3>
 
-=item * C<IO2> => C<4>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type::IO2> => C<4>
 
-=item * C<ST1> => C<5>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type::ST1> => C<5>
 
-=item * C<SC1> => C<6>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type::SC1> => C<6>
 
-=item * C<STANDARD> => C<7>
+=item * C<Google::Cloud::Vmmigration::V1::Vmmigration::AwsSourceDiskDetails::Type::STANDARD> => C<7>
 
 =back
 

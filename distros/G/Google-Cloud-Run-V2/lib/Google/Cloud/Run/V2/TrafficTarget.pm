@@ -77,6 +77,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Run::V2::TrafficTarget::TrafficTargetAllocationType ===
+{
+    package Google::Cloud::Run::V2::TrafficTarget::TrafficTargetAllocationType;
+    use constant {
+        TRAFFIC_TARGET_ALLOCATION_TYPE_UNSPECIFIED => 0,
+        TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST => 1,
+        TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Run::V2::TrafficTarget::TrafficTarget ===
@@ -130,6 +140,22 @@ Google::Cloud::Run::V2::TrafficTarget - Compiled Protocol Buffers messages for g
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/run/v2/traffic_target.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Run::V2::TrafficTarget::TrafficTargetAllocationType
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::TrafficTarget::TrafficTargetAllocationType> (e.g. C<Google::Cloud::Run::V2::TrafficTarget::TrafficTargetAllocationType::TRAFFIC_TARGET_ALLOCATION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Run::V2::TrafficTarget::TrafficTargetAllocationType::TRAFFIC_TARGET_ALLOCATION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Run::V2::TrafficTarget::TrafficTargetAllocationType::TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST> => C<1>
+
+=item * C<Google::Cloud::Run::V2::TrafficTarget::TrafficTargetAllocationType::TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION> => C<2>
+
+=back
 
 =head1 MESSAGES
 

@@ -2069,14 +2069,34 @@ EOF
     # Field: custom_ranking_params Type: 11 (.google.cloud.discoveryengine.v1.SearchRequest.CustomRankingParams)
     # Field: entity Type: 9 ()
 
-# Enum: SearchRequest::RankingExpressionBackend
+# Enum: Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RankingExpressionBackend
+{
+    package Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RankingExpressionBackend;
+    use constant {
+        RANKING_EXPRESSION_BACKEND_UNSPECIFIED => 0,
+        BYOE => 1,
+        CLEARBOX => 2,
+        RANK_BY_EMBEDDING => 3,
+        RANK_BY_FORMULA => 4,
+    };
+}
 our $SearchRequest_RANKING_EXPRESSION_BACKEND_UNSPECIFIED = 0;
 our $SearchRequest_BYOE = 1;
 our $SearchRequest_CLEARBOX = 2;
 our $SearchRequest_RANK_BY_EMBEDDING = 3;
 our $SearchRequest_RANK_BY_FORMULA = 4;
 
-# Enum: SearchRequest::RelevanceThreshold
+# Enum: Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RelevanceThreshold
+{
+    package Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RelevanceThreshold;
+    use constant {
+        RELEVANCE_THRESHOLD_UNSPECIFIED => 0,
+        LOWEST => 1,
+        LOW => 2,
+        MEDIUM => 3,
+        HIGH => 4,
+    };
+}
 our $SearchRequest_RELEVANCE_THRESHOLD_UNSPECIFIED = 0;
 our $SearchRequest_LOWEST = 1;
 our $SearchRequest_LOW = 2;
@@ -2100,29 +2120,21 @@ our $SearchRequest_HIGH = 4;
     # Field: search_link_promotions Type: 11 (.google.cloud.discoveryengine.v1.SearchLinkPromotion)
     # Field: semantic_state Type: 14 (.google.cloud.discoveryengine.v1.SearchResponse.SemanticState)
 
-# Enum: SearchResponse::SemanticState
+# Enum: Google::Cloud::Discoveryengine::V1::SearchService::SearchResponse::SemanticState
+{
+    package Google::Cloud::Discoveryengine::V1::SearchService::SearchResponse::SemanticState;
+    use constant {
+        SEMANTIC_STATE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        ENABLED => 2,
+    };
+}
 our $SearchResponse_SEMANTIC_STATE_UNSPECIFIED = 0;
 our $SearchResponse_DISABLED = 1;
 our $SearchResponse_ENABLED = 2;
 
 # === Service Client: Google::Cloud::Discoveryengine::V1::SearchService::SearchServiceClient ===
 package Google::Cloud::Discoveryengine::V1::SearchService::SearchServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::SearchService::SearchServiceClient
-
-Client stub representing the remote C<SearchService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2200,11 +2212,42 @@ Google::Cloud::Discoveryengine::V1::SearchService - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::SearchService::SearchServiceClient->new();
+    my $resp   = $client->search($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/search_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::SearchService::SearchServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.SearchService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::SearchService::SearchServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<search>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SearchService.Search>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::SearchService::SearchResponse> object.
+
+=item * B<search_lite>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SearchService.SearchLite>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::SearchService::SearchResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2769,35 +2812,39 @@ search results boosted by entity.
 
 =back
 
-=head3 Enum: SearchRequest::RankingExpressionBackend
+=head3 Enum: Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RankingExpressionBackend
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RankingExpressionBackend> (e.g. C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RankingExpressionBackend::RANKING_EXPRESSION_BACKEND_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RANKING_EXPRESSION_BACKEND_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RankingExpressionBackend::RANKING_EXPRESSION_BACKEND_UNSPECIFIED> => C<0>
 
-=item * C<BYOE> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RankingExpressionBackend::BYOE> => C<1>
 
-=item * C<CLEARBOX> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RankingExpressionBackend::CLEARBOX> => C<2>
 
-=item * C<RANK_BY_EMBEDDING> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RankingExpressionBackend::RANK_BY_EMBEDDING> => C<3>
 
-=item * C<RANK_BY_FORMULA> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RankingExpressionBackend::RANK_BY_FORMULA> => C<4>
 
 =back
 
-=head3 Enum: SearchRequest::RelevanceThreshold
+=head3 Enum: Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RelevanceThreshold
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RelevanceThreshold> (e.g. C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RelevanceThreshold::RELEVANCE_THRESHOLD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RELEVANCE_THRESHOLD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RelevanceThreshold::RELEVANCE_THRESHOLD_UNSPECIFIED> => C<0>
 
-=item * C<LOWEST> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RelevanceThreshold::LOWEST> => C<1>
 
-=item * C<LOW> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RelevanceThreshold::LOW> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RelevanceThreshold::MEDIUM> => C<3>
 
-=item * C<HIGH> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchRequest::RelevanceThreshold::HIGH> => C<4>
 
 =back
 
@@ -2925,15 +2972,17 @@ Output only. Indicates the semantic state of the search response.
 
 =back
 
-=head3 Enum: SearchResponse::SemanticState
+=head3 Enum: Google::Cloud::Discoveryengine::V1::SearchService::SearchResponse::SemanticState
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::SearchService::SearchResponse::SemanticState> (e.g. C<Google::Cloud::Discoveryengine::V1::SearchService::SearchResponse::SemanticState::SEMANTIC_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEMANTIC_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchResponse::SemanticState::SEMANTIC_STATE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchResponse::SemanticState::DISABLED> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::SearchService::SearchResponse::SemanticState::ENABLED> => C<2>
 
 =back
 

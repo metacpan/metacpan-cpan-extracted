@@ -542,13 +542,29 @@ EOF
     # Field: enable_fuzzy_extraction Type: 8 ()
     # Field: redact Type: 8 ()
 
-# Enum: EntityType::Kind
+# Enum: Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::Kind
+{
+    package Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::Kind;
+    use constant {
+        KIND_UNSPECIFIED => 0,
+        KIND_MAP => 1,
+        KIND_LIST => 2,
+        KIND_REGEXP => 3,
+    };
+}
 our $EntityType_KIND_UNSPECIFIED = 0;
 our $EntityType_KIND_MAP = 1;
 our $EntityType_KIND_LIST = 2;
 our $EntityType_KIND_REGEXP = 3;
 
-# Enum: EntityType::AutoExpansionMode
+# Enum: Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::AutoExpansionMode
+{
+    package Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::AutoExpansionMode;
+    use constant {
+        AUTO_EXPANSION_MODE_UNSPECIFIED => 0,
+        AUTO_EXPANSION_MODE_DEFAULT => 1,
+    };
+}
 our $EntityType_AUTO_EXPANSION_MODE_UNSPECIFIED = 0;
 our $EntityType_AUTO_EXPANSION_MODE_DEFAULT = 1;
 
@@ -561,7 +577,15 @@ our $EntityType_AUTO_EXPANSION_MODE_DEFAULT = 1;
     # Field: data_format Type: 14 (.google.cloud.dialogflow.cx.v3.ExportEntityTypesRequest.DataFormat)
     # Field: language_code Type: 9 ()
 
-# Enum: ExportEntityTypesRequest::DataFormat
+# Enum: Google::Cloud::Dialogflow::Cx::V3::EntityType::ExportEntityTypesRequest::DataFormat
+{
+    package Google::Cloud::Dialogflow::Cx::V3::EntityType::ExportEntityTypesRequest::DataFormat;
+    use constant {
+        DATA_FORMAT_UNSPECIFIED => 0,
+        BLOB => 1,
+        JSON_PACKAGE => 5,
+    };
+}
 our $ExportEntityTypesRequest_DATA_FORMAT_UNSPECIFIED = 0;
 our $ExportEntityTypesRequest_BLOB = 1;
 our $ExportEntityTypesRequest_JSON_PACKAGE = 5;
@@ -582,7 +606,18 @@ our $ExportEntityTypesRequest_JSON_PACKAGE = 5;
     # Field: merge_option Type: 14 (.google.cloud.dialogflow.cx.v3.ImportEntityTypesRequest.MergeOption)
     # Field: target_entity_type Type: 9 ()
 
-# Enum: ImportEntityTypesRequest::MergeOption
+# Enum: Google::Cloud::Dialogflow::Cx::V3::EntityType::ImportEntityTypesRequest::MergeOption
+{
+    package Google::Cloud::Dialogflow::Cx::V3::EntityType::ImportEntityTypesRequest::MergeOption;
+    use constant {
+        MERGE_OPTION_UNSPECIFIED => 0,
+        REPLACE => 1,
+        MERGE => 2,
+        RENAME => 3,
+        REPORT_CONFLICT => 4,
+        KEEP => 5,
+    };
+}
 our $ImportEntityTypesRequest_MERGE_OPTION_UNSPECIFIED = 0;
 our $ImportEntityTypesRequest_REPLACE = 1;
 our $ImportEntityTypesRequest_MERGE = 2;
@@ -634,22 +669,6 @@ our $ImportEntityTypesRequest_KEEP = 5;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityTypesClient ===
 package Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityTypesClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityTypesClient
-
-Client stub representing the remote C<EntityTypes> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -792,11 +811,67 @@ Google::Cloud::Dialogflow::Cx::V3::EntityType - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityTypesClient->new();
+    my $resp   = $client->get_entity_type($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/entity_type.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityTypesClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.EntityTypes> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityTypesClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_entity_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.EntityTypes.GetEntityType>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::EntityType::GetEntityTypeRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType> object.
+
+=item * B<create_entity_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.EntityTypes.CreateEntityType>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::EntityType::CreateEntityTypeRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType> object.
+
+=item * B<update_entity_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.EntityTypes.UpdateEntityType>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::EntityType::UpdateEntityTypeRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType> object.
+
+=item * B<delete_entity_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.EntityTypes.DeleteEntityType>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::EntityType::DeleteEntityTypeRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_entity_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.EntityTypes.ListEntityTypes>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ListEntityTypesRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ListEntityTypesResponse> object.
+
+=item * B<export_entity_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.EntityTypes.ExportEntityTypes>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ExportEntityTypesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_entity_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.EntityTypes.ImportEntityTypes>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ImportEntityTypesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -899,27 +974,31 @@ the entity type will be replaced by parameter name when logging.
 
 =back
 
-=head3 Enum: EntityType::Kind
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::Kind
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::Kind> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::Kind::KIND_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KIND_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::Kind::KIND_UNSPECIFIED> => C<0>
 
-=item * C<KIND_MAP> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::Kind::KIND_MAP> => C<1>
 
-=item * C<KIND_LIST> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::Kind::KIND_LIST> => C<2>
 
-=item * C<KIND_REGEXP> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::Kind::KIND_REGEXP> => C<3>
 
 =back
 
-=head3 Enum: EntityType::AutoExpansionMode
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::AutoExpansionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::AutoExpansionMode> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::AutoExpansionMode::AUTO_EXPANSION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTO_EXPANSION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::AutoExpansionMode::AUTO_EXPANSION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<AUTO_EXPANSION_MODE_DEFAULT> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::EntityType::AutoExpansionMode::AUTO_EXPANSION_MODE_DEFAULT> => C<1>
 
 =back
 
@@ -996,15 +1075,17 @@ Note: languages must be enabled in the agent before they can be used.
 
 =back
 
-=head3 Enum: ExportEntityTypesRequest::DataFormat
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::EntityType::ExportEntityTypesRequest::DataFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ExportEntityTypesRequest::DataFormat> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ExportEntityTypesRequest::DataFormat::DATA_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ExportEntityTypesRequest::DataFormat::DATA_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<BLOB> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ExportEntityTypesRequest::DataFormat::BLOB> => C<1>
 
-=item * C<JSON_PACKAGE> => C<5>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ExportEntityTypesRequest::DataFormat::JSON_PACKAGE> => C<5>
 
 =back
 
@@ -1104,21 +1185,23 @@ imported entity type will be added to the target entity type.
 
 =back
 
-=head3 Enum: ImportEntityTypesRequest::MergeOption
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::EntityType::ImportEntityTypesRequest::MergeOption
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ImportEntityTypesRequest::MergeOption> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ImportEntityTypesRequest::MergeOption::MERGE_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MERGE_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ImportEntityTypesRequest::MergeOption::MERGE_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<REPLACE> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ImportEntityTypesRequest::MergeOption::REPLACE> => C<1>
 
-=item * C<MERGE> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ImportEntityTypesRequest::MergeOption::MERGE> => C<2>
 
-=item * C<RENAME> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ImportEntityTypesRequest::MergeOption::RENAME> => C<3>
 
-=item * C<REPORT_CONFLICT> => C<4>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ImportEntityTypesRequest::MergeOption::REPORT_CONFLICT> => C<4>
 
-=item * C<KEEP> => C<5>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::EntityType::ImportEntityTypesRequest::MergeOption::KEEP> => C<5>
 
 =back
 

@@ -6,9 +6,9 @@ Date::Manip::TZ::ambogo00;
 
 # This file was automatically generated.  Any changes to this file will
 # be lost the next time 'tzdata' is run.
-#    Generated on: Tue Sep  1 12:20:30 EDT 2026
-#    Data version: tzdata2026c
-#    Code version: tzcode2026c
+#    Generated on: Tue Dec  1 14:20:59 EST 2026
+#    Data version: tzdata2026f
+#    Code version: tzcode2026f
 
 # This module contains data from the zoneinfo time zone database.  The original
 # data was obtained from the URL:
@@ -25,7 +25,7 @@ END {
 }
 
 our ($VERSION);
-$VERSION='7.00';
+$VERSION='7.01';
 END { undef $VERSION; }
 
 %Dates         = (
@@ -44,14 +44,14 @@ END { undef $VERSION; }
    1914 =>
      [
         [ [1914,11,23,4,56,16],[1914,11,22,23,56,16],'-05:00:00',[-5,0,0],
-          '-05',0,[1992,5,3,4,59,59],[1992,5,2,23,59,59],
-          '1914112304:56:16','1914112223:56:16','1992050304:59:59','1992050223:59:59' ],
+          '-05',0,[1992,5,2,4,59,59],[1992,5,1,23,59,59],
+          '1914112304:56:16','1914112223:56:16','1992050204:59:59','1992050123:59:59' ],
      ],
    1992 =>
      [
-        [ [1992,5,3,5,0,0],[1992,5,3,1,0,0],'-04:00:00',[-4,0,0],
+        [ [1992,5,2,5,0,0],[1992,5,2,1,0,0],'-04:00:00',[-4,0,0],
           '-04',1,[1993,2,7,3,59,59],[1993,2,6,23,59,59],
-          '1992050305:00:00','1992050301:00:00','1993020703:59:59','1993020623:59:59' ],
+          '1992050205:00:00','1992050201:00:00','1993020703:59:59','1993020623:59:59' ],
      ],
    1993 =>
      [

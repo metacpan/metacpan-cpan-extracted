@@ -1018,7 +1018,14 @@ EOF
     # Field: network Type: 9 ()
     # Field: peering_mode Type: 14 (.google.cloud.backupdr.v1.NetworkConfig.PeeringMode)
 
-# Enum: NetworkConfig::PeeringMode
+# Enum: Google::Cloud::Backupdr::V1::Backupdr::NetworkConfig::PeeringMode
+{
+    package Google::Cloud::Backupdr::V1::Backupdr::NetworkConfig::PeeringMode;
+    use constant {
+        PEERING_MODE_UNSPECIFIED => 0,
+        PRIVATE_SERVICE_ACCESS => 1,
+    };
+}
 our $NetworkConfig_PEERING_MODE_UNSPECIFIED = 0;
 our $NetworkConfig_PRIVATE_SERVICE_ACCESS = 1;
 
@@ -1056,11 +1063,31 @@ our $NetworkConfig_PRIVATE_SERVICE_ACCESS = 1;
     # Field: satisfies_pzs Type: 11 (.google.protobuf.BoolValue)
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: ManagementServer::InstanceType
+# Enum: Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceType
+{
+    package Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceType;
+    use constant {
+        INSTANCE_TYPE_UNSPECIFIED => 0,
+        BACKUP_RESTORE => 1,
+    };
+}
 our $ManagementServer_INSTANCE_TYPE_UNSPECIFIED = 0;
 our $ManagementServer_BACKUP_RESTORE = 1;
 
-# Enum: ManagementServer::InstanceState
+# Enum: Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState
+{
+    package Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState;
+    use constant {
+        INSTANCE_STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        REPAIRING => 5,
+        MAINTENANCE => 6,
+        ERROR => 7,
+    };
+}
 our $ManagementServer_INSTANCE_STATE_UNSPECIFIED = 0;
 our $ManagementServer_CREATING = 1;
 our $ManagementServer_READY = 2;
@@ -1125,22 +1152,6 @@ our $ManagementServer_ERROR = 7;
 
 # === Service Client: Google::Cloud::Backupdr::V1::Backupdr::BackupDRClient ===
 package Google::Cloud::Backupdr::V1::Backupdr::BackupDRClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Backupdr::V1::Backupdr::BackupDRClient
-
-Client stub representing the remote C<BackupDR> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<backupdr.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2048,11 +2059,362 @@ Google::Cloud::Backupdr::V1::Backupdr - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Backupdr::V1::Backupdr::BackupDRClient->new();
+    my $resp   = $client->list_management_servers($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/backupdr/v1/backupdr.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Backupdr::V1::Backupdr::BackupDRClient
+
+gRPC client stub for C<google.cloud.backupdr.v1.BackupDR> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Backupdr::V1::Backupdr::BackupDRClient->new(
+        target      => 'backupdr.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_management_servers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListManagementServers>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupdr::ListManagementServersRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupdr::ListManagementServersResponse> object.
+
+=item * B<get_management_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetManagementServer>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupdr::GetManagementServerRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer> object.
+
+=item * B<create_management_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.CreateManagementServer>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupdr::CreateManagementServerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_management_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.DeleteManagementServer>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupdr::DeleteManagementServerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_backup_vault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.CreateBackupVault>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::CreateBackupVaultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backup_vaults>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListBackupVaults>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::ListBackupVaultsRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupvault::ListBackupVaultsResponse> object.
+
+=item * B<fetch_usable_backup_vaults>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.FetchUsableBackupVaults>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::FetchUsableBackupVaultsRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupvault::FetchUsableBackupVaultsResponse> object.
+
+=item * B<get_backup_vault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetBackupVault>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::GetBackupVaultRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault> object.
+
+=item * B<update_backup_vault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.UpdateBackupVault>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::UpdateBackupVaultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backup_vault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.DeleteBackupVault>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::DeleteBackupVaultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_data_sources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListDataSources>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::ListDataSourcesRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupvault::ListDataSourcesResponse> object.
+
+=item * B<get_data_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetDataSource>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::GetDataSourceRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupvault::DataSource> object.
+
+=item * B<update_data_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.UpdateDataSource>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::UpdateDataSourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListBackups>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::ListBackupsRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupvault::ListBackupsResponse> object.
+
+=item * B<fetch_backups_for_resource_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.FetchBackupsForResourceType>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::FetchBackupsForResourceTypeRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupvault::FetchBackupsForResourceTypeResponse> object.
+
+=item * B<get_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetBackup>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::GetBackupRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupvault::Backup> object.
+
+=item * B<update_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.UpdateBackup>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::UpdateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.DeleteBackup>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::DeleteBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restore_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.RestoreBackup>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupvault::RestoreBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_backup_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.CreateBackupPlan>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplan::CreateBackupPlanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_backup_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.UpdateBackupPlan>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplan::UpdateBackupPlanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_backup_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetBackupPlan>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplan::GetBackupPlanRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlan> object.
+
+=item * B<list_backup_plans>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListBackupPlans>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplan::ListBackupPlansRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupplan::ListBackupPlansResponse> object.
+
+=item * B<delete_backup_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.DeleteBackupPlan>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplan::DeleteBackupPlanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_backup_plan_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetBackupPlanRevision>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplan::GetBackupPlanRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupplan::BackupPlanRevision> object.
+
+=item * B<list_backup_plan_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListBackupPlanRevisions>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplan::ListBackupPlanRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupplan::ListBackupPlanRevisionsResponse> object.
+
+=item * B<create_backup_plan_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.CreateBackupPlanAssociation>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplanassociation::CreateBackupPlanAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_backup_plan_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.UpdateBackupPlanAssociation>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplanassociation::UpdateBackupPlanAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_backup_plan_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetBackupPlanAssociation>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplanassociation::GetBackupPlanAssociationRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupplanassociation::BackupPlanAssociation> object.
+
+=item * B<list_backup_plan_associations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListBackupPlanAssociations>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplanassociation::ListBackupPlanAssociationsRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupplanassociation::ListBackupPlanAssociationsResponse> object.
+
+=item * B<fetch_backup_plan_associations_for_resource_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.FetchBackupPlanAssociationsForResourceType>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplanassociation::FetchBackupPlanAssociationsForResourceTypeRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Backupplanassociation::FetchBackupPlanAssociationsForResourceTypeResponse> object.
+
+=item * B<delete_backup_plan_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.DeleteBackupPlanAssociation>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplanassociation::DeleteBackupPlanAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<trigger_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.TriggerBackup>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupplanassociation::TriggerBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_data_source_reference>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetDataSourceReference>.
+Accepts a C<Google::Cloud::Backupdr::V1::Datasourcereference::GetDataSourceReferenceRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Datasourcereference::DataSourceReference> object.
+
+=item * B<list_data_source_references>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListDataSourceReferences>.
+Accepts a C<Google::Cloud::Backupdr::V1::Datasourcereference::ListDataSourceReferencesRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Datasourcereference::ListDataSourceReferencesResponse> object.
+
+=item * B<fetch_data_source_references_for_resource_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.FetchDataSourceReferencesForResourceType>.
+Accepts a C<Google::Cloud::Backupdr::V1::Datasourcereference::FetchDataSourceReferencesForResourceTypeRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Datasourcereference::FetchDataSourceReferencesForResourceTypeResponse> object.
+
+=item * B<initialize_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.InitializeService>.
+Accepts a C<Google::Cloud::Backupdr::V1::Backupdr::InitializeServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_auto_protection_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.CreateAutoProtectionPolicy>.
+Accepts a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::CreateAutoProtectionPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_auto_protection_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListAutoProtectionPolicies>.
+Accepts a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::ListAutoProtectionPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::ListAutoProtectionPoliciesResponse> object.
+
+=item * B<get_auto_protection_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetAutoProtectionPolicy>.
+Accepts a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::GetAutoProtectionPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::AutoProtectionPolicy> object.
+
+=item * B<update_auto_protection_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.UpdateAutoProtectionPolicy>.
+Accepts a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::UpdateAutoProtectionPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_auto_protection_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.DeleteAutoProtectionPolicy>.
+Accepts a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::DeleteAutoProtectionPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_auto_protection_policy_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.CreateAutoProtectionPolicyBinding>.
+Accepts a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::CreateAutoProtectionPolicyBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_auto_protection_policy_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetAutoProtectionPolicyBinding>.
+Accepts a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::GetAutoProtectionPolicyBindingRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::AutoProtectionPolicyBinding> object.
+
+=item * B<list_auto_protection_policy_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListAutoProtectionPolicyBindings>.
+Accepts a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::ListAutoProtectionPolicyBindingsRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::ListAutoProtectionPolicyBindingsResponse> object.
+
+=item * B<list_applied_auto_protection_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListAppliedAutoProtectionPolicies>.
+Accepts a C<Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy::ListAppliedAutoProtectionPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy::ListAppliedAutoProtectionPoliciesResponse> object.
+
+=item * B<initiate_delete_auto_protection_policy_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.InitiateDeleteAutoProtectionPolicyBinding>.
+Accepts a C<Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding::InitiateDeleteAutoProtectionPolicyBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_binding_matching_resources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListBindingMatchingResources>.
+Accepts a C<Google::Cloud::Backupdr::V1::Bindingmatchingresource::ListBindingMatchingResourcesRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::Bindingmatchingresource::ListBindingMatchingResourcesResponse> object.
+
+=item * B<create_restore_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.CreateRestoreTemplate>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreTemplate::CreateRestoreTemplateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_restore_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetRestoreTemplate>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreTemplate::GetRestoreTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::RestoreTemplate::RestoreTemplate> object.
+
+=item * B<list_restore_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListRestoreTemplates>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreTemplate::ListRestoreTemplatesRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::RestoreTemplate::ListRestoreTemplatesResponse> object.
+
+=item * B<update_restore_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.UpdateRestoreTemplate>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreTemplate::UpdateRestoreTemplateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_restore_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.DeleteRestoreTemplate>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreTemplate::DeleteRestoreTemplateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<run_restore_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.RunRestoreTemplate>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreTemplate::RunRestoreTemplateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_restore_template_execution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetRestoreTemplateExecution>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::GetRestoreTemplateExecutionRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution> object.
+
+=item * B<list_restore_template_executions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListRestoreTemplateExecutions>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::ListRestoreTemplateExecutionsRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::ListRestoreTemplateExecutionsResponse> object.
+
+=item * B<trigger_restore_cleanup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.TriggerRestoreCleanup>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::TriggerRestoreCleanupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_restore_verification_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.CreateRestoreVerificationPlan>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::CreateRestoreVerificationPlanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_restore_verification_plan_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.CreateRestoreVerificationPlanAssociation>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlanAssociation::CreateRestoreVerificationPlanAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_restore_verification_plan_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetRestoreVerificationPlanAssociation>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlanAssociation::GetRestoreVerificationPlanAssociationRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlanAssociation::RestoreVerificationPlanAssociation> object.
+
+=item * B<list_restore_verification_plan_associations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListRestoreVerificationPlanAssociations>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlanAssociation::ListRestoreVerificationPlanAssociationsRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlanAssociation::ListRestoreVerificationPlanAssociationsResponse> object.
+
+=item * B<delete_restore_verification_plan_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.DeleteRestoreVerificationPlanAssociation>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlanAssociation::DeleteRestoreVerificationPlanAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<trigger_restore_verification>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.TriggerRestoreVerification>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlanAssociation::TriggerRestoreVerificationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_restore_verification_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.GetRestoreVerificationPlan>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::GetRestoreVerificationPlanRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan> object.
+
+=item * B<list_restore_verification_plans>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.ListRestoreVerificationPlans>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::ListRestoreVerificationPlansRequest> object (or hashref) and returns a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::ListRestoreVerificationPlansResponse> object.
+
+=item * B<delete_restore_verification_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.backupdr.v1.BackupDR.DeleteRestoreVerificationPlan>.
+Accepts a C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::DeleteRestoreVerificationPlanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2082,13 +2444,15 @@ this version, only PRIVATE_SERVICE_ACCESS is supported.
 
 =back
 
-=head3 Enum: NetworkConfig::PeeringMode
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupdr::NetworkConfig::PeeringMode
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupdr::NetworkConfig::PeeringMode> (e.g. C<Google::Cloud::Backupdr::V1::Backupdr::NetworkConfig::PeeringMode::PEERING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PEERING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupdr::NetworkConfig::PeeringMode::PEERING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<PRIVATE_SERVICE_ACCESS> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupdr::NetworkConfig::PeeringMode::PRIVATE_SERVICE_ACCESS> => C<1>
 
 =back
 
@@ -2286,35 +2650,39 @@ Output only. Reserved for future use.
 
 =back
 
-=head3 Enum: ManagementServer::InstanceType
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceType
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceType> (e.g. C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceType::INSTANCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INSTANCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceType::INSTANCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BACKUP_RESTORE> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceType::BACKUP_RESTORE> => C<1>
 
 =back
 
-=head3 Enum: ManagementServer::InstanceState
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState> (e.g. C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState::INSTANCE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INSTANCE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState::INSTANCE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState::READY> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState::DELETING> => C<4>
 
-=item * C<REPAIRING> => C<5>
+=item * C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState::REPAIRING> => C<5>
 
-=item * C<MAINTENANCE> => C<6>
+=item * C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState::MAINTENANCE> => C<6>
 
-=item * C<ERROR> => C<7>
+=item * C<Google::Cloud::Backupdr::V1::Backupdr::ManagementServer::InstanceState::ERROR> => C<7>
 
 =back
 

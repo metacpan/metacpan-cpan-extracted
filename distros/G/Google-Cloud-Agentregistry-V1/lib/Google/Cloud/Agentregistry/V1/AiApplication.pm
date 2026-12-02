@@ -111,7 +111,16 @@ EOF
     # Field: attributes Type: 11 (.google.cloud.apphub.v1.Attributes)
     # Field: application_properties Type: 11 (.google.cloud.apphub.v1.ApplicationProperties)
 
-# Enum: AiApplication::State
+# Enum: Google::Cloud::Agentregistry::V1::AiApplication::AiApplication::State
+{
+    package Google::Cloud::Agentregistry::V1::AiApplication::AiApplication::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+    };
+}
 our $AiApplication_STATE_UNSPECIFIED = 0;
 our $AiApplication_CREATING = 1;
 our $AiApplication_ACTIVE = 2;
@@ -225,17 +234,19 @@ an AI Application.
 
 =back
 
-=head3 Enum: AiApplication::State
+=head3 Enum: Google::Cloud::Agentregistry::V1::AiApplication::AiApplication::State
+
+Enum values are exposed as constants in C<Google::Cloud::Agentregistry::V1::AiApplication::AiApplication::State> (e.g. C<Google::Cloud::Agentregistry::V1::AiApplication::AiApplication::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Agentregistry::V1::AiApplication::AiApplication::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Agentregistry::V1::AiApplication::AiApplication::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Agentregistry::V1::AiApplication::AiApplication::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Agentregistry::V1::AiApplication::AiApplication::State::DELETING> => C<3>
 
 =back
 

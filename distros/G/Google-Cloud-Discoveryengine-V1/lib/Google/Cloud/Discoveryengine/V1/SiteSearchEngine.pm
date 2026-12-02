@@ -214,12 +214,32 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: failure_reason Type: 11 (.google.cloud.discoveryengine.v1.TargetSite.FailureReason)
 
-# Enum: TargetSite::Type
+# Enum: Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::Type
+{
+    package Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        INCLUDE => 1,
+        EXCLUDE => 2,
+    };
+}
 our $TargetSite_TYPE_UNSPECIFIED = 0;
 our $TargetSite_INCLUDE = 1;
 our $TargetSite_EXCLUDE = 2;
 
-# Enum: TargetSite::IndexingStatus
+# Enum: Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::IndexingStatus
+{
+    package Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::IndexingStatus;
+    use constant {
+        INDEXING_STATUS_UNSPECIFIED => 0,
+        PENDING => 1,
+        FAILED => 2,
+        SUCCEEDED => 3,
+        DELETING => 4,
+        CANCELLABLE => 5,
+        CANCELLED => 6,
+    };
+}
 our $TargetSite_INDEXING_STATUS_UNSPECIFIED = 0;
 our $TargetSite_PENDING = 1;
 our $TargetSite_FAILED = 2;
@@ -233,7 +253,16 @@ our $TargetSite_CANCELLED = 6;
     # Field: site_verification_state Type: 14 (.google.cloud.discoveryengine.v1.SiteVerificationInfo.SiteVerificationState)
     # Field: verify_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: SiteVerificationInfo::SiteVerificationState
+# Enum: Google::Cloud::Discoveryengine::V1::SiteSearchEngine::SiteVerificationInfo::SiteVerificationState
+{
+    package Google::Cloud::Discoveryengine::V1::SiteSearchEngine::SiteVerificationInfo::SiteVerificationState;
+    use constant {
+        SITE_VERIFICATION_STATE_UNSPECIFIED => 0,
+        VERIFIED => 1,
+        UNVERIFIED => 2,
+        EXEMPTED => 3,
+    };
+}
 our $SiteVerificationInfo_SITE_VERIFICATION_STATE_UNSPECIFIED = 0;
 our $SiteVerificationInfo_VERIFIED = 1;
 our $SiteVerificationInfo_UNVERIFIED = 2;
@@ -382,35 +411,39 @@ Output only. Failure reason.
 
 =back
 
-=head3 Enum: TargetSite::Type
+=head3 Enum: Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::Type> (e.g. C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INCLUDE> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::Type::INCLUDE> => C<1>
 
-=item * C<EXCLUDE> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::Type::EXCLUDE> => C<2>
 
 =back
 
-=head3 Enum: TargetSite::IndexingStatus
+=head3 Enum: Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::IndexingStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::IndexingStatus> (e.g. C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::IndexingStatus::INDEXING_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INDEXING_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::IndexingStatus::INDEXING_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::IndexingStatus::PENDING> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::IndexingStatus::FAILED> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::IndexingStatus::SUCCEEDED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::IndexingStatus::DELETING> => C<4>
 
-=item * C<CANCELLABLE> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::IndexingStatus::CANCELLABLE> => C<5>
 
-=item * C<CANCELLED> => C<6>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite::IndexingStatus::CANCELLED> => C<6>
 
 =back
 
@@ -438,17 +471,19 @@ Latest site verification time.
 
 =back
 
-=head3 Enum: SiteVerificationInfo::SiteVerificationState
+=head3 Enum: Google::Cloud::Discoveryengine::V1::SiteSearchEngine::SiteVerificationInfo::SiteVerificationState
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::SiteVerificationInfo::SiteVerificationState> (e.g. C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::SiteVerificationInfo::SiteVerificationState::SITE_VERIFICATION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SITE_VERIFICATION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::SiteVerificationInfo::SiteVerificationState::SITE_VERIFICATION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<VERIFIED> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::SiteVerificationInfo::SiteVerificationState::VERIFIED> => C<1>
 
-=item * C<UNVERIFIED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::SiteVerificationInfo::SiteVerificationState::UNVERIFIED> => C<2>
 
-=item * C<EXEMPTED> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::SiteVerificationInfo::SiteVerificationState::EXEMPTED> => C<3>
 
 =back
 

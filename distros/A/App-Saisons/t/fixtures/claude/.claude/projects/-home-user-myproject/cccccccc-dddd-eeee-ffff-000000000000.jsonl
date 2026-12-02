@@ -1,0 +1,5 @@
+{"type":"ai-title","aiTitle":"Fix the login bug","sessionId":"cccccccc-dddd-eeee-ffff-000000000000"}
+{"parentUuid":null,"type":"user","message":{"role":"user","content":"This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\nSummary: the login bug.\n\nIf you need specific details from before compaction, read the full transcript at: /home/user/.claude/projects/-home-user-myproject/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.jsonl\nContinue the conversation from where it left off."},"cwd":"/home/user/myproject","timestamp":"2026-01-16T09:00:00.000Z","uuid":"uuid10"}
+{"type":"custom-title","customTitle":"Login rework","sessionId":"cccccccc-dddd-eeee-ffff-000000000000"}
+{"parentUuid":"uuid10","type":"user","message":{"role":"user","content":"Now add a test"},"cwd":"/home/user/myproject","timestamp":"2026-01-16T09:05:00.000Z","uuid":"uuid11"}
+{"type":"custom-title","customTitle":"Login rework æøå","sessionId":"cccccccc-dddd-eeee-ffff-000000000000"}

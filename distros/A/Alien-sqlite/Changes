@@ -1,5 +1,8 @@
 Revision history for Alien::sqlite
 
+1.10 2026-12-02
+    - Share builds: Better sanitisation of empty path elements on Windows in the alienfile
+
 1.09 2026-11-19
     - Share builds: 
       - Consolidate the gmake plugin checks for BSD and Windows

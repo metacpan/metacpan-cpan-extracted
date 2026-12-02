@@ -96,6 +96,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo::HealthStatus ===
+{
+    package Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo::HealthStatus;
+    use constant {
+        HEALTH_STATUS_UNSPECIFIED => 0,
+        HEALTHY => 1,
+        UNHEALTHY => 2,
+        UNRESPONSIVE => 3,
+        DEGRADED => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo::ResourceInfo ===
@@ -152,6 +164,26 @@ Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo - Compiled Protocol B
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/beyondcorp/appconnectors/v1/resource_info.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo::HealthStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo::HealthStatus> (e.g. C<Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo::HealthStatus::HEALTH_STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo::HealthStatus::HEALTH_STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo::HealthStatus::HEALTHY> => C<1>
+
+=item * C<Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo::HealthStatus::UNHEALTHY> => C<2>
+
+=item * C<Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo::HealthStatus::UNRESPONSIVE> => C<3>
+
+=item * C<Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo::HealthStatus::DEGRADED> => C<4>
+
+=back
 
 =head1 MESSAGES
 

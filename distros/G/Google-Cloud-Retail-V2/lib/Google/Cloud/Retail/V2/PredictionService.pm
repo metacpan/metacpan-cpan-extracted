@@ -249,22 +249,6 @@ EOF
 # === Service Client: Google::Cloud::Retail::V2::PredictionService::PredictionServiceClient ===
 package Google::Cloud::Retail::V2::PredictionService::PredictionServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Retail::V2::PredictionService::PredictionServiceClient
-
-Client stub representing the remote C<PredictionService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<retail.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -328,11 +312,37 @@ Google::Cloud::Retail::V2::PredictionService - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Retail::V2::PredictionService::PredictionServiceClient->new();
+    my $resp   = $client->predict($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/retail/v2/prediction_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Retail::V2::PredictionService::PredictionServiceClient
+
+gRPC client stub for C<google.cloud.retail.v2.PredictionService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Retail::V2::PredictionService::PredictionServiceClient->new(
+        target      => 'retail.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<predict>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.PredictionService.Predict>.
+Accepts a C<Google::Cloud::Retail::V2::PredictionService::PredictRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::PredictionService::PredictResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -368,7 +368,15 @@ EOF
     # Field: labels Type: 11 (.google.cloud.dataproc.v1.AutoscalingPolicy.LabelsEntry)
     # Field: cluster_type Type: 14 (.google.cloud.dataproc.v1.AutoscalingPolicy.ClusterType)
 
-# Enum: AutoscalingPolicy::ClusterType
+# Enum: Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicy::ClusterType
+{
+    package Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicy::ClusterType;
+    use constant {
+        CLUSTER_TYPE_UNSPECIFIED => 0,
+        STANDARD => 1,
+        ZERO_SCALE => 2,
+    };
+}
 our $AutoscalingPolicy_CLUSTER_TYPE_UNSPECIFIED = 0;
 our $AutoscalingPolicy_STANDARD = 1;
 our $AutoscalingPolicy_ZERO_SCALE = 2;
@@ -422,22 +430,6 @@ our $AutoscalingPolicy_ZERO_SCALE = 2;
 
 # === Service Client: Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicyServiceClient ===
 package Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicyServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicyServiceClient
-
-Client stub representing the remote C<AutoscalingPolicyService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataproc.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -554,11 +546,57 @@ Google::Cloud::Dataproc::V1::AutoscalingPolicies - Compiled Protocol Buffers mes
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicyServiceClient->new();
+    my $resp   = $client->create_autoscaling_policy($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataproc/v1/autoscaling_policies.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicyServiceClient
+
+gRPC client stub for C<google.cloud.dataproc.v1.AutoscalingPolicyService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicyServiceClient->new(
+        target      => 'dataproc.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_autoscaling_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.AutoscalingPolicyService.CreateAutoscalingPolicy>.
+Accepts a C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::CreateAutoscalingPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicy> object.
+
+=item * B<update_autoscaling_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.AutoscalingPolicyService.UpdateAutoscalingPolicy>.
+Accepts a C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::UpdateAutoscalingPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicy> object.
+
+=item * B<get_autoscaling_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.AutoscalingPolicyService.GetAutoscalingPolicy>.
+Accepts a C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::GetAutoscalingPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicy> object.
+
+=item * B<list_autoscaling_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.AutoscalingPolicyService.ListAutoscalingPolicies>.
+Accepts a C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::ListAutoscalingPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::ListAutoscalingPoliciesResponse> object.
+
+=item * B<delete_autoscaling_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.AutoscalingPolicyService.DeleteAutoscalingPolicy>.
+Accepts a C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::DeleteAutoscalingPolicyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -635,15 +673,17 @@ be configured.
 
 =back
 
-=head3 Enum: AutoscalingPolicy::ClusterType
+=head3 Enum: Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicy::ClusterType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicy::ClusterType> (e.g. C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicy::ClusterType::CLUSTER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLUSTER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicy::ClusterType::CLUSTER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicy::ClusterType::STANDARD> => C<1>
 
-=item * C<ZERO_SCALE> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::AutoscalingPolicies::AutoscalingPolicy::ClusterType::ZERO_SCALE> => C<2>
 
 =back
 

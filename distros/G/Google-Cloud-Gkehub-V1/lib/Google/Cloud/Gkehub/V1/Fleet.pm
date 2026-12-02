@@ -521,13 +521,31 @@ EOF
     # Field: mode Type: 14 (.google.cloud.gkehub.v1.SecurityPostureConfig.Mode)
     # Field: vulnerability_mode Type: 14 (.google.cloud.gkehub.v1.SecurityPostureConfig.VulnerabilityMode)
 
-# Enum: SecurityPostureConfig::Mode
+# Enum: Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::Mode
+{
+    package Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        BASIC => 2,
+        ENTERPRISE => 3,
+    };
+}
 our $SecurityPostureConfig_MODE_UNSPECIFIED = 0;
 our $SecurityPostureConfig_DISABLED = 1;
 our $SecurityPostureConfig_BASIC = 2;
 our $SecurityPostureConfig_ENTERPRISE = 3;
 
-# Enum: SecurityPostureConfig::VulnerabilityMode
+# Enum: Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::VulnerabilityMode
+{
+    package Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::VulnerabilityMode;
+    use constant {
+        VULNERABILITY_MODE_UNSPECIFIED => 0,
+        VULNERABILITY_DISABLED => 1,
+        VULNERABILITY_BASIC => 2,
+        VULNERABILITY_ENTERPRISE => 3,
+    };
+}
 our $SecurityPostureConfig_VULNERABILITY_MODE_UNSPECIFIED = 0;
 our $SecurityPostureConfig_VULNERABILITY_DISABLED = 1;
 our $SecurityPostureConfig_VULNERABILITY_BASIC = 2;
@@ -538,7 +556,15 @@ our $SecurityPostureConfig_VULNERABILITY_ENTERPRISE = 3;
     # Field: evaluation_mode Type: 14 (.google.cloud.gkehub.v1.BinaryAuthorizationConfig.EvaluationMode)
     # Field: policy_bindings Type: 11 (.google.cloud.gkehub.v1.BinaryAuthorizationConfig.PolicyBinding)
 
-# Enum: BinaryAuthorizationConfig::EvaluationMode
+# Enum: Google::Cloud::Gkehub::V1::Fleet::BinaryAuthorizationConfig::EvaluationMode
+{
+    package Google::Cloud::Gkehub::V1::Fleet::BinaryAuthorizationConfig::EvaluationMode;
+    use constant {
+        EVALUATION_MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        POLICY_BINDINGS => 2,
+    };
+}
 our $BinaryAuthorizationConfig_EVALUATION_MODE_UNSPECIFIED = 0;
 our $BinaryAuthorizationConfig_DISABLED = 1;
 our $BinaryAuthorizationConfig_POLICY_BINDINGS = 2;
@@ -548,7 +574,15 @@ our $BinaryAuthorizationConfig_POLICY_BINDINGS = 2;
     # Field: mode Type: 14 (.google.cloud.gkehub.v1.CompliancePostureConfig.Mode)
     # Field: compliance_standards Type: 11 (.google.cloud.gkehub.v1.CompliancePostureConfig.ComplianceStandard)
 
-# Enum: CompliancePostureConfig::Mode
+# Enum: Google::Cloud::Gkehub::V1::Fleet::CompliancePostureConfig::Mode
+{
+    package Google::Cloud::Gkehub::V1::Fleet::CompliancePostureConfig::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        ENABLED => 2,
+    };
+}
 our $CompliancePostureConfig_MODE_UNSPECIFIED = 0;
 our $CompliancePostureConfig_DISABLED = 1;
 our $CompliancePostureConfig_ENABLED = 2;
@@ -557,7 +591,17 @@ our $CompliancePostureConfig_ENABLED = 2;
     # Fields for FleetLifecycleState
     # Field: code Type: 14 (.google.cloud.gkehub.v1.FleetLifecycleState.Code)
 
-# Enum: FleetLifecycleState::Code
+# Enum: Google::Cloud::Gkehub::V1::Fleet::FleetLifecycleState::Code
+{
+    package Google::Cloud::Gkehub::V1::Fleet::FleetLifecycleState::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+        UPDATING => 4,
+    };
+}
 our $FleetLifecycleState_CODE_UNSPECIFIED = 0;
 our $FleetLifecycleState_CREATING = 1;
 our $FleetLifecycleState_READY = 2;
@@ -580,7 +624,17 @@ our $FleetLifecycleState_UPDATING = 4;
     # Fields for NamespaceLifecycleState
     # Field: code Type: 14 (.google.cloud.gkehub.v1.NamespaceLifecycleState.Code)
 
-# Enum: NamespaceLifecycleState::Code
+# Enum: Google::Cloud::Gkehub::V1::Fleet::NamespaceLifecycleState::Code
+{
+    package Google::Cloud::Gkehub::V1::Fleet::NamespaceLifecycleState::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+        UPDATING => 4,
+    };
+}
 our $NamespaceLifecycleState_CODE_UNSPECIFIED = 0;
 our $NamespaceLifecycleState_CREATING = 1;
 our $NamespaceLifecycleState_READY = 2;
@@ -604,7 +658,17 @@ our $NamespaceLifecycleState_UPDATING = 4;
     # Fields for RBACRoleBindingLifecycleState
     # Field: code Type: 14 (.google.cloud.gkehub.v1.RBACRoleBindingLifecycleState.Code)
 
-# Enum: RBACRoleBindingLifecycleState::Code
+# Enum: Google::Cloud::Gkehub::V1::Fleet::RBACRoleBindingLifecycleState::Code
+{
+    package Google::Cloud::Gkehub::V1::Fleet::RBACRoleBindingLifecycleState::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+        UPDATING => 4,
+    };
+}
 our $RBACRoleBindingLifecycleState_CODE_UNSPECIFIED = 0;
 our $RBACRoleBindingLifecycleState_CREATING = 1;
 our $RBACRoleBindingLifecycleState_READY = 2;
@@ -626,7 +690,17 @@ our $RBACRoleBindingLifecycleState_UPDATING = 4;
     # Fields for ScopeLifecycleState
     # Field: code Type: 14 (.google.cloud.gkehub.v1.ScopeLifecycleState.Code)
 
-# Enum: ScopeLifecycleState::Code
+# Enum: Google::Cloud::Gkehub::V1::Fleet::ScopeLifecycleState::Code
+{
+    package Google::Cloud::Gkehub::V1::Fleet::ScopeLifecycleState::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+        UPDATING => 4,
+    };
+}
 our $ScopeLifecycleState_CODE_UNSPECIFIED = 0;
 our $ScopeLifecycleState_CREATING = 1;
 our $ScopeLifecycleState_READY = 2;
@@ -648,7 +722,17 @@ our $ScopeLifecycleState_UPDATING = 4;
     # Fields for MembershipBindingLifecycleState
     # Field: code Type: 14 (.google.cloud.gkehub.v1.MembershipBindingLifecycleState.Code)
 
-# Enum: MembershipBindingLifecycleState::Code
+# Enum: Google::Cloud::Gkehub::V1::Fleet::MembershipBindingLifecycleState::Code
+{
+    package Google::Cloud::Gkehub::V1::Fleet::MembershipBindingLifecycleState::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+        UPDATING => 4,
+    };
+}
 our $MembershipBindingLifecycleState_CODE_UNSPECIFIED = 0;
 our $MembershipBindingLifecycleState_CREATING = 1;
 our $MembershipBindingLifecycleState_READY = 2;
@@ -829,31 +913,35 @@ Sets which mode to use for vulnerability scanning.
 
 =back
 
-=head3 Enum: SecurityPostureConfig::Mode
+=head3 Enum: Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::Mode> (e.g. C<Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::Mode::DISABLED> => C<1>
 
-=item * C<BASIC> => C<2>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::Mode::BASIC> => C<2>
 
-=item * C<ENTERPRISE> => C<3>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::Mode::ENTERPRISE> => C<3>
 
 =back
 
-=head3 Enum: SecurityPostureConfig::VulnerabilityMode
+=head3 Enum: Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::VulnerabilityMode
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::VulnerabilityMode> (e.g. C<Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VULNERABILITY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<VULNERABILITY_DISABLED> => C<1>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_DISABLED> => C<1>
 
-=item * C<VULNERABILITY_BASIC> => C<2>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_BASIC> => C<2>
 
-=item * C<VULNERABILITY_ENTERPRISE> => C<3>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::SecurityPostureConfig::VulnerabilityMode::VULNERABILITY_ENTERPRISE> => C<3>
 
 =back
 
@@ -882,15 +970,17 @@ Optional. Binauthz policies that apply to this cluster.
 
 =back
 
-=head3 Enum: BinaryAuthorizationConfig::EvaluationMode
+=head3 Enum: Google::Cloud::Gkehub::V1::Fleet::BinaryAuthorizationConfig::EvaluationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::V1::Fleet::BinaryAuthorizationConfig::EvaluationMode> (e.g. C<Google::Cloud::Gkehub::V1::Fleet::BinaryAuthorizationConfig::EvaluationMode::EVALUATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVALUATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::BinaryAuthorizationConfig::EvaluationMode::EVALUATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::BinaryAuthorizationConfig::EvaluationMode::DISABLED> => C<1>
 
-=item * C<POLICY_BINDINGS> => C<2>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::BinaryAuthorizationConfig::EvaluationMode::POLICY_BINDINGS> => C<2>
 
 =back
 
@@ -919,15 +1009,17 @@ List of enabled compliance standards.
 
 =back
 
-=head3 Enum: CompliancePostureConfig::Mode
+=head3 Enum: Google::Cloud::Gkehub::V1::Fleet::CompliancePostureConfig::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::V1::Fleet::CompliancePostureConfig::Mode> (e.g. C<Google::Cloud::Gkehub::V1::Fleet::CompliancePostureConfig::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::CompliancePostureConfig::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::CompliancePostureConfig::Mode::DISABLED> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::CompliancePostureConfig::Mode::ENABLED> => C<2>
 
 =back
 
@@ -949,19 +1041,21 @@ Output only. The current state of the Fleet resource.
 
 =back
 
-=head3 Enum: FleetLifecycleState::Code
+=head3 Enum: Google::Cloud::Gkehub::V1::Fleet::FleetLifecycleState::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::V1::Fleet::FleetLifecycleState::Code> (e.g. C<Google::Cloud::Gkehub::V1::Fleet::FleetLifecycleState::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::FleetLifecycleState::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::FleetLifecycleState::Code::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::FleetLifecycleState::Code::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::FleetLifecycleState::Code::DELETING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::FleetLifecycleState::Code::UPDATING> => C<4>
 
 =back
 
@@ -1056,19 +1150,21 @@ Output only. The current state of the Namespace resource.
 
 =back
 
-=head3 Enum: NamespaceLifecycleState::Code
+=head3 Enum: Google::Cloud::Gkehub::V1::Fleet::NamespaceLifecycleState::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::V1::Fleet::NamespaceLifecycleState::Code> (e.g. C<Google::Cloud::Gkehub::V1::Fleet::NamespaceLifecycleState::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::NamespaceLifecycleState::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::NamespaceLifecycleState::Code::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::NamespaceLifecycleState::Code::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::NamespaceLifecycleState::Code::DELETING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::NamespaceLifecycleState::Code::UPDATING> => C<4>
 
 =back
 
@@ -1169,19 +1265,21 @@ Output only. The current state of the rbacrolebinding resource.
 
 =back
 
-=head3 Enum: RBACRoleBindingLifecycleState::Code
+=head3 Enum: Google::Cloud::Gkehub::V1::Fleet::RBACRoleBindingLifecycleState::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::V1::Fleet::RBACRoleBindingLifecycleState::Code> (e.g. C<Google::Cloud::Gkehub::V1::Fleet::RBACRoleBindingLifecycleState::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::RBACRoleBindingLifecycleState::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::RBACRoleBindingLifecycleState::Code::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::RBACRoleBindingLifecycleState::Code::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::RBACRoleBindingLifecycleState::Code::DELETING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::RBACRoleBindingLifecycleState::Code::UPDATING> => C<4>
 
 =back
 
@@ -1270,19 +1368,21 @@ Output only. The current state of the scope resource.
 
 =back
 
-=head3 Enum: ScopeLifecycleState::Code
+=head3 Enum: Google::Cloud::Gkehub::V1::Fleet::ScopeLifecycleState::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::V1::Fleet::ScopeLifecycleState::Code> (e.g. C<Google::Cloud::Gkehub::V1::Fleet::ScopeLifecycleState::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::ScopeLifecycleState::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::ScopeLifecycleState::Code::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::ScopeLifecycleState::Code::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::ScopeLifecycleState::Code::DELETING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::ScopeLifecycleState::Code::UPDATING> => C<4>
 
 =back
 
@@ -1371,19 +1471,21 @@ Output only. The current state of the MembershipBinding resource.
 
 =back
 
-=head3 Enum: MembershipBindingLifecycleState::Code
+=head3 Enum: Google::Cloud::Gkehub::V1::Fleet::MembershipBindingLifecycleState::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::V1::Fleet::MembershipBindingLifecycleState::Code> (e.g. C<Google::Cloud::Gkehub::V1::Fleet::MembershipBindingLifecycleState::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::MembershipBindingLifecycleState::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::MembershipBindingLifecycleState::Code::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::MembershipBindingLifecycleState::Code::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::MembershipBindingLifecycleState::Code::DELETING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Gkehub::V1::Fleet::MembershipBindingLifecycleState::Code::UPDATING> => C<4>
 
 =back
 

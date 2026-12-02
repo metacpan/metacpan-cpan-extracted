@@ -319,12 +319,31 @@ EOF
     # Field: instances Type: 9 ()
     # Field: attached Type: 8 ()
 
-# Enum: Volume::StorageType
+# Enum: Google::Cloud::Baremetalsolution::V2::Volume::Volume::StorageType
+{
+    package Google::Cloud::Baremetalsolution::V2::Volume::Volume::StorageType;
+    use constant {
+        STORAGE_TYPE_UNSPECIFIED => 0,
+        SSD => 1,
+        HDD => 2,
+    };
+}
 our $Volume_STORAGE_TYPE_UNSPECIFIED = 0;
 our $Volume_SSD = 1;
 our $Volume_HDD = 2;
 
-# Enum: Volume::State
+# Enum: Google::Cloud::Baremetalsolution::V2::Volume::Volume::State
+{
+    package Google::Cloud::Baremetalsolution::V2::Volume::Volume::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+        UPDATING => 4,
+        COOL_OFF => 5,
+    };
+}
 our $Volume_STATE_UNSPECIFIED = 0;
 our $Volume_CREATING = 1;
 our $Volume_READY = 2;
@@ -332,18 +351,43 @@ our $Volume_DELETING = 3;
 our $Volume_UPDATING = 4;
 our $Volume_COOL_OFF = 5;
 
-# Enum: Volume::SnapshotAutoDeleteBehavior
+# Enum: Google::Cloud::Baremetalsolution::V2::Volume::Volume::SnapshotAutoDeleteBehavior
+{
+    package Google::Cloud::Baremetalsolution::V2::Volume::Volume::SnapshotAutoDeleteBehavior;
+    use constant {
+        SNAPSHOT_AUTO_DELETE_BEHAVIOR_UNSPECIFIED => 0,
+        DISABLED => 1,
+        OLDEST_FIRST => 2,
+        NEWEST_FIRST => 3,
+    };
+}
 our $Volume_SNAPSHOT_AUTO_DELETE_BEHAVIOR_UNSPECIFIED = 0;
 our $Volume_DISABLED = 1;
 our $Volume_OLDEST_FIRST = 2;
 our $Volume_NEWEST_FIRST = 3;
 
-# Enum: Volume::Protocol
+# Enum: Google::Cloud::Baremetalsolution::V2::Volume::Volume::Protocol
+{
+    package Google::Cloud::Baremetalsolution::V2::Volume::Volume::Protocol;
+    use constant {
+        PROTOCOL_UNSPECIFIED => 0,
+        FIBRE_CHANNEL => 1,
+        NFS => 2,
+    };
+}
 our $Volume_PROTOCOL_UNSPECIFIED = 0;
 our $Volume_FIBRE_CHANNEL = 1;
 our $Volume_NFS = 2;
 
-# Enum: Volume::WorkloadProfile
+# Enum: Google::Cloud::Baremetalsolution::V2::Volume::Volume::WorkloadProfile
+{
+    package Google::Cloud::Baremetalsolution::V2::Volume::Volume::WorkloadProfile;
+    use constant {
+        WORKLOAD_PROFILE_UNSPECIFIED => 0,
+        GENERIC => 1,
+        HANA => 2,
+    };
+}
 our $Volume_WORKLOAD_PROFILE_UNSPECIFIED = 0;
 our $Volume_GENERIC = 1;
 our $Volume_HANA = 2;
@@ -595,71 +639,81 @@ It is filled in List responses as well.
 
 =back
 
-=head3 Enum: Volume::StorageType
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Volume::Volume::StorageType
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::StorageType> (e.g. C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::StorageType::STORAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::StorageType::STORAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SSD> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::StorageType::SSD> => C<1>
 
-=item * C<HDD> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::StorageType::HDD> => C<2>
 
 =back
 
-=head3 Enum: Volume::State
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Volume::Volume::State
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::State> (e.g. C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::State::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::State::DELETING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::State::UPDATING> => C<4>
 
-=item * C<COOL_OFF> => C<5>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::State::COOL_OFF> => C<5>
 
 =back
 
-=head3 Enum: Volume::SnapshotAutoDeleteBehavior
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Volume::Volume::SnapshotAutoDeleteBehavior
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::SnapshotAutoDeleteBehavior> (e.g. C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::SnapshotAutoDeleteBehavior::SNAPSHOT_AUTO_DELETE_BEHAVIOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SNAPSHOT_AUTO_DELETE_BEHAVIOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::SnapshotAutoDeleteBehavior::SNAPSHOT_AUTO_DELETE_BEHAVIOR_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::SnapshotAutoDeleteBehavior::DISABLED> => C<1>
 
-=item * C<OLDEST_FIRST> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::SnapshotAutoDeleteBehavior::OLDEST_FIRST> => C<2>
 
-=item * C<NEWEST_FIRST> => C<3>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::SnapshotAutoDeleteBehavior::NEWEST_FIRST> => C<3>
 
 =back
 
-=head3 Enum: Volume::Protocol
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Volume::Volume::Protocol
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::Protocol> (e.g. C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::Protocol::PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::Protocol::PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<FIBRE_CHANNEL> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::Protocol::FIBRE_CHANNEL> => C<1>
 
-=item * C<NFS> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::Protocol::NFS> => C<2>
 
 =back
 
-=head3 Enum: Volume::WorkloadProfile
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Volume::Volume::WorkloadProfile
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::WorkloadProfile> (e.g. C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::WorkloadProfile::WORKLOAD_PROFILE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WORKLOAD_PROFILE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::WorkloadProfile::WORKLOAD_PROFILE_UNSPECIFIED> => C<0>
 
-=item * C<GENERIC> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::WorkloadProfile::GENERIC> => C<1>
 
-=item * C<HANA> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Volume::Volume::WorkloadProfile::HANA> => C<2>
 
 =back
 

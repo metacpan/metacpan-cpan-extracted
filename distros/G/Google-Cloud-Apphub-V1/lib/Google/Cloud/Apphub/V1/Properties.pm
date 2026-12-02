@@ -88,7 +88,16 @@ EOF
     # Fields for FunctionalType
     # Field: type Type: 14 (.google.cloud.apphub.v1.FunctionalType.Type)
 
-# Enum: FunctionalType::Type
+# Enum: Google::Cloud::Apphub::V1::Properties::FunctionalType::Type
+{
+    package Google::Cloud::Apphub::V1::Properties::FunctionalType::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        AGENT => 1,
+        MCP_SERVER => 2,
+        ENDPOINT => 3,
+    };
+}
 our $FunctionalType_TYPE_UNSPECIFIED = 0;
 our $FunctionalType_AGENT = 1;
 our $FunctionalType_MCP_SERVER = 2;
@@ -98,7 +107,15 @@ our $FunctionalType_ENDPOINT = 3;
     # Fields for RegistrationType
     # Field: type Type: 14 (.google.cloud.apphub.v1.RegistrationType.Type)
 
-# Enum: RegistrationType::Type
+# Enum: Google::Cloud::Apphub::V1::Properties::RegistrationType::Type
+{
+    package Google::Cloud::Apphub::V1::Properties::RegistrationType::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        EXCLUSIVE => 1,
+        SHARED => 2,
+    };
+}
 our $RegistrationType_TYPE_UNSPECIFIED = 0;
 our $RegistrationType_EXCLUSIVE = 1;
 our $RegistrationType_SHARED = 2;
@@ -165,17 +182,19 @@ Output only. The functional type of a service or workload.
 
 =back
 
-=head3 Enum: FunctionalType::Type
+=head3 Enum: Google::Cloud::Apphub::V1::Properties::FunctionalType::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Apphub::V1::Properties::FunctionalType::Type> (e.g. C<Google::Cloud::Apphub::V1::Properties::FunctionalType::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apphub::V1::Properties::FunctionalType::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AGENT> => C<1>
+=item * C<Google::Cloud::Apphub::V1::Properties::FunctionalType::Type::AGENT> => C<1>
 
-=item * C<MCP_SERVER> => C<2>
+=item * C<Google::Cloud::Apphub::V1::Properties::FunctionalType::Type::MCP_SERVER> => C<2>
 
-=item * C<ENDPOINT> => C<3>
+=item * C<Google::Cloud::Apphub::V1::Properties::FunctionalType::Type::ENDPOINT> => C<3>
 
 =back
 
@@ -197,15 +216,17 @@ Output only. The registration type of a service.
 
 =back
 
-=head3 Enum: RegistrationType::Type
+=head3 Enum: Google::Cloud::Apphub::V1::Properties::RegistrationType::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Apphub::V1::Properties::RegistrationType::Type> (e.g. C<Google::Cloud::Apphub::V1::Properties::RegistrationType::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apphub::V1::Properties::RegistrationType::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<EXCLUSIVE> => C<1>
+=item * C<Google::Cloud::Apphub::V1::Properties::RegistrationType::Type::EXCLUSIVE> => C<1>
 
-=item * C<SHARED> => C<2>
+=item * C<Google::Cloud::Apphub::V1::Properties::RegistrationType::Type::SHARED> => C<2>
 
 =back
 

@@ -106,7 +106,17 @@ EOF
     # Field: explanation Type: 9 ()
     # Field: recommendation Type: 9 ()
 
-# Enum: DetectorReference::Severity
+# Enum: Google::Cloud::Securitycenter::V2::AgentAnomaly::DetectorReference::Severity
+{
+    package Google::Cloud::Securitycenter::V2::AgentAnomaly::DetectorReference::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        CRITICAL => 1,
+        HIGH => 2,
+        MEDIUM => 3,
+        LOW => 4,
+    };
+}
 our $DetectorReference_SEVERITY_UNSPECIFIED = 0;
 our $DetectorReference_CRITICAL = 1;
 our $DetectorReference_HIGH = 2;
@@ -236,19 +246,21 @@ adjustments, or further diagnostic procedures.
 
 =back
 
-=head3 Enum: DetectorReference::Severity
+=head3 Enum: Google::Cloud::Securitycenter::V2::AgentAnomaly::DetectorReference::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::AgentAnomaly::DetectorReference::Severity> (e.g. C<Google::Cloud::Securitycenter::V2::AgentAnomaly::DetectorReference::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::AgentAnomaly::DetectorReference::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<CRITICAL> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::AgentAnomaly::DetectorReference::Severity::CRITICAL> => C<1>
 
-=item * C<HIGH> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::AgentAnomaly::DetectorReference::Severity::HIGH> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Securitycenter::V2::AgentAnomaly::DetectorReference::Severity::MEDIUM> => C<3>
 
-=item * C<LOW> => C<4>
+=item * C<Google::Cloud::Securitycenter::V2::AgentAnomaly::DetectorReference::Severity::LOW> => C<4>
 
 =back
 

@@ -9,7 +9,7 @@ use List::Util qw(any);
 use Role::Tiny;
 use Scalar::Util qw(reftype);
 
-our $VERSION = '2.7.0';
+our $VERSION = '2.7.1';
 
 ########################################################################
 sub normalize_option_specs {

@@ -390,7 +390,18 @@ EOF
     # Field: state_history Type: 11 (.google.cloud.dataproc.v1.Session.SessionStateHistory)
     # Field: session_template Type: 9 ()
 
-# Enum: Session::State
+# Enum: Google::Cloud::Dataproc::V1::Sessions::Session::State
+{
+    package Google::Cloud::Dataproc::V1::Sessions::Session::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        TERMINATING => 3,
+        TERMINATED => 4,
+        FAILED => 5,
+    };
+}
 our $Session_STATE_UNSPECIFIED = 0;
 our $Session_CREATING = 1;
 our $Session_ACTIVE = 2;
@@ -403,7 +414,15 @@ our $Session_FAILED = 5;
     # Field: kernel Type: 14 (.google.cloud.dataproc.v1.JupyterConfig.Kernel)
     # Field: display_name Type: 9 ()
 
-# Enum: JupyterConfig::Kernel
+# Enum: Google::Cloud::Dataproc::V1::Sessions::JupyterConfig::Kernel
+{
+    package Google::Cloud::Dataproc::V1::Sessions::JupyterConfig::Kernel;
+    use constant {
+        KERNEL_UNSPECIFIED => 0,
+        PYTHON => 1,
+        SCALA => 2,
+    };
+}
 our $JupyterConfig_KERNEL_UNSPECIFIED = 0;
 our $JupyterConfig_PYTHON = 1;
 our $JupyterConfig_SCALA = 2;
@@ -413,22 +432,6 @@ our $JupyterConfig_SCALA = 2;
 
 # === Service Client: Google::Cloud::Dataproc::V1::Sessions::SessionControllerClient ===
 package Google::Cloud::Dataproc::V1::Sessions::SessionControllerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dataproc::V1::Sessions::SessionControllerClient
-
-Client stub representing the remote C<SessionController> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataproc.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -545,11 +548,57 @@ Google::Cloud::Dataproc::V1::Sessions - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataproc::V1::Sessions::SessionControllerClient->new();
+    my $resp   = $client->create_session($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataproc/v1/sessions.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataproc::V1::Sessions::SessionControllerClient
+
+gRPC client stub for C<google.cloud.dataproc.v1.SessionController> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataproc::V1::Sessions::SessionControllerClient->new(
+        target      => 'dataproc.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.SessionController.CreateSession>.
+Accepts a C<Google::Cloud::Dataproc::V1::Sessions::CreateSessionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.SessionController.GetSession>.
+Accepts a C<Google::Cloud::Dataproc::V1::Sessions::GetSessionRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::Sessions::Session> object.
+
+=item * B<list_sessions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.SessionController.ListSessions>.
+Accepts a C<Google::Cloud::Dataproc::V1::Sessions::ListSessionsRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::Sessions::ListSessionsResponse> object.
+
+=item * B<terminate_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.SessionController.TerminateSession>.
+Accepts a C<Google::Cloud::Dataproc::V1::Sessions::TerminateSessionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.SessionController.DeleteSession>.
+Accepts a C<Google::Cloud::Dataproc::V1::Sessions::DeleteSessionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -890,21 +939,23 @@ session.
 
 =back
 
-=head3 Enum: Session::State
+=head3 Enum: Google::Cloud::Dataproc::V1::Sessions::Session::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Sessions::Session::State> (e.g. C<Google::Cloud::Dataproc::V1::Sessions::Session::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Sessions::Session::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Sessions::Session::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Sessions::Session::State::ACTIVE> => C<2>
 
-=item * C<TERMINATING> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Sessions::Session::State::TERMINATING> => C<3>
 
-=item * C<TERMINATED> => C<4>
+=item * C<Google::Cloud::Dataproc::V1::Sessions::Session::State::TERMINATED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Dataproc::V1::Sessions::Session::State::FAILED> => C<5>
 
 =back
 
@@ -932,15 +983,17 @@ Optional. Display name, shown in the Jupyter kernelspec card.
 
 =back
 
-=head3 Enum: JupyterConfig::Kernel
+=head3 Enum: Google::Cloud::Dataproc::V1::Sessions::JupyterConfig::Kernel
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Sessions::JupyterConfig::Kernel> (e.g. C<Google::Cloud::Dataproc::V1::Sessions::JupyterConfig::Kernel::KERNEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KERNEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Sessions::JupyterConfig::Kernel::KERNEL_UNSPECIFIED> => C<0>
 
-=item * C<PYTHON> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Sessions::JupyterConfig::Kernel::PYTHON> => C<1>
 
-=item * C<SCALA> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Sessions::JupyterConfig::Kernel::SCALA> => C<2>
 
 =back
 

@@ -203,22 +203,6 @@ EOF
 # === Service Client: Google::Cloud::Retail::V2::ControlService::ControlServiceClient ===
 package Google::Cloud::Retail::V2::ControlService::ControlServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Retail::V2::ControlService::ControlServiceClient
-
-Client stub representing the remote C<ControlService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<retail.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -333,11 +317,57 @@ Google::Cloud::Retail::V2::ControlService - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Retail::V2::ControlService::ControlServiceClient->new();
+    my $resp   = $client->create_control($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/retail/v2/control_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Retail::V2::ControlService::ControlServiceClient
+
+gRPC client stub for C<google.cloud.retail.v2.ControlService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Retail::V2::ControlService::ControlServiceClient->new(
+        target      => 'retail.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_control>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ControlService.CreateControl>.
+Accepts a C<Google::Cloud::Retail::V2::ControlService::CreateControlRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Control::Control> object.
+
+=item * B<delete_control>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ControlService.DeleteControl>.
+Accepts a C<Google::Cloud::Retail::V2::ControlService::DeleteControlRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_control>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ControlService.UpdateControl>.
+Accepts a C<Google::Cloud::Retail::V2::ControlService::UpdateControlRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Control::Control> object.
+
+=item * B<get_control>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ControlService.GetControl>.
+Accepts a C<Google::Cloud::Retail::V2::ControlService::GetControlRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Control::Control> object.
+
+=item * B<list_controls>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ControlService.ListControls>.
+Accepts a C<Google::Cloud::Retail::V2::ControlService::ListControlsRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::ControlService::ListControlsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

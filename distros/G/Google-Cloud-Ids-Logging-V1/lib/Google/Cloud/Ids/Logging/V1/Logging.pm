@@ -169,7 +169,18 @@ EOF
     # Field: details Type: 9 ()
     # Field: network Type: 9 ()
 
-# Enum: ThreatLog::Severity
+# Enum: Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Severity
+{
+    package Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        LOW => 2,
+        MEDIUM => 3,
+        HIGH => 4,
+        CRITICAL => 5,
+        INFORMATIONAL => 6,
+    };
+}
 our $ThreatLog_SEVERITY_UNSPECIFIED = 0;
 our $ThreatLog_LOW = 2;
 our $ThreatLog_MEDIUM = 3;
@@ -177,7 +188,15 @@ our $ThreatLog_HIGH = 4;
 our $ThreatLog_CRITICAL = 5;
 our $ThreatLog_INFORMATIONAL = 6;
 
-# Enum: ThreatLog::Direction
+# Enum: Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Direction
+{
+    package Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Direction;
+    use constant {
+        DIRECTION_UNDEFINED => 0,
+        CLIENT_TO_SERVER => 1,
+        SERVER_TO_CLIENT => 2,
+    };
+}
 our $ThreatLog_DIRECTION_UNDEFINED = 0;
 our $ThreatLog_CLIENT_TO_SERVER = 1;
 our $ThreatLog_SERVER_TO_CLIENT = 2;
@@ -364,33 +383,37 @@ The network associated with the IDS Endpoint.
 
 =back
 
-=head3 Enum: ThreatLog::Severity
+=head3 Enum: Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Severity> (e.g. C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<LOW> => C<2>
+=item * C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Severity::LOW> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Severity::MEDIUM> => C<3>
 
-=item * C<HIGH> => C<4>
+=item * C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Severity::HIGH> => C<4>
 
-=item * C<CRITICAL> => C<5>
+=item * C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Severity::CRITICAL> => C<5>
 
-=item * C<INFORMATIONAL> => C<6>
+=item * C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Severity::INFORMATIONAL> => C<6>
 
 =back
 
-=head3 Enum: ThreatLog::Direction
+=head3 Enum: Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Direction
+
+Enum values are exposed as constants in C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Direction> (e.g. C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Direction::DIRECTION_UNDEFINED>).
 
 =over 4
 
-=item * C<DIRECTION_UNDEFINED> => C<0>
+=item * C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Direction::DIRECTION_UNDEFINED> => C<0>
 
-=item * C<CLIENT_TO_SERVER> => C<1>
+=item * C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Direction::CLIENT_TO_SERVER> => C<1>
 
-=item * C<SERVER_TO_CLIENT> => C<2>
+=item * C<Google::Cloud::Ids::Logging::V1::Logging::ThreatLog::Direction::SERVER_TO_CLIENT> => C<2>
 
 =back
 

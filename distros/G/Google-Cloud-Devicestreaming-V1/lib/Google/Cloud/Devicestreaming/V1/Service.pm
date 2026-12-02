@@ -370,7 +370,20 @@ EOF
     # Field: android_device Type: 11 (.google.cloud.devicestreaming.v1.AndroidDevice)
     # Field: client_info Type: 11 (.google.cloud.devicestreaming.v1.ClientInfo)
 
-# Enum: DeviceSession::SessionState
+# Enum: Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState
+{
+    package Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState;
+    use constant {
+        SESSION_STATE_UNSPECIFIED => 0,
+        REQUESTED => 1,
+        PENDING => 2,
+        ACTIVE => 3,
+        EXPIRED => 4,
+        FINISHED => 5,
+        UNAVAILABLE => 6,
+        ERROR => 7,
+    };
+}
 our $DeviceSession_SESSION_STATE_UNSPECIFIED = 0;
 our $DeviceSession_REQUESTED = 1;
 our $DeviceSession_PENDING = 2;
@@ -394,22 +407,6 @@ our $DeviceSession_ERROR = 7;
 
 # === Service Client: Google::Cloud::Devicestreaming::V1::Service::DirectAccessServiceClient ===
 package Google::Cloud::Devicestreaming::V1::Service::DirectAccessServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Devicestreaming::V1::Service::DirectAccessServiceClient
-
-Client stub representing the remote C<DirectAccessService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devicestreaming.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -538,11 +535,62 @@ Google::Cloud::Devicestreaming::V1::Service - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Devicestreaming::V1::Service::DirectAccessServiceClient->new();
+    my $resp   = $client->create_device_session($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/devicestreaming/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Devicestreaming::V1::Service::DirectAccessServiceClient
+
+gRPC client stub for C<google.cloud.devicestreaming.v1.DirectAccessService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Devicestreaming::V1::Service::DirectAccessServiceClient->new(
+        target      => 'devicestreaming.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_device_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.devicestreaming.v1.DirectAccessService.CreateDeviceSession>.
+Accepts a C<Google::Cloud::Devicestreaming::V1::Service::CreateDeviceSessionRequest> object (or hashref) and returns a C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession> object.
+
+=item * B<list_device_sessions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.devicestreaming.v1.DirectAccessService.ListDeviceSessions>.
+Accepts a C<Google::Cloud::Devicestreaming::V1::Service::ListDeviceSessionsRequest> object (or hashref) and returns a C<Google::Cloud::Devicestreaming::V1::Service::ListDeviceSessionsResponse> object.
+
+=item * B<get_device_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.devicestreaming.v1.DirectAccessService.GetDeviceSession>.
+Accepts a C<Google::Cloud::Devicestreaming::V1::Service::GetDeviceSessionRequest> object (or hashref) and returns a C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession> object.
+
+=item * B<cancel_device_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.devicestreaming.v1.DirectAccessService.CancelDeviceSession>.
+Accepts a C<Google::Cloud::Devicestreaming::V1::Service::CancelDeviceSessionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_device_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.devicestreaming.v1.DirectAccessService.UpdateDeviceSession>.
+Accepts a C<Google::Cloud::Devicestreaming::V1::Service::UpdateDeviceSessionRequest> object (or hashref) and returns a C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession> object.
+
+=item * B<adb_connect>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.devicestreaming.v1.DirectAccessService.AdbConnect>.
+Accepts a C<Google::Cloud::Devicestreaming::V1::AdbService::AdbMessage> object (or hashref) and returns a C<Google::Cloud::Devicestreaming::V1::AdbService::DeviceMessage> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -792,25 +840,27 @@ Optional. Information about the client which invoked the device session.
 
 =back
 
-=head3 Enum: DeviceSession::SessionState
+=head3 Enum: Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState
+
+Enum values are exposed as constants in C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState> (e.g. C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState::SESSION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SESSION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState::SESSION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<REQUESTED> => C<1>
+=item * C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState::REQUESTED> => C<1>
 
-=item * C<PENDING> => C<2>
+=item * C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState::PENDING> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState::ACTIVE> => C<3>
 
-=item * C<EXPIRED> => C<4>
+=item * C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState::EXPIRED> => C<4>
 
-=item * C<FINISHED> => C<5>
+=item * C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState::FINISHED> => C<5>
 
-=item * C<UNAVAILABLE> => C<6>
+=item * C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState::UNAVAILABLE> => C<6>
 
-=item * C<ERROR> => C<7>
+=item * C<Google::Cloud::Devicestreaming::V1::Service::DeviceSession::SessionState::ERROR> => C<7>
 
 =back
 

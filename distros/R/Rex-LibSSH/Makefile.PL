@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 
-
+use 5.014004;
 
 use ExtUtils::MakeMaker;
 
@@ -14,9 +14,10 @@ my %WriteMakefileArgs = (
   },
   "DISTNAME" => "Rex-LibSSH",
   "LICENSE" => "perl",
+  "MIN_PERL_VERSION" => "5.014004",
   "NAME" => "Rex::LibSSH",
   "PREREQ_PM" => {
-    "Net::LibSSH" => "0.005",
+    "Net::LibSSH" => "0.006",
     "Rex" => "1.16.0"
   },
   "TEST_REQUIRES" => {
@@ -24,7 +25,7 @@ my %WriteMakefileArgs = (
     "IO::Socket::INET" => 0,
     "Test::More" => "0.98"
   },
-  "VERSION" => "0.006",
+  "VERSION" => "0.007",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -34,7 +35,7 @@ my %WriteMakefileArgs = (
 my %FallbackPrereqs = (
   "File::Temp" => 0,
   "IO::Socket::INET" => 0,
-  "Net::LibSSH" => "0.005",
+  "Net::LibSSH" => "0.006",
   "Rex" => "1.16.0",
   "Test::More" => "0.98"
 );

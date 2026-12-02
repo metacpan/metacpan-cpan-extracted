@@ -42,6 +42,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Apiregistry::V1::Common::State ===
+{
+    package Google::Cloud::Apiregistry::V1::Common::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
+
 # Message definitions
 
 1;
@@ -59,6 +69,22 @@ Google::Cloud::Apiregistry::V1::Common - Compiled Protocol Buffers messages for 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apiregistry/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Apiregistry::V1::Common::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apiregistry::V1::Common::State> (e.g. C<Google::Cloud::Apiregistry::V1::Common::State::STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apiregistry::V1::Common::State::STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apiregistry::V1::Common::State::ENABLED> => C<1>
+
+=item * C<Google::Cloud::Apiregistry::V1::Common::State::DISABLED> => C<2>
+
+=back
 
 =head1 SEE ALSO
 

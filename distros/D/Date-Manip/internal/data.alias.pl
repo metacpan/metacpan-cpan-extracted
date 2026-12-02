@@ -148,6 +148,9 @@
    "West Pacific Standard Time"      => "Pacific/Port_Moresby",
    "Yakutsk Standard Time"           => "Asia/Yakutsk",
    "Yukon Standard Time"             => "America/Whitehorse",
+   "Alberta Standard Time"           => "America/Edmonton",
+   "British Columbia Standard Time"  => "America/Vancouver",
+   "Manitoba Standard Time"          => "America/Winnipeg",
   );
 
 %hpux_zones = (
@@ -296,7 +299,7 @@ foreach my $hpuxz (keys %hpux_zones) {
   (
    # These are set in RFC 822 and the default (first) value will NOT
    # be modified ever.
-   'CST6CDT'       => [ 'America/Chicago' => 'America/Winnipeg' ],
+   'CST6CDT'       => [ 'America/Chicago' => 'America/Chicago' ],
    'EST5EDT'       => 'America/New_York',
    'MST7MDT'       => 'America/Denver',
    'PST8PDT'       => 'America/Los_Angeles',

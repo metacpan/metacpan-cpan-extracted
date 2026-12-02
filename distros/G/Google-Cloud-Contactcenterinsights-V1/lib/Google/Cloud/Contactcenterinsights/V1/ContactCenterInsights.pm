@@ -2743,6 +2743,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ConversationView ===
+{
+    package Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ConversationView;
+    use constant {
+        CONVERSATION_VIEW_UNSPECIFIED => 0,
+        FULL => 2,
+        BASIC => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CalculateStatsRequest ===
@@ -2912,7 +2922,15 @@ EOF
     # Field: kms_key Type: 9 ()
     # Field: write_disposition Type: 14 (.google.cloud.contactcenterinsights.v1.ExportInsightsDataRequest.WriteDisposition)
 
-# Enum: ExportInsightsDataRequest::WriteDisposition
+# Enum: Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ExportInsightsDataRequest::WriteDisposition
+{
+    package Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ExportInsightsDataRequest::WriteDisposition;
+    use constant {
+        WRITE_DISPOSITION_UNSPECIFIED => 0,
+        WRITE_TRUNCATE => 1,
+        WRITE_APPEND => 2,
+    };
+}
 our $ExportInsightsDataRequest_WRITE_DISPOSITION_UNSPECIFIED = 0;
 our $ExportInsightsDataRequest_WRITE_TRUNCATE = 1;
 our $ExportInsightsDataRequest_WRITE_APPEND = 2;
@@ -3172,7 +3190,19 @@ our $ExportInsightsDataRequest_WRITE_APPEND = 2;
     # Field: qa_question_answer_dimension_metadata Type: 11 (.google.cloud.contactcenterinsights.v1.Dimension.QaQuestionAnswerDimensionMetadata)
     # Field: dimension_key Type: 14 (.google.cloud.contactcenterinsights.v1.Dimension.DimensionKey)
 
-# Enum: Dimension::DimensionKey
+# Enum: Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::Dimension::DimensionKey
+{
+    package Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::Dimension::DimensionKey;
+    use constant {
+        DIMENSION_KEY_UNSPECIFIED => 0,
+        ISSUE => 1,
+        AGENT => 2,
+        AGENT_TEAM => 3,
+        QA_QUESTION_ID => 4,
+        QA_QUESTION_ANSWER_VALUE => 5,
+        CONVERSATION_PROFILE_ID => 6,
+    };
+}
 our $Dimension_DIMENSION_KEY_UNSPECIFIED = 0;
 our $Dimension_ISSUE = 1;
 our $Dimension_AGENT = 2;
@@ -3189,7 +3219,19 @@ our $Dimension_CONVERSATION_PROFILE_ID = 6;
     # Field: dimensions Type: 11 (.google.cloud.contactcenterinsights.v1.Dimension)
     # Field: measure_mask Type: 11 (.google.protobuf.FieldMask)
 
-# Enum: QueryMetricsRequest::TimeGranularity
+# Enum: Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest::TimeGranularity
+{
+    package Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest::TimeGranularity;
+    use constant {
+        TIME_GRANULARITY_UNSPECIFIED => 0,
+        NONE => 1,
+        DAILY => 2,
+        HOURLY => 3,
+        PER_MINUTE => 4,
+        PER_5_MINUTES => 5,
+        MONTHLY => 6,
+    };
+}
 our $QueryMetricsRequest_TIME_GRANULARITY_UNSPECIFIED = 0;
 our $QueryMetricsRequest_NONE = 1;
 our $QueryMetricsRequest_DAILY = 2;
@@ -3392,7 +3434,15 @@ our $QueryMetricsRequest_MONTHLY = 6;
     # Field: conversation_filter Type: 9 ()
     # Field: template_qa_scorecard_id Type: 9 ()
 
-# Enum: BulkDownloadFeedbackLabelsRequest::FeedbackLabelType
+# Enum: Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::BulkDownloadFeedbackLabelsRequest::FeedbackLabelType
+{
+    package Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::BulkDownloadFeedbackLabelsRequest::FeedbackLabelType;
+    use constant {
+        FEEDBACK_LABEL_TYPE_UNSPECIFIED => 0,
+        QUALITY_AI => 1,
+        TOPIC_MODELING => 2,
+    };
+}
 our $BulkDownloadFeedbackLabelsRequest_FEEDBACK_LABEL_TYPE_UNSPECIFIED = 0;
 our $BulkDownloadFeedbackLabelsRequest_QUALITY_AI = 1;
 our $BulkDownloadFeedbackLabelsRequest_TOPIC_MODELING = 2;
@@ -3410,22 +3460,6 @@ our $BulkDownloadFeedbackLabelsRequest_TOPIC_MODELING = 2;
 
 # === Service Client: Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ContactCenterInsightsClient ===
 package Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ContactCenterInsightsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ContactCenterInsightsClient
-
-Client stub representing the remote C<ContactCenterInsights> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<contactcenterinsights.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -4437,11 +4471,418 @@ Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights - Compiled Proto
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ContactCenterInsightsClient->new();
+    my $resp   = $client->create_conversation($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/contactcenterinsights/v1/contact_center_insights.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ContactCenterInsightsClient
+
+gRPC client stub for C<google.cloud.contactcenterinsights.v1.ContactCenterInsights> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ContactCenterInsightsClient->new(
+        target      => 'contactcenterinsights.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.CreateConversation>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CreateConversationRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::Conversation> object.
+
+=item * B<upload_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UploadConversation>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UploadConversationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UpdateConversation>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UpdateConversationRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::Conversation> object.
+
+=item * B<get_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetConversation>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetConversationRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::Conversation> object.
+
+=item * B<list_conversations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ListConversations>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListConversationsRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListConversationsResponse> object.
+
+=item * B<delete_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeleteConversation>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeleteConversationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_analysis>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.CreateAnalysis>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CreateAnalysisRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_analysis>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetAnalysis>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetAnalysisRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::Analysis> object.
+
+=item * B<list_analyses>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ListAnalyses>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListAnalysesRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListAnalysesResponse> object.
+
+=item * B<delete_analysis>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeleteAnalysis>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeleteAnalysisRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<bulk_analyze_conversations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.BulkAnalyzeConversations>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::BulkAnalyzeConversationsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<bulk_delete_conversations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.BulkDeleteConversations>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::BulkDeleteConversationsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<ingest_conversations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.IngestConversations>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::IngestConversationsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_insights_data>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ExportInsightsData>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ExportInsightsDataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_issue_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.CreateIssueModel>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CreateIssueModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_issue_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UpdateIssueModel>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UpdateIssueModelRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel> object.
+
+=item * B<get_issue_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetIssueModel>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetIssueModelRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::IssueModel> object.
+
+=item * B<list_issue_models>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ListIssueModels>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListIssueModelsRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListIssueModelsResponse> object.
+
+=item * B<delete_issue_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeleteIssueModel>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeleteIssueModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<deploy_issue_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeployIssueModel>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeployIssueModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<undeploy_issue_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UndeployIssueModel>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UndeployIssueModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_issue_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ExportIssueModel>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ExportIssueModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_issue_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ImportIssueModel>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ImportIssueModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_issue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetIssue>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetIssueRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::Issue> object.
+
+=item * B<list_issues>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ListIssues>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListIssuesRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListIssuesResponse> object.
+
+=item * B<update_issue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UpdateIssue>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UpdateIssueRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::Issue> object.
+
+=item * B<delete_issue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeleteIssue>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeleteIssueRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<calculate_issue_model_stats>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.CalculateIssueModelStats>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CalculateIssueModelStatsRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CalculateIssueModelStatsResponse> object.
+
+=item * B<create_phrase_matcher>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.CreatePhraseMatcher>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CreatePhraseMatcherRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatcher> object.
+
+=item * B<get_phrase_matcher>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetPhraseMatcher>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetPhraseMatcherRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatcher> object.
+
+=item * B<list_phrase_matchers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ListPhraseMatchers>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListPhraseMatchersRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListPhraseMatchersResponse> object.
+
+=item * B<delete_phrase_matcher>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeletePhraseMatcher>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeletePhraseMatcherRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_phrase_matcher>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UpdatePhraseMatcher>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UpdatePhraseMatcherRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::PhraseMatcher> object.
+
+=item * B<calculate_stats>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.CalculateStats>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CalculateStatsRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CalculateStatsResponse> object.
+
+=item * B<get_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetSettings>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::Settings> object.
+
+=item * B<update_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UpdateSettings>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UpdateSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::Settings> object.
+
+=item * B<create_analysis_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.CreateAnalysisRule>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CreateAnalysisRuleRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::AnalysisRule> object.
+
+=item * B<get_analysis_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetAnalysisRule>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetAnalysisRuleRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::AnalysisRule> object.
+
+=item * B<list_analysis_rules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ListAnalysisRules>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListAnalysisRulesRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListAnalysisRulesResponse> object.
+
+=item * B<update_analysis_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UpdateAnalysisRule>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UpdateAnalysisRuleRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::AnalysisRule> object.
+
+=item * B<delete_analysis_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeleteAnalysisRule>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeleteAnalysisRuleRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_encryption_spec>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetEncryptionSpec>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetEncryptionSpecRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::EncryptionSpec> object.
+
+=item * B<initialize_encryption_spec>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.InitializeEncryptionSpec>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::InitializeEncryptionSpecRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.CreateView>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CreateViewRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::View> object.
+
+=item * B<get_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetView>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetViewRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::View> object.
+
+=item * B<list_views>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ListViews>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListViewsRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListViewsResponse> object.
+
+=item * B<update_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UpdateView>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UpdateViewRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::View> object.
+
+=item * B<delete_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeleteView>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeleteViewRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<query_metrics>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.QueryMetrics>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_qa_question>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.CreateQaQuestion>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CreateQaQuestionRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::QaQuestion> object.
+
+=item * B<get_qa_question>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetQaQuestion>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetQaQuestionRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::QaQuestion> object.
+
+=item * B<update_qa_question>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UpdateQaQuestion>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UpdateQaQuestionRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::QaQuestion> object.
+
+=item * B<delete_qa_question>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeleteQaQuestion>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeleteQaQuestionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_qa_questions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ListQaQuestions>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListQaQuestionsRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListQaQuestionsResponse> object.
+
+=item * B<create_qa_scorecard>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.CreateQaScorecard>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CreateQaScorecardRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecard> object.
+
+=item * B<get_qa_scorecard>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetQaScorecard>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetQaScorecardRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecard> object.
+
+=item * B<update_qa_scorecard>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UpdateQaScorecard>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UpdateQaScorecardRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecard> object.
+
+=item * B<delete_qa_scorecard>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeleteQaScorecard>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeleteQaScorecardRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_qa_scorecards>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ListQaScorecards>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListQaScorecardsRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListQaScorecardsResponse> object.
+
+=item * B<create_qa_scorecard_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.CreateQaScorecardRevision>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CreateQaScorecardRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision> object.
+
+=item * B<get_qa_scorecard_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetQaScorecardRevision>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetQaScorecardRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision> object.
+
+=item * B<tune_qa_scorecard_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.TuneQaScorecardRevision>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::TuneQaScorecardRevisionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<deploy_qa_scorecard_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeployQaScorecardRevision>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeployQaScorecardRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision> object.
+
+=item * B<undeploy_qa_scorecard_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UndeployQaScorecardRevision>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UndeployQaScorecardRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::QaScorecardRevision> object.
+
+=item * B<delete_qa_scorecard_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeleteQaScorecardRevision>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeleteQaScorecardRevisionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_qa_scorecard_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ListQaScorecardRevisions>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListQaScorecardRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListQaScorecardRevisionsResponse> object.
+
+=item * B<create_feedback_label>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.CreateFeedbackLabel>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::CreateFeedbackLabelRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::FeedbackLabel> object.
+
+=item * B<list_feedback_labels>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ListFeedbackLabels>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListFeedbackLabelsRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListFeedbackLabelsResponse> object.
+
+=item * B<get_feedback_label>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.GetFeedbackLabel>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::GetFeedbackLabelRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::FeedbackLabel> object.
+
+=item * B<update_feedback_label>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.UpdateFeedbackLabel>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::UpdateFeedbackLabelRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::Resources::FeedbackLabel> object.
+
+=item * B<delete_feedback_label>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.DeleteFeedbackLabel>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::DeleteFeedbackLabelRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_all_feedback_labels>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.ListAllFeedbackLabels>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListAllFeedbackLabelsRequest> object (or hashref) and returns a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ListAllFeedbackLabelsResponse> object.
+
+=item * B<bulk_upload_feedback_labels>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.BulkUploadFeedbackLabels>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::BulkUploadFeedbackLabelsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<bulk_download_feedback_labels>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contactcenterinsights.v1.ContactCenterInsights.BulkDownloadFeedbackLabels>.
+Accepts a C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::BulkDownloadFeedbackLabelsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ConversationView
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ConversationView> (e.g. C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ConversationView::CONVERSATION_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ConversationView::CONVERSATION_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ConversationView::FULL> => C<2>
+
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ConversationView::BASIC> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -5365,15 +5806,17 @@ Options for what to do if the destination table already exists.
 
 =back
 
-=head3 Enum: ExportInsightsDataRequest::WriteDisposition
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ExportInsightsDataRequest::WriteDisposition
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ExportInsightsDataRequest::WriteDisposition> (e.g. C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ExportInsightsDataRequest::WriteDisposition::WRITE_DISPOSITION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WRITE_DISPOSITION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ExportInsightsDataRequest::WriteDisposition::WRITE_DISPOSITION_UNSPECIFIED> => C<0>
 
-=item * C<WRITE_TRUNCATE> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ExportInsightsDataRequest::WriteDisposition::WRITE_TRUNCATE> => C<1>
 
-=item * C<WRITE_APPEND> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::ExportInsightsDataRequest::WriteDisposition::WRITE_APPEND> => C<2>
 
 =back
 
@@ -6587,23 +7030,25 @@ The key of the dimension.
 
 =back
 
-=head3 Enum: Dimension::DimensionKey
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::Dimension::DimensionKey
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::Dimension::DimensionKey> (e.g. C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::Dimension::DimensionKey::DIMENSION_KEY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIMENSION_KEY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::Dimension::DimensionKey::DIMENSION_KEY_UNSPECIFIED> => C<0>
 
-=item * C<ISSUE> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::Dimension::DimensionKey::ISSUE> => C<1>
 
-=item * C<AGENT> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::Dimension::DimensionKey::AGENT> => C<2>
 
-=item * C<AGENT_TEAM> => C<3>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::Dimension::DimensionKey::AGENT_TEAM> => C<3>
 
-=item * C<QA_QUESTION_ID> => C<4>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::Dimension::DimensionKey::QA_QUESTION_ID> => C<4>
 
-=item * C<QA_QUESTION_ANSWER_VALUE> => C<5>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::Dimension::DimensionKey::QA_QUESTION_ANSWER_VALUE> => C<5>
 
-=item * C<CONVERSATION_PROFILE_ID> => C<6>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::Dimension::DimensionKey::CONVERSATION_PROFILE_ID> => C<6>
 
 =back
 
@@ -6665,23 +7110,25 @@ For example, a path from a measure mask to get the conversation count is
 
 =back
 
-=head3 Enum: QueryMetricsRequest::TimeGranularity
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest::TimeGranularity
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest::TimeGranularity> (e.g. C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest::TimeGranularity::TIME_GRANULARITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIME_GRANULARITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest::TimeGranularity::TIME_GRANULARITY_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest::TimeGranularity::NONE> => C<1>
 
-=item * C<DAILY> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest::TimeGranularity::DAILY> => C<2>
 
-=item * C<HOURLY> => C<3>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest::TimeGranularity::HOURLY> => C<3>
 
-=item * C<PER_MINUTE> => C<4>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest::TimeGranularity::PER_MINUTE> => C<4>
 
-=item * C<PER_5_MINUTES> => C<5>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest::TimeGranularity::PER_5_MINUTES> => C<5>
 
-=item * C<MONTHLY> => C<6>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::QueryMetricsRequest::TimeGranularity::MONTHLY> => C<6>
 
 =back
 
@@ -7745,15 +8192,17 @@ under the scorecard(s). The feedback label `filter` will be ignored.
 
 =back
 
-=head3 Enum: BulkDownloadFeedbackLabelsRequest::FeedbackLabelType
+=head3 Enum: Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::BulkDownloadFeedbackLabelsRequest::FeedbackLabelType
+
+Enum values are exposed as constants in C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::BulkDownloadFeedbackLabelsRequest::FeedbackLabelType> (e.g. C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::BulkDownloadFeedbackLabelsRequest::FeedbackLabelType::FEEDBACK_LABEL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FEEDBACK_LABEL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::BulkDownloadFeedbackLabelsRequest::FeedbackLabelType::FEEDBACK_LABEL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<QUALITY_AI> => C<1>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::BulkDownloadFeedbackLabelsRequest::FeedbackLabelType::QUALITY_AI> => C<1>
 
-=item * C<TOPIC_MODELING> => C<2>
+=item * C<Google::Cloud::Contactcenterinsights::V1::ContactCenterInsights::BulkDownloadFeedbackLabelsRequest::FeedbackLabelType::TOPIC_MODELING> => C<2>
 
 =back
 

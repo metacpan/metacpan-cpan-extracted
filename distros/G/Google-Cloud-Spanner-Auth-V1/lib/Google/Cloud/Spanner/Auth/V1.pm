@@ -13,7 +13,7 @@ use Google::Api::Common;
 use Google::Spanner::Auth::V1::Authentication;
 use Google::Spanner::Auth::V1::SpannerUsers;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

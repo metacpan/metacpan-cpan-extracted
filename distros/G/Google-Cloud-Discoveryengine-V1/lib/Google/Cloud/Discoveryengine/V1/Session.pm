@@ -173,7 +173,14 @@ EOF
     # Field: is_pinned Type: 8 ()
     # Field: pending_async_assist_operation_id Type: 9 ()
 
-# Enum: Session::State
+# Enum: Google::Cloud::Discoveryengine::V1::Session::Session::State
+{
+    package Google::Cloud::Discoveryengine::V1::Session::Session::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+    };
+}
 our $Session_STATE_UNSPECIFIED = 0;
 our $Session_IN_PROGRESS = 1;
 
@@ -302,13 +309,15 @@ Set when the operation starts and cleared when it finishes.
 
 =back
 
-=head3 Enum: Session::State
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Session::Session::State
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Session::Session::State> (e.g. C<Google::Cloud::Discoveryengine::V1::Session::Session::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Session::Session::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Session::Session::State::IN_PROGRESS> => C<1>
 
 =back
 

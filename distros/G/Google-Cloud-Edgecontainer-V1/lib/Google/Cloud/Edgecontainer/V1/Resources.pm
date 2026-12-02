@@ -868,6 +868,26 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Edgecontainer::V1::Resources::KmsKeyState ===
+{
+    package Google::Cloud::Edgecontainer::V1::Resources::KmsKeyState;
+    use constant {
+        KMS_KEY_STATE_UNSPECIFIED => 0,
+        KMS_KEY_STATE_KEY_AVAILABLE => 1,
+        KMS_KEY_STATE_KEY_UNAVAILABLE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Edgecontainer::V1::Resources::ResourceState ===
+{
+    package Google::Cloud::Edgecontainer::V1::Resources::ResourceState;
+    use constant {
+        RESOURCE_STATE_UNSPECIFIED => 0,
+        RESOURCE_STATE_LOCK_DOWN => 1,
+        RESOURCE_STATE_LOCK_DOWN_PENDING => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Edgecontainer::V1::Resources::Cluster ===
@@ -898,7 +918,18 @@ EOF
     # Field: external_load_balancer_ipv6_address_pools Type: 9 ()
     # Field: connection_state Type: 11 (.google.cloud.edgecontainer.v1.Cluster.ConnectionState)
 
-# Enum: Cluster::Status
+# Enum: Google::Cloud::Edgecontainer::V1::Resources::Cluster::Status
+{
+    package Google::Cloud::Edgecontainer::V1::Resources::Cluster::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        RUNNING => 2,
+        DELETING => 3,
+        ERROR => 4,
+        RECONCILING => 5,
+    };
+}
 our $Cluster_STATUS_UNSPECIFIED = 0;
 our $Cluster_PROVISIONING = 1;
 our $Cluster_RUNNING = 2;
@@ -906,7 +937,15 @@ our $Cluster_DELETING = 3;
 our $Cluster_ERROR = 4;
 our $Cluster_RECONCILING = 5;
 
-# Enum: Cluster::ReleaseChannel
+# Enum: Google::Cloud::Edgecontainer::V1::Resources::Cluster::ReleaseChannel
+{
+    package Google::Cloud::Edgecontainer::V1::Resources::Cluster::ReleaseChannel;
+    use constant {
+        RELEASE_CHANNEL_UNSPECIFIED => 0,
+        NONE => 1,
+        REGULAR => 2,
+    };
+}
 our $Cluster_RELEASE_CHANNEL_UNSPECIFIED = 0;
 our $Cluster_NONE = 1;
 our $Cluster_REGULAR = 2;
@@ -968,7 +1007,15 @@ our $Cluster_REGULAR = 2;
     # Field: router Type: 9 ()
     # Field: details Type: 11 (.google.cloud.edgecontainer.v1.VpnConnection.Details)
 
-# Enum: VpnConnection::BgpRoutingMode
+# Enum: Google::Cloud::Edgecontainer::V1::Resources::VpnConnection::BgpRoutingMode
+{
+    package Google::Cloud::Edgecontainer::V1::Resources::VpnConnection::BgpRoutingMode;
+    use constant {
+        BGP_ROUTING_MODE_UNSPECIFIED => 0,
+        REGIONAL => 1,
+        GLOBAL => 2,
+    };
+}
 our $VpnConnection_BGP_ROUTING_MODE_UNSPECIFIED = 0;
 our $VpnConnection_REGIONAL = 1;
 our $VpnConnection_GLOBAL = 2;
@@ -983,7 +1030,15 @@ our $VpnConnection_GLOBAL = 2;
     # Field: rack_types Type: 11 (.google.cloud.edgecontainer.v1.ZoneMetadata.RackTypesEntry)
     # Field: config_data Type: 11 (.google.cloud.edgecontainer.v1.ConfigData)
 
-# Enum: ZoneMetadata::RackType
+# Enum: Google::Cloud::Edgecontainer::V1::Resources::ZoneMetadata::RackType
+{
+    package Google::Cloud::Edgecontainer::V1::Resources::ZoneMetadata::RackType;
+    use constant {
+        RACK_TYPE_UNSPECIFIED => 0,
+        BASE => 1,
+        EXPANSION => 2,
+    };
+}
 our $ZoneMetadata_RACK_TYPE_UNSPECIFIED = 0;
 our $ZoneMetadata_BASE = 1;
 our $ZoneMetadata_EXPANSION = 2;
@@ -1073,6 +1128,36 @@ Google::Cloud::Edgecontainer::V1::Resources - Compiled Protocol Buffers messages
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/edgecontainer/v1/resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Edgecontainer::V1::Resources::KmsKeyState
+
+Enum values are exposed as constants in C<Google::Cloud::Edgecontainer::V1::Resources::KmsKeyState> (e.g. C<Google::Cloud::Edgecontainer::V1::Resources::KmsKeyState::KMS_KEY_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::KmsKeyState::KMS_KEY_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::KmsKeyState::KMS_KEY_STATE_KEY_AVAILABLE> => C<1>
+
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::KmsKeyState::KMS_KEY_STATE_KEY_UNAVAILABLE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Edgecontainer::V1::Resources::ResourceState
+
+Enum values are exposed as constants in C<Google::Cloud::Edgecontainer::V1::Resources::ResourceState> (e.g. C<Google::Cloud::Edgecontainer::V1::Resources::ResourceState::RESOURCE_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::ResourceState::RESOURCE_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::ResourceState::RESOURCE_STATE_LOCK_DOWN> => C<1>
+
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::ResourceState::RESOURCE_STATE_LOCK_DOWN_PENDING> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1248,33 +1333,37 @@ Output only. The current connection state of the cluster.
 
 =back
 
-=head3 Enum: Cluster::Status
+=head3 Enum: Google::Cloud::Edgecontainer::V1::Resources::Cluster::Status
+
+Enum values are exposed as constants in C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::Status> (e.g. C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::Status::PROVISIONING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::Status::RUNNING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::Status::DELETING> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::Status::ERROR> => C<4>
 
-=item * C<RECONCILING> => C<5>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::Status::RECONCILING> => C<5>
 
 =back
 
-=head3 Enum: Cluster::ReleaseChannel
+=head3 Enum: Google::Cloud::Edgecontainer::V1::Resources::Cluster::ReleaseChannel
+
+Enum values are exposed as constants in C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::ReleaseChannel> (e.g. C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::ReleaseChannel::RELEASE_CHANNEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RELEASE_CHANNEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::ReleaseChannel::RELEASE_CHANNEL_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::ReleaseChannel::NONE> => C<1>
 
-=item * C<REGULAR> => C<2>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::Cluster::ReleaseChannel::REGULAR> => C<2>
 
 =back
 
@@ -1615,15 +1704,17 @@ Output only. The created connection details.
 
 =back
 
-=head3 Enum: VpnConnection::BgpRoutingMode
+=head3 Enum: Google::Cloud::Edgecontainer::V1::Resources::VpnConnection::BgpRoutingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Edgecontainer::V1::Resources::VpnConnection::BgpRoutingMode> (e.g. C<Google::Cloud::Edgecontainer::V1::Resources::VpnConnection::BgpRoutingMode::BGP_ROUTING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BGP_ROUTING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::VpnConnection::BgpRoutingMode::BGP_ROUTING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<REGIONAL> => C<1>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::VpnConnection::BgpRoutingMode::REGIONAL> => C<1>
 
-=item * C<GLOBAL> => C<2>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::VpnConnection::BgpRoutingMode::GLOBAL> => C<2>
 
 =back
 
@@ -1677,15 +1768,17 @@ Config data for the zone.
 
 =back
 
-=head3 Enum: ZoneMetadata::RackType
+=head3 Enum: Google::Cloud::Edgecontainer::V1::Resources::ZoneMetadata::RackType
+
+Enum values are exposed as constants in C<Google::Cloud::Edgecontainer::V1::Resources::ZoneMetadata::RackType> (e.g. C<Google::Cloud::Edgecontainer::V1::Resources::ZoneMetadata::RackType::RACK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RACK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::ZoneMetadata::RackType::RACK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BASE> => C<1>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::ZoneMetadata::RackType::BASE> => C<1>
 
-=item * C<EXPANSION> => C<2>
+=item * C<Google::Cloud::Edgecontainer::V1::Resources::ZoneMetadata::RackType::EXPANSION> => C<2>
 
 =back
 

@@ -169,7 +169,15 @@ EOF
     # Field: format Type: 14 (.google.monitoring.dashboard.v1.Text.Format)
     # Field: style Type: 11 (.google.monitoring.dashboard.v1.Text.TextStyle)
 
-# Enum: Text::Format
+# Enum: Google::Monitoring::Dashboard::V1::Text::Text::Format
+{
+    package Google::Monitoring::Dashboard::V1::Text::Text::Format;
+    use constant {
+        FORMAT_UNSPECIFIED => 0,
+        MARKDOWN => 1,
+        RAW => 2,
+    };
+}
 our $Text_FORMAT_UNSPECIFIED = 0;
 our $Text_MARKDOWN = 1;
 our $Text_RAW = 2;
@@ -242,15 +250,17 @@ How the text is styled
 
 =back
 
-=head3 Enum: Text::Format
+=head3 Enum: Google::Monitoring::Dashboard::V1::Text::Text::Format
+
+Enum values are exposed as constants in C<Google::Monitoring::Dashboard::V1::Text::Text::Format> (e.g. C<Google::Monitoring::Dashboard::V1::Text::Text::Format::FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::Dashboard::V1::Text::Text::Format::FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<MARKDOWN> => C<1>
+=item * C<Google::Monitoring::Dashboard::V1::Text::Text::Format::MARKDOWN> => C<1>
 
-=item * C<RAW> => C<2>
+=item * C<Google::Monitoring::Dashboard::V1::Text::Text::Format::RAW> => C<2>
 
 =back
 

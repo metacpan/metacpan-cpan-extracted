@@ -445,22 +445,6 @@ EOF
 # === Service Client: Google::Cloud::Financialservices::V1::Service::AMLClient ===
 package Google::Cloud::Financialservices::V1::Service::AMLClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Financialservices::V1::Service::AMLClient
-
-Client stub representing the remote C<AML> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<financialservices.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1005,11 +989,222 @@ Google::Cloud::Financialservices::V1::Service - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Financialservices::V1::Service::AMLClient->new();
+    my $resp   = $client->list_instances($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/financialservices/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Financialservices::V1::Service::AMLClient
+
+gRPC client stub for C<google.cloud.financialservices.v1.AML> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Financialservices::V1::Service::AMLClient->new(
+        target      => 'financialservices.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ListInstances>.
+Accepts a C<Google::Cloud::Financialservices::V1::Instance::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::Instance::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.GetInstance>.
+Accepts a C<Google::Cloud::Financialservices::V1::Instance::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::Instance::Instance> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.CreateInstance>.
+Accepts a C<Google::Cloud::Financialservices::V1::Instance::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.UpdateInstance>.
+Accepts a C<Google::Cloud::Financialservices::V1::Instance::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.DeleteInstance>.
+Accepts a C<Google::Cloud::Financialservices::V1::Instance::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_registered_parties>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ImportRegisteredParties>.
+Accepts a C<Google::Cloud::Financialservices::V1::Instance::ImportRegisteredPartiesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_registered_parties>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ExportRegisteredParties>.
+Accepts a C<Google::Cloud::Financialservices::V1::Instance::ExportRegisteredPartiesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_datasets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ListDatasets>.
+Accepts a C<Google::Cloud::Financialservices::V1::Dataset::ListDatasetsRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::Dataset::ListDatasetsResponse> object.
+
+=item * B<get_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.GetDataset>.
+Accepts a C<Google::Cloud::Financialservices::V1::Dataset::GetDatasetRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::Dataset::Dataset> object.
+
+=item * B<create_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.CreateDataset>.
+Accepts a C<Google::Cloud::Financialservices::V1::Dataset::CreateDatasetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.UpdateDataset>.
+Accepts a C<Google::Cloud::Financialservices::V1::Dataset::UpdateDatasetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.DeleteDataset>.
+Accepts a C<Google::Cloud::Financialservices::V1::Dataset::DeleteDatasetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_models>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ListModels>.
+Accepts a C<Google::Cloud::Financialservices::V1::Model::ListModelsRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::Model::ListModelsResponse> object.
+
+=item * B<get_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.GetModel>.
+Accepts a C<Google::Cloud::Financialservices::V1::Model::GetModelRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::Model::Model> object.
+
+=item * B<create_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.CreateModel>.
+Accepts a C<Google::Cloud::Financialservices::V1::Model::CreateModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.UpdateModel>.
+Accepts a C<Google::Cloud::Financialservices::V1::Model::UpdateModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_model_metadata>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ExportModelMetadata>.
+Accepts a C<Google::Cloud::Financialservices::V1::Model::ExportModelMetadataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.DeleteModel>.
+Accepts a C<Google::Cloud::Financialservices::V1::Model::DeleteModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_engine_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ListEngineConfigs>.
+Accepts a C<Google::Cloud::Financialservices::V1::EngineConfig::ListEngineConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::EngineConfig::ListEngineConfigsResponse> object.
+
+=item * B<get_engine_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.GetEngineConfig>.
+Accepts a C<Google::Cloud::Financialservices::V1::EngineConfig::GetEngineConfigRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::EngineConfig::EngineConfig> object.
+
+=item * B<create_engine_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.CreateEngineConfig>.
+Accepts a C<Google::Cloud::Financialservices::V1::EngineConfig::CreateEngineConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_engine_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.UpdateEngineConfig>.
+Accepts a C<Google::Cloud::Financialservices::V1::EngineConfig::UpdateEngineConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_engine_config_metadata>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ExportEngineConfigMetadata>.
+Accepts a C<Google::Cloud::Financialservices::V1::EngineConfig::ExportEngineConfigMetadataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_engine_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.DeleteEngineConfig>.
+Accepts a C<Google::Cloud::Financialservices::V1::EngineConfig::DeleteEngineConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_engine_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.GetEngineVersion>.
+Accepts a C<Google::Cloud::Financialservices::V1::EngineVersion::GetEngineVersionRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::EngineVersion::EngineVersion> object.
+
+=item * B<list_engine_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ListEngineVersions>.
+Accepts a C<Google::Cloud::Financialservices::V1::EngineVersion::ListEngineVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::EngineVersion::ListEngineVersionsResponse> object.
+
+=item * B<list_prediction_results>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ListPredictionResults>.
+Accepts a C<Google::Cloud::Financialservices::V1::PredictionResult::ListPredictionResultsRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::PredictionResult::ListPredictionResultsResponse> object.
+
+=item * B<get_prediction_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.GetPredictionResult>.
+Accepts a C<Google::Cloud::Financialservices::V1::PredictionResult::GetPredictionResultRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::PredictionResult::PredictionResult> object.
+
+=item * B<create_prediction_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.CreatePredictionResult>.
+Accepts a C<Google::Cloud::Financialservices::V1::PredictionResult::CreatePredictionResultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_prediction_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.UpdatePredictionResult>.
+Accepts a C<Google::Cloud::Financialservices::V1::PredictionResult::UpdatePredictionResultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_prediction_result_metadata>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ExportPredictionResultMetadata>.
+Accepts a C<Google::Cloud::Financialservices::V1::PredictionResult::ExportPredictionResultMetadataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_prediction_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.DeletePredictionResult>.
+Accepts a C<Google::Cloud::Financialservices::V1::PredictionResult::DeletePredictionResultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backtest_results>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ListBacktestResults>.
+Accepts a C<Google::Cloud::Financialservices::V1::BacktestResult::ListBacktestResultsRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::BacktestResult::ListBacktestResultsResponse> object.
+
+=item * B<get_backtest_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.GetBacktestResult>.
+Accepts a C<Google::Cloud::Financialservices::V1::BacktestResult::GetBacktestResultRequest> object (or hashref) and returns a C<Google::Cloud::Financialservices::V1::BacktestResult::BacktestResult> object.
+
+=item * B<create_backtest_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.CreateBacktestResult>.
+Accepts a C<Google::Cloud::Financialservices::V1::BacktestResult::CreateBacktestResultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_backtest_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.UpdateBacktestResult>.
+Accepts a C<Google::Cloud::Financialservices::V1::BacktestResult::UpdateBacktestResultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_backtest_result_metadata>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.ExportBacktestResultMetadata>.
+Accepts a C<Google::Cloud::Financialservices::V1::BacktestResult::ExportBacktestResultMetadataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backtest_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.financialservices.v1.AML.DeleteBacktestResult>.
+Accepts a C<Google::Cloud::Financialservices::V1::BacktestResult::DeleteBacktestResultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -785,7 +785,17 @@ EOF
     # Field: message Type: 9 ()
     # Field: action_uri Type: 9 ()
 
-# Enum: InstallationState::Stage
+# Enum: Google::Devtools::Cloudbuild::V2::Repositories::InstallationState::Stage
+{
+    package Google::Devtools::Cloudbuild::V2::Repositories::InstallationState::Stage;
+    use constant {
+        STAGE_UNSPECIFIED => 0,
+        PENDING_CREATE_APP => 1,
+        PENDING_USER_OAUTH => 2,
+        PENDING_INSTALL_APP => 3,
+        COMPLETE => 10,
+    };
+}
 our $InstallationState_STAGE_UNSPECIFIED = 0;
 our $InstallationState_PENDING_CREATE_APP = 1;
 our $InstallationState_PENDING_USER_OAUTH = 2;
@@ -972,7 +982,15 @@ our $InstallationState_COMPLETE = 10;
     # Field: repository Type: 9 ()
     # Field: ref_type Type: 14 (.google.devtools.cloudbuild.v2.FetchGitRefsRequest.RefType)
 
-# Enum: FetchGitRefsRequest::RefType
+# Enum: Google::Devtools::Cloudbuild::V2::Repositories::FetchGitRefsRequest::RefType
+{
+    package Google::Devtools::Cloudbuild::V2::Repositories::FetchGitRefsRequest::RefType;
+    use constant {
+        REF_TYPE_UNSPECIFIED => 0,
+        TAG => 1,
+        BRANCH => 2,
+    };
+}
 our $FetchGitRefsRequest_REF_TYPE_UNSPECIFIED = 0;
 our $FetchGitRefsRequest_TAG = 1;
 our $FetchGitRefsRequest_BRANCH = 2;
@@ -983,22 +1001,6 @@ our $FetchGitRefsRequest_BRANCH = 2;
 
 # === Service Client: Google::Devtools::Cloudbuild::V2::Repositories::RepositoryManagerClient ===
 package Google::Devtools::Cloudbuild::V2::Repositories::RepositoryManagerClient;
-
-=pod
-
-=head2 Service Client: Google::Devtools::Cloudbuild::V2::Repositories::RepositoryManagerClient
-
-Client stub representing the remote C<RepositoryManager> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devtools.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1232,11 +1234,102 @@ Google::Devtools::Cloudbuild::V2::Repositories - Compiled Protocol Buffers messa
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devtools::Cloudbuild::V2::Repositories::RepositoryManagerClient->new();
+    my $resp   = $client->create_connection($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/cloudbuild/v2/repositories.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devtools::Cloudbuild::V2::Repositories::RepositoryManagerClient
+
+gRPC client stub for C<google.devtools.cloudbuild.v2.RepositoryManager> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devtools::Cloudbuild::V2::Repositories::RepositoryManagerClient->new(
+        target      => 'devtools.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.CreateConnection>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::CreateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.GetConnection>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::GetConnectionRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V2::Repositories::Connection> object.
+
+=item * B<list_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.ListConnections>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::ListConnectionsRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V2::Repositories::ListConnectionsResponse> object.
+
+=item * B<update_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.UpdateConnection>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::UpdateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.DeleteConnection>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::DeleteConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.CreateRepository>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::CreateRepositoryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<batch_create_repositories>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.BatchCreateRepositories>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::BatchCreateRepositoriesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.GetRepository>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::GetRepositoryRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V2::Repositories::Repository> object.
+
+=item * B<list_repositories>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.ListRepositories>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::ListRepositoriesRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V2::Repositories::ListRepositoriesResponse> object.
+
+=item * B<delete_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.DeleteRepository>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::DeleteRepositoryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_read_write_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.FetchReadWriteToken>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::FetchReadWriteTokenRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V2::Repositories::FetchReadWriteTokenResponse> object.
+
+=item * B<fetch_read_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.FetchReadToken>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::FetchReadTokenRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V2::Repositories::FetchReadTokenResponse> object.
+
+=item * B<fetch_linkable_repositories>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.FetchLinkableRepositories>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::FetchLinkableRepositoriesRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V2::Repositories::FetchLinkableRepositoriesResponse> object.
+
+=item * B<fetch_git_refs>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudbuild.v2.RepositoryManager.FetchGitRefs>.
+Accepts a C<Google::Devtools::Cloudbuild::V2::Repositories::FetchGitRefsRequest> object (or hashref) and returns a C<Google::Devtools::Cloudbuild::V2::Repositories::FetchGitRefsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1372,19 +1465,21 @@ installation is already complete.
 
 =back
 
-=head3 Enum: InstallationState::Stage
+=head3 Enum: Google::Devtools::Cloudbuild::V2::Repositories::InstallationState::Stage
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V2::Repositories::InstallationState::Stage> (e.g. C<Google::Devtools::Cloudbuild::V2::Repositories::InstallationState::Stage::STAGE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STAGE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V2::Repositories::InstallationState::Stage::STAGE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING_CREATE_APP> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V2::Repositories::InstallationState::Stage::PENDING_CREATE_APP> => C<1>
 
-=item * C<PENDING_USER_OAUTH> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V2::Repositories::InstallationState::Stage::PENDING_USER_OAUTH> => C<2>
 
-=item * C<PENDING_INSTALL_APP> => C<3>
+=item * C<Google::Devtools::Cloudbuild::V2::Repositories::InstallationState::Stage::PENDING_INSTALL_APP> => C<3>
 
-=item * C<COMPLETE> => C<10>
+=item * C<Google::Devtools::Cloudbuild::V2::Repositories::InstallationState::Stage::COMPLETE> => C<10>
 
 =back
 
@@ -2369,15 +2464,17 @@ Type of refs to fetch
 
 =back
 
-=head3 Enum: FetchGitRefsRequest::RefType
+=head3 Enum: Google::Devtools::Cloudbuild::V2::Repositories::FetchGitRefsRequest::RefType
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudbuild::V2::Repositories::FetchGitRefsRequest::RefType> (e.g. C<Google::Devtools::Cloudbuild::V2::Repositories::FetchGitRefsRequest::RefType::REF_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REF_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudbuild::V2::Repositories::FetchGitRefsRequest::RefType::REF_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TAG> => C<1>
+=item * C<Google::Devtools::Cloudbuild::V2::Repositories::FetchGitRefsRequest::RefType::TAG> => C<1>
 
-=item * C<BRANCH> => C<2>
+=item * C<Google::Devtools::Cloudbuild::V2::Repositories::FetchGitRefsRequest::RefType::BRANCH> => C<2>
 
 =back
 

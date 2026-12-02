@@ -772,6 +772,170 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Talent::V4::Common::CompanySize ===
+{
+    package Google::Cloud::Talent::V4::Common::CompanySize;
+    use constant {
+        COMPANY_SIZE_UNSPECIFIED => 0,
+        MINI => 1,
+        SMALL => 2,
+        SMEDIUM => 3,
+        MEDIUM => 4,
+        BIG => 5,
+        BIGGER => 6,
+        GIANT => 7,
+    };
+}
+
+# === Enum: Google::Cloud::Talent::V4::Common::JobBenefit ===
+{
+    package Google::Cloud::Talent::V4::Common::JobBenefit;
+    use constant {
+        JOB_BENEFIT_UNSPECIFIED => 0,
+        CHILD_CARE => 1,
+        DENTAL => 2,
+        DOMESTIC_PARTNER => 3,
+        FLEXIBLE_HOURS => 4,
+        MEDICAL => 5,
+        LIFE_INSURANCE => 6,
+        PARENTAL_LEAVE => 7,
+        RETIREMENT_PLAN => 8,
+        SICK_DAYS => 9,
+        VACATION => 10,
+        VISION => 11,
+    };
+}
+
+# === Enum: Google::Cloud::Talent::V4::Common::DegreeType ===
+{
+    package Google::Cloud::Talent::V4::Common::DegreeType;
+    use constant {
+        DEGREE_TYPE_UNSPECIFIED => 0,
+        PRIMARY_EDUCATION => 1,
+        LOWER_SECONDARY_EDUCATION => 2,
+        UPPER_SECONDARY_EDUCATION => 3,
+        ADULT_REMEDIAL_EDUCATION => 4,
+        ASSOCIATES_OR_EQUIVALENT => 5,
+        BACHELORS_OR_EQUIVALENT => 6,
+        MASTERS_OR_EQUIVALENT => 7,
+        DOCTORAL_OR_EQUIVALENT => 8,
+    };
+}
+
+# === Enum: Google::Cloud::Talent::V4::Common::EmploymentType ===
+{
+    package Google::Cloud::Talent::V4::Common::EmploymentType;
+    use constant {
+        EMPLOYMENT_TYPE_UNSPECIFIED => 0,
+        FULL_TIME => 1,
+        PART_TIME => 2,
+        CONTRACTOR => 3,
+        CONTRACT_TO_HIRE => 4,
+        TEMPORARY => 5,
+        INTERN => 6,
+        VOLUNTEER => 7,
+        PER_DIEM => 8,
+        FLY_IN_FLY_OUT => 9,
+        OTHER_EMPLOYMENT_TYPE => 10,
+    };
+}
+
+# === Enum: Google::Cloud::Talent::V4::Common::JobLevel ===
+{
+    package Google::Cloud::Talent::V4::Common::JobLevel;
+    use constant {
+        JOB_LEVEL_UNSPECIFIED => 0,
+        ENTRY_LEVEL => 1,
+        EXPERIENCED => 2,
+        MANAGER => 3,
+        DIRECTOR => 4,
+        EXECUTIVE => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Talent::V4::Common::JobCategory ===
+{
+    package Google::Cloud::Talent::V4::Common::JobCategory;
+    use constant {
+        JOB_CATEGORY_UNSPECIFIED => 0,
+        ACCOUNTING_AND_FINANCE => 1,
+        ADMINISTRATIVE_AND_OFFICE => 2,
+        ADVERTISING_AND_MARKETING => 3,
+        ANIMAL_CARE => 4,
+        ART_FASHION_AND_DESIGN => 5,
+        BUSINESS_OPERATIONS => 6,
+        CLEANING_AND_FACILITIES => 7,
+        COMPUTER_AND_IT => 8,
+        CONSTRUCTION => 9,
+        CUSTOMER_SERVICE => 10,
+        EDUCATION => 11,
+        ENTERTAINMENT_AND_TRAVEL => 12,
+        FARMING_AND_OUTDOORS => 13,
+        HEALTHCARE => 14,
+        HUMAN_RESOURCES => 15,
+        INSTALLATION_MAINTENANCE_AND_REPAIR => 16,
+        LEGAL => 17,
+        MANAGEMENT => 18,
+        MANUFACTURING_AND_WAREHOUSE => 19,
+        MEDIA_COMMUNICATIONS_AND_WRITING => 20,
+        OIL_GAS_AND_MINING => 21,
+        PERSONAL_CARE_AND_SERVICES => 22,
+        PROTECTIVE_SERVICES => 23,
+        REAL_ESTATE => 24,
+        RESTAURANT_AND_HOSPITALITY => 25,
+        SALES_AND_RETAIL => 26,
+        SCIENCE_AND_ENGINEERING => 27,
+        SOCIAL_SERVICES_AND_NON_PROFIT => 28,
+        SPORTS_FITNESS_AND_RECREATION => 29,
+        TRANSPORTATION_AND_LOGISTICS => 30,
+    };
+}
+
+# === Enum: Google::Cloud::Talent::V4::Common::PostingRegion ===
+{
+    package Google::Cloud::Talent::V4::Common::PostingRegion;
+    use constant {
+        POSTING_REGION_UNSPECIFIED => 0,
+        ADMINISTRATIVE_AREA => 1,
+        NATION => 2,
+        TELECOMMUTE => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Talent::V4::Common::Visibility ===
+{
+    package Google::Cloud::Talent::V4::Common::Visibility;
+    use constant {
+        VISIBILITY_UNSPECIFIED => 0,
+        ACCOUNT_ONLY => 1,
+        SHARED_WITH_GOOGLE => 2,
+        SHARED_WITH_PUBLIC => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Talent::V4::Common::HtmlSanitization ===
+{
+    package Google::Cloud::Talent::V4::Common::HtmlSanitization;
+    use constant {
+        HTML_SANITIZATION_UNSPECIFIED => 0,
+        HTML_SANITIZATION_DISABLED => 1,
+        SIMPLE_FORMATTING_ONLY => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Talent::V4::Common::CommuteMethod ===
+{
+    package Google::Cloud::Talent::V4::Common::CommuteMethod;
+    use constant {
+        COMMUTE_METHOD_UNSPECIFIED => 0,
+        DRIVING => 1,
+        TRANSIT => 2,
+        WALKING => 3,
+        CYCLING => 4,
+        TRANSIT_ACCESSIBLE => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Talent::V4::Common::TimestampRange ===
@@ -786,7 +950,23 @@ EOF
     # Field: lat_lng Type: 11 (.google.type.LatLng)
     # Field: radius_miles Type: 1 ()
 
-# Enum: Location::LocationType
+# Enum: Google::Cloud::Talent::V4::Common::Location::LocationType
+{
+    package Google::Cloud::Talent::V4::Common::Location::LocationType;
+    use constant {
+        LOCATION_TYPE_UNSPECIFIED => 0,
+        COUNTRY => 1,
+        ADMINISTRATIVE_AREA => 2,
+        SUB_ADMINISTRATIVE_AREA => 3,
+        LOCALITY => 4,
+        POSTAL_CODE => 5,
+        SUB_LOCALITY => 6,
+        SUB_LOCALITY_1 => 7,
+        SUB_LOCALITY_2 => 8,
+        NEIGHBORHOOD => 9,
+        STREET_ADDRESS => 10,
+    };
+}
 our $Location_LOCATION_TYPE_UNSPECIFIED = 0;
 our $Location_COUNTRY = 1;
 our $Location_ADMINISTRATIVE_AREA = 2;
@@ -816,7 +996,19 @@ our $Location_STREET_ADDRESS = 10;
     # Field: device_type Type: 14 (.google.cloud.talent.v4.DeviceInfo.DeviceType)
     # Field: id Type: 9 ()
 
-# Enum: DeviceInfo::DeviceType
+# Enum: Google::Cloud::Talent::V4::Common::DeviceInfo::DeviceType
+{
+    package Google::Cloud::Talent::V4::Common::DeviceInfo::DeviceType;
+    use constant {
+        DEVICE_TYPE_UNSPECIFIED => 0,
+        WEB => 1,
+        MOBILE_WEB => 2,
+        ANDROID => 3,
+        IOS => 4,
+        BOT => 5,
+        OTHER => 6,
+    };
+}
 our $DeviceInfo_DEVICE_TYPE_UNSPECIFIED = 0;
 our $DeviceInfo_WEB = 1;
 our $DeviceInfo_MOBILE_WEB = 2;
@@ -844,7 +1036,21 @@ our $DeviceInfo_OTHER = 6;
     # Field: annualized_base_compensation_range Type: 11 (.google.cloud.talent.v4.CompensationInfo.CompensationRange)
     # Field: annualized_total_compensation_range Type: 11 (.google.cloud.talent.v4.CompensationInfo.CompensationRange)
 
-# Enum: CompensationInfo::CompensationType
+# Enum: Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType
+{
+    package Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType;
+    use constant {
+        COMPENSATION_TYPE_UNSPECIFIED => 0,
+        BASE => 1,
+        BONUS => 2,
+        SIGNING_BONUS => 3,
+        EQUITY => 4,
+        PROFIT_SHARING => 5,
+        COMMISSIONS => 6,
+        TIPS => 7,
+        OTHER_COMPENSATION_TYPE => 8,
+    };
+}
 our $CompensationInfo_COMPENSATION_TYPE_UNSPECIFIED = 0;
 our $CompensationInfo_BASE = 1;
 our $CompensationInfo_BONUS = 2;
@@ -855,7 +1061,20 @@ our $CompensationInfo_COMMISSIONS = 6;
 our $CompensationInfo_TIPS = 7;
 our $CompensationInfo_OTHER_COMPENSATION_TYPE = 8;
 
-# Enum: CompensationInfo::CompensationUnit
+# Enum: Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit
+{
+    package Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit;
+    use constant {
+        COMPENSATION_UNIT_UNSPECIFIED => 0,
+        HOURLY => 1,
+        DAILY => 2,
+        WEEKLY => 3,
+        MONTHLY => 4,
+        YEARLY => 5,
+        ONE_TIME => 6,
+        OTHER_COMPENSATION_UNIT => 7,
+    };
+}
 our $CompensationInfo_COMPENSATION_UNIT_UNSPECIFIED = 0;
 our $CompensationInfo_HOURLY = 1;
 our $CompensationInfo_DAILY = 2;
@@ -876,7 +1095,19 @@ our $CompensationInfo_OTHER_COMPENSATION_UNIT = 7;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: BatchOperationMetadata::State
+# Enum: Google::Cloud::Talent::V4::Common::BatchOperationMetadata::State
+{
+    package Google::Cloud::Talent::V4::Common::BatchOperationMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        INITIALIZING => 1,
+        PROCESSING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        CANCELLING => 5,
+        CANCELLED => 6,
+    };
+}
 our $BatchOperationMetadata_STATE_UNSPECIFIED = 0;
 our $BatchOperationMetadata_INITIALIZING = 1;
 our $BatchOperationMetadata_PROCESSING = 2;
@@ -919,6 +1150,276 @@ Google::Cloud::Talent::V4::Common - Compiled Protocol Buffers messages for googl
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/talent/v4/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Talent::V4::Common::CompanySize
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::CompanySize> (e.g. C<Google::Cloud::Talent::V4::Common::CompanySize::COMPANY_SIZE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Talent::V4::Common::CompanySize::COMPANY_SIZE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Talent::V4::Common::CompanySize::MINI> => C<1>
+
+=item * C<Google::Cloud::Talent::V4::Common::CompanySize::SMALL> => C<2>
+
+=item * C<Google::Cloud::Talent::V4::Common::CompanySize::SMEDIUM> => C<3>
+
+=item * C<Google::Cloud::Talent::V4::Common::CompanySize::MEDIUM> => C<4>
+
+=item * C<Google::Cloud::Talent::V4::Common::CompanySize::BIG> => C<5>
+
+=item * C<Google::Cloud::Talent::V4::Common::CompanySize::BIGGER> => C<6>
+
+=item * C<Google::Cloud::Talent::V4::Common::CompanySize::GIANT> => C<7>
+
+=back
+
+=head2 Google::Cloud::Talent::V4::Common::JobBenefit
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::JobBenefit> (e.g. C<Google::Cloud::Talent::V4::Common::JobBenefit::JOB_BENEFIT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Talent::V4::Common::JobBenefit::JOB_BENEFIT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobBenefit::CHILD_CARE> => C<1>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobBenefit::DENTAL> => C<2>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobBenefit::DOMESTIC_PARTNER> => C<3>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobBenefit::FLEXIBLE_HOURS> => C<4>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobBenefit::MEDICAL> => C<5>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobBenefit::LIFE_INSURANCE> => C<6>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobBenefit::PARENTAL_LEAVE> => C<7>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobBenefit::RETIREMENT_PLAN> => C<8>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobBenefit::SICK_DAYS> => C<9>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobBenefit::VACATION> => C<10>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobBenefit::VISION> => C<11>
+
+=back
+
+=head2 Google::Cloud::Talent::V4::Common::DegreeType
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::DegreeType> (e.g. C<Google::Cloud::Talent::V4::Common::DegreeType::DEGREE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Talent::V4::Common::DegreeType::DEGREE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Talent::V4::Common::DegreeType::PRIMARY_EDUCATION> => C<1>
+
+=item * C<Google::Cloud::Talent::V4::Common::DegreeType::LOWER_SECONDARY_EDUCATION> => C<2>
+
+=item * C<Google::Cloud::Talent::V4::Common::DegreeType::UPPER_SECONDARY_EDUCATION> => C<3>
+
+=item * C<Google::Cloud::Talent::V4::Common::DegreeType::ADULT_REMEDIAL_EDUCATION> => C<4>
+
+=item * C<Google::Cloud::Talent::V4::Common::DegreeType::ASSOCIATES_OR_EQUIVALENT> => C<5>
+
+=item * C<Google::Cloud::Talent::V4::Common::DegreeType::BACHELORS_OR_EQUIVALENT> => C<6>
+
+=item * C<Google::Cloud::Talent::V4::Common::DegreeType::MASTERS_OR_EQUIVALENT> => C<7>
+
+=item * C<Google::Cloud::Talent::V4::Common::DegreeType::DOCTORAL_OR_EQUIVALENT> => C<8>
+
+=back
+
+=head2 Google::Cloud::Talent::V4::Common::EmploymentType
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::EmploymentType> (e.g. C<Google::Cloud::Talent::V4::Common::EmploymentType::EMPLOYMENT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Talent::V4::Common::EmploymentType::EMPLOYMENT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Talent::V4::Common::EmploymentType::FULL_TIME> => C<1>
+
+=item * C<Google::Cloud::Talent::V4::Common::EmploymentType::PART_TIME> => C<2>
+
+=item * C<Google::Cloud::Talent::V4::Common::EmploymentType::CONTRACTOR> => C<3>
+
+=item * C<Google::Cloud::Talent::V4::Common::EmploymentType::CONTRACT_TO_HIRE> => C<4>
+
+=item * C<Google::Cloud::Talent::V4::Common::EmploymentType::TEMPORARY> => C<5>
+
+=item * C<Google::Cloud::Talent::V4::Common::EmploymentType::INTERN> => C<6>
+
+=item * C<Google::Cloud::Talent::V4::Common::EmploymentType::VOLUNTEER> => C<7>
+
+=item * C<Google::Cloud::Talent::V4::Common::EmploymentType::PER_DIEM> => C<8>
+
+=item * C<Google::Cloud::Talent::V4::Common::EmploymentType::FLY_IN_FLY_OUT> => C<9>
+
+=item * C<Google::Cloud::Talent::V4::Common::EmploymentType::OTHER_EMPLOYMENT_TYPE> => C<10>
+
+=back
+
+=head2 Google::Cloud::Talent::V4::Common::JobLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::JobLevel> (e.g. C<Google::Cloud::Talent::V4::Common::JobLevel::JOB_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Talent::V4::Common::JobLevel::JOB_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobLevel::ENTRY_LEVEL> => C<1>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobLevel::EXPERIENCED> => C<2>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobLevel::MANAGER> => C<3>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobLevel::DIRECTOR> => C<4>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobLevel::EXECUTIVE> => C<5>
+
+=back
+
+=head2 Google::Cloud::Talent::V4::Common::JobCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::JobCategory> (e.g. C<Google::Cloud::Talent::V4::Common::JobCategory::JOB_CATEGORY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::JOB_CATEGORY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::ACCOUNTING_AND_FINANCE> => C<1>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::ADMINISTRATIVE_AND_OFFICE> => C<2>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::ADVERTISING_AND_MARKETING> => C<3>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::ANIMAL_CARE> => C<4>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::ART_FASHION_AND_DESIGN> => C<5>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::BUSINESS_OPERATIONS> => C<6>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::CLEANING_AND_FACILITIES> => C<7>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::COMPUTER_AND_IT> => C<8>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::CONSTRUCTION> => C<9>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::CUSTOMER_SERVICE> => C<10>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::EDUCATION> => C<11>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::ENTERTAINMENT_AND_TRAVEL> => C<12>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::FARMING_AND_OUTDOORS> => C<13>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::HEALTHCARE> => C<14>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::HUMAN_RESOURCES> => C<15>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::INSTALLATION_MAINTENANCE_AND_REPAIR> => C<16>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::LEGAL> => C<17>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::MANAGEMENT> => C<18>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::MANUFACTURING_AND_WAREHOUSE> => C<19>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::MEDIA_COMMUNICATIONS_AND_WRITING> => C<20>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::OIL_GAS_AND_MINING> => C<21>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::PERSONAL_CARE_AND_SERVICES> => C<22>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::PROTECTIVE_SERVICES> => C<23>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::REAL_ESTATE> => C<24>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::RESTAURANT_AND_HOSPITALITY> => C<25>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::SALES_AND_RETAIL> => C<26>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::SCIENCE_AND_ENGINEERING> => C<27>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::SOCIAL_SERVICES_AND_NON_PROFIT> => C<28>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::SPORTS_FITNESS_AND_RECREATION> => C<29>
+
+=item * C<Google::Cloud::Talent::V4::Common::JobCategory::TRANSPORTATION_AND_LOGISTICS> => C<30>
+
+=back
+
+=head2 Google::Cloud::Talent::V4::Common::PostingRegion
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::PostingRegion> (e.g. C<Google::Cloud::Talent::V4::Common::PostingRegion::POSTING_REGION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Talent::V4::Common::PostingRegion::POSTING_REGION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Talent::V4::Common::PostingRegion::ADMINISTRATIVE_AREA> => C<1>
+
+=item * C<Google::Cloud::Talent::V4::Common::PostingRegion::NATION> => C<2>
+
+=item * C<Google::Cloud::Talent::V4::Common::PostingRegion::TELECOMMUTE> => C<3>
+
+=back
+
+=head2 Google::Cloud::Talent::V4::Common::Visibility
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::Visibility> (e.g. C<Google::Cloud::Talent::V4::Common::Visibility::VISIBILITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Talent::V4::Common::Visibility::VISIBILITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Talent::V4::Common::Visibility::ACCOUNT_ONLY> => C<1>
+
+=item * C<Google::Cloud::Talent::V4::Common::Visibility::SHARED_WITH_GOOGLE> => C<2>
+
+=item * C<Google::Cloud::Talent::V4::Common::Visibility::SHARED_WITH_PUBLIC> => C<3>
+
+=back
+
+=head2 Google::Cloud::Talent::V4::Common::HtmlSanitization
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::HtmlSanitization> (e.g. C<Google::Cloud::Talent::V4::Common::HtmlSanitization::HTML_SANITIZATION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Talent::V4::Common::HtmlSanitization::HTML_SANITIZATION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Talent::V4::Common::HtmlSanitization::HTML_SANITIZATION_DISABLED> => C<1>
+
+=item * C<Google::Cloud::Talent::V4::Common::HtmlSanitization::SIMPLE_FORMATTING_ONLY> => C<2>
+
+=back
+
+=head2 Google::Cloud::Talent::V4::Common::CommuteMethod
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::CommuteMethod> (e.g. C<Google::Cloud::Talent::V4::Common::CommuteMethod::COMMUTE_METHOD_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Talent::V4::Common::CommuteMethod::COMMUTE_METHOD_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Talent::V4::Common::CommuteMethod::DRIVING> => C<1>
+
+=item * C<Google::Cloud::Talent::V4::Common::CommuteMethod::TRANSIT> => C<2>
+
+=item * C<Google::Cloud::Talent::V4::Common::CommuteMethod::WALKING> => C<3>
+
+=item * C<Google::Cloud::Talent::V4::Common::CommuteMethod::CYCLING> => C<4>
+
+=item * C<Google::Cloud::Talent::V4::Common::CommuteMethod::TRANSIT_ACCESSIBLE> => C<5>
+
+=back
 
 =head1 MESSAGES
 
@@ -994,31 +1495,33 @@ CA, USA" has a radius of 6.17 miles.
 
 =back
 
-=head3 Enum: Location::LocationType
+=head3 Enum: Google::Cloud::Talent::V4::Common::Location::LocationType
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::Location::LocationType> (e.g. C<Google::Cloud::Talent::V4::Common::Location::LocationType::LOCATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOCATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::Common::Location::LocationType::LOCATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<COUNTRY> => C<1>
+=item * C<Google::Cloud::Talent::V4::Common::Location::LocationType::COUNTRY> => C<1>
 
-=item * C<ADMINISTRATIVE_AREA> => C<2>
+=item * C<Google::Cloud::Talent::V4::Common::Location::LocationType::ADMINISTRATIVE_AREA> => C<2>
 
-=item * C<SUB_ADMINISTRATIVE_AREA> => C<3>
+=item * C<Google::Cloud::Talent::V4::Common::Location::LocationType::SUB_ADMINISTRATIVE_AREA> => C<3>
 
-=item * C<LOCALITY> => C<4>
+=item * C<Google::Cloud::Talent::V4::Common::Location::LocationType::LOCALITY> => C<4>
 
-=item * C<POSTAL_CODE> => C<5>
+=item * C<Google::Cloud::Talent::V4::Common::Location::LocationType::POSTAL_CODE> => C<5>
 
-=item * C<SUB_LOCALITY> => C<6>
+=item * C<Google::Cloud::Talent::V4::Common::Location::LocationType::SUB_LOCALITY> => C<6>
 
-=item * C<SUB_LOCALITY_1> => C<7>
+=item * C<Google::Cloud::Talent::V4::Common::Location::LocationType::SUB_LOCALITY_1> => C<7>
 
-=item * C<SUB_LOCALITY_2> => C<8>
+=item * C<Google::Cloud::Talent::V4::Common::Location::LocationType::SUB_LOCALITY_2> => C<8>
 
-=item * C<NEIGHBORHOOD> => C<9>
+=item * C<Google::Cloud::Talent::V4::Common::Location::LocationType::NEIGHBORHOOD> => C<9>
 
-=item * C<STREET_ADDRESS> => C<10>
+=item * C<Google::Cloud::Talent::V4::Common::Location::LocationType::STREET_ADDRESS> => C<10>
 
 =back
 
@@ -1163,23 +1666,25 @@ distinguishes the device from other devices.
 
 =back
 
-=head3 Enum: DeviceInfo::DeviceType
+=head3 Enum: Google::Cloud::Talent::V4::Common::DeviceInfo::DeviceType
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::DeviceInfo::DeviceType> (e.g. C<Google::Cloud::Talent::V4::Common::DeviceInfo::DeviceType::DEVICE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEVICE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::Common::DeviceInfo::DeviceType::DEVICE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<WEB> => C<1>
+=item * C<Google::Cloud::Talent::V4::Common::DeviceInfo::DeviceType::WEB> => C<1>
 
-=item * C<MOBILE_WEB> => C<2>
+=item * C<Google::Cloud::Talent::V4::Common::DeviceInfo::DeviceType::MOBILE_WEB> => C<2>
 
-=item * C<ANDROID> => C<3>
+=item * C<Google::Cloud::Talent::V4::Common::DeviceInfo::DeviceType::ANDROID> => C<3>
 
-=item * C<IOS> => C<4>
+=item * C<Google::Cloud::Talent::V4::Common::DeviceInfo::DeviceType::IOS> => C<4>
 
-=item * C<BOT> => C<5>
+=item * C<Google::Cloud::Talent::V4::Common::DeviceInfo::DeviceType::BOT> => C<5>
 
-=item * C<OTHER> => C<6>
+=item * C<Google::Cloud::Talent::V4::Common::DeviceInfo::DeviceType::OTHER> => C<6>
 
 =back
 
@@ -1336,49 +1841,53 @@ for explanation on compensation annualization.
 
 =back
 
-=head3 Enum: CompensationInfo::CompensationType
+=head3 Enum: Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType> (e.g. C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType::COMPENSATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPENSATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType::COMPENSATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BASE> => C<1>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType::BASE> => C<1>
 
-=item * C<BONUS> => C<2>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType::BONUS> => C<2>
 
-=item * C<SIGNING_BONUS> => C<3>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType::SIGNING_BONUS> => C<3>
 
-=item * C<EQUITY> => C<4>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType::EQUITY> => C<4>
 
-=item * C<PROFIT_SHARING> => C<5>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType::PROFIT_SHARING> => C<5>
 
-=item * C<COMMISSIONS> => C<6>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType::COMMISSIONS> => C<6>
 
-=item * C<TIPS> => C<7>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType::TIPS> => C<7>
 
-=item * C<OTHER_COMPENSATION_TYPE> => C<8>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationType::OTHER_COMPENSATION_TYPE> => C<8>
 
 =back
 
-=head3 Enum: CompensationInfo::CompensationUnit
+=head3 Enum: Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit> (e.g. C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit::COMPENSATION_UNIT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPENSATION_UNIT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit::COMPENSATION_UNIT_UNSPECIFIED> => C<0>
 
-=item * C<HOURLY> => C<1>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit::HOURLY> => C<1>
 
-=item * C<DAILY> => C<2>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit::DAILY> => C<2>
 
-=item * C<WEEKLY> => C<3>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit::WEEKLY> => C<3>
 
-=item * C<MONTHLY> => C<4>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit::MONTHLY> => C<4>
 
-=item * C<YEARLY> => C<5>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit::YEARLY> => C<5>
 
-=item * C<ONE_TIME> => C<6>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit::ONE_TIME> => C<6>
 
-=item * C<OTHER_COMPENSATION_UNIT> => C<7>
+=item * C<Google::Cloud::Talent::V4::Common::CompensationInfo::CompensationUnit::OTHER_COMPENSATION_UNIT> => C<7>
 
 =back
 
@@ -1448,23 +1957,25 @@ set to `true`.
 
 =back
 
-=head3 Enum: BatchOperationMetadata::State
+=head3 Enum: Google::Cloud::Talent::V4::Common::BatchOperationMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Common::BatchOperationMetadata::State> (e.g. C<Google::Cloud::Talent::V4::Common::BatchOperationMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::Common::BatchOperationMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<INITIALIZING> => C<1>
+=item * C<Google::Cloud::Talent::V4::Common::BatchOperationMetadata::State::INITIALIZING> => C<1>
 
-=item * C<PROCESSING> => C<2>
+=item * C<Google::Cloud::Talent::V4::Common::BatchOperationMetadata::State::PROCESSING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Talent::V4::Common::BatchOperationMetadata::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Talent::V4::Common::BatchOperationMetadata::State::FAILED> => C<4>
 
-=item * C<CANCELLING> => C<5>
+=item * C<Google::Cloud::Talent::V4::Common::BatchOperationMetadata::State::CANCELLING> => C<5>
 
-=item * C<CANCELLED> => C<6>
+=item * C<Google::Cloud::Talent::V4::Common::BatchOperationMetadata::State::CANCELLED> => C<6>
 
 =back
 

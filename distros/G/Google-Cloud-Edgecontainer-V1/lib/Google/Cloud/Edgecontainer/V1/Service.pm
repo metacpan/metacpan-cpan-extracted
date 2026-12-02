@@ -584,7 +584,14 @@ EOF
     # Field: warnings Type: 9 ()
     # Field: status_reason Type: 14 (.google.cloud.edgecontainer.v1.OperationMetadata.StatusReason)
 
-# Enum: OperationMetadata::StatusReason
+# Enum: Google::Cloud::Edgecontainer::V1::Service::OperationMetadata::StatusReason
+{
+    package Google::Cloud::Edgecontainer::V1::Service::OperationMetadata::StatusReason;
+    use constant {
+        STATUS_REASON_UNSPECIFIED => 0,
+        UPGRADE_PAUSED => 1,
+    };
+}
 our $OperationMetadata_STATUS_REASON_UNSPECIFIED = 0;
 our $OperationMetadata_UPGRADE_PAUSED = 1;
 
@@ -626,7 +633,14 @@ our $OperationMetadata_UPGRADE_PAUSED = 1;
     # Field: schedule Type: 14 (.google.cloud.edgecontainer.v1.UpgradeClusterRequest.Schedule)
     # Field: request_id Type: 9 ()
 
-# Enum: UpgradeClusterRequest::Schedule
+# Enum: Google::Cloud::Edgecontainer::V1::Service::UpgradeClusterRequest::Schedule
+{
+    package Google::Cloud::Edgecontainer::V1::Service::UpgradeClusterRequest::Schedule;
+    use constant {
+        SCHEDULE_UNSPECIFIED => 0,
+        IMMEDIATELY => 1,
+    };
+}
 our $UpgradeClusterRequest_SCHEDULE_UNSPECIFIED = 0;
 our $UpgradeClusterRequest_IMMEDIATELY = 1;
 
@@ -745,22 +759,6 @@ our $UpgradeClusterRequest_IMMEDIATELY = 1;
 
 # === Service Client: Google::Cloud::Edgecontainer::V1::Service::EdgeContainerClient ===
 package Google::Cloud::Edgecontainer::V1::Service::EdgeContainerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Edgecontainer::V1::Service::EdgeContainerClient
-
-Client stub representing the remote C<EdgeContainer> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<edgecontainer.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1072,11 +1070,132 @@ Google::Cloud::Edgecontainer::V1::Service - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Edgecontainer::V1::Service::EdgeContainerClient->new();
+    my $resp   = $client->list_clusters($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/edgecontainer/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Edgecontainer::V1::Service::EdgeContainerClient
+
+gRPC client stub for C<google.cloud.edgecontainer.v1.EdgeContainer> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Edgecontainer::V1::Service::EdgeContainerClient->new(
+        target      => 'edgecontainer.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.ListClusters>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::ListClustersRequest> object (or hashref) and returns a C<Google::Cloud::Edgecontainer::V1::Service::ListClustersResponse> object.
+
+=item * B<get_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.GetCluster>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::GetClusterRequest> object (or hashref) and returns a C<Google::Cloud::Edgecontainer::V1::Resources::Cluster> object.
+
+=item * B<create_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.CreateCluster>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::CreateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.UpdateCluster>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::UpdateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<upgrade_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.UpgradeCluster>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::UpgradeClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.DeleteCluster>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::DeleteClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_access_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.GenerateAccessToken>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::GenerateAccessTokenRequest> object (or hashref) and returns a C<Google::Cloud::Edgecontainer::V1::Service::GenerateAccessTokenResponse> object.
+
+=item * B<generate_offline_credential>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.GenerateOfflineCredential>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::GenerateOfflineCredentialRequest> object (or hashref) and returns a C<Google::Cloud::Edgecontainer::V1::Service::GenerateOfflineCredentialResponse> object.
+
+=item * B<list_node_pools>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.ListNodePools>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::ListNodePoolsRequest> object (or hashref) and returns a C<Google::Cloud::Edgecontainer::V1::Service::ListNodePoolsResponse> object.
+
+=item * B<get_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.GetNodePool>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::GetNodePoolRequest> object (or hashref) and returns a C<Google::Cloud::Edgecontainer::V1::Resources::NodePool> object.
+
+=item * B<create_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.CreateNodePool>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::CreateNodePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.UpdateNodePool>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::UpdateNodePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.DeleteNodePool>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::DeleteNodePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_machines>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.ListMachines>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::ListMachinesRequest> object (or hashref) and returns a C<Google::Cloud::Edgecontainer::V1::Service::ListMachinesResponse> object.
+
+=item * B<get_machine>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.GetMachine>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::GetMachineRequest> object (or hashref) and returns a C<Google::Cloud::Edgecontainer::V1::Resources::Machine> object.
+
+=item * B<list_vpn_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.ListVpnConnections>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::ListVpnConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Edgecontainer::V1::Service::ListVpnConnectionsResponse> object.
+
+=item * B<get_vpn_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.GetVpnConnection>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::GetVpnConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Edgecontainer::V1::Resources::VpnConnection> object.
+
+=item * B<create_vpn_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.CreateVpnConnection>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::CreateVpnConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_vpn_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.DeleteVpnConnection>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::DeleteVpnConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_server_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgecontainer.v1.EdgeContainer.GetServerConfig>.
+Accepts a C<Google::Cloud::Edgecontainer::V1::Service::GetServerConfigRequest> object (or hashref) and returns a C<Google::Cloud::Edgecontainer::V1::Resources::ServerConfig> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1150,13 +1269,15 @@ Machine-readable status of the operation, if any.
 
 =back
 
-=head3 Enum: OperationMetadata::StatusReason
+=head3 Enum: Google::Cloud::Edgecontainer::V1::Service::OperationMetadata::StatusReason
+
+Enum values are exposed as constants in C<Google::Cloud::Edgecontainer::V1::Service::OperationMetadata::StatusReason> (e.g. C<Google::Cloud::Edgecontainer::V1::Service::OperationMetadata::StatusReason::STATUS_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Edgecontainer::V1::Service::OperationMetadata::StatusReason::STATUS_REASON_UNSPECIFIED> => C<0>
 
-=item * C<UPGRADE_PAUSED> => C<1>
+=item * C<Google::Cloud::Edgecontainer::V1::Service::OperationMetadata::StatusReason::UPGRADE_PAUSED> => C<1>
 
 =back
 
@@ -1363,13 +1484,15 @@ random UUID is recommended. This request is only idempotent if
 
 =back
 
-=head3 Enum: UpgradeClusterRequest::Schedule
+=head3 Enum: Google::Cloud::Edgecontainer::V1::Service::UpgradeClusterRequest::Schedule
+
+Enum values are exposed as constants in C<Google::Cloud::Edgecontainer::V1::Service::UpgradeClusterRequest::Schedule> (e.g. C<Google::Cloud::Edgecontainer::V1::Service::UpgradeClusterRequest::Schedule::SCHEDULE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCHEDULE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Edgecontainer::V1::Service::UpgradeClusterRequest::Schedule::SCHEDULE_UNSPECIFIED> => C<0>
 
-=item * C<IMMEDIATELY> => C<1>
+=item * C<Google::Cloud::Edgecontainer::V1::Service::UpgradeClusterRequest::Schedule::IMMEDIATELY> => C<1>
 
 =back
 

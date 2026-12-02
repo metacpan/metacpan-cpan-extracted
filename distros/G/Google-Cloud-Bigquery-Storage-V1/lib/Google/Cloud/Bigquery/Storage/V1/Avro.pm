@@ -102,7 +102,16 @@ EOF
     # Field: enable_display_name_attribute Type: 8 ()
     # Field: picos_timestamp_precision Type: 14 (.google.cloud.bigquery.storage.v1.AvroSerializationOptions.PicosTimestampPrecision)
 
-# Enum: AvroSerializationOptions::PicosTimestampPrecision
+# Enum: Google::Cloud::Bigquery::Storage::V1::Avro::AvroSerializationOptions::PicosTimestampPrecision
+{
+    package Google::Cloud::Bigquery::Storage::V1::Avro::AvroSerializationOptions::PicosTimestampPrecision;
+    use constant {
+        PICOS_TIMESTAMP_PRECISION_UNSPECIFIED => 0,
+        TIMESTAMP_PRECISION_MICROS => 1,
+        TIMESTAMP_PRECISION_NANOS => 2,
+        TIMESTAMP_PRECISION_PICOS => 3,
+    };
+}
 our $AvroSerializationOptions_PICOS_TIMESTAMP_PRECISION_UNSPECIFIED = 0;
 our $AvroSerializationOptions_TIMESTAMP_PRECISION_MICROS = 1;
 our $AvroSerializationOptions_TIMESTAMP_PRECISION_NANOS = 2;
@@ -222,17 +231,19 @@ is microseconds.
 
 =back
 
-=head3 Enum: AvroSerializationOptions::PicosTimestampPrecision
+=head3 Enum: Google::Cloud::Bigquery::Storage::V1::Avro::AvroSerializationOptions::PicosTimestampPrecision
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Storage::V1::Avro::AvroSerializationOptions::PicosTimestampPrecision> (e.g. C<Google::Cloud::Bigquery::Storage::V1::Avro::AvroSerializationOptions::PicosTimestampPrecision::PICOS_TIMESTAMP_PRECISION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PICOS_TIMESTAMP_PRECISION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Avro::AvroSerializationOptions::PicosTimestampPrecision::PICOS_TIMESTAMP_PRECISION_UNSPECIFIED> => C<0>
 
-=item * C<TIMESTAMP_PRECISION_MICROS> => C<1>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Avro::AvroSerializationOptions::PicosTimestampPrecision::TIMESTAMP_PRECISION_MICROS> => C<1>
 
-=item * C<TIMESTAMP_PRECISION_NANOS> => C<2>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Avro::AvroSerializationOptions::PicosTimestampPrecision::TIMESTAMP_PRECISION_NANOS> => C<2>
 
-=item * C<TIMESTAMP_PRECISION_PICOS> => C<3>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Avro::AvroSerializationOptions::PicosTimestampPrecision::TIMESTAMP_PRECISION_PICOS> => C<3>
 
 =back
 

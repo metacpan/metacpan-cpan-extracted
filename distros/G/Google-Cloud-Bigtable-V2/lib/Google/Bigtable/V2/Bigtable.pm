@@ -1138,7 +1138,15 @@ EOF
     # Field: request_stats_view Type: 14 (.google.bigtable.v2.ReadRowsRequest.RequestStatsView)
     # Field: reversed Type: 8 ()
 
-# Enum: ReadRowsRequest::RequestStatsView
+# Enum: Google::Bigtable::V2::Bigtable::ReadRowsRequest::RequestStatsView
+{
+    package Google::Bigtable::V2::Bigtable::ReadRowsRequest::RequestStatsView;
+    use constant {
+        REQUEST_STATS_VIEW_UNSPECIFIED => 0,
+        REQUEST_STATS_NONE => 1,
+        REQUEST_STATS_FULL => 2,
+    };
+}
 our $ReadRowsRequest_REQUEST_STATS_VIEW_UNSPECIFIED = 0;
 our $ReadRowsRequest_REQUEST_STATS_NONE = 1;
 our $ReadRowsRequest_REQUEST_STATS_FULL = 2;
@@ -1282,22 +1290,6 @@ our $ReadRowsRequest_REQUEST_STATS_FULL = 2;
 
 # === Service Client: Google::Bigtable::V2::Bigtable::BigtableClient ===
 package Google::Bigtable::V2::Bigtable::BigtableClient;
-
-=pod
-
-=head2 Service Client: Google::Bigtable::V2::Bigtable::BigtableClient
-
-Client stub representing the remote C<Bigtable> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigtable.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1544,11 +1536,107 @@ Google::Bigtable::V2::Bigtable - Compiled Protocol Buffers messages for google/b
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Bigtable::V2::Bigtable::BigtableClient->new();
+    my $resp   = $client->read_rows($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/bigtable/v2/bigtable.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Bigtable::V2::Bigtable::BigtableClient
+
+gRPC client stub for C<google.bigtable.v2.Bigtable> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Bigtable::V2::Bigtable::BigtableClient->new(
+        target      => 'bigtable.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<read_rows>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.ReadRows>.
+Accepts a C<Google::Bigtable::V2::Bigtable::ReadRowsRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Bigtable::ReadRowsResponse> object.
+
+=item * B<sample_row_keys>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.SampleRowKeys>.
+Accepts a C<Google::Bigtable::V2::Bigtable::SampleRowKeysRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Bigtable::SampleRowKeysResponse> object.
+
+=item * B<mutate_row>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.MutateRow>.
+Accepts a C<Google::Bigtable::V2::Bigtable::MutateRowRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Bigtable::MutateRowResponse> object.
+
+=item * B<mutate_rows>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.MutateRows>.
+Accepts a C<Google::Bigtable::V2::Bigtable::MutateRowsRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Bigtable::MutateRowsResponse> object.
+
+=item * B<check_and_mutate_row>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.CheckAndMutateRow>.
+Accepts a C<Google::Bigtable::V2::Bigtable::CheckAndMutateRowRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Bigtable::CheckAndMutateRowResponse> object.
+
+=item * B<ping_and_warm>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.PingAndWarm>.
+Accepts a C<Google::Bigtable::V2::Bigtable::PingAndWarmRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Bigtable::PingAndWarmResponse> object.
+
+=item * B<read_modify_write_row>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.ReadModifyWriteRow>.
+Accepts a C<Google::Bigtable::V2::Bigtable::ReadModifyWriteRowRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Bigtable::ReadModifyWriteRowResponse> object.
+
+=item * B<generate_initial_change_stream_partitions>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.GenerateInitialChangeStreamPartitions>.
+Accepts a C<Google::Bigtable::V2::Bigtable::GenerateInitialChangeStreamPartitionsRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Bigtable::GenerateInitialChangeStreamPartitionsResponse> object.
+
+=item * B<read_change_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.ReadChangeStream>.
+Accepts a C<Google::Bigtable::V2::Bigtable::ReadChangeStreamRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Bigtable::ReadChangeStreamResponse> object.
+
+=item * B<prepare_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.PrepareQuery>.
+Accepts a C<Google::Bigtable::V2::Bigtable::PrepareQueryRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Bigtable::PrepareQueryResponse> object.
+
+=item * B<execute_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.ExecuteQuery>.
+Accepts a C<Google::Bigtable::V2::Bigtable::ExecuteQueryRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Bigtable::ExecuteQueryResponse> object.
+
+=item * B<get_client_configuration>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.GetClientConfiguration>.
+Accepts a C<Google::Bigtable::V2::Session::GetClientConfigurationRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Session::ClientConfiguration> object.
+
+=item * B<open_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.OpenTable>.
+Accepts a C<Google::Bigtable::V2::Session::SessionRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Session::SessionResponse> object.
+
+=item * B<open_authorized_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.OpenAuthorizedView>.
+Accepts a C<Google::Bigtable::V2::Session::SessionRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Session::SessionResponse> object.
+
+=item * B<open_materialized_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.bigtable.v2.Bigtable.OpenMaterializedView>.
+Accepts a C<Google::Bigtable::V2::Session::SessionRequest> object (or hashref) and returns a C<Google::Bigtable::V2::Session::SessionResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1642,15 +1730,17 @@ Example result set:
 
 =back
 
-=head3 Enum: ReadRowsRequest::RequestStatsView
+=head3 Enum: Google::Bigtable::V2::Bigtable::ReadRowsRequest::RequestStatsView
+
+Enum values are exposed as constants in C<Google::Bigtable::V2::Bigtable::ReadRowsRequest::RequestStatsView> (e.g. C<Google::Bigtable::V2::Bigtable::ReadRowsRequest::RequestStatsView::REQUEST_STATS_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REQUEST_STATS_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::V2::Bigtable::ReadRowsRequest::RequestStatsView::REQUEST_STATS_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<REQUEST_STATS_NONE> => C<1>
+=item * C<Google::Bigtable::V2::Bigtable::ReadRowsRequest::RequestStatsView::REQUEST_STATS_NONE> => C<1>
 
-=item * C<REQUEST_STATS_FULL> => C<2>
+=item * C<Google::Bigtable::V2::Bigtable::ReadRowsRequest::RequestStatsView::REQUEST_STATS_FULL> => C<2>
 
 =back
 

@@ -110,7 +110,37 @@ EOF
     # Field: id Type: 9 ()
     # Field: offset Type: 11 (.google.protobuf.Duration)
 
-# Enum: Event::EventType
+# Enum: Google::Cloud::Video::Stitcher::V1::Events::Event::EventType
+{
+    package Google::Cloud::Video::Stitcher::V1::Events::Event::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        CREATIVE_VIEW => 1,
+        START => 2,
+        BREAK_START => 3,
+        BREAK_END => 4,
+        IMPRESSION => 5,
+        FIRST_QUARTILE => 6,
+        MIDPOINT => 7,
+        THIRD_QUARTILE => 8,
+        COMPLETE => 9,
+        PROGRESS => 10,
+        MUTE => 11,
+        UNMUTE => 12,
+        PAUSE => 13,
+        CLICK => 14,
+        CLICK_THROUGH => 15,
+        REWIND => 16,
+        RESUME => 17,
+        ERROR => 18,
+        EXPAND => 21,
+        COLLAPSE => 22,
+        CLOSE => 24,
+        CLOSE_LINEAR => 25,
+        SKIP => 26,
+        ACCEPT_INVITATION => 27,
+    };
+}
 our $Event_EVENT_TYPE_UNSPECIFIED = 0;
 our $Event_CREATIVE_VIEW = 1;
 our $Event_START = 2;
@@ -217,59 +247,61 @@ The offset in seconds if the event type is `PROGRESS`.
 
 =back
 
-=head3 Enum: Event::EventType
+=head3 Enum: Google::Cloud::Video::Stitcher::V1::Events::Event::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType> (e.g. C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CREATIVE_VIEW> => C<1>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::CREATIVE_VIEW> => C<1>
 
-=item * C<START> => C<2>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::START> => C<2>
 
-=item * C<BREAK_START> => C<3>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::BREAK_START> => C<3>
 
-=item * C<BREAK_END> => C<4>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::BREAK_END> => C<4>
 
-=item * C<IMPRESSION> => C<5>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::IMPRESSION> => C<5>
 
-=item * C<FIRST_QUARTILE> => C<6>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::FIRST_QUARTILE> => C<6>
 
-=item * C<MIDPOINT> => C<7>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::MIDPOINT> => C<7>
 
-=item * C<THIRD_QUARTILE> => C<8>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::THIRD_QUARTILE> => C<8>
 
-=item * C<COMPLETE> => C<9>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::COMPLETE> => C<9>
 
-=item * C<PROGRESS> => C<10>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::PROGRESS> => C<10>
 
-=item * C<MUTE> => C<11>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::MUTE> => C<11>
 
-=item * C<UNMUTE> => C<12>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::UNMUTE> => C<12>
 
-=item * C<PAUSE> => C<13>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::PAUSE> => C<13>
 
-=item * C<CLICK> => C<14>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::CLICK> => C<14>
 
-=item * C<CLICK_THROUGH> => C<15>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::CLICK_THROUGH> => C<15>
 
-=item * C<REWIND> => C<16>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::REWIND> => C<16>
 
-=item * C<RESUME> => C<17>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::RESUME> => C<17>
 
-=item * C<ERROR> => C<18>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::ERROR> => C<18>
 
-=item * C<EXPAND> => C<21>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::EXPAND> => C<21>
 
-=item * C<COLLAPSE> => C<22>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::COLLAPSE> => C<22>
 
-=item * C<CLOSE> => C<24>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::CLOSE> => C<24>
 
-=item * C<CLOSE_LINEAR> => C<25>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::CLOSE_LINEAR> => C<25>
 
-=item * C<SKIP> => C<26>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::SKIP> => C<26>
 
-=item * C<ACCEPT_INVITATION> => C<27>
+=item * C<Google::Cloud::Video::Stitcher::V1::Events::Event::EventType::ACCEPT_INVITATION> => C<27>
 
 =back
 

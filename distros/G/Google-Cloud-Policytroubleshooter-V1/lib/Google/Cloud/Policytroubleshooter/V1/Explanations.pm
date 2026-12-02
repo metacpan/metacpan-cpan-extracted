@@ -242,6 +242,28 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Policytroubleshooter::V1::Explanations::AccessState ===
+{
+    package Google::Cloud::Policytroubleshooter::V1::Explanations::AccessState;
+    use constant {
+        ACCESS_STATE_UNSPECIFIED => 0,
+        GRANTED => 1,
+        NOT_GRANTED => 2,
+        UNKNOWN_CONDITIONAL => 3,
+        UNKNOWN_INFO_DENIED => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Policytroubleshooter::V1::Explanations::HeuristicRelevance ===
+{
+    package Google::Cloud::Policytroubleshooter::V1::Explanations::HeuristicRelevance;
+    use constant {
+        HEURISTIC_RELEVANCE_UNSPECIFIED => 0,
+        NORMAL => 1,
+        HIGH => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Policytroubleshooter::V1::Explanations::AccessTuple ===
@@ -268,13 +290,32 @@ EOF
     # Field: relevance Type: 14 (.google.cloud.policytroubleshooter.v1.HeuristicRelevance)
     # Field: condition Type: 11 (.google.type.Expr)
 
-# Enum: BindingExplanation::RolePermission
+# Enum: Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::RolePermission
+{
+    package Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::RolePermission;
+    use constant {
+        ROLE_PERMISSION_UNSPECIFIED => 0,
+        ROLE_PERMISSION_INCLUDED => 1,
+        ROLE_PERMISSION_NOT_INCLUDED => 2,
+        ROLE_PERMISSION_UNKNOWN_INFO_DENIED => 3,
+    };
+}
 our $BindingExplanation_ROLE_PERMISSION_UNSPECIFIED = 0;
 our $BindingExplanation_ROLE_PERMISSION_INCLUDED = 1;
 our $BindingExplanation_ROLE_PERMISSION_NOT_INCLUDED = 2;
 our $BindingExplanation_ROLE_PERMISSION_UNKNOWN_INFO_DENIED = 3;
 
-# Enum: BindingExplanation::Membership
+# Enum: Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::Membership
+{
+    package Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::Membership;
+    use constant {
+        MEMBERSHIP_UNSPECIFIED => 0,
+        MEMBERSHIP_INCLUDED => 1,
+        MEMBERSHIP_NOT_INCLUDED => 2,
+        MEMBERSHIP_UNKNOWN_INFO_DENIED => 3,
+        MEMBERSHIP_UNKNOWN_UNSUPPORTED => 4,
+    };
+}
 our $BindingExplanation_MEMBERSHIP_UNSPECIFIED = 0;
 our $BindingExplanation_MEMBERSHIP_INCLUDED = 1;
 our $BindingExplanation_MEMBERSHIP_NOT_INCLUDED = 2;
@@ -316,6 +357,40 @@ Google::Cloud::Policytroubleshooter::V1::Explanations - Compiled Protocol Buffer
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/policytroubleshooter/v1/explanations.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Policytroubleshooter::V1::Explanations::AccessState
+
+Enum values are exposed as constants in C<Google::Cloud::Policytroubleshooter::V1::Explanations::AccessState> (e.g. C<Google::Cloud::Policytroubleshooter::V1::Explanations::AccessState::ACCESS_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::AccessState::ACCESS_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::AccessState::GRANTED> => C<1>
+
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::AccessState::NOT_GRANTED> => C<2>
+
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::AccessState::UNKNOWN_CONDITIONAL> => C<3>
+
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::AccessState::UNKNOWN_INFO_DENIED> => C<4>
+
+=back
+
+=head2 Google::Cloud::Policytroubleshooter::V1::Explanations::HeuristicRelevance
+
+Enum values are exposed as constants in C<Google::Cloud::Policytroubleshooter::V1::Explanations::HeuristicRelevance> (e.g. C<Google::Cloud::Policytroubleshooter::V1::Explanations::HeuristicRelevance::HEURISTIC_RELEVANCE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::HeuristicRelevance::HEURISTIC_RELEVANCE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::HeuristicRelevance::NORMAL> => C<1>
+
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::HeuristicRelevance::HIGH> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -526,33 +601,37 @@ https://cloud.google.com/iam/help/conditions/overview.
 
 =back
 
-=head3 Enum: BindingExplanation::RolePermission
+=head3 Enum: Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::RolePermission
+
+Enum values are exposed as constants in C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::RolePermission> (e.g. C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::RolePermission::ROLE_PERMISSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLE_PERMISSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::RolePermission::ROLE_PERMISSION_UNSPECIFIED> => C<0>
 
-=item * C<ROLE_PERMISSION_INCLUDED> => C<1>
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::RolePermission::ROLE_PERMISSION_INCLUDED> => C<1>
 
-=item * C<ROLE_PERMISSION_NOT_INCLUDED> => C<2>
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::RolePermission::ROLE_PERMISSION_NOT_INCLUDED> => C<2>
 
-=item * C<ROLE_PERMISSION_UNKNOWN_INFO_DENIED> => C<3>
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::RolePermission::ROLE_PERMISSION_UNKNOWN_INFO_DENIED> => C<3>
 
 =back
 
-=head3 Enum: BindingExplanation::Membership
+=head3 Enum: Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::Membership
+
+Enum values are exposed as constants in C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::Membership> (e.g. C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::Membership::MEMBERSHIP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MEMBERSHIP_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::Membership::MEMBERSHIP_UNSPECIFIED> => C<0>
 
-=item * C<MEMBERSHIP_INCLUDED> => C<1>
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::Membership::MEMBERSHIP_INCLUDED> => C<1>
 
-=item * C<MEMBERSHIP_NOT_INCLUDED> => C<2>
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::Membership::MEMBERSHIP_NOT_INCLUDED> => C<2>
 
-=item * C<MEMBERSHIP_UNKNOWN_INFO_DENIED> => C<3>
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::Membership::MEMBERSHIP_UNKNOWN_INFO_DENIED> => C<3>
 
-=item * C<MEMBERSHIP_UNKNOWN_UNSUPPORTED> => C<4>
+=item * C<Google::Cloud::Policytroubleshooter::V1::Explanations::BindingExplanation::Membership::MEMBERSHIP_UNKNOWN_UNSUPPORTED> => C<4>
 
 =back
 

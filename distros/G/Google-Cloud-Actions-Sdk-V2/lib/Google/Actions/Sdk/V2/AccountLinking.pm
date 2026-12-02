@@ -143,13 +143,30 @@ EOF
     # Field: learn_more_url Type: 9 ()
     # Field: use_basic_auth_header Type: 8 ()
 
-# Enum: AccountLinking::LinkingType
+# Enum: Google::Actions::Sdk::V2::AccountLinking::AccountLinking::LinkingType
+{
+    package Google::Actions::Sdk::V2::AccountLinking::AccountLinking::LinkingType;
+    use constant {
+        LINKING_TYPE_UNSPECIFIED => 0,
+        GOOGLE_SIGN_IN => 1,
+        OAUTH_AND_GOOGLE_SIGN_IN => 2,
+        OAUTH => 3,
+    };
+}
 our $AccountLinking_LINKING_TYPE_UNSPECIFIED = 0;
 our $AccountLinking_GOOGLE_SIGN_IN = 1;
 our $AccountLinking_OAUTH_AND_GOOGLE_SIGN_IN = 2;
 our $AccountLinking_OAUTH = 3;
 
-# Enum: AccountLinking::AuthGrantType
+# Enum: Google::Actions::Sdk::V2::AccountLinking::AccountLinking::AuthGrantType
+{
+    package Google::Actions::Sdk::V2::AccountLinking::AccountLinking::AuthGrantType;
+    use constant {
+        AUTH_GRANT_TYPE_UNSPECIFIED => 0,
+        AUTH_CODE => 1,
+        IMPLICIT => 2,
+    };
+}
 our $AccountLinking_AUTH_GRANT_TYPE_UNSPECIFIED = 0;
 our $AccountLinking_AUTH_CODE = 1;
 our $AccountLinking_IMPLICIT = 2;
@@ -300,29 +317,33 @@ LocalizedSettings.terms_of_service_url section if specifying this field.
 
 =back
 
-=head3 Enum: AccountLinking::LinkingType
+=head3 Enum: Google::Actions::Sdk::V2::AccountLinking::AccountLinking::LinkingType
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::AccountLinking::AccountLinking::LinkingType> (e.g. C<Google::Actions::Sdk::V2::AccountLinking::AccountLinking::LinkingType::LINKING_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LINKING_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::AccountLinking::AccountLinking::LinkingType::LINKING_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_SIGN_IN> => C<1>
+=item * C<Google::Actions::Sdk::V2::AccountLinking::AccountLinking::LinkingType::GOOGLE_SIGN_IN> => C<1>
 
-=item * C<OAUTH_AND_GOOGLE_SIGN_IN> => C<2>
+=item * C<Google::Actions::Sdk::V2::AccountLinking::AccountLinking::LinkingType::OAUTH_AND_GOOGLE_SIGN_IN> => C<2>
 
-=item * C<OAUTH> => C<3>
+=item * C<Google::Actions::Sdk::V2::AccountLinking::AccountLinking::LinkingType::OAUTH> => C<3>
 
 =back
 
-=head3 Enum: AccountLinking::AuthGrantType
+=head3 Enum: Google::Actions::Sdk::V2::AccountLinking::AccountLinking::AuthGrantType
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::AccountLinking::AccountLinking::AuthGrantType> (e.g. C<Google::Actions::Sdk::V2::AccountLinking::AccountLinking::AuthGrantType::AUTH_GRANT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTH_GRANT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::AccountLinking::AccountLinking::AuthGrantType::AUTH_GRANT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUTH_CODE> => C<1>
+=item * C<Google::Actions::Sdk::V2::AccountLinking::AccountLinking::AuthGrantType::AUTH_CODE> => C<1>
 
-=item * C<IMPLICIT> => C<2>
+=item * C<Google::Actions::Sdk::V2::AccountLinking::AccountLinking::AuthGrantType::IMPLICIT> => C<2>
 
 =back
 

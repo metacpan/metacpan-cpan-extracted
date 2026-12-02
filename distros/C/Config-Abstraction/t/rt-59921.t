@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 use Test::Most;
+use Test::Needs 'Config::Auto';	# the tab-separated line is only read by Config::Auto
 use File::Spec;
 use File::Slurp qw(write_file);
 use Test::TempDir::Tiny;

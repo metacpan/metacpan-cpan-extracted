@@ -249,7 +249,15 @@ EOF
     # Field: server_tls_policy Type: 9 ()
     # Field: client_tls_policy Type: 9 ()
 
-# Enum: EndpointPolicy::EndpointPolicyType
+# Enum: Google::Cloud::Networkservices::V1::EndpointPolicy::EndpointPolicy::EndpointPolicyType
+{
+    package Google::Cloud::Networkservices::V1::EndpointPolicy::EndpointPolicy::EndpointPolicyType;
+    use constant {
+        ENDPOINT_POLICY_TYPE_UNSPECIFIED => 0,
+        SIDECAR_PROXY => 1,
+        GRPC_SERVER => 2,
+    };
+}
 our $EndpointPolicy_ENDPOINT_POLICY_TYPE_UNSPECIFIED = 0;
 our $EndpointPolicy_SIDECAR_PROXY = 1;
 our $EndpointPolicy_GRPC_SERVER = 2;
@@ -426,15 +434,17 @@ EndpointPolicyType is SIDECAR_PROXY.
 
 =back
 
-=head3 Enum: EndpointPolicy::EndpointPolicyType
+=head3 Enum: Google::Cloud::Networkservices::V1::EndpointPolicy::EndpointPolicy::EndpointPolicyType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkservices::V1::EndpointPolicy::EndpointPolicy::EndpointPolicyType> (e.g. C<Google::Cloud::Networkservices::V1::EndpointPolicy::EndpointPolicy::EndpointPolicyType::ENDPOINT_POLICY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENDPOINT_POLICY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkservices::V1::EndpointPolicy::EndpointPolicy::EndpointPolicyType::ENDPOINT_POLICY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SIDECAR_PROXY> => C<1>
+=item * C<Google::Cloud::Networkservices::V1::EndpointPolicy::EndpointPolicy::EndpointPolicyType::SIDECAR_PROXY> => C<1>
 
-=item * C<GRPC_SERVER> => C<2>
+=item * C<Google::Cloud::Networkservices::V1::EndpointPolicy::EndpointPolicy::EndpointPolicyType::GRPC_SERVER> => C<2>
 
 =back
 

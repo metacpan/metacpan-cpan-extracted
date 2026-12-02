@@ -878,7 +878,16 @@ EOF
     # Field: dag_start_time Type: 11 (.google.protobuf.Timestamp)
     # Field: dag_end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: WorkflowMetadata::State
+# Enum: Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowMetadata::State
+{
+    package Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowMetadata::State;
+    use constant {
+        UNKNOWN => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        DONE => 3,
+    };
+}
 our $WorkflowMetadata_UNKNOWN = 0;
 our $WorkflowMetadata_PENDING = 1;
 our $WorkflowMetadata_RUNNING = 2;
@@ -902,7 +911,18 @@ our $WorkflowMetadata_DONE = 3;
     # Field: state Type: 14 (.google.cloud.dataproc.v1.WorkflowNode.NodeState)
     # Field: error Type: 9 ()
 
-# Enum: WorkflowNode::NodeState
+# Enum: Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowNode::NodeState
+{
+    package Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowNode::NodeState;
+    use constant {
+        NODE_STATE_UNSPECIFIED => 0,
+        BLOCKED => 1,
+        RUNNABLE => 2,
+        RUNNING => 3,
+        COMPLETED => 4,
+        FAILED => 5,
+    };
+}
 our $WorkflowNode_NODE_STATE_UNSPECIFIED = 0;
 our $WorkflowNode_BLOCKED = 1;
 our $WorkflowNode_RUNNABLE = 2;
@@ -956,22 +976,6 @@ our $WorkflowNode_FAILED = 5;
 
 # === Service Client: Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowTemplateServiceClient ===
 package Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowTemplateServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowTemplateServiceClient
-
-Client stub representing the remote C<WorkflowTemplateService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataproc.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1114,11 +1118,67 @@ Google::Cloud::Dataproc::V1::WorkflowTemplates - Compiled Protocol Buffers messa
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowTemplateServiceClient->new();
+    my $resp   = $client->create_workflow_template($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataproc/v1/workflow_templates.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowTemplateServiceClient
+
+gRPC client stub for C<google.cloud.dataproc.v1.WorkflowTemplateService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowTemplateServiceClient->new(
+        target      => 'dataproc.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_workflow_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.WorkflowTemplateService.CreateWorkflowTemplate>.
+Accepts a C<Google::Cloud::Dataproc::V1::WorkflowTemplates::CreateWorkflowTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowTemplate> object.
+
+=item * B<get_workflow_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.WorkflowTemplateService.GetWorkflowTemplate>.
+Accepts a C<Google::Cloud::Dataproc::V1::WorkflowTemplates::GetWorkflowTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowTemplate> object.
+
+=item * B<instantiate_workflow_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.WorkflowTemplateService.InstantiateWorkflowTemplate>.
+Accepts a C<Google::Cloud::Dataproc::V1::WorkflowTemplates::InstantiateWorkflowTemplateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<instantiate_inline_workflow_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.WorkflowTemplateService.InstantiateInlineWorkflowTemplate>.
+Accepts a C<Google::Cloud::Dataproc::V1::WorkflowTemplates::InstantiateInlineWorkflowTemplateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_workflow_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.WorkflowTemplateService.UpdateWorkflowTemplate>.
+Accepts a C<Google::Cloud::Dataproc::V1::WorkflowTemplates::UpdateWorkflowTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowTemplate> object.
+
+=item * B<list_workflow_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.WorkflowTemplateService.ListWorkflowTemplates>.
+Accepts a C<Google::Cloud::Dataproc::V1::WorkflowTemplates::ListWorkflowTemplatesRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::WorkflowTemplates::ListWorkflowTemplatesResponse> object.
+
+=item * B<delete_workflow_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.WorkflowTemplateService.DeleteWorkflowTemplate>.
+Accepts a C<Google::Cloud::Dataproc::V1::WorkflowTemplates::DeleteWorkflowTemplateRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1724,17 +1784,19 @@ DAG ends.
 
 =back
 
-=head3 Enum: WorkflowMetadata::State
+=head3 Enum: Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowMetadata::State> (e.g. C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowMetadata::State::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowMetadata::State::UNKNOWN> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowMetadata::State::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowMetadata::State::RUNNING> => C<2>
 
-=item * C<DONE> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowMetadata::State::DONE> => C<3>
 
 =back
 
@@ -1828,21 +1890,23 @@ Output only. The error detail.
 
 =back
 
-=head3 Enum: WorkflowNode::NodeState
+=head3 Enum: Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowNode::NodeState
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowNode::NodeState> (e.g. C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowNode::NodeState::NODE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NODE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowNode::NodeState::NODE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<BLOCKED> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowNode::NodeState::BLOCKED> => C<1>
 
-=item * C<RUNNABLE> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowNode::NodeState::RUNNABLE> => C<2>
 
-=item * C<RUNNING> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowNode::NodeState::RUNNING> => C<3>
 
-=item * C<COMPLETED> => C<4>
+=item * C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowNode::NodeState::COMPLETED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Dataproc::V1::WorkflowTemplates::WorkflowNode::NodeState::FAILED> => C<5>
 
 =back
 

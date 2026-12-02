@@ -8437,6 +8437,257 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Privacy::Dlp::V2::Dlp::ContentPolicyVerdict ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::ContentPolicyVerdict;
+    use constant {
+        CONTENT_POLICY_VERDICT_UNSPECIFIED => 0,
+        ALLOW => 1,
+        BLOCK => 2,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::TransformationResultStatusType ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::TransformationResultStatusType;
+    use constant {
+        STATE_TYPE_UNSPECIFIED => 0,
+        INVALID_TRANSFORM => 1,
+        BIGQUERY_MAX_ROW_SIZE_EXCEEDED => 2,
+        METADATA_UNRETRIEVABLE => 3,
+        SUCCESS => 4,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::TransformationContainerType ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::TransformationContainerType;
+    use constant {
+        TRANSFORM_UNKNOWN_CONTAINER => 0,
+        TRANSFORM_BODY => 1,
+        TRANSFORM_METADATA => 2,
+        TRANSFORM_TABLE => 3,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::TransformationType ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::TransformationType;
+    use constant {
+        TRANSFORMATION_TYPE_UNSPECIFIED => 0,
+        RECORD_SUPPRESSION => 1,
+        REPLACE_VALUE => 2,
+        REPLACE_DICTIONARY => 15,
+        REDACT => 3,
+        CHARACTER_MASK => 4,
+        CRYPTO_REPLACE_FFX_FPE => 5,
+        FIXED_SIZE_BUCKETING => 6,
+        BUCKETING => 7,
+        REPLACE_WITH_INFO_TYPE => 8,
+        TIME_PART => 9,
+        CRYPTO_HASH => 10,
+        DATE_SHIFT => 12,
+        CRYPTO_DETERMINISTIC_CONFIG => 13,
+        REDACT_IMAGE => 14,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::ProfileGeneration ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::ProfileGeneration;
+    use constant {
+        PROFILE_GENERATION_UNSPECIFIED => 0,
+        PROFILE_GENERATION_NEW => 1,
+        PROFILE_GENERATION_UPDATE => 2,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::BigQueryTableTypeCollection ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::BigQueryTableTypeCollection;
+    use constant {
+        BIG_QUERY_COLLECTION_UNSPECIFIED => 0,
+        BIG_QUERY_COLLECTION_ALL_TYPES => 1,
+        BIG_QUERY_COLLECTION_ONLY_SUPPORTED_TYPES => 2,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::BigQueryTableType ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::BigQueryTableType;
+    use constant {
+        BIG_QUERY_TABLE_TYPE_UNSPECIFIED => 0,
+        BIG_QUERY_TABLE_TYPE_TABLE => 1,
+        BIG_QUERY_TABLE_TYPE_EXTERNAL_BIG_LAKE => 2,
+        BIG_QUERY_TABLE_TYPE_SNAPSHOT => 3,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::DataProfileUpdateFrequency ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::DataProfileUpdateFrequency;
+    use constant {
+        UPDATE_FREQUENCY_UNSPECIFIED => 0,
+        UPDATE_FREQUENCY_NEVER => 1,
+        UPDATE_FREQUENCY_DAILY => 2,
+        UPDATE_FREQUENCY_MONTHLY => 4,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::BigQueryTableModification ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::BigQueryTableModification;
+    use constant {
+        TABLE_MODIFICATION_UNSPECIFIED => 0,
+        TABLE_MODIFIED_TIMESTAMP => 1,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::BigQuerySchemaModification ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::BigQuerySchemaModification;
+    use constant {
+        SCHEMA_MODIFICATION_UNSPECIFIED => 0,
+        SCHEMA_NEW_COLUMNS => 1,
+        SCHEMA_REMOVED_COLUMNS => 2,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::RelationalOperator ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::RelationalOperator;
+    use constant {
+        RELATIONAL_OPERATOR_UNSPECIFIED => 0,
+        EQUAL_TO => 1,
+        NOT_EQUAL_TO => 2,
+        GREATER_THAN => 3,
+        LESS_THAN => 4,
+        GREATER_THAN_OR_EQUALS => 5,
+        LESS_THAN_OR_EQUALS => 6,
+        EXISTS => 7,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::MatchingType ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::MatchingType;
+    use constant {
+        MATCHING_TYPE_UNSPECIFIED => 0,
+        MATCHING_TYPE_FULL_MATCH => 1,
+        MATCHING_TYPE_PARTIAL_MATCH => 2,
+        MATCHING_TYPE_INVERSE_MATCH => 3,
+        MATCHING_TYPE_RULE_SPECIFIC => 4,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::ContentOption ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::ContentOption;
+    use constant {
+        CONTENT_UNSPECIFIED => 0,
+        CONTENT_TEXT => 1,
+        CONTENT_IMAGE => 2,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::MetadataType ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::MetadataType;
+    use constant {
+        METADATATYPE_UNSPECIFIED => 0,
+        STORAGE_METADATA => 2,
+        CONTENT_METADATA => 3,
+        CLIENT_PROVIDED_METADATA => 4,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::InfoTypeSupportedBy ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::InfoTypeSupportedBy;
+    use constant {
+        ENUM_TYPE_UNSPECIFIED => 0,
+        INSPECT => 1,
+        RISK_ANALYSIS => 2,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::DlpJobType ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::DlpJobType;
+    use constant {
+        DLP_JOB_TYPE_UNSPECIFIED => 0,
+        INSPECT_JOB => 1,
+        RISK_ANALYSIS_JOB => 2,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::StoredInfoTypeState ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::StoredInfoTypeState;
+    use constant {
+        STORED_INFO_TYPE_STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        READY => 2,
+        FAILED => 3,
+        INVALID => 4,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::ResourceVisibility ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::ResourceVisibility;
+    use constant {
+        RESOURCE_VISIBILITY_UNSPECIFIED => 0,
+        RESOURCE_VISIBILITY_PUBLIC => 10,
+        RESOURCE_VISIBILITY_INCONCLUSIVE => 15,
+        RESOURCE_VISIBILITY_RESTRICTED => 20,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::EncryptionStatus ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::EncryptionStatus;
+    use constant {
+        ENCRYPTION_STATUS_UNSPECIFIED => 0,
+        ENCRYPTION_GOOGLE_MANAGED => 1,
+        ENCRYPTION_CUSTOMER_MANAGED => 2,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::NullPercentageLevel ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::NullPercentageLevel;
+    use constant {
+        NULL_PERCENTAGE_LEVEL_UNSPECIFIED => 0,
+        NULL_PERCENTAGE_VERY_LOW => 1,
+        NULL_PERCENTAGE_LOW => 2,
+        NULL_PERCENTAGE_MEDIUM => 3,
+        NULL_PERCENTAGE_HIGH => 4,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::UniquenessScoreLevel ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::UniquenessScoreLevel;
+    use constant {
+        UNIQUENESS_SCORE_LEVEL_UNSPECIFIED => 0,
+        UNIQUENESS_SCORE_LOW => 1,
+        UNIQUENESS_SCORE_MEDIUM => 2,
+        UNIQUENESS_SCORE_HIGH => 3,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Dlp::ConnectionState ===
+{
+    package Google::Privacy::Dlp::V2::Dlp::ConnectionState;
+    use constant {
+        CONNECTION_STATE_UNSPECIFIED => 0,
+        MISSING_CREDENTIALS => 1,
+        AVAILABLE => 2,
+        ERROR => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Privacy::Dlp::V2::Dlp::ExcludeInfoTypes ===
@@ -8508,7 +8759,30 @@ EOF
     # Field: type Type: 14 (.google.privacy.dlp.v2.ByteContentItem.BytesType)
     # Field: data Type: 12 ()
 
-# Enum: ByteContentItem::BytesType
+# Enum: Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType
+{
+    package Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType;
+    use constant {
+        BYTES_TYPE_UNSPECIFIED => 0,
+        IMAGE => 6,
+        IMAGE_JPEG => 1,
+        IMAGE_BMP => 2,
+        IMAGE_PNG => 3,
+        IMAGE_SVG => 4,
+        TEXT_UTF8 => 5,
+        WORD_DOCUMENT => 7,
+        PDF => 8,
+        POWERPOINT_DOCUMENT => 9,
+        EXCEL_DOCUMENT => 10,
+        AVRO => 11,
+        CSV => 12,
+        TSV => 13,
+        AUDIO => 15,
+        VIDEO => 16,
+        EXECUTABLE => 17,
+        AI_MODEL => 18,
+    };
+}
 our $ByteContentItem_BYTES_TYPE_UNSPECIFIED = 0;
 our $ByteContentItem_IMAGE = 6;
 our $ByteContentItem_IMAGE_JPEG = 1;
@@ -8552,7 +8826,15 @@ our $ByteContentItem_AI_MODEL = 18;
     # Field: message_type Type: 14 (.google.privacy.dlp.v2.ConversationMessage.MessageType)
     # Field: participant_id Type: 9 ()
 
-# Enum: ConversationMessage::MessageType
+# Enum: Google::Privacy::Dlp::V2::Dlp::ConversationMessage::MessageType
+{
+    package Google::Privacy::Dlp::V2::Dlp::ConversationMessage::MessageType;
+    use constant {
+        MESSAGE_TYPE_UNSPECIFIED => 0,
+        CONTENT => 1,
+        CONTEXT => 2,
+    };
+}
 our $ConversationMessage_MESSAGE_TYPE_UNSPECIFIED = 0;
 our $ConversationMessage_CONTENT = 1;
 our $ConversationMessage_CONTEXT = 2;
@@ -8754,7 +9036,18 @@ our $ConversationMessage_CONTEXT = 2;
     # Field: storage_path Type: 11 (.google.privacy.dlp.v2.CloudStoragePath)
     # Field: output_schema Type: 14 (.google.privacy.dlp.v2.OutputStorageConfig.OutputSchema)
 
-# Enum: OutputStorageConfig::OutputSchema
+# Enum: Google::Privacy::Dlp::V2::Dlp::OutputStorageConfig::OutputSchema
+{
+    package Google::Privacy::Dlp::V2::Dlp::OutputStorageConfig::OutputSchema;
+    use constant {
+        OUTPUT_SCHEMA_UNSPECIFIED => 0,
+        BASIC_COLUMNS => 1,
+        GCS_COLUMNS => 2,
+        DATASTORE_COLUMNS => 3,
+        BIG_QUERY_COLUMNS => 4,
+        ALL_COLUMNS => 5,
+    };
+}
 our $OutputStorageConfig_OUTPUT_SCHEMA_UNSPECIFIED = 0;
 our $OutputStorageConfig_BASIC_COLUMNS = 1;
 our $OutputStorageConfig_GCS_COLUMNS = 2;
@@ -8804,7 +9097,15 @@ our $OutputStorageConfig_ALL_COLUMNS = 5;
     # Field: regionalization_scope Type: 14 (.google.privacy.dlp.v2.LocationSupport.RegionalizationScope)
     # Field: locations Type: 9 ()
 
-# Enum: LocationSupport::RegionalizationScope
+# Enum: Google::Privacy::Dlp::V2::Dlp::LocationSupport::RegionalizationScope
+{
+    package Google::Privacy::Dlp::V2::Dlp::LocationSupport::RegionalizationScope;
+    use constant {
+        REGIONALIZATION_SCOPE_UNSPECIFIED => 0,
+        REGIONAL => 1,
+        ANY_LOCATION => 2,
+    };
+}
 our $LocationSupport_REGIONALIZATION_SCOPE_UNSPECIFIED = 0;
 our $LocationSupport_REGIONAL = 1;
 our $LocationSupport_ANY_LOCATION = 2;
@@ -8823,7 +9124,16 @@ our $LocationSupport_ANY_LOCATION = 2;
     # Field: specific_info_types Type: 9 ()
     # Field: launch_status Type: 14 (.google.privacy.dlp.v2.InfoTypeDescription.InfoTypeLaunchStatus)
 
-# Enum: InfoTypeDescription::InfoTypeLaunchStatus
+# Enum: Google::Privacy::Dlp::V2::Dlp::InfoTypeDescription::InfoTypeLaunchStatus
+{
+    package Google::Privacy::Dlp::V2::Dlp::InfoTypeDescription::InfoTypeLaunchStatus;
+    use constant {
+        INFO_TYPE_LAUNCH_STATUS_UNSPECIFIED => 0,
+        GENERAL_AVAILABILITY => 1,
+        PUBLIC_PREVIEW => 2,
+        PRIVATE_PREVIEW => 3,
+    };
+}
 our $InfoTypeDescription_INFO_TYPE_LAUNCH_STATUS_UNSPECIFIED = 0;
 our $InfoTypeDescription_GENERAL_AVAILABILITY = 1;
 our $InfoTypeDescription_PUBLIC_PREVIEW = 2;
@@ -8835,7 +9145,65 @@ our $InfoTypeDescription_PRIVATE_PREVIEW = 3;
     # Field: industry_category Type: 14 (.google.privacy.dlp.v2.InfoTypeCategory.IndustryCategory)
     # Field: type_category Type: 14 (.google.privacy.dlp.v2.InfoTypeCategory.TypeCategory)
 
-# Enum: InfoTypeCategory::LocationCategory
+# Enum: Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory
+{
+    package Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory;
+    use constant {
+        LOCATION_UNSPECIFIED => 0,
+        GLOBAL => 1,
+        ARGENTINA => 2,
+        ARMENIA => 51,
+        AUSTRALIA => 3,
+        AUSTRIA => 53,
+        AZERBAIJAN => 48,
+        BELARUS => 50,
+        BELGIUM => 4,
+        BRAZIL => 5,
+        CANADA => 6,
+        CHILE => 7,
+        CHINA => 8,
+        COLOMBIA => 9,
+        CROATIA => 42,
+        CZECHIA => 52,
+        DENMARK => 10,
+        FRANCE => 11,
+        FINLAND => 12,
+        GERMANY => 13,
+        HONG_KONG => 14,
+        INDIA => 15,
+        INDONESIA => 16,
+        IRELAND => 17,
+        ISRAEL => 18,
+        ITALY => 19,
+        JAPAN => 20,
+        KAZAKHSTAN => 47,
+        KOREA => 21,
+        MEXICO => 22,
+        THE_NETHERLANDS => 23,
+        NEW_ZEALAND => 41,
+        NORWAY => 24,
+        PARAGUAY => 25,
+        PERU => 26,
+        POLAND => 27,
+        PORTUGAL => 28,
+        RUSSIA => 44,
+        SINGAPORE => 29,
+        SOUTH_AFRICA => 30,
+        SPAIN => 31,
+        SWEDEN => 32,
+        SWITZERLAND => 43,
+        TAIWAN => 33,
+        THAILAND => 34,
+        TURKEY => 35,
+        UKRAINE => 45,
+        UNITED_KINGDOM => 36,
+        UNITED_STATES => 37,
+        URUGUAY => 38,
+        UZBEKISTAN => 46,
+        VENEZUELA => 39,
+        INTERNAL => 40,
+    };
+}
 our $InfoTypeCategory_LOCATION_UNSPECIFIED = 0;
 our $InfoTypeCategory_GLOBAL = 1;
 our $InfoTypeCategory_ARGENTINA = 2;
@@ -8890,13 +9258,36 @@ our $InfoTypeCategory_UZBEKISTAN = 46;
 our $InfoTypeCategory_VENEZUELA = 39;
 our $InfoTypeCategory_INTERNAL = 40;
 
-# Enum: InfoTypeCategory::IndustryCategory
+# Enum: Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::IndustryCategory
+{
+    package Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::IndustryCategory;
+    use constant {
+        INDUSTRY_UNSPECIFIED => 0,
+        FINANCE => 1,
+        HEALTH => 2,
+        TELECOMMUNICATIONS => 3,
+    };
+}
 our $InfoTypeCategory_INDUSTRY_UNSPECIFIED = 0;
 our $InfoTypeCategory_FINANCE = 1;
 our $InfoTypeCategory_HEALTH = 2;
 our $InfoTypeCategory_TELECOMMUNICATIONS = 3;
 
-# Enum: InfoTypeCategory::TypeCategory
+# Enum: Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory
+{
+    package Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        PII => 1,
+        SPII => 2,
+        DEMOGRAPHIC => 3,
+        CREDENTIAL => 4,
+        GOVERNMENT_ID => 5,
+        DOCUMENT => 6,
+        CONTEXTUAL_INFORMATION => 7,
+        CUSTOM => 8,
+    };
+}
 our $InfoTypeCategory_TYPE_UNSPECIFIED = 0;
 our $InfoTypeCategory_PII = 1;
 our $InfoTypeCategory_SPII = 2;
@@ -9025,7 +9416,19 @@ our $InfoTypeCategory_CUSTOM = 8;
     # Fields for TimePartConfig
     # Field: part_to_extract Type: 14 (.google.privacy.dlp.v2.TimePartConfig.TimePart)
 
-# Enum: TimePartConfig::TimePart
+# Enum: Google::Privacy::Dlp::V2::Dlp::TimePartConfig::TimePart
+{
+    package Google::Privacy::Dlp::V2::Dlp::TimePartConfig::TimePart;
+    use constant {
+        TIME_PART_UNSPECIFIED => 0,
+        YEAR => 1,
+        MONTH => 2,
+        DAY_OF_MONTH => 3,
+        DAY_OF_WEEK => 4,
+        WEEK_OF_YEAR => 5,
+        HOUR_OF_DAY => 6,
+    };
+}
 our $TimePartConfig_TIME_PART_UNSPECIFIED = 0;
 our $TimePartConfig_YEAR = 1;
 our $TimePartConfig_MONTH = 2;
@@ -9063,7 +9466,18 @@ our $TimePartConfig_HOUR_OF_DAY = 6;
     # Field: characters_to_skip Type: 9 ()
     # Field: common_characters_to_ignore Type: 14 (.google.privacy.dlp.v2.CharsToIgnore.CommonCharsToIgnore)
 
-# Enum: CharsToIgnore::CommonCharsToIgnore
+# Enum: Google::Privacy::Dlp::V2::Dlp::CharsToIgnore::CommonCharsToIgnore
+{
+    package Google::Privacy::Dlp::V2::Dlp::CharsToIgnore::CommonCharsToIgnore;
+    use constant {
+        COMMON_CHARS_TO_IGNORE_UNSPECIFIED => 0,
+        NUMERIC => 1,
+        ALPHA_UPPER_CASE => 2,
+        ALPHA_LOWER_CASE => 3,
+        PUNCTUATION => 4,
+        WHITESPACE => 5,
+    };
+}
 our $CharsToIgnore_COMMON_CHARS_TO_IGNORE_UNSPECIFIED = 0;
 our $CharsToIgnore_NUMERIC = 1;
 our $CharsToIgnore_ALPHA_UPPER_CASE = 2;
@@ -9097,7 +9511,17 @@ our $CharsToIgnore_WHITESPACE = 5;
     # Field: radix Type: 5 ()
     # Field: surrogate_info_type Type: 11 (.google.privacy.dlp.v2.InfoType)
 
-# Enum: CryptoReplaceFfxFpeConfig::FfxCommonNativeAlphabet
+# Enum: Google::Privacy::Dlp::V2::Dlp::CryptoReplaceFfxFpeConfig::FfxCommonNativeAlphabet
+{
+    package Google::Privacy::Dlp::V2::Dlp::CryptoReplaceFfxFpeConfig::FfxCommonNativeAlphabet;
+    use constant {
+        FFX_COMMON_NATIVE_ALPHABET_UNSPECIFIED => 0,
+        NUMERIC => 1,
+        HEXADECIMAL => 2,
+        UPPER_CASE_ALPHA_NUMERIC => 3,
+        ALPHA_NUMERIC => 4,
+    };
+}
 our $CryptoReplaceFfxFpeConfig_FFX_COMMON_NATIVE_ALPHABET_UNSPECIFIED = 0;
 our $CryptoReplaceFfxFpeConfig_NUMERIC = 1;
 our $CryptoReplaceFfxFpeConfig_HEXADECIMAL = 2;
@@ -9169,7 +9593,15 @@ our $CryptoReplaceFfxFpeConfig_ALPHA_NUMERIC = 4;
     # Field: results Type: 11 (.google.privacy.dlp.v2.TransformationSummary.SummaryResult)
     # Field: transformed_bytes Type: 3 ()
 
-# Enum: TransformationSummary::TransformationResultCode
+# Enum: Google::Privacy::Dlp::V2::Dlp::TransformationSummary::TransformationResultCode
+{
+    package Google::Privacy::Dlp::V2::Dlp::TransformationSummary::TransformationResultCode;
+    use constant {
+        TRANSFORMATION_RESULT_CODE_UNSPECIFIED => 0,
+        SUCCESS => 1,
+        ERROR => 2,
+    };
+}
 our $TransformationSummary_TRANSFORMATION_RESULT_CODE_UNSPECIFIED = 0;
 our $TransformationSummary_SUCCESS = 1;
 our $TransformationSummary_ERROR = 2;
@@ -9243,7 +9675,15 @@ our $TransformationSummary_ERROR = 2;
     # Field: timestamps Type: 11 (.google.protobuf.Timestamp)
     # Field: extra_info Type: 14 (.google.privacy.dlp.v2.Error.ErrorExtraInfo)
 
-# Enum: Error::ErrorExtraInfo
+# Enum: Google::Privacy::Dlp::V2::Dlp::Error::ErrorExtraInfo
+{
+    package Google::Privacy::Dlp::V2::Dlp::Error::ErrorExtraInfo;
+    use constant {
+        ERROR_INFO_UNSPECIFIED => 0,
+        IMAGE_SCAN_UNAVAILABLE_IN_REGION => 1,
+        FILE_STORE_CLUSTER_UNSUPPORTED => 2,
+    };
+}
 our $Error_ERROR_INFO_UNSPECIFIED = 0;
 our $Error_IMAGE_SCAN_UNAVAILABLE_IN_REGION = 1;
 our $Error_FILE_STORE_CLUSTER_UNSUPPORTED = 2;
@@ -9261,7 +9701,16 @@ our $Error_FILE_STORE_CLUSTER_UNSUPPORTED = 2;
     # Field: last_run_time Type: 11 (.google.protobuf.Timestamp)
     # Field: status Type: 14 (.google.privacy.dlp.v2.JobTrigger.Status)
 
-# Enum: JobTrigger::Status
+# Enum: Google::Privacy::Dlp::V2::Dlp::JobTrigger::Status
+{
+    package Google::Privacy::Dlp::V2::Dlp::JobTrigger::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        HEALTHY => 1,
+        PAUSED => 2,
+        CANCELLED => 3,
+    };
+}
 our $JobTrigger_STATUS_UNSPECIFIED = 0;
 our $JobTrigger_HEALTHY = 1;
 our $JobTrigger_PAUSED = 2;
@@ -9414,7 +9863,17 @@ our $JobTrigger_CANCELLED = 3;
     # Field: tag_resources Type: 11 (.google.privacy.dlp.v2.DataProfileAction.TagResources)
     # Field: publish_to_dataplex_catalog Type: 11 (.google.privacy.dlp.v2.DataProfileAction.PublishToDataplexCatalog)
 
-# Enum: DataProfileAction::EventType
+# Enum: Google::Privacy::Dlp::V2::Dlp::DataProfileAction::EventType
+{
+    package Google::Privacy::Dlp::V2::Dlp::DataProfileAction::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        NEW_PROFILE => 1,
+        CHANGED_PROFILE => 2,
+        SCORE_INCREASED => 3,
+        ERROR_CHANGED => 4,
+    };
+}
 our $DataProfileAction_EVENT_TYPE_UNSPECIFIED = 0;
 our $DataProfileAction_NEW_PROFILE = 1;
 our $DataProfileAction_CHANGED_PROFILE = 2;
@@ -9489,7 +9948,15 @@ our $DataProfileAction_ERROR_CHANGED = 4;
     # Field: status Type: 14 (.google.privacy.dlp.v2.DiscoveryConfig.Status)
     # Field: processing_location Type: 11 (.google.privacy.dlp.v2.ProcessingLocation)
 
-# Enum: DiscoveryConfig::Status
+# Enum: Google::Privacy::Dlp::V2::Dlp::DiscoveryConfig::Status
+{
+    package Google::Privacy::Dlp::V2::Dlp::DiscoveryConfig::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        RUNNING => 1,
+        PAUSED => 2,
+    };
+}
 our $DiscoveryConfig_STATUS_UNSPECIFIED = 0;
 our $DiscoveryConfig_RUNNING = 1;
 our $DiscoveryConfig_PAUSED = 2;
@@ -9591,13 +10058,30 @@ our $DiscoveryConfig_PAUSED = 2;
     # Field: database_engines Type: 14 (.google.privacy.dlp.v2.DiscoveryCloudSqlConditions.DatabaseEngine)
     # Field: types Type: 14 (.google.privacy.dlp.v2.DiscoveryCloudSqlConditions.DatabaseResourceType)
 
-# Enum: DiscoveryCloudSqlConditions::DatabaseEngine
+# Enum: Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseEngine
+{
+    package Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseEngine;
+    use constant {
+        DATABASE_ENGINE_UNSPECIFIED => 0,
+        ALL_SUPPORTED_DATABASE_ENGINES => 1,
+        MYSQL => 2,
+        POSTGRES => 3,
+    };
+}
 our $DiscoveryCloudSqlConditions_DATABASE_ENGINE_UNSPECIFIED = 0;
 our $DiscoveryCloudSqlConditions_ALL_SUPPORTED_DATABASE_ENGINES = 1;
 our $DiscoveryCloudSqlConditions_MYSQL = 2;
 our $DiscoveryCloudSqlConditions_POSTGRES = 3;
 
-# Enum: DiscoveryCloudSqlConditions::DatabaseResourceType
+# Enum: Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseResourceType
+{
+    package Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseResourceType;
+    use constant {
+        DATABASE_RESOURCE_TYPE_UNSPECIFIED => 0,
+        DATABASE_RESOURCE_TYPE_ALL_SUPPORTED_TYPES => 1,
+        DATABASE_RESOURCE_TYPE_TABLE => 2,
+    };
+}
 our $DiscoveryCloudSqlConditions_DATABASE_RESOURCE_TYPE_UNSPECIFIED = 0;
 our $DiscoveryCloudSqlConditions_DATABASE_RESOURCE_TYPE_ALL_SUPPORTED_TYPES = 1;
 our $DiscoveryCloudSqlConditions_DATABASE_RESOURCE_TYPE_TABLE = 2;
@@ -9657,7 +10141,21 @@ our $DiscoveryCloudSqlConditions_DATABASE_RESOURCE_TYPE_TABLE = 2;
     # Field: included_object_attributes Type: 14 (.google.privacy.dlp.v2.DiscoveryCloudStorageConditions.CloudStorageObjectAttribute)
     # Field: included_bucket_attributes Type: 14 (.google.privacy.dlp.v2.DiscoveryCloudStorageConditions.CloudStorageBucketAttribute)
 
-# Enum: DiscoveryCloudStorageConditions::CloudStorageObjectAttribute
+# Enum: Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute
+{
+    package Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute;
+    use constant {
+        CLOUD_STORAGE_OBJECT_ATTRIBUTE_UNSPECIFIED => 0,
+        ALL_SUPPORTED_OBJECTS => 1,
+        STANDARD => 2,
+        NEARLINE => 3,
+        COLDLINE => 4,
+        ARCHIVE => 5,
+        REGIONAL => 6,
+        MULTI_REGIONAL => 7,
+        DURABLE_REDUCED_AVAILABILITY => 8,
+    };
+}
 our $DiscoveryCloudStorageConditions_CLOUD_STORAGE_OBJECT_ATTRIBUTE_UNSPECIFIED = 0;
 our $DiscoveryCloudStorageConditions_ALL_SUPPORTED_OBJECTS = 1;
 our $DiscoveryCloudStorageConditions_STANDARD = 2;
@@ -9668,7 +10166,16 @@ our $DiscoveryCloudStorageConditions_REGIONAL = 6;
 our $DiscoveryCloudStorageConditions_MULTI_REGIONAL = 7;
 our $DiscoveryCloudStorageConditions_DURABLE_REDUCED_AVAILABILITY = 8;
 
-# Enum: DiscoveryCloudStorageConditions::CloudStorageBucketAttribute
+# Enum: Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageBucketAttribute
+{
+    package Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageBucketAttribute;
+    use constant {
+        CLOUD_STORAGE_BUCKET_ATTRIBUTE_UNSPECIFIED => 0,
+        ALL_SUPPORTED_BUCKETS => 1,
+        AUTOCLASS_DISABLED => 2,
+        AUTOCLASS_ENABLED => 3,
+    };
+}
 our $DiscoveryCloudStorageConditions_CLOUD_STORAGE_BUCKET_ATTRIBUTE_UNSPECIFIED = 0;
 our $DiscoveryCloudStorageConditions_ALL_SUPPORTED_BUCKETS = 1;
 our $DiscoveryCloudStorageConditions_AUTOCLASS_DISABLED = 2;
@@ -9738,12 +10245,31 @@ our $DiscoveryCloudStorageConditions_AUTOCLASS_ENABLED = 3;
     # Field: bucket_types Type: 14 (.google.privacy.dlp.v2.AmazonS3BucketConditions.BucketType)
     # Field: object_storage_classes Type: 14 (.google.privacy.dlp.v2.AmazonS3BucketConditions.ObjectStorageClass)
 
-# Enum: AmazonS3BucketConditions::BucketType
+# Enum: Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::BucketType
+{
+    package Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::BucketType;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TYPE_ALL_SUPPORTED => 1,
+        TYPE_GENERAL_PURPOSE => 2,
+    };
+}
 our $AmazonS3BucketConditions_TYPE_UNSPECIFIED = 0;
 our $AmazonS3BucketConditions_TYPE_ALL_SUPPORTED = 1;
 our $AmazonS3BucketConditions_TYPE_GENERAL_PURPOSE = 2;
 
-# Enum: AmazonS3BucketConditions::ObjectStorageClass
+# Enum: Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::ObjectStorageClass
+{
+    package Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::ObjectStorageClass;
+    use constant {
+        UNSPECIFIED => 0,
+        ALL_SUPPORTED_CLASSES => 1,
+        STANDARD => 2,
+        STANDARD_INFREQUENT_ACCESS => 4,
+        GLACIER_INSTANT_RETRIEVAL => 6,
+        INTELLIGENT_TIERING => 7,
+    };
+}
 our $AmazonS3BucketConditions_UNSPECIFIED = 0;
 our $AmazonS3BucketConditions_ALL_SUPPORTED_CLASSES = 1;
 our $AmazonS3BucketConditions_STANDARD = 2;
@@ -9822,7 +10348,19 @@ our $AmazonS3BucketConditions_INTELLIGENT_TIERING = 7;
     # Field: errors Type: 11 (.google.privacy.dlp.v2.Error)
     # Field: action_details Type: 11 (.google.privacy.dlp.v2.ActionDetails)
 
-# Enum: DlpJob::JobState
+# Enum: Google::Privacy::Dlp::V2::Dlp::DlpJob::JobState
+{
+    package Google::Privacy::Dlp::V2::Dlp::DlpJob::JobState;
+    use constant {
+        JOB_STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        DONE => 3,
+        CANCELED => 4,
+        FAILED => 5,
+        ACTIVE => 6,
+    };
+}
 our $DlpJob_JOB_STATE_UNSPECIFIED = 0;
 our $DlpJob_PENDING = 1;
 our $DlpJob_RUNNING = 2;
@@ -10050,7 +10588,17 @@ our $DlpJob_ACTIVE = 6;
     # Fields for DataRiskLevel
     # Field: score Type: 14 (.google.privacy.dlp.v2.DataRiskLevel.DataRiskLevelScore)
 
-# Enum: DataRiskLevel::DataRiskLevelScore
+# Enum: Google::Privacy::Dlp::V2::Dlp::DataRiskLevel::DataRiskLevelScore
+{
+    package Google::Privacy::Dlp::V2::Dlp::DataRiskLevel::DataRiskLevelScore;
+    use constant {
+        RISK_SCORE_UNSPECIFIED => 0,
+        RISK_LOW => 10,
+        RISK_UNKNOWN => 12,
+        RISK_MODERATE => 20,
+        RISK_HIGH => 30,
+    };
+}
 our $DataRiskLevel_RISK_SCORE_UNSPECIFIED = 0;
 our $DataRiskLevel_RISK_LOW = 10;
 our $DataRiskLevel_RISK_UNKNOWN = 12;
@@ -10109,7 +10657,15 @@ our $DataRiskLevel_RISK_HIGH = 30;
     # Field: related_resources Type: 11 (.google.privacy.dlp.v2.RelatedResource)
     # Field: domains Type: 11 (.google.privacy.dlp.v2.Domain)
 
-# Enum: TableDataProfile::State
+# Enum: Google::Privacy::Dlp::V2::Dlp::TableDataProfile::State
+{
+    package Google::Privacy::Dlp::V2::Dlp::TableDataProfile::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        DONE => 2,
+    };
+}
 our $TableDataProfile_STATE_UNSPECIFIED = 0;
 our $TableDataProfile_RUNNING = 1;
 our $TableDataProfile_DONE = 2;
@@ -10153,12 +10709,44 @@ our $TableDataProfile_DONE = 2;
     # Field: column_type Type: 14 (.google.privacy.dlp.v2.ColumnDataProfile.ColumnDataType)
     # Field: policy_state Type: 14 (.google.privacy.dlp.v2.ColumnDataProfile.ColumnPolicyState)
 
-# Enum: ColumnDataProfile::State
+# Enum: Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::State
+{
+    package Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        DONE => 2,
+    };
+}
 our $ColumnDataProfile_STATE_UNSPECIFIED = 0;
 our $ColumnDataProfile_RUNNING = 1;
 our $ColumnDataProfile_DONE = 2;
 
-# Enum: ColumnDataProfile::ColumnDataType
+# Enum: Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType
+{
+    package Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType;
+    use constant {
+        COLUMN_DATA_TYPE_UNSPECIFIED => 0,
+        TYPE_INT64 => 1,
+        TYPE_BOOL => 2,
+        TYPE_FLOAT64 => 3,
+        TYPE_STRING => 4,
+        TYPE_BYTES => 5,
+        TYPE_TIMESTAMP => 6,
+        TYPE_DATE => 7,
+        TYPE_TIME => 8,
+        TYPE_DATETIME => 9,
+        TYPE_GEOGRAPHY => 10,
+        TYPE_NUMERIC => 11,
+        TYPE_RECORD => 12,
+        TYPE_BIGNUMERIC => 13,
+        TYPE_JSON => 14,
+        TYPE_INTERVAL => 15,
+        TYPE_RANGE_DATE => 16,
+        TYPE_RANGE_DATETIME => 17,
+        TYPE_RANGE_TIMESTAMP => 18,
+    };
+}
 our $ColumnDataProfile_COLUMN_DATA_TYPE_UNSPECIFIED = 0;
 our $ColumnDataProfile_TYPE_INT64 = 1;
 our $ColumnDataProfile_TYPE_BOOL = 2;
@@ -10179,7 +10767,14 @@ our $ColumnDataProfile_TYPE_RANGE_DATE = 16;
 our $ColumnDataProfile_TYPE_RANGE_DATETIME = 17;
 our $ColumnDataProfile_TYPE_RANGE_TIMESTAMP = 18;
 
-# Enum: ColumnDataProfile::ColumnPolicyState
+# Enum: Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnPolicyState
+{
+    package Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnPolicyState;
+    use constant {
+        COLUMN_POLICY_STATE_UNSPECIFIED => 0,
+        COLUMN_POLICY_TAGGED => 1,
+    };
+}
 our $ColumnDataProfile_COLUMN_POLICY_STATE_UNSPECIFIED = 0;
 our $ColumnDataProfile_COLUMN_POLICY_TAGGED = 1;
 
@@ -10213,7 +10808,15 @@ our $ColumnDataProfile_COLUMN_POLICY_TAGGED = 1;
     # Field: related_resources Type: 11 (.google.privacy.dlp.v2.RelatedResource)
     # Field: domains Type: 11 (.google.privacy.dlp.v2.Domain)
 
-# Enum: FileStoreDataProfile::State
+# Enum: Google::Privacy::Dlp::V2::Dlp::FileStoreDataProfile::State
+{
+    package Google::Privacy::Dlp::V2::Dlp::FileStoreDataProfile::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        DONE => 2,
+    };
+}
 our $FileStoreDataProfile_STATE_UNSPECIFIED = 0;
 our $FileStoreDataProfile_RUNNING = 1;
 our $FileStoreDataProfile_DONE = 2;
@@ -10293,7 +10896,15 @@ our $FileStoreDataProfile_DONE = 2;
     # Fields for DataProfilePubSubCondition
     # Field: expressions Type: 11 (.google.privacy.dlp.v2.DataProfilePubSubCondition.PubSubExpressions)
 
-# Enum: DataProfilePubSubCondition::ProfileScoreBucket
+# Enum: Google::Privacy::Dlp::V2::Dlp::DataProfilePubSubCondition::ProfileScoreBucket
+{
+    package Google::Privacy::Dlp::V2::Dlp::DataProfilePubSubCondition::ProfileScoreBucket;
+    use constant {
+        PROFILE_SCORE_BUCKET_UNSPECIFIED => 0,
+        HIGH => 1,
+        MEDIUM_OR_HIGH => 2,
+    };
+}
 our $DataProfilePubSubCondition_PROFILE_SCORE_BUCKET_UNSPECIFIED = 0;
 our $DataProfilePubSubCondition_HIGH = 1;
 our $DataProfilePubSubCondition_MEDIUM_OR_HIGH = 2;
@@ -10370,7 +10981,15 @@ our $DataProfilePubSubCondition_MEDIUM_OR_HIGH = 2;
     # Field: max_connections Type: 5 ()
     # Field: database_engine Type: 14 (.google.privacy.dlp.v2.CloudSqlProperties.DatabaseEngine)
 
-# Enum: CloudSqlProperties::DatabaseEngine
+# Enum: Google::Privacy::Dlp::V2::Dlp::CloudSqlProperties::DatabaseEngine
+{
+    package Google::Privacy::Dlp::V2::Dlp::CloudSqlProperties::DatabaseEngine;
+    use constant {
+        DATABASE_ENGINE_UNKNOWN => 0,
+        DATABASE_ENGINE_MYSQL => 1,
+        DATABASE_ENGINE_POSTGRES => 2,
+    };
+}
 our $CloudSqlProperties_DATABASE_ENGINE_UNKNOWN = 0;
 our $CloudSqlProperties_DATABASE_ENGINE_MYSQL = 1;
 our $CloudSqlProperties_DATABASE_ENGINE_POSTGRES = 2;
@@ -10387,7 +11006,23 @@ our $CloudSqlProperties_DATABASE_ENGINE_POSTGRES = 2;
     # Fields for FileClusterType
     # Field: cluster Type: 14 (.google.privacy.dlp.v2.FileClusterType.Cluster)
 
-# Enum: FileClusterType::Cluster
+# Enum: Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster
+{
+    package Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster;
+    use constant {
+        CLUSTER_UNSPECIFIED => 0,
+        CLUSTER_UNKNOWN => 1,
+        CLUSTER_TEXT => 2,
+        CLUSTER_STRUCTURED_DATA => 3,
+        CLUSTER_SOURCE_CODE => 4,
+        CLUSTER_RICH_DOCUMENT => 5,
+        CLUSTER_IMAGE => 6,
+        CLUSTER_ARCHIVE => 7,
+        CLUSTER_MULTIMEDIA => 8,
+        CLUSTER_EXECUTABLE => 9,
+        CLUSTER_AI_MODEL => 10,
+    };
+}
 our $FileClusterType_CLUSTER_UNSPECIFIED = 0;
 our $FileClusterType_CLUSTER_UNKNOWN = 1;
 our $FileClusterType_CLUSTER_TEXT = 2;
@@ -10414,12 +11049,33 @@ our $FileClusterType_CLUSTER_AI_MODEL = 10;
     # Field: category Type: 14 (.google.privacy.dlp.v2.Domain.Category)
     # Field: signals Type: 14 (.google.privacy.dlp.v2.Domain.Signal)
 
-# Enum: Domain::Category
+# Enum: Google::Privacy::Dlp::V2::Dlp::Domain::Category
+{
+    package Google::Privacy::Dlp::V2::Dlp::Domain::Category;
+    use constant {
+        CATEGORY_UNSPECIFIED => 0,
+        AI => 1,
+        CODE => 2,
+    };
+}
 our $Domain_CATEGORY_UNSPECIFIED = 0;
 our $Domain_AI = 1;
 our $Domain_CODE = 2;
 
-# Enum: Domain::Signal
+# Enum: Google::Privacy::Dlp::V2::Dlp::Domain::Signal
+{
+    package Google::Privacy::Dlp::V2::Dlp::Domain::Signal;
+    use constant {
+        SIGNAL_UNSPECIFIED => 0,
+        MODEL => 1,
+        TEXT_EMBEDDING => 2,
+        EMBEDDING => 7,
+        VERTEX_PLUGIN => 3,
+        VECTOR_PLUGIN => 4,
+        SOURCE_CODE => 5,
+        SERVICE => 6,
+    };
+}
 our $Domain_SIGNAL_UNSPECIFIED = 0;
 our $Domain_MODEL = 1;
 our $Domain_TEXT_EMBEDDING = 2;
@@ -10477,22 +11133,6 @@ our $Domain_SERVICE = 6;
 
 # === Service Client: Google::Privacy::Dlp::V2::Dlp::DlpServiceClient ===
 package Google::Privacy::Dlp::V2::Dlp::DlpServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Privacy::Dlp::V2::Dlp::DlpServiceClient
-
-Client stub representing the remote C<DlpService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<privacy.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -11321,11 +11961,704 @@ Google::Privacy::Dlp::V2::Dlp - Compiled Protocol Buffers messages for google/pr
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Privacy::Dlp::V2::Dlp::DlpServiceClient->new();
+    my $resp   = $client->inspect_content($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/privacy/dlp/v2/dlp.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Privacy::Dlp::V2::Dlp::DlpServiceClient
+
+gRPC client stub for C<google.privacy.dlp.v2.DlpService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Privacy::Dlp::V2::Dlp::DlpServiceClient->new(
+        target      => 'privacy.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<inspect_content>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.InspectContent>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::InspectContentRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::InspectContentResponse> object.
+
+=item * B<redact_image>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.RedactImage>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::RedactImageRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::RedactImageResponse> object.
+
+=item * B<deidentify_content>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.DeidentifyContent>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::DeidentifyContentRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::DeidentifyContentResponse> object.
+
+=item * B<reidentify_content>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ReidentifyContent>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ReidentifyContentRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ReidentifyContentResponse> object.
+
+=item * B<list_info_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListInfoTypes>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListInfoTypesRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListInfoTypesResponse> object.
+
+=item * B<create_inspect_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.CreateInspectTemplate>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::CreateInspectTemplateRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::InspectTemplate> object.
+
+=item * B<update_inspect_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.UpdateInspectTemplate>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::UpdateInspectTemplateRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::InspectTemplate> object.
+
+=item * B<get_inspect_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.GetInspectTemplate>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::GetInspectTemplateRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::InspectTemplate> object.
+
+=item * B<list_inspect_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListInspectTemplates>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListInspectTemplatesRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListInspectTemplatesResponse> object.
+
+=item * B<delete_inspect_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.DeleteInspectTemplate>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::DeleteInspectTemplateRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_deidentify_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.CreateDeidentifyTemplate>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::CreateDeidentifyTemplateRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::DeidentifyTemplate> object.
+
+=item * B<update_deidentify_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.UpdateDeidentifyTemplate>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::UpdateDeidentifyTemplateRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::DeidentifyTemplate> object.
+
+=item * B<get_deidentify_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.GetDeidentifyTemplate>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::GetDeidentifyTemplateRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::DeidentifyTemplate> object.
+
+=item * B<list_deidentify_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListDeidentifyTemplates>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListDeidentifyTemplatesRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListDeidentifyTemplatesResponse> object.
+
+=item * B<delete_deidentify_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.DeleteDeidentifyTemplate>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::DeleteDeidentifyTemplateRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_job_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.CreateJobTrigger>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::CreateJobTriggerRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::JobTrigger> object.
+
+=item * B<update_job_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.UpdateJobTrigger>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::UpdateJobTriggerRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::JobTrigger> object.
+
+=item * B<hybrid_inspect_job_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.HybridInspectJobTrigger>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::HybridInspectJobTriggerRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::HybridInspectResponse> object.
+
+=item * B<get_job_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.GetJobTrigger>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::GetJobTriggerRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::JobTrigger> object.
+
+=item * B<list_job_triggers>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListJobTriggers>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListJobTriggersRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListJobTriggersResponse> object.
+
+=item * B<delete_job_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.DeleteJobTrigger>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::DeleteJobTriggerRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<activate_job_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ActivateJobTrigger>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ActivateJobTriggerRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::DlpJob> object.
+
+=item * B<create_discovery_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.CreateDiscoveryConfig>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::CreateDiscoveryConfigRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::DiscoveryConfig> object.
+
+=item * B<update_discovery_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.UpdateDiscoveryConfig>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::UpdateDiscoveryConfigRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::DiscoveryConfig> object.
+
+=item * B<get_discovery_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.GetDiscoveryConfig>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::GetDiscoveryConfigRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::DiscoveryConfig> object.
+
+=item * B<list_discovery_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListDiscoveryConfigs>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListDiscoveryConfigsRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListDiscoveryConfigsResponse> object.
+
+=item * B<delete_discovery_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.DeleteDiscoveryConfig>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::DeleteDiscoveryConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_dlp_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.CreateDlpJob>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::CreateDlpJobRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::DlpJob> object.
+
+=item * B<list_dlp_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListDlpJobs>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListDlpJobsRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListDlpJobsResponse> object.
+
+=item * B<get_dlp_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.GetDlpJob>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::GetDlpJobRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::DlpJob> object.
+
+=item * B<delete_dlp_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.DeleteDlpJob>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::DeleteDlpJobRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<cancel_dlp_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.CancelDlpJob>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::CancelDlpJobRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_stored_info_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.CreateStoredInfoType>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::CreateStoredInfoTypeRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::StoredInfoType> object.
+
+=item * B<update_stored_info_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.UpdateStoredInfoType>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::UpdateStoredInfoTypeRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::StoredInfoType> object.
+
+=item * B<get_stored_info_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.GetStoredInfoType>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::GetStoredInfoTypeRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::StoredInfoType> object.
+
+=item * B<list_stored_info_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListStoredInfoTypes>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListStoredInfoTypesRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListStoredInfoTypesResponse> object.
+
+=item * B<delete_stored_info_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.DeleteStoredInfoType>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::DeleteStoredInfoTypeRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_project_data_profiles>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListProjectDataProfiles>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListProjectDataProfilesRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListProjectDataProfilesResponse> object.
+
+=item * B<list_table_data_profiles>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListTableDataProfiles>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListTableDataProfilesRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListTableDataProfilesResponse> object.
+
+=item * B<list_column_data_profiles>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListColumnDataProfiles>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListColumnDataProfilesRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListColumnDataProfilesResponse> object.
+
+=item * B<get_project_data_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.GetProjectDataProfile>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::GetProjectDataProfileRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ProjectDataProfile> object.
+
+=item * B<list_file_store_data_profiles>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListFileStoreDataProfiles>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListFileStoreDataProfilesRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListFileStoreDataProfilesResponse> object.
+
+=item * B<get_file_store_data_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.GetFileStoreDataProfile>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::GetFileStoreDataProfileRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::FileStoreDataProfile> object.
+
+=item * B<delete_file_store_data_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.DeleteFileStoreDataProfile>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::DeleteFileStoreDataProfileRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_table_data_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.GetTableDataProfile>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::GetTableDataProfileRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::TableDataProfile> object.
+
+=item * B<get_column_data_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.GetColumnDataProfile>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::GetColumnDataProfileRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile> object.
+
+=item * B<delete_table_data_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.DeleteTableDataProfile>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::DeleteTableDataProfileRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<hybrid_inspect_dlp_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.HybridInspectDlpJob>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::HybridInspectDlpJobRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::HybridInspectResponse> object.
+
+=item * B<finish_dlp_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.FinishDlpJob>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::FinishDlpJobRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.CreateConnection>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::CreateConnectionRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::Connection> object.
+
+=item * B<get_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.GetConnection>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::GetConnectionRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::Connection> object.
+
+=item * B<list_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListConnections>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListConnectionsRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListConnectionsResponse> object.
+
+=item * B<search_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.SearchConnections>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::SearchConnectionsRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::SearchConnectionsResponse> object.
+
+=item * B<delete_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.DeleteConnection>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::DeleteConnectionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.UpdateConnection>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::UpdateConnectionRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::Connection> object.
+
+=item * B<create_content_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.CreateContentPolicy>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::CreateContentPolicyRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ContentPolicy> object.
+
+=item * B<update_content_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.UpdateContentPolicy>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::UpdateContentPolicyRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ContentPolicy> object.
+
+=item * B<get_content_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.GetContentPolicy>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::GetContentPolicyRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ContentPolicy> object.
+
+=item * B<list_content_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.ListContentPolicies>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::ListContentPoliciesRequest> object (or hashref) and returns a C<Google::Privacy::Dlp::V2::Dlp::ListContentPoliciesResponse> object.
+
+=item * B<delete_content_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.privacy.dlp.v2.DlpService.DeleteContentPolicy>.
+Accepts a C<Google::Privacy::Dlp::V2::Dlp::DeleteContentPolicyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Privacy::Dlp::V2::Dlp::ContentPolicyVerdict
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::ContentPolicyVerdict> (e.g. C<Google::Privacy::Dlp::V2::Dlp::ContentPolicyVerdict::CONTENT_POLICY_VERDICT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ContentPolicyVerdict::CONTENT_POLICY_VERDICT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ContentPolicyVerdict::ALLOW> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ContentPolicyVerdict::BLOCK> => C<2>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::TransformationResultStatusType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::TransformationResultStatusType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::TransformationResultStatusType::STATE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationResultStatusType::STATE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationResultStatusType::INVALID_TRANSFORM> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationResultStatusType::BIGQUERY_MAX_ROW_SIZE_EXCEEDED> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationResultStatusType::METADATA_UNRETRIEVABLE> => C<3>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationResultStatusType::SUCCESS> => C<4>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::TransformationContainerType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::TransformationContainerType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::TransformationContainerType::TRANSFORM_UNKNOWN_CONTAINER>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationContainerType::TRANSFORM_UNKNOWN_CONTAINER> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationContainerType::TRANSFORM_BODY> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationContainerType::TRANSFORM_METADATA> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationContainerType::TRANSFORM_TABLE> => C<3>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::TransformationType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::TransformationType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::TransformationType::TRANSFORMATION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::TRANSFORMATION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::RECORD_SUPPRESSION> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::REPLACE_VALUE> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::REPLACE_DICTIONARY> => C<15>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::REDACT> => C<3>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::CHARACTER_MASK> => C<4>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::CRYPTO_REPLACE_FFX_FPE> => C<5>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::FIXED_SIZE_BUCKETING> => C<6>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::BUCKETING> => C<7>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::REPLACE_WITH_INFO_TYPE> => C<8>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::TIME_PART> => C<9>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::CRYPTO_HASH> => C<10>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::DATE_SHIFT> => C<12>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::CRYPTO_DETERMINISTIC_CONFIG> => C<13>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationType::REDACT_IMAGE> => C<14>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::ProfileGeneration
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::ProfileGeneration> (e.g. C<Google::Privacy::Dlp::V2::Dlp::ProfileGeneration::PROFILE_GENERATION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ProfileGeneration::PROFILE_GENERATION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ProfileGeneration::PROFILE_GENERATION_NEW> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ProfileGeneration::PROFILE_GENERATION_UPDATE> => C<2>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::BigQueryTableTypeCollection
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableTypeCollection> (e.g. C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableTypeCollection::BIG_QUERY_COLLECTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableTypeCollection::BIG_QUERY_COLLECTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableTypeCollection::BIG_QUERY_COLLECTION_ALL_TYPES> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableTypeCollection::BIG_QUERY_COLLECTION_ONLY_SUPPORTED_TYPES> => C<2>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::BigQueryTableType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableType::BIG_QUERY_TABLE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableType::BIG_QUERY_TABLE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableType::BIG_QUERY_TABLE_TYPE_TABLE> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableType::BIG_QUERY_TABLE_TYPE_EXTERNAL_BIG_LAKE> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableType::BIG_QUERY_TABLE_TYPE_SNAPSHOT> => C<3>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::DataProfileUpdateFrequency
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::DataProfileUpdateFrequency> (e.g. C<Google::Privacy::Dlp::V2::Dlp::DataProfileUpdateFrequency::UPDATE_FREQUENCY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataProfileUpdateFrequency::UPDATE_FREQUENCY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataProfileUpdateFrequency::UPDATE_FREQUENCY_NEVER> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataProfileUpdateFrequency::UPDATE_FREQUENCY_DAILY> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataProfileUpdateFrequency::UPDATE_FREQUENCY_MONTHLY> => C<4>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::BigQueryTableModification
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableModification> (e.g. C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableModification::TABLE_MODIFICATION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableModification::TABLE_MODIFICATION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::BigQueryTableModification::TABLE_MODIFIED_TIMESTAMP> => C<1>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::BigQuerySchemaModification
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::BigQuerySchemaModification> (e.g. C<Google::Privacy::Dlp::V2::Dlp::BigQuerySchemaModification::SCHEMA_MODIFICATION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::BigQuerySchemaModification::SCHEMA_MODIFICATION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::BigQuerySchemaModification::SCHEMA_NEW_COLUMNS> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::BigQuerySchemaModification::SCHEMA_REMOVED_COLUMNS> => C<2>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::RelationalOperator
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::RelationalOperator> (e.g. C<Google::Privacy::Dlp::V2::Dlp::RelationalOperator::RELATIONAL_OPERATOR_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::RelationalOperator::RELATIONAL_OPERATOR_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::RelationalOperator::EQUAL_TO> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::RelationalOperator::NOT_EQUAL_TO> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::RelationalOperator::GREATER_THAN> => C<3>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::RelationalOperator::LESS_THAN> => C<4>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::RelationalOperator::GREATER_THAN_OR_EQUALS> => C<5>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::RelationalOperator::LESS_THAN_OR_EQUALS> => C<6>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::RelationalOperator::EXISTS> => C<7>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::MatchingType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::MatchingType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::MatchingType::MATCHING_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::MatchingType::MATCHING_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::MatchingType::MATCHING_TYPE_FULL_MATCH> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::MatchingType::MATCHING_TYPE_PARTIAL_MATCH> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::MatchingType::MATCHING_TYPE_INVERSE_MATCH> => C<3>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::MatchingType::MATCHING_TYPE_RULE_SPECIFIC> => C<4>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::ContentOption
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::ContentOption> (e.g. C<Google::Privacy::Dlp::V2::Dlp::ContentOption::CONTENT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ContentOption::CONTENT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ContentOption::CONTENT_TEXT> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ContentOption::CONTENT_IMAGE> => C<2>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::MetadataType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::MetadataType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::MetadataType::METADATATYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::MetadataType::METADATATYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::MetadataType::STORAGE_METADATA> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::MetadataType::CONTENT_METADATA> => C<3>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::MetadataType::CLIENT_PROVIDED_METADATA> => C<4>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::InfoTypeSupportedBy
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::InfoTypeSupportedBy> (e.g. C<Google::Privacy::Dlp::V2::Dlp::InfoTypeSupportedBy::ENUM_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeSupportedBy::ENUM_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeSupportedBy::INSPECT> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeSupportedBy::RISK_ANALYSIS> => C<2>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::DlpJobType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::DlpJobType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::DlpJobType::DLP_JOB_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::DlpJobType::DLP_JOB_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::DlpJobType::INSPECT_JOB> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::DlpJobType::RISK_ANALYSIS_JOB> => C<2>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::StoredInfoTypeState
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::StoredInfoTypeState> (e.g. C<Google::Privacy::Dlp::V2::Dlp::StoredInfoTypeState::STORED_INFO_TYPE_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::StoredInfoTypeState::STORED_INFO_TYPE_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::StoredInfoTypeState::PENDING> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::StoredInfoTypeState::READY> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::StoredInfoTypeState::FAILED> => C<3>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::StoredInfoTypeState::INVALID> => C<4>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::ResourceVisibility
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::ResourceVisibility> (e.g. C<Google::Privacy::Dlp::V2::Dlp::ResourceVisibility::RESOURCE_VISIBILITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ResourceVisibility::RESOURCE_VISIBILITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ResourceVisibility::RESOURCE_VISIBILITY_PUBLIC> => C<10>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ResourceVisibility::RESOURCE_VISIBILITY_INCONCLUSIVE> => C<15>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ResourceVisibility::RESOURCE_VISIBILITY_RESTRICTED> => C<20>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::EncryptionStatus
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::EncryptionStatus> (e.g. C<Google::Privacy::Dlp::V2::Dlp::EncryptionStatus::ENCRYPTION_STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::EncryptionStatus::ENCRYPTION_STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::EncryptionStatus::ENCRYPTION_GOOGLE_MANAGED> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::EncryptionStatus::ENCRYPTION_CUSTOMER_MANAGED> => C<2>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::NullPercentageLevel
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::NullPercentageLevel> (e.g. C<Google::Privacy::Dlp::V2::Dlp::NullPercentageLevel::NULL_PERCENTAGE_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::NullPercentageLevel::NULL_PERCENTAGE_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::NullPercentageLevel::NULL_PERCENTAGE_VERY_LOW> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::NullPercentageLevel::NULL_PERCENTAGE_LOW> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::NullPercentageLevel::NULL_PERCENTAGE_MEDIUM> => C<3>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::NullPercentageLevel::NULL_PERCENTAGE_HIGH> => C<4>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::UniquenessScoreLevel
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::UniquenessScoreLevel> (e.g. C<Google::Privacy::Dlp::V2::Dlp::UniquenessScoreLevel::UNIQUENESS_SCORE_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::UniquenessScoreLevel::UNIQUENESS_SCORE_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::UniquenessScoreLevel::UNIQUENESS_SCORE_LOW> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::UniquenessScoreLevel::UNIQUENESS_SCORE_MEDIUM> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::UniquenessScoreLevel::UNIQUENESS_SCORE_HIGH> => C<3>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Dlp::ConnectionState
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::ConnectionState> (e.g. C<Google::Privacy::Dlp::V2::Dlp::ConnectionState::CONNECTION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ConnectionState::CONNECTION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ConnectionState::MISSING_CREDENTIALS> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ConnectionState::AVAILABLE> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Dlp::ConnectionState::ERROR> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -11794,45 +13127,47 @@ Content data to inspect or redact.
 
 =back
 
-=head3 Enum: ByteContentItem::BytesType
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::BYTES_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BYTES_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::BYTES_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IMAGE> => C<6>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::IMAGE> => C<6>
 
-=item * C<IMAGE_JPEG> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::IMAGE_JPEG> => C<1>
 
-=item * C<IMAGE_BMP> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::IMAGE_BMP> => C<2>
 
-=item * C<IMAGE_PNG> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::IMAGE_PNG> => C<3>
 
-=item * C<IMAGE_SVG> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::IMAGE_SVG> => C<4>
 
-=item * C<TEXT_UTF8> => C<5>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::TEXT_UTF8> => C<5>
 
-=item * C<WORD_DOCUMENT> => C<7>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::WORD_DOCUMENT> => C<7>
 
-=item * C<PDF> => C<8>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::PDF> => C<8>
 
-=item * C<POWERPOINT_DOCUMENT> => C<9>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::POWERPOINT_DOCUMENT> => C<9>
 
-=item * C<EXCEL_DOCUMENT> => C<10>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::EXCEL_DOCUMENT> => C<10>
 
-=item * C<AVRO> => C<11>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::AVRO> => C<11>
 
-=item * C<CSV> => C<12>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::CSV> => C<12>
 
-=item * C<TSV> => C<13>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::TSV> => C<13>
 
-=item * C<AUDIO> => C<15>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::AUDIO> => C<15>
 
-=item * C<VIDEO> => C<16>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::VIDEO> => C<16>
 
-=item * C<EXECUTABLE> => C<17>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::EXECUTABLE> => C<17>
 
-=item * C<AI_MODEL> => C<18>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ByteContentItem::BytesType::AI_MODEL> => C<18>
 
 =back
 
@@ -11970,15 +13305,17 @@ The maximum length is 63 characters.
 
 =back
 
-=head3 Enum: ConversationMessage::MessageType
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::ConversationMessage::MessageType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::ConversationMessage::MessageType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::ConversationMessage::MessageType::MESSAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MESSAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ConversationMessage::MessageType::MESSAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CONTENT> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ConversationMessage::MessageType::CONTENT> => C<1>
 
-=item * C<CONTEXT> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ConversationMessage::MessageType::CONTEXT> => C<2>
 
 =back
 
@@ -13215,21 +14552,23 @@ Only for use with external storage.
 
 =back
 
-=head3 Enum: OutputStorageConfig::OutputSchema
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::OutputStorageConfig::OutputSchema
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::OutputStorageConfig::OutputSchema> (e.g. C<Google::Privacy::Dlp::V2::Dlp::OutputStorageConfig::OutputSchema::OUTPUT_SCHEMA_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OUTPUT_SCHEMA_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::OutputStorageConfig::OutputSchema::OUTPUT_SCHEMA_UNSPECIFIED> => C<0>
 
-=item * C<BASIC_COLUMNS> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::OutputStorageConfig::OutputSchema::BASIC_COLUMNS> => C<1>
 
-=item * C<GCS_COLUMNS> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::OutputStorageConfig::OutputSchema::GCS_COLUMNS> => C<2>
 
-=item * C<DATASTORE_COLUMNS> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::OutputStorageConfig::OutputSchema::DATASTORE_COLUMNS> => C<3>
 
-=item * C<BIG_QUERY_COLUMNS> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::OutputStorageConfig::OutputSchema::BIG_QUERY_COLUMNS> => C<4>
 
-=item * C<ALL_COLUMNS> => C<5>
+=item * C<Google::Privacy::Dlp::V2::Dlp::OutputStorageConfig::OutputSchema::ALL_COLUMNS> => C<5>
 
 =back
 
@@ -13446,15 +14785,17 @@ If scope is ANY_LOCATION, no regions will be listed.
 
 =back
 
-=head3 Enum: LocationSupport::RegionalizationScope
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::LocationSupport::RegionalizationScope
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::LocationSupport::RegionalizationScope> (e.g. C<Google::Privacy::Dlp::V2::Dlp::LocationSupport::RegionalizationScope::REGIONALIZATION_SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REGIONALIZATION_SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::LocationSupport::RegionalizationScope::REGIONALIZATION_SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<REGIONAL> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::LocationSupport::RegionalizationScope::REGIONAL> => C<1>
 
-=item * C<ANY_LOCATION> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::LocationSupport::RegionalizationScope::ANY_LOCATION> => C<2>
 
 =back
 
@@ -13541,17 +14882,19 @@ The launch status of the infoType.
 
 =back
 
-=head3 Enum: InfoTypeDescription::InfoTypeLaunchStatus
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::InfoTypeDescription::InfoTypeLaunchStatus
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::InfoTypeDescription::InfoTypeLaunchStatus> (e.g. C<Google::Privacy::Dlp::V2::Dlp::InfoTypeDescription::InfoTypeLaunchStatus::INFO_TYPE_LAUNCH_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INFO_TYPE_LAUNCH_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeDescription::InfoTypeLaunchStatus::INFO_TYPE_LAUNCH_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<GENERAL_AVAILABILITY> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeDescription::InfoTypeLaunchStatus::GENERAL_AVAILABILITY> => C<1>
 
-=item * C<PUBLIC_PREVIEW> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeDescription::InfoTypeLaunchStatus::PUBLIC_PREVIEW> => C<2>
 
-=item * C<PRIVATE_PREVIEW> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeDescription::InfoTypeLaunchStatus::PRIVATE_PREVIEW> => C<3>
 
 =back
 
@@ -13587,153 +14930,159 @@ The class of identifiers where this infoType belongs
 
 =back
 
-=head3 Enum: InfoTypeCategory::LocationCategory
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory> (e.g. C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::LOCATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOCATION_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::LOCATION_UNSPECIFIED> => C<0>
 
-=item * C<GLOBAL> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::GLOBAL> => C<1>
 
-=item * C<ARGENTINA> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::ARGENTINA> => C<2>
 
-=item * C<ARMENIA> => C<51>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::ARMENIA> => C<51>
 
-=item * C<AUSTRALIA> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::AUSTRALIA> => C<3>
 
-=item * C<AUSTRIA> => C<53>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::AUSTRIA> => C<53>
 
-=item * C<AZERBAIJAN> => C<48>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::AZERBAIJAN> => C<48>
 
-=item * C<BELARUS> => C<50>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::BELARUS> => C<50>
 
-=item * C<BELGIUM> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::BELGIUM> => C<4>
 
-=item * C<BRAZIL> => C<5>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::BRAZIL> => C<5>
 
-=item * C<CANADA> => C<6>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::CANADA> => C<6>
 
-=item * C<CHILE> => C<7>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::CHILE> => C<7>
 
-=item * C<CHINA> => C<8>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::CHINA> => C<8>
 
-=item * C<COLOMBIA> => C<9>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::COLOMBIA> => C<9>
 
-=item * C<CROATIA> => C<42>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::CROATIA> => C<42>
 
-=item * C<CZECHIA> => C<52>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::CZECHIA> => C<52>
 
-=item * C<DENMARK> => C<10>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::DENMARK> => C<10>
 
-=item * C<FRANCE> => C<11>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::FRANCE> => C<11>
 
-=item * C<FINLAND> => C<12>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::FINLAND> => C<12>
 
-=item * C<GERMANY> => C<13>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::GERMANY> => C<13>
 
-=item * C<HONG_KONG> => C<14>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::HONG_KONG> => C<14>
 
-=item * C<INDIA> => C<15>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::INDIA> => C<15>
 
-=item * C<INDONESIA> => C<16>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::INDONESIA> => C<16>
 
-=item * C<IRELAND> => C<17>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::IRELAND> => C<17>
 
-=item * C<ISRAEL> => C<18>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::ISRAEL> => C<18>
 
-=item * C<ITALY> => C<19>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::ITALY> => C<19>
 
-=item * C<JAPAN> => C<20>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::JAPAN> => C<20>
 
-=item * C<KAZAKHSTAN> => C<47>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::KAZAKHSTAN> => C<47>
 
-=item * C<KOREA> => C<21>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::KOREA> => C<21>
 
-=item * C<MEXICO> => C<22>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::MEXICO> => C<22>
 
-=item * C<THE_NETHERLANDS> => C<23>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::THE_NETHERLANDS> => C<23>
 
-=item * C<NEW_ZEALAND> => C<41>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::NEW_ZEALAND> => C<41>
 
-=item * C<NORWAY> => C<24>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::NORWAY> => C<24>
 
-=item * C<PARAGUAY> => C<25>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::PARAGUAY> => C<25>
 
-=item * C<PERU> => C<26>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::PERU> => C<26>
 
-=item * C<POLAND> => C<27>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::POLAND> => C<27>
 
-=item * C<PORTUGAL> => C<28>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::PORTUGAL> => C<28>
 
-=item * C<RUSSIA> => C<44>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::RUSSIA> => C<44>
 
-=item * C<SINGAPORE> => C<29>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::SINGAPORE> => C<29>
 
-=item * C<SOUTH_AFRICA> => C<30>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::SOUTH_AFRICA> => C<30>
 
-=item * C<SPAIN> => C<31>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::SPAIN> => C<31>
 
-=item * C<SWEDEN> => C<32>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::SWEDEN> => C<32>
 
-=item * C<SWITZERLAND> => C<43>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::SWITZERLAND> => C<43>
 
-=item * C<TAIWAN> => C<33>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::TAIWAN> => C<33>
 
-=item * C<THAILAND> => C<34>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::THAILAND> => C<34>
 
-=item * C<TURKEY> => C<35>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::TURKEY> => C<35>
 
-=item * C<UKRAINE> => C<45>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::UKRAINE> => C<45>
 
-=item * C<UNITED_KINGDOM> => C<36>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::UNITED_KINGDOM> => C<36>
 
-=item * C<UNITED_STATES> => C<37>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::UNITED_STATES> => C<37>
 
-=item * C<URUGUAY> => C<38>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::URUGUAY> => C<38>
 
-=item * C<UZBEKISTAN> => C<46>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::UZBEKISTAN> => C<46>
 
-=item * C<VENEZUELA> => C<39>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::VENEZUELA> => C<39>
 
-=item * C<INTERNAL> => C<40>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::LocationCategory::INTERNAL> => C<40>
 
 =back
 
-=head3 Enum: InfoTypeCategory::IndustryCategory
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::IndustryCategory
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::IndustryCategory> (e.g. C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::IndustryCategory::INDUSTRY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INDUSTRY_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::IndustryCategory::INDUSTRY_UNSPECIFIED> => C<0>
 
-=item * C<FINANCE> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::IndustryCategory::FINANCE> => C<1>
 
-=item * C<HEALTH> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::IndustryCategory::HEALTH> => C<2>
 
-=item * C<TELECOMMUNICATIONS> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::IndustryCategory::TELECOMMUNICATIONS> => C<3>
 
 =back
 
-=head3 Enum: InfoTypeCategory::TypeCategory
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory> (e.g. C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PII> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory::PII> => C<1>
 
-=item * C<SPII> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory::SPII> => C<2>
 
-=item * C<DEMOGRAPHIC> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory::DEMOGRAPHIC> => C<3>
 
-=item * C<CREDENTIAL> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory::CREDENTIAL> => C<4>
 
-=item * C<GOVERNMENT_ID> => C<5>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory::GOVERNMENT_ID> => C<5>
 
-=item * C<DOCUMENT> => C<6>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory::DOCUMENT> => C<6>
 
-=item * C<CONTEXTUAL_INFORMATION> => C<7>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory::CONTEXTUAL_INFORMATION> => C<7>
 
-=item * C<CUSTOM> => C<8>
+=item * C<Google::Privacy::Dlp::V2::Dlp::InfoTypeCategory::TypeCategory::CUSTOM> => C<8>
 
 =back
 
@@ -14387,23 +15736,25 @@ The part of the time to keep.
 
 =back
 
-=head3 Enum: TimePartConfig::TimePart
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::TimePartConfig::TimePart
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::TimePartConfig::TimePart> (e.g. C<Google::Privacy::Dlp::V2::Dlp::TimePartConfig::TimePart::TIME_PART_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIME_PART_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TimePartConfig::TimePart::TIME_PART_UNSPECIFIED> => C<0>
 
-=item * C<YEAR> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TimePartConfig::TimePart::YEAR> => C<1>
 
-=item * C<MONTH> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TimePartConfig::TimePart::MONTH> => C<2>
 
-=item * C<DAY_OF_MONTH> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TimePartConfig::TimePart::DAY_OF_MONTH> => C<3>
 
-=item * C<DAY_OF_WEEK> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TimePartConfig::TimePart::DAY_OF_WEEK> => C<4>
 
-=item * C<WEEK_OF_YEAR> => C<5>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TimePartConfig::TimePart::WEEK_OF_YEAR> => C<5>
 
-=item * C<HOUR_OF_DAY> => C<6>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TimePartConfig::TimePart::HOUR_OF_DAY> => C<6>
 
 =back
 
@@ -14593,21 +15944,23 @@ punctuation.
 
 =back
 
-=head3 Enum: CharsToIgnore::CommonCharsToIgnore
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::CharsToIgnore::CommonCharsToIgnore
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::CharsToIgnore::CommonCharsToIgnore> (e.g. C<Google::Privacy::Dlp::V2::Dlp::CharsToIgnore::CommonCharsToIgnore::COMMON_CHARS_TO_IGNORE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMMON_CHARS_TO_IGNORE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CharsToIgnore::CommonCharsToIgnore::COMMON_CHARS_TO_IGNORE_UNSPECIFIED> => C<0>
 
-=item * C<NUMERIC> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CharsToIgnore::CommonCharsToIgnore::NUMERIC> => C<1>
 
-=item * C<ALPHA_UPPER_CASE> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CharsToIgnore::CommonCharsToIgnore::ALPHA_UPPER_CASE> => C<2>
 
-=item * C<ALPHA_LOWER_CASE> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CharsToIgnore::CommonCharsToIgnore::ALPHA_LOWER_CASE> => C<3>
 
-=item * C<PUNCTUATION> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CharsToIgnore::CommonCharsToIgnore::PUNCTUATION> => C<4>
 
-=item * C<WHITESPACE> => C<5>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CharsToIgnore::CommonCharsToIgnore::WHITESPACE> => C<5>
 
 =back
 
@@ -14873,19 +16226,21 @@ the symbol with the hex code point 29DD might be used like so:
 
 =back
 
-=head3 Enum: CryptoReplaceFfxFpeConfig::FfxCommonNativeAlphabet
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::CryptoReplaceFfxFpeConfig::FfxCommonNativeAlphabet
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::CryptoReplaceFfxFpeConfig::FfxCommonNativeAlphabet> (e.g. C<Google::Privacy::Dlp::V2::Dlp::CryptoReplaceFfxFpeConfig::FfxCommonNativeAlphabet::FFX_COMMON_NATIVE_ALPHABET_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FFX_COMMON_NATIVE_ALPHABET_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CryptoReplaceFfxFpeConfig::FfxCommonNativeAlphabet::FFX_COMMON_NATIVE_ALPHABET_UNSPECIFIED> => C<0>
 
-=item * C<NUMERIC> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CryptoReplaceFfxFpeConfig::FfxCommonNativeAlphabet::NUMERIC> => C<1>
 
-=item * C<HEXADECIMAL> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CryptoReplaceFfxFpeConfig::FfxCommonNativeAlphabet::HEXADECIMAL> => C<2>
 
-=item * C<UPPER_CASE_ALPHA_NUMERIC> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CryptoReplaceFfxFpeConfig::FfxCommonNativeAlphabet::UPPER_CASE_ALPHA_NUMERIC> => C<3>
 
-=item * C<ALPHA_NUMERIC> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CryptoReplaceFfxFpeConfig::FfxCommonNativeAlphabet::ALPHA_NUMERIC> => C<4>
 
 =back
 
@@ -15266,15 +16621,17 @@ Total size in bytes that were transformed in some way.
 
 =back
 
-=head3 Enum: TransformationSummary::TransformationResultCode
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::TransformationSummary::TransformationResultCode
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::TransformationSummary::TransformationResultCode> (e.g. C<Google::Privacy::Dlp::V2::Dlp::TransformationSummary::TransformationResultCode::TRANSFORMATION_RESULT_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRANSFORMATION_RESULT_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationSummary::TransformationResultCode::TRANSFORMATION_RESULT_CODE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCESS> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationSummary::TransformationResultCode::SUCCESS> => C<1>
 
-=item * C<ERROR> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TransformationSummary::TransformationResultCode::ERROR> => C<2>
 
 =back
 
@@ -15684,15 +17041,17 @@ Additional information about the error.
 
 =back
 
-=head3 Enum: Error::ErrorExtraInfo
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::Error::ErrorExtraInfo
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::Error::ErrorExtraInfo> (e.g. C<Google::Privacy::Dlp::V2::Dlp::Error::ErrorExtraInfo::ERROR_INFO_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_INFO_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Error::ErrorExtraInfo::ERROR_INFO_UNSPECIFIED> => C<0>
 
-=item * C<IMAGE_SCAN_UNAVAILABLE_IN_REGION> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Error::ErrorExtraInfo::IMAGE_SCAN_UNAVAILABLE_IN_REGION> => C<1>
 
-=item * C<FILE_STORE_CLUSTER_UNSUPPORTED> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Error::ErrorExtraInfo::FILE_STORE_CLUSTER_UNSUPPORTED> => C<2>
 
 =back
 
@@ -15778,17 +17137,19 @@ Required. A status for this trigger.
 
 =back
 
-=head3 Enum: JobTrigger::Status
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::JobTrigger::Status
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::JobTrigger::Status> (e.g. C<Google::Privacy::Dlp::V2::Dlp::JobTrigger::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::JobTrigger::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<HEALTHY> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::JobTrigger::Status::HEALTHY> => C<1>
 
-=item * C<PAUSED> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::JobTrigger::Status::PAUSED> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::JobTrigger::Status::CANCELLED> => C<3>
 
 =back
 
@@ -16764,19 +18125,21 @@ the aspect type Sensitive Data Protection Profile.
 
 =back
 
-=head3 Enum: DataProfileAction::EventType
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::DataProfileAction::EventType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::DataProfileAction::EventType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::DataProfileAction::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataProfileAction::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NEW_PROFILE> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataProfileAction::EventType::NEW_PROFILE> => C<1>
 
-=item * C<CHANGED_PROFILE> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataProfileAction::EventType::CHANGED_PROFILE> => C<2>
 
-=item * C<SCORE_INCREASED> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataProfileAction::EventType::SCORE_INCREASED> => C<3>
 
-=item * C<ERROR_CHANGED> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataProfileAction::EventType::ERROR_CHANGED> => C<4>
 
 =back
 
@@ -17194,15 +18557,17 @@ by default.
 
 =back
 
-=head3 Enum: DiscoveryConfig::Status
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::DiscoveryConfig::Status
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::DiscoveryConfig::Status> (e.g. C<Google::Privacy::Dlp::V2::Dlp::DiscoveryConfig::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryConfig::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryConfig::Status::RUNNING> => C<1>
 
-=item * C<PAUSED> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryConfig::Status::PAUSED> => C<2>
 
 =back
 
@@ -17755,29 +19120,33 @@ If not specified, defaults to [DATABASE_RESOURCE_TYPE_ALL_SUPPORTED_TYPES].
 
 =back
 
-=head3 Enum: DiscoveryCloudSqlConditions::DatabaseEngine
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseEngine
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseEngine> (e.g. C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseEngine::DATABASE_ENGINE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABASE_ENGINE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseEngine::DATABASE_ENGINE_UNSPECIFIED> => C<0>
 
-=item * C<ALL_SUPPORTED_DATABASE_ENGINES> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseEngine::ALL_SUPPORTED_DATABASE_ENGINES> => C<1>
 
-=item * C<MYSQL> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseEngine::MYSQL> => C<2>
 
-=item * C<POSTGRES> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseEngine::POSTGRES> => C<3>
 
 =back
 
-=head3 Enum: DiscoveryCloudSqlConditions::DatabaseResourceType
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseResourceType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseResourceType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseResourceType::DATABASE_RESOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABASE_RESOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseResourceType::DATABASE_RESOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DATABASE_RESOURCE_TYPE_ALL_SUPPORTED_TYPES> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseResourceType::DATABASE_RESOURCE_TYPE_ALL_SUPPORTED_TYPES> => C<1>
 
-=item * C<DATABASE_RESOURCE_TYPE_TABLE> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudSqlConditions::DatabaseResourceType::DATABASE_RESOURCE_TYPE_TABLE> => C<2>
 
 =back
 
@@ -18101,41 +19470,45 @@ Defaults to [ALL_SUPPORTED_BUCKETS] if unset.
 
 =back
 
-=head3 Enum: DiscoveryCloudStorageConditions::CloudStorageObjectAttribute
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute> (e.g. C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute::CLOUD_STORAGE_OBJECT_ATTRIBUTE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLOUD_STORAGE_OBJECT_ATTRIBUTE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute::CLOUD_STORAGE_OBJECT_ATTRIBUTE_UNSPECIFIED> => C<0>
 
-=item * C<ALL_SUPPORTED_OBJECTS> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute::ALL_SUPPORTED_OBJECTS> => C<1>
 
-=item * C<STANDARD> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute::STANDARD> => C<2>
 
-=item * C<NEARLINE> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute::NEARLINE> => C<3>
 
-=item * C<COLDLINE> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute::COLDLINE> => C<4>
 
-=item * C<ARCHIVE> => C<5>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute::ARCHIVE> => C<5>
 
-=item * C<REGIONAL> => C<6>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute::REGIONAL> => C<6>
 
-=item * C<MULTI_REGIONAL> => C<7>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute::MULTI_REGIONAL> => C<7>
 
-=item * C<DURABLE_REDUCED_AVAILABILITY> => C<8>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageObjectAttribute::DURABLE_REDUCED_AVAILABILITY> => C<8>
 
 =back
 
-=head3 Enum: DiscoveryCloudStorageConditions::CloudStorageBucketAttribute
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageBucketAttribute
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageBucketAttribute> (e.g. C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageBucketAttribute::CLOUD_STORAGE_BUCKET_ATTRIBUTE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLOUD_STORAGE_BUCKET_ATTRIBUTE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageBucketAttribute::CLOUD_STORAGE_BUCKET_ATTRIBUTE_UNSPECIFIED> => C<0>
 
-=item * C<ALL_SUPPORTED_BUCKETS> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageBucketAttribute::ALL_SUPPORTED_BUCKETS> => C<1>
 
-=item * C<AUTOCLASS_DISABLED> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageBucketAttribute::AUTOCLASS_DISABLED> => C<2>
 
-=item * C<AUTOCLASS_ENABLED> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DiscoveryCloudStorageConditions::CloudStorageBucketAttribute::AUTOCLASS_ENABLED> => C<3>
 
 =back
 
@@ -18476,33 +19849,37 @@ Optional. Defaults to ALL_SUPPORTED_CLASSES if unspecified.
 
 =back
 
-=head3 Enum: AmazonS3BucketConditions::BucketType
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::BucketType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::BucketType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::BucketType::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::BucketType::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TYPE_ALL_SUPPORTED> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::BucketType::TYPE_ALL_SUPPORTED> => C<1>
 
-=item * C<TYPE_GENERAL_PURPOSE> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::BucketType::TYPE_GENERAL_PURPOSE> => C<2>
 
 =back
 
-=head3 Enum: AmazonS3BucketConditions::ObjectStorageClass
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::ObjectStorageClass
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::ObjectStorageClass> (e.g. C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::ObjectStorageClass::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::ObjectStorageClass::UNSPECIFIED> => C<0>
 
-=item * C<ALL_SUPPORTED_CLASSES> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::ObjectStorageClass::ALL_SUPPORTED_CLASSES> => C<1>
 
-=item * C<STANDARD> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::ObjectStorageClass::STANDARD> => C<2>
 
-=item * C<STANDARD_INFREQUENT_ACCESS> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::ObjectStorageClass::STANDARD_INFREQUENT_ACCESS> => C<4>
 
-=item * C<GLACIER_INSTANT_RETRIEVAL> => C<6>
+=item * C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::ObjectStorageClass::GLACIER_INSTANT_RETRIEVAL> => C<6>
 
-=item * C<INTELLIGENT_TIERING> => C<7>
+=item * C<Google::Privacy::Dlp::V2::Dlp::AmazonS3BucketConditions::ObjectStorageClass::INTELLIGENT_TIERING> => C<7>
 
 =back
 
@@ -18884,23 +20261,25 @@ Output only. Events that should occur after the job has completed.
 
 =back
 
-=head3 Enum: DlpJob::JobState
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::DlpJob::JobState
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::DlpJob::JobState> (e.g. C<Google::Privacy::Dlp::V2::Dlp::DlpJob::JobState::JOB_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<JOB_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DlpJob::JobState::JOB_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DlpJob::JobState::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DlpJob::JobState::RUNNING> => C<2>
 
-=item * C<DONE> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DlpJob::JobState::DONE> => C<3>
 
-=item * C<CANCELED> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DlpJob::JobState::CANCELED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DlpJob::JobState::FAILED> => C<5>
 
-=item * C<ACTIVE> => C<6>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DlpJob::JobState::ACTIVE> => C<6>
 
 =back
 
@@ -20352,19 +21731,21 @@ The score applied to the resource.
 
 =back
 
-=head3 Enum: DataRiskLevel::DataRiskLevelScore
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::DataRiskLevel::DataRiskLevelScore
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::DataRiskLevel::DataRiskLevelScore> (e.g. C<Google::Privacy::Dlp::V2::Dlp::DataRiskLevel::DataRiskLevelScore::RISK_SCORE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RISK_SCORE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataRiskLevel::DataRiskLevelScore::RISK_SCORE_UNSPECIFIED> => C<0>
 
-=item * C<RISK_LOW> => C<10>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataRiskLevel::DataRiskLevelScore::RISK_LOW> => C<10>
 
-=item * C<RISK_UNKNOWN> => C<12>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataRiskLevel::DataRiskLevelScore::RISK_UNKNOWN> => C<12>
 
-=item * C<RISK_MODERATE> => C<20>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataRiskLevel::DataRiskLevelScore::RISK_MODERATE> => C<20>
 
-=item * C<RISK_HIGH> => C<30>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataRiskLevel::DataRiskLevelScore::RISK_HIGH> => C<30>
 
 =back
 
@@ -20677,15 +22058,17 @@ Domains associated with the profile.
 
 =back
 
-=head3 Enum: TableDataProfile::State
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::TableDataProfile::State
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::TableDataProfile::State> (e.g. C<Google::Privacy::Dlp::V2::Dlp::TableDataProfile::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TableDataProfile::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TableDataProfile::State::RUNNING> => C<1>
 
-=item * C<DONE> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::TableDataProfile::State::DONE> => C<2>
 
 =back
 
@@ -20910,69 +22293,75 @@ Indicates if a policy tag has been applied to the column.
 
 =back
 
-=head3 Enum: ColumnDataProfile::State
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::State
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::State> (e.g. C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::State::RUNNING> => C<1>
 
-=item * C<DONE> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::State::DONE> => C<2>
 
 =back
 
-=head3 Enum: ColumnDataProfile::ColumnDataType
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType> (e.g. C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::COLUMN_DATA_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COLUMN_DATA_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::COLUMN_DATA_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TYPE_INT64> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_INT64> => C<1>
 
-=item * C<TYPE_BOOL> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_BOOL> => C<2>
 
-=item * C<TYPE_FLOAT64> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_FLOAT64> => C<3>
 
-=item * C<TYPE_STRING> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_STRING> => C<4>
 
-=item * C<TYPE_BYTES> => C<5>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_BYTES> => C<5>
 
-=item * C<TYPE_TIMESTAMP> => C<6>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_TIMESTAMP> => C<6>
 
-=item * C<TYPE_DATE> => C<7>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_DATE> => C<7>
 
-=item * C<TYPE_TIME> => C<8>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_TIME> => C<8>
 
-=item * C<TYPE_DATETIME> => C<9>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_DATETIME> => C<9>
 
-=item * C<TYPE_GEOGRAPHY> => C<10>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_GEOGRAPHY> => C<10>
 
-=item * C<TYPE_NUMERIC> => C<11>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_NUMERIC> => C<11>
 
-=item * C<TYPE_RECORD> => C<12>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_RECORD> => C<12>
 
-=item * C<TYPE_BIGNUMERIC> => C<13>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_BIGNUMERIC> => C<13>
 
-=item * C<TYPE_JSON> => C<14>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_JSON> => C<14>
 
-=item * C<TYPE_INTERVAL> => C<15>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_INTERVAL> => C<15>
 
-=item * C<TYPE_RANGE_DATE> => C<16>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_RANGE_DATE> => C<16>
 
-=item * C<TYPE_RANGE_DATETIME> => C<17>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_RANGE_DATETIME> => C<17>
 
-=item * C<TYPE_RANGE_TIMESTAMP> => C<18>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnDataType::TYPE_RANGE_TIMESTAMP> => C<18>
 
 =back
 
-=head3 Enum: ColumnDataProfile::ColumnPolicyState
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnPolicyState
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnPolicyState> (e.g. C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnPolicyState::COLUMN_POLICY_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COLUMN_POLICY_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnPolicyState::COLUMN_POLICY_STATE_UNSPECIFIED> => C<0>
 
-=item * C<COLUMN_POLICY_TAGGED> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::ColumnDataProfile::ColumnPolicyState::COLUMN_POLICY_TAGGED> => C<1>
 
 =back
 
@@ -21182,15 +22571,17 @@ Domains associated with the profile.
 
 =back
 
-=head3 Enum: FileStoreDataProfile::State
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::FileStoreDataProfile::State
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::FileStoreDataProfile::State> (e.g. C<Google::Privacy::Dlp::V2::Dlp::FileStoreDataProfile::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileStoreDataProfile::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileStoreDataProfile::State::RUNNING> => C<1>
 
-=item * C<DONE> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileStoreDataProfile::State::DONE> => C<2>
 
 =back
 
@@ -21645,15 +23036,17 @@ An expression.
 
 =back
 
-=head3 Enum: DataProfilePubSubCondition::ProfileScoreBucket
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::DataProfilePubSubCondition::ProfileScoreBucket
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::DataProfilePubSubCondition::ProfileScoreBucket> (e.g. C<Google::Privacy::Dlp::V2::Dlp::DataProfilePubSubCondition::ProfileScoreBucket::PROFILE_SCORE_BUCKET_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROFILE_SCORE_BUCKET_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataProfilePubSubCondition::ProfileScoreBucket::PROFILE_SCORE_BUCKET_UNSPECIFIED> => C<0>
 
-=item * C<HIGH> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataProfilePubSubCondition::ProfileScoreBucket::HIGH> => C<1>
 
-=item * C<MEDIUM_OR_HIGH> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::DataProfilePubSubCondition::ProfileScoreBucket::MEDIUM_OR_HIGH> => C<2>
 
 =back
 
@@ -22057,15 +23450,17 @@ connection configures.
 
 =back
 
-=head3 Enum: CloudSqlProperties::DatabaseEngine
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::CloudSqlProperties::DatabaseEngine
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::CloudSqlProperties::DatabaseEngine> (e.g. C<Google::Privacy::Dlp::V2::Dlp::CloudSqlProperties::DatabaseEngine::DATABASE_ENGINE_UNKNOWN>).
 
 =over 4
 
-=item * C<DATABASE_ENGINE_UNKNOWN> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CloudSqlProperties::DatabaseEngine::DATABASE_ENGINE_UNKNOWN> => C<0>
 
-=item * C<DATABASE_ENGINE_MYSQL> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CloudSqlProperties::DatabaseEngine::DATABASE_ENGINE_MYSQL> => C<1>
 
-=item * C<DATABASE_ENGINE_POSTGRES> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::CloudSqlProperties::DatabaseEngine::DATABASE_ENGINE_POSTGRES> => C<2>
 
 =back
 
@@ -22129,31 +23524,33 @@ Cluster type.
 
 =back
 
-=head3 Enum: FileClusterType::Cluster
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster> (e.g. C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster::CLUSTER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLUSTER_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster::CLUSTER_UNSPECIFIED> => C<0>
 
-=item * C<CLUSTER_UNKNOWN> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster::CLUSTER_UNKNOWN> => C<1>
 
-=item * C<CLUSTER_TEXT> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster::CLUSTER_TEXT> => C<2>
 
-=item * C<CLUSTER_STRUCTURED_DATA> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster::CLUSTER_STRUCTURED_DATA> => C<3>
 
-=item * C<CLUSTER_SOURCE_CODE> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster::CLUSTER_SOURCE_CODE> => C<4>
 
-=item * C<CLUSTER_RICH_DOCUMENT> => C<5>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster::CLUSTER_RICH_DOCUMENT> => C<5>
 
-=item * C<CLUSTER_IMAGE> => C<6>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster::CLUSTER_IMAGE> => C<6>
 
-=item * C<CLUSTER_ARCHIVE> => C<7>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster::CLUSTER_ARCHIVE> => C<7>
 
-=item * C<CLUSTER_MULTIMEDIA> => C<8>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster::CLUSTER_MULTIMEDIA> => C<8>
 
-=item * C<CLUSTER_EXECUTABLE> => C<9>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster::CLUSTER_EXECUTABLE> => C<9>
 
-=item * C<CLUSTER_AI_MODEL> => C<10>
+=item * C<Google::Privacy::Dlp::V2::Dlp::FileClusterType::Cluster::CLUSTER_AI_MODEL> => C<10>
 
 =back
 
@@ -22227,37 +23624,41 @@ The collection of signals that influenced selection of the category.
 
 =back
 
-=head3 Enum: Domain::Category
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::Domain::Category
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::Domain::Category> (e.g. C<Google::Privacy::Dlp::V2::Dlp::Domain::Category::CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Domain::Category::CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<AI> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Domain::Category::AI> => C<1>
 
-=item * C<CODE> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Domain::Category::CODE> => C<2>
 
 =back
 
-=head3 Enum: Domain::Signal
+=head3 Enum: Google::Privacy::Dlp::V2::Dlp::Domain::Signal
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Dlp::Domain::Signal> (e.g. C<Google::Privacy::Dlp::V2::Dlp::Domain::Signal::SIGNAL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SIGNAL_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Domain::Signal::SIGNAL_UNSPECIFIED> => C<0>
 
-=item * C<MODEL> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Domain::Signal::MODEL> => C<1>
 
-=item * C<TEXT_EMBEDDING> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Domain::Signal::TEXT_EMBEDDING> => C<2>
 
-=item * C<EMBEDDING> => C<7>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Domain::Signal::EMBEDDING> => C<7>
 
-=item * C<VERTEX_PLUGIN> => C<3>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Domain::Signal::VERTEX_PLUGIN> => C<3>
 
-=item * C<VECTOR_PLUGIN> => C<4>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Domain::Signal::VECTOR_PLUGIN> => C<4>
 
-=item * C<SOURCE_CODE> => C<5>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Domain::Signal::SOURCE_CODE> => C<5>
 
-=item * C<SERVICE> => C<6>
+=item * C<Google::Privacy::Dlp::V2::Dlp::Domain::Signal::SERVICE> => C<6>
 
 =back
 

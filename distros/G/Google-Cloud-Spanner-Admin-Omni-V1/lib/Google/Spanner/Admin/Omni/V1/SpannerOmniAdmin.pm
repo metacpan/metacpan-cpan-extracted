@@ -1418,13 +1418,31 @@ EOF
     # Field: replica_type Type: 14 (.google.spanner.admin.omni.v1.Zone.ReplicaType)
     # Field: state Type: 14 (.google.spanner.admin.omni.v1.Zone.State)
 
-# Enum: Zone::ReplicaType
+# Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::ReplicaType
+{
+    package Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::ReplicaType;
+    use constant {
+        REPLICA_TYPE_UNSPECIFIED => 0,
+        READ_WRITE => 1,
+        WITNESS => 2,
+        READ_ONLY => 3,
+    };
+}
 our $Zone_REPLICA_TYPE_UNSPECIFIED = 0;
 our $Zone_READ_WRITE = 1;
 our $Zone_WITNESS = 2;
 our $Zone_READ_ONLY = 3;
 
-# Enum: Zone::State
+# Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::State
+{
+    package Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        READY => 1,
+        CREATING => 2,
+        DELETING => 3,
+    };
+}
 our $Zone_STATE_UNSPECIFIED = 0;
 our $Zone_READY = 1;
 our $Zone_CREATING = 2;
@@ -1438,7 +1456,16 @@ our $Zone_DELETING = 3;
     # Field: root Type: 8 ()
     # Field: state Type: 14 (.google.spanner.admin.omni.v1.Server.State)
 
-# Enum: Server::State
+# Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Server::State
+{
+    package Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Server::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        READY => 1,
+        CREATING => 2,
+        DELETING => 3,
+    };
+}
 our $Server_STATE_UNSPECIFIED = 0;
 our $Server_READY = 1;
 our $Server_CREATING = 2;
@@ -1655,7 +1682,17 @@ our $Server_DELETING = 3;
     # Field: state Type: 14 (.google.spanner.admin.omni.v1.DeleteServerMetadata.State)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: DeleteServerMetadata::State
+# Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteServerMetadata::State
+{
+    package Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteServerMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STOP_SERVING => 10,
+        COPYING_DATA => 20,
+        DRAINING_ROOT_SERVER => 25,
+        DONE => 30,
+    };
+}
 our $DeleteServerMetadata_STATE_UNSPECIFIED = 0;
 our $DeleteServerMetadata_STOP_SERVING = 10;
 our $DeleteServerMetadata_COPYING_DATA = 20;
@@ -1668,7 +1705,18 @@ our $DeleteServerMetadata_DONE = 30;
     # Field: state Type: 14 (.google.spanner.admin.omni.v1.CreateServerMetadata.State)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: CreateServerMetadata::State
+# Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateServerMetadata::State
+{
+    package Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateServerMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SETTING_UP => 10,
+        REGISTERING => 20,
+        REPLICATING_DATA => 30,
+        FINALIZING => 40,
+        DONE => 50,
+    };
+}
 our $CreateServerMetadata_STATE_UNSPECIFIED = 0;
 our $CreateServerMetadata_SETTING_UP = 10;
 our $CreateServerMetadata_REGISTERING = 20;
@@ -1682,7 +1730,18 @@ our $CreateServerMetadata_DONE = 50;
     # Field: state Type: 14 (.google.spanner.admin.omni.v1.CreateZoneMetadata.State)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: CreateZoneMetadata::State
+# Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateZoneMetadata::State
+{
+    package Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateZoneMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SETTING_UP => 10,
+        CREATING_REPLICA => 20,
+        REPLICATING_DATA => 30,
+        FINALIZING => 40,
+        DONE => 50,
+    };
+}
 our $CreateZoneMetadata_STATE_UNSPECIFIED = 0;
 our $CreateZoneMetadata_SETTING_UP = 10;
 our $CreateZoneMetadata_CREATING_REPLICA = 20;
@@ -1696,7 +1755,17 @@ our $CreateZoneMetadata_DONE = 50;
     # Field: state Type: 14 (.google.spanner.admin.omni.v1.DeleteZoneMetadata.State)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: DeleteZoneMetadata::State
+# Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteZoneMetadata::State
+{
+    package Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteZoneMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        UNREPLICATING_DATA => 10,
+        WAITING_FOR_ONGOING_BACKUP_OPERATIONS => 20,
+        DELETING_ZONE_METADATA => 30,
+        DONE => 40,
+    };
+}
 our $DeleteZoneMetadata_STATE_UNSPECIFIED = 0;
 our $DeleteZoneMetadata_UNREPLICATING_DATA = 10;
 our $DeleteZoneMetadata_WAITING_FOR_ONGOING_BACKUP_OPERATIONS = 20;
@@ -1713,7 +1782,21 @@ our $DeleteZoneMetadata_DONE = 40;
     # Field: phases Type: 11 (.google.spanner.admin.omni.v1.RolloutPhase)
     # Field: source_version Type: 9 ()
 
-# Enum: Rollout::State
+# Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State
+{
+    package Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        SCHEDULED => 2,
+        IN_PROGRESS => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+        ROLLING_BACK => 6,
+        ROLLED_BACK => 7,
+        ABORTED => 8,
+    };
+}
 our $Rollout_STATE_UNSPECIFIED = 0;
 our $Rollout_PENDING = 1;
 our $Rollout_SCHEDULED = 2;
@@ -1764,7 +1847,16 @@ our $Rollout_ABORTED = 8;
     # Fields for RotateInternalKeysRequest
     # Field: key_types Type: 14 (.google.spanner.admin.omni.v1.RotateInternalKeysRequest.KeyType)
 
-# Enum: RotateInternalKeysRequest::KeyType
+# Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::RotateInternalKeysRequest::KeyType
+{
+    package Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::RotateInternalKeysRequest::KeyType;
+    use constant {
+        KEY_TYPE_UNSPECIFIED => 0,
+        KEY_TYPE_PAGE_TOKEN_ENCRYPTION => 1,
+        KEY_TYPE_RESTART_TOKEN_SIGNING => 2,
+        KEY_TYPE_AUTHENTICATION_TOKEN_SIGNING => 3,
+    };
+}
 our $RotateInternalKeysRequest_KEY_TYPE_UNSPECIFIED = 0;
 our $RotateInternalKeysRequest_KEY_TYPE_PAGE_TOKEN_ENCRYPTION = 1;
 our $RotateInternalKeysRequest_KEY_TYPE_RESTART_TOKEN_SIGNING = 2;
@@ -1775,22 +1867,6 @@ our $RotateInternalKeysRequest_KEY_TYPE_AUTHENTICATION_TOKEN_SIGNING = 3;
 
 # === Service Client: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::OmniAdminClient ===
 package Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::OmniAdminClient;
-
-=pod
-
-=head2 Service Client: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::OmniAdminClient
-
-Client stub representing the remote C<OmniAdmin> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<spanner.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2268,11 +2344,197 @@ Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin - Compiled Protocol Buffers m
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::OmniAdminClient->new();
+    my $resp   = $client->create_location($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/spanner/admin/omni/v1/spanner_omni_admin.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::OmniAdminClient
+
+gRPC client stub for C<google.spanner.admin.omni.v1.OmniAdmin> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::OmniAdminClient->new(
+        target      => 'spanner.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_location>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.CreateLocation>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateLocationRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Location> object.
+
+=item * B<get_location>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.GetLocation>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::GetLocationRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Location> object.
+
+=item * B<list_locations>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.ListLocations>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListLocationsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListLocationsResponse> object.
+
+=item * B<delete_location>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.DeleteLocation>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteLocationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_location_distance>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.CreateLocationDistance>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateLocationDistanceRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::LocationDistance> object.
+
+=item * B<get_location_distance>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.GetLocationDistance>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::GetLocationDistanceRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::LocationDistance> object.
+
+=item * B<list_location_distances>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.ListLocationDistances>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListLocationDistancesRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListLocationDistancesResponse> object.
+
+=item * B<update_location_distance>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.UpdateLocationDistance>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::UpdateLocationDistanceRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::LocationDistance> object.
+
+=item * B<delete_location_distance>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.DeleteLocationDistance>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteLocationDistanceRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.GetZone>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::GetZoneRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone> object.
+
+=item * B<list_zones>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.ListZones>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListZonesRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListZonesResponse> object.
+
+=item * B<list_zone_operations>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.ListZoneOperations>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListZoneOperationsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListZoneOperationsResponse> object.
+
+=item * B<create_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.CreateZone>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateZoneRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.DeleteZone>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteZoneRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.CreateServer>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateServerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.GetServer>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::GetServerRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Server> object.
+
+=item * B<list_servers>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.ListServers>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListServersRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListServersResponse> object.
+
+=item * B<delete_server>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.DeleteServer>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteServerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_server_operations>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.ListServerOperations>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListServerOperationsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListServerOperationsResponse> object.
+
+=item * B<create_external_storage>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.CreateExternalStorage>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateExternalStorageRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ExternalStorage> object.
+
+=item * B<list_backup_descriptors>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.ListBackupDescriptors>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListBackupDescriptorsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListBackupDescriptorsResponse> object.
+
+=item * B<get_external_storage>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.GetExternalStorage>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::GetExternalStorageRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ExternalStorage> object.
+
+=item * B<delete_external_storage>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.DeleteExternalStorage>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteExternalStorageRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_external_storages>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.ListExternalStorages>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListExternalStoragesRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListExternalStoragesResponse> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<import_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.ImportBackup>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ImportBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_rollouts>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.ListRollouts>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListRolloutsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ListRolloutsResponse> object.
+
+=item * B<get_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.GetRollout>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::GetRolloutRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout> object.
+
+=item * B<schedule_rollout_phase>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.ScheduleRolloutPhase>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::ScheduleRolloutPhaseRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout> object.
+
+=item * B<abort_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.AbortRollout>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::AbortRolloutRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout> object.
+
+=item * B<rollback_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.RollbackRollout>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::RollbackRolloutRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout> object.
+
+=item * B<rotate_internal_keys>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.omni.v1.OmniAdmin.RotateInternalKeys>.
+Accepts a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::RotateInternalKeysRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::RotateInternalKeysResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2418,31 +2680,35 @@ Output only. The current lifecycle state of the zone.
 
 =back
 
-=head3 Enum: Zone::ReplicaType
+=head3 Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::ReplicaType
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::ReplicaType> (e.g. C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::ReplicaType::REPLICA_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REPLICA_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::ReplicaType::REPLICA_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<READ_WRITE> => C<1>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::ReplicaType::READ_WRITE> => C<1>
 
-=item * C<WITNESS> => C<2>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::ReplicaType::WITNESS> => C<2>
 
-=item * C<READ_ONLY> => C<3>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::ReplicaType::READ_ONLY> => C<3>
 
 =back
 
-=head3 Enum: Zone::State
+=head3 Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::State
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::State> (e.g. C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::State::READY> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Zone::State::DELETING> => C<3>
 
 =back
 
@@ -2503,17 +2769,19 @@ Output only. The current lifecycle state of the server.
 
 =back
 
-=head3 Enum: Server::State
+=head3 Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Server::State
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Server::State> (e.g. C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Server::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Server::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Server::State::READY> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Server::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Server::State::DELETING> => C<3>
 
 =back
 
@@ -3722,19 +3990,21 @@ successfully.
 
 =back
 
-=head3 Enum: DeleteServerMetadata::State
+=head3 Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteServerMetadata::State
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteServerMetadata::State> (e.g. C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteServerMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteServerMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STOP_SERVING> => C<10>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteServerMetadata::State::STOP_SERVING> => C<10>
 
-=item * C<COPYING_DATA> => C<20>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteServerMetadata::State::COPYING_DATA> => C<20>
 
-=item * C<DRAINING_ROOT_SERVER> => C<25>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteServerMetadata::State::DRAINING_ROOT_SERVER> => C<25>
 
-=item * C<DONE> => C<30>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteServerMetadata::State::DONE> => C<30>
 
 =back
 
@@ -3772,21 +4042,23 @@ successfully.
 
 =back
 
-=head3 Enum: CreateServerMetadata::State
+=head3 Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateServerMetadata::State
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateServerMetadata::State> (e.g. C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateServerMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateServerMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SETTING_UP> => C<10>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateServerMetadata::State::SETTING_UP> => C<10>
 
-=item * C<REGISTERING> => C<20>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateServerMetadata::State::REGISTERING> => C<20>
 
-=item * C<REPLICATING_DATA> => C<30>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateServerMetadata::State::REPLICATING_DATA> => C<30>
 
-=item * C<FINALIZING> => C<40>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateServerMetadata::State::FINALIZING> => C<40>
 
-=item * C<DONE> => C<50>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateServerMetadata::State::DONE> => C<50>
 
 =back
 
@@ -3824,21 +4096,23 @@ successfully.
 
 =back
 
-=head3 Enum: CreateZoneMetadata::State
+=head3 Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateZoneMetadata::State
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateZoneMetadata::State> (e.g. C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateZoneMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateZoneMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SETTING_UP> => C<10>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateZoneMetadata::State::SETTING_UP> => C<10>
 
-=item * C<CREATING_REPLICA> => C<20>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateZoneMetadata::State::CREATING_REPLICA> => C<20>
 
-=item * C<REPLICATING_DATA> => C<30>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateZoneMetadata::State::REPLICATING_DATA> => C<30>
 
-=item * C<FINALIZING> => C<40>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateZoneMetadata::State::FINALIZING> => C<40>
 
-=item * C<DONE> => C<50>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::CreateZoneMetadata::State::DONE> => C<50>
 
 =back
 
@@ -3876,19 +4150,21 @@ successfully.
 
 =back
 
-=head3 Enum: DeleteZoneMetadata::State
+=head3 Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteZoneMetadata::State
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteZoneMetadata::State> (e.g. C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteZoneMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteZoneMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<UNREPLICATING_DATA> => C<10>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteZoneMetadata::State::UNREPLICATING_DATA> => C<10>
 
-=item * C<WAITING_FOR_ONGOING_BACKUP_OPERATIONS> => C<20>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteZoneMetadata::State::WAITING_FOR_ONGOING_BACKUP_OPERATIONS> => C<20>
 
-=item * C<DELETING_ZONE_METADATA> => C<30>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteZoneMetadata::State::DELETING_ZONE_METADATA> => C<30>
 
-=item * C<DONE> => C<40>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::DeleteZoneMetadata::State::DONE> => C<40>
 
 =back
 
@@ -3947,27 +4223,29 @@ Immutable. The version deployed before this rollout started.
 
 =back
 
-=head3 Enum: Rollout::State
+=head3 Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State> (e.g. C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State::PENDING> => C<1>
 
-=item * C<SCHEDULED> => C<2>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State::SCHEDULED> => C<2>
 
-=item * C<IN_PROGRESS> => C<3>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State::IN_PROGRESS> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State::FAILED> => C<5>
 
-=item * C<ROLLING_BACK> => C<6>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State::ROLLING_BACK> => C<6>
 
-=item * C<ROLLED_BACK> => C<7>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State::ROLLED_BACK> => C<7>
 
-=item * C<ABORTED> => C<8>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::Rollout::State::ABORTED> => C<8>
 
 =back
 
@@ -4185,17 +4463,19 @@ rotated.
 
 =back
 
-=head3 Enum: RotateInternalKeysRequest::KeyType
+=head3 Enum: Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::RotateInternalKeysRequest::KeyType
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::RotateInternalKeysRequest::KeyType> (e.g. C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::RotateInternalKeysRequest::KeyType::KEY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KEY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::RotateInternalKeysRequest::KeyType::KEY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<KEY_TYPE_PAGE_TOKEN_ENCRYPTION> => C<1>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::RotateInternalKeysRequest::KeyType::KEY_TYPE_PAGE_TOKEN_ENCRYPTION> => C<1>
 
-=item * C<KEY_TYPE_RESTART_TOKEN_SIGNING> => C<2>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::RotateInternalKeysRequest::KeyType::KEY_TYPE_RESTART_TOKEN_SIGNING> => C<2>
 
-=item * C<KEY_TYPE_AUTHENTICATION_TOKEN_SIGNING> => C<3>
+=item * C<Google::Spanner::Admin::Omni::V1::SpannerOmniAdmin::RotateInternalKeysRequest::KeyType::KEY_TYPE_AUTHENTICATION_TOKEN_SIGNING> => C<3>
 
 =back
 

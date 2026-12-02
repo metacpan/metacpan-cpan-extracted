@@ -1,5 +1,8 @@
 %module{Google::ProtocolBuffers::Dynamic};
 
+%{
+# work around XS++ bug that was fine in earlier versions of ExtUtils::ParseXS
+%}
 #include "perl_unpollute.h"
 #include "dynamic.h"
 

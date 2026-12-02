@@ -717,6 +717,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Bigtable::Admin::V2::Table::RestoreSourceType ===
+{
+    package Google::Bigtable::Admin::V2::Table::RestoreSourceType;
+    use constant {
+        RESTORE_SOURCE_TYPE_UNSPECIFIED => 0,
+        BACKUP => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Bigtable::Admin::V2::Table::RestoreInfo ===
@@ -742,12 +751,31 @@ EOF
     # Field: tiered_storage_config Type: 11 (.google.bigtable.admin.v2.TieredStorageConfig)
     # Field: row_key_schema Type: 11 (.google.bigtable.admin.v2.Type.Struct)
 
-# Enum: Table::TimestampGranularity
+# Enum: Google::Bigtable::Admin::V2::Table::Table::TimestampGranularity
+{
+    package Google::Bigtable::Admin::V2::Table::Table::TimestampGranularity;
+    use constant {
+        TIMESTAMP_GRANULARITY_UNSPECIFIED => 0,
+        MILLIS => 1,
+        MICROS => 2,
+    };
+}
 our $Table_TIMESTAMP_GRANULARITY_UNSPECIFIED = 0;
 our $Table_MILLIS = 1;
 our $Table_MICROS = 2;
 
-# Enum: Table::View
+# Enum: Google::Bigtable::Admin::V2::Table::Table::View
+{
+    package Google::Bigtable::Admin::V2::Table::Table::View;
+    use constant {
+        VIEW_UNSPECIFIED => 0,
+        NAME_ONLY => 1,
+        SCHEMA_VIEW => 2,
+        REPLICATION_VIEW => 3,
+        ENCRYPTION_VIEW => 5,
+        FULL => 4,
+    };
+}
 our $Table_VIEW_UNSPECIFIED = 0;
 our $Table_NAME_ONLY = 1;
 our $Table_SCHEMA_VIEW = 2;
@@ -762,7 +790,16 @@ our $Table_FULL = 4;
     # Field: etag Type: 9 ()
     # Field: deletion_protection Type: 8 ()
 
-# Enum: AuthorizedView::ResponseView
+# Enum: Google::Bigtable::Admin::V2::Table::AuthorizedView::ResponseView
+{
+    package Google::Bigtable::Admin::V2::Table::AuthorizedView::ResponseView;
+    use constant {
+        RESPONSE_VIEW_UNSPECIFIED => 0,
+        NAME_ONLY => 1,
+        BASIC => 2,
+        FULL => 3,
+    };
+}
 our $AuthorizedView_RESPONSE_VIEW_UNSPECIFIED = 0;
 our $AuthorizedView_NAME_ONLY = 1;
 our $AuthorizedView_BASIC = 2;
@@ -786,7 +823,15 @@ our $AuthorizedView_FULL = 3;
     # Field: encryption_status Type: 11 (.google.rpc.Status)
     # Field: kms_key_version Type: 9 ()
 
-# Enum: EncryptionInfo::EncryptionType
+# Enum: Google::Bigtable::Admin::V2::Table::EncryptionInfo::EncryptionType
+{
+    package Google::Bigtable::Admin::V2::Table::EncryptionInfo::EncryptionType;
+    use constant {
+        ENCRYPTION_TYPE_UNSPECIFIED => 0,
+        GOOGLE_DEFAULT_ENCRYPTION => 1,
+        CUSTOMER_MANAGED_ENCRYPTION => 2,
+    };
+}
 our $EncryptionInfo_ENCRYPTION_TYPE_UNSPECIFIED = 0;
 our $EncryptionInfo_GOOGLE_DEFAULT_ENCRYPTION = 1;
 our $EncryptionInfo_CUSTOMER_MANAGED_ENCRYPTION = 2;
@@ -801,7 +846,15 @@ our $EncryptionInfo_CUSTOMER_MANAGED_ENCRYPTION = 2;
     # Field: state Type: 14 (.google.bigtable.admin.v2.Snapshot.State)
     # Field: description Type: 9 ()
 
-# Enum: Snapshot::State
+# Enum: Google::Bigtable::Admin::V2::Table::Snapshot::State
+{
+    package Google::Bigtable::Admin::V2::Table::Snapshot::State;
+    use constant {
+        STATE_NOT_KNOWN => 0,
+        READY => 1,
+        CREATING => 2,
+    };
+}
 our $Snapshot_STATE_NOT_KNOWN = 0;
 our $Snapshot_READY = 1;
 our $Snapshot_CREATING = 2;
@@ -820,12 +873,28 @@ our $Snapshot_CREATING = 2;
     # Field: backup_type Type: 14 (.google.bigtable.admin.v2.Backup.BackupType)
     # Field: hot_to_standard_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Backup::State
+# Enum: Google::Bigtable::Admin::V2::Table::Backup::State
+{
+    package Google::Bigtable::Admin::V2::Table::Backup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+    };
+}
 our $Backup_STATE_UNSPECIFIED = 0;
 our $Backup_CREATING = 1;
 our $Backup_READY = 2;
 
-# Enum: Backup::BackupType
+# Enum: Google::Bigtable::Admin::V2::Table::Backup::BackupType
+{
+    package Google::Bigtable::Admin::V2::Table::Backup::BackupType;
+    use constant {
+        BACKUP_TYPE_UNSPECIFIED => 0,
+        STANDARD => 1,
+        HOT => 2,
+    };
+}
 our $Backup_BACKUP_TYPE_UNSPECIFIED = 0;
 our $Backup_STANDARD = 1;
 our $Backup_HOT = 2;
@@ -895,6 +964,20 @@ Google::Bigtable::Admin::V2::Table - Compiled Protocol Buffers messages for goog
 Auto-generated L<Protobuf> message classes compiled from C<google/bigtable/admin/v2/table.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Bigtable::Admin::V2::Table::RestoreSourceType
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Table::RestoreSourceType> (e.g. C<Google::Bigtable::Admin::V2::Table::RestoreSourceType::RESTORE_SOURCE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Bigtable::Admin::V2::Table::RestoreSourceType::RESTORE_SOURCE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Bigtable::Admin::V2::Table::RestoreSourceType::BACKUP> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -1109,33 +1192,37 @@ columns names or types) is currently unsupported.
 
 =back
 
-=head3 Enum: Table::TimestampGranularity
+=head3 Enum: Google::Bigtable::Admin::V2::Table::Table::TimestampGranularity
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Table::Table::TimestampGranularity> (e.g. C<Google::Bigtable::Admin::V2::Table::Table::TimestampGranularity::TIMESTAMP_GRANULARITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIMESTAMP_GRANULARITY_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Table::Table::TimestampGranularity::TIMESTAMP_GRANULARITY_UNSPECIFIED> => C<0>
 
-=item * C<MILLIS> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Table::Table::TimestampGranularity::MILLIS> => C<1>
 
-=item * C<MICROS> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Table::Table::TimestampGranularity::MICROS> => C<2>
 
 =back
 
-=head3 Enum: Table::View
+=head3 Enum: Google::Bigtable::Admin::V2::Table::Table::View
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Table::Table::View> (e.g. C<Google::Bigtable::Admin::V2::Table::Table::View::VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Table::Table::View::VIEW_UNSPECIFIED> => C<0>
 
-=item * C<NAME_ONLY> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Table::Table::View::NAME_ONLY> => C<1>
 
-=item * C<SCHEMA_VIEW> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Table::Table::View::SCHEMA_VIEW> => C<2>
 
-=item * C<REPLICATION_VIEW> => C<3>
+=item * C<Google::Bigtable::Admin::V2::Table::Table::View::REPLICATION_VIEW> => C<3>
 
-=item * C<ENCRYPTION_VIEW> => C<5>
+=item * C<Google::Bigtable::Admin::V2::Table::Table::View::ENCRYPTION_VIEW> => C<5>
 
-=item * C<FULL> => C<4>
+=item * C<Google::Bigtable::Admin::V2::Table::Table::View::FULL> => C<4>
 
 =back
 
@@ -1183,17 +1270,19 @@ AuthorizedView has this bit set.
 
 =back
 
-=head3 Enum: AuthorizedView::ResponseView
+=head3 Enum: Google::Bigtable::Admin::V2::Table::AuthorizedView::ResponseView
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Table::AuthorizedView::ResponseView> (e.g. C<Google::Bigtable::Admin::V2::Table::AuthorizedView::ResponseView::RESPONSE_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESPONSE_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Table::AuthorizedView::ResponseView::RESPONSE_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<NAME_ONLY> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Table::AuthorizedView::ResponseView::NAME_ONLY> => C<1>
 
-=item * C<BASIC> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Table::AuthorizedView::ResponseView::BASIC> => C<2>
 
-=item * C<FULL> => C<3>
+=item * C<Google::Bigtable::Admin::V2::Table::AuthorizedView::ResponseView::FULL> => C<3>
 
 =back
 
@@ -1309,15 +1398,17 @@ cluster that is in use for the data underlying this table.
 
 =back
 
-=head3 Enum: EncryptionInfo::EncryptionType
+=head3 Enum: Google::Bigtable::Admin::V2::Table::EncryptionInfo::EncryptionType
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Table::EncryptionInfo::EncryptionType> (e.g. C<Google::Bigtable::Admin::V2::Table::EncryptionInfo::EncryptionType::ENCRYPTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENCRYPTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Table::EncryptionInfo::EncryptionType::ENCRYPTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_DEFAULT_ENCRYPTION> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Table::EncryptionInfo::EncryptionType::GOOGLE_DEFAULT_ENCRYPTION> => C<1>
 
-=item * C<CUSTOMER_MANAGED_ENCRYPTION> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Table::EncryptionInfo::EncryptionType::CUSTOMER_MANAGED_ENCRYPTION> => C<2>
 
 =back
 
@@ -1388,15 +1479,17 @@ Description of the snapshot.
 
 =back
 
-=head3 Enum: Snapshot::State
+=head3 Enum: Google::Bigtable::Admin::V2::Table::Snapshot::State
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Table::Snapshot::State> (e.g. C<Google::Bigtable::Admin::V2::Table::Snapshot::State::STATE_NOT_KNOWN>).
 
 =over 4
 
-=item * C<STATE_NOT_KNOWN> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Table::Snapshot::State::STATE_NOT_KNOWN> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Table::Snapshot::State::READY> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Table::Snapshot::State::CREATING> => C<2>
 
 =back
 
@@ -1510,27 +1603,31 @@ standard backup, attempting to set this field will fail the request.
 
 =back
 
-=head3 Enum: Backup::State
+=head3 Enum: Google::Bigtable::Admin::V2::Table::Backup::State
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Table::Backup::State> (e.g. C<Google::Bigtable::Admin::V2::Table::Backup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Table::Backup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Table::Backup::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Table::Backup::State::READY> => C<2>
 
 =back
 
-=head3 Enum: Backup::BackupType
+=head3 Enum: Google::Bigtable::Admin::V2::Table::Backup::BackupType
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Table::Backup::BackupType> (e.g. C<Google::Bigtable::Admin::V2::Table::Backup::BackupType::BACKUP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKUP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Table::Backup::BackupType::BACKUP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Table::Backup::BackupType::STANDARD> => C<1>
 
-=item * C<HOT> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Table::Backup::BackupType::HOT> => C<2>
 
 =back
 

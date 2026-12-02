@@ -11,11 +11,11 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Logging::V2::LogEntry;
-use Google::Logging::V2::LoggingConfig;
 use Google::Logging::V2::LoggingMetrics;
+use Google::Logging::V2::LoggingConfig;
 use Google::Logging::V2::Logging;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

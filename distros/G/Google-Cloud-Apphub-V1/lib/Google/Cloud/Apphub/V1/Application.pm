@@ -158,7 +158,16 @@ EOF
     # Field: application_properties Type: 11 (.google.cloud.apphub.v1.ApplicationProperties)
     # Field: application_type Type: 11 (.google.cloud.apphub.v1.ApplicationType)
 
-# Enum: Application::State
+# Enum: Google::Cloud::Apphub::V1::Application::Application::State
+{
+    package Google::Cloud::Apphub::V1::Application::Application::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+    };
+}
 our $Application_STATE_UNSPECIFIED = 0;
 our $Application_CREATING = 1;
 our $Application_ACTIVE = 2;
@@ -168,7 +177,14 @@ our $Application_DELETING = 3;
     # Fields for ApplicationType
     # Field: type Type: 14 (.google.cloud.apphub.v1.ApplicationType.Type)
 
-# Enum: ApplicationType::Type
+# Enum: Google::Cloud::Apphub::V1::Application::ApplicationType::Type
+{
+    package Google::Cloud::Apphub::V1::Application::ApplicationType::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        AI_APPLICATION => 1,
+    };
+}
 our $ApplicationType_TYPE_UNSPECIFIED = 0;
 our $ApplicationType_AI_APPLICATION = 1;
 
@@ -176,7 +192,16 @@ our $ApplicationType_AI_APPLICATION = 1;
     # Fields for Scope
     # Field: type Type: 14 (.google.cloud.apphub.v1.Scope.Type)
 
-# Enum: Scope::Type
+# Enum: Google::Cloud::Apphub::V1::Application::Scope::Type
+{
+    package Google::Cloud::Apphub::V1::Application::Scope::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        REGIONAL => 1,
+        GLOBAL => 2,
+        MULTI_REGIONAL => 3,
+    };
+}
 our $Scope_TYPE_UNSPECIFIED = 0;
 our $Scope_REGIONAL = 1;
 our $Scope_GLOBAL = 2;
@@ -312,17 +337,19 @@ Output only. Application type.
 
 =back
 
-=head3 Enum: Application::State
+=head3 Enum: Google::Cloud::Apphub::V1::Application::Application::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apphub::V1::Application::Application::State> (e.g. C<Google::Cloud::Apphub::V1::Application::Application::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apphub::V1::Application::Application::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Apphub::V1::Application::Application::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Apphub::V1::Application::Application::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Apphub::V1::Application::Application::State::DELETING> => C<3>
 
 =back
 
@@ -344,13 +371,15 @@ The type of the application.
 
 =back
 
-=head3 Enum: ApplicationType::Type
+=head3 Enum: Google::Cloud::Apphub::V1::Application::ApplicationType::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Apphub::V1::Application::ApplicationType::Type> (e.g. C<Google::Cloud::Apphub::V1::Application::ApplicationType::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apphub::V1::Application::ApplicationType::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AI_APPLICATION> => C<1>
+=item * C<Google::Cloud::Apphub::V1::Application::ApplicationType::Type::AI_APPLICATION> => C<1>
 
 =back
 
@@ -372,17 +401,19 @@ Required. Scope Type.
 
 =back
 
-=head3 Enum: Scope::Type
+=head3 Enum: Google::Cloud::Apphub::V1::Application::Scope::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Apphub::V1::Application::Scope::Type> (e.g. C<Google::Cloud::Apphub::V1::Application::Scope::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apphub::V1::Application::Scope::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<REGIONAL> => C<1>
+=item * C<Google::Cloud::Apphub::V1::Application::Scope::Type::REGIONAL> => C<1>
 
-=item * C<GLOBAL> => C<2>
+=item * C<Google::Cloud::Apphub::V1::Application::Scope::Type::GLOBAL> => C<2>
 
-=item * C<MULTI_REGIONAL> => C<3>
+=item * C<Google::Cloud::Apphub::V1::Application::Scope::Type::MULTI_REGIONAL> => C<3>
 
 =back
 

@@ -123,6 +123,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Oracledatabase::V1::Common::ComputeModel ===
+{
+    package Google::Cloud::Oracledatabase::V1::Common::ComputeModel;
+    use constant {
+        COMPUTE_MODEL_UNSPECIFIED => 0,
+        COMPUTE_MODEL_ECPU => 1,
+        COMPUTE_MODEL_OCPU => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Oracledatabase::V1::Common::CustomerContact ===
@@ -137,7 +147,17 @@ EOF
     # Field: identity_connector_id Type: 9 ()
     # Field: lifecycle_state_details Type: 9 ()
 
-# Enum: IdentityConnector::ConnectionState
+# Enum: Google::Cloud::Oracledatabase::V1::Common::IdentityConnector::ConnectionState
+{
+    package Google::Cloud::Oracledatabase::V1::Common::IdentityConnector::ConnectionState;
+    use constant {
+        CONNECTION_STATE_UNSPECIFIED => 0,
+        CONNECTED => 1,
+        PARTIALLY_CONNECTED => 2,
+        DISCONNECTED => 3,
+        UNKNOWN => 4,
+    };
+}
 our $IdentityConnector_CONNECTION_STATE_UNSPECIFIED = 0;
 our $IdentityConnector_CONNECTED = 1;
 our $IdentityConnector_PARTIALLY_CONNECTED = 2;
@@ -183,6 +203,22 @@ Google::Cloud::Oracledatabase::V1::Common - Compiled Protocol Buffers messages f
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/oracledatabase/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Oracledatabase::V1::Common::ComputeModel
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::Common::ComputeModel> (e.g. C<Google::Cloud::Oracledatabase::V1::Common::ComputeModel::COMPUTE_MODEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Oracledatabase::V1::Common::ComputeModel::COMPUTE_MODEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Oracledatabase::V1::Common::ComputeModel::COMPUTE_MODEL_ECPU> => C<1>
+
+=item * C<Google::Cloud::Oracledatabase::V1::Common::ComputeModel::COMPUTE_MODEL_OCPU> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -258,19 +294,21 @@ Output only. Additional information about the current lifecycle state.
 
 =back
 
-=head3 Enum: IdentityConnector::ConnectionState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::Common::IdentityConnector::ConnectionState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::Common::IdentityConnector::ConnectionState> (e.g. C<Google::Cloud::Oracledatabase::V1::Common::IdentityConnector::ConnectionState::CONNECTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::Common::IdentityConnector::ConnectionState::CONNECTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<CONNECTED> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::Common::IdentityConnector::ConnectionState::CONNECTED> => C<1>
 
-=item * C<PARTIALLY_CONNECTED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::Common::IdentityConnector::ConnectionState::PARTIALLY_CONNECTED> => C<2>
 
-=item * C<DISCONNECTED> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::Common::IdentityConnector::ConnectionState::DISCONNECTED> => C<3>
 
-=item * C<UNKNOWN> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::Common::IdentityConnector::ConnectionState::UNKNOWN> => C<4>
 
 =back
 

@@ -1214,7 +1214,15 @@ EOF
     # Field: place_id Type: 9 ()
     # Field: user_attributes Type: 11 (.google.cloud.retail.v2.SearchRequest.UserAttributesEntry)
 
-# Enum: SearchRequest::SearchMode
+# Enum: Google::Cloud::Retail::V2::SearchService::SearchRequest::SearchMode
+{
+    package Google::Cloud::Retail::V2::SearchService::SearchRequest::SearchMode;
+    use constant {
+        SEARCH_MODE_UNSPECIFIED => 0,
+        PRODUCT_SEARCH_ONLY => 1,
+        FACETED_SEARCH_ONLY => 2,
+    };
+}
 our $SearchRequest_SEARCH_MODE_UNSPECIFIED = 0;
 our $SearchRequest_PRODUCT_SEARCH_ONLY = 1;
 our $SearchRequest_FACETED_SEARCH_ONLY = 2;
@@ -1243,22 +1251,6 @@ our $SearchRequest_FACETED_SEARCH_ONLY = 2;
 
 # === Service Client: Google::Cloud::Retail::V2::SearchService::SearchServiceClient ===
 package Google::Cloud::Retail::V2::SearchService::SearchServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Retail::V2::SearchService::SearchServiceClient
-
-Client stub representing the remote C<SearchService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<retail.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1321,11 +1313,37 @@ Google::Cloud::Retail::V2::SearchService - Compiled Protocol Buffers messages fo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Retail::V2::SearchService::SearchServiceClient->new();
+    my $resp   = $client->search($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/retail/v2/search_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Retail::V2::SearchService::SearchServiceClient
+
+gRPC client stub for C<google.cloud.retail.v2.SearchService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Retail::V2::SearchService::SearchServiceClient->new(
+        target      => 'retail.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<search>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.SearchService.Search>.
+Accepts a C<Google::Cloud::Retail::V2::SearchService::SearchRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::SearchService::SearchResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1818,15 +1836,17 @@ Example:
 
 =back
 
-=head3 Enum: SearchRequest::SearchMode
+=head3 Enum: Google::Cloud::Retail::V2::SearchService::SearchRequest::SearchMode
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::SearchService::SearchRequest::SearchMode> (e.g. C<Google::Cloud::Retail::V2::SearchService::SearchRequest::SearchMode::SEARCH_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEARCH_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::SearchService::SearchRequest::SearchMode::SEARCH_MODE_UNSPECIFIED> => C<0>
 
-=item * C<PRODUCT_SEARCH_ONLY> => C<1>
+=item * C<Google::Cloud::Retail::V2::SearchService::SearchRequest::SearchMode::PRODUCT_SEARCH_ONLY> => C<1>
 
-=item * C<FACETED_SEARCH_ONLY> => C<2>
+=item * C<Google::Cloud::Retail::V2::SearchService::SearchRequest::SearchMode::FACETED_SEARCH_ONLY> => C<2>
 
 =back
 

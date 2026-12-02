@@ -1,0 +1,57 @@
+msgid "Liveman::RC - создаёт и считывает конфигурационный файл `livemanrc.md`"
+msgstr "Liveman::RC - creates and reads the configuration file `livemanrc.md`"
+
+msgid "Файл livemanrc.md является:"
+msgstr "The livemanrc.md file is:"
+
+msgid "Модуль отвечает за `livemanrc.md` – файл с опциями по умолчанию для `liveman`."
+msgstr "The module is responsible for `livemanrc.md` - a file with default options for `liveman`."
+
+msgid "Файл содержит секцию `# OPTIONS`, в которой каждая опция записана пунктом списка с чекбоксом:"
+msgstr "The file contains a section `#OPTIONS`, in which each option is written as a list item with a checkbox:"
+
+msgid ""
+"* `[X]` – опция применяется;\n"
+"* `[ ]` – опция не применяется;\n"
+"* `[X] option: value` – опция применяется со значением `value` (для нелогических опций)."
+msgstr ""
+"* `[X]` - the option is applied;\n"
+"* `[ ]` - option is not used;\n"
+"* `[X] option: value` - the option is applied with the value `value` (for non-boolean options)."
+
+msgid "Опции командной строки (`-w`/`-W`, `-v`/`-V`) переопределяют значения из файла."
+msgstr "Command line options (`-w`/`-W`, `-v`/`-V`) override values from the file."
+
+msgid "Конструктор. Инициализирует известные опции (`option`) и их описания (`remark`):"
+msgstr "Constructor. Initializes known options (`option`) and their descriptions (`remark`):"
+
+msgid "Можно создавать с другим путём к файлу:"
+msgstr "You can create with a different path to the file:"
+
+msgid "Возвращает путь к конфигурационному файлу (по умолчанию `livemanrc.md`):"
+msgstr "Returns the path to the configuration file (default `livemanrc.md`):"
+
+msgid "Считывает `livemanrc.md` (если он есть) и заполняет `option` значениями из секции `# OPTIONS`. Если файла нет – ничего не меняет."
+msgstr "Reads `livemanrc.md` (if it exists) and fills `option` with the values from the `#OPTIONS` section. If the file does not exist, it does not change anything."
+
+msgid "Отсутствующие в файле опции сохраняют значения по умолчанию. Неизвестная опция вызывает предупреждение."
+msgstr "Options missing from the file retain their default values. An unknown option causes a warning."
+
+msgid "Создаёт `livemanrc.md`, если его нет, или дописывает в секцию `# OPTIONS` недостающие опции, не трогая уже описанные."
+msgstr "Creates `livemanrc.md` if it does not exist, or adds missing options to the `# OPTIONS` section, without touching those already described."
+
+msgid "Создание с нуля – файл содержит все известные опции:"
+msgstr "Creation from scratch - the file contains all known options:"
+
+msgid "Дописывание недостающей опции в существующую секцию:"
+msgstr "Adding the missing option to an existing section:"
+
+msgid "Повторный вызов `update` идемпотентен:"
+msgstr "The repeated call to `update` is idempotent:"
+
+msgid "⚖ **GPLv3**"
+msgstr "⚖ **GPLv3**"
+
+msgid "The Liveman::RC module is copyright © 2026 Yaroslav O. Kosmina. Rusland. All rights reserved."
+msgstr "The Liveman::RC module is copyright © 2026 Yaroslav O. Kosmina. Rusland. All rights reserved."
+

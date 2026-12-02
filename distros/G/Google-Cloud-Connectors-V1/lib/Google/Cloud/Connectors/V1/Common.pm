@@ -228,6 +228,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Connectors::V1::Common::LaunchStage ===
+{
+    package Google::Cloud::Connectors::V1::Common::LaunchStage;
+    use constant {
+        LAUNCH_STAGE_UNSPECIFIED => 0,
+        PREVIEW => 1,
+        GA => 2,
+        DEPRECATED => 3,
+        PRIVATE_PREVIEW => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Connectors::V1::Common::OperationMetadata ===
@@ -254,7 +266,19 @@ EOF
     # Field: state Type: 14 (.google.cloud.connectors.v1.ConfigVariableTemplate.State)
     # Field: is_advanced Type: 8 ()
 
-# Enum: ConfigVariableTemplate::ValueType
+# Enum: Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::ValueType
+{
+    package Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::ValueType;
+    use constant {
+        VALUE_TYPE_UNSPECIFIED => 0,
+        STRING => 1,
+        INT => 2,
+        BOOL => 3,
+        SECRET => 4,
+        ENUM => 5,
+        AUTHORIZATION_CODE => 6,
+    };
+}
 our $ConfigVariableTemplate_VALUE_TYPE_UNSPECIFIED = 0;
 our $ConfigVariableTemplate_STRING = 1;
 our $ConfigVariableTemplate_INT = 2;
@@ -263,7 +287,15 @@ our $ConfigVariableTemplate_SECRET = 4;
 our $ConfigVariableTemplate_ENUM = 5;
 our $ConfigVariableTemplate_AUTHORIZATION_CODE = 6;
 
-# Enum: ConfigVariableTemplate::State
+# Enum: Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::State
+{
+    package Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        DEPRECATED => 2,
+    };
+}
 our $ConfigVariableTemplate_STATE_UNSPECIFIED = 0;
 our $ConfigVariableTemplate_ACTIVE = 1;
 our $ConfigVariableTemplate_DEPRECATED = 2;
@@ -292,7 +324,14 @@ our $ConfigVariableTemplate_DEPRECATED = 2;
     # Field: resource Type: 11 (.google.cloud.connectors.v1.RoleGrant.Resource)
     # Field: helper_text_template Type: 9 ()
 
-# Enum: RoleGrant::Principal
+# Enum: Google::Cloud::Connectors::V1::Common::RoleGrant::Principal
+{
+    package Google::Cloud::Connectors::V1::Common::RoleGrant::Principal;
+    use constant {
+        PRINCIPAL_UNSPECIFIED => 0,
+        CONNECTOR_SA => 1,
+    };
+}
 our $RoleGrant_PRINCIPAL_UNSPECIFIED = 0;
 our $RoleGrant_CONNECTOR_SA = 1;
 
@@ -339,6 +378,26 @@ Google::Cloud::Connectors::V1::Common - Compiled Protocol Buffers messages for g
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/connectors/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Connectors::V1::Common::LaunchStage
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::Common::LaunchStage> (e.g. C<Google::Cloud::Connectors::V1::Common::LaunchStage::LAUNCH_STAGE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Connectors::V1::Common::LaunchStage::LAUNCH_STAGE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Connectors::V1::Common::LaunchStage::PREVIEW> => C<1>
+
+=item * C<Google::Cloud::Connectors::V1::Common::LaunchStage::GA> => C<2>
+
+=item * C<Google::Cloud::Connectors::V1::Common::LaunchStage::DEPRECATED> => C<3>
+
+=item * C<Google::Cloud::Connectors::V1::Common::LaunchStage::PRIVATE_PREVIEW> => C<5>
+
+=back
 
 =head1 MESSAGES
 
@@ -483,35 +542,39 @@ Indicates if current template is part of advanced settings
 
 =back
 
-=head3 Enum: ConfigVariableTemplate::ValueType
+=head3 Enum: Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::ValueType
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::ValueType> (e.g. C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::ValueType::VALUE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VALUE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::ValueType::VALUE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<1>
+=item * C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::ValueType::STRING> => C<1>
 
-=item * C<INT> => C<2>
+=item * C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::ValueType::INT> => C<2>
 
-=item * C<BOOL> => C<3>
+=item * C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::ValueType::BOOL> => C<3>
 
-=item * C<SECRET> => C<4>
+=item * C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::ValueType::SECRET> => C<4>
 
-=item * C<ENUM> => C<5>
+=item * C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::ValueType::ENUM> => C<5>
 
-=item * C<AUTHORIZATION_CODE> => C<6>
+=item * C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::ValueType::AUTHORIZATION_CODE> => C<6>
 
 =back
 
-=head3 Enum: ConfigVariableTemplate::State
+=head3 Enum: Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::State
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::State> (e.g. C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::State::ACTIVE> => C<1>
 
-=item * C<DEPRECATED> => C<2>
+=item * C<Google::Cloud::Connectors::V1::Common::ConfigVariableTemplate::State::DEPRECATED> => C<2>
 
 =back
 
@@ -641,13 +704,15 @@ Template that UI can use to provide helper text to customers.
 
 =back
 
-=head3 Enum: RoleGrant::Principal
+=head3 Enum: Google::Cloud::Connectors::V1::Common::RoleGrant::Principal
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::Common::RoleGrant::Principal> (e.g. C<Google::Cloud::Connectors::V1::Common::RoleGrant::Principal::PRINCIPAL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PRINCIPAL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Connectors::V1::Common::RoleGrant::Principal::PRINCIPAL_UNSPECIFIED> => C<0>
 
-=item * C<CONNECTOR_SA> => C<1>
+=item * C<Google::Cloud::Connectors::V1::Common::RoleGrant::Principal::CONNECTOR_SA> => C<1>
 
 =back
 

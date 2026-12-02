@@ -37,7 +37,7 @@ requires:
 resources:
   homepage: https://github.com/ology/MIDI-Device
   repository: https://github.com/ology/MIDI-Device.git
-version: '0.0304'
+version: '0.0305'
 x_Dist_Zilla:
   perl:
     version: '5.044000'

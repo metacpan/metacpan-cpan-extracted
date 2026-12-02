@@ -688,12 +688,27 @@ EOF
     # Field: thinking_mode Type: 14 (.google.cloud.geminidataanalytics.v1.ChatRequest.ThinkingMode)
     # Field: model Type: 14 (.google.cloud.geminidataanalytics.v1.ChatRequest.Model)
 
-# Enum: ChatRequest::ThinkingMode
+# Enum: Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::ThinkingMode
+{
+    package Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::ThinkingMode;
+    use constant {
+        THINKING_MODE_UNSPECIFIED => 0,
+        FAST => 1,
+        THINKING => 2,
+    };
+}
 our $ChatRequest_THINKING_MODE_UNSPECIFIED = 0;
 our $ChatRequest_FAST = 1;
 our $ChatRequest_THINKING = 2;
 
-# Enum: ChatRequest::Model
+# Enum: Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::Model
+{
+    package Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::Model;
+    use constant {
+        MODEL_UNSPECIFIED => 0,
+        LATEST_GA_MODEL => 1,
+    };
+}
 our $ChatRequest_MODEL_UNSPECIFIED = 0;
 our $ChatRequest_LATEST_GA_MODEL = 1;
 
@@ -702,7 +717,15 @@ our $ChatRequest_LATEST_GA_MODEL = 1;
     # Field: data_agent Type: 9 ()
     # Field: context_version Type: 14 (.google.cloud.geminidataanalytics.v1.DataAgentContext.ContextVersion)
 
-# Enum: DataAgentContext::ContextVersion
+# Enum: Google::Cloud::Geminidataanalytics::V1::DataChatService::DataAgentContext::ContextVersion
+{
+    package Google::Cloud::Geminidataanalytics::V1::DataChatService::DataAgentContext::ContextVersion;
+    use constant {
+        CONTEXT_VERSION_UNSPECIFIED => 0,
+        STAGING => 1,
+        PUBLISHED => 2,
+    };
+}
 our $DataAgentContext_CONTEXT_VERSION_UNSPECIFIED = 0;
 our $DataAgentContext_STAGING = 1;
 our $DataAgentContext_PUBLISHED = 2;
@@ -751,7 +774,17 @@ our $DataAgentContext_PUBLISHED = 2;
     # Field: text_type Type: 14 (.google.cloud.geminidataanalytics.v1.TextMessage.TextType)
     # Field: thought_signature Type: 12 ()
 
-# Enum: TextMessage::TextType
+# Enum: Google::Cloud::Geminidataanalytics::V1::DataChatService::TextMessage::TextType
+{
+    package Google::Cloud::Geminidataanalytics::V1::DataChatService::TextMessage::TextType;
+    use constant {
+        TEXT_TYPE_UNSPECIFIED => 0,
+        FINAL_RESPONSE => 1,
+        THOUGHT => 2,
+        PROGRESS => 3,
+        FOLLOWUP_QUESTIONS => 4,
+    };
+}
 our $TextMessage_TEXT_TYPE_UNSPECIFIED = 0;
 our $TextMessage_FINAL_RESPONSE = 1;
 our $TextMessage_THOUGHT = 2;
@@ -854,22 +887,6 @@ our $TextMessage_FOLLOWUP_QUESTIONS = 4;
 
 # === Service Client: Google::Cloud::Geminidataanalytics::V1::DataChatService::DataChatServiceClient ===
 package Google::Cloud::Geminidataanalytics::V1::DataChatService::DataChatServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Geminidataanalytics::V1::DataChatService::DataChatServiceClient
-
-Client stub representing the remote C<DataChatService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<geminidataanalytics.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1012,11 +1029,67 @@ Google::Cloud::Geminidataanalytics::V1::DataChatService - Compiled Protocol Buff
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Geminidataanalytics::V1::DataChatService::DataChatServiceClient->new();
+    my $resp   = $client->chat($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/geminidataanalytics/v1/data_chat_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Geminidataanalytics::V1::DataChatService::DataChatServiceClient
+
+gRPC client stub for C<google.cloud.geminidataanalytics.v1.DataChatService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Geminidataanalytics::V1::DataChatService::DataChatServiceClient->new(
+        target      => 'geminidataanalytics.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<chat>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataChatService.Chat>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest> object (or hashref) and returns a C<Google::Cloud::Geminidataanalytics::V1::DataChatService::Message> object.
+
+=item * B<create_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataChatService.CreateConversation>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::Conversation::CreateConversationRequest> object (or hashref) and returns a C<Google::Cloud::Geminidataanalytics::V1::Conversation::Conversation> object.
+
+=item * B<delete_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataChatService.DeleteConversation>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::Conversation::DeleteConversationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataChatService.UpdateConversation>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::Conversation::UpdateConversationRequest> object (or hashref) and returns a C<Google::Cloud::Geminidataanalytics::V1::Conversation::Conversation> object.
+
+=item * B<get_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataChatService.GetConversation>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::Conversation::GetConversationRequest> object (or hashref) and returns a C<Google::Cloud::Geminidataanalytics::V1::Conversation::Conversation> object.
+
+=item * B<list_conversations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataChatService.ListConversations>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::Conversation::ListConversationsRequest> object (or hashref) and returns a C<Google::Cloud::Geminidataanalytics::V1::Conversation::ListConversationsResponse> object.
+
+=item * B<list_messages>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataChatService.ListMessages>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataChatService::ListMessagesRequest> object (or hashref) and returns a C<Google::Cloud::Geminidataanalytics::V1::DataChatService::ListMessagesResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1212,25 +1285,29 @@ This setting only has an effect when context.options.model is not set.
 
 =back
 
-=head3 Enum: ChatRequest::ThinkingMode
+=head3 Enum: Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::ThinkingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::ThinkingMode> (e.g. C<Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::ThinkingMode::THINKING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<THINKING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::ThinkingMode::THINKING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<FAST> => C<1>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::ThinkingMode::FAST> => C<1>
 
-=item * C<THINKING> => C<2>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::ThinkingMode::THINKING> => C<2>
 
 =back
 
-=head3 Enum: ChatRequest::Model
+=head3 Enum: Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::Model
+
+Enum values are exposed as constants in C<Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::Model> (e.g. C<Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::Model::MODEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::Model::MODEL_UNSPECIFIED> => C<0>
 
-=item * C<LATEST_GA_MODEL> => C<1>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::ChatRequest::Model::LATEST_GA_MODEL> => C<1>
 
 =back
 
@@ -1258,15 +1335,17 @@ Optional. Version of context to be used by DCS (e.g. STAGING, PUBLISHED)
 
 =back
 
-=head3 Enum: DataAgentContext::ContextVersion
+=head3 Enum: Google::Cloud::Geminidataanalytics::V1::DataChatService::DataAgentContext::ContextVersion
+
+Enum values are exposed as constants in C<Google::Cloud::Geminidataanalytics::V1::DataChatService::DataAgentContext::ContextVersion> (e.g. C<Google::Cloud::Geminidataanalytics::V1::DataChatService::DataAgentContext::ContextVersion::CONTEXT_VERSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONTEXT_VERSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::DataAgentContext::ContextVersion::CONTEXT_VERSION_UNSPECIFIED> => C<0>
 
-=item * C<STAGING> => C<1>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::DataAgentContext::ContextVersion::STAGING> => C<1>
 
-=item * C<PUBLISHED> => C<2>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::DataAgentContext::ContextVersion::PUBLISHED> => C<2>
 
 =back
 
@@ -1510,19 +1589,21 @@ subsequent requests.
 
 =back
 
-=head3 Enum: TextMessage::TextType
+=head3 Enum: Google::Cloud::Geminidataanalytics::V1::DataChatService::TextMessage::TextType
+
+Enum values are exposed as constants in C<Google::Cloud::Geminidataanalytics::V1::DataChatService::TextMessage::TextType> (e.g. C<Google::Cloud::Geminidataanalytics::V1::DataChatService::TextMessage::TextType::TEXT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TEXT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::TextMessage::TextType::TEXT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FINAL_RESPONSE> => C<1>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::TextMessage::TextType::FINAL_RESPONSE> => C<1>
 
-=item * C<THOUGHT> => C<2>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::TextMessage::TextType::THOUGHT> => C<2>
 
-=item * C<PROGRESS> => C<3>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::TextMessage::TextType::PROGRESS> => C<3>
 
-=item * C<FOLLOWUP_QUESTIONS> => C<4>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataChatService::TextMessage::TextType::FOLLOWUP_QUESTIONS> => C<4>
 
 =back
 

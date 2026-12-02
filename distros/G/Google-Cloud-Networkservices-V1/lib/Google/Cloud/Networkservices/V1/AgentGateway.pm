@@ -323,7 +323,14 @@ EOF
     # Field: network_config Type: 11 (.google.cloud.networkservices.v1.AgentGateway.NetworkConfig)
     # Field: agent_gateway_card Type: 11 (.google.cloud.networkservices.v1.AgentGateway.AgentGatewayOutputCard)
 
-# Enum: AgentGateway::Protocol
+# Enum: Google::Cloud::Networkservices::V1::AgentGateway::AgentGateway::Protocol
+{
+    package Google::Cloud::Networkservices::V1::AgentGateway::AgentGateway::Protocol;
+    use constant {
+        PROTOCOL_UNSPECIFIED => 0,
+        MCP => 1,
+    };
+}
 our $AgentGateway_PROTOCOL_UNSPECIFIED = 0;
 our $AgentGateway_MCP = 1;
 
@@ -493,13 +500,15 @@ Output only. Field for populated AgentGateway card.
 
 =back
 
-=head3 Enum: AgentGateway::Protocol
+=head3 Enum: Google::Cloud::Networkservices::V1::AgentGateway::AgentGateway::Protocol
+
+Enum values are exposed as constants in C<Google::Cloud::Networkservices::V1::AgentGateway::AgentGateway::Protocol> (e.g. C<Google::Cloud::Networkservices::V1::AgentGateway::AgentGateway::Protocol::PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkservices::V1::AgentGateway::AgentGateway::Protocol::PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<MCP> => C<1>
+=item * C<Google::Cloud::Networkservices::V1::AgentGateway::AgentGateway::Protocol::MCP> => C<1>
 
 =back
 

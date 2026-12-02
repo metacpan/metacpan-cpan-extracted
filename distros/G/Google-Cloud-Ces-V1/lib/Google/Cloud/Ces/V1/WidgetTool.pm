@@ -180,7 +180,25 @@ EOF
     # Field: data_mapping Type: 11 (.google.cloud.ces.v1.WidgetTool.DataMapping)
     # Field: text_response_config Type: 11 (.google.cloud.ces.v1.WidgetTool.TextResponseConfig)
 
-# Enum: WidgetTool::WidgetType
+# Enum: Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType
+{
+    package Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType;
+    use constant {
+        WIDGET_TYPE_UNSPECIFIED => 0,
+        CUSTOM => 1,
+        PRODUCT_CAROUSEL => 2,
+        PRODUCT_DETAILS => 3,
+        QUICK_ACTIONS => 4,
+        PRODUCT_COMPARISON => 5,
+        ADVANCED_PRODUCT_DETAILS => 6,
+        SHORT_FORM => 7,
+        OVERALL_SATISFACTION => 8,
+        ORDER_SUMMARY => 9,
+        APPOINTMENT_DETAILS => 10,
+        APPOINTMENT_SCHEDULER => 11,
+        CONTACT_FORM => 12,
+    };
+}
 our $WidgetTool_WIDGET_TYPE_UNSPECIFIED = 0;
 our $WidgetTool_CUSTOM = 1;
 our $WidgetTool_PRODUCT_CAROUSEL = 2;
@@ -293,35 +311,37 @@ Optional. Configuration for always-included text responses.
 
 =back
 
-=head3 Enum: WidgetTool::WidgetType
+=head3 Enum: Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType> (e.g. C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::WIDGET_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WIDGET_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::WIDGET_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CUSTOM> => C<1>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::CUSTOM> => C<1>
 
-=item * C<PRODUCT_CAROUSEL> => C<2>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::PRODUCT_CAROUSEL> => C<2>
 
-=item * C<PRODUCT_DETAILS> => C<3>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::PRODUCT_DETAILS> => C<3>
 
-=item * C<QUICK_ACTIONS> => C<4>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::QUICK_ACTIONS> => C<4>
 
-=item * C<PRODUCT_COMPARISON> => C<5>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::PRODUCT_COMPARISON> => C<5>
 
-=item * C<ADVANCED_PRODUCT_DETAILS> => C<6>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::ADVANCED_PRODUCT_DETAILS> => C<6>
 
-=item * C<SHORT_FORM> => C<7>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::SHORT_FORM> => C<7>
 
-=item * C<OVERALL_SATISFACTION> => C<8>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::OVERALL_SATISFACTION> => C<8>
 
-=item * C<ORDER_SUMMARY> => C<9>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::ORDER_SUMMARY> => C<9>
 
-=item * C<APPOINTMENT_DETAILS> => C<10>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::APPOINTMENT_DETAILS> => C<10>
 
-=item * C<APPOINTMENT_SCHEDULER> => C<11>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::APPOINTMENT_SCHEDULER> => C<11>
 
-=item * C<CONTACT_FORM> => C<12>
+=item * C<Google::Cloud::Ces::V1::WidgetTool::WidgetTool::WidgetType::CONTACT_FORM> => C<12>
 
 =back
 

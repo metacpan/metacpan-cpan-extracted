@@ -102,6 +102,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Datacatalog::V1::TableSpec::TableSourceType ===
+{
+    package Google::Cloud::Datacatalog::V1::TableSpec::TableSourceType;
+    use constant {
+        TABLE_SOURCE_TYPE_UNSPECIFIED => 0,
+        BIGQUERY_VIEW => 2,
+        BIGQUERY_TABLE => 5,
+        BIGQUERY_MATERIALIZED_VIEW => 7,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Datacatalog::V1::TableSpec::BigQueryTableSpec ===
@@ -160,6 +171,24 @@ Google::Cloud::Datacatalog::V1::TableSpec - Compiled Protocol Buffers messages f
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/datacatalog/v1/table_spec.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Datacatalog::V1::TableSpec::TableSourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::TableSpec::TableSourceType> (e.g. C<Google::Cloud::Datacatalog::V1::TableSpec::TableSourceType::TABLE_SOURCE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Datacatalog::V1::TableSpec::TableSourceType::TABLE_SOURCE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Datacatalog::V1::TableSpec::TableSourceType::BIGQUERY_VIEW> => C<2>
+
+=item * C<Google::Cloud::Datacatalog::V1::TableSpec::TableSourceType::BIGQUERY_TABLE> => C<5>
+
+=item * C<Google::Cloud::Datacatalog::V1::TableSpec::TableSourceType::BIGQUERY_MATERIALIZED_VIEW> => C<7>
+
+=back
 
 =head1 MESSAGES
 

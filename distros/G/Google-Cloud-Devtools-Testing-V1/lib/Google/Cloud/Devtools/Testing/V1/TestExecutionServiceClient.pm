@@ -16,7 +16,7 @@ use Google::Devtools::Testing::V1::TestExecution;
 use Google::Devtools::Testing::V1::DirectAccessService;
 use Google::Devtools::Testing::V1::ApplicationDetails;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

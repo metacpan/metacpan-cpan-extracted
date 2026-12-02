@@ -7,7 +7,7 @@ use Protobuf;
 use Google::Api::Common;
 use Google::Devtools::Source::V1::SourceContext;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Devtools::Source::V1
 
 __END__

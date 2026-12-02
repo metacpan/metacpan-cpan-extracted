@@ -1,0 +1,63 @@
+{
+   "abstract" : "fields guarded against direct external access",
+   "author" : [
+      "Antoine Maréchal <a.marechal.1994@gmail.com>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "artistic_2"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "fields-guarded",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Hash::Util" : "0",
+            "Tie::Hash" : "0",
+            "base" : "0",
+            "fields" : "0",
+            "perl" : "5.008003",
+            "strict" : "0",
+            "warnings" : "0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/antoinemarechal/perl-fields-guarded/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/antoinemarechal/perl-fields-guarded.git",
+         "web" : "https://github.com/antoinemarechal/perl-fields-guarded"
+      }
+   },
+   "version" : "1.000001",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

@@ -90,22 +90,6 @@ EOF
 # === Service Client: Google::Cloud::Contentwarehouse::V1::RulesetService::RuleSetServiceClient ===
 package Google::Cloud::Contentwarehouse::V1::RulesetService::RuleSetServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Contentwarehouse::V1::RulesetService::RuleSetServiceClient
-
-Client stub representing the remote C<RuleSetService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<contentwarehouse.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -205,6 +189,48 @@ Google::Cloud::Contentwarehouse::V1::RulesetService - Compiled Protocol Buffers 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/contentwarehouse/v1/ruleset_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Contentwarehouse::V1::RulesetService::RuleSetServiceClient
+
+gRPC client stub for C<google.cloud.contentwarehouse.v1.RuleSetService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Contentwarehouse::V1::RulesetService::RuleSetServiceClient->new(
+        target      => 'contentwarehouse.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_rule_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.RuleSetService.CreateRuleSet>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::RulesetServiceRequest::CreateRuleSetRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::RuleEngine::RuleSet> object.
+
+=item * B<get_rule_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.RuleSetService.GetRuleSet>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::RulesetServiceRequest::GetRuleSetRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::RuleEngine::RuleSet> object.
+
+=item * B<update_rule_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.RuleSetService.UpdateRuleSet>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::RulesetServiceRequest::UpdateRuleSetRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::RuleEngine::RuleSet> object.
+
+=item * B<delete_rule_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.RuleSetService.DeleteRuleSet>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::RulesetServiceRequest::DeleteRuleSetRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_rule_sets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.RuleSetService.ListRuleSets>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::RulesetServiceRequest::ListRuleSetsRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::RulesetServiceRequest::ListRuleSetsResponse> object.
+
+=back
 
 =head1 SEE ALSO
 

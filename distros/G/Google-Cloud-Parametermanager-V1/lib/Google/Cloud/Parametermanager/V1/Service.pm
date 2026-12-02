@@ -1047,6 +1047,37 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Parametermanager::V1::Service::ParameterFormat ===
+{
+    package Google::Cloud::Parametermanager::V1::Service::ParameterFormat;
+    use constant {
+        PARAMETER_FORMAT_UNSPECIFIED => 0,
+        UNFORMATTED => 1,
+        YAML => 2,
+        JSON => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Parametermanager::V1::Service::TemplateFormat ===
+{
+    package Google::Cloud::Parametermanager::V1::Service::TemplateFormat;
+    use constant {
+        TEMPLATE_FORMAT_UNSPECIFIED => 0,
+        TEMPLATE_FORMAT_YAML => 1,
+        TEMPLATE_FORMAT_JSON => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Parametermanager::V1::Service::View ===
+{
+    package Google::Cloud::Parametermanager::V1::Service::View;
+    use constant {
+        VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Parametermanager::V1::Service::Parameter ===
@@ -1106,7 +1137,15 @@ EOF
     # Field: kms_key_version Type: 9 ()
     # Field: checksum_source Type: 14 (.google.cloud.parametermanager.v1.ParameterVersion.ChecksumSource)
 
-# Enum: ParameterVersion::ChecksumSource
+# Enum: Google::Cloud::Parametermanager::V1::Service::ParameterVersion::ChecksumSource
+{
+    package Google::Cloud::Parametermanager::V1::Service::ParameterVersion::ChecksumSource;
+    use constant {
+        CHECKSUM_SOURCE_UNSPECIFIED => 0,
+        SERVER_GENERATED => 1,
+        USER_SPECIFIED => 2,
+    };
+}
 our $ParameterVersion_CHECKSUM_SOURCE_UNSPECIFIED = 0;
 our $ParameterVersion_SERVER_GENERATED = 1;
 our $ParameterVersion_USER_SPECIFIED = 2;
@@ -1271,22 +1310,6 @@ our $ParameterVersion_USER_SPECIFIED = 2;
 
 # === Service Client: Google::Cloud::Parametermanager::V1::Service::ParameterManagerClient ===
 package Google::Cloud::Parametermanager::V1::Service::ParameterManagerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Parametermanager::V1::Service::ParameterManagerClient
-
-Client stub representing the remote C<ParameterManager> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<parametermanager.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1624,11 +1647,188 @@ Google::Cloud::Parametermanager::V1::Service - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Parametermanager::V1::Service::ParameterManagerClient->new();
+    my $resp   = $client->list_parameters($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/parametermanager/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Parametermanager::V1::Service::ParameterManagerClient
+
+gRPC client stub for C<google.cloud.parametermanager.v1.ParameterManager> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Parametermanager::V1::Service::ParameterManagerClient->new(
+        target      => 'parametermanager.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_parameters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.ListParameters>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::ListParametersRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::ListParametersResponse> object.
+
+=item * B<get_parameter>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.GetParameter>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::GetParameterRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::Parameter> object.
+
+=item * B<create_parameter>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.CreateParameter>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::CreateParameterRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::Parameter> object.
+
+=item * B<update_parameter>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.UpdateParameter>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::UpdateParameterRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::Parameter> object.
+
+=item * B<delete_parameter>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.DeleteParameter>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::DeleteParameterRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_parameter_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.ListParameterVersions>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::ListParameterVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::ListParameterVersionsResponse> object.
+
+=item * B<get_parameter_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.GetParameterVersion>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::GetParameterVersionRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::ParameterVersion> object.
+
+=item * B<render_parameter_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.RenderParameterVersion>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::RenderParameterVersionRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::RenderParameterVersionResponse> object.
+
+=item * B<create_parameter_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.CreateParameterVersion>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::CreateParameterVersionRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::ParameterVersion> object.
+
+=item * B<update_parameter_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.UpdateParameterVersion>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::UpdateParameterVersionRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::ParameterVersion> object.
+
+=item * B<delete_parameter_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.DeleteParameterVersion>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::DeleteParameterVersionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.ListTemplates>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::ListTemplatesRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::ListTemplatesResponse> object.
+
+=item * B<get_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.GetTemplate>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::GetTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::Template> object.
+
+=item * B<create_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.CreateTemplate>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::CreateTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::Template> object.
+
+=item * B<update_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.UpdateTemplate>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::UpdateTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::Template> object.
+
+=item * B<delete_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.DeleteTemplate>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::DeleteTemplateRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_template_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.ListTemplateVersions>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::ListTemplateVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::ListTemplateVersionsResponse> object.
+
+=item * B<get_template_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.GetTemplateVersion>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::GetTemplateVersionRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::TemplateVersion> object.
+
+=item * B<create_template_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.CreateTemplateVersion>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::CreateTemplateVersionRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::TemplateVersion> object.
+
+=item * B<update_template_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.UpdateTemplateVersion>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::UpdateTemplateVersionRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::TemplateVersion> object.
+
+=item * B<delete_template_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.DeleteTemplateVersion>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::DeleteTemplateVersionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<render_template_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.parametermanager.v1.ParameterManager.RenderTemplateVersion>.
+Accepts a C<Google::Cloud::Parametermanager::V1::Service::RenderTemplateVersionRequest> object (or hashref) and returns a C<Google::Cloud::Parametermanager::V1::Service::RenderTemplateVersionResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Parametermanager::V1::Service::ParameterFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Parametermanager::V1::Service::ParameterFormat> (e.g. C<Google::Cloud::Parametermanager::V1::Service::ParameterFormat::PARAMETER_FORMAT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Parametermanager::V1::Service::ParameterFormat::PARAMETER_FORMAT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Parametermanager::V1::Service::ParameterFormat::UNFORMATTED> => C<1>
+
+=item * C<Google::Cloud::Parametermanager::V1::Service::ParameterFormat::YAML> => C<2>
+
+=item * C<Google::Cloud::Parametermanager::V1::Service::ParameterFormat::JSON> => C<3>
+
+=back
+
+=head2 Google::Cloud::Parametermanager::V1::Service::TemplateFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Parametermanager::V1::Service::TemplateFormat> (e.g. C<Google::Cloud::Parametermanager::V1::Service::TemplateFormat::TEMPLATE_FORMAT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Parametermanager::V1::Service::TemplateFormat::TEMPLATE_FORMAT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Parametermanager::V1::Service::TemplateFormat::TEMPLATE_FORMAT_YAML> => C<1>
+
+=item * C<Google::Cloud::Parametermanager::V1::Service::TemplateFormat::TEMPLATE_FORMAT_JSON> => C<2>
+
+=back
+
+=head2 Google::Cloud::Parametermanager::V1::Service::View
+
+Enum values are exposed as constants in C<Google::Cloud::Parametermanager::V1::Service::View> (e.g. C<Google::Cloud::Parametermanager::V1::Service::View::VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Parametermanager::V1::Service::View::VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Parametermanager::V1::Service::View::BASIC> => C<1>
+
+=item * C<Google::Cloud::Parametermanager::V1::Service::View::FULL> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -2003,15 +2203,17 @@ Optional. Output only. [Output only] The source of the checksum.
 
 =back
 
-=head3 Enum: ParameterVersion::ChecksumSource
+=head3 Enum: Google::Cloud::Parametermanager::V1::Service::ParameterVersion::ChecksumSource
+
+Enum values are exposed as constants in C<Google::Cloud::Parametermanager::V1::Service::ParameterVersion::ChecksumSource> (e.g. C<Google::Cloud::Parametermanager::V1::Service::ParameterVersion::ChecksumSource::CHECKSUM_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CHECKSUM_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Parametermanager::V1::Service::ParameterVersion::ChecksumSource::CHECKSUM_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<SERVER_GENERATED> => C<1>
+=item * C<Google::Cloud::Parametermanager::V1::Service::ParameterVersion::ChecksumSource::SERVER_GENERATED> => C<1>
 
-=item * C<USER_SPECIFIED> => C<2>
+=item * C<Google::Cloud::Parametermanager::V1::Service::ParameterVersion::ChecksumSource::USER_SPECIFIED> => C<2>
 
 =back
 

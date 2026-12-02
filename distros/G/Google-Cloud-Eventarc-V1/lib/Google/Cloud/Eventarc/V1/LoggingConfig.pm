@@ -80,7 +80,22 @@ EOF
     # Fields for LoggingConfig
     # Field: log_severity Type: 14 (.google.cloud.eventarc.v1.LoggingConfig.LogSeverity)
 
-# Enum: LoggingConfig::LogSeverity
+# Enum: Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity
+{
+    package Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity;
+    use constant {
+        LOG_SEVERITY_UNSPECIFIED => 0,
+        NONE => 1,
+        DEBUG => 2,
+        INFO => 3,
+        NOTICE => 4,
+        WARNING => 5,
+        ERROR => 6,
+        CRITICAL => 7,
+        ALERT => 8,
+        EMERGENCY => 9,
+    };
+}
 our $LoggingConfig_LOG_SEVERITY_UNSPECIFIED = 0;
 our $LoggingConfig_NONE = 1;
 our $LoggingConfig_DEBUG = 2;
@@ -149,29 +164,31 @@ sent, unless it is NONE.
 
 =back
 
-=head3 Enum: LoggingConfig::LogSeverity
+=head3 Enum: Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity
+
+Enum values are exposed as constants in C<Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity> (e.g. C<Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity::LOG_SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOG_SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity::LOG_SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity::NONE> => C<1>
 
-=item * C<DEBUG> => C<2>
+=item * C<Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity::DEBUG> => C<2>
 
-=item * C<INFO> => C<3>
+=item * C<Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity::INFO> => C<3>
 
-=item * C<NOTICE> => C<4>
+=item * C<Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity::NOTICE> => C<4>
 
-=item * C<WARNING> => C<5>
+=item * C<Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity::WARNING> => C<5>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity::ERROR> => C<6>
 
-=item * C<CRITICAL> => C<7>
+=item * C<Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity::CRITICAL> => C<7>
 
-=item * C<ALERT> => C<8>
+=item * C<Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity::ALERT> => C<8>
 
-=item * C<EMERGENCY> => C<9>
+=item * C<Google::Cloud::Eventarc::V1::LoggingConfig::LoggingConfig::LogSeverity::EMERGENCY> => C<9>
 
 =back
 

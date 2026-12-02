@@ -60,7 +60,14 @@ EOF
     # Field: type Type: 14 (.google.cloud.notebooks.logging.v1.RuntimeEvent.EventType)
     # Field: details Type: 11 (.google.cloud.notebooks.logging.v1.RuntimeEvent.DetailsEntry)
 
-# Enum: RuntimeEvent::EventType
+# Enum: Google::Cloud::Notebooks::Logging::V1::RuntimeLog::RuntimeEvent::EventType
+{
+    package Google::Cloud::Notebooks::Logging::V1::RuntimeLog::RuntimeEvent::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        RUNTIME_STATE_CHANGE_EVENT => 1,
+    };
+}
 our $RuntimeEvent_EVENT_TYPE_UNSPECIFIED = 0;
 our $RuntimeEvent_RUNTIME_STATE_CHANGE_EVENT = 1;
 
@@ -125,13 +132,15 @@ Optional. Additional metadata for the event.
 
 =back
 
-=head3 Enum: RuntimeEvent::EventType
+=head3 Enum: Google::Cloud::Notebooks::Logging::V1::RuntimeLog::RuntimeEvent::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::Logging::V1::RuntimeLog::RuntimeEvent::EventType> (e.g. C<Google::Cloud::Notebooks::Logging::V1::RuntimeLog::RuntimeEvent::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::Logging::V1::RuntimeLog::RuntimeEvent::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<RUNTIME_STATE_CHANGE_EVENT> => C<1>
+=item * C<Google::Cloud::Notebooks::Logging::V1::RuntimeLog::RuntimeEvent::EventType::RUNTIME_STATE_CHANGE_EVENT> => C<1>
 
 =back
 

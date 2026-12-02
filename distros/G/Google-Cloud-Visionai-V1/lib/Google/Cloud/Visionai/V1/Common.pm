@@ -136,7 +136,17 @@ EOF
     # Field: state Type: 14 (.google.cloud.visionai.v1.Cluster.State)
     # Field: psc_target Type: 9 ()
 
-# Enum: Cluster::State
+# Enum: Google::Cloud::Visionai::V1::Common::Cluster::State
+{
+    package Google::Cloud::Visionai::V1::Common::Cluster::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        RUNNING => 2,
+        STOPPING => 3,
+        ERROR => 4,
+    };
+}
 our $Cluster_STATE_UNSPECIFIED = 0;
 our $Cluster_PROVISIONING = 1;
 our $Cluster_RUNNING = 2;
@@ -256,19 +266,21 @@ Output only. The private service connection service target name.
 
 =back
 
-=head3 Enum: Cluster::State
+=head3 Enum: Google::Cloud::Visionai::V1::Common::Cluster::State
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Common::Cluster::State> (e.g. C<Google::Cloud::Visionai::V1::Common::Cluster::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Common::Cluster::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Common::Cluster::State::PROVISIONING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Common::Cluster::State::RUNNING> => C<2>
 
-=item * C<STOPPING> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Common::Cluster::State::STOPPING> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Visionai::V1::Common::Cluster::State::ERROR> => C<4>
 
 =back
 

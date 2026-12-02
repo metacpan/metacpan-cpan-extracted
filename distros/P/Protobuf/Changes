@@ -1,5 +1,8 @@
 Revision history for Protobuf
 
+0.141  2026-12-01
+        - Pin and SHA-256 verify vendored upb/libcoro sources; set MIN_PERL_VERSION to 5.012.
+
 0.14    2026-11-23
     - Overhauled Protobuf.pm POD (removed duplicate NAME/SYNOPSIS/DESCRIPTION/LICENSE blocks; added protobuf.dev-style generated code reference, WKTs, arenas, and engine API docs) and added POD to Protobuf::Engine, Protobuf::Engine::XS, Protobuf::Engine::PurePerl, Protobuf::Internal::Map, Protobuf::Internal::Proxy, and Google::ProtocolBuffers::Dynamic.
     - Overhauled protoc-gen-perl-pb (protoc/generator.cc) POD output to extract SourceCodeInfo .proto comments, convert Markdown **bold** to POD B<>, emit a single unified NAME, working SYNOPSIS, and clickable L<> type links.

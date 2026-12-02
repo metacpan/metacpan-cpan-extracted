@@ -232,7 +232,20 @@ EOF
     # Field: status_message Type: 9 ()
     # Field: trusts Type: 11 (.google.cloud.managedidentities.v1.Trust)
 
-# Enum: Domain::State
+# Enum: Google::Cloud::Managedidentities::V1::Resource::Domain::State
+{
+    package Google::Cloud::Managedidentities::V1::Resource::Domain::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        REPAIRING => 5,
+        PERFORMING_MAINTENANCE => 6,
+        UNAVAILABLE => 7,
+    };
+}
 our $Domain_STATE_UNSPECIFIED = 0;
 our $Domain_CREATING = 1;
 our $Domain_READY = 2;
@@ -256,7 +269,18 @@ our $Domain_UNAVAILABLE = 7;
     # Field: state_description Type: 9 ()
     # Field: last_trust_heartbeat_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Trust::State
+# Enum: Google::Cloud::Managedidentities::V1::Resource::Trust::State
+{
+    package Google::Cloud::Managedidentities::V1::Resource::Trust::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        UPDATING => 2,
+        DELETING => 3,
+        CONNECTED => 4,
+        DISCONNECTED => 5,
+    };
+}
 our $Trust_STATE_UNSPECIFIED = 0;
 our $Trust_CREATING = 1;
 our $Trust_UPDATING = 2;
@@ -264,12 +288,29 @@ our $Trust_DELETING = 3;
 our $Trust_CONNECTED = 4;
 our $Trust_DISCONNECTED = 5;
 
-# Enum: Trust::TrustType
+# Enum: Google::Cloud::Managedidentities::V1::Resource::Trust::TrustType
+{
+    package Google::Cloud::Managedidentities::V1::Resource::Trust::TrustType;
+    use constant {
+        TRUST_TYPE_UNSPECIFIED => 0,
+        FOREST => 1,
+        EXTERNAL => 2,
+    };
+}
 our $Trust_TRUST_TYPE_UNSPECIFIED = 0;
 our $Trust_FOREST = 1;
 our $Trust_EXTERNAL = 2;
 
-# Enum: Trust::TrustDirection
+# Enum: Google::Cloud::Managedidentities::V1::Resource::Trust::TrustDirection
+{
+    package Google::Cloud::Managedidentities::V1::Resource::Trust::TrustDirection;
+    use constant {
+        TRUST_DIRECTION_UNSPECIFIED => 0,
+        INBOUND => 1,
+        OUTBOUND => 2,
+        BIDIRECTIONAL => 3,
+    };
+}
 our $Trust_TRUST_DIRECTION_UNSPECIFIED = 0;
 our $Trust_INBOUND = 1;
 our $Trust_OUTBOUND = 2;
@@ -414,25 +455,27 @@ Output only. The current trusts associated with the domain.
 
 =back
 
-=head3 Enum: Domain::State
+=head3 Enum: Google::Cloud::Managedidentities::V1::Resource::Domain::State
+
+Enum values are exposed as constants in C<Google::Cloud::Managedidentities::V1::Resource::Domain::State> (e.g. C<Google::Cloud::Managedidentities::V1::Resource::Domain::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Domain::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Domain::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Domain::State::READY> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Domain::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Domain::State::DELETING> => C<4>
 
-=item * C<REPAIRING> => C<5>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Domain::State::REPAIRING> => C<5>
 
-=item * C<PERFORMING_MAINTENANCE> => C<6>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Domain::State::PERFORMING_MAINTENANCE> => C<6>
 
-=item * C<UNAVAILABLE> => C<7>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Domain::State::UNAVAILABLE> => C<7>
 
 =back
 
@@ -521,47 +564,53 @@ Output only. The last heartbeat time when the trust was known to be connected.
 
 =back
 
-=head3 Enum: Trust::State
+=head3 Enum: Google::Cloud::Managedidentities::V1::Resource::Trust::State
+
+Enum values are exposed as constants in C<Google::Cloud::Managedidentities::V1::Resource::Trust::State> (e.g. C<Google::Cloud::Managedidentities::V1::Resource::Trust::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::State::CREATING> => C<1>
 
-=item * C<UPDATING> => C<2>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::State::UPDATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::State::DELETING> => C<3>
 
-=item * C<CONNECTED> => C<4>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::State::CONNECTED> => C<4>
 
-=item * C<DISCONNECTED> => C<5>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::State::DISCONNECTED> => C<5>
 
 =back
 
-=head3 Enum: Trust::TrustType
+=head3 Enum: Google::Cloud::Managedidentities::V1::Resource::Trust::TrustType
+
+Enum values are exposed as constants in C<Google::Cloud::Managedidentities::V1::Resource::Trust::TrustType> (e.g. C<Google::Cloud::Managedidentities::V1::Resource::Trust::TrustType::TRUST_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRUST_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::TrustType::TRUST_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FOREST> => C<1>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::TrustType::FOREST> => C<1>
 
-=item * C<EXTERNAL> => C<2>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::TrustType::EXTERNAL> => C<2>
 
 =back
 
-=head3 Enum: Trust::TrustDirection
+=head3 Enum: Google::Cloud::Managedidentities::V1::Resource::Trust::TrustDirection
+
+Enum values are exposed as constants in C<Google::Cloud::Managedidentities::V1::Resource::Trust::TrustDirection> (e.g. C<Google::Cloud::Managedidentities::V1::Resource::Trust::TrustDirection::TRUST_DIRECTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRUST_DIRECTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::TrustDirection::TRUST_DIRECTION_UNSPECIFIED> => C<0>
 
-=item * C<INBOUND> => C<1>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::TrustDirection::INBOUND> => C<1>
 
-=item * C<OUTBOUND> => C<2>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::TrustDirection::OUTBOUND> => C<2>
 
-=item * C<BIDIRECTIONAL> => C<3>
+=item * C<Google::Cloud::Managedidentities::V1::Resource::Trust::TrustDirection::BIDIRECTIONAL> => C<3>
 
 =back
 

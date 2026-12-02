@@ -1,8 +1,13 @@
 Changes
-lib/PDL/ML/Preprocess.pm
-Makefile.PL
+LICENSE
 MANIFEST
 MANIFEST.SKIP
+Makefile.PL
+README.md
+examples/quickstart.pl
+lib/PDL/ML/Preprocess.pm
 t/01-preprocess.t
+t/02-tutorial-disconfirmation.t
+lib/PDL/Demos/ML_Preprocess.pm
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

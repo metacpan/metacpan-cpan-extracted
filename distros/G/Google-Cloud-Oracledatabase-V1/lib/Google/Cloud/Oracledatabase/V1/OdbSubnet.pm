@@ -234,12 +234,30 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: state Type: 14 (.google.cloud.oracledatabase.v1.OdbSubnet.State)
 
-# Enum: OdbSubnet::Purpose
+# Enum: Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::Purpose
+{
+    package Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::Purpose;
+    use constant {
+        PURPOSE_UNSPECIFIED => 0,
+        CLIENT_SUBNET => 1,
+        BACKUP_SUBNET => 2,
+    };
+}
 our $OdbSubnet_PURPOSE_UNSPECIFIED = 0;
 our $OdbSubnet_CLIENT_SUBNET = 1;
 our $OdbSubnet_BACKUP_SUBNET = 2;
 
-# Enum: OdbSubnet::State
+# Enum: Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::State
+{
+    package Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        AVAILABLE => 2,
+        TERMINATING => 3,
+        FAILED => 4,
+    };
+}
 our $OdbSubnet_STATE_UNSPECIFIED = 0;
 our $OdbSubnet_PROVISIONING = 1;
 our $OdbSubnet_AVAILABLE = 2;
@@ -370,31 +388,35 @@ Output only. State of the ODB Subnet.
 
 =back
 
-=head3 Enum: OdbSubnet::Purpose
+=head3 Enum: Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::Purpose
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::Purpose> (e.g. C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::Purpose::PURPOSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PURPOSE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::Purpose::PURPOSE_UNSPECIFIED> => C<0>
 
-=item * C<CLIENT_SUBNET> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::Purpose::CLIENT_SUBNET> => C<1>
 
-=item * C<BACKUP_SUBNET> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::Purpose::BACKUP_SUBNET> => C<2>
 
 =back
 
-=head3 Enum: OdbSubnet::State
+=head3 Enum: Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::State> (e.g. C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::State::PROVISIONING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::State::AVAILABLE> => C<2>
 
-=item * C<TERMINATING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::State::TERMINATING> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet::State::FAILED> => C<4>
 
 =back
 

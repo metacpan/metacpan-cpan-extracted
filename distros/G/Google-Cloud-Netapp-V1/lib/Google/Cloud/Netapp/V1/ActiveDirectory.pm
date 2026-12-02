@@ -281,7 +281,20 @@ EOF
     # Field: labels Type: 11 (.google.cloud.netapp.v1.ActiveDirectory.LabelsEntry)
     # Field: state_details Type: 9 ()
 
-# Enum: ActiveDirectory::State
+# Enum: Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State
+{
+    package Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        UPDATING => 3,
+        IN_USE => 4,
+        DELETING => 5,
+        ERROR => 6,
+        DIAGNOSING => 7,
+    };
+}
 our $ActiveDirectory_STATE_UNSPECIFIED = 0;
 our $ActiveDirectory_CREATING = 1;
 our $ActiveDirectory_READY = 2;
@@ -653,25 +666,27 @@ Output only. The state details of the Active Directory.
 
 =back
 
-=head3 Enum: ActiveDirectory::State
+=head3 Enum: Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State> (e.g. C<Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State::READY> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State::UPDATING> => C<3>
 
-=item * C<IN_USE> => C<4>
+=item * C<Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State::IN_USE> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State::DELETING> => C<5>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State::ERROR> => C<6>
 
-=item * C<DIAGNOSING> => C<7>
+=item * C<Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory::State::DIAGNOSING> => C<7>
 
 =back
 

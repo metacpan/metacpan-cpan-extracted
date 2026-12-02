@@ -546,6 +546,68 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Connectors::V1::Connection::DataType ===
+{
+    package Google::Cloud::Connectors::V1::Connection::DataType;
+    use constant {
+        DATA_TYPE_UNSPECIFIED => 0,
+        DATA_TYPE_INT => 1,
+        DATA_TYPE_SMALLINT => 2,
+        DATA_TYPE_DOUBLE => 3,
+        DATA_TYPE_DATE => 4,
+        DATA_TYPE_DATETIME => 5,
+        DATA_TYPE_TIME => 6,
+        DATA_TYPE_STRING => 7,
+        DATA_TYPE_LONG => 8,
+        DATA_TYPE_BOOLEAN => 9,
+        DATA_TYPE_DECIMAL => 10,
+        DATA_TYPE_UUID => 11,
+        DATA_TYPE_BLOB => 12,
+        DATA_TYPE_BIT => 13,
+        DATA_TYPE_TINYINT => 14,
+        DATA_TYPE_INTEGER => 15,
+        DATA_TYPE_BIGINT => 16,
+        DATA_TYPE_FLOAT => 17,
+        DATA_TYPE_REAL => 18,
+        DATA_TYPE_NUMERIC => 19,
+        DATA_TYPE_CHAR => 20,
+        DATA_TYPE_VARCHAR => 21,
+        DATA_TYPE_LONGVARCHAR => 22,
+        DATA_TYPE_TIMESTAMP => 23,
+        DATA_TYPE_NCHAR => 24,
+        DATA_TYPE_NVARCHAR => 25,
+        DATA_TYPE_LONGNVARCHAR => 26,
+        DATA_TYPE_NULL => 27,
+        DATA_TYPE_OTHER => 28,
+        DATA_TYPE_JAVA_OBJECT => 29,
+        DATA_TYPE_DISTINCT => 30,
+        DATA_TYPE_STRUCT => 31,
+        DATA_TYPE_ARRAY => 32,
+        DATA_TYPE_CLOB => 33,
+        DATA_TYPE_REF => 34,
+        DATA_TYPE_DATALINK => 35,
+        DATA_TYPE_ROWID => 36,
+        DATA_TYPE_BINARY => 37,
+        DATA_TYPE_VARBINARY => 38,
+        DATA_TYPE_LONGVARBINARY => 39,
+        DATA_TYPE_NCLOB => 40,
+        DATA_TYPE_SQLXML => 41,
+        DATA_TYPE_REF_CURSOR => 42,
+        DATA_TYPE_TIME_WITH_TIMEZONE => 43,
+        DATA_TYPE_TIMESTAMP_WITH_TIMEZONE => 44,
+    };
+}
+
+# === Enum: Google::Cloud::Connectors::V1::Connection::ConnectionView ===
+{
+    package Google::Cloud::Connectors::V1::Connection::ConnectionView;
+    use constant {
+        CONNECTION_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Connectors::V1::Connection::Connection ===
@@ -583,7 +645,15 @@ EOF
     # Field: refresh_time Type: 11 (.google.protobuf.Timestamp)
     # Field: state Type: 14 (.google.cloud.connectors.v1.ConnectionSchemaMetadata.State)
 
-# Enum: ConnectionSchemaMetadata::State
+# Enum: Google::Cloud::Connectors::V1::Connection::ConnectionSchemaMetadata::State
+{
+    package Google::Cloud::Connectors::V1::Connection::ConnectionSchemaMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        REFRESHING => 1,
+        UPDATED => 2,
+    };
+}
 our $ConnectionSchemaMetadata_STATE_UNSPECIFIED = 0;
 our $ConnectionSchemaMetadata_REFRESHING = 1;
 our $ConnectionSchemaMetadata_UPDATED = 2;
@@ -677,7 +747,20 @@ our $ConnectionSchemaMetadata_UPDATED = 2;
     # Field: description Type: 9 ()
     # Field: status Type: 9 ()
 
-# Enum: ConnectionStatus::State
+# Enum: Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State
+{
+    package Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        INACTIVE => 3,
+        DELETING => 4,
+        UPDATING => 5,
+        ERROR => 6,
+        AUTHORIZATION_REQUIRED => 7,
+    };
+}
 our $ConnectionStatus_STATE_UNSPECIFIED = 0;
 our $ConnectionStatus_CREATING = 1;
 our $ConnectionStatus_ACTIVE = 2;
@@ -723,6 +806,120 @@ Google::Cloud::Connectors::V1::Connection - Compiled Protocol Buffers messages f
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/connectors/v1/connection.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Connectors::V1::Connection::DataType
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::Connection::DataType> (e.g. C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_INT> => C<1>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_SMALLINT> => C<2>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_DOUBLE> => C<3>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_DATE> => C<4>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_DATETIME> => C<5>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_TIME> => C<6>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_STRING> => C<7>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_LONG> => C<8>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_BOOLEAN> => C<9>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_DECIMAL> => C<10>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_UUID> => C<11>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_BLOB> => C<12>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_BIT> => C<13>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_TINYINT> => C<14>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_INTEGER> => C<15>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_BIGINT> => C<16>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_FLOAT> => C<17>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_REAL> => C<18>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_NUMERIC> => C<19>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_CHAR> => C<20>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_VARCHAR> => C<21>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_LONGVARCHAR> => C<22>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_TIMESTAMP> => C<23>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_NCHAR> => C<24>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_NVARCHAR> => C<25>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_LONGNVARCHAR> => C<26>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_NULL> => C<27>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_OTHER> => C<28>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_JAVA_OBJECT> => C<29>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_DISTINCT> => C<30>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_STRUCT> => C<31>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_ARRAY> => C<32>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_CLOB> => C<33>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_REF> => C<34>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_DATALINK> => C<35>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_ROWID> => C<36>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_BINARY> => C<37>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_VARBINARY> => C<38>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_LONGVARBINARY> => C<39>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_NCLOB> => C<40>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_SQLXML> => C<41>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_REF_CURSOR> => C<42>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_TIME_WITH_TIMEZONE> => C<43>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::DataType::DATA_TYPE_TIMESTAMP_WITH_TIMEZONE> => C<44>
+
+=back
+
+=head2 Google::Cloud::Connectors::V1::Connection::ConnectionView
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::Connection::ConnectionView> (e.g. C<Google::Cloud::Connectors::V1::Connection::ConnectionView::CONNECTION_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionView::CONNECTION_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionView::BASIC> => C<1>
+
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionView::FULL> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -938,15 +1135,17 @@ Output only. The current state of runtime schema.
 
 =back
 
-=head3 Enum: ConnectionSchemaMetadata::State
+=head3 Enum: Google::Cloud::Connectors::V1::Connection::ConnectionSchemaMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::Connection::ConnectionSchemaMetadata::State> (e.g. C<Google::Cloud::Connectors::V1::Connection::ConnectionSchemaMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionSchemaMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<REFRESHING> => C<1>
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionSchemaMetadata::State::REFRESHING> => C<1>
 
-=item * C<UPDATED> => C<2>
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionSchemaMetadata::State::UPDATED> => C<2>
 
 =back
 
@@ -1435,25 +1634,27 @@ Status provides detailed information for the state.
 
 =back
 
-=head3 Enum: ConnectionStatus::State
+=head3 Enum: Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State> (e.g. C<Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State::ACTIVE> => C<2>
 
-=item * C<INACTIVE> => C<3>
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State::INACTIVE> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State::DELETING> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State::UPDATING> => C<5>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State::ERROR> => C<6>
 
-=item * C<AUTHORIZATION_REQUIRED> => C<7>
+=item * C<Google::Cloud::Connectors::V1::Connection::ConnectionStatus::State::AUTHORIZATION_REQUIRED> => C<7>
 
 =back
 

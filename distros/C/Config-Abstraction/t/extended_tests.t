@@ -142,8 +142,8 @@ subtest '_load_driver() - logger warned on failure' => sub {
 # Unreadable base file: line 499 false path (`next unless -r $path`)
 # ===========================================================================
 
-# When a base file exists but has no read permission, `-r $path` is FALSE →
-# `unless(-r $path)` body executes → `next` (skip).  This covers the `next`
+# When a base file exists but has no read permission, `-r $path` is FALSE ->
+# `unless(-r $path)` body executes -> `next` (skip).  This covers the `next`
 # branch of line 499 that is never taken when all files are readable.
 subtest '_load_config() - unreadable base file skipped silently' => sub {
 	plan skip_all => 'chmod(0000) does not restrict reads on Windows'
@@ -652,7 +652,7 @@ subtest 'CLI - three-part path creates two levels of nesting' => sub {
 
 # Line 782 FALSE path: `$ref->{$_} //= {}` creates a new {} when the
 # intermediate key did NOT pre-exist.  Use a two-part ARGV key whose parent
-# key is absent from the initial data → undef → {} created (FALSE path of //).
+# key is absent from the initial data -> undef -> {} created (FALSE path of //).
 subtest 'CLI - multi-level key creates intermediate hash when absent (line 782 false)' => sub {
 	# Key BRAND_NEW__VALUE has no pre-existing 'brand_new' in data
 	local @ARGV = ("--${ENV_PREFIX}BRAND_NEW__VALUE=42");
@@ -718,7 +718,7 @@ subtest 'logger - level option applied to logger when supported' => sub {
 };
 
 # Line 410 A-true-B-false: level param IS set but the logger has no 'level' method.
-# The spy logger has trace/debug/info/notice/warn/error but NOT level →
+# The spy logger has trace/debug/info/notice/warn/error but NOT level ->
 # $params->{'level'} is truthy AND $self->{'logger'}->can('level') is FALSE.
 subtest 'logger - level param set but logger lacks level method: line 410 A-true-B-false' => sub {
 	my ($logger, $log_ref) = _make_spy_logger();
@@ -740,12 +740,12 @@ subtest 'logger - level param set but logger lacks level method: line 410 A-true
 };
 
 # Exercise the branch where logger is set WITHOUT a level param:
-# line 410 `if($params->{'level'} && can('level'))` → left-false (no level).
+# line 410 `if($params->{'level'} && can('level'))` -> left-false (no level).
 subtest 'logger - unblessed logger without level: line 410 left-false path' => sub {
 	test_needs 'Log::Abstraction';
 	my @log;
-	# Unblessed ARRAY ref logger → goes through Log::Abstraction wrapping
-	# No level param → $params->{'level'} is undef → left-false at line 410
+	# Unblessed ARRAY ref logger -> goes through Log::Abstraction wrapping
+	# No level param -> $params->{'level'} is undef -> left-false at line 410
 	my $cfg = Config::Abstraction->new(
 		data        => _fresh_data(),
 		config_dirs => [],
@@ -1030,7 +1030,7 @@ subtest 'Hash::Merge - nested hash merge preserves non-conflicting keys' => sub 
 # Stub File::Slurp::Remote when it is absent so that _load_driver('File::Slurp::Remote')
 # returns 1 and _load_remote_dir proceeds past the early-return guard at line 1204.
 # The real read_file is never called in these tests: ExtTestProxy uses _slurp_remote
-# (which calls the stub and gets undef → files are skipped), while MockProxy overrides
+# (which calls the stub and gets undef -> files are skipped), while MockProxy overrides
 # _slurp_remote entirely.  Mirrors the pattern used in t/function.t.
 unless(eval { require File::Slurp::Remote; 1 }) {
 	no warnings 'once';
@@ -1064,8 +1064,8 @@ subtest 'new() - DOCUMENT_ROOT used for config_dirs when HOME absent' => sub {
 # ===========================================================================
 
 # When Log::Abstraction is unavailable AND logger is a non-ARRAY-ref (e.g. a
-# CODE ref), line 403's `if(ref($logger) eq 'ARRAY')` is FALSE → the push is
-# skipped → logger is set to undef.
+# CODE ref), line 403's `if(ref($logger) eq 'ARRAY')` is FALSE -> the push is
+# skipped -> logger is set to undef.
 subtest 'logger - non-ARRAY-ref logger cleared when Log::Abstraction absent' => sub {
 	Test::Without::Module->import('Log::Abstraction');
 
@@ -1094,7 +1094,7 @@ subtest '_load_config() - file alias triggers //= to set config_file' => sub {
 	my $dir = tempdir(CLEANUP => 1);
 	my $path = _write_file($dir, 'aliased.yaml', "aliaskey: aliasval\n");
 
-	# Pass absolute `file` (not `config_file`) → line 359 fires (//= assigns)
+	# Pass absolute `file` (not `config_file`) -> line 359 fires (//= assigns)
 	my $cfg = Config::Abstraction->new(
 		file => $path,
 	);
@@ -1104,7 +1104,7 @@ subtest '_load_config() - file alias triggers //= to set config_file' => sub {
 
 # Line 359 A-defined path: BOTH `file` AND `config_file` are provided.
 # `$params->{'config_file'} //= $params->{'file'} if($params->{'file'})`:
-# outer `if(file)` is TRUE, but config_file IS defined → //= short-circuits.
+# outer `if(file)` is TRUE, but config_file IS defined -> //= short-circuits.
 # config_file takes precedence over file (//= never assigns).
 subtest '_load_config() - config_file wins when both file and config_file set (359 A-defined)' => sub {
 	my $dir = tempdir(CLEANUP => 1);
@@ -1114,7 +1114,7 @@ subtest '_load_config() - config_file wins when both file and config_file set (3
 	# Both file and config_file: config_file wins (//= short-circuits at line 359)
 	my $cfg = Config::Abstraction->new(
 		file        => $file_path,     # outer if(file) is TRUE
-		config_file => $cfgfile_path,  # config_file IS defined → //= no-op
+		config_file => $cfgfile_path,  # config_file IS defined -> //= no-op
 	);
 	ok(defined($cfg), 'object created when both file and config_file specified');
 	if(defined($cfg)) {
@@ -1135,8 +1135,8 @@ subtest 'new() - no config_dirs and no config_file hits else branch (line 362 le
 	delete $ENV{CONFIG_DIR};      # ensure line 357 does NOT set config_dirs
 	delete $ENV{SCRIPT_NAME};
 
-	# No config_dirs, no config_file → line 361 true → line 362 reached with
-	# config_file undef → short-circuits → else (default dirs) taken
+	# No config_dirs, no config_file -> line 361 true -> line 362 reached with
+	# config_file undef -> short-circuits -> else (default dirs) taken
 	my $cfg = Config::Abstraction->new(
 		data => { marker => 'test362' },
 	);
@@ -1145,15 +1145,15 @@ subtest 'new() - no config_dirs and no config_file hits else branch (line 362 le
 };
 
 # Line 362 A-true-B-false: config_file IS set but is NOT an absolute path.
-# No config_dirs passed → line 361 true → line 362: config_file truthy,
-# is_absolute(relative_path) = FALSE → else branch taken (build default dirs).
+# No config_dirs passed -> line 361 true -> line 362: config_file truthy,
+# is_absolute(relative_path) = FALSE -> else branch taken (build default dirs).
 subtest 'new() - relative config_file without config_dirs builds default dirs (362 A-true-B-false)' => sub {
 	local %ENV = %ENV;
 	delete $ENV{CONFIG_DIR};
 	delete $ENV{HOME};
 
-	# Relative config_file, no config_dirs → line 362 A-true-B-false
-	# (config_file set but not absolute → uses default search dirs)
+	# Relative config_file, no config_dirs -> line 362 A-true-B-false
+	# (config_file set but not absolute -> uses default search dirs)
 	my $cfg;
 	_silenced(sub {
 		$cfg = Config::Abstraction->new(
@@ -1299,8 +1299,8 @@ subtest '_load_config() - XML parse failure logged via logger->notice' => sub {
 	# Without XML::Simple, _load_driver logs a warn (module unavailable) rather
 	# than a notice (parse failure), so the notice assertion only holds when
 	# XML::Simple is installed.
-	SKIP: {
-		skip 'XML::Simple not installed', 2 unless eval { require XML::Simple; 1 };
+	subtest 'requires XML::Simple' => sub {
+		test_needs 'XML::Simple';
 
 		my $dir = tempdir(CLEANUP => 1);
 		# Valid-looking XML header but unclosed tag so XML::Simple throws
@@ -1320,12 +1320,12 @@ subtest '_load_config() - XML parse failure logged via logger->notice' => sub {
 		my @notices = grep { $_->[0] eq 'notice' } @{$log_ref};
 		ok(scalar(@notices) > 0, 'logger->notice called for XML parse failure')
 			or diag('all log entries: ' . join('; ', map { "$_->[0]: $_->[1]" } @{$log_ref}));
-	}
+	};
 };
 
 # Line 549 FALSE: XML::PP parses base.xml but collapsed data has no 'config' key.
 # When the root XML element is NOT <config> (e.g. <settings>), the collapse returns
-# a hash with 'settings' key, not 'config'. Line 549 condition is FALSE →
+# a hash with 'settings' key, not 'config'. Line 549 condition is FALSE ->
 # $data stays as the full collapsed hash (not unwrapped).
 subtest '_load_config() - XML::PP base.xml without config root (line 549 false)' => sub {
 	Test::Without::Module->import('XML::Simple');
@@ -1352,8 +1352,8 @@ subtest '_load_config() - XML::PP base.xml without config root (line 549 false)'
 };
 
 # Line 546 FALSE: XML::PP parse returns undef for non-XML base.xml content.
-# When base.xml contains no XML (just plain text), XMLin throws → $rc is undef
-# → line 543 XML::PP fallback fires → XML::PP::parse("not xml") → undef → 546 FALSE.
+# When base.xml contains no XML (just plain text), XMLin throws -> $rc is undef
+# -> line 543 XML::PP fallback fires -> XML::PP::parse("not xml") -> undef -> 546 FALSE.
 # This confirms the "parse fails" path through XML::PP for base files.
 subtest '_load_config() - base.xml with non-XML content: XML::PP parse fails (546 false)' => sub {
 	my $dir = tempdir(CLEANUP => 1);
@@ -1368,7 +1368,7 @@ subtest '_load_config() - base.xml with non-XML content: XML::PP parse fails (54
 		);
 	});
 	ok(defined($cfg), 'object created when base.xml has non-XML content');
-	is($cfg->get('fallback'), 'yes', 'fallback data present (XML::PP parse failed → 546 false)');
+	is($cfg->get('fallback'), 'yes', 'fallback data present (XML::PP parse failed -> 546 false)');
 };
 
 # INI failure without logger: carp at line 566 (also exercises line 563 false path)
@@ -1441,7 +1441,7 @@ subtest '_load_config() - config_file YAML: quoted string value not comma-split'
 # a hash key set to 1 via the colon-file parser.
 subtest '_load_config() - config_file YAML: comma-list plain items become hash keys' => sub {
 	my $dir = tempdir(CLEANUP => 1);
-	# Comma-separated values without `=` → $data->{features}{edit} = 1, etc.
+	# Comma-separated values without `=` -> $data->{features}{edit} = 1, etc.
 	_write_file($dir, 'myapp.yaml', "features: edit,delete,view\n");
 
 	my $cfg = Config::Abstraction->new(
@@ -1465,7 +1465,7 @@ subtest '_load_config() - config_file YAML: comma-list plain items become hash k
 
 # My earlier "YAML scalar value skipped with logger debug" test covers line 572
 # TRUE (logger is set).  This test covers line 572 FALSE (no logger set):
-# data is a non-ref scalar, logger is absent → the debug call is skipped → next.
+# data is a non-ref scalar, logger is absent -> the debug call is skipped -> next.
 subtest '_load_config() - base YAML scalar value skipped silently (no logger)' => sub {
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, 'base.yaml', "hello\n");
@@ -1473,7 +1473,7 @@ subtest '_load_config() - base YAML scalar value skipped silently (no logger)' =
 	my $cfg = Config::Abstraction->new(
 		data        => { fallback => 'yes' },
 		config_dirs => [$dir],
-		# no logger: line 572 false path (if($logger) → FALSE → next)
+		# no logger: line 572 false path (if($logger) -> FALSE -> next)
 	);
 	ok(defined($cfg), 'object created when base YAML is scalar (no logger set)');
 	# 'hello' value is skipped; only fallback data accessible
@@ -1506,10 +1506,10 @@ subtest '_load_config() - config_file success logged via logger->debug' => sub {
 };
 
 # Logger set AND config_file parse throws (outer eval sets $@):
-# exercises line 731 (if $@) within the logger block → logger->warn called.
+# exercises line 731 (if $@) within the logger block -> logger->warn called.
 subtest '_load_config() - config_file parse error logged via logger->warn' => sub {
 	my $dir = tempdir(CLEANUP => 1);
-	# Malformed XML: looks like XML (<?xml header) but tag is unclosed → XMLin throws
+	# Malformed XML: looks like XML (<?xml header) but tag is unclosed -> XMLin throws
 	_write_file($dir, 'myapp.cfg', "<?xml version=\"1.0\"?><config><broken\n");
 
 	my ($logger, $log_ref) = _make_spy_logger();
@@ -1529,14 +1529,14 @@ subtest '_load_config() - config_file parse error logged via logger->warn' => su
 		or diag('log entries: ' . join('; ', map { "$_->[0]: $_->[1]" } @{$log_ref}));
 };
 
-# Without logger: no $@, data is empty → `elsif((!$@) && $logger)` at line 744
-# is FALSE (logger is nil) → the debug message is NOT emitted.
+# Without logger: no $@, data is empty -> `elsif((!$@) && $logger)` at line 744
+# is FALSE (logger is nil) -> the debug message is NOT emitted.
 subtest '_load_config() - empty config_file without logger: no-config elif skipped' => sub {
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, 'empty2.cfg', '');
 
 	# No data arg, no logger: reaches elsif((!$@) && $logger) with logger=undef
-	# The condition is FALSE → no debug message, no crash
+	# The condition is FALSE -> no debug message, no crash
 	my $cfg = Config::Abstraction->new(
 		config_file => 'empty2.cfg',
 		config_dirs => [$dir],
@@ -1546,9 +1546,11 @@ subtest '_load_config() - empty config_file without logger: no-config elif skipp
 };
 
 # Logger set, no $@, but data is empty after parsing:
-# exercises `elsif((!$@) && $logger)` at line 744 →
+# exercises `elsif((!$@) && $logger)` at line 744 ->
 # $logger->debug('No configuration file loaded').
 subtest '_load_config() - empty config_file with logger emits no-config debug' => sub {
+	# An empty file only reaches the "no configuration" message through Config::Auto
+	test_needs 'Config::Auto';
 	my $dir = tempdir(CLEANUP => 1);
 	# Completely empty file: all parsers return undef without throwing
 	_write_file($dir, 'empty.cfg', '');
@@ -1567,11 +1569,11 @@ subtest '_load_config() - empty config_file with logger emits no-config debug' =
 		or diag('log: ' . join('; ', map { "$_->[0]: $_->[1]" } @{$log_ref}));
 };
 
-# Line 744 A-false: `not $@ and $logger` → A-false when $@ IS set.
+# Line 744 A-false: `not $@ and $logger` -> A-false when $@ IS set.
 # When Config::Auto throws "Unparsable file format!" inside the outer eval,
 # $@ is set after the outer eval.  With a logger, line 731 (`if($@)`) fires,
 # warns the user, and undef's $data.  Then at line 744, `!$@` is FALSE
-# (because $@ is still set from the outer eval) → A-false path taken.
+# (because $@ is still set from the outer eval) -> A-false path taken.
 subtest '_load_config() - line 744 A-false when $@ set after outer eval' => sub {
 	my $dir = tempdir(CLEANUP => 1);
 	# This content causes Config::Auto to throw "Unparsable file format!"
@@ -1593,14 +1595,14 @@ subtest '_load_config() - line 744 A-false when $@ set after outer eval' => sub 
 	my @warns = grep { $_->[0] eq 'warn' } @{$log_ref};
 	ok(scalar(@warns) > 0, 'logger->warn called when $@ set after outer eval (line 731 true)')
 		or diag('log: ' . join('; ', map { "$_->[0]: $_->[1]" } @{$log_ref}));
-	# line 744 A-false: `not $@` is FALSE → no "No configuration file loaded" message
+	# line 744 A-false: `not $@` is FALSE -> no "No configuration file loaded" message
 	my @no_cfg = grep { $_->[1] =~ /No configuration file loaded/ } @{$log_ref};
 	ok(scalar(@no_cfg) == 0, 'no "No configuration file loaded" debug emitted (line 744 A-false)')
 		or diag('log: ' . join('; ', map { "$_->[0]: $_->[1]" } @{$log_ref}));
 };
 
 # Line 742 A-true-B-false: $data is truthy but ref($data) ne 'HASH'.
-# YAML::XS on `- item1\n- item2\n` → ARRAY ref. The YAML block at line 652
+# YAML::XS on `- item1\n- item2\n` -> ARRAY ref. The YAML block at line 652
 # requires HASH so body is skipped but $data IS set to ARRAY ref. We hide
 # Config::Auto to prevent it from re-parsing the array into a HASH. Without a
 # logger, $data is NOT undef'd even if the Config::Auto load throws. Reaches
@@ -1609,12 +1611,12 @@ subtest '_load_config() - config_file YAML array leaves non-HASH $data (742 A-tr
 	Test::Without::Module->import('Config::Auto');
 
 	my $dir = tempdir(CLEANUP => 1);
-	# Pure YAML array: not XML, no {.:.} JSON pattern → else { undef $data }
+	# Pure YAML array: not XML, no {.:.} JSON pattern -> else { undef $data }
 	# then YAML block sets $data = ARRAY ref; Config::Auto hidden so can't convert it
 	_write_file($dir, 'array.cfg', "- item1\n- item2\n- item3\n");
 
 	# No logger (so $data not undef'd on exception from Config::Auto load fail)
-	# No data arg → %merged starts empty
+	# No data arg -> %merged starts empty
 	my $cfg;
 	_silenced(sub {
 		$cfg = Config::Abstraction->new(
@@ -1636,19 +1638,19 @@ subtest '_load_config() - config_file YAML array leaves non-HASH $data (742 A-tr
 # ===========================================================================
 
 # A file with self-closing XML (<tag attr="val"/>):
-# - Has no <?xml header → line 615 XML check fails
-# - Has no </closing> tag → `</.+>` regex doesn't match either
+# - Has no <?xml header -> line 615 XML check fails
+# - Has no </closing> tag -> `</.+>` regex doesn't match either
 # - Becomes a YAML scalar (not HASH) at line 652
 # - Falls through to the XML block inside `if(!$data)` at line 697
-# - XMLin parses self-closing XML → HASH → $data = HASH
-# - Line 700 `if((!$data) || (ref ne HASH))` → FALSE (Config::Abstract skipped)
-# - Line 719 `if((!$data) || (ref ne HASH))` → FALSE (Config::Auto skipped)
+# - XMLin parses self-closing XML -> HASH -> $data = HASH
+# - Line 700 `if((!$data) || (ref ne HASH))` -> FALSE (Config::Abstract skipped)
+# - Line 719 `if((!$data) || (ref ne HASH))` -> FALSE (Config::Auto skipped)
 subtest '_load_config() - self-closing XML hits XMLin block (lines 700/719 FALSE)' => sub {
 	# Without XML::Simple, YAML returns the XML markup as a plain scalar string.
 	# If data=> is also present, line 740 tries merge(string, \%merged) which dies.
 	# This path only makes sense when XMLin is available to parse the file.
-	SKIP: {
-		skip 'XML::Simple not installed', 2 unless eval { require XML::Simple; 1 };
+	subtest 'requires XML::Simple' => sub {
+		test_needs 'XML::Simple';
 
 		my $dir = tempdir(CLEANUP => 1);
 		# Self-closing XML: no <?xml header, no </tag>, bypasses line-615 XML check
@@ -1663,7 +1665,7 @@ subtest '_load_config() - self-closing XML hits XMLin block (lines 700/719 FALSE
 		# XMLin returns hash with attributes as keys; fallback data also present
 		is($cfg->get('fallback'), 'yes', 'fallback data accessible');
 		diag('config keys: ' . join(', ', keys %{$cfg->all()})) if $ENV{TEST_VERBOSE};
-	}
+	};
 };
 
 # ===========================================================================
@@ -1671,15 +1673,15 @@ subtest '_load_config() - self-closing XML hits XMLin block (lines 700/719 FALSE
 # ===========================================================================
 
 # Content that matches /\{.+:.\}/s but is NOT valid JSON:
-# JSON::Parse::parse_json throws → eval catches → $is_json remains undef →
-# `else { undef $data }` path (line 642) taken, then $data is undef →
+# JSON::Parse::parse_json throws -> eval catches -> $is_json remains undef ->
+# `else { undef $data }` path (line 642) taken, then $data is undef ->
 # falls through to YAML/INI/Config::Auto.
 # NOTE: the regex /\{.+:.\}/s requires exactly ONE char between the last ':'
 # and the closing '}', e.g. {key:x} -- NOT {key:bar} (3 chars after colon).
 subtest '_load_config() - JSON-like (regex match) but invalid JSON: undef path taken' => sub {
 	my $dir = tempdir(CLEANUP => 1);
 	# {k:v} matches /\{.+:.\}/s (single char 'v' before '}') but is not valid
-	# JSON (unquoted key) → JSON::Parse throws → else branch (line 642) fires.
+	# JSON (unquoted key) -> JSON::Parse throws -> else branch (line 642) fires.
 	_write_file($dir, 'fake.cfg', "{k:v}\n");
 
 	my $cfg;
@@ -1696,11 +1698,11 @@ subtest '_load_config() - JSON-like (regex match) but invalid JSON: undef path t
 
 # Content matching /\{.+:.\}/s that IS valid JSON -- exercises the
 # `if($is_json)` TRUE branch (line 636), then `eval { $data = decode_json }` +
-# `if($@)` FALSE branch (line 638, no error) → type set to 'JSON'.
+# `if($@)` FALSE branch (line 638, no error) -> type set to 'JSON'.
 # {"k":1} matches the regex (single char '1' before '}') and is valid JSON.
 subtest '_load_config() - valid single-field JSON config_file parsed successfully' => sub {
 	my $dir = tempdir(CLEANUP => 1);
-	# {"k":1} → regex matches, JSON::Parse succeeds, decode_json succeeds
+	# {"k":1} -> regex matches, JSON::Parse succeeds, decode_json succeeds
 	_write_file($dir, 'myapp.cfg', '{"k":1}');
 
 	my $cfg;
@@ -1726,7 +1728,7 @@ subtest '_load_config() - valid single-field JSON config_file parsed successfull
 # When the config_file has XML content BUT XML::Simple is unavailable, the
 # `elsif($self->_load_driver('XML::PP'))` at line 620 is reached.
 # A valid XML file with a non-config root element covers line 625 FALSE
-# ($data->{'config'} absent — the root is not unwrapped).
+# ($data->{'config'} absent - the root is not unwrapped).
 subtest '_load_config() - config_file XML via XML::PP when XML::Simple hidden' => sub {
 	Test::Without::Module->import('XML::Simple');
 
@@ -1750,15 +1752,15 @@ subtest '_load_config() - config_file XML via XML::PP when XML::Simple hidden' =
 };
 
 # Line 622 FALSE: XML::PP parse fails in config_file path when XML::Simple hidden.
-# Config_file with XML header but content that XML::PP cannot parse → parse→undef.
+# Config_file with XML header but content that XML::PP cannot parse -> parse->undef.
 # This requires: XMLin path (line 615) to match XML header, XML::Simple hidden
-# → XML::PP fallback (line 620) → parse fails (line 622 FALSE).
+# -> XML::PP fallback (line 620) -> parse fails (line 622 FALSE).
 subtest '_load_config() - config_file XML::PP parse fails for malformed XML (622 false)' => sub {
 	Test::Without::Module->import('XML::Simple');
 
 	my $dir = tempdir(CLEANUP => 1);
-	# Has XML header so line 615 matches, but XML::Simple hidden → XML::PP used
-	# Content after <?xml?> is not valid XML → XML::PP::parse returns undef → 622 FALSE
+	# Has XML header so line 615 matches, but XML::Simple hidden -> XML::PP used
+	# Content after <?xml?> is not valid XML -> XML::PP::parse returns undef -> 622 FALSE
 	# NO data arg: avoids merge(string, \%merged) crash that would occur when
 	# %merged has keys but $data is the raw non-HASH file content.
 	_write_file($dir, 'broken.cfg', "<?xml version=\"1.0\"?>\nnot xml content after declaration\n");
@@ -1770,7 +1772,7 @@ subtest '_load_config() - config_file XML::PP parse fails for malformed XML (622
 			config_dirs => [$dir],
 		);
 	});
-	# $cfg may be defined (config_path is always pushed) or undef — just no crash
+	# $cfg may be defined (config_path is always pushed) or undef - just no crash
 	pass('no crash when XML::PP parse fails for config_file (line 622 false)');
 	diag('cfg defined: ' . (defined($cfg) ? 'yes' : 'no')) if $ENV{TEST_VERBOSE};
 
@@ -1885,12 +1887,12 @@ subtest '_load_driver() - returns 0 from negative cache on repeated failure' => 
 		data        => { k => 'v' },
 		config_dirs => [],
 	);
-	# First call: module does not exist → require fails → sets failed cache → returns undef
+	# First call: module does not exist -> require fails -> sets failed cache -> returns undef
 	my $first = $cfg->_load_driver('No::Such::Module::AtAll::XYZZY9876');
 	ok(!defined($first) || !$first, 'first call returns false on load failure');
 	is($cfg->{failed}{'No::Such::Module::AtAll::XYZZY9876'}, 1, 'failure cached');
 
-	# Second call: negative cache hit → returns explicit 0 (not undef)
+	# Second call: negative cache hit -> returns explicit 0 (not undef)
 	my $second = $cfg->_load_driver('No::Such::Module::AtAll::XYZZY9876');
 	is($second, 0, 'second call returns 0 from negative cache');
 };
@@ -1900,8 +1902,8 @@ subtest '_load_driver() - returns 0 from negative cache on repeated failure' => 
 # ===========================================================================
 
 # When no data is passed AND config_dirs is empty (no files to load),
-# the merged config is empty → `scalar(keys %{config})` == 0 →
-# the condition at line 422 is FALSE → the constructor returns undef.
+# the merged config is empty -> `scalar(keys %{config})` == 0 ->
+# the condition at line 422 is FALSE -> the constructor returns undef.
 subtest 'new() - returns undef when no config data found' => sub {
 	# Isolate @ARGV and %ENV to prevent any accidental config injection
 	local @ARGV;
@@ -1916,7 +1918,7 @@ subtest 'new() - returns undef when no config data found' => sub {
 # (calling new without any arguments at all uses default dirs, but if those
 # dirs don't exist on this machine, config will be empty)
 subtest 'new() - returns defined object when in-memory data is provided' => sub {
-	# With data arg, config is always non-empty → line 422 TRUE → returns $self
+	# With data arg, config is always non-empty -> line 422 TRUE -> returns $self
 	my $cfg = Config::Abstraction->new(
 		data        => { alive => 1 },
 		config_dirs => [],
@@ -1931,7 +1933,7 @@ subtest 'new() - returns defined object when in-memory data is provided' => sub 
 
 # `_parse_remote_dir` is NOT access-guarded, so it can be called directly.
 # When the path has no directory component after the hostname (e.g., /../host),
-# capture group $2 is undef → `$2 // '/'` returns '/' (line 1154 fallback).
+# capture group $2 is undef -> `$2 // '/'` returns '/' (line 1154 fallback).
 subtest '_parse_remote_dir() - hostname with no path uses / as default' => sub {
 	my $cfg = Config::Abstraction->new(
 		data        => { dummy => 1 },
@@ -1942,7 +1944,7 @@ subtest '_parse_remote_dir() - hostname with no path uses / as default' => sub {
 	is($host, 'remotehost',  'hostname extracted from remote dir spec');
 	is($dir,  '/etc/myapp',  'path component extracted correctly');
 
-	# Without path after hostname: $2 is undef → $2 // '/' fires
+	# Without path after hostname: $2 is undef -> $2 // '/' fires
 	my ($host2, $dir2) = $cfg->_parse_remote_dir('/../remotehost');
 	is($host2, 'remotehost', 'hostname extracted with no path component');
 	is($dir2,  '/',          '$2 // "/" fallback: dir defaults to / when absent');
@@ -2015,8 +2017,8 @@ subtest 'get() - arrayref value never enters Data::Reuse fixation block (dead el
 # ===========================================================================
 
 # When a base YAML file contains a bare scalar (e.g. "hello"), YAML::XS
-# returns the string itself.  Line 571 `if(!ref($data))` is TRUE → line 572
-# `if($logger)` fires → the debug message is emitted → next (skip file).
+# returns the string itself.  Line 571 `if(!ref($data))` is TRUE -> line 572
+# `if($logger)` fires -> the debug message is emitted -> next (skip file).
 subtest '_load_config() - base YAML scalar value skipped with logger debug' => sub {
 	my $dir = tempdir(CLEANUP => 1);
 	# Bare scalar YAML: LoadFile returns the string "hello" (not a hashref)
@@ -2037,7 +2039,7 @@ subtest '_load_config() - base YAML scalar value skipped with logger debug' => s
 
 # When a base YAML file is an array (`- item1\n- item2`), YAML::XS returns
 # an ARRAY ref.  Line 571 is FALSE (it IS a ref), line 577 `if(ref ne HASH)`
-# is TRUE → line 578 `if($logger)` fires → debug message logged → next.
+# is TRUE -> line 578 `if($logger)` fires -> debug message logged -> next.
 subtest '_load_config() - base YAML array value skipped with logger debug' => sub {
 	my $dir = tempdir(CLEANUP => 1);
 	# Array YAML: LoadFile returns ["item1","item2"] (not a hashref)
@@ -2088,7 +2090,7 @@ subtest '_parse_config_string() - XML::PP branch when XML::Simple hidden' => sub
 };
 
 # Line 1297 A-true-B-false: XML::PP parses successfully ($data is truthy)
-# but the resulting hash has NO 'config' key → condition false → $data NOT
+# but the resulting hash has NO 'config' key -> condition false -> $data NOT
 # replaced.  This differs from the test above which used <config> root element.
 subtest '_parse_config_string() - XML::PP result without config key (1297 A-true-B-false)' => sub {
 	Test::Without::Module->import('XML::Simple');
@@ -2116,7 +2118,7 @@ subtest '_parse_config_string() - XML::PP result without config key (1297 A-true
 
 # Line 1295 FALSE: XML::PP parse fails for a remote config .xml file.
 # When the XML content is invalid, XML::PP::parse returns a falsy value,
-# `if(my $tree = $pp->parse(\$raw))` → FALSE → $data stays undef.
+# `if(my $tree = $pp->parse(\$raw))` -> FALSE -> $data stays undef.
 subtest '_parse_config_string() - XML::PP parse fails for invalid XML (line 1295 false)' => sub {
 	Test::Without::Module->import('XML::Simple');
 
@@ -2125,7 +2127,7 @@ subtest '_parse_config_string() - XML::PP parse fails for invalid XML (line 1295
 		config_dirs => [],
 	);
 	# Content that is not valid XML at all: just a plain string
-	# XML::PP can't parse "not xml" as XML → parse returns undef/false → line 1295 FALSE
+	# XML::PP can't parse "not xml" as XML -> parse returns undef/false -> line 1295 FALSE
 	my $raw = "this is not xml content at all";
 	my $result;
 	_silenced(sub {
@@ -2153,7 +2155,7 @@ subtest 'AUTOLOAD - croaks when intermediate key is a scalar (non-HASH)' => sub 
 		config_dirs => [],
 		sep_char    => $SEP_US,
 	);
-	# foo is a scalar; foo_baz tries to traverse foo→baz but foo is not HASH
+	# foo is a scalar; foo_baz tries to traverse foo->baz but foo is not HASH
 	my $died = 0;
 	eval { $cfg->foo_baz() };
 	if($@) {
@@ -2231,7 +2233,7 @@ subtest '_load_config() - malformed base.xml without logger emits carp' => sub {
 	my $cfg = Config::Abstraction->new(
 		data        => { fallback => 'yes' },
 		config_dirs => [$dir],
-		# no logger: the if($logger) at line 533 is false → Carp::carp fires
+		# no logger: the if($logger) at line 533 is false -> Carp::carp fires
 	);
 	ok(defined($cfg), 'object created despite malformed base.xml without logger');
 	pass('no crash when malformed base.xml without logger (Carp::carp path)');
@@ -2302,8 +2304,8 @@ subtest '_load_remote_dir() - logger debug for each file when File::Slurp::Remot
 # ===========================================================================
 
 # Line 1220: fires when _slurp_remote returns defined content AND logger is set.
-# Line 1225: `next unless defined($data)` — skip when _parse_config_string → undef.
-# Line 1229: `$logger ? ... : carp(...)` — fires when $data is not a HASH ref.
+# Line 1225: `next unless defined($data)` - skip when _parse_config_string -> undef.
+# Line 1229: `$logger ? ... : carp(...)` - fires when $data is not a HASH ref.
 #
 # We use MockProxy (overrides _slurp_remote) to inject synthetic file content.
 
@@ -2329,8 +2331,8 @@ subtest '_load_remote_dir() - line 1220 logger debug when slurp succeeds' => sub
 };
 
 # Line 1225 TRUE path: `next unless defined($data)` IS taken (parse returns undef).
-# Provide syntactically invalid YAML so YAML::XS::Load throws → _parse_config_string
-# catches via $@ and returns undef → `next` at 1225 fires → loop continues.
+# Provide syntactically invalid YAML so YAML::XS::Load throws -> _parse_config_string
+# catches via $@ and returns undef -> `next` at 1225 fires -> loop continues.
 subtest '_load_remote_dir() - line 1225 next taken when parse returns undef' => sub {
 	my ($logger, $log_ref) = _make_spy_logger();
 
@@ -2339,7 +2341,7 @@ subtest '_load_remote_dir() - line 1225 next taken when parse returns undef' => 
 		config_dirs => [],
 	);
 	$proxy->{'logger'}      = $logger;
-	# Invalid YAML → YAML::XS::Load throws → _parse_config_string returns undef
+	# Invalid YAML -> YAML::XS::Load throws -> _parse_config_string returns undef
 	$proxy->{'_mock_slurp'} = {
 		'base.yaml' => "key: [unclosed bracket\n",
 	};
@@ -2347,15 +2349,15 @@ subtest '_load_remote_dir() - line 1225 next taken when parse returns undef' => 
 	my %merged;
 	_silenced(sub { $proxy->test_load_remote_dir('remotehost', '/etc/myapp', \%merged) });
 
-	# No merge should have happened (parse returned undef → next taken)
+	# No merge should have happened (parse returned undef -> next taken)
 	ok(!exists($merged{'key'}), 'undef parse result: next taken, nothing merged (line 1225 TRUE)')
 		or diag('merged: ' . join(', ', map { "$_=$merged{$_}" } keys %merged));
 };
 
 # Line 1229: `$logger ? $logger->warn() : Carp::carp()` TRUE branch.
 # Fires when slurped data parses to a defined but non-HASH value.
-# MockProxy injects YAML array content → parse returns ARRAY ref →
-# line 1227 `ref($data) ne 'HASH'` → TRUE → line 1229 with logger fires.
+# MockProxy injects YAML array content -> parse returns ARRAY ref ->
+# line 1227 `ref($data) ne 'HASH'` -> TRUE -> line 1229 with logger fires.
 subtest '_load_remote_dir() - line 1229 logger warn for non-HASH data' => sub {
 	my ($logger, $log_ref) = _make_spy_logger();
 
@@ -2376,14 +2378,14 @@ subtest '_load_remote_dir() - line 1229 logger warn for non-HASH data' => sub {
 		or diag('log: ' . join('; ', map { "$_->[0]: $_->[1]" } @{$log_ref}));
 };
 
-# Line 1229 FALSE branch: no logger set → Carp::carp called instead of warn.
+# Line 1229 FALSE branch: no logger set -> Carp::carp called instead of warn.
 # Same non-HASH data scenario but without a logger on the proxy.
 subtest '_load_remote_dir() - line 1229 carp when no logger and non-HASH data' => sub {
 	my $proxy = Config::Abstraction::MockProxy->new(
 		data        => { dummy => 1 },
 		config_dirs => [],
 	);
-	# Deliberately NO logger → line 1229 false → Carp::carp path
+	# Deliberately NO logger -> line 1229 false -> Carp::carp path
 	$proxy->{'_mock_slurp'} = {
 		'base.yaml' => "- carp_item\n- carp_other\n",
 	};
@@ -2473,15 +2475,15 @@ subtest '_load_config() - duplicate-key JSON: parse_json ok but decode_json thro
 
 # Self-closing XML has no <?xml header and no </close> tag.
 # It bypasses line 615, goes through YAML (returns scalar), INI (fails).
-# At line 695: data is non-HASH → line 697: _load_driver('XML::Simple').
-# When XML::Simple is hidden, _load_driver fails → line 697 FALSE.
+# At line 695: data is non-HASH -> line 697: _load_driver('XML::Simple').
+# When XML::Simple is hidden, _load_driver fails -> line 697 FALSE.
 # Falls through to Config::Abstract (line 701, fails since not installed)
 # then Config::Auto (line 719).
 subtest '_load_config() - line 697 FALSE when XML::Simple hidden in fallback path' => sub {
 	Test::Without::Module->import('XML::Simple');
 
 	my $dir = tempdir(CLEANUP => 1);
-	# Self-closing XML: no <?xml header, no </tag> → bypasses line 615 XML check
+	# Self-closing XML: no <?xml header, no </tag> -> bypasses line 615 XML check
 	# Reaches the fallback XMLin block at line 697 where XML::Simple is hidden
 	_write_file($dir, 'fallback.cfg', '<settings server="prod" port="80" />');
 
@@ -2559,7 +2561,7 @@ subtest 'AUTOLOAD - uses config hash when data attribute is undef (line 1339 A=F
 	);
 	ok(defined($cfg), 'object created from yaml without data arg');
 
-	# AUTOLOAD: $self->{data} is undef → falls through to $self->{"config"}
+	# AUTOLOAD: $self->{data} is undef -> falls through to $self->{"config"}
 	my $val;
 	eval { $val = $cfg->mykey() };
 	ok(!$@, 'AUTOLOAD call succeeds on object without data attribute') or diag("error: $@");
@@ -2574,7 +2576,7 @@ subtest 'AUTOLOAD - uses config hash when data attribute is undef (line 1339 A=F
 #
 # Content "just a plain string" is parsed by YAML::XS as a truthy scalar.
 # XMLin at line 697 fails (not XML) so $data stays as that truthy scalar.
-# With Config::Abstract blocked, line 701 is FALSE → $data unchanged → line 719:
+# With Config::Abstract blocked, line 701 is FALSE -> $data unchanged -> line 719:
 #   !$data    = FALSE (data truthy)
 #   ref ne HASH = TRUE (ref is "")
 # This is the previously-uncovered A=FALSE,B=TRUE condition path.
@@ -2589,9 +2591,9 @@ subtest '_load_config() - 701 FALSE + 719 A=FALSE,B=TRUE via Config::Abstract hi
 	Test::Without::Module->import('Config::Abstract');
 
 	my $dir = tempdir(CLEANUP => 1);
-	# "just a plain string" → YAML returns a truthy scalar (not HASH).
-	# XMLin at line 697 throws on non-XML → eval catches it, $data unchanged.
-	# Config::Abstract hidden → line 701 FALSE → $data stays truthy scalar.
+	# "just a plain string" -> YAML returns a truthy scalar (not HASH).
+	# XMLin at line 697 throws on non-XML -> eval catches it, $data unchanged.
+	# Config::Abstract hidden -> line 701 FALSE -> $data stays truthy scalar.
 	_write_file($dir, 'plain.cfg', "just a plain string\n");
 
 	my $cfg;
@@ -2652,9 +2654,8 @@ subtest 'new() - logger cannot level: line 410 condition B=FALSE covered' => sub
 	# logger arg triggers the Log::Abstraction->new() block, after which ->can('level')
 	# is checked.  When Log::Abstraction is absent the constructor carps and returns
 	# early, never reaching line 410.
-	SKIP: {
-		skip 'Log::Abstraction not installed', 3
-			unless eval { require Log::Abstraction; 1 };
+	subtest 'requires Log::Abstraction' => sub {
+		test_needs 'Log::Abstraction';
 
 		no warnings 'redefine', 'once';
 		local *Log::Abstraction::can = sub { 0 };
@@ -2662,13 +2663,13 @@ subtest 'new() - logger cannot level: line 410 condition B=FALSE covered' => sub
 		my $cfg = Config::Abstraction->new(
 			data        => { key => 'val' },
 			logger      => {},        # unblessed: triggers Log::Abstraction->new block
-			level       => 'debug',   # sets $params->{'level'} → line 410 A=TRUE
+			level       => 'debug',   # sets $params->{'level'} -> line 410 A=TRUE
 			config_dirs => [],
 		);
 		ok(defined($cfg), 'object created when logger cannot level (410 B=FALSE)');
 		is($cfg->get('key'), 'val', 'config data intact when level-set skipped');
 		pass('line 410 condition B=FALSE covered: logger->can("level") returned 0');
-	}
+	};
 };
 
 done_testing();

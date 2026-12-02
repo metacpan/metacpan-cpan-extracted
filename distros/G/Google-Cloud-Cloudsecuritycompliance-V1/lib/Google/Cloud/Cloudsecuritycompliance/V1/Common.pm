@@ -723,6 +723,114 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::RegulatoryControlResponsibilityType ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Common::RegulatoryControlResponsibilityType;
+    use constant {
+        REGULATORY_CONTROL_RESPONSIBILITY_TYPE_UNSPECIFIED => 0,
+        GOOGLE => 1,
+        CUSTOMER => 2,
+        SHARED => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::EnforcementMode ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Common::EnforcementMode;
+    use constant {
+        ENFORCEMENT_MODE_UNSPECIFIED => 0,
+        PREVENTIVE => 1,
+        DETECTIVE => 2,
+        AUDIT => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::FrameworkCategory ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Common::FrameworkCategory;
+    use constant {
+        FRAMEWORK_CATEGORY_UNSPECIFIED => 0,
+        INDUSTRY_DEFINED_STANDARD => 1,
+        ASSURED_WORKLOADS => 2,
+        DATA_SECURITY => 3,
+        GOOGLE_BEST_PRACTICES => 4,
+        CUSTOM_FRAMEWORK => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory;
+    use constant {
+        CLOUD_CONTROL_CATEGORY_UNSPECIFIED => 0,
+        CC_CATEGORY_INFRASTRUCTURE => 1,
+        CC_CATEGORY_ARTIFICIAL_INTELLIGENCE => 2,
+        CC_CATEGORY_PHYSICAL_SECURITY => 3,
+        CC_CATEGORY_DATA_SECURITY => 4,
+        CC_CATEGORY_NETWORK_SECURITY => 5,
+        CC_CATEGORY_INCIDENT_MANAGEMENT => 6,
+        CC_CATEGORY_IDENTITY_AND_ACCESS_MANAGEMENT => 7,
+        CC_CATEGORY_ENCRYPTION => 8,
+        CC_CATEGORY_LOGS_MANAGEMENT_AND_INFRASTRUCTURE => 9,
+        CC_CATEGORY_HR_ADMIN_AND_PROCESSES => 10,
+        CC_CATEGORY_THIRD_PARTY_AND_SUB_PROCESSOR_MANAGEMENT => 11,
+        CC_CATEGORY_LEGAL_AND_DISCLOSURES => 12,
+        CC_CATEGORY_VULNERABILITY_MANAGEMENT => 13,
+        CC_CATEGORY_PRIVACY => 14,
+        CC_CATEGORY_BCDR => 15,
+        CC_CATEGORY_ADMIN_ACCESS => 16,
+        CC_CATEGORY_DATA_RESIDENCY => 17,
+        CC_CATEGORY_RESOURCE_USAGE_RESTRICTION => 18,
+        CC_CATEGORY_SERVICE_SPECIFIC => 19,
+    };
+}
+
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudProvider ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudProvider;
+    use constant {
+        CLOUD_PROVIDER_UNSPECIFIED => 0,
+        AWS => 1,
+        AZURE => 2,
+        GCP => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::Severity ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Common::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        CRITICAL => 1,
+        HIGH => 2,
+        MEDIUM => 3,
+        LOW => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::RuleActionType ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Common::RuleActionType;
+    use constant {
+        RULE_ACTION_TYPE_UNSPECIFIED => 0,
+        RULE_ACTION_TYPE_PREVENTIVE => 1,
+        RULE_ACTION_TYPE_DETECTIVE => 2,
+        RULE_ACTION_TYPE_AUDIT => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::TargetResourceType ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Common::TargetResourceType;
+    use constant {
+        TARGET_RESOURCE_TYPE_UNSPECIFIED => 0,
+        TARGET_RESOURCE_CRM_TYPE_ORG => 1,
+        TARGET_RESOURCE_CRM_TYPE_FOLDER => 2,
+        TARGET_RESOURCE_CRM_TYPE_PROJECT => 3,
+        TARGET_RESOURCE_TYPE_APPLICATION => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Cloudsecuritycompliance::V1::Common::Framework ===
@@ -738,7 +846,15 @@ EOF
     # Field: supported_target_resource_types Type: 14 (.google.cloud.cloudsecuritycompliance.v1.TargetResourceType)
     # Field: supported_enforcement_modes Type: 14 (.google.cloud.cloudsecuritycompliance.v1.EnforcementMode)
 
-# Enum: Framework::FrameworkType
+# Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::Framework::FrameworkType
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Common::Framework::FrameworkType;
+    use constant {
+        FRAMEWORK_TYPE_UNSPECIFIED => 0,
+        BUILT_IN => 1,
+        CUSTOM => 2,
+    };
+}
 our $Framework_FRAMEWORK_TYPE_UNSPECIFIED = 0;
 our $Framework_BUILT_IN = 1;
 our $Framework_CUSTOM = 2;
@@ -777,7 +893,15 @@ our $Framework_CUSTOM = 2;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: supported_target_resource_types Type: 14 (.google.cloud.cloudsecuritycompliance.v1.TargetResourceType)
 
-# Enum: CloudControl::Type
+# Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControl::Type
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControl::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        CUSTOM => 1,
+        BUILT_IN => 2,
+    };
+}
 our $CloudControl_TYPE_UNSPECIFIED = 0;
 our $CloudControl_CUSTOM = 1;
 our $CloudControl_BUILT_IN = 2;
@@ -794,7 +918,18 @@ our $CloudControl_BUILT_IN = 2;
     # Field: sub_parameters Type: 11 (.google.cloud.cloudsecuritycompliance.v1.ParameterSpec)
     # Field: validation Type: 11 (.google.cloud.cloudsecuritycompliance.v1.Validation)
 
-# Enum: ParameterSpec::ValueType
+# Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::ParameterSpec::ValueType
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Common::ParameterSpec::ValueType;
+    use constant {
+        VALUE_TYPE_UNSPECIFIED => 0,
+        STRING => 3,
+        BOOLEAN => 4,
+        STRINGLIST => 5,
+        NUMBER => 6,
+        ONEOF => 7,
+    };
+}
 our $ParameterSpec_VALUE_TYPE_UNSPECIFIED = 0;
 our $ParameterSpec_STRING = 3;
 our $ParameterSpec_BOOLEAN = 4;
@@ -883,7 +1018,31 @@ our $ParameterSpec_ONEOF = 7;
     # Field: additional_content_uri Type: 9 ()
     # Field: related_frameworks Type: 9 ()
 
-# Enum: Control::Family
+# Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family;
+    use constant {
+        FAMILY_UNSPECIFIED => 0,
+        AC => 1,
+        AT => 2,
+        AU => 3,
+        CA => 4,
+        CM => 5,
+        CP => 6,
+        IA => 7,
+        IR => 8,
+        MA => 9,
+        MP => 10,
+        PE => 11,
+        PL => 12,
+        PS => 13,
+        RA => 14,
+        SA => 15,
+        SC => 16,
+        SI => 17,
+        SR => 18,
+    };
+}
 our $Control_FAMILY_UNSPECIFIED = 0;
 our $Control_AC = 1;
 our $Control_AT = 2;
@@ -945,6 +1104,176 @@ Google::Cloud::Cloudsecuritycompliance::V1::Common - Compiled Protocol Buffers m
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/cloudsecuritycompliance/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Common::RegulatoryControlResponsibilityType
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Common::RegulatoryControlResponsibilityType> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Common::RegulatoryControlResponsibilityType::REGULATORY_CONTROL_RESPONSIBILITY_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::RegulatoryControlResponsibilityType::REGULATORY_CONTROL_RESPONSIBILITY_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::RegulatoryControlResponsibilityType::GOOGLE> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::RegulatoryControlResponsibilityType::CUSTOMER> => C<2>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::RegulatoryControlResponsibilityType::SHARED> => C<3>
+
+=back
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Common::EnforcementMode
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Common::EnforcementMode> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Common::EnforcementMode::ENFORCEMENT_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::EnforcementMode::ENFORCEMENT_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::EnforcementMode::PREVENTIVE> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::EnforcementMode::DETECTIVE> => C<2>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::EnforcementMode::AUDIT> => C<3>
+
+=back
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Common::FrameworkCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Common::FrameworkCategory> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Common::FrameworkCategory::FRAMEWORK_CATEGORY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::FrameworkCategory::FRAMEWORK_CATEGORY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::FrameworkCategory::INDUSTRY_DEFINED_STANDARD> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::FrameworkCategory::ASSURED_WORKLOADS> => C<2>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::FrameworkCategory::DATA_SECURITY> => C<3>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::FrameworkCategory::GOOGLE_BEST_PRACTICES> => C<4>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::FrameworkCategory::CUSTOM_FRAMEWORK> => C<5>
+
+=back
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CLOUD_CONTROL_CATEGORY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CLOUD_CONTROL_CATEGORY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_INFRASTRUCTURE> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_ARTIFICIAL_INTELLIGENCE> => C<2>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_PHYSICAL_SECURITY> => C<3>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_DATA_SECURITY> => C<4>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_NETWORK_SECURITY> => C<5>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_INCIDENT_MANAGEMENT> => C<6>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_IDENTITY_AND_ACCESS_MANAGEMENT> => C<7>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_ENCRYPTION> => C<8>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_LOGS_MANAGEMENT_AND_INFRASTRUCTURE> => C<9>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_HR_ADMIN_AND_PROCESSES> => C<10>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_THIRD_PARTY_AND_SUB_PROCESSOR_MANAGEMENT> => C<11>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_LEGAL_AND_DISCLOSURES> => C<12>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_VULNERABILITY_MANAGEMENT> => C<13>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_PRIVACY> => C<14>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_BCDR> => C<15>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_ADMIN_ACCESS> => C<16>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_DATA_RESIDENCY> => C<17>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_RESOURCE_USAGE_RESTRICTION> => C<18>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControlCategory::CC_CATEGORY_SERVICE_SPECIFIC> => C<19>
+
+=back
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudProvider
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudProvider> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudProvider::CLOUD_PROVIDER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudProvider::CLOUD_PROVIDER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudProvider::AWS> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudProvider::AZURE> => C<2>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudProvider::GCP> => C<3>
+
+=back
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Common::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Severity> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Severity::SEVERITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Severity::SEVERITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Severity::CRITICAL> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Severity::HIGH> => C<2>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Severity::MEDIUM> => C<3>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Severity::LOW> => C<4>
+
+=back
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Common::RuleActionType
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Common::RuleActionType> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Common::RuleActionType::RULE_ACTION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::RuleActionType::RULE_ACTION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::RuleActionType::RULE_ACTION_TYPE_PREVENTIVE> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::RuleActionType::RULE_ACTION_TYPE_DETECTIVE> => C<2>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::RuleActionType::RULE_ACTION_TYPE_AUDIT> => C<3>
+
+=back
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Common::TargetResourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Common::TargetResourceType> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Common::TargetResourceType::TARGET_RESOURCE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::TargetResourceType::TARGET_RESOURCE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::TargetResourceType::TARGET_RESOURCE_CRM_TYPE_ORG> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::TargetResourceType::TARGET_RESOURCE_CRM_TYPE_FOLDER> => C<2>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::TargetResourceType::TARGET_RESOURCE_CRM_TYPE_PROJECT> => C<3>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::TargetResourceType::TARGET_RESOURCE_TYPE_APPLICATION> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -1032,15 +1361,17 @@ Output only. The supported enforcement modes of the framework.
 
 =back
 
-=head3 Enum: Framework::FrameworkType
+=head3 Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::Framework::FrameworkType
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Framework::FrameworkType> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Framework::FrameworkType::FRAMEWORK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FRAMEWORK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Framework::FrameworkType::FRAMEWORK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BUILT_IN> => C<1>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Framework::FrameworkType::BUILT_IN> => C<1>
 
-=item * C<CUSTOM> => C<2>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Framework::FrameworkType::CUSTOM> => C<2>
 
 =back
 
@@ -1257,15 +1588,17 @@ control.
 
 =back
 
-=head3 Enum: CloudControl::Type
+=head3 Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControl::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControl::Type> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControl::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControl::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CUSTOM> => C<1>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControl::Type::CUSTOM> => C<1>
 
-=item * C<BUILT_IN> => C<2>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControl::Type::BUILT_IN> => C<2>
 
 =back
 
@@ -1337,21 +1670,23 @@ Optional. The permitted set of values for the parameter.
 
 =back
 
-=head3 Enum: ParameterSpec::ValueType
+=head3 Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::ParameterSpec::ValueType
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Common::ParameterSpec::ValueType> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Common::ParameterSpec::ValueType::VALUE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VALUE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::ParameterSpec::ValueType::VALUE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<3>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::ParameterSpec::ValueType::STRING> => C<3>
 
-=item * C<BOOLEAN> => C<4>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::ParameterSpec::ValueType::BOOLEAN> => C<4>
 
-=item * C<STRINGLIST> => C<5>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::ParameterSpec::ValueType::STRINGLIST> => C<5>
 
-=item * C<NUMBER> => C<6>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::ParameterSpec::ValueType::NUMBER> => C<6>
 
-=item * C<ONEOF> => C<7>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::ParameterSpec::ValueType::ONEOF> => C<7>
 
 =back
 
@@ -1785,47 +2120,49 @@ Output only. The frameworks that include this control.
 
 =back
 
-=head3 Enum: Control::Family
+=head3 Enum: Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::FAMILY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FAMILY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::FAMILY_UNSPECIFIED> => C<0>
 
-=item * C<AC> => C<1>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::AC> => C<1>
 
-=item * C<AT> => C<2>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::AT> => C<2>
 
-=item * C<AU> => C<3>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::AU> => C<3>
 
-=item * C<CA> => C<4>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::CA> => C<4>
 
-=item * C<CM> => C<5>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::CM> => C<5>
 
-=item * C<CP> => C<6>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::CP> => C<6>
 
-=item * C<IA> => C<7>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::IA> => C<7>
 
-=item * C<IR> => C<8>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::IR> => C<8>
 
-=item * C<MA> => C<9>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::MA> => C<9>
 
-=item * C<MP> => C<10>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::MP> => C<10>
 
-=item * C<PE> => C<11>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::PE> => C<11>
 
-=item * C<PL> => C<12>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::PL> => C<12>
 
-=item * C<PS> => C<13>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::PS> => C<13>
 
-=item * C<RA> => C<14>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::RA> => C<14>
 
-=item * C<SA> => C<15>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::SA> => C<15>
 
-=item * C<SC> => C<16>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::SC> => C<16>
 
-=item * C<SI> => C<17>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::SI> => C<17>
 
-=item * C<SR> => C<18>
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Control::Family::SR> => C<18>
 
 =back
 

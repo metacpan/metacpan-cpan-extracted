@@ -1102,6 +1102,39 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::NetworkArchitecture ===
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::NetworkArchitecture;
+    use constant {
+        NETWORK_ARCHITECTURE_UNSPECIFIED => 0,
+        NETWORK_ARCHITECTURE_OLD_CSQL_PRODUCER => 1,
+        NETWORK_ARCHITECTURE_NEW_CSQL_PRODUCER => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseEngine ===
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseEngine;
+    use constant {
+        DATABASE_ENGINE_UNSPECIFIED => 0,
+        MYSQL => 1,
+        POSTGRESQL => 2,
+        ORACLE => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseProvider ===
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseProvider;
+    use constant {
+        DATABASE_PROVIDER_UNSPECIFIED => 0,
+        CLOUDSQL => 1,
+        RDS => 2,
+        AURORA => 3,
+        ALLOYDB => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Clouddms::V1::ClouddmsResources::SslConfig ===
@@ -1111,7 +1144,15 @@ EOF
     # Field: client_certificate Type: 9 ()
     # Field: ca_certificate Type: 9 ()
 
-# Enum: SslConfig::SslType
+# Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::SslConfig::SslType
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::SslConfig::SslType;
+    use constant {
+        SSL_TYPE_UNSPECIFIED => 0,
+        SERVER_ONLY => 1,
+        SERVER_CLIENT => 2,
+    };
+}
 our $SslConfig_SSL_TYPE_UNSPECIFIED = 0;
 our $SslConfig_SERVER_ONLY = 1;
 our $SslConfig_SERVER_CLIENT = 2;
@@ -1202,17 +1243,49 @@ our $SslConfig_SERVER_CLIENT = 2;
     # Field: availability_type Type: 14 (.google.cloud.clouddms.v1.CloudSqlSettings.SqlAvailabilityType)
     # Field: edition Type: 14 (.google.cloud.clouddms.v1.CloudSqlSettings.Edition)
 
-# Enum: CloudSqlSettings::SqlActivationPolicy
+# Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlActivationPolicy
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlActivationPolicy;
+    use constant {
+        SQL_ACTIVATION_POLICY_UNSPECIFIED => 0,
+        ALWAYS => 1,
+        NEVER => 2,
+    };
+}
 our $CloudSqlSettings_SQL_ACTIVATION_POLICY_UNSPECIFIED = 0;
 our $CloudSqlSettings_ALWAYS = 1;
 our $CloudSqlSettings_NEVER = 2;
 
-# Enum: CloudSqlSettings::SqlDataDiskType
+# Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDataDiskType
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDataDiskType;
+    use constant {
+        SQL_DATA_DISK_TYPE_UNSPECIFIED => 0,
+        PD_SSD => 1,
+        PD_HDD => 2,
+    };
+}
 our $CloudSqlSettings_SQL_DATA_DISK_TYPE_UNSPECIFIED = 0;
 our $CloudSqlSettings_PD_SSD = 1;
 our $CloudSqlSettings_PD_HDD = 2;
 
-# Enum: CloudSqlSettings::SqlDatabaseVersion
+# Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion;
+    use constant {
+        SQL_DATABASE_VERSION_UNSPECIFIED => 0,
+        MYSQL_5_6 => 1,
+        MYSQL_5_7 => 2,
+        POSTGRES_9_6 => 3,
+        POSTGRES_11 => 4,
+        POSTGRES_10 => 5,
+        MYSQL_8_0 => 6,
+        POSTGRES_12 => 7,
+        POSTGRES_13 => 8,
+        POSTGRES_14 => 17,
+        POSTGRES_15 => 18,
+    };
+}
 our $CloudSqlSettings_SQL_DATABASE_VERSION_UNSPECIFIED = 0;
 our $CloudSqlSettings_MYSQL_5_6 = 1;
 our $CloudSqlSettings_MYSQL_5_7 = 2;
@@ -1225,12 +1298,28 @@ our $CloudSqlSettings_POSTGRES_13 = 8;
 our $CloudSqlSettings_POSTGRES_14 = 17;
 our $CloudSqlSettings_POSTGRES_15 = 18;
 
-# Enum: CloudSqlSettings::SqlAvailabilityType
+# Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlAvailabilityType
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlAvailabilityType;
+    use constant {
+        SQL_AVAILABILITY_TYPE_UNSPECIFIED => 0,
+        ZONAL => 1,
+        REGIONAL => 2,
+    };
+}
 our $CloudSqlSettings_SQL_AVAILABILITY_TYPE_UNSPECIFIED = 0;
 our $CloudSqlSettings_ZONAL = 1;
 our $CloudSqlSettings_REGIONAL = 2;
 
-# Enum: CloudSqlSettings::Edition
+# Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::Edition
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::Edition;
+    use constant {
+        EDITION_UNSPECIFIED => 0,
+        ENTERPRISE => 2,
+        ENTERPRISE_PLUS => 3,
+    };
+}
 our $CloudSqlSettings_EDITION_UNSPECIFIED = 0;
 our $CloudSqlSettings_ENTERPRISE = 2;
 our $CloudSqlSettings_ENTERPRISE_PLUS = 3;
@@ -1308,7 +1397,28 @@ our $CloudSqlSettings_ENTERPRISE_PLUS = 3;
     # Field: cmek_key_name Type: 9 ()
     # Field: performance_config Type: 11 (.google.cloud.clouddms.v1.MigrationJob.PerformanceConfig)
 
-# Enum: MigrationJob::State
+# Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        MAINTENANCE => 1,
+        DRAFT => 2,
+        CREATING => 3,
+        NOT_STARTED => 4,
+        RUNNING => 5,
+        FAILED => 6,
+        COMPLETED => 7,
+        DELETING => 8,
+        STOPPING => 9,
+        STOPPED => 10,
+        DELETED => 11,
+        UPDATING => 12,
+        STARTING => 13,
+        RESTARTING => 14,
+        RESUMING => 15,
+    };
+}
 our $MigrationJob_STATE_UNSPECIFIED = 0;
 our $MigrationJob_MAINTENANCE = 1;
 our $MigrationJob_DRAFT = 2;
@@ -1326,7 +1436,18 @@ our $MigrationJob_STARTING = 13;
 our $MigrationJob_RESTARTING = 14;
 our $MigrationJob_RESUMING = 15;
 
-# Enum: MigrationJob::Phase
+# Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Phase
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Phase;
+    use constant {
+        PHASE_UNSPECIFIED => 0,
+        FULL_DUMP => 1,
+        CDC => 2,
+        PROMOTE_IN_PROGRESS => 3,
+        WAITING_FOR_SOURCE_WRITES_TO_STOP => 4,
+        PREPARING_THE_DUMP => 5,
+    };
+}
 our $MigrationJob_PHASE_UNSPECIFIED = 0;
 our $MigrationJob_FULL_DUMP = 1;
 our $MigrationJob_CDC = 2;
@@ -1334,7 +1455,15 @@ our $MigrationJob_PROMOTE_IN_PROGRESS = 3;
 our $MigrationJob_WAITING_FOR_SOURCE_WRITES_TO_STOP = 4;
 our $MigrationJob_PREPARING_THE_DUMP = 5;
 
-# Enum: MigrationJob::Type
+# Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Type
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        ONE_TIME => 1,
+        CONTINUOUS => 2,
+    };
+}
 our $MigrationJob_TYPE_UNSPECIFIED = 0;
 our $MigrationJob_ONE_TIME = 1;
 our $MigrationJob_CONTINUOUS = 2;
@@ -1360,7 +1489,20 @@ our $MigrationJob_CONTINUOUS = 2;
     # Field: error Type: 11 (.google.rpc.Status)
     # Field: provider Type: 14 (.google.cloud.clouddms.v1.DatabaseProvider)
 
-# Enum: ConnectionProfile::State
+# Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        DRAFT => 1,
+        CREATING => 2,
+        READY => 3,
+        UPDATING => 4,
+        DELETING => 5,
+        DELETED => 6,
+        FAILED => 7,
+    };
+}
 our $ConnectionProfile_STATE_UNSPECIFIED = 0;
 our $ConnectionProfile_DRAFT = 1;
 our $ConnectionProfile_CREATING = 2;
@@ -1376,7 +1518,40 @@ our $ConnectionProfile_FAILED = 7;
     # Field: error_message Type: 9 ()
     # Field: error_detail_message Type: 9 ()
 
-# Enum: MigrationJobVerificationError::ErrorCode
+# Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode;
+    use constant {
+        ERROR_CODE_UNSPECIFIED => 0,
+        CONNECTION_FAILURE => 1,
+        AUTHENTICATION_FAILURE => 2,
+        INVALID_CONNECTION_PROFILE_CONFIG => 3,
+        VERSION_INCOMPATIBILITY => 4,
+        CONNECTION_PROFILE_TYPES_INCOMPATIBILITY => 5,
+        NO_PGLOGICAL_INSTALLED => 7,
+        PGLOGICAL_NODE_ALREADY_EXISTS => 8,
+        INVALID_WAL_LEVEL => 9,
+        INVALID_SHARED_PRELOAD_LIBRARY => 10,
+        INSUFFICIENT_MAX_REPLICATION_SLOTS => 11,
+        INSUFFICIENT_MAX_WAL_SENDERS => 12,
+        INSUFFICIENT_MAX_WORKER_PROCESSES => 13,
+        UNSUPPORTED_EXTENSIONS => 14,
+        UNSUPPORTED_MIGRATION_TYPE => 15,
+        INVALID_RDS_LOGICAL_REPLICATION => 16,
+        UNSUPPORTED_GTID_MODE => 17,
+        UNSUPPORTED_TABLE_DEFINITION => 18,
+        UNSUPPORTED_DEFINER => 19,
+        CANT_RESTART_RUNNING_MIGRATION => 21,
+        SOURCE_ALREADY_SETUP => 23,
+        TABLES_WITH_LIMITED_SUPPORT => 24,
+        UNSUPPORTED_DATABASE_LOCALE => 25,
+        UNSUPPORTED_DATABASE_FDW_CONFIG => 26,
+        ERROR_RDBMS => 27,
+        SOURCE_SIZE_EXCEEDS_THRESHOLD => 28,
+        EXISTING_CONFLICTING_DATABASES => 29,
+        PARALLEL_IMPORT_INSUFFICIENT_PRIVILEGE => 30,
+    };
+}
 our $MigrationJobVerificationError_ERROR_CODE_UNSPECIFIED = 0;
 our $MigrationJobVerificationError_CONNECTION_FAILURE = 1;
 our $MigrationJobVerificationError_AUTHENTICATION_FAILURE = 2;
@@ -1417,7 +1592,19 @@ our $MigrationJobVerificationError_PARALLEL_IMPORT_INSUFFICIENT_PRIVILEGE = 30;
     # Field: error Type: 11 (.google.rpc.Status)
     # Field: vpc_peering_config Type: 11 (.google.cloud.clouddms.v1.VpcPeeringConfig)
 
-# Enum: PrivateConnection::State
+# Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection::State
+{
+    package Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        CREATED => 2,
+        FAILED => 3,
+        DELETING => 4,
+        FAILED_TO_DELETE => 5,
+        DELETED => 6,
+    };
+}
 our $PrivateConnection_STATE_UNSPECIFIED = 0;
 our $PrivateConnection_CREATING = 1;
 our $PrivateConnection_CREATED = 2;
@@ -1468,6 +1655,56 @@ Auto-generated L<Protobuf> message classes compiled from C<google/cloud/clouddms
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Cloud::Clouddms::V1::ClouddmsResources::NetworkArchitecture
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::NetworkArchitecture> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::NetworkArchitecture::NETWORK_ARCHITECTURE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::NetworkArchitecture::NETWORK_ARCHITECTURE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::NetworkArchitecture::NETWORK_ARCHITECTURE_OLD_CSQL_PRODUCER> => C<1>
+
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::NetworkArchitecture::NETWORK_ARCHITECTURE_NEW_CSQL_PRODUCER> => C<2>
+
+=back
+
+=head2 Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseEngine
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseEngine> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseEngine::DATABASE_ENGINE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseEngine::DATABASE_ENGINE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseEngine::MYSQL> => C<1>
+
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseEngine::POSTGRESQL> => C<2>
+
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseEngine::ORACLE> => C<4>
+
+=back
+
+=head2 Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseProvider
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseProvider> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseProvider::DATABASE_PROVIDER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseProvider::DATABASE_PROVIDER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseProvider::CLOUDSQL> => C<1>
+
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseProvider::RDS> => C<2>
+
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseProvider::AURORA> => C<3>
+
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::DatabaseProvider::ALLOYDB> => C<4>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Cloud::Clouddms::V1::ClouddmsResources::SslConfig
@@ -1513,15 +1750,17 @@ certificate to verify it's connecting to the right host.
 
 =back
 
-=head3 Enum: SslConfig::SslType
+=head3 Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::SslConfig::SslType
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::SslConfig::SslType> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::SslConfig::SslType::SSL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SSL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::SslConfig::SslType::SSL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SERVER_ONLY> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::SslConfig::SslType::SERVER_ONLY> => C<1>
 
-=item * C<SERVER_CLIENT> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::SslConfig::SslType::SERVER_CLIENT> => C<2>
 
 =back
 
@@ -2070,79 +2309,89 @@ Optional. The edition of the given Cloud SQL instance.
 
 =back
 
-=head3 Enum: CloudSqlSettings::SqlActivationPolicy
+=head3 Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlActivationPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlActivationPolicy> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlActivationPolicy::SQL_ACTIVATION_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_ACTIVATION_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlActivationPolicy::SQL_ACTIVATION_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<ALWAYS> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlActivationPolicy::ALWAYS> => C<1>
 
-=item * C<NEVER> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlActivationPolicy::NEVER> => C<2>
 
 =back
 
-=head3 Enum: CloudSqlSettings::SqlDataDiskType
+=head3 Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDataDiskType
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDataDiskType> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDataDiskType::SQL_DATA_DISK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_DATA_DISK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDataDiskType::SQL_DATA_DISK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PD_SSD> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDataDiskType::PD_SSD> => C<1>
 
-=item * C<PD_HDD> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDataDiskType::PD_HDD> => C<2>
 
 =back
 
-=head3 Enum: CloudSqlSettings::SqlDatabaseVersion
+=head3 Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion::SQL_DATABASE_VERSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_DATABASE_VERSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion::SQL_DATABASE_VERSION_UNSPECIFIED> => C<0>
 
-=item * C<MYSQL_5_6> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion::MYSQL_5_6> => C<1>
 
-=item * C<MYSQL_5_7> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion::MYSQL_5_7> => C<2>
 
-=item * C<POSTGRES_9_6> => C<3>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion::POSTGRES_9_6> => C<3>
 
-=item * C<POSTGRES_11> => C<4>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion::POSTGRES_11> => C<4>
 
-=item * C<POSTGRES_10> => C<5>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion::POSTGRES_10> => C<5>
 
-=item * C<MYSQL_8_0> => C<6>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion::MYSQL_8_0> => C<6>
 
-=item * C<POSTGRES_12> => C<7>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion::POSTGRES_12> => C<7>
 
-=item * C<POSTGRES_13> => C<8>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion::POSTGRES_13> => C<8>
 
-=item * C<POSTGRES_14> => C<17>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion::POSTGRES_14> => C<17>
 
-=item * C<POSTGRES_15> => C<18>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlDatabaseVersion::POSTGRES_15> => C<18>
 
 =back
 
-=head3 Enum: CloudSqlSettings::SqlAvailabilityType
+=head3 Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlAvailabilityType
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlAvailabilityType> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlAvailabilityType::SQL_AVAILABILITY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_AVAILABILITY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlAvailabilityType::SQL_AVAILABILITY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ZONAL> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlAvailabilityType::ZONAL> => C<1>
 
-=item * C<REGIONAL> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::SqlAvailabilityType::REGIONAL> => C<2>
 
 =back
 
-=head3 Enum: CloudSqlSettings::Edition
+=head3 Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::Edition
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::Edition> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::Edition::EDITION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EDITION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::Edition::EDITION_UNSPECIFIED> => C<0>
 
-=item * C<ENTERPRISE> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::Edition::ENTERPRISE> => C<2>
 
-=item * C<ENTERPRISE_PLUS> => C<3>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::CloudSqlSettings::Edition::ENTERPRISE_PLUS> => C<3>
 
 =back
 
@@ -2567,71 +2816,77 @@ Currently applicable only for MySQL to Cloud SQL for MySQL migrations only.
 
 =back
 
-=head3 Enum: MigrationJob::State
+=head3 Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<MAINTENANCE> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::MAINTENANCE> => C<1>
 
-=item * C<DRAFT> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::DRAFT> => C<2>
 
-=item * C<CREATING> => C<3>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::CREATING> => C<3>
 
-=item * C<NOT_STARTED> => C<4>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::NOT_STARTED> => C<4>
 
-=item * C<RUNNING> => C<5>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::RUNNING> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::FAILED> => C<6>
 
-=item * C<COMPLETED> => C<7>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::COMPLETED> => C<7>
 
-=item * C<DELETING> => C<8>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::DELETING> => C<8>
 
-=item * C<STOPPING> => C<9>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::STOPPING> => C<9>
 
-=item * C<STOPPED> => C<10>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::STOPPED> => C<10>
 
-=item * C<DELETED> => C<11>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::DELETED> => C<11>
 
-=item * C<UPDATING> => C<12>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::UPDATING> => C<12>
 
-=item * C<STARTING> => C<13>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::STARTING> => C<13>
 
-=item * C<RESTARTING> => C<14>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::RESTARTING> => C<14>
 
-=item * C<RESUMING> => C<15>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::State::RESUMING> => C<15>
 
 =back
 
-=head3 Enum: MigrationJob::Phase
+=head3 Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Phase
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Phase> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Phase::PHASE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PHASE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Phase::PHASE_UNSPECIFIED> => C<0>
 
-=item * C<FULL_DUMP> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Phase::FULL_DUMP> => C<1>
 
-=item * C<CDC> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Phase::CDC> => C<2>
 
-=item * C<PROMOTE_IN_PROGRESS> => C<3>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Phase::PROMOTE_IN_PROGRESS> => C<3>
 
-=item * C<WAITING_FOR_SOURCE_WRITES_TO_STOP> => C<4>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Phase::WAITING_FOR_SOURCE_WRITES_TO_STOP> => C<4>
 
-=item * C<PREPARING_THE_DUMP> => C<5>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Phase::PREPARING_THE_DUMP> => C<5>
 
 =back
 
-=head3 Enum: MigrationJob::Type
+=head3 Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Type> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ONE_TIME> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Type::ONE_TIME> => C<1>
 
-=item * C<CONTINUOUS> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob::Type::CONTINUOUS> => C<2>
 
 =back
 
@@ -2758,25 +3013,27 @@ The database provider.
 
 =back
 
-=head3 Enum: ConnectionProfile::State
+=head3 Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<DRAFT> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State::DRAFT> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State::CREATING> => C<2>
 
-=item * C<READY> => C<3>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State::READY> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State::UPDATING> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State::DELETING> => C<5>
 
-=item * C<DELETED> => C<6>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State::DELETED> => C<6>
 
-=item * C<FAILED> => C<7>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile::State::FAILED> => C<7>
 
 =back
 
@@ -2811,65 +3068,67 @@ Output only. A specific detailed error message, if supplied by the engine.
 
 =back
 
-=head3 Enum: MigrationJobVerificationError::ErrorCode
+=head3 Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::ERROR_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::ERROR_CODE_UNSPECIFIED> => C<0>
 
-=item * C<CONNECTION_FAILURE> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::CONNECTION_FAILURE> => C<1>
 
-=item * C<AUTHENTICATION_FAILURE> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::AUTHENTICATION_FAILURE> => C<2>
 
-=item * C<INVALID_CONNECTION_PROFILE_CONFIG> => C<3>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::INVALID_CONNECTION_PROFILE_CONFIG> => C<3>
 
-=item * C<VERSION_INCOMPATIBILITY> => C<4>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::VERSION_INCOMPATIBILITY> => C<4>
 
-=item * C<CONNECTION_PROFILE_TYPES_INCOMPATIBILITY> => C<5>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::CONNECTION_PROFILE_TYPES_INCOMPATIBILITY> => C<5>
 
-=item * C<NO_PGLOGICAL_INSTALLED> => C<7>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::NO_PGLOGICAL_INSTALLED> => C<7>
 
-=item * C<PGLOGICAL_NODE_ALREADY_EXISTS> => C<8>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::PGLOGICAL_NODE_ALREADY_EXISTS> => C<8>
 
-=item * C<INVALID_WAL_LEVEL> => C<9>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::INVALID_WAL_LEVEL> => C<9>
 
-=item * C<INVALID_SHARED_PRELOAD_LIBRARY> => C<10>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::INVALID_SHARED_PRELOAD_LIBRARY> => C<10>
 
-=item * C<INSUFFICIENT_MAX_REPLICATION_SLOTS> => C<11>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::INSUFFICIENT_MAX_REPLICATION_SLOTS> => C<11>
 
-=item * C<INSUFFICIENT_MAX_WAL_SENDERS> => C<12>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::INSUFFICIENT_MAX_WAL_SENDERS> => C<12>
 
-=item * C<INSUFFICIENT_MAX_WORKER_PROCESSES> => C<13>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::INSUFFICIENT_MAX_WORKER_PROCESSES> => C<13>
 
-=item * C<UNSUPPORTED_EXTENSIONS> => C<14>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::UNSUPPORTED_EXTENSIONS> => C<14>
 
-=item * C<UNSUPPORTED_MIGRATION_TYPE> => C<15>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::UNSUPPORTED_MIGRATION_TYPE> => C<15>
 
-=item * C<INVALID_RDS_LOGICAL_REPLICATION> => C<16>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::INVALID_RDS_LOGICAL_REPLICATION> => C<16>
 
-=item * C<UNSUPPORTED_GTID_MODE> => C<17>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::UNSUPPORTED_GTID_MODE> => C<17>
 
-=item * C<UNSUPPORTED_TABLE_DEFINITION> => C<18>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::UNSUPPORTED_TABLE_DEFINITION> => C<18>
 
-=item * C<UNSUPPORTED_DEFINER> => C<19>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::UNSUPPORTED_DEFINER> => C<19>
 
-=item * C<CANT_RESTART_RUNNING_MIGRATION> => C<21>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::CANT_RESTART_RUNNING_MIGRATION> => C<21>
 
-=item * C<SOURCE_ALREADY_SETUP> => C<23>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::SOURCE_ALREADY_SETUP> => C<23>
 
-=item * C<TABLES_WITH_LIMITED_SUPPORT> => C<24>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::TABLES_WITH_LIMITED_SUPPORT> => C<24>
 
-=item * C<UNSUPPORTED_DATABASE_LOCALE> => C<25>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::UNSUPPORTED_DATABASE_LOCALE> => C<25>
 
-=item * C<UNSUPPORTED_DATABASE_FDW_CONFIG> => C<26>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::UNSUPPORTED_DATABASE_FDW_CONFIG> => C<26>
 
-=item * C<ERROR_RDBMS> => C<27>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::ERROR_RDBMS> => C<27>
 
-=item * C<SOURCE_SIZE_EXCEEDS_THRESHOLD> => C<28>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::SOURCE_SIZE_EXCEEDS_THRESHOLD> => C<28>
 
-=item * C<EXISTING_CONFLICTING_DATABASES> => C<29>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::EXISTING_CONFLICTING_DATABASES> => C<29>
 
-=item * C<PARALLEL_IMPORT_INSUFFICIENT_PRIVILEGE> => C<30>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJobVerificationError::ErrorCode::PARALLEL_IMPORT_INSUFFICIENT_PRIVILEGE> => C<30>
 
 =back
 
@@ -2938,23 +3197,25 @@ VPC peering configuration.
 
 =back
 
-=head3 Enum: PrivateConnection::State
+=head3 Enum: Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection::State
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection::State> (e.g. C<Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection::State::CREATING> => C<1>
 
-=item * C<CREATED> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection::State::CREATED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection::State::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection::State::DELETING> => C<4>
 
-=item * C<FAILED_TO_DELETE> => C<5>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection::State::FAILED_TO_DELETE> => C<5>
 
-=item * C<DELETED> => C<6>
+=item * C<Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection::State::DELETED> => C<6>
 
 =back
 

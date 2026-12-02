@@ -495,22 +495,6 @@ EOF
 # === Service Client: Google::Actions::Sdk::V2::ActionsSdk::ActionsSdkClient ===
 package Google::Actions::Sdk::V2::ActionsSdk::ActionsSdkClient;
 
-=pod
-
-=head2 Service Client: Google::Actions::Sdk::V2::ActionsSdk::ActionsSdkClient
-
-Client stub representing the remote C<ActionsSdk> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<actions.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -689,11 +673,82 @@ Google::Actions::Sdk::V2::ActionsSdk - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Actions::Sdk::V2::ActionsSdk::ActionsSdkClient->new();
+    my $resp   = $client->write_draft($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/actions/sdk/v2/actions_sdk.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Actions::Sdk::V2::ActionsSdk::ActionsSdkClient
+
+gRPC client stub for C<google.actions.sdk.v2.ActionsSdk> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Actions::Sdk::V2::ActionsSdk::ActionsSdkClient->new(
+        target      => 'actions.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<write_draft>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsSdk.WriteDraft>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsSdk::WriteDraftRequest> object (or hashref) and returns a C<Google::Actions::Sdk::V2::ActionsSdk::Draft> object.
+
+=item * B<write_preview>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsSdk.WritePreview>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsSdk::WritePreviewRequest> object (or hashref) and returns a C<Google::Actions::Sdk::V2::ActionsSdk::Preview> object.
+
+=item * B<create_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsSdk.CreateVersion>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsSdk::CreateVersionRequest> object (or hashref) and returns a C<Google::Actions::Sdk::V2::Version::Version> object.
+
+=item * B<read_draft>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsSdk.ReadDraft>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsSdk::ReadDraftRequest> object (or hashref) and returns a C<Google::Actions::Sdk::V2::ActionsSdk::ReadDraftResponse> object.
+
+=item * B<read_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsSdk.ReadVersion>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsSdk::ReadVersionRequest> object (or hashref) and returns a C<Google::Actions::Sdk::V2::ActionsSdk::ReadVersionResponse> object.
+
+=item * B<encrypt_secret>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsSdk.EncryptSecret>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsSdk::EncryptSecretRequest> object (or hashref) and returns a C<Google::Actions::Sdk::V2::ActionsSdk::EncryptSecretResponse> object.
+
+=item * B<decrypt_secret>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsSdk.DecryptSecret>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsSdk::DecryptSecretRequest> object (or hashref) and returns a C<Google::Actions::Sdk::V2::ActionsSdk::DecryptSecretResponse> object.
+
+=item * B<list_sample_projects>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsSdk.ListSampleProjects>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsSdk::ListSampleProjectsRequest> object (or hashref) and returns a C<Google::Actions::Sdk::V2::ActionsSdk::ListSampleProjectsResponse> object.
+
+=item * B<list_release_channels>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsSdk.ListReleaseChannels>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsSdk::ListReleaseChannelsRequest> object (or hashref) and returns a C<Google::Actions::Sdk::V2::ActionsSdk::ListReleaseChannelsResponse> object.
+
+=item * B<list_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsSdk.ListVersions>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsSdk::ListVersionsRequest> object (or hashref) and returns a C<Google::Actions::Sdk::V2::ActionsSdk::ListVersionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -630,6 +630,42 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dataproc::V1::Shared::Component ===
+{
+    package Google::Cloud::Dataproc::V1::Shared::Component;
+    use constant {
+        COMPONENT_UNSPECIFIED => 0,
+        ANACONDA => 5,
+        DELTA => 20,
+        DOCKER => 13,
+        DRUID => 9,
+        FLINK => 14,
+        HBASE => 11,
+        HIVE_WEBHCAT => 3,
+        HUDI => 18,
+        ICEBERG => 19,
+        JUPYTER => 1,
+        PIG => 21,
+        PRESTO => 6,
+        TRINO => 17,
+        RANGER => 12,
+        SOLR => 10,
+        ZEPPELIN => 4,
+        ZOOKEEPER => 8,
+        JUPYTER_KERNEL_GATEWAY => 22,
+    };
+}
+
+# === Enum: Google::Cloud::Dataproc::V1::Shared::FailureAction ===
+{
+    package Google::Cloud::Dataproc::V1::Shared::FailureAction;
+    use constant {
+        FAILURE_ACTION_UNSPECIFIED => 0,
+        NO_ACTION => 1,
+        DELETE => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dataproc::V1::Shared::RuntimeConfig ===
@@ -716,7 +752,17 @@ EOF
     # Field: roles Type: 14 (.google.cloud.dataproc.v1.GkeNodePoolTarget.Role)
     # Field: node_pool_config Type: 11 (.google.cloud.dataproc.v1.GkeNodePoolConfig)
 
-# Enum: GkeNodePoolTarget::Role
+# Enum: Google::Cloud::Dataproc::V1::Shared::GkeNodePoolTarget::Role
+{
+    package Google::Cloud::Dataproc::V1::Shared::GkeNodePoolTarget::Role;
+    use constant {
+        ROLE_UNSPECIFIED => 0,
+        DEFAULT => 1,
+        CONTROLLER => 2,
+        SPARK_DRIVER => 3,
+        SPARK_EXECUTOR => 4,
+    };
+}
 our $GkeNodePoolTarget_ROLE_UNSPECIFIED = 0;
 our $GkeNodePoolTarget_DEFAULT = 1;
 our $GkeNodePoolTarget_CONTROLLER = 2;
@@ -733,7 +779,15 @@ our $GkeNodePoolTarget_SPARK_EXECUTOR = 4;
     # Fields for AuthenticationConfig
     # Field: user_workload_authentication_type Type: 14 (.google.cloud.dataproc.v1.AuthenticationConfig.AuthenticationType)
 
-# Enum: AuthenticationConfig::AuthenticationType
+# Enum: Google::Cloud::Dataproc::V1::Shared::AuthenticationConfig::AuthenticationType
+{
+    package Google::Cloud::Dataproc::V1::Shared::AuthenticationConfig::AuthenticationType;
+    use constant {
+        AUTHENTICATION_TYPE_UNSPECIFIED => 0,
+        SERVICE_ACCOUNT => 1,
+        END_USER_CREDENTIALS => 2,
+    };
+}
 our $AuthenticationConfig_AUTHENTICATION_TYPE_UNSPECIFIED = 0;
 our $AuthenticationConfig_SERVICE_ACCOUNT = 1;
 our $AuthenticationConfig_END_USER_CREDENTIALS = 2;
@@ -742,7 +796,18 @@ our $AuthenticationConfig_END_USER_CREDENTIALS = 2;
     # Fields for AutotuningConfig
     # Field: scenarios Type: 14 (.google.cloud.dataproc.v1.AutotuningConfig.Scenario)
 
-# Enum: AutotuningConfig::Scenario
+# Enum: Google::Cloud::Dataproc::V1::Shared::AutotuningConfig::Scenario
+{
+    package Google::Cloud::Dataproc::V1::Shared::AutotuningConfig::Scenario;
+    use constant {
+        SCENARIO_UNSPECIFIED => 0,
+        SCALING => 2,
+        BROADCAST_HASH_JOIN => 3,
+        MEMORY => 4,
+        NONE => 5,
+        AUTO => 6,
+    };
+}
 our $AutotuningConfig_SCENARIO_UNSPECIFIED = 0;
 our $AutotuningConfig_SCALING = 2;
 our $AutotuningConfig_BROADCAST_HASH_JOIN = 3;
@@ -794,6 +859,68 @@ Google::Cloud::Dataproc::V1::Shared - Compiled Protocol Buffers messages for goo
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataproc/v1/shared.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dataproc::V1::Shared::Component
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Shared::Component> (e.g. C<Google::Cloud::Dataproc::V1::Shared::Component::COMPONENT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::COMPONENT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::ANACONDA> => C<5>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::DELTA> => C<20>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::DOCKER> => C<13>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::DRUID> => C<9>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::FLINK> => C<14>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::HBASE> => C<11>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::HIVE_WEBHCAT> => C<3>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::HUDI> => C<18>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::ICEBERG> => C<19>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::JUPYTER> => C<1>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::PIG> => C<21>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::PRESTO> => C<6>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::TRINO> => C<17>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::RANGER> => C<12>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::SOLR> => C<10>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::ZEPPELIN> => C<4>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::ZOOKEEPER> => C<8>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::Component::JUPYTER_KERNEL_GATEWAY> => C<22>
+
+=back
+
+=head2 Google::Cloud::Dataproc::V1::Shared::FailureAction
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Shared::FailureAction> (e.g. C<Google::Cloud::Dataproc::V1::Shared::FailureAction::FAILURE_ACTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::FailureAction::FAILURE_ACTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::FailureAction::NO_ACTION> => C<1>
+
+=item * C<Google::Cloud::Dataproc::V1::Shared::FailureAction::DELETE> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1342,19 +1469,21 @@ This is an input only field. It will not be returned by the API.
 
 =back
 
-=head3 Enum: GkeNodePoolTarget::Role
+=head3 Enum: Google::Cloud::Dataproc::V1::Shared::GkeNodePoolTarget::Role
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Shared::GkeNodePoolTarget::Role> (e.g. C<Google::Cloud::Dataproc::V1::Shared::GkeNodePoolTarget::Role::ROLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Shared::GkeNodePoolTarget::Role::ROLE_UNSPECIFIED> => C<0>
 
-=item * C<DEFAULT> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Shared::GkeNodePoolTarget::Role::DEFAULT> => C<1>
 
-=item * C<CONTROLLER> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Shared::GkeNodePoolTarget::Role::CONTROLLER> => C<2>
 
-=item * C<SPARK_DRIVER> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Shared::GkeNodePoolTarget::Role::SPARK_DRIVER> => C<3>
 
-=item * C<SPARK_EXECUTOR> => C<4>
+=item * C<Google::Cloud::Dataproc::V1::Shared::GkeNodePoolTarget::Role::SPARK_EXECUTOR> => C<4>
 
 =back
 
@@ -1421,15 +1550,17 @@ Optional. Authentication type for the user workload running in containers.
 
 =back
 
-=head3 Enum: AuthenticationConfig::AuthenticationType
+=head3 Enum: Google::Cloud::Dataproc::V1::Shared::AuthenticationConfig::AuthenticationType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Shared::AuthenticationConfig::AuthenticationType> (e.g. C<Google::Cloud::Dataproc::V1::Shared::AuthenticationConfig::AuthenticationType::AUTHENTICATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Shared::AuthenticationConfig::AuthenticationType::AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SERVICE_ACCOUNT> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Shared::AuthenticationConfig::AuthenticationType::SERVICE_ACCOUNT> => C<1>
 
-=item * C<END_USER_CREDENTIALS> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Shared::AuthenticationConfig::AuthenticationType::END_USER_CREDENTIALS> => C<2>
 
 =back
 
@@ -1451,21 +1582,23 @@ Optional. Scenarios for which tunings are applied.
 
 =back
 
-=head3 Enum: AutotuningConfig::Scenario
+=head3 Enum: Google::Cloud::Dataproc::V1::Shared::AutotuningConfig::Scenario
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Shared::AutotuningConfig::Scenario> (e.g. C<Google::Cloud::Dataproc::V1::Shared::AutotuningConfig::Scenario::SCENARIO_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCENARIO_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Shared::AutotuningConfig::Scenario::SCENARIO_UNSPECIFIED> => C<0>
 
-=item * C<SCALING> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Shared::AutotuningConfig::Scenario::SCALING> => C<2>
 
-=item * C<BROADCAST_HASH_JOIN> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Shared::AutotuningConfig::Scenario::BROADCAST_HASH_JOIN> => C<3>
 
-=item * C<MEMORY> => C<4>
+=item * C<Google::Cloud::Dataproc::V1::Shared::AutotuningConfig::Scenario::MEMORY> => C<4>
 
-=item * C<NONE> => C<5>
+=item * C<Google::Cloud::Dataproc::V1::Shared::AutotuningConfig::Scenario::NONE> => C<5>
 
-=item * C<AUTO> => C<6>
+=item * C<Google::Cloud::Dataproc::V1::Shared::AutotuningConfig::Scenario::AUTO> => C<6>
 
 =back
 

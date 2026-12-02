@@ -918,22 +918,6 @@ EOF
 # === Service Client: Google::Cloud::Gkemulticloud::V1::AzureService::AzureClustersClient ===
 package Google::Cloud::Gkemulticloud::V1::AzureService::AzureClustersClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Gkemulticloud::V1::AzureService::AzureClustersClient
-
-Client stub representing the remote C<AzureClusters> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<gkemulticloud.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1231,11 +1215,127 @@ Google::Cloud::Gkemulticloud::V1::AzureService - Compiled Protocol Buffers messa
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Gkemulticloud::V1::AzureService::AzureClustersClient->new();
+    my $resp   = $client->create_azure_client($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/gkemulticloud/v1/azure_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Gkemulticloud::V1::AzureService::AzureClustersClient
+
+gRPC client stub for C<google.cloud.gkemulticloud.v1.AzureClusters> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Gkemulticloud::V1::AzureService::AzureClustersClient->new(
+        target      => 'gkemulticloud.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_azure_client>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.CreateAzureClient>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::CreateAzureClientRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_azure_client>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.GetAzureClient>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::GetAzureClientRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureClient> object.
+
+=item * B<list_azure_clients>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.ListAzureClients>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::ListAzureClientsRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AzureService::ListAzureClientsResponse> object.
+
+=item * B<delete_azure_client>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.DeleteAzureClient>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::DeleteAzureClientRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_azure_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.CreateAzureCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::CreateAzureClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_azure_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.UpdateAzureCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::UpdateAzureClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_azure_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.GetAzureCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::GetAzureClusterRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureCluster> object.
+
+=item * B<list_azure_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.ListAzureClusters>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::ListAzureClustersRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AzureService::ListAzureClustersResponse> object.
+
+=item * B<delete_azure_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.DeleteAzureCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::DeleteAzureClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_azure_cluster_agent_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.GenerateAzureClusterAgentToken>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::GenerateAzureClusterAgentTokenRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AzureService::GenerateAzureClusterAgentTokenResponse> object.
+
+=item * B<generate_azure_access_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.GenerateAzureAccessToken>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::GenerateAzureAccessTokenRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AzureService::GenerateAzureAccessTokenResponse> object.
+
+=item * B<create_azure_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.CreateAzureNodePool>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::CreateAzureNodePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_azure_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.UpdateAzureNodePool>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::UpdateAzureNodePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_azure_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.GetAzureNodePool>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::GetAzureNodePoolRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureNodePool> object.
+
+=item * B<list_azure_node_pools>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.ListAzureNodePools>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::ListAzureNodePoolsRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AzureService::ListAzureNodePoolsResponse> object.
+
+=item * B<delete_azure_node_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.DeleteAzureNodePool>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::DeleteAzureNodePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_azure_open_id_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.GetAzureOpenIdConfig>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::GetAzureOpenIdConfigRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureOpenIdConfig> object.
+
+=item * B<get_azure_json_web_keys>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.GetAzureJsonWebKeys>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::GetAzureJsonWebKeysRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureJsonWebKeys> object.
+
+=item * B<get_azure_server_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AzureClusters.GetAzureServerConfig>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AzureService::GetAzureServerConfigRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AzureResources::AzureServerConfig> object.
+
+=back
 
 =head1 MESSAGES
 

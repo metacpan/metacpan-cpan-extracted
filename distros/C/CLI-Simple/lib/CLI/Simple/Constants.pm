@@ -5,7 +5,7 @@ use warnings;
 
 use parent qw(Exporter);
 
-our $VERSION = '2.6.0';
+our $VERSION = '2.7.1';
 
 use Readonly;
 
@@ -127,18 +127,19 @@ Readonly::Scalar our $FAILURE => 1;
 Readonly::Array our @VALID_OPTIONS => qw(
   abbreviations
   alias
-  commands
   command_roles
+  commands
   default_options
   error_handler
   extra_options
+  help_sections
   manifest_commands
   option_specs
   options
   temp_dir
   temp_file
+  usage_input
   validate_command
-  help_sections
 );
 
 Readonly::Array our @DEFAULT_HELP_SECTIONS => qw(

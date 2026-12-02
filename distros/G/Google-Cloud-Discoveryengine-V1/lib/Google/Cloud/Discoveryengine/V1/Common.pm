@@ -431,6 +431,94 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Discoveryengine::V1::Common::IndustryVertical ===
+{
+    package Google::Cloud::Discoveryengine::V1::Common::IndustryVertical;
+    use constant {
+        INDUSTRY_VERTICAL_UNSPECIFIED => 0,
+        GENERIC => 1,
+        MEDIA => 2,
+        HEALTHCARE_FHIR => 7,
+    };
+}
+
+# === Enum: Google::Cloud::Discoveryengine::V1::Common::SolutionType ===
+{
+    package Google::Cloud::Discoveryengine::V1::Common::SolutionType;
+    use constant {
+        SOLUTION_TYPE_UNSPECIFIED => 0,
+        SOLUTION_TYPE_RECOMMENDATION => 1,
+        SOLUTION_TYPE_SEARCH => 2,
+        SOLUTION_TYPE_CHAT => 3,
+        SOLUTION_TYPE_GENERATIVE_CHAT => 4,
+        SOLUTION_TYPE_AI_MODE => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Discoveryengine::V1::Common::SearchUseCase ===
+{
+    package Google::Cloud::Discoveryengine::V1::Common::SearchUseCase;
+    use constant {
+        SEARCH_USE_CASE_UNSPECIFIED => 0,
+        SEARCH_USE_CASE_SEARCH => 1,
+        SEARCH_USE_CASE_BROWSE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Discoveryengine::V1::Common::SearchTier ===
+{
+    package Google::Cloud::Discoveryengine::V1::Common::SearchTier;
+    use constant {
+        SEARCH_TIER_UNSPECIFIED => 0,
+        SEARCH_TIER_STANDARD => 1,
+        SEARCH_TIER_ENTERPRISE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Discoveryengine::V1::Common::SearchAddOn ===
+{
+    package Google::Cloud::Discoveryengine::V1::Common::SearchAddOn;
+    use constant {
+        SEARCH_ADD_ON_UNSPECIFIED => 0,
+        SEARCH_ADD_ON_LLM => 1,
+    };
+}
+
+# === Enum: Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier ===
+{
+    package Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier;
+    use constant {
+        SUBSCRIPTION_TIER_UNSPECIFIED => 0,
+        SUBSCRIPTION_TIER_SEARCH => 1,
+        SUBSCRIPTION_TIER_SEARCH_AND_ASSISTANT => 2,
+        SUBSCRIPTION_TIER_NOTEBOOK_LM => 3,
+        SUBSCRIPTION_TIER_FRONTLINE_WORKER => 4,
+        SUBSCRIPTION_TIER_AGENTSPACE_STARTER => 10,
+        SUBSCRIPTION_TIER_AGENTSPACE_BUSINESS => 6,
+        SUBSCRIPTION_TIER_ENTERPRISE => 7,
+        SUBSCRIPTION_TIER_ENTERPRISE_EMERGING => 15,
+        SUBSCRIPTION_TIER_EDU => 8,
+        SUBSCRIPTION_TIER_EDU_PRO => 9,
+        SUBSCRIPTION_TIER_EDU_EMERGING => 11,
+        SUBSCRIPTION_TIER_EDU_PRO_EMERGING => 12,
+        SUBSCRIPTION_TIER_FRONTLINE_STARTER => 13,
+        SUBSCRIPTION_TIER_CONSUMPTION_ONLY => 16,
+        SUBSCRIPTION_TIER_EDU_GOV_EMERGING => 17,
+    };
+}
+
+# === Enum: Google::Cloud::Discoveryengine::V1::Common::SubscriptionTerm ===
+{
+    package Google::Cloud::Discoveryengine::V1::Common::SubscriptionTerm;
+    use constant {
+        SUBSCRIPTION_TERM_UNSPECIFIED => 0,
+        SUBSCRIPTION_TERM_ONE_MONTH => 1,
+        SUBSCRIPTION_TERM_ONE_YEAR => 2,
+        SUBSCRIPTION_TERM_THREE_YEARS => 3,
+        SUBSCRIPTION_TERM_CUSTOM => 6,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Discoveryengine::V1::Common::Interval ===
@@ -461,7 +549,15 @@ EOF
     # Field: idp_type Type: 14 (.google.cloud.discoveryengine.v1.IdpConfig.IdpType)
     # Field: external_idp_config Type: 11 (.google.cloud.discoveryengine.v1.IdpConfig.ExternalIdpConfig)
 
-# Enum: IdpConfig::IdpType
+# Enum: Google::Cloud::Discoveryengine::V1::Common::IdpConfig::IdpType
+{
+    package Google::Cloud::Discoveryengine::V1::Common::IdpConfig::IdpType;
+    use constant {
+        IDP_TYPE_UNSPECIFIED => 0,
+        GSUITE => 1,
+        THIRD_PARTY => 2,
+    };
+}
 our $IdpConfig_IDP_TYPE_UNSPECIFIED = 0;
 our $IdpConfig_GSUITE = 1;
 our $IdpConfig_THIRD_PARTY = 2;
@@ -492,7 +588,15 @@ our $IdpConfig_THIRD_PARTY = 2;
     # Field: session_management_policy Type: 14 (.google.cloud.discoveryengine.v1.SessionConfig.SessionManagementPolicy)
     # Field: session_ttl Type: 11 (.google.cloud.discoveryengine.v1.SessionConfig.SessionTtl)
 
-# Enum: SessionConfig::SessionManagementPolicy
+# Enum: Google::Cloud::Discoveryengine::V1::Common::SessionConfig::SessionManagementPolicy
+{
+    package Google::Cloud::Discoveryengine::V1::Common::SessionConfig::SessionManagementPolicy;
+    use constant {
+        SESSION_MANAGEMENT_POLICY_UNSPECIFIED => 0,
+        NOT_MANAGED => 1,
+        VERTEX_AI_MANAGED => 2,
+    };
+}
 our $SessionConfig_SESSION_MANAGEMENT_POLICY_UNSPECIFIED = 0;
 our $SessionConfig_NOT_MANAGED = 1;
 our $SessionConfig_VERTEX_AI_MANAGED = 2;
@@ -537,6 +641,142 @@ Google::Cloud::Discoveryengine::V1::Common - Compiled Protocol Buffers messages 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Discoveryengine::V1::Common::IndustryVertical
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Common::IndustryVertical> (e.g. C<Google::Cloud::Discoveryengine::V1::Common::IndustryVertical::INDUSTRY_VERTICAL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::IndustryVertical::INDUSTRY_VERTICAL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::IndustryVertical::GENERIC> => C<1>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::IndustryVertical::MEDIA> => C<2>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::IndustryVertical::HEALTHCARE_FHIR> => C<7>
+
+=back
+
+=head2 Google::Cloud::Discoveryengine::V1::Common::SolutionType
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Common::SolutionType> (e.g. C<Google::Cloud::Discoveryengine::V1::Common::SolutionType::SOLUTION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SolutionType::SOLUTION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SolutionType::SOLUTION_TYPE_RECOMMENDATION> => C<1>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SolutionType::SOLUTION_TYPE_SEARCH> => C<2>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SolutionType::SOLUTION_TYPE_CHAT> => C<3>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SolutionType::SOLUTION_TYPE_GENERATIVE_CHAT> => C<4>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SolutionType::SOLUTION_TYPE_AI_MODE> => C<5>
+
+=back
+
+=head2 Google::Cloud::Discoveryengine::V1::Common::SearchUseCase
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Common::SearchUseCase> (e.g. C<Google::Cloud::Discoveryengine::V1::Common::SearchUseCase::SEARCH_USE_CASE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SearchUseCase::SEARCH_USE_CASE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SearchUseCase::SEARCH_USE_CASE_SEARCH> => C<1>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SearchUseCase::SEARCH_USE_CASE_BROWSE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Discoveryengine::V1::Common::SearchTier
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Common::SearchTier> (e.g. C<Google::Cloud::Discoveryengine::V1::Common::SearchTier::SEARCH_TIER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SearchTier::SEARCH_TIER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SearchTier::SEARCH_TIER_STANDARD> => C<1>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SearchTier::SEARCH_TIER_ENTERPRISE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Discoveryengine::V1::Common::SearchAddOn
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Common::SearchAddOn> (e.g. C<Google::Cloud::Discoveryengine::V1::Common::SearchAddOn::SEARCH_ADD_ON_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SearchAddOn::SEARCH_ADD_ON_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SearchAddOn::SEARCH_ADD_ON_LLM> => C<1>
+
+=back
+
+=head2 Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier> (e.g. C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_SEARCH> => C<1>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_SEARCH_AND_ASSISTANT> => C<2>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_NOTEBOOK_LM> => C<3>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_FRONTLINE_WORKER> => C<4>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_AGENTSPACE_STARTER> => C<10>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_AGENTSPACE_BUSINESS> => C<6>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_ENTERPRISE> => C<7>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_ENTERPRISE_EMERGING> => C<15>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_EDU> => C<8>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_EDU_PRO> => C<9>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_EDU_EMERGING> => C<11>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_EDU_PRO_EMERGING> => C<12>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_FRONTLINE_STARTER> => C<13>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_CONSUMPTION_ONLY> => C<16>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTier::SUBSCRIPTION_TIER_EDU_GOV_EMERGING> => C<17>
+
+=back
+
+=head2 Google::Cloud::Discoveryengine::V1::Common::SubscriptionTerm
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTerm> (e.g. C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTerm::SUBSCRIPTION_TERM_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTerm::SUBSCRIPTION_TERM_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTerm::SUBSCRIPTION_TERM_ONE_MONTH> => C<1>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTerm::SUBSCRIPTION_TERM_ONE_YEAR> => C<2>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTerm::SUBSCRIPTION_TERM_THREE_YEARS> => C<3>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SubscriptionTerm::SUBSCRIPTION_TERM_CUSTOM> => C<6>
+
+=back
 
 =head1 MESSAGES
 
@@ -722,15 +962,17 @@ External Identity provider config.
 
 =back
 
-=head3 Enum: IdpConfig::IdpType
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Common::IdpConfig::IdpType
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Common::IdpConfig::IdpType> (e.g. C<Google::Cloud::Discoveryengine::V1::Common::IdpConfig::IdpType::IDP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IDP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Common::IdpConfig::IdpType::IDP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GSUITE> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Common::IdpConfig::IdpType::GSUITE> => C<1>
 
-=item * C<THIRD_PARTY> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Common::IdpConfig::IdpType::THIRD_PARTY> => C<2>
 
 =back
 
@@ -898,15 +1140,17 @@ Optional. The TTL for the session. If unset, the default value is 60 days.
 
 =back
 
-=head3 Enum: SessionConfig::SessionManagementPolicy
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Common::SessionConfig::SessionManagementPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Common::SessionConfig::SessionManagementPolicy> (e.g. C<Google::Cloud::Discoveryengine::V1::Common::SessionConfig::SessionManagementPolicy::SESSION_MANAGEMENT_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SESSION_MANAGEMENT_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SessionConfig::SessionManagementPolicy::SESSION_MANAGEMENT_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<NOT_MANAGED> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SessionConfig::SessionManagementPolicy::NOT_MANAGED> => C<1>
 
-=item * C<VERTEX_AI_MANAGED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Common::SessionConfig::SessionManagementPolicy::VERTEX_AI_MANAGED> => C<2>
 
 =back
 

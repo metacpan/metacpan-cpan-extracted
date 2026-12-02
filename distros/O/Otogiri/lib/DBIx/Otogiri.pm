@@ -9,6 +9,7 @@ use Class::Accessor::Lite (
     new => 0,
 );
 
+use Carp ();
 use SQL::Maker;
 use DBIx::Sunny;
 use DBIx::Otogiri::Iterator;
@@ -62,8 +63,30 @@ sub _inflate_rows {
     wantarray ? @rows : $rows[0];
 }
 
+# SQL::Maker quotes identifiers (table/column names) but does not escape a
+# quote character embedded in them, so an untrusted identifier can break out
+# of the quoting and inject arbitrary SQL. Reject anything but a plain name.
+sub _assert_valid_identifier {
+    my ($self, $name) = @_;
+    return unless defined $name;
+    Carp::croak(qq{Invalid identifier: "$name"}) if $name !~ /\A[A-Za-z_][A-Za-z0-9_.]*\z/;
+}
+
+sub _assert_valid_column_keys {
+    my ($self, $param) = @_;
+    return unless defined $param;
+    if (ref $param eq 'HASH') {
+        $self->_assert_valid_identifier($_) for keys %$param;
+    }
+    elsif (ref $param eq 'ARRAY') {
+        $self->_assert_valid_identifier($param->[$_]) for grep {$_ % 2 == 0} 0..$#$param;
+    }
+}
+
 sub select {
     my ($self, $table, $param, @opts) = @_;
+    $self->_assert_valid_identifier($table);
+    $self->_assert_valid_column_keys($param);
     my ($sql, @binds) = $self->maker->select($table, ['*'], $param, @opts);
     $self->search_by_sql($sql, \@binds, $table);
 }
@@ -89,6 +112,8 @@ sub search_by_sql {
 
 sub single {
     my ($self, $table, $param, @opts) = @_;
+    $self->_assert_valid_identifier($table);
+    $self->_assert_valid_column_keys($param);
     my ($sql, @binds) = $self->maker->select($table, ['*'], $param, @opts);
     my $dbh = $self->dbh;
     my $row_class = $self->row_class_schema;
@@ -100,6 +125,8 @@ sub single {
 
 sub fast_insert {
     my ($self, $table, $param, @opts) = @_;
+    $self->_assert_valid_identifier($table);
+    $self->_assert_valid_column_keys($param);
     $param = $self->_deflate_param($table, $param);
     my ($sql, @binds) = $self->maker->insert($table, $param, @opts);
     $self->dbh->query($sql, @binds);
@@ -114,12 +141,17 @@ sub fast_insert {
 
 sub delete {
     my ($self, $table, $param, @opts) = @_;
+    $self->_assert_valid_identifier($table);
+    $self->_assert_valid_column_keys($param);
     my ($sql, @binds) = $self->maker->delete($table, $param, @opts);
     $self->dbh->query($sql, @binds);
 }
 
 sub update {
     my ($self, $table, $param, @opts) = @_;
+    $self->_assert_valid_identifier($table);
+    $self->_assert_valid_column_keys($param);
+    $self->_assert_valid_column_keys($opts[0]) if @opts;
     if (ref $param eq 'HASH') {
         $param = [%$param];
     }

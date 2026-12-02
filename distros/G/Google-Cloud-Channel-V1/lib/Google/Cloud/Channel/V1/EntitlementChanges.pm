@@ -185,7 +185,27 @@ EOF
     # Field: parameters Type: 11 (.google.cloud.channel.v1.Parameter)
     # Field: operator Type: 9 ()
 
-# Enum: EntitlementChange::ChangeType
+# Enum: Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType
+{
+    package Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType;
+    use constant {
+        CHANGE_TYPE_UNSPECIFIED => 0,
+        CREATED => 1,
+        PRICE_PLAN_SWITCHED => 3,
+        COMMITMENT_CHANGED => 4,
+        RENEWED => 5,
+        SUSPENDED => 6,
+        ACTIVATED => 7,
+        CANCELLED => 8,
+        SKU_CHANGED => 9,
+        RENEWAL_SETTING_CHANGED => 10,
+        PAID_SUBSCRIPTION_STARTED => 11,
+        LICENSE_CAP_CHANGED => 12,
+        SUSPENSION_DETAILS_CHANGED => 13,
+        TRIAL_END_DATE_EXTENDED => 14,
+        TRIAL_STARTED => 15,
+    };
+}
 our $EntitlementChange_CHANGE_TYPE_UNSPECIFIED = 0;
 our $EntitlementChange_CREATED = 1;
 our $EntitlementChange_PRICE_PLAN_SWITCHED = 3;
@@ -202,20 +222,49 @@ our $EntitlementChange_SUSPENSION_DETAILS_CHANGED = 13;
 our $EntitlementChange_TRIAL_END_DATE_EXTENDED = 14;
 our $EntitlementChange_TRIAL_STARTED = 15;
 
-# Enum: EntitlementChange::OperatorType
+# Enum: Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::OperatorType
+{
+    package Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::OperatorType;
+    use constant {
+        OPERATOR_TYPE_UNSPECIFIED => 0,
+        CUSTOMER_SERVICE_REPRESENTATIVE => 1,
+        SYSTEM => 2,
+        CUSTOMER => 3,
+        RESELLER => 4,
+    };
+}
 our $EntitlementChange_OPERATOR_TYPE_UNSPECIFIED = 0;
 our $EntitlementChange_CUSTOMER_SERVICE_REPRESENTATIVE = 1;
 our $EntitlementChange_SYSTEM = 2;
 our $EntitlementChange_CUSTOMER = 3;
 our $EntitlementChange_RESELLER = 4;
 
-# Enum: EntitlementChange::CancellationReason
+# Enum: Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::CancellationReason
+{
+    package Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::CancellationReason;
+    use constant {
+        CANCELLATION_REASON_UNSPECIFIED => 0,
+        SERVICE_TERMINATED => 1,
+        RELATIONSHIP_ENDED => 2,
+        PARTIAL_TRANSFER => 3,
+    };
+}
 our $EntitlementChange_CANCELLATION_REASON_UNSPECIFIED = 0;
 our $EntitlementChange_SERVICE_TERMINATED = 1;
 our $EntitlementChange_RELATIONSHIP_ENDED = 2;
 our $EntitlementChange_PARTIAL_TRANSFER = 3;
 
-# Enum: EntitlementChange::ActivationReason
+# Enum: Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ActivationReason
+{
+    package Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ActivationReason;
+    use constant {
+        ACTIVATION_REASON_UNSPECIFIED => 0,
+        RESELLER_REVOKED_SUSPENSION => 1,
+        CUSTOMER_ACCEPTED_PENDING_TOS => 2,
+        RENEWAL_SETTINGS_CHANGED => 3,
+        OTHER_ACTIVATION_REASON => 100,
+    };
+}
 our $EntitlementChange_ACTIVATION_REASON_UNSPECIFIED = 0;
 our $EntitlementChange_RESELLER_REVOKED_SUSPENSION = 1;
 our $EntitlementChange_CUSTOMER_ACCEPTED_PENDING_TOS = 2;
@@ -352,85 +401,93 @@ For all other operator types, this is empty.
 
 =back
 
-=head3 Enum: EntitlementChange::ChangeType
+=head3 Enum: Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType> (e.g. C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::CHANGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CHANGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::CHANGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CREATED> => C<1>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::CREATED> => C<1>
 
-=item * C<PRICE_PLAN_SWITCHED> => C<3>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::PRICE_PLAN_SWITCHED> => C<3>
 
-=item * C<COMMITMENT_CHANGED> => C<4>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::COMMITMENT_CHANGED> => C<4>
 
-=item * C<RENEWED> => C<5>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::RENEWED> => C<5>
 
-=item * C<SUSPENDED> => C<6>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::SUSPENDED> => C<6>
 
-=item * C<ACTIVATED> => C<7>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::ACTIVATED> => C<7>
 
-=item * C<CANCELLED> => C<8>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::CANCELLED> => C<8>
 
-=item * C<SKU_CHANGED> => C<9>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::SKU_CHANGED> => C<9>
 
-=item * C<RENEWAL_SETTING_CHANGED> => C<10>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::RENEWAL_SETTING_CHANGED> => C<10>
 
-=item * C<PAID_SUBSCRIPTION_STARTED> => C<11>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::PAID_SUBSCRIPTION_STARTED> => C<11>
 
-=item * C<LICENSE_CAP_CHANGED> => C<12>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::LICENSE_CAP_CHANGED> => C<12>
 
-=item * C<SUSPENSION_DETAILS_CHANGED> => C<13>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::SUSPENSION_DETAILS_CHANGED> => C<13>
 
-=item * C<TRIAL_END_DATE_EXTENDED> => C<14>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::TRIAL_END_DATE_EXTENDED> => C<14>
 
-=item * C<TRIAL_STARTED> => C<15>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ChangeType::TRIAL_STARTED> => C<15>
 
 =back
 
-=head3 Enum: EntitlementChange::OperatorType
+=head3 Enum: Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::OperatorType
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::OperatorType> (e.g. C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::OperatorType::OPERATOR_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATOR_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::OperatorType::OPERATOR_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CUSTOMER_SERVICE_REPRESENTATIVE> => C<1>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::OperatorType::CUSTOMER_SERVICE_REPRESENTATIVE> => C<1>
 
-=item * C<SYSTEM> => C<2>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::OperatorType::SYSTEM> => C<2>
 
-=item * C<CUSTOMER> => C<3>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::OperatorType::CUSTOMER> => C<3>
 
-=item * C<RESELLER> => C<4>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::OperatorType::RESELLER> => C<4>
 
 =back
 
-=head3 Enum: EntitlementChange::CancellationReason
+=head3 Enum: Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::CancellationReason
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::CancellationReason> (e.g. C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::CancellationReason::CANCELLATION_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CANCELLATION_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::CancellationReason::CANCELLATION_REASON_UNSPECIFIED> => C<0>
 
-=item * C<SERVICE_TERMINATED> => C<1>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::CancellationReason::SERVICE_TERMINATED> => C<1>
 
-=item * C<RELATIONSHIP_ENDED> => C<2>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::CancellationReason::RELATIONSHIP_ENDED> => C<2>
 
-=item * C<PARTIAL_TRANSFER> => C<3>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::CancellationReason::PARTIAL_TRANSFER> => C<3>
 
 =back
 
-=head3 Enum: EntitlementChange::ActivationReason
+=head3 Enum: Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ActivationReason
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ActivationReason> (e.g. C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ActivationReason::ACTIVATION_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTIVATION_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ActivationReason::ACTIVATION_REASON_UNSPECIFIED> => C<0>
 
-=item * C<RESELLER_REVOKED_SUSPENSION> => C<1>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ActivationReason::RESELLER_REVOKED_SUSPENSION> => C<1>
 
-=item * C<CUSTOMER_ACCEPTED_PENDING_TOS> => C<2>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ActivationReason::CUSTOMER_ACCEPTED_PENDING_TOS> => C<2>
 
-=item * C<RENEWAL_SETTINGS_CHANGED> => C<3>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ActivationReason::RENEWAL_SETTINGS_CHANGED> => C<3>
 
-=item * C<OTHER_ACTIVATION_REASON> => C<100>
+=item * C<Google::Cloud::Channel::V1::EntitlementChanges::EntitlementChange::ActivationReason::OTHER_ACTIVATION_REASON> => C<100>
 
 =back
 

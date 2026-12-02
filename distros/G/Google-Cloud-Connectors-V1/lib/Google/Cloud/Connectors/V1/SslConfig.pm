@@ -106,6 +106,25 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Connectors::V1::SslConfig::SslType ===
+{
+    package Google::Cloud::Connectors::V1::SslConfig::SslType;
+    use constant {
+        SSL_TYPE_UNSPECIFIED => 0,
+        TLS => 1,
+        MTLS => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Connectors::V1::SslConfig::CertType ===
+{
+    package Google::Cloud::Connectors::V1::SslConfig::CertType;
+    use constant {
+        CERT_TYPE_UNSPECIFIED => 0,
+        PEM => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Connectors::V1::SslConfig::SslConfigTemplate ===
@@ -129,7 +148,15 @@ EOF
     # Field: use_ssl Type: 8 ()
     # Field: additional_variables Type: 11 (.google.cloud.connectors.v1.ConfigVariable)
 
-# Enum: SslConfig::TrustModel
+# Enum: Google::Cloud::Connectors::V1::SslConfig::SslConfig::TrustModel
+{
+    package Google::Cloud::Connectors::V1::SslConfig::SslConfig::TrustModel;
+    use constant {
+        PUBLIC => 0,
+        PRIVATE => 1,
+        INSECURE => 2,
+    };
+}
 our $SslConfig_PUBLIC = 0;
 our $SslConfig_PRIVATE = 1;
 our $SslConfig_INSECURE = 2;
@@ -170,6 +197,34 @@ Google::Cloud::Connectors::V1::SslConfig - Compiled Protocol Buffers messages fo
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/connectors/v1/ssl_config.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Connectors::V1::SslConfig::SslType
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::SslConfig::SslType> (e.g. C<Google::Cloud::Connectors::V1::SslConfig::SslType::SSL_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Connectors::V1::SslConfig::SslType::SSL_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Connectors::V1::SslConfig::SslType::TLS> => C<1>
+
+=item * C<Google::Cloud::Connectors::V1::SslConfig::SslType::MTLS> => C<2>
+
+=back
+
+=head2 Google::Cloud::Connectors::V1::SslConfig::CertType
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::SslConfig::CertType> (e.g. C<Google::Cloud::Connectors::V1::SslConfig::CertType::CERT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Connectors::V1::SslConfig::CertType::CERT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Connectors::V1::SslConfig::CertType::PEM> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -288,15 +343,17 @@ Additional SSL related field values
 
 =back
 
-=head3 Enum: SslConfig::TrustModel
+=head3 Enum: Google::Cloud::Connectors::V1::SslConfig::SslConfig::TrustModel
+
+Enum values are exposed as constants in C<Google::Cloud::Connectors::V1::SslConfig::SslConfig::TrustModel> (e.g. C<Google::Cloud::Connectors::V1::SslConfig::SslConfig::TrustModel::PUBLIC>).
 
 =over 4
 
-=item * C<PUBLIC> => C<0>
+=item * C<Google::Cloud::Connectors::V1::SslConfig::SslConfig::TrustModel::PUBLIC> => C<0>
 
-=item * C<PRIVATE> => C<1>
+=item * C<Google::Cloud::Connectors::V1::SslConfig::SslConfig::TrustModel::PRIVATE> => C<1>
 
-=item * C<INSECURE> => C<2>
+=item * C<Google::Cloud::Connectors::V1::SslConfig::SslConfig::TrustModel::INSECURE> => C<2>
 
 =back
 

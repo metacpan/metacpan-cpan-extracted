@@ -51,15 +51,30 @@ and yield a string either way, so **`read()` cannot distinguish EOF from a read
 error** — neither returns undef, neither croaks. Documented in the POD; keep it
 documented.
 
-## `exit_status()` returns -1 until the remote process has exited
+## `exit_status()` waits, and `-1` has two causes
 
-The POD tells callers to drain the output first, but that is advice, not a
-requirement: on libssh 0.10.6, `ssh_channel_get_exit_status()` pumps the
-session's packet loop itself, so calling it first returns the right code and
-leaves the undrained output buffered for a later `read()`. Measured in
-`t/06-exit-status-ordering.t`, which guards every such call with `alarm()`
-precisely because a libssh build that blocks instead would hang the suite rather
-than fail it. Treat the drain-first order as the supported one.
+`exit_status()` is not a poll. It waits for the remote side to report the exit
+status and returns `-1` only if none comes. The XS calls
+`ssh_channel_get_exit_state()` on libssh >= 0.11.0 (the release builds 0.12.2),
+where `ssh_channel_get_exit_status()` is deprecated, and keeps the old call
+below that; every rc but `SSH_OK` is mapped to `-1`, so the answers are the
+same on both sides of the `#if`. Measured in `t/14-exit-status-unknown.t`:
+
+- **Not exited yet.** Without `option(timeout => N)` the module sets no timeout
+  of its own and nothing bounds the wait. With `timeout => 1`, a call made
+  while the command still runs returns `-1` after about a second, and that
+  `-1` does not stick: asking again after the exit gives the real code.
+- **Killed by a signal.** sshd sends `exit-signal`, never `exit-status`, so
+  there is no code and the answer is `-1`, on the second call as on the first.
+  Waiting longer changes nothing, so a retry loop on `-1` needs its own bound.
+
+The return value alone does not tell the two apart.
+
+Drain the output first is the supported order. Calling `exit_status()` early
+returned the right code on libssh 0.10.6 and left the undrained output
+buffered for a later `read()` (`t/06-exit-status-ordering.t`), but that is
+observed, not promised: it guards every call with `alarm()` because a libssh
+that blocks there would hang the suite instead of failing it.
 
 ## `close()` NULLs the channel — every other method croaks
 

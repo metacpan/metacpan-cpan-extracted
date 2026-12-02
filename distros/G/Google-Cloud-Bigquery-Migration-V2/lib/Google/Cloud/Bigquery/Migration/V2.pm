@@ -10,17 +10,17 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Cloud::Bigquery::Migration::V2::AssessmentTask;
 use Google::Cloud::Bigquery::Migration::V2::MigrationErrorDetails;
 use Google::Cloud::Bigquery::Migration::V2::TranslationConfig;
-use Google::Cloud::Bigquery::Migration::V2::TranslationDetails;
 use Google::Cloud::Bigquery::Migration::V2::TranslationSuggestion;
-use Google::Cloud::Bigquery::Migration::V2::TranslationUsability;
+use Google::Cloud::Bigquery::Migration::V2::AssessmentTask;
 use Google::Cloud::Bigquery::Migration::V2::MigrationMetrics;
+use Google::Cloud::Bigquery::Migration::V2::TranslationDetails;
+use Google::Cloud::Bigquery::Migration::V2::TranslationUsability;
 use Google::Cloud::Bigquery::Migration::V2::MigrationEntities;
 use Google::Cloud::Bigquery::Migration::V2::MigrationService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

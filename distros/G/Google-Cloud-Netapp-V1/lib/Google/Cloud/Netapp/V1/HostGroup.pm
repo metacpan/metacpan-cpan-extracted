@@ -223,11 +223,29 @@ EOF
     # Field: description Type: 9 ()
     # Field: labels Type: 11 (.google.cloud.netapp.v1.HostGroup.LabelsEntry)
 
-# Enum: HostGroup::Type
+# Enum: Google::Cloud::Netapp::V1::HostGroup::HostGroup::Type
+{
+    package Google::Cloud::Netapp::V1::HostGroup::HostGroup::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        ISCSI_INITIATOR => 1,
+    };
+}
 our $HostGroup_TYPE_UNSPECIFIED = 0;
 our $HostGroup_ISCSI_INITIATOR = 1;
 
-# Enum: HostGroup::State
+# Enum: Google::Cloud::Netapp::V1::HostGroup::HostGroup::State
+{
+    package Google::Cloud::Netapp::V1::HostGroup::HostGroup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        DISABLED => 5,
+    };
+}
 our $HostGroup_STATE_UNSPECIFIED = 0;
 our $HostGroup_CREATING = 1;
 our $HostGroup_READY = 2;
@@ -513,31 +531,35 @@ Optional. Labels of the host group.
 
 =back
 
-=head3 Enum: HostGroup::Type
+=head3 Enum: Google::Cloud::Netapp::V1::HostGroup::HostGroup::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::HostGroup::HostGroup::Type> (e.g. C<Google::Cloud::Netapp::V1::HostGroup::HostGroup::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::HostGroup::HostGroup::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ISCSI_INITIATOR> => C<1>
+=item * C<Google::Cloud::Netapp::V1::HostGroup::HostGroup::Type::ISCSI_INITIATOR> => C<1>
 
 =back
 
-=head3 Enum: HostGroup::State
+=head3 Enum: Google::Cloud::Netapp::V1::HostGroup::HostGroup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::HostGroup::HostGroup::State> (e.g. C<Google::Cloud::Netapp::V1::HostGroup::HostGroup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::HostGroup::HostGroup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Netapp::V1::HostGroup::HostGroup::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Netapp::V1::HostGroup::HostGroup::State::READY> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Netapp::V1::HostGroup::HostGroup::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Netapp::V1::HostGroup::HostGroup::State::DELETING> => C<4>
 
-=item * C<DISABLED> => C<5>
+=item * C<Google::Cloud::Netapp::V1::HostGroup::HostGroup::State::DISABLED> => C<5>
 
 =back
 

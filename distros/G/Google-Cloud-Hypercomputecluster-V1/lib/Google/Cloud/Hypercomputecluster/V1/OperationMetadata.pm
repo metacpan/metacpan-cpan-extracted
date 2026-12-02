@@ -386,7 +386,16 @@ EOF
     # Field: delete_network Type: 11 (.google.cloud.hypercomputecluster.v1.DeleteNetwork)
     # Field: state Type: 14 (.google.cloud.hypercomputecluster.v1.OperationStep.State)
 
-# Enum: OperationStep::State
+# Enum: Google::Cloud::Hypercomputecluster::V1::OperationMetadata::OperationStep::State
+{
+    package Google::Cloud::Hypercomputecluster::V1::OperationMetadata::OperationStep::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        WAITING => 1,
+        IN_PROGRESS => 2,
+        DONE => 3,
+    };
+}
 our $OperationStep_STATE_UNSPECIFIED = 0;
 our $OperationStep_WAITING = 1;
 our $OperationStep_IN_PROGRESS = 2;
@@ -771,17 +780,19 @@ Output only. State of the operation step.
 
 =back
 
-=head3 Enum: OperationStep::State
+=head3 Enum: Google::Cloud::Hypercomputecluster::V1::OperationMetadata::OperationStep::State
+
+Enum values are exposed as constants in C<Google::Cloud::Hypercomputecluster::V1::OperationMetadata::OperationStep::State> (e.g. C<Google::Cloud::Hypercomputecluster::V1::OperationMetadata::OperationStep::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Hypercomputecluster::V1::OperationMetadata::OperationStep::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<WAITING> => C<1>
+=item * C<Google::Cloud::Hypercomputecluster::V1::OperationMetadata::OperationStep::State::WAITING> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Hypercomputecluster::V1::OperationMetadata::OperationStep::State::IN_PROGRESS> => C<2>
 
-=item * C<DONE> => C<3>
+=item * C<Google::Cloud::Hypercomputecluster::V1::OperationMetadata::OperationStep::State::DONE> => C<3>
 
 =back
 

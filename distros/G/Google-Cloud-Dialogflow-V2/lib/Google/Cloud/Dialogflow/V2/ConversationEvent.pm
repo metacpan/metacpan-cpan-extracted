@@ -113,7 +113,19 @@ EOF
     # Field: new_message_payload Type: 11 (.google.cloud.dialogflow.v2.Message)
     # Field: new_recognition_result_payload Type: 11 (.google.cloud.dialogflow.v2.StreamingRecognitionResult)
 
-# Enum: ConversationEvent::Type
+# Enum: Google::Cloud::Dialogflow::V2::ConversationEvent::ConversationEvent::Type
+{
+    package Google::Cloud::Dialogflow::V2::ConversationEvent::ConversationEvent::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        CONVERSATION_STARTED => 1,
+        CONVERSATION_FINISHED => 2,
+        HUMAN_INTERVENTION_NEEDED => 3,
+        NEW_MESSAGE => 5,
+        NEW_RECOGNITION_RESULT => 7,
+        UNRECOVERABLE_ERROR => 4,
+    };
+}
 our $ConversationEvent_TYPE_UNSPECIFIED = 0;
 our $ConversationEvent_CONVERSATION_STARTED = 1;
 our $ConversationEvent_CONVERSATION_FINISHED = 2;
@@ -207,23 +219,25 @@ Payload of NEW_RECOGNITION_RESULT event.
 
 =back
 
-=head3 Enum: ConversationEvent::Type
+=head3 Enum: Google::Cloud::Dialogflow::V2::ConversationEvent::ConversationEvent::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::ConversationEvent::ConversationEvent::Type> (e.g. C<Google::Cloud::Dialogflow::V2::ConversationEvent::ConversationEvent::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationEvent::ConversationEvent::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CONVERSATION_STARTED> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationEvent::ConversationEvent::Type::CONVERSATION_STARTED> => C<1>
 
-=item * C<CONVERSATION_FINISHED> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationEvent::ConversationEvent::Type::CONVERSATION_FINISHED> => C<2>
 
-=item * C<HUMAN_INTERVENTION_NEEDED> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationEvent::ConversationEvent::Type::HUMAN_INTERVENTION_NEEDED> => C<3>
 
-=item * C<NEW_MESSAGE> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationEvent::ConversationEvent::Type::NEW_MESSAGE> => C<5>
 
-=item * C<NEW_RECOGNITION_RESULT> => C<7>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationEvent::ConversationEvent::Type::NEW_RECOGNITION_RESULT> => C<7>
 
-=item * C<UNRECOVERABLE_ERROR> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationEvent::ConversationEvent::Type::UNRECOVERABLE_ERROR> => C<4>
 
 =back
 

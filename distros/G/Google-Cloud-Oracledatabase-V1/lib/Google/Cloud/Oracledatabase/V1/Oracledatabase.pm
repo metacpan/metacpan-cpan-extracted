@@ -2410,22 +2410,6 @@ EOF
 # === Service Client: Google::Cloud::Oracledatabase::V1::Oracledatabase::OracleDatabaseClient ===
 package Google::Cloud::Oracledatabase::V1::Oracledatabase::OracleDatabaseClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Oracledatabase::V1::Oracledatabase::OracleDatabaseClient
-
-Client stub representing the remote C<OracleDatabase> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<oracledatabase.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -3867,11 +3851,567 @@ Google::Cloud::Oracledatabase::V1::Oracledatabase - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Oracledatabase::V1::Oracledatabase::OracleDatabaseClient->new();
+    my $resp   = $client->list_cloud_exadata_infrastructures($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/oracledatabase/v1/oracledatabase.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Oracledatabase::V1::Oracledatabase::OracleDatabaseClient
+
+gRPC client stub for C<google.cloud.oracledatabase.v1.OracleDatabase> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Oracledatabase::V1::Oracledatabase::OracleDatabaseClient->new(
+        target      => 'oracledatabase.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_cloud_exadata_infrastructures>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListCloudExadataInfrastructures>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListCloudExadataInfrastructuresRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListCloudExadataInfrastructuresResponse> object.
+
+=item * B<get_cloud_exadata_infrastructure>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetCloudExadataInfrastructure>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::GetCloudExadataInfrastructureRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::ExadataInfra::CloudExadataInfrastructure> object.
+
+=item * B<create_cloud_exadata_infrastructure>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateCloudExadataInfrastructure>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::CreateCloudExadataInfrastructureRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_cloud_exadata_infrastructure>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateCloudExadataInfrastructure>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::UpdateCloudExadataInfrastructureRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_cloud_exadata_infrastructure>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteCloudExadataInfrastructure>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::DeleteCloudExadataInfrastructureRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<configure_exascale_cloud_exadata_infrastructure>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ConfigureExascaleCloudExadataInfrastructure>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::ExadataInfra::ConfigureExascaleCloudExadataInfrastructureRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_cloud_vm_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListCloudVmClusters>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListCloudVmClustersRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListCloudVmClustersResponse> object.
+
+=item * B<get_cloud_vm_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetCloudVmCluster>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::GetCloudVmClusterRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmCluster> object.
+
+=item * B<create_cloud_vm_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateCloudVmCluster>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::CreateCloudVmClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_cloud_vm_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateCloudVmCluster>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::UpdateCloudVmClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_cloud_vm_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteCloudVmCluster>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::DeleteCloudVmClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<enable_cloud_vm_cluster_identity_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.EnableCloudVmClusterIdentityConnector>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::EnableCloudVmClusterIdentityConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<disable_cloud_vm_cluster_identity_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DisableCloudVmClusterIdentityConnector>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::DisableCloudVmClusterIdentityConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<enable_exadb_vm_cluster_identity_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.EnableExadbVmClusterIdentityConnector>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::EnableExadbVmClusterIdentityConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<disable_exadb_vm_cluster_identity_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DisableExadbVmClusterIdentityConnector>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::DisableExadbVmClusterIdentityConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_entitlements>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListEntitlements>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListEntitlementsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListEntitlementsResponse> object.
+
+=item * B<list_flex_components>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListFlexComponents>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::FlexComponent::ListFlexComponentsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::FlexComponent::ListFlexComponentsResponse> object.
+
+=item * B<list_db_servers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListDbServers>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListDbServersRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListDbServersResponse> object.
+
+=item * B<list_db_nodes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListDbNodes>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListDbNodesRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListDbNodesResponse> object.
+
+=item * B<list_gi_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListGiVersions>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListGiVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListGiVersionsResponse> object.
+
+=item * B<list_minor_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListMinorVersions>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::MinorVersion::ListMinorVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::MinorVersion::ListMinorVersionsResponse> object.
+
+=item * B<list_db_system_shapes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListDbSystemShapes>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListDbSystemShapesRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListDbSystemShapesResponse> object.
+
+=item * B<list_autonomous_databases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListAutonomousDatabases>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListAutonomousDatabasesRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListAutonomousDatabasesResponse> object.
+
+=item * B<get_autonomous_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetAutonomousDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::GetAutonomousDatabaseRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::AutonomousDatabase::AutonomousDatabase> object.
+
+=item * B<create_autonomous_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateAutonomousDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::CreateAutonomousDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_autonomous_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateAutonomousDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::UpdateAutonomousDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_autonomous_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteAutonomousDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::DeleteAutonomousDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restore_autonomous_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.RestoreAutonomousDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::RestoreAutonomousDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_autonomous_database_wallet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GenerateAutonomousDatabaseWallet>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::GenerateAutonomousDatabaseWalletRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::GenerateAutonomousDatabaseWalletResponse> object.
+
+=item * B<list_autonomous_db_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListAutonomousDbVersions>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListAutonomousDbVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListAutonomousDbVersionsResponse> object.
+
+=item * B<list_autonomous_database_character_sets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListAutonomousDatabaseCharacterSets>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListAutonomousDatabaseCharacterSetsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListAutonomousDatabaseCharacterSetsResponse> object.
+
+=item * B<list_autonomous_database_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListAutonomousDatabaseBackups>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListAutonomousDatabaseBackupsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListAutonomousDatabaseBackupsResponse> object.
+
+=item * B<stop_autonomous_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.StopAutonomousDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::StopAutonomousDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_autonomous_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.StartAutonomousDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::StartAutonomousDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restart_autonomous_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.RestartAutonomousDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::RestartAutonomousDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<switchover_autonomous_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.SwitchoverAutonomousDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::SwitchoverAutonomousDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<failover_autonomous_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.FailoverAutonomousDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::FailoverAutonomousDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<refresh_autonomous_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.RefreshAutonomousDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::RefreshAutonomousDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_autonomous_database_refreshable_clones>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetAutonomousDatabaseRefreshableClones>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::GetAutonomousDatabaseRefreshableClonesRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::AutonomousDatabaseRefreshableClones> object.
+
+=item * B<list_odb_networks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListOdbNetworks>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbNetwork::ListOdbNetworksRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::OdbNetwork::ListOdbNetworksResponse> object.
+
+=item * B<get_odb_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetOdbNetwork>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbNetwork::GetOdbNetworkRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::OdbNetwork::OdbNetwork> object.
+
+=item * B<create_odb_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateOdbNetwork>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbNetwork::CreateOdbNetworkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_odb_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateOdbNetwork>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbNetwork::UpdateOdbNetworkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_odb_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteOdbNetwork>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbNetwork::DeleteOdbNetworkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_odb_subnets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListOdbSubnets>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbSubnet::ListOdbSubnetsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::OdbSubnet::ListOdbSubnetsResponse> object.
+
+=item * B<get_odb_subnet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetOdbSubnet>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbSubnet::GetOdbSubnetRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::OdbSubnet::OdbSubnet> object.
+
+=item * B<create_odb_subnet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateOdbSubnet>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbSubnet::CreateOdbSubnetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_odb_subnet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateOdbSubnet>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbSubnet::UpdateOdbSubnetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_odb_subnet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteOdbSubnet>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbSubnet::DeleteOdbSubnetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_odb_dns_zones>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListOdbDnsZones>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::ListOdbDnsZonesRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::ListOdbDnsZonesResponse> object.
+
+=item * B<get_odb_dns_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetOdbDnsZone>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::GetOdbDnsZoneRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::OdbDnsZone> object.
+
+=item * B<create_odb_dns_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateOdbDnsZone>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::CreateOdbDnsZoneRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_odb_dns_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateOdbDnsZone>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::UpdateOdbDnsZoneRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_odb_dns_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteOdbDnsZone>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::DeleteOdbDnsZoneRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_exadb_vm_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListExadbVmClusters>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListExadbVmClustersRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::ListExadbVmClustersResponse> object.
+
+=item * B<get_exadb_vm_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetExadbVmCluster>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::GetExadbVmClusterRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmCluster> object.
+
+=item * B<create_exadb_vm_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateExadbVmCluster>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::CreateExadbVmClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_exadb_vm_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteExadbVmCluster>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::DeleteExadbVmClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_exadb_vm_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateExadbVmCluster>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::UpdateExadbVmClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<remove_virtual_machine_exadb_vm_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.RemoveVirtualMachineExadbVmCluster>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Oracledatabase::RemoveVirtualMachineExadbVmClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_exascale_db_storage_vaults>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListExascaleDbStorageVaults>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ListExascaleDbStorageVaultsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ListExascaleDbStorageVaultsResponse> object.
+
+=item * B<get_exascale_db_storage_vault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetExascaleDbStorageVault>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::GetExascaleDbStorageVaultRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::ExascaleDbStorageVault> object.
+
+=item * B<create_exascale_db_storage_vault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateExascaleDbStorageVault>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::CreateExascaleDbStorageVaultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_exascale_db_storage_vault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateExascaleDbStorageVault>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::UpdateExascaleDbStorageVaultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_exascale_db_storage_vault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteExascaleDbStorageVault>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::ExascaleDbStorageVault::DeleteExascaleDbStorageVaultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_db_system_initial_storage_sizes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListDbSystemInitialStorageSizes>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::ListDbSystemInitialStorageSizesRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::ListDbSystemInitialStorageSizesResponse> object.
+
+=item * B<list_db_system_compute_performances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListDbSystemComputePerformances>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DbSystemComputePerformance::ListDbSystemComputePerformancesRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::DbSystemComputePerformance::ListDbSystemComputePerformancesResponse> object.
+
+=item * B<list_databases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListDatabases>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Database::ListDatabasesRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Database::ListDatabasesResponse> object.
+
+=item * B<get_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::Database::GetDatabaseRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::Database::Database> object.
+
+=item * B<list_pluggable_databases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListPluggableDatabases>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::ListPluggableDatabasesRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::ListPluggableDatabasesResponse> object.
+
+=item * B<get_pluggable_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetPluggableDatabase>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::GetPluggableDatabaseRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::PluggableDatabase::PluggableDatabase> object.
+
+=item * B<list_db_systems>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListDbSystems>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DbSystem::ListDbSystemsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::DbSystem::ListDbSystemsResponse> object.
+
+=item * B<get_db_system>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetDbSystem>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DbSystem::GetDbSystemRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystem> object.
+
+=item * B<create_db_system>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateDbSystem>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DbSystem::CreateDbSystemRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_db_system>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateDbSystem>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DbSystem::UpdateDbSystemRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_db_system>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteDbSystem>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DbSystem::DeleteDbSystemRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_goldengate_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListGoldengateDeployments>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::ListGoldengateDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::ListGoldengateDeploymentsResponse> object.
+
+=item * B<get_goldengate_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetGoldengateDeployment>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GetGoldengateDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::GoldengateDeployment> object.
+
+=item * B<create_goldengate_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateGoldengateDeployment>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::CreateGoldengateDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_goldengate_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateGoldengateDeployment>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::UpdateGoldengateDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_goldengate_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteGoldengateDeployment>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::DeleteGoldengateDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<stop_goldengate_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.StopGoldengateDeployment>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::StopGoldengateDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_goldengate_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.StartGoldengateDeployment>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateDeployment::StartGoldengateDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_goldengate_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListGoldengateConnections>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::ListGoldengateConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::ListGoldengateConnectionsResponse> object.
+
+=item * B<get_goldengate_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetGoldengateConnection>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GetGoldengateConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnection> object.
+
+=item * B<create_goldengate_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateGoldengateConnection>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::CreateGoldengateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_goldengate_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateGoldengateConnection>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::UpdateGoldengateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_goldengate_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteGoldengateConnection>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::DeleteGoldengateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_goldengate_deployment_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListGoldengateDeploymentVersions>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::ListGoldengateDeploymentVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::ListGoldengateDeploymentVersionsResponse> object.
+
+=item * B<list_goldengate_deployment_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListGoldengateDeploymentTypes>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::ListGoldengateDeploymentTypesRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentType::ListGoldengateDeploymentTypesResponse> object.
+
+=item * B<list_goldengate_deployment_environments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListGoldengateDeploymentEnvironments>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::ListGoldengateDeploymentEnvironmentsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentEnvironment::ListGoldengateDeploymentEnvironmentsResponse> object.
+
+=item * B<list_goldengate_connection_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListGoldengateConnectionTypes>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::ListGoldengateConnectionTypesRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::ListGoldengateConnectionTypesResponse> object.
+
+=item * B<list_db_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListDbVersions>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DbVersion::ListDbVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::DbVersion::ListDbVersionsResponse> object.
+
+=item * B<list_database_character_sets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListDatabaseCharacterSets>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DatabaseCharacterSet::ListDatabaseCharacterSetsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::DatabaseCharacterSet::ListDatabaseCharacterSetsResponse> object.
+
+=item * B<list_goldengate_connection_assignments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListGoldengateConnectionAssignments>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::ListGoldengateConnectionAssignmentsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::ListGoldengateConnectionAssignmentsResponse> object.
+
+=item * B<get_goldengate_connection_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetGoldengateConnectionAssignment>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GetGoldengateConnectionAssignmentRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::GoldengateConnectionAssignment> object.
+
+=item * B<create_goldengate_connection_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateGoldengateConnectionAssignment>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::CreateGoldengateConnectionAssignmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_goldengate_connection_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateGoldengateConnectionAssignment>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::UpdateGoldengateConnectionAssignmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_goldengate_connection_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteGoldengateConnectionAssignment>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::DeleteGoldengateConnectionAssignmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<test_goldengate_connection_assignment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.TestGoldengateConnectionAssignment>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionAssignment::TestGoldengateConnectionAssignmentResponse> object.
+
+=item * B<list_database_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ListDatabaseConnections>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::ListDatabaseConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::ListDatabaseConnectionsResponse> object.
+
+=item * B<get_database_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.GetDatabaseConnection>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::GetDatabaseConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::DatabaseConnection> object.
+
+=item * B<create_database_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.CreateDatabaseConnection>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::CreateDatabaseConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_database_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.UpdateDatabaseConnection>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::UpdateDatabaseConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_database_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.DeleteDatabaseConnection>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::DeleteDatabaseConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<test_database_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.TestDatabaseConnection>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::TestDatabaseConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::DatabaseConnection::TestDatabaseConnectionResponse> object.
+
+=item * B<execute_sql>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.oracledatabase.v1.OracleDatabase.ExecuteSql>.
+Accepts a C<Google::Cloud::Oracledatabase::V1::ExecuteSql::ExecuteSqlRequest> object (or hashref) and returns a C<Google::Cloud::Oracledatabase::V1::ExecuteSql::ExecuteSqlResponse> object.
+
+=back
 
 =head1 MESSAGES
 

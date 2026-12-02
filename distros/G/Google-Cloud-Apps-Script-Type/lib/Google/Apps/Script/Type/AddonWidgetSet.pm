@@ -65,7 +65,20 @@ EOF
     # Fields for AddOnWidgetSet
     # Field: used_widgets Type: 14 (.google.apps.script.type.AddOnWidgetSet.WidgetType)
 
-# Enum: AddOnWidgetSet::WidgetType
+# Enum: Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType
+{
+    package Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType;
+    use constant {
+        WIDGET_TYPE_UNSPECIFIED => 0,
+        DATE_PICKER => 1,
+        STYLED_BUTTONS => 2,
+        PERSISTENT_FORMS => 3,
+        FIXED_FOOTER => 4,
+        UPDATE_SUBJECT_AND_RECIPIENTS => 5,
+        GRID_WIDGET => 6,
+        ADDON_COMPOSE_UI_ACTION => 7,
+    };
+}
 our $AddOnWidgetSet_WIDGET_TYPE_UNSPECIFIED = 0;
 our $AddOnWidgetSet_DATE_PICKER = 1;
 our $AddOnWidgetSet_STYLED_BUTTONS = 2;
@@ -129,25 +142,27 @@ The list of widgets used in an add-on.
 
 =back
 
-=head3 Enum: AddOnWidgetSet::WidgetType
+=head3 Enum: Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType
+
+Enum values are exposed as constants in C<Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType> (e.g. C<Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType::WIDGET_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WIDGET_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType::WIDGET_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DATE_PICKER> => C<1>
+=item * C<Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType::DATE_PICKER> => C<1>
 
-=item * C<STYLED_BUTTONS> => C<2>
+=item * C<Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType::STYLED_BUTTONS> => C<2>
 
-=item * C<PERSISTENT_FORMS> => C<3>
+=item * C<Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType::PERSISTENT_FORMS> => C<3>
 
-=item * C<FIXED_FOOTER> => C<4>
+=item * C<Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType::FIXED_FOOTER> => C<4>
 
-=item * C<UPDATE_SUBJECT_AND_RECIPIENTS> => C<5>
+=item * C<Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType::UPDATE_SUBJECT_AND_RECIPIENTS> => C<5>
 
-=item * C<GRID_WIDGET> => C<6>
+=item * C<Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType::GRID_WIDGET> => C<6>
 
-=item * C<ADDON_COMPOSE_UI_ACTION> => C<7>
+=item * C<Google::Apps::Script::Type::AddonWidgetSet::AddOnWidgetSet::WidgetType::ADDON_COMPOSE_UI_ACTION> => C<7>
 
 =back
 

@@ -1388,7 +1388,17 @@ EOF
     # Field: action Type: 11 (.google.devtools.resultstore.v2.Action)
     # Field: file_set Type: 11 (.google.devtools.resultstore.v2.FileSet)
 
-# Enum: UploadRequest::UploadOperation
+# Enum: Google::Devtools::Resultstore::V2::ResultstoreUpload::UploadRequest::UploadOperation
+{
+    package Google::Devtools::Resultstore::V2::ResultstoreUpload::UploadRequest::UploadOperation;
+    use constant {
+        UPLOAD_OPERATION_UNSPECIFIED => 0,
+        CREATE => 1,
+        UPDATE => 2,
+        MERGE => 3,
+        FINALIZE => 4,
+    };
+}
 our $UploadRequest_UPLOAD_OPERATION_UNSPECIFIED = 0;
 our $UploadRequest_CREATE = 1;
 our $UploadRequest_UPDATE = 2;
@@ -1402,22 +1412,6 @@ our $UploadRequest_FINALIZE = 4;
 
 # === Service Client: Google::Devtools::Resultstore::V2::ResultstoreUpload::ResultStoreUploadClient ===
 package Google::Devtools::Resultstore::V2::ResultstoreUpload::ResultStoreUploadClient;
-
-=pod
-
-=head2 Service Client: Google::Devtools::Resultstore::V2::ResultstoreUpload::ResultStoreUploadClient
-
-Client stub representing the remote C<ResultStoreUpload> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devtools.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1781,11 +1775,152 @@ Google::Devtools::Resultstore::V2::ResultstoreUpload - Compiled Protocol Buffers
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devtools::Resultstore::V2::ResultstoreUpload::ResultStoreUploadClient->new();
+    my $resp   = $client->create_invocation($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/resultstore/v2/resultstore_upload.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devtools::Resultstore::V2::ResultstoreUpload::ResultStoreUploadClient
+
+gRPC client stub for C<google.devtools.resultstore.v2.ResultStoreUpload> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devtools::Resultstore::V2::ResultstoreUpload::ResultStoreUploadClient->new(
+        target      => 'devtools.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_invocation>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.CreateInvocation>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::CreateInvocationRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Invocation::Invocation> object.
+
+=item * B<update_invocation>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.UpdateInvocation>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UpdateInvocationRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Invocation::Invocation> object.
+
+=item * B<merge_invocation>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.MergeInvocation>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::MergeInvocationRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Invocation::Invocation> object.
+
+=item * B<touch_invocation>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.TouchInvocation>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::TouchInvocationRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::TouchInvocationResponse> object.
+
+=item * B<finalize_invocation>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.FinalizeInvocation>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::FinalizeInvocationRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::FinalizeInvocationResponse> object.
+
+=item * B<delete_invocation>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.DeleteInvocation>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::DeleteInvocationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.CreateTarget>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::CreateTargetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Target::Target> object.
+
+=item * B<update_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.UpdateTarget>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UpdateTargetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Target::Target> object.
+
+=item * B<merge_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.MergeTarget>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::MergeTargetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Target::Target> object.
+
+=item * B<finalize_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.FinalizeTarget>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::FinalizeTargetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::FinalizeTargetResponse> object.
+
+=item * B<create_configured_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.CreateConfiguredTarget>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::CreateConfiguredTargetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ConfiguredTarget::ConfiguredTarget> object.
+
+=item * B<update_configured_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.UpdateConfiguredTarget>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UpdateConfiguredTargetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ConfiguredTarget::ConfiguredTarget> object.
+
+=item * B<merge_configured_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.MergeConfiguredTarget>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::MergeConfiguredTargetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ConfiguredTarget::ConfiguredTarget> object.
+
+=item * B<finalize_configured_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.FinalizeConfiguredTarget>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::FinalizeConfiguredTargetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::FinalizeConfiguredTargetResponse> object.
+
+=item * B<create_action>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.CreateAction>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::CreateActionRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Action::Action> object.
+
+=item * B<update_action>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.UpdateAction>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UpdateActionRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Action::Action> object.
+
+=item * B<merge_action>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.MergeAction>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::MergeActionRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Action::Action> object.
+
+=item * B<create_configuration>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.CreateConfiguration>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::CreateConfigurationRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Configuration::Configuration> object.
+
+=item * B<update_configuration>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.UpdateConfiguration>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UpdateConfigurationRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::Configuration::Configuration> object.
+
+=item * B<create_file_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.CreateFileSet>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::CreateFileSetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::FileSet::FileSet> object.
+
+=item * B<update_file_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.UpdateFileSet>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UpdateFileSetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::FileSet::FileSet> object.
+
+=item * B<merge_file_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.MergeFileSet>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::MergeFileSetRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::FileSet::FileSet> object.
+
+=item * B<upload_batch>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.UploadBatch>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UploadBatchRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UploadBatchResponse> object.
+
+=item * B<get_invocation_upload_metadata>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.resultstore.v2.ResultStoreUpload.GetInvocationUploadMetadata>.
+Accepts a C<Google::Devtools::Resultstore::V2::ResultstoreUpload::GetInvocationUploadMetadataRequest> object (or hashref) and returns a C<Google::Devtools::Resultstore::V2::UploadMetadata::UploadMetadata> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -3027,19 +3162,21 @@ The FileSet Resource
 
 =back
 
-=head3 Enum: UploadRequest::UploadOperation
+=head3 Enum: Google::Devtools::Resultstore::V2::ResultstoreUpload::UploadRequest::UploadOperation
+
+Enum values are exposed as constants in C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UploadRequest::UploadOperation> (e.g. C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UploadRequest::UploadOperation::UPLOAD_OPERATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<UPLOAD_OPERATION_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UploadRequest::UploadOperation::UPLOAD_OPERATION_UNSPECIFIED> => C<0>
 
-=item * C<CREATE> => C<1>
+=item * C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UploadRequest::UploadOperation::CREATE> => C<1>
 
-=item * C<UPDATE> => C<2>
+=item * C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UploadRequest::UploadOperation::UPDATE> => C<2>
 
-=item * C<MERGE> => C<3>
+=item * C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UploadRequest::UploadOperation::MERGE> => C<3>
 
-=item * C<FINALIZE> => C<4>
+=item * C<Google::Devtools::Resultstore::V2::ResultstoreUpload::UploadRequest::UploadOperation::FINALIZE> => C<4>
 
 =back
 

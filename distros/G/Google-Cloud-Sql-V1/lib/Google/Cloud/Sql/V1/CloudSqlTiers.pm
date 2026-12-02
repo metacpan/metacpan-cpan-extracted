@@ -96,22 +96,6 @@ EOF
 # === Service Client: Google::Cloud::Sql::V1::CloudSqlTiers::SqlTiersServiceClient ===
 package Google::Cloud::Sql::V1::CloudSqlTiers::SqlTiersServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Sql::V1::CloudSqlTiers::SqlTiersServiceClient
-
-Client stub representing the remote C<SqlTiersService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<sql.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -172,11 +156,37 @@ Google::Cloud::Sql::V1::CloudSqlTiers - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Sql::V1::CloudSqlTiers::SqlTiersServiceClient->new();
+    my $resp   = $client->list($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/sql/v1/cloud_sql_tiers.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Sql::V1::CloudSqlTiers::SqlTiersServiceClient
+
+gRPC client stub for C<google.cloud.sql.v1.SqlTiersService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Sql::V1::CloudSqlTiers::SqlTiersServiceClient->new(
+        target      => 'sql.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlTiersService.List>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlTiers::SqlTiersListRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlTiers::TiersListResponse> object.
+
+=back
 
 =head1 MESSAGES
 

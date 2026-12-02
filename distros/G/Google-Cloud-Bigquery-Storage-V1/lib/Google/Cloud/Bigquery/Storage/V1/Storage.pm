@@ -860,7 +860,15 @@ EOF
     # Field: default_missing_value_interpretation Type: 14 (.google.cloud.bigquery.storage.v1.AppendRowsRequest.MissingValueInterpretation)
     # Field: client_stats Type: 11 (.google.cloud.bigquery.storage.v1.ClientStats)
 
-# Enum: AppendRowsRequest::MissingValueInterpretation
+# Enum: Google::Cloud::Bigquery::Storage::V1::Storage::AppendRowsRequest::MissingValueInterpretation
+{
+    package Google::Cloud::Bigquery::Storage::V1::Storage::AppendRowsRequest::MissingValueInterpretation;
+    use constant {
+        MISSING_VALUE_INTERPRETATION_UNSPECIFIED => 0,
+        NULL_VALUE => 1,
+        DEFAULT_VALUE => 2,
+    };
+}
 our $AppendRowsRequest_MISSING_VALUE_INTERPRETATION_UNSPECIFIED = 0;
 our $AppendRowsRequest_NULL_VALUE = 1;
 our $AppendRowsRequest_DEFAULT_VALUE = 2;
@@ -911,7 +919,27 @@ our $AppendRowsRequest_DEFAULT_VALUE = 2;
     # Field: entity Type: 9 ()
     # Field: error_message Type: 9 ()
 
-# Enum: StorageError::StorageErrorCode
+# Enum: Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode
+{
+    package Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode;
+    use constant {
+        STORAGE_ERROR_CODE_UNSPECIFIED => 0,
+        TABLE_NOT_FOUND => 1,
+        STREAM_ALREADY_COMMITTED => 2,
+        STREAM_NOT_FOUND => 3,
+        INVALID_STREAM_TYPE => 4,
+        INVALID_STREAM_STATE => 5,
+        STREAM_FINALIZED => 6,
+        SCHEMA_MISMATCH_EXTRA_FIELDS => 7,
+        OFFSET_ALREADY_EXISTS => 8,
+        OFFSET_OUT_OF_RANGE => 9,
+        CMEK_NOT_PROVIDED => 10,
+        INVALID_CMEK_PROVIDED => 11,
+        CMEK_ENCRYPTION_ERROR => 12,
+        KMS_SERVICE_ERROR => 13,
+        KMS_PERMISSION_DENIED => 14,
+    };
+}
 our $StorageError_STORAGE_ERROR_CODE_UNSPECIFIED = 0;
 our $StorageError_TABLE_NOT_FOUND = 1;
 our $StorageError_STREAM_ALREADY_COMMITTED = 2;
@@ -934,7 +962,14 @@ our $StorageError_KMS_PERMISSION_DENIED = 14;
     # Field: code Type: 14 (.google.cloud.bigquery.storage.v1.RowError.RowErrorCode)
     # Field: message Type: 9 ()
 
-# Enum: RowError::RowErrorCode
+# Enum: Google::Cloud::Bigquery::Storage::V1::Storage::RowError::RowErrorCode
+{
+    package Google::Cloud::Bigquery::Storage::V1::Storage::RowError::RowErrorCode;
+    use constant {
+        ROW_ERROR_CODE_UNSPECIFIED => 0,
+        FIELDS_ERROR => 1,
+    };
+}
 our $RowError_ROW_ERROR_CODE_UNSPECIFIED = 0;
 our $RowError_FIELDS_ERROR = 1;
 
@@ -945,22 +980,6 @@ our $RowError_FIELDS_ERROR = 1;
 
 # === Service Client: Google::Cloud::Bigquery::Storage::V1::Storage::BigQueryReadClient ===
 package Google::Cloud::Bigquery::Storage::V1::Storage::BigQueryReadClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::Storage::V1::Storage::BigQueryReadClient
-
-Client stub representing the remote C<BigQueryRead> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1022,22 +1041,6 @@ sub split_read_stream {
 
 # === Service Client: Google::Cloud::Bigquery::Storage::V1::Storage::BigQueryWriteClient ===
 package Google::Cloud::Bigquery::Storage::V1::Storage::BigQueryWriteClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::Storage::V1::Storage::BigQueryWriteClient
-
-Client stub representing the remote C<BigQueryWrite> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1167,11 +1170,92 @@ Google::Cloud::Bigquery::Storage::V1::Storage - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::Storage::V1::Storage::BigQueryReadClient->new();
+    my $resp   = $client->create_read_session($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/storage/v1/storage.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::Storage::V1::Storage::BigQueryReadClient
+
+gRPC client stub for C<google.cloud.bigquery.storage.v1.BigQueryRead> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::Storage::V1::Storage::BigQueryReadClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_read_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.storage.v1.BigQueryRead.CreateReadSession>.
+Accepts a C<Google::Cloud::Bigquery::Storage::V1::Storage::CreateReadSessionRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Storage::V1::Stream::ReadSession> object.
+
+=item * B<read_rows>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.storage.v1.BigQueryRead.ReadRows>.
+Accepts a C<Google::Cloud::Bigquery::Storage::V1::Storage::ReadRowsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Storage::V1::Storage::ReadRowsResponse> object.
+
+=item * B<split_read_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.storage.v1.BigQueryRead.SplitReadStream>.
+Accepts a C<Google::Cloud::Bigquery::Storage::V1::Storage::SplitReadStreamRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Storage::V1::Storage::SplitReadStreamResponse> object.
+
+=back
+
+=head2 Google::Cloud::Bigquery::Storage::V1::Storage::BigQueryWriteClient
+
+gRPC client stub for C<google.cloud.bigquery.storage.v1.BigQueryWrite> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::Storage::V1::Storage::BigQueryWriteClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_write_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.storage.v1.BigQueryWrite.CreateWriteStream>.
+Accepts a C<Google::Cloud::Bigquery::Storage::V1::Storage::CreateWriteStreamRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream> object.
+
+=item * B<append_rows>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.storage.v1.BigQueryWrite.AppendRows>.
+Accepts a C<Google::Cloud::Bigquery::Storage::V1::Storage::AppendRowsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Storage::V1::Storage::AppendRowsResponse> object.
+
+=item * B<get_write_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.storage.v1.BigQueryWrite.GetWriteStream>.
+Accepts a C<Google::Cloud::Bigquery::Storage::V1::Storage::GetWriteStreamRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream> object.
+
+=item * B<finalize_write_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.storage.v1.BigQueryWrite.FinalizeWriteStream>.
+Accepts a C<Google::Cloud::Bigquery::Storage::V1::Storage::FinalizeWriteStreamRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Storage::V1::Storage::FinalizeWriteStreamResponse> object.
+
+=item * B<batch_commit_write_streams>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.storage.v1.BigQueryWrite.BatchCommitWriteStreams>.
+Accepts a C<Google::Cloud::Bigquery::Storage::V1::Storage::BatchCommitWriteStreamsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Storage::V1::Storage::BatchCommitWriteStreamsResponse> object.
+
+=item * B<flush_rows>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.storage.v1.BigQueryWrite.FlushRows>.
+Accepts a C<Google::Cloud::Bigquery::Storage::V1::Storage::FlushRowsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Storage::V1::Storage::FlushRowsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1593,15 +1677,17 @@ Optional. Stats and telemetry data gathered on the client side.
 
 =back
 
-=head3 Enum: AppendRowsRequest::MissingValueInterpretation
+=head3 Enum: Google::Cloud::Bigquery::Storage::V1::Storage::AppendRowsRequest::MissingValueInterpretation
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Storage::V1::Storage::AppendRowsRequest::MissingValueInterpretation> (e.g. C<Google::Cloud::Bigquery::Storage::V1::Storage::AppendRowsRequest::MissingValueInterpretation::MISSING_VALUE_INTERPRETATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MISSING_VALUE_INTERPRETATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::AppendRowsRequest::MissingValueInterpretation::MISSING_VALUE_INTERPRETATION_UNSPECIFIED> => C<0>
 
-=item * C<NULL_VALUE> => C<1>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::AppendRowsRequest::MissingValueInterpretation::NULL_VALUE> => C<1>
 
-=item * C<DEFAULT_VALUE> => C<2>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::AppendRowsRequest::MissingValueInterpretation::DEFAULT_VALUE> => C<2>
 
 =back
 
@@ -1865,39 +1951,41 @@ Message that describes the error.
 
 =back
 
-=head3 Enum: StorageError::StorageErrorCode
+=head3 Enum: Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode> (e.g. C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::STORAGE_ERROR_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_ERROR_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::STORAGE_ERROR_CODE_UNSPECIFIED> => C<0>
 
-=item * C<TABLE_NOT_FOUND> => C<1>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::TABLE_NOT_FOUND> => C<1>
 
-=item * C<STREAM_ALREADY_COMMITTED> => C<2>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::STREAM_ALREADY_COMMITTED> => C<2>
 
-=item * C<STREAM_NOT_FOUND> => C<3>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::STREAM_NOT_FOUND> => C<3>
 
-=item * C<INVALID_STREAM_TYPE> => C<4>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::INVALID_STREAM_TYPE> => C<4>
 
-=item * C<INVALID_STREAM_STATE> => C<5>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::INVALID_STREAM_STATE> => C<5>
 
-=item * C<STREAM_FINALIZED> => C<6>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::STREAM_FINALIZED> => C<6>
 
-=item * C<SCHEMA_MISMATCH_EXTRA_FIELDS> => C<7>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::SCHEMA_MISMATCH_EXTRA_FIELDS> => C<7>
 
-=item * C<OFFSET_ALREADY_EXISTS> => C<8>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::OFFSET_ALREADY_EXISTS> => C<8>
 
-=item * C<OFFSET_OUT_OF_RANGE> => C<9>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::OFFSET_OUT_OF_RANGE> => C<9>
 
-=item * C<CMEK_NOT_PROVIDED> => C<10>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::CMEK_NOT_PROVIDED> => C<10>
 
-=item * C<INVALID_CMEK_PROVIDED> => C<11>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::INVALID_CMEK_PROVIDED> => C<11>
 
-=item * C<CMEK_ENCRYPTION_ERROR> => C<12>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::CMEK_ENCRYPTION_ERROR> => C<12>
 
-=item * C<KMS_SERVICE_ERROR> => C<13>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::KMS_SERVICE_ERROR> => C<13>
 
-=item * C<KMS_PERMISSION_DENIED> => C<14>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::StorageError::StorageErrorCode::KMS_PERMISSION_DENIED> => C<14>
 
 =back
 
@@ -1931,13 +2019,15 @@ Description of the issue encountered when processing the row.
 
 =back
 
-=head3 Enum: RowError::RowErrorCode
+=head3 Enum: Google::Cloud::Bigquery::Storage::V1::Storage::RowError::RowErrorCode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Storage::V1::Storage::RowError::RowErrorCode> (e.g. C<Google::Cloud::Bigquery::Storage::V1::Storage::RowError::RowErrorCode::ROW_ERROR_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROW_ERROR_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::RowError::RowErrorCode::ROW_ERROR_CODE_UNSPECIFIED> => C<0>
 
-=item * C<FIELDS_ERROR> => C<1>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Storage::RowError::RowErrorCode::FIELDS_ERROR> => C<1>
 
 =back
 

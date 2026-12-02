@@ -6,7 +6,7 @@ use warnings;
 
 use RxPerl::Observable;
 use RxPerl::Subscription;
-use RxPerl::Utils 'get_timer_subs', 'get_interval_subs';
+use RxPerl::Utils 'get_timer_subs', 'get_interval_subs', 'call_safely';
 use RxPerl::Subject;
 use RxPerl::BehaviorSubject;
 use RxPerl::ReplaySubject;
@@ -23,7 +23,7 @@ our @EXPORT_OK = qw/
 /;
 our %EXPORT_TAGS = (all => \@EXPORT_OK);
 
-our $VERSION = "v6.29.8";
+our $VERSION = "v6.30.0";
 
 use constant rx_observable => 'RxPerl::Observable';
 use constant rx_behavior_subject => 'RxPerl::BehaviorSubject';
@@ -36,6 +36,7 @@ sub rx_combine_latest {
     return rx_observable->new(sub {
         my ($subscriber) = @_;
 
+        @$sources or do { $subscriber->{complete}->() if defined $subscriber->{complete}; return };
         my $sources = [@$sources];
 
         my %own_subscriptions;
@@ -45,7 +46,7 @@ sub rx_combine_latest {
         my $num_active = @$sources;
 
         $subscriber->subscription->add(
-            \%own_subscriptions, sub { undef @$sources },
+            \%own_subscriptions, sub { undef @$sources }, # for the case of synchronous error/completion
         );
 
         for (my $i = 0; $i < @$sources; $i++) {
@@ -75,6 +76,8 @@ sub rx_combine_latest {
             };
             $source->subscribe($own_observer);
         }
+
+        undef @$sources; # to prevent leak for the duration of the subscription
 
         return;
     });
@@ -127,9 +130,11 @@ sub rx_defer {
     return rx_observable->new(sub {
         my ($subscriber) = @_;
 
-        my $observable = $observable_factory->();
+        my ($ok, $observable) = call_safely($subscriber, $observable_factory);
 
-        return $observable->subscribe($subscriber);
+        $observable->subscribe($subscriber) if $ok;
+
+        return;
     });
 }
 
@@ -175,6 +180,8 @@ sub rx_fork_join {
             return;
         }
 
+        my $num_sources = @keys;
+        my %completed_own;
         for (my $i = 0; $i < @keys; $i++) {
             my $key = $keys[$i];
             my $source = $sources->{$key};
@@ -187,8 +194,9 @@ sub rx_fork_join {
                 },
                 error    => $subscriber->{error},
                 complete => sub {
+                    $completed_own{$key} = 1;
                     if (exists $last_values{$key}) {
-                        if (keys(%last_values) == keys %$sources) {
+                        if (keys(%completed_own) == $num_sources) {
                             if ($arg_is_array) {
                                 my @ret;
                                 $ret[$_] = $last_values{$_} foreach keys %last_values;
@@ -422,6 +430,8 @@ sub rx_merge {
             $source->subscribe($own_subscriber);
         }
 
+        undef @sources;
+
         return;
     });
 }
@@ -500,11 +510,8 @@ sub rx_partition {
         RxPerl::Operators::Pipeable::op_filter($predicate),
     );
 
-    my $i = 0;
     my $o2 = $source->pipe(
-        RxPerl::Operators::Pipeable::op_filter(sub {
-            return not $predicate->($_[0], $i++);
-        }),
+        RxPerl::Operators::Pipeable::op_filter(sub { not $predicate->(@_) }),
     );
 
     return ($o1, $o2);
@@ -538,12 +545,13 @@ sub rx_race {
                     @own_subscriptions = ($own_subscription);
                     @sources = ();
                     $subscriber->{$type}->(@_) if defined $subscriber->{$type};
-                    @$own_subscriber{qw/ next error complete /} = @$subscriber{qw/ next error complete /};
                 };
             }
 
             $source->subscribe($own_subscriber);
         }
+
+        undef @sources;
 
         # this could be replaced with a 'return undef' at this point
         return \@own_subscriptions;
@@ -618,6 +626,8 @@ sub rx_zip {
     return rx_observable->new(sub {
         my ($subscriber) = @_;
 
+        @sources or do { $subscriber->{complete}->() if defined $subscriber->{complete}; return };
+
         my @sources_metadata = map {
             +{
                 buffer    => [],
@@ -629,6 +639,9 @@ sub rx_zip {
         $subscriber->subscription->add(\@own_subscriptions);
 
         for my $i (0 .. (@sources - 1)) {
+            # an earlier source may have ended the subscription synchronously
+            last if $subscriber->subscription->{closed};
+
             my $own_subscriber = {
                 new_subscription => $own_subscriptions[$i],
                 next             => sub {

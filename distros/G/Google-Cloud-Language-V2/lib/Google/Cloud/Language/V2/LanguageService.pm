@@ -473,6 +473,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Language::V2::LanguageService::EncodingType ===
+{
+    package Google::Cloud::Language::V2::LanguageService::EncodingType;
+    use constant {
+        NONE => 0,
+        UTF8 => 1,
+        UTF16 => 2,
+        UTF32 => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Language::V2::LanguageService::Document ===
@@ -482,7 +493,15 @@ EOF
     # Field: gcs_content_uri Type: 9 ()
     # Field: language_code Type: 9 ()
 
-# Enum: Document::Type
+# Enum: Google::Cloud::Language::V2::LanguageService::Document::Type
+{
+    package Google::Cloud::Language::V2::LanguageService::Document::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        PLAIN_TEXT => 1,
+        HTML => 2,
+    };
+}
 our $Document_TYPE_UNSPECIFIED = 0;
 our $Document_PLAIN_TEXT = 1;
 our $Document_HTML = 2;
@@ -500,7 +519,25 @@ our $Document_HTML = 2;
     # Field: mentions Type: 11 (.google.cloud.language.v2.EntityMention)
     # Field: sentiment Type: 11 (.google.cloud.language.v2.Sentiment)
 
-# Enum: Entity::Type
+# Enum: Google::Cloud::Language::V2::LanguageService::Entity::Type
+{
+    package Google::Cloud::Language::V2::LanguageService::Entity::Type;
+    use constant {
+        UNKNOWN => 0,
+        PERSON => 1,
+        LOCATION => 2,
+        ORGANIZATION => 3,
+        EVENT => 4,
+        WORK_OF_ART => 5,
+        CONSUMER_GOOD => 6,
+        OTHER => 7,
+        PHONE_NUMBER => 9,
+        ADDRESS => 10,
+        DATE => 11,
+        NUMBER => 12,
+        PRICE => 13,
+    };
+}
 our $Entity_UNKNOWN = 0;
 our $Entity_PERSON = 1;
 our $Entity_LOCATION = 2;
@@ -527,7 +564,15 @@ our $Entity_PRICE = 13;
     # Field: sentiment Type: 11 (.google.cloud.language.v2.Sentiment)
     # Field: probability Type: 2 ()
 
-# Enum: EntityMention::Type
+# Enum: Google::Cloud::Language::V2::LanguageService::EntityMention::Type
+{
+    package Google::Cloud::Language::V2::LanguageService::EntityMention::Type;
+    use constant {
+        TYPE_UNKNOWN => 0,
+        PROPER => 1,
+        COMMON => 2,
+    };
+}
 our $EntityMention_TYPE_UNKNOWN = 0;
 our $EntityMention_PROPER = 1;
 our $EntityMention_COMMON = 2;
@@ -581,7 +626,15 @@ our $EntityMention_COMMON = 2;
     # Field: document Type: 11 (.google.cloud.language.v2.Document)
     # Field: model_version Type: 14 (.google.cloud.language.v2.ModerateTextRequest.ModelVersion)
 
-# Enum: ModerateTextRequest::ModelVersion
+# Enum: Google::Cloud::Language::V2::LanguageService::ModerateTextRequest::ModelVersion
+{
+    package Google::Cloud::Language::V2::LanguageService::ModerateTextRequest::ModelVersion;
+    use constant {
+        MODEL_VERSION_UNSPECIFIED => 0,
+        MODEL_VERSION_1 => 1,
+        MODEL_VERSION_2 => 2,
+    };
+}
 our $ModerateTextRequest_MODEL_VERSION_UNSPECIFIED = 0;
 our $ModerateTextRequest_MODEL_VERSION_1 = 1;
 our $ModerateTextRequest_MODEL_VERSION_2 = 2;
@@ -610,22 +663,6 @@ our $ModerateTextRequest_MODEL_VERSION_2 = 2;
 
 # === Service Client: Google::Cloud::Language::V2::LanguageService::LanguageServiceClient ===
 package Google::Cloud::Language::V2::LanguageService::LanguageServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Language::V2::LanguageService::LanguageServiceClient
-
-Client stub representing the remote C<LanguageService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<language.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -742,11 +779,75 @@ Google::Cloud::Language::V2::LanguageService - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Language::V2::LanguageService::LanguageServiceClient->new();
+    my $resp   = $client->analyze_sentiment($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/language/v2/language_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Language::V2::LanguageService::LanguageServiceClient
+
+gRPC client stub for C<google.cloud.language.v2.LanguageService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Language::V2::LanguageService::LanguageServiceClient->new(
+        target      => 'language.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<analyze_sentiment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.language.v2.LanguageService.AnalyzeSentiment>.
+Accepts a C<Google::Cloud::Language::V2::LanguageService::AnalyzeSentimentRequest> object (or hashref) and returns a C<Google::Cloud::Language::V2::LanguageService::AnalyzeSentimentResponse> object.
+
+=item * B<analyze_entities>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.language.v2.LanguageService.AnalyzeEntities>.
+Accepts a C<Google::Cloud::Language::V2::LanguageService::AnalyzeEntitiesRequest> object (or hashref) and returns a C<Google::Cloud::Language::V2::LanguageService::AnalyzeEntitiesResponse> object.
+
+=item * B<classify_text>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.language.v2.LanguageService.ClassifyText>.
+Accepts a C<Google::Cloud::Language::V2::LanguageService::ClassifyTextRequest> object (or hashref) and returns a C<Google::Cloud::Language::V2::LanguageService::ClassifyTextResponse> object.
+
+=item * B<moderate_text>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.language.v2.LanguageService.ModerateText>.
+Accepts a C<Google::Cloud::Language::V2::LanguageService::ModerateTextRequest> object (or hashref) and returns a C<Google::Cloud::Language::V2::LanguageService::ModerateTextResponse> object.
+
+=item * B<annotate_text>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.language.v2.LanguageService.AnnotateText>.
+Accepts a C<Google::Cloud::Language::V2::LanguageService::AnnotateTextRequest> object (or hashref) and returns a C<Google::Cloud::Language::V2::LanguageService::AnnotateTextResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Language::V2::LanguageService::EncodingType
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V2::LanguageService::EncodingType> (e.g. C<Google::Cloud::Language::V2::LanguageService::EncodingType::NONE>).
+
+=over 4
+
+=item * C<Google::Cloud::Language::V2::LanguageService::EncodingType::NONE> => C<0>
+
+=item * C<Google::Cloud::Language::V2::LanguageService::EncodingType::UTF8> => C<1>
+
+=item * C<Google::Cloud::Language::V2::LanguageService::EncodingType::UTF16> => C<2>
+
+=item * C<Google::Cloud::Language::V2::LanguageService::EncodingType::UTF32> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -798,15 +899,17 @@ called API method, an `INVALID_ARGUMENT` error is returned.
 
 =back
 
-=head3 Enum: Document::Type
+=head3 Enum: Google::Cloud::Language::V2::LanguageService::Document::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V2::LanguageService::Document::Type> (e.g. C<Google::Cloud::Language::V2::LanguageService::Document::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Language::V2::LanguageService::Document::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PLAIN_TEXT> => C<1>
+=item * C<Google::Cloud::Language::V2::LanguageService::Document::Type::PLAIN_TEXT> => C<1>
 
-=item * C<HTML> => C<2>
+=item * C<Google::Cloud::Language::V2::LanguageService::Document::Type::HTML> => C<2>
 
 =back
 
@@ -887,35 +990,37 @@ for this entity in the provided document.
 
 =back
 
-=head3 Enum: Entity::Type
+=head3 Enum: Google::Cloud::Language::V2::LanguageService::Entity::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V2::LanguageService::Entity::Type> (e.g. C<Google::Cloud::Language::V2::LanguageService::Entity::Type::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::UNKNOWN> => C<0>
 
-=item * C<PERSON> => C<1>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::PERSON> => C<1>
 
-=item * C<LOCATION> => C<2>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::LOCATION> => C<2>
 
-=item * C<ORGANIZATION> => C<3>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::ORGANIZATION> => C<3>
 
-=item * C<EVENT> => C<4>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::EVENT> => C<4>
 
-=item * C<WORK_OF_ART> => C<5>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::WORK_OF_ART> => C<5>
 
-=item * C<CONSUMER_GOOD> => C<6>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::CONSUMER_GOOD> => C<6>
 
-=item * C<OTHER> => C<7>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::OTHER> => C<7>
 
-=item * C<PHONE_NUMBER> => C<9>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::PHONE_NUMBER> => C<9>
 
-=item * C<ADDRESS> => C<10>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::ADDRESS> => C<10>
 
-=item * C<DATE> => C<11>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::DATE> => C<11>
 
-=item * C<NUMBER> => C<12>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::NUMBER> => C<12>
 
-=item * C<PRICE> => C<13>
+=item * C<Google::Cloud::Language::V2::LanguageService::Entity::Type::PRICE> => C<13>
 
 =back
 
@@ -990,15 +1095,17 @@ type. The score is in (0, 1] range.
 
 =back
 
-=head3 Enum: EntityMention::Type
+=head3 Enum: Google::Cloud::Language::V2::LanguageService::EntityMention::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V2::LanguageService::EntityMention::Type> (e.g. C<Google::Cloud::Language::V2::LanguageService::EntityMention::Type::TYPE_UNKNOWN>).
 
 =over 4
 
-=item * C<TYPE_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V2::LanguageService::EntityMention::Type::TYPE_UNKNOWN> => C<0>
 
-=item * C<PROPER> => C<1>
+=item * C<Google::Cloud::Language::V2::LanguageService::EntityMention::Type::PROPER> => C<1>
 
-=item * C<COMMON> => C<2>
+=item * C<Google::Cloud::Language::V2::LanguageService::EntityMention::Type::COMMON> => C<2>
 
 =back
 
@@ -1260,15 +1367,17 @@ Optional. The model version to use for ModerateText.
 
 =back
 
-=head3 Enum: ModerateTextRequest::ModelVersion
+=head3 Enum: Google::Cloud::Language::V2::LanguageService::ModerateTextRequest::ModelVersion
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V2::LanguageService::ModerateTextRequest::ModelVersion> (e.g. C<Google::Cloud::Language::V2::LanguageService::ModerateTextRequest::ModelVersion::MODEL_VERSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODEL_VERSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Language::V2::LanguageService::ModerateTextRequest::ModelVersion::MODEL_VERSION_UNSPECIFIED> => C<0>
 
-=item * C<MODEL_VERSION_1> => C<1>
+=item * C<Google::Cloud::Language::V2::LanguageService::ModerateTextRequest::ModelVersion::MODEL_VERSION_1> => C<1>
 
-=item * C<MODEL_VERSION_2> => C<2>
+=item * C<Google::Cloud::Language::V2::LanguageService::ModerateTextRequest::ModelVersion::MODEL_VERSION_2> => C<2>
 
 =back
 

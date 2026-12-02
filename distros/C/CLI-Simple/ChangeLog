@@ -1,3 +1,17 @@
+Tue Dec  1 16:27:54 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.7.1]:
+	* README.md: generated
+	* VERSION: bump
+	* lib/CLI/Simple.pm.in
+	- add usage_input option
+	- update POD
+	(new):
+	- set _usage_input
+	(usage): use _usage_input override for help
+	* lib/CLI/Simple/Constants.pm.in: + usage_input
+	* t/04-cli-simple-help.t: test for usage_input
+
 Thu Nov 26 14:30:21 2026  Rob Lauer  <rclauer@gmail.com>
 
 	[2.7.0]:

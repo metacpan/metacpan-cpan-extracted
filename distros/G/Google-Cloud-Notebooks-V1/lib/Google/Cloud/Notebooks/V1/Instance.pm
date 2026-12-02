@@ -508,7 +508,16 @@ EOF
     # Field: key Type: 9 ()
     # Field: values Type: 9 ()
 
-# Enum: ReservationAffinity::Type
+# Enum: Google::Cloud::Notebooks::V1::Instance::ReservationAffinity::Type
+{
+    package Google::Cloud::Notebooks::V1::Instance::ReservationAffinity::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        NO_RESERVATION => 1,
+        ANY_RESERVATION => 2,
+        SPECIFIC_RESERVATION => 3,
+    };
+}
 our $ReservationAffinity_TYPE_UNSPECIFIED = 0;
 our $ReservationAffinity_NO_RESERVATION = 1;
 our $ReservationAffinity_ANY_RESERVATION = 2;
@@ -553,7 +562,24 @@ our $ReservationAffinity_SPECIFIC_RESERVATION = 3;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Instance::AcceleratorType
+# Enum: Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType
+{
+    package Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType;
+    use constant {
+        ACCELERATOR_TYPE_UNSPECIFIED => 0,
+        NVIDIA_TESLA_K80 => 1,
+        NVIDIA_TESLA_P100 => 2,
+        NVIDIA_TESLA_V100 => 3,
+        NVIDIA_TESLA_P4 => 4,
+        NVIDIA_TESLA_T4 => 5,
+        NVIDIA_TESLA_A100 => 11,
+        NVIDIA_TESLA_T4_VWS => 8,
+        NVIDIA_TESLA_P100_VWS => 9,
+        NVIDIA_TESLA_P4_VWS => 10,
+        TPU_V2 => 6,
+        TPU_V3 => 7,
+    };
+}
 our $Instance_ACCELERATOR_TYPE_UNSPECIFIED = 0;
 our $Instance_NVIDIA_TESLA_K80 = 1;
 our $Instance_NVIDIA_TESLA_P100 = 2;
@@ -567,7 +593,24 @@ our $Instance_NVIDIA_TESLA_P4_VWS = 10;
 our $Instance_TPU_V2 = 6;
 our $Instance_TPU_V3 = 7;
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Notebooks::V1::Instance::Instance::State
+{
+    package Google::Cloud::Notebooks::V1::Instance::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STARTING => 1,
+        PROVISIONING => 2,
+        ACTIVE => 3,
+        STOPPING => 4,
+        STOPPED => 5,
+        DELETED => 6,
+        UPGRADING => 7,
+        INITIALIZING => 8,
+        REGISTERING => 9,
+        SUSPENDING => 10,
+        SUSPENDED => 11,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_STARTING = 1;
 our $Instance_PROVISIONING = 2;
@@ -581,19 +624,45 @@ our $Instance_REGISTERING = 9;
 our $Instance_SUSPENDING = 10;
 our $Instance_SUSPENDED = 11;
 
-# Enum: Instance::DiskType
+# Enum: Google::Cloud::Notebooks::V1::Instance::Instance::DiskType
+{
+    package Google::Cloud::Notebooks::V1::Instance::Instance::DiskType;
+    use constant {
+        DISK_TYPE_UNSPECIFIED => 0,
+        PD_STANDARD => 1,
+        PD_SSD => 2,
+        PD_BALANCED => 3,
+        PD_EXTREME => 4,
+    };
+}
 our $Instance_DISK_TYPE_UNSPECIFIED = 0;
 our $Instance_PD_STANDARD = 1;
 our $Instance_PD_SSD = 2;
 our $Instance_PD_BALANCED = 3;
 our $Instance_PD_EXTREME = 4;
 
-# Enum: Instance::DiskEncryption
+# Enum: Google::Cloud::Notebooks::V1::Instance::Instance::DiskEncryption
+{
+    package Google::Cloud::Notebooks::V1::Instance::Instance::DiskEncryption;
+    use constant {
+        DISK_ENCRYPTION_UNSPECIFIED => 0,
+        GMEK => 1,
+        CMEK => 2,
+    };
+}
 our $Instance_DISK_ENCRYPTION_UNSPECIFIED = 0;
 our $Instance_GMEK = 1;
 our $Instance_CMEK = 2;
 
-# Enum: Instance::NicType
+# Enum: Google::Cloud::Notebooks::V1::Instance::Instance::NicType
+{
+    package Google::Cloud::Notebooks::V1::Instance::Instance::NicType;
+    use constant {
+        UNSPECIFIED_NIC_TYPE => 0,
+        VIRTIO_NET => 1,
+        GVNIC => 2,
+    };
+}
 our $Instance_UNSPECIFIED_NIC_TYPE = 0;
 our $Instance_VIRTIO_NET = 1;
 our $Instance_GVNIC = 2;
@@ -666,17 +735,19 @@ Optional. Corresponds to the label values of reservation resource.
 
 =back
 
-=head3 Enum: ReservationAffinity::Type
+=head3 Enum: Google::Cloud::Notebooks::V1::Instance::ReservationAffinity::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Instance::ReservationAffinity::Type> (e.g. C<Google::Cloud::Notebooks::V1::Instance::ReservationAffinity::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Instance::ReservationAffinity::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NO_RESERVATION> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Instance::ReservationAffinity::Type::NO_RESERVATION> => C<1>
 
-=item * C<ANY_RESERVATION> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Instance::ReservationAffinity::Type::ANY_RESERVATION> => C<2>
 
-=item * C<SPECIFIC_RESERVATION> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Instance::ReservationAffinity::Type::SPECIFIC_RESERVATION> => C<3>
 
 =back
 
@@ -964,103 +1035,113 @@ Output only. Instance update time.
 
 =back
 
-=head3 Enum: Instance::AcceleratorType
+=head3 Enum: Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType> (e.g. C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::ACCELERATOR_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCELERATOR_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::ACCELERATOR_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NVIDIA_TESLA_K80> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::NVIDIA_TESLA_K80> => C<1>
 
-=item * C<NVIDIA_TESLA_P100> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::NVIDIA_TESLA_P100> => C<2>
 
-=item * C<NVIDIA_TESLA_V100> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::NVIDIA_TESLA_V100> => C<3>
 
-=item * C<NVIDIA_TESLA_P4> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::NVIDIA_TESLA_P4> => C<4>
 
-=item * C<NVIDIA_TESLA_T4> => C<5>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::NVIDIA_TESLA_T4> => C<5>
 
-=item * C<NVIDIA_TESLA_A100> => C<11>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::NVIDIA_TESLA_A100> => C<11>
 
-=item * C<NVIDIA_TESLA_T4_VWS> => C<8>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::NVIDIA_TESLA_T4_VWS> => C<8>
 
-=item * C<NVIDIA_TESLA_P100_VWS> => C<9>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::NVIDIA_TESLA_P100_VWS> => C<9>
 
-=item * C<NVIDIA_TESLA_P4_VWS> => C<10>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::NVIDIA_TESLA_P4_VWS> => C<10>
 
-=item * C<TPU_V2> => C<6>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::TPU_V2> => C<6>
 
-=item * C<TPU_V3> => C<7>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::AcceleratorType::TPU_V3> => C<7>
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Notebooks::V1::Instance::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Instance::Instance::State> (e.g. C<Google::Cloud::Notebooks::V1::Instance::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STARTING> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::State::STARTING> => C<1>
 
-=item * C<PROVISIONING> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::State::PROVISIONING> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::State::ACTIVE> => C<3>
 
-=item * C<STOPPING> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::State::STOPPING> => C<4>
 
-=item * C<STOPPED> => C<5>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::State::STOPPED> => C<5>
 
-=item * C<DELETED> => C<6>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::State::DELETED> => C<6>
 
-=item * C<UPGRADING> => C<7>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::State::UPGRADING> => C<7>
 
-=item * C<INITIALIZING> => C<8>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::State::INITIALIZING> => C<8>
 
-=item * C<REGISTERING> => C<9>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::State::REGISTERING> => C<9>
 
-=item * C<SUSPENDING> => C<10>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::State::SUSPENDING> => C<10>
 
-=item * C<SUSPENDED> => C<11>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::State::SUSPENDED> => C<11>
 
 =back
 
-=head3 Enum: Instance::DiskType
+=head3 Enum: Google::Cloud::Notebooks::V1::Instance::Instance::DiskType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Instance::Instance::DiskType> (e.g. C<Google::Cloud::Notebooks::V1::Instance::Instance::DiskType::DISK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::DiskType::DISK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PD_STANDARD> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::DiskType::PD_STANDARD> => C<1>
 
-=item * C<PD_SSD> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::DiskType::PD_SSD> => C<2>
 
-=item * C<PD_BALANCED> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::DiskType::PD_BALANCED> => C<3>
 
-=item * C<PD_EXTREME> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::DiskType::PD_EXTREME> => C<4>
 
 =back
 
-=head3 Enum: Instance::DiskEncryption
+=head3 Enum: Google::Cloud::Notebooks::V1::Instance::Instance::DiskEncryption
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Instance::Instance::DiskEncryption> (e.g. C<Google::Cloud::Notebooks::V1::Instance::Instance::DiskEncryption::DISK_ENCRYPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISK_ENCRYPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::DiskEncryption::DISK_ENCRYPTION_UNSPECIFIED> => C<0>
 
-=item * C<GMEK> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::DiskEncryption::GMEK> => C<1>
 
-=item * C<CMEK> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::DiskEncryption::CMEK> => C<2>
 
 =back
 
-=head3 Enum: Instance::NicType
+=head3 Enum: Google::Cloud::Notebooks::V1::Instance::Instance::NicType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Instance::Instance::NicType> (e.g. C<Google::Cloud::Notebooks::V1::Instance::Instance::NicType::UNSPECIFIED_NIC_TYPE>).
 
 =over 4
 
-=item * C<UNSPECIFIED_NIC_TYPE> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::NicType::UNSPECIFIED_NIC_TYPE> => C<0>
 
-=item * C<VIRTIO_NET> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::NicType::VIRTIO_NET> => C<1>
 
-=item * C<GVNIC> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Instance::Instance::NicType::GVNIC> => C<2>
 
 =back
 

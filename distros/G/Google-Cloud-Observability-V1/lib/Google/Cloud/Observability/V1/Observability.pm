@@ -1000,22 +1000,6 @@ EOF
 # === Service Client: Google::Cloud::Observability::V1::Observability::ObservabilityClient ===
 package Google::Cloud::Observability::V1::Observability::ObservabilityClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Observability::V1::Observability::ObservabilityClient
-
-Client stub representing the remote C<Observability> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<observability.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1351,11 +1335,142 @@ Google::Cloud::Observability::V1::Observability - Compiled Protocol Buffers mess
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Observability::V1::Observability::ObservabilityClient->new();
+    my $resp   = $client->get_scope($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/observability/v1/observability.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Observability::V1::Observability::ObservabilityClient
+
+gRPC client stub for C<google.cloud.observability.v1.Observability> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Observability::V1::Observability::ObservabilityClient->new(
+        target      => 'observability.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.GetScope>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::GetScopeRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::Scope> object.
+
+=item * B<update_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.UpdateScope>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::UpdateScopeRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::Scope> object.
+
+=item * B<get_bucket>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.GetBucket>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::GetBucketRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::Bucket> object.
+
+=item * B<list_buckets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.ListBuckets>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::ListBucketsRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::ListBucketsResponse> object.
+
+=item * B<create_bucket>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.CreateBucket>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::CreateBucketRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_bucket>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.UpdateBucket>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::UpdateBucketRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.GetDataset>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::GetDatasetRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::Dataset> object.
+
+=item * B<list_datasets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.ListDatasets>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::ListDatasetsRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::ListDatasetsResponse> object.
+
+=item * B<get_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.GetView>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::GetViewRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::View> object.
+
+=item * B<list_views>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.ListViews>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::ListViewsRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::ListViewsResponse> object.
+
+=item * B<get_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.GetLink>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::GetLinkRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::Link> object.
+
+=item * B<list_links>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.ListLinks>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::ListLinksRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::ListLinksResponse> object.
+
+=item * B<create_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.CreateLink>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::CreateLinkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.UpdateLink>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::UpdateLinkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.DeleteLink>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::DeleteLinkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_trace_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.GetTraceScope>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::GetTraceScopeRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::TraceScope> object.
+
+=item * B<list_trace_scopes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.ListTraceScopes>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::ListTraceScopesRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::ListTraceScopesResponse> object.
+
+=item * B<create_trace_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.CreateTraceScope>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::CreateTraceScopeRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::TraceScope> object.
+
+=item * B<update_trace_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.UpdateTraceScope>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::UpdateTraceScopeRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::TraceScope> object.
+
+=item * B<delete_trace_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.DeleteTraceScope>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::DeleteTraceScopeRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.GetSettings>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::GetSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Observability::V1::Observability::Settings> object.
+
+=item * B<update_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.observability.v1.Observability.UpdateSettings>.
+Accepts a C<Google::Cloud::Observability::V1::Observability::UpdateSettingsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

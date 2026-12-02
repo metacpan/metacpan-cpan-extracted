@@ -173,4 +173,58 @@ like(render('page=nosuch'), qr/^Status: 404 Not Found/m, 'an unknown page is 404
 	like($index, qr{<title>VWF example site</title>}, 'and renders its page');
 }
 
+# A client over the rate limit, when the CAPTCHA page refuses to be built (here
+# because of its Referer), is still answered.  The count is put into a cache that
+# the script shares, so that no request has to go as far as the network checks.
+SKIP: {
+	skip 'needs CHI', 8 unless(eval { require CHI; 1 });
+
+	my $dir = tempdir(CLEANUP => 1);
+	$site = File::Spec->catdir($dir, 'example');
+	File::Copy::Recursive::dircopy(File::Spec->catdir($root, 'example'), $site) or die "Cannot copy the example: $!";
+	my $cachedir = File::Spec->catdir($dir, 'cache');
+
+	my $conf = File::Spec->catfile($site, 'conf', 'default');
+	open(my $out, '>', $conf) or die "$conf: $!";
+	print $out '<?xml version="1.0"?><config>',
+		'<vwflog>', File::Spec->catfile($dir, 'vwf.log'), '</vwflog>',
+		'<display><page><name>index</name></page></display>',
+		"<memory_cache><driver>File</driver><root_dir>$cachedir</root_dir></memory_cache>",
+		'<disc_cache><driver>Null</driver></disc_cache>',
+		'<recaptcha><enabled>1</enabled><site_key>site</site_key><secret_key>secret</secret_key></recaptcha>',
+		'<security><rate_limiting><max_requests>10</max_requests><max_requests_hard>20</max_requests_hard></rate_limiting></security>',
+		'</config>';
+	close($out);
+
+	my $ip = '203.0.113.5';
+	my $cache = CHI->new(driver => 'File', root_dir => $cachedir, namespace => 'rate_limit');
+	my $script = File::Spec->catfile($site, 'cgi-bin', 'page.fcgi');
+
+	local $ENV{'CONFIG_DIR'} = File::Spec->catdir($site, 'conf');
+	local $ENV{'root_dir'} = $site;
+	local $ENV{'CACHEDIR'} = $cachedir;	# or root_dir decides where the caches are
+	local $ENV{'REMOTE_ADDR'} = $ip;
+	local $ENV{'GATEWAY_INTERFACE'} = 'CGI/1.1';
+	local $ENV{'SERVER_PROTOCOL'} = 'HTTP/1.1';
+	local $ENV{'REQUEST_METHOD'} = 'GET';
+	local $ENV{'QUERY_STRING'} = 'page=index';
+	local $ENV{'SCRIPT_NAME'} = '/cgi-bin/page.fcgi';
+	local $ENV{'SCRIPT_FILENAME'} = $script;
+	local $ENV{'HTTP_REFERER'} = 'not a URI';
+
+	foreach my $count (10, 20) {
+		$cache->set("page:rate_limit:$ip", { count => $count, expires => time() + 30 });
+
+		open(my $fh, '-|', $^X, '-I' . File::Spec->catdir($root, 'lib'), $script) or die "$script: $!";
+		my $output = do { local $/; <$fh> } // '';
+		close($fh);
+
+		like($output, qr/^Status: 429/m, "$count requests: 429");
+		like($output, qr/^Retry-After: (?:[12]?\d|30)\r?$/m, 'with what is left of the window');
+		like($output, qr/Too many requests/, 'and a body');
+		# or a client that keeps on never gets from the soft limit to the hard one
+		is($cache->get("page:rate_limit:$ip")->{'count'}, $count + 1, 'and the request is counted');
+	}
+}
+
 done_testing();

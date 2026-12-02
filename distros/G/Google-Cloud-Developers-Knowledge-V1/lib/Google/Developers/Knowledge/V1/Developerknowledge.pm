@@ -467,6 +467,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Developers::Knowledge::V1::Developerknowledge::DocumentView ===
+{
+    package Google::Developers::Knowledge::V1::Developerknowledge::DocumentView;
+    use constant {
+        DOCUMENT_VIEW_UNSPECIFIED => 0,
+        DOCUMENT_VIEW_BASIC => 1,
+        DOCUMENT_VIEW_FULL => 2,
+        DOCUMENT_VIEW_CONTENT => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Developers::Knowledge::V1::Developerknowledge::Document ===
@@ -532,22 +543,6 @@ EOF
 
 # === Service Client: Google::Developers::Knowledge::V1::Developerknowledge::DeveloperKnowledgeClient ===
 package Google::Developers::Knowledge::V1::Developerknowledge::DeveloperKnowledgeClient;
-
-=pod
-
-=head2 Service Client: Google::Developers::Knowledge::V1::Developerknowledge::DeveloperKnowledgeClient
-
-Client stub representing the remote C<DeveloperKnowledge> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<developers.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -651,11 +646,70 @@ Google::Developers::Knowledge::V1::Developerknowledge - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Developers::Knowledge::V1::Developerknowledge::DeveloperKnowledgeClient->new();
+    my $resp   = $client->search_document_chunks($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/developers/knowledge/v1/developerknowledge.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Developers::Knowledge::V1::Developerknowledge::DeveloperKnowledgeClient
+
+gRPC client stub for C<google.developers.knowledge.v1.DeveloperKnowledge> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Developers::Knowledge::V1::Developerknowledge::DeveloperKnowledgeClient->new(
+        target      => 'developers.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<search_document_chunks>( $request | \%args )
+
+Invokes gRPC RPC C<google.developers.knowledge.v1.DeveloperKnowledge.SearchDocumentChunks>.
+Accepts a C<Google::Developers::Knowledge::V1::Developerknowledge::SearchDocumentChunksRequest> object (or hashref) and returns a C<Google::Developers::Knowledge::V1::Developerknowledge::SearchDocumentChunksResponse> object.
+
+=item * B<get_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.developers.knowledge.v1.DeveloperKnowledge.GetDocument>.
+Accepts a C<Google::Developers::Knowledge::V1::Developerknowledge::GetDocumentRequest> object (or hashref) and returns a C<Google::Developers::Knowledge::V1::Developerknowledge::Document> object.
+
+=item * B<batch_get_documents>( $request | \%args )
+
+Invokes gRPC RPC C<google.developers.knowledge.v1.DeveloperKnowledge.BatchGetDocuments>.
+Accepts a C<Google::Developers::Knowledge::V1::Developerknowledge::BatchGetDocumentsRequest> object (or hashref) and returns a C<Google::Developers::Knowledge::V1::Developerknowledge::BatchGetDocumentsResponse> object.
+
+=item * B<answer_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.developers.knowledge.v1.DeveloperKnowledge.AnswerQuery>.
+Accepts a C<Google::Developers::Knowledge::V1::Developerknowledge::AnswerQueryRequest> object (or hashref) and returns a C<Google::Developers::Knowledge::V1::Developerknowledge::AnswerQueryResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Developers::Knowledge::V1::Developerknowledge::DocumentView
+
+Enum values are exposed as constants in C<Google::Developers::Knowledge::V1::Developerknowledge::DocumentView> (e.g. C<Google::Developers::Knowledge::V1::Developerknowledge::DocumentView::DOCUMENT_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Developers::Knowledge::V1::Developerknowledge::DocumentView::DOCUMENT_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Developers::Knowledge::V1::Developerknowledge::DocumentView::DOCUMENT_VIEW_BASIC> => C<1>
+
+=item * C<Google::Developers::Knowledge::V1::Developerknowledge::DocumentView::DOCUMENT_VIEW_FULL> => C<2>
+
+=item * C<Google::Developers::Knowledge::V1::Developerknowledge::DocumentView::DOCUMENT_VIEW_CONTENT> => C<3>
+
+=back
 
 =head1 MESSAGES
 

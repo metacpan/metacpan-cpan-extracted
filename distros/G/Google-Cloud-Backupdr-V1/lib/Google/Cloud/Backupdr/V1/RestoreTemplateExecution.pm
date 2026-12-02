@@ -418,6 +418,21 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState ===
+{
+    package Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState;
+    use constant {
+        PHASE_STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        TIMED_OUT => 5,
+        SKIPPED => 6,
+        WAITING => 7,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution ===
@@ -436,12 +451,33 @@ EOF
     # Field: verification_phase_info Type: 11 (.google.cloud.backupdr.v1.VerificationPhaseInfo)
     # Field: cleanup_phase_info Type: 11 (.google.cloud.backupdr.v1.CleanupPhaseInfo)
 
-# Enum: RestoreTemplateExecution::ExecutionType
+# Enum: Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionType
+{
+    package Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionType;
+    use constant {
+        EXECUTION_TYPE_UNSPECIFIED => 0,
+        SCHEDULED => 1,
+        ON_DEMAND => 2,
+    };
+}
 our $RestoreTemplateExecution_EXECUTION_TYPE_UNSPECIFIED = 0;
 our $RestoreTemplateExecution_SCHEDULED = 1;
 our $RestoreTemplateExecution_ON_DEMAND = 2;
 
-# Enum: RestoreTemplateExecution::ExecutionPhase
+# Enum: Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase
+{
+    package Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase;
+    use constant {
+        EXECUTION_PHASE_UNSPECIFIED => 0,
+        PREPARING => 1,
+        EXECUTING_PRE_RESTORE_ACTION => 2,
+        RESTORING => 3,
+        EXECUTING_POST_RESTORE_ACTION => 4,
+        VERIFYING => 5,
+        CLEANING_UP => 6,
+        COMPLETED => 7,
+    };
+}
 our $RestoreTemplateExecution_EXECUTION_PHASE_UNSPECIFIED = 0;
 our $RestoreTemplateExecution_PREPARING = 1;
 our $RestoreTemplateExecution_EXECUTING_PRE_RESTORE_ACTION = 2;
@@ -451,7 +487,17 @@ our $RestoreTemplateExecution_VERIFYING = 5;
 our $RestoreTemplateExecution_CLEANING_UP = 6;
 our $RestoreTemplateExecution_COMPLETED = 7;
 
-# Enum: RestoreTemplateExecution::ExecutionState
+# Enum: Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionState
+{
+    package Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionState;
+    use constant {
+        EXECUTION_STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        DELETING => 4,
+    };
+}
 our $RestoreTemplateExecution_EXECUTION_STATE_UNSPECIFIED = 0;
 our $RestoreTemplateExecution_RUNNING = 1;
 our $RestoreTemplateExecution_SUCCEEDED = 2;
@@ -577,6 +623,32 @@ Auto-generated L<Protobuf> message classes compiled from C<google/cloud/backupdr
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState> (e.g. C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState::PHASE_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState::PHASE_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState::PENDING> => C<1>
+
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState::RUNNING> => C<2>
+
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState::SUCCEEDED> => C<3>
+
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState::FAILED> => C<4>
+
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState::TIMED_OUT> => C<5>
+
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState::SKIPPED> => C<6>
+
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::PhaseState::WAITING> => C<7>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution
@@ -672,53 +744,59 @@ Output only. Info for the cleanup phase.
 
 =back
 
-=head3 Enum: RestoreTemplateExecution::ExecutionType
+=head3 Enum: Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionType
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionType> (e.g. C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionType::EXECUTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXECUTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionType::EXECUTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SCHEDULED> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionType::SCHEDULED> => C<1>
 
-=item * C<ON_DEMAND> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionType::ON_DEMAND> => C<2>
 
 =back
 
-=head3 Enum: RestoreTemplateExecution::ExecutionPhase
+=head3 Enum: Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase> (e.g. C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase::EXECUTION_PHASE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXECUTION_PHASE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase::EXECUTION_PHASE_UNSPECIFIED> => C<0>
 
-=item * C<PREPARING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase::PREPARING> => C<1>
 
-=item * C<EXECUTING_PRE_RESTORE_ACTION> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase::EXECUTING_PRE_RESTORE_ACTION> => C<2>
 
-=item * C<RESTORING> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase::RESTORING> => C<3>
 
-=item * C<EXECUTING_POST_RESTORE_ACTION> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase::EXECUTING_POST_RESTORE_ACTION> => C<4>
 
-=item * C<VERIFYING> => C<5>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase::VERIFYING> => C<5>
 
-=item * C<CLEANING_UP> => C<6>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase::CLEANING_UP> => C<6>
 
-=item * C<COMPLETED> => C<7>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionPhase::COMPLETED> => C<7>
 
 =back
 
-=head3 Enum: RestoreTemplateExecution::ExecutionState
+=head3 Enum: Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionState
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionState> (e.g. C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionState::EXECUTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXECUTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionState::EXECUTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionState::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionState::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionState::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::RestoreTemplateExecution::RestoreTemplateExecution::ExecutionState::DELETING> => C<4>
 
 =back
 

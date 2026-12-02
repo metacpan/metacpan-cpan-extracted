@@ -2317,6 +2317,32 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::CommitView ===
+{
+    package Google::Cloud::Developerconnect::V1::DeveloperConnect::CommitView;
+    use constant {
+        COMMIT_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider ===
+{
+    package Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider;
+    use constant {
+        SYSTEM_PROVIDER_UNSPECIFIED => 0,
+        GITHUB => 1,
+        GITLAB => 2,
+        GOOGLE => 3,
+        SENTRY => 4,
+        ROVO => 5,
+        NEW_RELIC => 6,
+        DATASTAX => 7,
+        DYNATRACE => 8,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Developerconnect::V1::DeveloperConnect::ListUsersRequest ===
@@ -2372,7 +2398,17 @@ EOF
     # Field: message Type: 9 ()
     # Field: action_uri Type: 9 ()
 
-# Enum: InstallationState::Stage
+# Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::InstallationState::Stage
+{
+    package Google::Cloud::Developerconnect::V1::DeveloperConnect::InstallationState::Stage;
+    use constant {
+        STAGE_UNSPECIFIED => 0,
+        PENDING_CREATE_APP => 1,
+        PENDING_USER_OAUTH => 2,
+        PENDING_INSTALL_APP => 3,
+        COMPLETE => 10,
+    };
+}
 our $InstallationState_STAGE_UNSPECIFIED = 0;
 our $InstallationState_PENDING_CREATE_APP = 1;
 our $InstallationState_PENDING_USER_OAUTH = 2;
@@ -2394,7 +2430,16 @@ our $InstallationState_COMPLETE = 10;
     # Field: app_installation_id Type: 3 ()
     # Field: installation_uri Type: 9 ()
 
-# Enum: GitHubConfig::GitHubApp
+# Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::GitHubConfig::GitHubApp
+{
+    package Google::Cloud::Developerconnect::V1::DeveloperConnect::GitHubConfig::GitHubApp;
+    use constant {
+        GIT_HUB_APP_UNSPECIFIED => 0,
+        DEVELOPER_CONNECT => 1,
+        FIREBASE => 2,
+        GEMINI_CODE_ASSIST => 3,
+    };
+}
 our $GitHubConfig_GIT_HUB_APP_UNSPECIFIED = 0;
 our $GitHubConfig_DEVELOPER_CONNECT = 1;
 our $GitHubConfig_FIREBASE = 2;
@@ -2733,7 +2778,15 @@ our $GitHubConfig_GEMINI_CODE_ASSIST = 3;
     # Field: page_size Type: 5 ()
     # Field: page_token Type: 9 ()
 
-# Enum: FetchGitRefsRequest::RefType
+# Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRefsRequest::RefType
+{
+    package Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRefsRequest::RefType;
+    use constant {
+        REF_TYPE_UNSPECIFIED => 0,
+        TAG => 1,
+        BRANCH => 2,
+    };
+}
 our $FetchGitRefsRequest_REF_TYPE_UNSPECIFIED = 0;
 our $FetchGitRefsRequest_TAG = 1;
 our $FetchGitRefsRequest_BRANCH = 2;
@@ -2817,14 +2870,33 @@ our $FetchGitRefsRequest_BRANCH = 2;
     # Field: mergeability Type: 14 (.google.cloud.developerconnect.v1.PullRequest.Mergeability)
     # Field: html_url Type: 9 ()
 
-# Enum: PullRequest::State
+# Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::State
+{
+    package Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        OPEN => 1,
+        CLOSED => 2,
+        MERGED => 3,
+        DECLINED => 4,
+    };
+}
 our $PullRequest_STATE_UNSPECIFIED = 0;
 our $PullRequest_OPEN = 1;
 our $PullRequest_CLOSED = 2;
 our $PullRequest_MERGED = 3;
 our $PullRequest_DECLINED = 4;
 
-# Enum: PullRequest::Mergeability
+# Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::Mergeability
+{
+    package Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::Mergeability;
+    use constant {
+        MERGEABILITY_UNSPECIFIED => 0,
+        MERGEABLE => 1,
+        CONFLICTING => 2,
+        COMPUTING => 3,
+    };
+}
 our $PullRequest_MERGEABILITY_UNSPECIFIED = 0;
 our $PullRequest_MERGEABLE = 1;
 our $PullRequest_CONFLICTING = 2;
@@ -2857,7 +2929,15 @@ our $PullRequest_COMPUTING = 3;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: commit_id Type: 9 ()
 
-# Enum: PullRequestReviewComment::DiffSide
+# Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequestReviewComment::DiffSide
+{
+    package Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequestReviewComment::DiffSide;
+    use constant {
+        DIFF_SIDE_UNSPECIFIED => 0,
+        BASE => 1,
+        HEAD => 2,
+    };
+}
 our $PullRequestReviewComment_DIFF_SIDE_UNSPECIFIED = 0;
 our $PullRequestReviewComment_BASE = 1;
 our $PullRequestReviewComment_HEAD = 2;
@@ -2878,7 +2958,15 @@ our $PullRequestReviewComment_HEAD = 2;
     # Field: base_ref Type: 9 ()
     # Field: state Type: 14 (.google.cloud.developerconnect.v1.ModifyGitRepositoryLinkPullRequestRequest.State)
 
-# Enum: ModifyGitRepositoryLinkPullRequestRequest::State
+# Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::ModifyGitRepositoryLinkPullRequestRequest::State
+{
+    package Google::Cloud::Developerconnect::V1::DeveloperConnect::ModifyGitRepositoryLinkPullRequestRequest::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        OPEN => 1,
+        CLOSED => 2,
+    };
+}
 our $ModifyGitRepositoryLinkPullRequestRequest_STATE_UNSPECIFIED = 0;
 our $ModifyGitRepositoryLinkPullRequestRequest_OPEN = 1;
 our $ModifyGitRepositoryLinkPullRequestRequest_CLOSED = 2;
@@ -2920,22 +3008,6 @@ our $ModifyGitRepositoryLinkPullRequestRequest_CLOSED = 2;
 
 # === Service Client: Google::Cloud::Developerconnect::V1::DeveloperConnect::DeveloperConnectClient ===
 package Google::Cloud::Developerconnect::V1::DeveloperConnect::DeveloperConnectClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Developerconnect::V1::DeveloperConnect::DeveloperConnectClient
-
-Client stub representing the remote C<DeveloperConnect> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<developerconnect.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3455,11 +3527,254 @@ Google::Cloud::Developerconnect::V1::DeveloperConnect - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Developerconnect::V1::DeveloperConnect::DeveloperConnectClient->new();
+    my $resp   = $client->list_connections($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/developerconnect/v1/developer_connect.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Developerconnect::V1::DeveloperConnect::DeveloperConnectClient
+
+gRPC client stub for C<google.cloud.developerconnect.v1.DeveloperConnect> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Developerconnect::V1::DeveloperConnect::DeveloperConnectClient->new(
+        target      => 'developerconnect.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.ListConnections>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ListConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ListConnectionsResponse> object.
+
+=item * B<get_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.GetConnection>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::GetConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::Connection> object.
+
+=item * B<create_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.CreateConnection>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::CreateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.UpdateConnection>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::UpdateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.DeleteConnection>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::DeleteConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_git_repository_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.CreateGitRepositoryLink>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::CreateGitRepositoryLinkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_git_repository_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.DeleteGitRepositoryLink>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::DeleteGitRepositoryLinkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_git_repository_links>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.ListGitRepositoryLinks>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ListGitRepositoryLinksRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ListGitRepositoryLinksResponse> object.
+
+=item * B<get_git_repository_link>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.GetGitRepositoryLink>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::GetGitRepositoryLinkRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::GitRepositoryLink> object.
+
+=item * B<fetch_read_write_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FetchReadWriteToken>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchReadWriteTokenRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchReadWriteTokenResponse> object.
+
+=item * B<fetch_read_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FetchReadToken>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchReadTokenRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchReadTokenResponse> object.
+
+=item * B<open_git_repository_link_pull_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.OpenGitRepositoryLinkPullRequest>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::OpenGitRepositoryLinkPullRequestRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest> object.
+
+=item * B<fetch_linkable_git_repositories>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FetchLinkableGitRepositories>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchLinkableGitRepositoriesRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchLinkableGitRepositoriesResponse> object.
+
+=item * B<fetch_git_hub_installations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FetchGitHubInstallations>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitHubInstallationsRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitHubInstallationsResponse> object.
+
+=item * B<fetch_git_refs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FetchGitRefs>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRefsRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRefsResponse> object.
+
+=item * B<diff_git_repository_link_commit>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.DiffGitRepositoryLinkCommit>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::DiffGitRepositoryLinkCommitRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::DiffGitRepositoryLinkCommitResponse> object.
+
+=item * B<fetch_git_repository_link_commit>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FetchGitRepositoryLinkCommit>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRepositoryLinkCommitRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRepositoryLinkCommitResponse> object.
+
+=item * B<fetch_git_repository_link_commit_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FetchGitRepositoryLinkCommitList>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRepositoryLinkCommitListRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRepositoryLinkCommitListResponse> object.
+
+=item * B<fetch_git_repository_link_file_blame>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FetchGitRepositoryLinkFileBlame>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRepositoryLinkFileBlameRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRepositoryLinkFileBlameResponse> object.
+
+=item * B<fetch_git_repository_link_pull_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FetchGitRepositoryLinkPullRequest>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRepositoryLinkPullRequestRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest> object.
+
+=item * B<add_git_repository_link_pull_request_comment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.AddGitRepositoryLinkPullRequestComment>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::AddGitRepositoryLinkPullRequestCommentRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequestComment> object.
+
+=item * B<add_git_repository_link_pull_request_review_comment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.AddGitRepositoryLinkPullRequestReviewComment>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::AddGitRepositoryLinkPullRequestReviewCommentRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequestReviewComment> object.
+
+=item * B<modify_git_repository_link_pull_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.ModifyGitRepositoryLinkPullRequest>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ModifyGitRepositoryLinkPullRequestRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest> object.
+
+=item * B<fetch_git_repository_link_pull_request_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FetchGitRepositoryLinkPullRequestList>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRepositoryLinkPullRequestListRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRepositoryLinkPullRequestListResponse> object.
+
+=item * B<list_account_connectors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.ListAccountConnectors>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ListAccountConnectorsRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ListAccountConnectorsResponse> object.
+
+=item * B<get_account_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.GetAccountConnector>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::GetAccountConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::AccountConnector> object.
+
+=item * B<create_account_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.CreateAccountConnector>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::CreateAccountConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_account_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.UpdateAccountConnector>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::UpdateAccountConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_account_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.DeleteAccountConnector>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::DeleteAccountConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_access_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FetchAccessToken>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchAccessTokenRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchAccessTokenResponse> object.
+
+=item * B<list_users>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.ListUsers>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ListUsersRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ListUsersResponse> object.
+
+=item * B<delete_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.DeleteUser>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::DeleteUserRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_self>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FetchSelf>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchSelfRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::User> object.
+
+=item * B<delete_self>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.DeleteSelf>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::DeleteSelfRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_o_auth>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.StartOAuth>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::StartOAuthRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::StartOAuthResponse> object.
+
+=item * B<finish_o_auth>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.DeveloperConnect.FinishOAuth>.
+Accepts a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FinishOAuthRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FinishOAuthResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Developerconnect::V1::DeveloperConnect::CommitView
+
+Enum values are exposed as constants in C<Google::Cloud::Developerconnect::V1::DeveloperConnect::CommitView> (e.g. C<Google::Cloud::Developerconnect::V1::DeveloperConnect::CommitView::COMMIT_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::CommitView::COMMIT_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::CommitView::BASIC> => C<1>
+
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::CommitView::FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider
+
+Enum values are exposed as constants in C<Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider> (e.g. C<Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider::SYSTEM_PROVIDER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider::SYSTEM_PROVIDER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider::GITHUB> => C<1>
+
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider::GITLAB> => C<2>
+
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider::GOOGLE> => C<3>
+
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider::SENTRY> => C<4>
+
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider::ROVO> => C<5>
+
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider::NEW_RELIC> => C<6>
+
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider::DATASTAX> => C<7>
+
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::SystemProvider::DYNATRACE> => C<8>
+
+=back
 
 =head1 MESSAGES
 
@@ -3768,19 +4083,21 @@ installation is already complete.
 
 =back
 
-=head3 Enum: InstallationState::Stage
+=head3 Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::InstallationState::Stage
+
+Enum values are exposed as constants in C<Google::Cloud::Developerconnect::V1::DeveloperConnect::InstallationState::Stage> (e.g. C<Google::Cloud::Developerconnect::V1::DeveloperConnect::InstallationState::Stage::STAGE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STAGE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::InstallationState::Stage::STAGE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING_CREATE_APP> => C<1>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::InstallationState::Stage::PENDING_CREATE_APP> => C<1>
 
-=item * C<PENDING_USER_OAUTH> => C<2>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::InstallationState::Stage::PENDING_USER_OAUTH> => C<2>
 
-=item * C<PENDING_INSTALL_APP> => C<3>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::InstallationState::Stage::PENDING_INSTALL_APP> => C<3>
 
-=item * C<COMPLETE> => C<10>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::InstallationState::Stage::COMPLETE> => C<10>
 
 =back
 
@@ -3871,17 +4188,19 @@ associated with this GitHubConfig.
 
 =back
 
-=head3 Enum: GitHubConfig::GitHubApp
+=head3 Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::GitHubConfig::GitHubApp
+
+Enum values are exposed as constants in C<Google::Cloud::Developerconnect::V1::DeveloperConnect::GitHubConfig::GitHubApp> (e.g. C<Google::Cloud::Developerconnect::V1::DeveloperConnect::GitHubConfig::GitHubApp::GIT_HUB_APP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GIT_HUB_APP_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::GitHubConfig::GitHubApp::GIT_HUB_APP_UNSPECIFIED> => C<0>
 
-=item * C<DEVELOPER_CONNECT> => C<1>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::GitHubConfig::GitHubApp::DEVELOPER_CONNECT> => C<1>
 
-=item * C<FIREBASE> => C<2>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::GitHubConfig::GitHubApp::FIREBASE> => C<2>
 
-=item * C<GEMINI_CODE_ASSIST> => C<3>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::GitHubConfig::GitHubApp::GEMINI_CODE_ASSIST> => C<3>
 
 =back
 
@@ -5816,15 +6135,17 @@ Optional. Page start.
 
 =back
 
-=head3 Enum: FetchGitRefsRequest::RefType
+=head3 Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRefsRequest::RefType
+
+Enum values are exposed as constants in C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRefsRequest::RefType> (e.g. C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRefsRequest::RefType::REF_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REF_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRefsRequest::RefType::REF_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TAG> => C<1>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRefsRequest::RefType::TAG> => C<1>
 
-=item * C<BRANCH> => C<2>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::FetchGitRefsRequest::RefType::BRANCH> => C<2>
 
 =back
 
@@ -6269,33 +6590,37 @@ Output only. The HTML URL of the pull request on the SCM provider.
 
 =back
 
-=head3 Enum: PullRequest::State
+=head3 Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::State
+
+Enum values are exposed as constants in C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::State> (e.g. C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<OPEN> => C<1>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::State::OPEN> => C<1>
 
-=item * C<CLOSED> => C<2>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::State::CLOSED> => C<2>
 
-=item * C<MERGED> => C<3>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::State::MERGED> => C<3>
 
-=item * C<DECLINED> => C<4>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::State::DECLINED> => C<4>
 
 =back
 
-=head3 Enum: PullRequest::Mergeability
+=head3 Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::Mergeability
+
+Enum values are exposed as constants in C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::Mergeability> (e.g. C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::Mergeability::MERGEABILITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MERGEABILITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::Mergeability::MERGEABILITY_UNSPECIFIED> => C<0>
 
-=item * C<MERGEABLE> => C<1>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::Mergeability::MERGEABLE> => C<1>
 
-=item * C<CONFLICTING> => C<2>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::Mergeability::CONFLICTING> => C<2>
 
-=item * C<COMPUTING> => C<3>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequest::Mergeability::COMPUTING> => C<3>
 
 =back
 
@@ -6446,15 +6771,17 @@ Output only. The commit SHA the comment was actually applied to.
 
 =back
 
-=head3 Enum: PullRequestReviewComment::DiffSide
+=head3 Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequestReviewComment::DiffSide
+
+Enum values are exposed as constants in C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequestReviewComment::DiffSide> (e.g. C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequestReviewComment::DiffSide::DIFF_SIDE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIFF_SIDE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequestReviewComment::DiffSide::DIFF_SIDE_UNSPECIFIED> => C<0>
 
-=item * C<BASE> => C<1>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequestReviewComment::DiffSide::BASE> => C<1>
 
-=item * C<HEAD> => C<2>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::PullRequestReviewComment::DiffSide::HEAD> => C<2>
 
 =back
 
@@ -6545,15 +6872,17 @@ Optional. The state of the Pull Request.
 
 =back
 
-=head3 Enum: ModifyGitRepositoryLinkPullRequestRequest::State
+=head3 Enum: Google::Cloud::Developerconnect::V1::DeveloperConnect::ModifyGitRepositoryLinkPullRequestRequest::State
+
+Enum values are exposed as constants in C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ModifyGitRepositoryLinkPullRequestRequest::State> (e.g. C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ModifyGitRepositoryLinkPullRequestRequest::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ModifyGitRepositoryLinkPullRequestRequest::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<OPEN> => C<1>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ModifyGitRepositoryLinkPullRequestRequest::State::OPEN> => C<1>
 
-=item * C<CLOSED> => C<2>
+=item * C<Google::Cloud::Developerconnect::V1::DeveloperConnect::ModifyGitRepositoryLinkPullRequestRequest::State::CLOSED> => C<2>
 
 =back
 

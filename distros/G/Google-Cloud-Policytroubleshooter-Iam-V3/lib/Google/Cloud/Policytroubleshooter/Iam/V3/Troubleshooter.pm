@@ -792,6 +792,73 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::AllowAccessState ===
+{
+    package Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::AllowAccessState;
+    use constant {
+        ALLOW_ACCESS_STATE_UNSPECIFIED => 0,
+        ALLOW_ACCESS_STATE_GRANTED => 1,
+        ALLOW_ACCESS_STATE_NOT_GRANTED => 2,
+        ALLOW_ACCESS_STATE_UNKNOWN_CONDITIONAL => 3,
+        ALLOW_ACCESS_STATE_UNKNOWN_INFO => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::DenyAccessState ===
+{
+    package Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::DenyAccessState;
+    use constant {
+        DENY_ACCESS_STATE_UNSPECIFIED => 0,
+        DENY_ACCESS_STATE_DENIED => 1,
+        DENY_ACCESS_STATE_NOT_DENIED => 2,
+        DENY_ACCESS_STATE_UNKNOWN_CONDITIONAL => 3,
+        DENY_ACCESS_STATE_UNKNOWN_INFO => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::RolePermissionInclusionState ===
+{
+    package Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::RolePermissionInclusionState;
+    use constant {
+        ROLE_PERMISSION_INCLUSION_STATE_UNSPECIFIED => 0,
+        ROLE_PERMISSION_INCLUDED => 1,
+        ROLE_PERMISSION_NOT_INCLUDED => 2,
+        ROLE_PERMISSION_UNKNOWN_INFO => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PermissionPatternMatchingState ===
+{
+    package Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PermissionPatternMatchingState;
+    use constant {
+        PERMISSION_PATTERN_MATCHING_STATE_UNSPECIFIED => 0,
+        PERMISSION_PATTERN_MATCHED => 1,
+        PERMISSION_PATTERN_NOT_MATCHED => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::MembershipMatchingState ===
+{
+    package Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::MembershipMatchingState;
+    use constant {
+        MEMBERSHIP_MATCHING_STATE_UNSPECIFIED => 0,
+        MEMBERSHIP_MATCHED => 1,
+        MEMBERSHIP_NOT_MATCHED => 2,
+        MEMBERSHIP_UNKNOWN_INFO => 3,
+        MEMBERSHIP_UNKNOWN_UNSUPPORTED => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::HeuristicRelevance ===
+{
+    package Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::HeuristicRelevance;
+    use constant {
+        HEURISTIC_RELEVANCE_UNSPECIFIED => 0,
+        HEURISTIC_RELEVANCE_NORMAL => 1,
+        HEURISTIC_RELEVANCE_HIGH => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyRequest ===
@@ -805,7 +872,17 @@ EOF
     # Field: allow_policy_explanation Type: 11 (.google.cloud.policytroubleshooter.iam.v3.AllowPolicyExplanation)
     # Field: deny_policy_explanation Type: 11 (.google.cloud.policytroubleshooter.iam.v3.DenyPolicyExplanation)
 
-# Enum: TroubleshootIamPolicyResponse::OverallAccessState
+# Enum: Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyResponse::OverallAccessState
+{
+    package Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyResponse::OverallAccessState;
+    use constant {
+        OVERALL_ACCESS_STATE_UNSPECIFIED => 0,
+        CAN_ACCESS => 1,
+        CANNOT_ACCESS => 2,
+        UNKNOWN_INFO => 3,
+        UNKNOWN_CONDITIONAL => 4,
+    };
+}
 our $TroubleshootIamPolicyResponse_OVERALL_ACCESS_STATE_UNSPECIFIED = 0;
 our $TroubleshootIamPolicyResponse_CAN_ACCESS = 1;
 our $TroubleshootIamPolicyResponse_CANNOT_ACCESS = 2;
@@ -898,22 +975,6 @@ our $TroubleshootIamPolicyResponse_UNKNOWN_CONDITIONAL = 4;
 # === Service Client: Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PolicyTroubleshooterClient ===
 package Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PolicyTroubleshooterClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PolicyTroubleshooterClient
-
-Client stub representing the remote C<PolicyTroubleshooter> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<policytroubleshooter.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -974,11 +1035,137 @@ Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter - Compiled Protocol
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PolicyTroubleshooterClient->new();
+    my $resp   = $client->troubleshoot_iam_policy($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/policytroubleshooter/iam/v3/troubleshooter.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PolicyTroubleshooterClient
+
+gRPC client stub for C<google.cloud.policytroubleshooter.iam.v3.PolicyTroubleshooter> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PolicyTroubleshooterClient->new(
+        target      => 'policytroubleshooter.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<troubleshoot_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.policytroubleshooter.iam.v3.PolicyTroubleshooter.TroubleshootIamPolicy>.
+Accepts a C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::AllowAccessState
+
+Enum values are exposed as constants in C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::AllowAccessState> (e.g. C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::AllowAccessState::ALLOW_ACCESS_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::AllowAccessState::ALLOW_ACCESS_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::AllowAccessState::ALLOW_ACCESS_STATE_GRANTED> => C<1>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::AllowAccessState::ALLOW_ACCESS_STATE_NOT_GRANTED> => C<2>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::AllowAccessState::ALLOW_ACCESS_STATE_UNKNOWN_CONDITIONAL> => C<3>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::AllowAccessState::ALLOW_ACCESS_STATE_UNKNOWN_INFO> => C<4>
+
+=back
+
+=head2 Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::DenyAccessState
+
+Enum values are exposed as constants in C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::DenyAccessState> (e.g. C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::DenyAccessState::DENY_ACCESS_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::DenyAccessState::DENY_ACCESS_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::DenyAccessState::DENY_ACCESS_STATE_DENIED> => C<1>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::DenyAccessState::DENY_ACCESS_STATE_NOT_DENIED> => C<2>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::DenyAccessState::DENY_ACCESS_STATE_UNKNOWN_CONDITIONAL> => C<3>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::DenyAccessState::DENY_ACCESS_STATE_UNKNOWN_INFO> => C<4>
+
+=back
+
+=head2 Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::RolePermissionInclusionState
+
+Enum values are exposed as constants in C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::RolePermissionInclusionState> (e.g. C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::RolePermissionInclusionState::ROLE_PERMISSION_INCLUSION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::RolePermissionInclusionState::ROLE_PERMISSION_INCLUSION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::RolePermissionInclusionState::ROLE_PERMISSION_INCLUDED> => C<1>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::RolePermissionInclusionState::ROLE_PERMISSION_NOT_INCLUDED> => C<2>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::RolePermissionInclusionState::ROLE_PERMISSION_UNKNOWN_INFO> => C<3>
+
+=back
+
+=head2 Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PermissionPatternMatchingState
+
+Enum values are exposed as constants in C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PermissionPatternMatchingState> (e.g. C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PermissionPatternMatchingState::PERMISSION_PATTERN_MATCHING_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PermissionPatternMatchingState::PERMISSION_PATTERN_MATCHING_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PermissionPatternMatchingState::PERMISSION_PATTERN_MATCHED> => C<1>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::PermissionPatternMatchingState::PERMISSION_PATTERN_NOT_MATCHED> => C<2>
+
+=back
+
+=head2 Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::MembershipMatchingState
+
+Enum values are exposed as constants in C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::MembershipMatchingState> (e.g. C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::MembershipMatchingState::MEMBERSHIP_MATCHING_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::MembershipMatchingState::MEMBERSHIP_MATCHING_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::MembershipMatchingState::MEMBERSHIP_MATCHED> => C<1>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::MembershipMatchingState::MEMBERSHIP_NOT_MATCHED> => C<2>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::MembershipMatchingState::MEMBERSHIP_UNKNOWN_INFO> => C<3>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::MembershipMatchingState::MEMBERSHIP_UNKNOWN_UNSUPPORTED> => C<4>
+
+=back
+
+=head2 Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::HeuristicRelevance
+
+Enum values are exposed as constants in C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::HeuristicRelevance> (e.g. C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::HeuristicRelevance::HEURISTIC_RELEVANCE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::HeuristicRelevance::HEURISTIC_RELEVANCE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::HeuristicRelevance::HEURISTIC_RELEVANCE_NORMAL> => C<1>
+
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::HeuristicRelevance::HEURISTIC_RELEVANCE_HIGH> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1044,19 +1231,21 @@ access state.
 
 =back
 
-=head3 Enum: TroubleshootIamPolicyResponse::OverallAccessState
+=head3 Enum: Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyResponse::OverallAccessState
+
+Enum values are exposed as constants in C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyResponse::OverallAccessState> (e.g. C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyResponse::OverallAccessState::OVERALL_ACCESS_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OVERALL_ACCESS_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyResponse::OverallAccessState::OVERALL_ACCESS_STATE_UNSPECIFIED> => C<0>
 
-=item * C<CAN_ACCESS> => C<1>
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyResponse::OverallAccessState::CAN_ACCESS> => C<1>
 
-=item * C<CANNOT_ACCESS> => C<2>
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyResponse::OverallAccessState::CANNOT_ACCESS> => C<2>
 
-=item * C<UNKNOWN_INFO> => C<3>
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyResponse::OverallAccessState::UNKNOWN_INFO> => C<3>
 
-=item * C<UNKNOWN_CONDITIONAL> => C<4>
+=item * C<Google::Cloud::Policytroubleshooter::Iam::V3::Troubleshooter::TroubleshootIamPolicyResponse::OverallAccessState::UNKNOWN_CONDITIONAL> => C<4>
 
 =back
 

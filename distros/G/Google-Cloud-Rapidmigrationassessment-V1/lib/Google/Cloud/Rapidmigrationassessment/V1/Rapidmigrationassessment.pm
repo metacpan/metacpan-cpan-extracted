@@ -438,22 +438,6 @@ EOF
 # === Service Client: Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::RapidMigrationAssessmentClient ===
 package Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::RapidMigrationAssessmentClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::RapidMigrationAssessmentClient
-
-Client stub representing the remote C<RapidMigrationAssessment> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<rapidmigrationassessment.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -633,11 +617,82 @@ Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment - Compiled
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::RapidMigrationAssessmentClient->new();
+    my $resp   = $client->create_collector($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/rapidmigrationassessment/v1/rapidmigrationassessment.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::RapidMigrationAssessmentClient
+
+gRPC client stub for C<google.cloud.rapidmigrationassessment.v1.RapidMigrationAssessment> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::RapidMigrationAssessmentClient->new(
+        target      => 'rapidmigrationassessment.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_collector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.rapidmigrationassessment.v1.RapidMigrationAssessment.CreateCollector>.
+Accepts a C<Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::CreateCollectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_annotation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.rapidmigrationassessment.v1.RapidMigrationAssessment.CreateAnnotation>.
+Accepts a C<Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::CreateAnnotationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_annotation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.rapidmigrationassessment.v1.RapidMigrationAssessment.GetAnnotation>.
+Accepts a C<Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::GetAnnotationRequest> object (or hashref) and returns a C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Annotation> object.
+
+=item * B<list_collectors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.rapidmigrationassessment.v1.RapidMigrationAssessment.ListCollectors>.
+Accepts a C<Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::ListCollectorsRequest> object (or hashref) and returns a C<Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::ListCollectorsResponse> object.
+
+=item * B<get_collector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.rapidmigrationassessment.v1.RapidMigrationAssessment.GetCollector>.
+Accepts a C<Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::GetCollectorRequest> object (or hashref) and returns a C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector> object.
+
+=item * B<update_collector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.rapidmigrationassessment.v1.RapidMigrationAssessment.UpdateCollector>.
+Accepts a C<Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::UpdateCollectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_collector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.rapidmigrationassessment.v1.RapidMigrationAssessment.DeleteCollector>.
+Accepts a C<Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::DeleteCollectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<resume_collector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.rapidmigrationassessment.v1.RapidMigrationAssessment.ResumeCollector>.
+Accepts a C<Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::ResumeCollectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<register_collector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.rapidmigrationassessment.v1.RapidMigrationAssessment.RegisterCollector>.
+Accepts a C<Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::RegisterCollectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<pause_collector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.rapidmigrationassessment.v1.RapidMigrationAssessment.PauseCollector>.
+Accepts a C<Google::Cloud::Rapidmigrationassessment::V1::Rapidmigrationassessment::PauseCollectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

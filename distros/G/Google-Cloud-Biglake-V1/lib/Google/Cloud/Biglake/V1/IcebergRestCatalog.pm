@@ -1063,13 +1063,30 @@ EOF
     # Field: restricted_locations_config Type: 11 (.google.cloud.biglake.v1.IcebergCatalog.RestrictedLocationsConfig)
     # Field: federated_catalog_options Type: 11 (.google.cloud.biglake.v1.IcebergCatalog.FederatedCatalogOptions)
 
-# Enum: IcebergCatalog::CatalogType
+# Enum: Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CatalogType
+{
+    package Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CatalogType;
+    use constant {
+        CATALOG_TYPE_UNSPECIFIED => 0,
+        CATALOG_TYPE_GCS_BUCKET => 1,
+        CATALOG_TYPE_BIGLAKE => 3,
+        CATALOG_TYPE_FEDERATED => 4,
+    };
+}
 our $IcebergCatalog_CATALOG_TYPE_UNSPECIFIED = 0;
 our $IcebergCatalog_CATALOG_TYPE_GCS_BUCKET = 1;
 our $IcebergCatalog_CATALOG_TYPE_BIGLAKE = 3;
 our $IcebergCatalog_CATALOG_TYPE_FEDERATED = 4;
 
-# Enum: IcebergCatalog::CredentialMode
+# Enum: Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CredentialMode
+{
+    package Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CredentialMode;
+    use constant {
+        CREDENTIAL_MODE_UNSPECIFIED => 0,
+        CREDENTIAL_MODE_END_USER => 1,
+        CREDENTIAL_MODE_VENDED_CREDENTIALS => 2,
+    };
+}
 our $IcebergCatalog_CREDENTIAL_MODE_UNSPECIFIED = 0;
 our $IcebergCatalog_CREDENTIAL_MODE_END_USER = 1;
 our $IcebergCatalog_CREDENTIAL_MODE_VENDED_CREDENTIALS = 2;
@@ -1102,7 +1119,15 @@ our $IcebergCatalog_CREDENTIAL_MODE_VENDED_CREDENTIALS = 2;
     # Field: page_token Type: 9 ()
     # Field: filter Type: 9 ()
 
-# Enum: ListIcebergCatalogsRequest::CatalogView
+# Enum: Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergCatalogsRequest::CatalogView
+{
+    package Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergCatalogsRequest::CatalogView;
+    use constant {
+        CATALOG_VIEW_UNSPECIFIED => 0,
+        CATALOG_VIEW_BASIC => 1,
+        CATALOG_VIEW_FULL => 2,
+    };
+}
 our $ListIcebergCatalogsRequest_CATALOG_VIEW_UNSPECIFIED = 0;
 our $ListIcebergCatalogsRequest_CATALOG_VIEW_BASIC = 1;
 our $ListIcebergCatalogsRequest_CATALOG_VIEW_FULL = 2;
@@ -1240,22 +1265,6 @@ our $ListIcebergCatalogsRequest_CATALOG_VIEW_FULL = 2;
 
 # === Service Client: Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalogServiceClient ===
 package Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalogServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalogServiceClient
-
-Client stub representing the remote C<IcebergCatalogService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<biglake.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1593,11 +1602,142 @@ Google::Cloud::Biglake::V1::IcebergRestCatalog - Compiled Protocol Buffers messa
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalogServiceClient->new();
+    my $resp   = $client->get_iceberg_catalog_config($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/biglake/v1/iceberg_rest_catalog.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalogServiceClient
+
+gRPC client stub for C<google.cloud.biglake.v1.IcebergCatalogService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalogServiceClient->new(
+        target      => 'biglake.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_iceberg_catalog_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.GetIcebergCatalogConfig>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::GetIcebergCatalogConfigRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalogConfig> object.
+
+=item * B<list_iceberg_namespaces>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.ListIcebergNamespaces>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergNamespacesRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergNamespacesResponse> object.
+
+=item * B<check_iceberg_namespace_exists>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.CheckIcebergNamespaceExists>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::GetIcebergNamespaceRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_iceberg_namespace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.GetIcebergNamespace>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::GetIcebergNamespaceRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergNamespace> object.
+
+=item * B<create_iceberg_namespace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.CreateIcebergNamespace>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::CreateIcebergNamespaceRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergNamespace> object.
+
+=item * B<delete_iceberg_namespace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.DeleteIcebergNamespace>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::DeleteIcebergNamespaceRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_iceberg_namespace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.UpdateIcebergNamespace>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::UpdateIcebergNamespaceRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::UpdateIcebergNamespaceResponse> object.
+
+=item * B<list_iceberg_table_identifiers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.ListIcebergTableIdentifiers>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergTableIdentifiersRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergTableIdentifiersResponse> object.
+
+=item * B<create_iceberg_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.CreateIcebergTable>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::CreateIcebergTableRequest> object (or hashref) and returns a C<Google::Api::Httpbody::HttpBody> object.
+
+=item * B<check_iceberg_table_exists>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.CheckIcebergTableExists>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::GetIcebergTableRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<delete_iceberg_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.DeleteIcebergTable>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::DeleteIcebergTableRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_iceberg_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.GetIcebergTable>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::GetIcebergTableRequest> object (or hashref) and returns a C<Google::Api::Httpbody::HttpBody> object.
+
+=item * B<load_iceberg_table_credentials>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.LoadIcebergTableCredentials>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::GetIcebergTableRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::LoadIcebergTableCredentialsResponse> object.
+
+=item * B<update_iceberg_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.UpdateIcebergTable>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::UpdateIcebergTableRequest> object (or hashref) and returns a C<Google::Api::Httpbody::HttpBody> object.
+
+=item * B<register_iceberg_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.RegisterIcebergTable>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::RegisterIcebergTableRequest> object (or hashref) and returns a C<Google::Api::Httpbody::HttpBody> object.
+
+=item * B<report_iceberg_table_metrics>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.ReportIcebergTableMetrics>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::ReportIcebergTableMetricsRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_iceberg_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.GetIcebergCatalog>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::GetIcebergCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog> object.
+
+=item * B<list_iceberg_catalogs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.ListIcebergCatalogs>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergCatalogsRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergCatalogsResponse> object.
+
+=item * B<delete_iceberg_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.DeleteIcebergCatalog>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::DeleteIcebergCatalogRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_iceberg_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.UpdateIcebergCatalog>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::UpdateIcebergCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog> object.
+
+=item * B<create_iceberg_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.CreateIcebergCatalog>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::CreateIcebergCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog> object.
+
+=item * B<failover_iceberg_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.biglake.v1.IcebergCatalogService.FailoverIcebergCatalog>.
+Accepts a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::FailoverIcebergCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Biglake::V1::IcebergRestCatalog::FailoverIcebergCatalogResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1721,29 +1861,33 @@ Optional. Configuration options for federated catalogs.
 
 =back
 
-=head3 Enum: IcebergCatalog::CatalogType
+=head3 Enum: Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CatalogType
+
+Enum values are exposed as constants in C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CatalogType> (e.g. C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CatalogType::CATALOG_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CATALOG_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CatalogType::CATALOG_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CATALOG_TYPE_GCS_BUCKET> => C<1>
+=item * C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CatalogType::CATALOG_TYPE_GCS_BUCKET> => C<1>
 
-=item * C<CATALOG_TYPE_BIGLAKE> => C<3>
+=item * C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CatalogType::CATALOG_TYPE_BIGLAKE> => C<3>
 
-=item * C<CATALOG_TYPE_FEDERATED> => C<4>
+=item * C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CatalogType::CATALOG_TYPE_FEDERATED> => C<4>
 
 =back
 
-=head3 Enum: IcebergCatalog::CredentialMode
+=head3 Enum: Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CredentialMode
+
+Enum values are exposed as constants in C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CredentialMode> (e.g. C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CredentialMode::CREDENTIAL_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CREDENTIAL_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CredentialMode::CREDENTIAL_MODE_UNSPECIFIED> => C<0>
 
-=item * C<CREDENTIAL_MODE_END_USER> => C<1>
+=item * C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CredentialMode::CREDENTIAL_MODE_END_USER> => C<1>
 
-=item * C<CREDENTIAL_MODE_VENDED_CREDENTIALS> => C<2>
+=item * C<Google::Cloud::Biglake::V1::IcebergRestCatalog::IcebergCatalog::CredentialMode::CREDENTIAL_MODE_VENDED_CREDENTIALS> => C<2>
 
 =back
 
@@ -1913,15 +2057,17 @@ CATALOG_TYPE_GCS_BUCKET`
 
 =back
 
-=head3 Enum: ListIcebergCatalogsRequest::CatalogView
+=head3 Enum: Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergCatalogsRequest::CatalogView
+
+Enum values are exposed as constants in C<Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergCatalogsRequest::CatalogView> (e.g. C<Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergCatalogsRequest::CatalogView::CATALOG_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CATALOG_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergCatalogsRequest::CatalogView::CATALOG_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<CATALOG_VIEW_BASIC> => C<1>
+=item * C<Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergCatalogsRequest::CatalogView::CATALOG_VIEW_BASIC> => C<1>
 
-=item * C<CATALOG_VIEW_FULL> => C<2>
+=item * C<Google::Cloud::Biglake::V1::IcebergRestCatalog::ListIcebergCatalogsRequest::CatalogView::CATALOG_VIEW_FULL> => C<2>
 
 =back
 

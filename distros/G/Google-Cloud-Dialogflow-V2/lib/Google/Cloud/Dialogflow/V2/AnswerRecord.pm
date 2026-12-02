@@ -407,7 +407,16 @@ EOF
     # Field: displayed Type: 8 ()
     # Field: display_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: AnswerFeedback::CorrectnessLevel
+# Enum: Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerFeedback::CorrectnessLevel
+{
+    package Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerFeedback::CorrectnessLevel;
+    use constant {
+        CORRECTNESS_LEVEL_UNSPECIFIED => 0,
+        NOT_CORRECT => 1,
+        PARTIALLY_CORRECT => 2,
+        FULLY_CORRECT => 3,
+    };
+}
 our $AnswerFeedback_CORRECTNESS_LEVEL_UNSPECIFIED = 0;
 our $AnswerFeedback_NOT_CORRECT = 1;
 our $AnswerFeedback_PARTIALLY_CORRECT = 2;
@@ -423,17 +432,41 @@ our $AnswerFeedback_FULLY_CORRECT = 3;
     # Field: knowledge_assist_feedback Type: 11 (.google.cloud.dialogflow.v2.AgentAssistantFeedback.KnowledgeAssistFeedback)
     # Field: companion_feedback Type: 11 (.google.cloud.dialogflow.v2.AgentAssistantFeedback.CompanionFeedback)
 
-# Enum: AgentAssistantFeedback::AnswerRelevance
+# Enum: Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::AnswerRelevance
+{
+    package Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::AnswerRelevance;
+    use constant {
+        ANSWER_RELEVANCE_UNSPECIFIED => 0,
+        IRRELEVANT => 1,
+        RELEVANT => 2,
+    };
+}
 our $AgentAssistantFeedback_ANSWER_RELEVANCE_UNSPECIFIED = 0;
 our $AgentAssistantFeedback_IRRELEVANT = 1;
 our $AgentAssistantFeedback_RELEVANT = 2;
 
-# Enum: AgentAssistantFeedback::DocumentCorrectness
+# Enum: Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentCorrectness
+{
+    package Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentCorrectness;
+    use constant {
+        DOCUMENT_CORRECTNESS_UNSPECIFIED => 0,
+        INCORRECT => 1,
+        CORRECT => 2,
+    };
+}
 our $AgentAssistantFeedback_DOCUMENT_CORRECTNESS_UNSPECIFIED = 0;
 our $AgentAssistantFeedback_INCORRECT = 1;
 our $AgentAssistantFeedback_CORRECT = 2;
 
-# Enum: AgentAssistantFeedback::DocumentEfficiency
+# Enum: Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentEfficiency
+{
+    package Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentEfficiency;
+    use constant {
+        DOCUMENT_EFFICIENCY_UNSPECIFIED => 0,
+        INEFFICIENT => 1,
+        EFFICIENT => 2,
+    };
+}
 our $AgentAssistantFeedback_DOCUMENT_EFFICIENCY_UNSPECIFIED = 0;
 our $AgentAssistantFeedback_INEFFICIENT = 1;
 our $AgentAssistantFeedback_EFFICIENT = 2;
@@ -449,22 +482,6 @@ our $AgentAssistantFeedback_EFFICIENT = 2;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerRecordsClient ===
 package Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerRecordsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerRecordsClient
-
-Client stub representing the remote C<AnswerRecords> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -541,11 +558,42 @@ Google::Cloud::Dialogflow::V2::AnswerRecord - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerRecordsClient->new();
+    my $resp   = $client->list_answer_records($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/answer_record.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerRecordsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.AnswerRecords> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerRecordsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_answer_records>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.AnswerRecords.ListAnswerRecords>.
+Accepts a C<Google::Cloud::Dialogflow::V2::AnswerRecord::ListAnswerRecordsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::AnswerRecord::ListAnswerRecordsResponse> object.
+
+=item * B<update_answer_record>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.AnswerRecords.UpdateAnswerRecord>.
+Accepts a C<Google::Cloud::Dialogflow::V2::AnswerRecord::UpdateAnswerRecordRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerRecord> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -778,17 +826,19 @@ Time when the answer/item was displayed.
 
 =back
 
-=head3 Enum: AnswerFeedback::CorrectnessLevel
+=head3 Enum: Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerFeedback::CorrectnessLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerFeedback::CorrectnessLevel> (e.g. C<Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerFeedback::CorrectnessLevel::CORRECTNESS_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CORRECTNESS_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerFeedback::CorrectnessLevel::CORRECTNESS_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<NOT_CORRECT> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerFeedback::CorrectnessLevel::NOT_CORRECT> => C<1>
 
-=item * C<PARTIALLY_CORRECT> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerFeedback::CorrectnessLevel::PARTIALLY_CORRECT> => C<2>
 
-=item * C<FULLY_CORRECT> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AnswerFeedback::CorrectnessLevel::FULLY_CORRECT> => C<3>
 
 =back
 
@@ -866,39 +916,45 @@ Optional. Feedback for companion agent.
 
 =back
 
-=head3 Enum: AgentAssistantFeedback::AnswerRelevance
+=head3 Enum: Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::AnswerRelevance
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::AnswerRelevance> (e.g. C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::AnswerRelevance::ANSWER_RELEVANCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ANSWER_RELEVANCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::AnswerRelevance::ANSWER_RELEVANCE_UNSPECIFIED> => C<0>
 
-=item * C<IRRELEVANT> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::AnswerRelevance::IRRELEVANT> => C<1>
 
-=item * C<RELEVANT> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::AnswerRelevance::RELEVANT> => C<2>
 
 =back
 
-=head3 Enum: AgentAssistantFeedback::DocumentCorrectness
+=head3 Enum: Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentCorrectness
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentCorrectness> (e.g. C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentCorrectness::DOCUMENT_CORRECTNESS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DOCUMENT_CORRECTNESS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentCorrectness::DOCUMENT_CORRECTNESS_UNSPECIFIED> => C<0>
 
-=item * C<INCORRECT> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentCorrectness::INCORRECT> => C<1>
 
-=item * C<CORRECT> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentCorrectness::CORRECT> => C<2>
 
 =back
 
-=head3 Enum: AgentAssistantFeedback::DocumentEfficiency
+=head3 Enum: Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentEfficiency
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentEfficiency> (e.g. C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentEfficiency::DOCUMENT_EFFICIENCY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DOCUMENT_EFFICIENCY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentEfficiency::DOCUMENT_EFFICIENCY_UNSPECIFIED> => C<0>
 
-=item * C<INEFFICIENT> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentEfficiency::INEFFICIENT> => C<1>
 
-=item * C<EFFICIENT> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::AnswerRecord::AgentAssistantFeedback::DocumentEfficiency::EFFICIENT> => C<2>
 
 =back
 

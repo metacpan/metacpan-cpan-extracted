@@ -902,6 +902,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Language::V1::LanguageService::EncodingType ===
+{
+    package Google::Cloud::Language::V1::LanguageService::EncodingType;
+    use constant {
+        NONE => 0,
+        UTF8 => 1,
+        UTF16 => 2,
+        UTF32 => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Language::V1::LanguageService::Document ===
@@ -911,7 +922,15 @@ EOF
     # Field: gcs_content_uri Type: 9 ()
     # Field: language Type: 9 ()
 
-# Enum: Document::Type
+# Enum: Google::Cloud::Language::V1::LanguageService::Document::Type
+{
+    package Google::Cloud::Language::V1::LanguageService::Document::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        PLAIN_TEXT => 1,
+        HTML => 2,
+    };
+}
 our $Document_TYPE_UNSPECIFIED = 0;
 our $Document_PLAIN_TEXT = 1;
 our $Document_HTML = 2;
@@ -930,7 +949,25 @@ our $Document_HTML = 2;
     # Field: mentions Type: 11 (.google.cloud.language.v1.EntityMention)
     # Field: sentiment Type: 11 (.google.cloud.language.v1.Sentiment)
 
-# Enum: Entity::Type
+# Enum: Google::Cloud::Language::V1::LanguageService::Entity::Type
+{
+    package Google::Cloud::Language::V1::LanguageService::Entity::Type;
+    use constant {
+        UNKNOWN => 0,
+        PERSON => 1,
+        LOCATION => 2,
+        ORGANIZATION => 3,
+        EVENT => 4,
+        WORK_OF_ART => 5,
+        CONSUMER_GOOD => 6,
+        OTHER => 7,
+        PHONE_NUMBER => 9,
+        ADDRESS => 10,
+        DATE => 11,
+        NUMBER => 12,
+        PRICE => 13,
+    };
+}
 our $Entity_UNKNOWN = 0;
 our $Entity_PERSON = 1;
 our $Entity_LOCATION = 2;
@@ -972,7 +1009,26 @@ our $Entity_PRICE = 13;
     # Field: tense Type: 14 (.google.cloud.language.v1.PartOfSpeech.Tense)
     # Field: voice Type: 14 (.google.cloud.language.v1.PartOfSpeech.Voice)
 
-# Enum: PartOfSpeech::Tag
+# Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag
+{
+    package Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag;
+    use constant {
+        UNKNOWN => 0,
+        ADJ => 1,
+        ADP => 2,
+        ADV => 3,
+        CONJ => 4,
+        DET => 5,
+        NOUN => 6,
+        NUM => 7,
+        PRON => 8,
+        PRT => 9,
+        PUNCT => 10,
+        VERB => 11,
+        X => 12,
+        AFFIX => 13,
+    };
+}
 our $PartOfSpeech_UNKNOWN = 0;
 our $PartOfSpeech_ADJ = 1;
 our $PartOfSpeech_ADP = 2;
@@ -988,13 +1044,42 @@ our $PartOfSpeech_VERB = 11;
 our $PartOfSpeech_X = 12;
 our $PartOfSpeech_AFFIX = 13;
 
-# Enum: PartOfSpeech::Aspect
+# Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Aspect
+{
+    package Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Aspect;
+    use constant {
+        ASPECT_UNKNOWN => 0,
+        PERFECTIVE => 1,
+        IMPERFECTIVE => 2,
+        PROGRESSIVE => 3,
+    };
+}
 our $PartOfSpeech_ASPECT_UNKNOWN = 0;
 our $PartOfSpeech_PERFECTIVE = 1;
 our $PartOfSpeech_IMPERFECTIVE = 2;
 our $PartOfSpeech_PROGRESSIVE = 3;
 
-# Enum: PartOfSpeech::Case
+# Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case
+{
+    package Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case;
+    use constant {
+        CASE_UNKNOWN => 0,
+        ACCUSATIVE => 1,
+        ADVERBIAL => 2,
+        COMPLEMENTIVE => 3,
+        DATIVE => 4,
+        GENITIVE => 5,
+        INSTRUMENTAL => 6,
+        LOCATIVE => 7,
+        NOMINATIVE => 8,
+        OBLIQUE => 9,
+        PARTITIVE => 10,
+        PREPOSITIONAL => 11,
+        REFLEXIVE_CASE => 12,
+        RELATIVE_CASE => 13,
+        VOCATIVE => 14,
+    };
+}
 our $PartOfSpeech_CASE_UNKNOWN = 0;
 our $PartOfSpeech_ACCUSATIVE = 1;
 our $PartOfSpeech_ADVERBIAL = 2;
@@ -1011,7 +1096,24 @@ our $PartOfSpeech_REFLEXIVE_CASE = 12;
 our $PartOfSpeech_RELATIVE_CASE = 13;
 our $PartOfSpeech_VOCATIVE = 14;
 
-# Enum: PartOfSpeech::Form
+# Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form
+{
+    package Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form;
+    use constant {
+        FORM_UNKNOWN => 0,
+        ADNOMIAL => 1,
+        AUXILIARY => 2,
+        COMPLEMENTIZER => 3,
+        FINAL_ENDING => 4,
+        GERUND => 5,
+        REALIS => 6,
+        IRREALIS => 7,
+        SHORT => 8,
+        LONG => 9,
+        ORDER => 10,
+        SPECIFIC => 11,
+    };
+}
 our $PartOfSpeech_FORM_UNKNOWN = 0;
 our $PartOfSpeech_ADNOMIAL = 1;
 our $PartOfSpeech_AUXILIARY = 2;
@@ -1025,13 +1127,34 @@ our $PartOfSpeech_LONG = 9;
 our $PartOfSpeech_ORDER = 10;
 our $PartOfSpeech_SPECIFIC = 11;
 
-# Enum: PartOfSpeech::Gender
+# Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Gender
+{
+    package Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Gender;
+    use constant {
+        GENDER_UNKNOWN => 0,
+        FEMININE => 1,
+        MASCULINE => 2,
+        NEUTER => 3,
+    };
+}
 our $PartOfSpeech_GENDER_UNKNOWN = 0;
 our $PartOfSpeech_FEMININE = 1;
 our $PartOfSpeech_MASCULINE = 2;
 our $PartOfSpeech_NEUTER = 3;
 
-# Enum: PartOfSpeech::Mood
+# Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Mood
+{
+    package Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Mood;
+    use constant {
+        MOOD_UNKNOWN => 0,
+        CONDITIONAL_MOOD => 1,
+        IMPERATIVE => 2,
+        INDICATIVE => 3,
+        INTERROGATIVE => 4,
+        JUSSIVE => 5,
+        SUBJUNCTIVE => 6,
+    };
+}
 our $PartOfSpeech_MOOD_UNKNOWN = 0;
 our $PartOfSpeech_CONDITIONAL_MOOD = 1;
 our $PartOfSpeech_IMPERATIVE = 2;
@@ -1040,30 +1163,77 @@ our $PartOfSpeech_INTERROGATIVE = 4;
 our $PartOfSpeech_JUSSIVE = 5;
 our $PartOfSpeech_SUBJUNCTIVE = 6;
 
-# Enum: PartOfSpeech::Number
+# Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Number
+{
+    package Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Number;
+    use constant {
+        NUMBER_UNKNOWN => 0,
+        SINGULAR => 1,
+        PLURAL => 2,
+        DUAL => 3,
+    };
+}
 our $PartOfSpeech_NUMBER_UNKNOWN = 0;
 our $PartOfSpeech_SINGULAR = 1;
 our $PartOfSpeech_PLURAL = 2;
 our $PartOfSpeech_DUAL = 3;
 
-# Enum: PartOfSpeech::Person
+# Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Person
+{
+    package Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Person;
+    use constant {
+        PERSON_UNKNOWN => 0,
+        FIRST => 1,
+        SECOND => 2,
+        THIRD => 3,
+        REFLEXIVE_PERSON => 4,
+    };
+}
 our $PartOfSpeech_PERSON_UNKNOWN = 0;
 our $PartOfSpeech_FIRST = 1;
 our $PartOfSpeech_SECOND = 2;
 our $PartOfSpeech_THIRD = 3;
 our $PartOfSpeech_REFLEXIVE_PERSON = 4;
 
-# Enum: PartOfSpeech::Proper
+# Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Proper
+{
+    package Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Proper;
+    use constant {
+        PROPER_UNKNOWN => 0,
+        PROPER => 1,
+        NOT_PROPER => 2,
+    };
+}
 our $PartOfSpeech_PROPER_UNKNOWN = 0;
 our $PartOfSpeech_PROPER = 1;
 our $PartOfSpeech_NOT_PROPER = 2;
 
-# Enum: PartOfSpeech::Reciprocity
+# Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Reciprocity
+{
+    package Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Reciprocity;
+    use constant {
+        RECIPROCITY_UNKNOWN => 0,
+        RECIPROCAL => 1,
+        NON_RECIPROCAL => 2,
+    };
+}
 our $PartOfSpeech_RECIPROCITY_UNKNOWN = 0;
 our $PartOfSpeech_RECIPROCAL = 1;
 our $PartOfSpeech_NON_RECIPROCAL = 2;
 
-# Enum: PartOfSpeech::Tense
+# Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tense
+{
+    package Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tense;
+    use constant {
+        TENSE_UNKNOWN => 0,
+        CONDITIONAL_TENSE => 1,
+        FUTURE => 2,
+        PAST => 3,
+        PRESENT => 4,
+        IMPERFECT => 5,
+        PLUPERFECT => 6,
+    };
+}
 our $PartOfSpeech_TENSE_UNKNOWN = 0;
 our $PartOfSpeech_CONDITIONAL_TENSE = 1;
 our $PartOfSpeech_FUTURE = 2;
@@ -1072,7 +1242,16 @@ our $PartOfSpeech_PRESENT = 4;
 our $PartOfSpeech_IMPERFECT = 5;
 our $PartOfSpeech_PLUPERFECT = 6;
 
-# Enum: PartOfSpeech::Voice
+# Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Voice
+{
+    package Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Voice;
+    use constant {
+        VOICE_UNKNOWN => 0,
+        ACTIVE => 1,
+        CAUSATIVE => 2,
+        PASSIVE => 3,
+    };
+}
 our $PartOfSpeech_VOICE_UNKNOWN = 0;
 our $PartOfSpeech_ACTIVE = 1;
 our $PartOfSpeech_CAUSATIVE = 2;
@@ -1083,7 +1262,95 @@ our $PartOfSpeech_PASSIVE = 3;
     # Field: head_token_index Type: 5 ()
     # Field: label Type: 14 (.google.cloud.language.v1.DependencyEdge.Label)
 
-# Enum: DependencyEdge::Label
+# Enum: Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label
+{
+    package Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label;
+    use constant {
+        UNKNOWN => 0,
+        ABBREV => 1,
+        ACOMP => 2,
+        ADVCL => 3,
+        ADVMOD => 4,
+        AMOD => 5,
+        APPOS => 6,
+        ATTR => 7,
+        AUX => 8,
+        AUXPASS => 9,
+        CC => 10,
+        CCOMP => 11,
+        CONJ => 12,
+        CSUBJ => 13,
+        CSUBJPASS => 14,
+        DEP => 15,
+        DET => 16,
+        DISCOURSE => 17,
+        DOBJ => 18,
+        EXPL => 19,
+        GOESWITH => 20,
+        IOBJ => 21,
+        MARK => 22,
+        MWE => 23,
+        MWV => 24,
+        NEG => 25,
+        NN => 26,
+        NPADVMOD => 27,
+        NSUBJ => 28,
+        NSUBJPASS => 29,
+        NUM => 30,
+        NUMBER => 31,
+        P => 32,
+        PARATAXIS => 33,
+        PARTMOD => 34,
+        PCOMP => 35,
+        POBJ => 36,
+        POSS => 37,
+        POSTNEG => 38,
+        PRECOMP => 39,
+        PRECONJ => 40,
+        PREDET => 41,
+        PREF => 42,
+        PREP => 43,
+        PRONL => 44,
+        PRT => 45,
+        PS => 46,
+        QUANTMOD => 47,
+        RCMOD => 48,
+        RCMODREL => 49,
+        RDROP => 50,
+        REF => 51,
+        REMNANT => 52,
+        REPARANDUM => 53,
+        ROOT => 54,
+        SNUM => 55,
+        SUFF => 56,
+        TMOD => 57,
+        TOPIC => 58,
+        VMOD => 59,
+        VOCATIVE => 60,
+        XCOMP => 61,
+        SUFFIX => 62,
+        TITLE => 63,
+        ADVPHMOD => 64,
+        AUXCAUS => 65,
+        AUXVV => 66,
+        DTMOD => 67,
+        FOREIGN => 68,
+        KW => 69,
+        LIST => 70,
+        NOMC => 71,
+        NOMCSUBJ => 72,
+        NOMCSUBJPASS => 73,
+        NUMC => 74,
+        COP => 75,
+        DISLOCATED => 76,
+        ASP => 77,
+        GMOD => 78,
+        GOBJ => 79,
+        INFMOD => 80,
+        MES => 81,
+        NCOMP => 82,
+    };
+}
 our $DependencyEdge_UNKNOWN = 0;
 our $DependencyEdge_ABBREV = 1;
 our $DependencyEdge_ACOMP = 2;
@@ -1174,7 +1441,15 @@ our $DependencyEdge_NCOMP = 82;
     # Field: type Type: 14 (.google.cloud.language.v1.EntityMention.Type)
     # Field: sentiment Type: 11 (.google.cloud.language.v1.Sentiment)
 
-# Enum: EntityMention::Type
+# Enum: Google::Cloud::Language::V1::LanguageService::EntityMention::Type
+{
+    package Google::Cloud::Language::V1::LanguageService::EntityMention::Type;
+    use constant {
+        TYPE_UNKNOWN => 0,
+        PROPER => 1,
+        COMMON => 2,
+    };
+}
 our $EntityMention_TYPE_UNKNOWN = 0;
 our $EntityMention_PROPER = 1;
 our $EntityMention_COMMON = 2;
@@ -1271,22 +1546,6 @@ our $EntityMention_COMMON = 2;
 
 # === Service Client: Google::Cloud::Language::V1::LanguageService::LanguageServiceClient ===
 package Google::Cloud::Language::V1::LanguageService::LanguageServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Language::V1::LanguageService::LanguageServiceClient
-
-Client stub representing the remote C<LanguageService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<language.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1429,11 +1688,85 @@ Google::Cloud::Language::V1::LanguageService - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Language::V1::LanguageService::LanguageServiceClient->new();
+    my $resp   = $client->analyze_sentiment($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/language/v1/language_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Language::V1::LanguageService::LanguageServiceClient
+
+gRPC client stub for C<google.cloud.language.v1.LanguageService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Language::V1::LanguageService::LanguageServiceClient->new(
+        target      => 'language.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<analyze_sentiment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.language.v1.LanguageService.AnalyzeSentiment>.
+Accepts a C<Google::Cloud::Language::V1::LanguageService::AnalyzeSentimentRequest> object (or hashref) and returns a C<Google::Cloud::Language::V1::LanguageService::AnalyzeSentimentResponse> object.
+
+=item * B<analyze_entities>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.language.v1.LanguageService.AnalyzeEntities>.
+Accepts a C<Google::Cloud::Language::V1::LanguageService::AnalyzeEntitiesRequest> object (or hashref) and returns a C<Google::Cloud::Language::V1::LanguageService::AnalyzeEntitiesResponse> object.
+
+=item * B<analyze_entity_sentiment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.language.v1.LanguageService.AnalyzeEntitySentiment>.
+Accepts a C<Google::Cloud::Language::V1::LanguageService::AnalyzeEntitySentimentRequest> object (or hashref) and returns a C<Google::Cloud::Language::V1::LanguageService::AnalyzeEntitySentimentResponse> object.
+
+=item * B<analyze_syntax>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.language.v1.LanguageService.AnalyzeSyntax>.
+Accepts a C<Google::Cloud::Language::V1::LanguageService::AnalyzeSyntaxRequest> object (or hashref) and returns a C<Google::Cloud::Language::V1::LanguageService::AnalyzeSyntaxResponse> object.
+
+=item * B<classify_text>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.language.v1.LanguageService.ClassifyText>.
+Accepts a C<Google::Cloud::Language::V1::LanguageService::ClassifyTextRequest> object (or hashref) and returns a C<Google::Cloud::Language::V1::LanguageService::ClassifyTextResponse> object.
+
+=item * B<moderate_text>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.language.v1.LanguageService.ModerateText>.
+Accepts a C<Google::Cloud::Language::V1::LanguageService::ModerateTextRequest> object (or hashref) and returns a C<Google::Cloud::Language::V1::LanguageService::ModerateTextResponse> object.
+
+=item * B<annotate_text>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.language.v1.LanguageService.AnnotateText>.
+Accepts a C<Google::Cloud::Language::V1::LanguageService::AnnotateTextRequest> object (or hashref) and returns a C<Google::Cloud::Language::V1::LanguageService::AnnotateTextResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Language::V1::LanguageService::EncodingType
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::EncodingType> (e.g. C<Google::Cloud::Language::V1::LanguageService::EncodingType::NONE>).
+
+=over 4
+
+=item * C<Google::Cloud::Language::V1::LanguageService::EncodingType::NONE> => C<0>
+
+=item * C<Google::Cloud::Language::V1::LanguageService::EncodingType::UTF8> => C<1>
+
+=item * C<Google::Cloud::Language::V1::LanguageService::EncodingType::UTF16> => C<2>
+
+=item * C<Google::Cloud::Language::V1::LanguageService::EncodingType::UTF32> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -1485,15 +1818,17 @@ called API method, an `INVALID_ARGUMENT` error is returned.
 
 =back
 
-=head3 Enum: Document::Type
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::Document::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::Document::Type> (e.g. C<Google::Cloud::Language::V1::LanguageService::Document::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::Document::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PLAIN_TEXT> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::Document::Type::PLAIN_TEXT> => C<1>
 
-=item * C<HTML> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::Document::Type::HTML> => C<2>
 
 =back
 
@@ -1586,35 +1921,37 @@ for this entity in the provided document.
 
 =back
 
-=head3 Enum: Entity::Type
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::Entity::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::Entity::Type> (e.g. C<Google::Cloud::Language::V1::LanguageService::Entity::Type::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::UNKNOWN> => C<0>
 
-=item * C<PERSON> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::PERSON> => C<1>
 
-=item * C<LOCATION> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::LOCATION> => C<2>
 
-=item * C<ORGANIZATION> => C<3>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::ORGANIZATION> => C<3>
 
-=item * C<EVENT> => C<4>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::EVENT> => C<4>
 
-=item * C<WORK_OF_ART> => C<5>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::WORK_OF_ART> => C<5>
 
-=item * C<CONSUMER_GOOD> => C<6>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::CONSUMER_GOOD> => C<6>
 
-=item * C<OTHER> => C<7>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::OTHER> => C<7>
 
-=item * C<PHONE_NUMBER> => C<9>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::PHONE_NUMBER> => C<9>
 
-=item * C<ADDRESS> => C<10>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::ADDRESS> => C<10>
 
-=item * C<DATE> => C<11>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::DATE> => C<11>
 
-=item * C<NUMBER> => C<12>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::NUMBER> => C<12>
 
-=item * C<PRICE> => C<13>
+=item * C<Google::Cloud::Language::V1::LanguageService::Entity::Type::PRICE> => C<13>
 
 =back
 
@@ -1768,239 +2105,263 @@ The grammatical voice.
 
 =back
 
-=head3 Enum: PartOfSpeech::Tag
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag> (e.g. C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::UNKNOWN> => C<0>
 
-=item * C<ADJ> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::ADJ> => C<1>
 
-=item * C<ADP> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::ADP> => C<2>
 
-=item * C<ADV> => C<3>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::ADV> => C<3>
 
-=item * C<CONJ> => C<4>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::CONJ> => C<4>
 
-=item * C<DET> => C<5>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::DET> => C<5>
 
-=item * C<NOUN> => C<6>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::NOUN> => C<6>
 
-=item * C<NUM> => C<7>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::NUM> => C<7>
 
-=item * C<PRON> => C<8>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::PRON> => C<8>
 
-=item * C<PRT> => C<9>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::PRT> => C<9>
 
-=item * C<PUNCT> => C<10>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::PUNCT> => C<10>
 
-=item * C<VERB> => C<11>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::VERB> => C<11>
 
-=item * C<X> => C<12>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::X> => C<12>
 
-=item * C<AFFIX> => C<13>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tag::AFFIX> => C<13>
 
 =back
 
-=head3 Enum: PartOfSpeech::Aspect
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Aspect
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Aspect> (e.g. C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Aspect::ASPECT_UNKNOWN>).
 
 =over 4
 
-=item * C<ASPECT_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Aspect::ASPECT_UNKNOWN> => C<0>
 
-=item * C<PERFECTIVE> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Aspect::PERFECTIVE> => C<1>
 
-=item * C<IMPERFECTIVE> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Aspect::IMPERFECTIVE> => C<2>
 
-=item * C<PROGRESSIVE> => C<3>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Aspect::PROGRESSIVE> => C<3>
 
 =back
 
-=head3 Enum: PartOfSpeech::Case
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case> (e.g. C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::CASE_UNKNOWN>).
 
 =over 4
 
-=item * C<CASE_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::CASE_UNKNOWN> => C<0>
 
-=item * C<ACCUSATIVE> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::ACCUSATIVE> => C<1>
 
-=item * C<ADVERBIAL> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::ADVERBIAL> => C<2>
 
-=item * C<COMPLEMENTIVE> => C<3>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::COMPLEMENTIVE> => C<3>
 
-=item * C<DATIVE> => C<4>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::DATIVE> => C<4>
 
-=item * C<GENITIVE> => C<5>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::GENITIVE> => C<5>
 
-=item * C<INSTRUMENTAL> => C<6>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::INSTRUMENTAL> => C<6>
 
-=item * C<LOCATIVE> => C<7>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::LOCATIVE> => C<7>
 
-=item * C<NOMINATIVE> => C<8>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::NOMINATIVE> => C<8>
 
-=item * C<OBLIQUE> => C<9>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::OBLIQUE> => C<9>
 
-=item * C<PARTITIVE> => C<10>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::PARTITIVE> => C<10>
 
-=item * C<PREPOSITIONAL> => C<11>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::PREPOSITIONAL> => C<11>
 
-=item * C<REFLEXIVE_CASE> => C<12>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::REFLEXIVE_CASE> => C<12>
 
-=item * C<RELATIVE_CASE> => C<13>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::RELATIVE_CASE> => C<13>
 
-=item * C<VOCATIVE> => C<14>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Case::VOCATIVE> => C<14>
 
 =back
 
-=head3 Enum: PartOfSpeech::Form
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form> (e.g. C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::FORM_UNKNOWN>).
 
 =over 4
 
-=item * C<FORM_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::FORM_UNKNOWN> => C<0>
 
-=item * C<ADNOMIAL> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::ADNOMIAL> => C<1>
 
-=item * C<AUXILIARY> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::AUXILIARY> => C<2>
 
-=item * C<COMPLEMENTIZER> => C<3>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::COMPLEMENTIZER> => C<3>
 
-=item * C<FINAL_ENDING> => C<4>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::FINAL_ENDING> => C<4>
 
-=item * C<GERUND> => C<5>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::GERUND> => C<5>
 
-=item * C<REALIS> => C<6>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::REALIS> => C<6>
 
-=item * C<IRREALIS> => C<7>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::IRREALIS> => C<7>
 
-=item * C<SHORT> => C<8>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::SHORT> => C<8>
 
-=item * C<LONG> => C<9>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::LONG> => C<9>
 
-=item * C<ORDER> => C<10>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::ORDER> => C<10>
 
-=item * C<SPECIFIC> => C<11>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Form::SPECIFIC> => C<11>
 
 =back
 
-=head3 Enum: PartOfSpeech::Gender
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Gender
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Gender> (e.g. C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Gender::GENDER_UNKNOWN>).
 
 =over 4
 
-=item * C<GENDER_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Gender::GENDER_UNKNOWN> => C<0>
 
-=item * C<FEMININE> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Gender::FEMININE> => C<1>
 
-=item * C<MASCULINE> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Gender::MASCULINE> => C<2>
 
-=item * C<NEUTER> => C<3>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Gender::NEUTER> => C<3>
 
 =back
 
-=head3 Enum: PartOfSpeech::Mood
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Mood
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Mood> (e.g. C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Mood::MOOD_UNKNOWN>).
 
 =over 4
 
-=item * C<MOOD_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Mood::MOOD_UNKNOWN> => C<0>
 
-=item * C<CONDITIONAL_MOOD> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Mood::CONDITIONAL_MOOD> => C<1>
 
-=item * C<IMPERATIVE> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Mood::IMPERATIVE> => C<2>
 
-=item * C<INDICATIVE> => C<3>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Mood::INDICATIVE> => C<3>
 
-=item * C<INTERROGATIVE> => C<4>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Mood::INTERROGATIVE> => C<4>
 
-=item * C<JUSSIVE> => C<5>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Mood::JUSSIVE> => C<5>
 
-=item * C<SUBJUNCTIVE> => C<6>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Mood::SUBJUNCTIVE> => C<6>
 
 =back
 
-=head3 Enum: PartOfSpeech::Number
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Number
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Number> (e.g. C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Number::NUMBER_UNKNOWN>).
 
 =over 4
 
-=item * C<NUMBER_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Number::NUMBER_UNKNOWN> => C<0>
 
-=item * C<SINGULAR> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Number::SINGULAR> => C<1>
 
-=item * C<PLURAL> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Number::PLURAL> => C<2>
 
-=item * C<DUAL> => C<3>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Number::DUAL> => C<3>
 
 =back
 
-=head3 Enum: PartOfSpeech::Person
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Person
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Person> (e.g. C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Person::PERSON_UNKNOWN>).
 
 =over 4
 
-=item * C<PERSON_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Person::PERSON_UNKNOWN> => C<0>
 
-=item * C<FIRST> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Person::FIRST> => C<1>
 
-=item * C<SECOND> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Person::SECOND> => C<2>
 
-=item * C<THIRD> => C<3>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Person::THIRD> => C<3>
 
-=item * C<REFLEXIVE_PERSON> => C<4>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Person::REFLEXIVE_PERSON> => C<4>
 
 =back
 
-=head3 Enum: PartOfSpeech::Proper
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Proper
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Proper> (e.g. C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Proper::PROPER_UNKNOWN>).
 
 =over 4
 
-=item * C<PROPER_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Proper::PROPER_UNKNOWN> => C<0>
 
-=item * C<PROPER> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Proper::PROPER> => C<1>
 
-=item * C<NOT_PROPER> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Proper::NOT_PROPER> => C<2>
 
 =back
 
-=head3 Enum: PartOfSpeech::Reciprocity
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Reciprocity
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Reciprocity> (e.g. C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Reciprocity::RECIPROCITY_UNKNOWN>).
 
 =over 4
 
-=item * C<RECIPROCITY_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Reciprocity::RECIPROCITY_UNKNOWN> => C<0>
 
-=item * C<RECIPROCAL> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Reciprocity::RECIPROCAL> => C<1>
 
-=item * C<NON_RECIPROCAL> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Reciprocity::NON_RECIPROCAL> => C<2>
 
 =back
 
-=head3 Enum: PartOfSpeech::Tense
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tense
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tense> (e.g. C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tense::TENSE_UNKNOWN>).
 
 =over 4
 
-=item * C<TENSE_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tense::TENSE_UNKNOWN> => C<0>
 
-=item * C<CONDITIONAL_TENSE> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tense::CONDITIONAL_TENSE> => C<1>
 
-=item * C<FUTURE> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tense::FUTURE> => C<2>
 
-=item * C<PAST> => C<3>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tense::PAST> => C<3>
 
-=item * C<PRESENT> => C<4>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tense::PRESENT> => C<4>
 
-=item * C<IMPERFECT> => C<5>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tense::IMPERFECT> => C<5>
 
-=item * C<PLUPERFECT> => C<6>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Tense::PLUPERFECT> => C<6>
 
 =back
 
-=head3 Enum: PartOfSpeech::Voice
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Voice
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Voice> (e.g. C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Voice::VOICE_UNKNOWN>).
 
 =over 4
 
-=item * C<VOICE_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Voice::VOICE_UNKNOWN> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Voice::ACTIVE> => C<1>
 
-=item * C<CAUSATIVE> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Voice::CAUSATIVE> => C<2>
 
-=item * C<PASSIVE> => C<3>
+=item * C<Google::Cloud::Language::V1::LanguageService::PartOfSpeech::Voice::PASSIVE> => C<3>
 
 =back
 
@@ -2034,175 +2395,177 @@ The parse label for the token.
 
 =back
 
-=head3 Enum: DependencyEdge::Label
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label> (e.g. C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::UNKNOWN> => C<0>
 
-=item * C<ABBREV> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::ABBREV> => C<1>
 
-=item * C<ACOMP> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::ACOMP> => C<2>
 
-=item * C<ADVCL> => C<3>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::ADVCL> => C<3>
 
-=item * C<ADVMOD> => C<4>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::ADVMOD> => C<4>
 
-=item * C<AMOD> => C<5>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::AMOD> => C<5>
 
-=item * C<APPOS> => C<6>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::APPOS> => C<6>
 
-=item * C<ATTR> => C<7>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::ATTR> => C<7>
 
-=item * C<AUX> => C<8>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::AUX> => C<8>
 
-=item * C<AUXPASS> => C<9>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::AUXPASS> => C<9>
 
-=item * C<CC> => C<10>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::CC> => C<10>
 
-=item * C<CCOMP> => C<11>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::CCOMP> => C<11>
 
-=item * C<CONJ> => C<12>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::CONJ> => C<12>
 
-=item * C<CSUBJ> => C<13>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::CSUBJ> => C<13>
 
-=item * C<CSUBJPASS> => C<14>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::CSUBJPASS> => C<14>
 
-=item * C<DEP> => C<15>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::DEP> => C<15>
 
-=item * C<DET> => C<16>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::DET> => C<16>
 
-=item * C<DISCOURSE> => C<17>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::DISCOURSE> => C<17>
 
-=item * C<DOBJ> => C<18>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::DOBJ> => C<18>
 
-=item * C<EXPL> => C<19>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::EXPL> => C<19>
 
-=item * C<GOESWITH> => C<20>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::GOESWITH> => C<20>
 
-=item * C<IOBJ> => C<21>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::IOBJ> => C<21>
 
-=item * C<MARK> => C<22>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::MARK> => C<22>
 
-=item * C<MWE> => C<23>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::MWE> => C<23>
 
-=item * C<MWV> => C<24>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::MWV> => C<24>
 
-=item * C<NEG> => C<25>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::NEG> => C<25>
 
-=item * C<NN> => C<26>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::NN> => C<26>
 
-=item * C<NPADVMOD> => C<27>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::NPADVMOD> => C<27>
 
-=item * C<NSUBJ> => C<28>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::NSUBJ> => C<28>
 
-=item * C<NSUBJPASS> => C<29>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::NSUBJPASS> => C<29>
 
-=item * C<NUM> => C<30>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::NUM> => C<30>
 
-=item * C<NUMBER> => C<31>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::NUMBER> => C<31>
 
-=item * C<P> => C<32>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::P> => C<32>
 
-=item * C<PARATAXIS> => C<33>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::PARATAXIS> => C<33>
 
-=item * C<PARTMOD> => C<34>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::PARTMOD> => C<34>
 
-=item * C<PCOMP> => C<35>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::PCOMP> => C<35>
 
-=item * C<POBJ> => C<36>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::POBJ> => C<36>
 
-=item * C<POSS> => C<37>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::POSS> => C<37>
 
-=item * C<POSTNEG> => C<38>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::POSTNEG> => C<38>
 
-=item * C<PRECOMP> => C<39>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::PRECOMP> => C<39>
 
-=item * C<PRECONJ> => C<40>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::PRECONJ> => C<40>
 
-=item * C<PREDET> => C<41>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::PREDET> => C<41>
 
-=item * C<PREF> => C<42>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::PREF> => C<42>
 
-=item * C<PREP> => C<43>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::PREP> => C<43>
 
-=item * C<PRONL> => C<44>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::PRONL> => C<44>
 
-=item * C<PRT> => C<45>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::PRT> => C<45>
 
-=item * C<PS> => C<46>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::PS> => C<46>
 
-=item * C<QUANTMOD> => C<47>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::QUANTMOD> => C<47>
 
-=item * C<RCMOD> => C<48>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::RCMOD> => C<48>
 
-=item * C<RCMODREL> => C<49>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::RCMODREL> => C<49>
 
-=item * C<RDROP> => C<50>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::RDROP> => C<50>
 
-=item * C<REF> => C<51>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::REF> => C<51>
 
-=item * C<REMNANT> => C<52>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::REMNANT> => C<52>
 
-=item * C<REPARANDUM> => C<53>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::REPARANDUM> => C<53>
 
-=item * C<ROOT> => C<54>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::ROOT> => C<54>
 
-=item * C<SNUM> => C<55>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::SNUM> => C<55>
 
-=item * C<SUFF> => C<56>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::SUFF> => C<56>
 
-=item * C<TMOD> => C<57>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::TMOD> => C<57>
 
-=item * C<TOPIC> => C<58>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::TOPIC> => C<58>
 
-=item * C<VMOD> => C<59>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::VMOD> => C<59>
 
-=item * C<VOCATIVE> => C<60>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::VOCATIVE> => C<60>
 
-=item * C<XCOMP> => C<61>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::XCOMP> => C<61>
 
-=item * C<SUFFIX> => C<62>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::SUFFIX> => C<62>
 
-=item * C<TITLE> => C<63>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::TITLE> => C<63>
 
-=item * C<ADVPHMOD> => C<64>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::ADVPHMOD> => C<64>
 
-=item * C<AUXCAUS> => C<65>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::AUXCAUS> => C<65>
 
-=item * C<AUXVV> => C<66>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::AUXVV> => C<66>
 
-=item * C<DTMOD> => C<67>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::DTMOD> => C<67>
 
-=item * C<FOREIGN> => C<68>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::FOREIGN> => C<68>
 
-=item * C<KW> => C<69>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::KW> => C<69>
 
-=item * C<LIST> => C<70>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::LIST> => C<70>
 
-=item * C<NOMC> => C<71>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::NOMC> => C<71>
 
-=item * C<NOMCSUBJ> => C<72>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::NOMCSUBJ> => C<72>
 
-=item * C<NOMCSUBJPASS> => C<73>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::NOMCSUBJPASS> => C<73>
 
-=item * C<NUMC> => C<74>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::NUMC> => C<74>
 
-=item * C<COP> => C<75>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::COP> => C<75>
 
-=item * C<DISLOCATED> => C<76>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::DISLOCATED> => C<76>
 
-=item * C<ASP> => C<77>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::ASP> => C<77>
 
-=item * C<GMOD> => C<78>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::GMOD> => C<78>
 
-=item * C<GOBJ> => C<79>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::GOBJ> => C<79>
 
-=item * C<INFMOD> => C<80>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::INFMOD> => C<80>
 
-=item * C<MES> => C<81>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::MES> => C<81>
 
-=item * C<NCOMP> => C<82>
+=item * C<Google::Cloud::Language::V1::LanguageService::DependencyEdge::Label::NCOMP> => C<82>
 
 =back
 
@@ -2240,15 +2603,17 @@ mention of the entity in the provided document.
 
 =back
 
-=head3 Enum: EntityMention::Type
+=head3 Enum: Google::Cloud::Language::V1::LanguageService::EntityMention::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Language::V1::LanguageService::EntityMention::Type> (e.g. C<Google::Cloud::Language::V1::LanguageService::EntityMention::Type::TYPE_UNKNOWN>).
 
 =over 4
 
-=item * C<TYPE_UNKNOWN> => C<0>
+=item * C<Google::Cloud::Language::V1::LanguageService::EntityMention::Type::TYPE_UNKNOWN> => C<0>
 
-=item * C<PROPER> => C<1>
+=item * C<Google::Cloud::Language::V1::LanguageService::EntityMention::Type::PROPER> => C<1>
 
-=item * C<COMMON> => C<2>
+=item * C<Google::Cloud::Language::V1::LanguageService::EntityMention::Type::COMMON> => C<2>
 
 =back
 

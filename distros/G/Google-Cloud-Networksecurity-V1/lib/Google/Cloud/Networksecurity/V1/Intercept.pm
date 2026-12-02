@@ -1202,7 +1202,19 @@ EOF
     # Field: associations Type: 11 (.google.cloud.networksecurity.v1.InterceptEndpointGroup.AssociationDetails)
     # Field: description Type: 9 ()
 
-# Enum: InterceptEndpointGroup::State
+# Enum: Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup::State
+{
+    package Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CLOSED => 2,
+        CREATING => 3,
+        DELETING => 4,
+        OUT_OF_SYNC => 5,
+        DELETE_FAILED => 6,
+    };
+}
 our $InterceptEndpointGroup_STATE_UNSPECIFIED = 0;
 our $InterceptEndpointGroup_ACTIVE = 1;
 our $InterceptEndpointGroup_CLOSED = 2;
@@ -1260,7 +1272,19 @@ our $InterceptEndpointGroup_DELETE_FAILED = 6;
     # Field: locations Type: 11 (.google.cloud.networksecurity.v1.InterceptLocation)
     # Field: network_cookie Type: 13 ()
 
-# Enum: InterceptEndpointGroupAssociation::State
+# Enum: Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation::State
+{
+    package Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        DELETING => 3,
+        CLOSED => 4,
+        OUT_OF_SYNC => 5,
+        DELETE_FAILED => 6,
+    };
+}
 our $InterceptEndpointGroupAssociation_STATE_UNSPECIFIED = 0;
 our $InterceptEndpointGroupAssociation_ACTIVE = 1;
 our $InterceptEndpointGroupAssociation_CREATING = 2;
@@ -1318,7 +1342,16 @@ our $InterceptEndpointGroupAssociation_DELETE_FAILED = 6;
     # Field: description Type: 9 ()
     # Field: locations Type: 11 (.google.cloud.networksecurity.v1.InterceptLocation)
 
-# Enum: InterceptDeploymentGroup::State
+# Enum: Google::Cloud::Networksecurity::V1::Intercept::InterceptDeploymentGroup::State
+{
+    package Google::Cloud::Networksecurity::V1::Intercept::InterceptDeploymentGroup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        DELETING => 3,
+    };
+}
 our $InterceptDeploymentGroup_STATE_UNSPECIFIED = 0;
 our $InterceptDeploymentGroup_ACTIVE = 1;
 our $InterceptDeploymentGroup_CREATING = 2;
@@ -1371,7 +1404,18 @@ our $InterceptDeploymentGroup_DELETING = 3;
     # Field: reconciling Type: 8 ()
     # Field: description Type: 9 ()
 
-# Enum: InterceptDeployment::State
+# Enum: Google::Cloud::Networksecurity::V1::Intercept::InterceptDeployment::State
+{
+    package Google::Cloud::Networksecurity::V1::Intercept::InterceptDeployment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        DELETING => 3,
+        OUT_OF_SYNC => 4,
+        DELETE_FAILED => 5,
+    };
+}
 our $InterceptDeployment_STATE_UNSPECIFIED = 0;
 our $InterceptDeployment_ACTIVE = 1;
 our $InterceptDeployment_CREATING = 2;
@@ -1420,29 +1464,21 @@ our $InterceptDeployment_DELETE_FAILED = 5;
     # Field: location Type: 9 ()
     # Field: state Type: 14 (.google.cloud.networksecurity.v1.InterceptLocation.State)
 
-# Enum: InterceptLocation::State
+# Enum: Google::Cloud::Networksecurity::V1::Intercept::InterceptLocation::State
+{
+    package Google::Cloud::Networksecurity::V1::Intercept::InterceptLocation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        OUT_OF_SYNC => 2,
+    };
+}
 our $InterceptLocation_STATE_UNSPECIFIED = 0;
 our $InterceptLocation_ACTIVE = 1;
 our $InterceptLocation_OUT_OF_SYNC = 2;
 
 # === Service Client: Google::Cloud::Networksecurity::V1::Intercept::InterceptClient ===
 package Google::Cloud::Networksecurity::V1::Intercept::InterceptClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networksecurity::V1::Intercept::InterceptClient
-
-Client stub representing the remote C<Intercept> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networksecurity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1754,11 +1790,132 @@ Google::Cloud::Networksecurity::V1::Intercept - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networksecurity::V1::Intercept::InterceptClient->new();
+    my $resp   = $client->list_intercept_endpoint_groups($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networksecurity/v1/intercept.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networksecurity::V1::Intercept::InterceptClient
+
+gRPC client stub for C<google.cloud.networksecurity.v1.Intercept> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networksecurity::V1::Intercept::InterceptClient->new(
+        target      => 'networksecurity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_intercept_endpoint_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.ListInterceptEndpointGroups>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::ListInterceptEndpointGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Intercept::ListInterceptEndpointGroupsResponse> object.
+
+=item * B<get_intercept_endpoint_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.GetInterceptEndpointGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::GetInterceptEndpointGroupRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup> object.
+
+=item * B<create_intercept_endpoint_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.CreateInterceptEndpointGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::CreateInterceptEndpointGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_intercept_endpoint_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.UpdateInterceptEndpointGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::UpdateInterceptEndpointGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_intercept_endpoint_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.DeleteInterceptEndpointGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::DeleteInterceptEndpointGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_intercept_endpoint_group_associations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.ListInterceptEndpointGroupAssociations>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::ListInterceptEndpointGroupAssociationsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Intercept::ListInterceptEndpointGroupAssociationsResponse> object.
+
+=item * B<get_intercept_endpoint_group_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.GetInterceptEndpointGroupAssociation>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::GetInterceptEndpointGroupAssociationRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation> object.
+
+=item * B<create_intercept_endpoint_group_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.CreateInterceptEndpointGroupAssociation>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::CreateInterceptEndpointGroupAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_intercept_endpoint_group_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.UpdateInterceptEndpointGroupAssociation>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::UpdateInterceptEndpointGroupAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_intercept_endpoint_group_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.DeleteInterceptEndpointGroupAssociation>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::DeleteInterceptEndpointGroupAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_intercept_deployment_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.ListInterceptDeploymentGroups>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::ListInterceptDeploymentGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Intercept::ListInterceptDeploymentGroupsResponse> object.
+
+=item * B<get_intercept_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.GetInterceptDeploymentGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::GetInterceptDeploymentGroupRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeploymentGroup> object.
+
+=item * B<create_intercept_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.CreateInterceptDeploymentGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::CreateInterceptDeploymentGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_intercept_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.UpdateInterceptDeploymentGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::UpdateInterceptDeploymentGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_intercept_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.DeleteInterceptDeploymentGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::DeleteInterceptDeploymentGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_intercept_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.ListInterceptDeployments>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::ListInterceptDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Intercept::ListInterceptDeploymentsResponse> object.
+
+=item * B<get_intercept_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.GetInterceptDeployment>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::GetInterceptDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeployment> object.
+
+=item * B<create_intercept_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.CreateInterceptDeployment>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::CreateInterceptDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_intercept_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.UpdateInterceptDeployment>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::UpdateInterceptDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_intercept_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Intercept.DeleteInterceptDeployment>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Intercept::DeleteInterceptDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1853,23 +2010,25 @@ Used as additional context for the endpoint group.
 
 =back
 
-=head3 Enum: InterceptEndpointGroup::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup::State> (e.g. C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup::State::ACTIVE> => C<1>
 
-=item * C<CLOSED> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup::State::CLOSED> => C<2>
 
-=item * C<CREATING> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup::State::CREATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup::State::DELETING> => C<4>
 
-=item * C<OUT_OF_SYNC> => C<5>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup::State::OUT_OF_SYNC> => C<5>
 
-=item * C<DELETE_FAILED> => C<6>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroup::State::DELETE_FAILED> => C<6>
 
 =back
 
@@ -2176,23 +2335,25 @@ https://docs.cloud.google.com/network-security-integration/docs/understand-genev
 
 =back
 
-=head3 Enum: InterceptEndpointGroupAssociation::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation::State> (e.g. C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation::State::DELETING> => C<3>
 
-=item * C<CLOSED> => C<4>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation::State::CLOSED> => C<4>
 
-=item * C<OUT_OF_SYNC> => C<5>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation::State::OUT_OF_SYNC> => C<5>
 
-=item * C<DELETE_FAILED> => C<6>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptEndpointGroupAssociation::State::DELETE_FAILED> => C<6>
 
 =back
 
@@ -2491,17 +2652,19 @@ Output only. The list of locations where the deployment group is present.
 
 =back
 
-=head3 Enum: InterceptDeploymentGroup::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::Intercept::InterceptDeploymentGroup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeploymentGroup::State> (e.g. C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeploymentGroup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeploymentGroup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeploymentGroup::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeploymentGroup::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeploymentGroup::State::DELETING> => C<3>
 
 =back
 
@@ -2790,21 +2953,23 @@ Used as additional context for the deployment.
 
 =back
 
-=head3 Enum: InterceptDeployment::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::Intercept::InterceptDeployment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeployment::State> (e.g. C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeployment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeployment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeployment::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeployment::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeployment::State::DELETING> => C<3>
 
-=item * C<OUT_OF_SYNC> => C<4>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeployment::State::OUT_OF_SYNC> => C<4>
 
-=item * C<DELETE_FAILED> => C<5>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptDeployment::State::DELETE_FAILED> => C<5>
 
 =back
 
@@ -3037,15 +3202,17 @@ Output only. The current state of the association in this location.
 
 =back
 
-=head3 Enum: InterceptLocation::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::Intercept::InterceptLocation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::Intercept::InterceptLocation::State> (e.g. C<Google::Cloud::Networksecurity::V1::Intercept::InterceptLocation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptLocation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptLocation::State::ACTIVE> => C<1>
 
-=item * C<OUT_OF_SYNC> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::Intercept::InterceptLocation::State::OUT_OF_SYNC> => C<2>
 
 =back
 

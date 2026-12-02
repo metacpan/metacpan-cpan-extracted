@@ -465,18 +465,51 @@ EOF
     # Field: node_count Type: 5 ()
     # Field: db_system_options Type: 11 (.google.cloud.oracledatabase.v1.DbSystemOptions)
 
-# Enum: DbSystemProperties::DbSystemDatabaseEdition
+# Enum: Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemDatabaseEdition
+{
+    package Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemDatabaseEdition;
+    use constant {
+        DB_SYSTEM_DATABASE_EDITION_UNSPECIFIED => 0,
+        STANDARD_EDITION => 1,
+        ENTERPRISE_EDITION => 2,
+        ENTERPRISE_EDITION_HIGH_PERFORMANCE => 3,
+    };
+}
 our $DbSystemProperties_DB_SYSTEM_DATABASE_EDITION_UNSPECIFIED = 0;
 our $DbSystemProperties_STANDARD_EDITION = 1;
 our $DbSystemProperties_ENTERPRISE_EDITION = 2;
 our $DbSystemProperties_ENTERPRISE_EDITION_HIGH_PERFORMANCE = 3;
 
-# Enum: DbSystemProperties::LicenseModel
+# Enum: Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::LicenseModel
+{
+    package Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::LicenseModel;
+    use constant {
+        LICENSE_MODEL_UNSPECIFIED => 0,
+        LICENSE_INCLUDED => 1,
+        BRING_YOUR_OWN_LICENSE => 2,
+    };
+}
 our $DbSystemProperties_LICENSE_MODEL_UNSPECIFIED = 0;
 our $DbSystemProperties_LICENSE_INCLUDED = 1;
 our $DbSystemProperties_BRING_YOUR_OWN_LICENSE = 2;
 
-# Enum: DbSystemProperties::DbSystemLifecycleState
+# Enum: Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState
+{
+    package Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState;
+    use constant {
+        DB_SYSTEM_LIFECYCLE_STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        AVAILABLE => 2,
+        UPDATING => 3,
+        TERMINATING => 4,
+        TERMINATED => 5,
+        FAILED => 6,
+        MIGRATED => 7,
+        MAINTENANCE_IN_PROGRESS => 8,
+        NEEDS_ATTENTION => 9,
+        UPGRADING => 10,
+    };
+}
 our $DbSystemProperties_DB_SYSTEM_LIFECYCLE_STATE_UNSPECIFIED = 0;
 our $DbSystemProperties_PROVISIONING = 1;
 our $DbSystemProperties_AVAILABLE = 2;
@@ -489,7 +522,15 @@ our $DbSystemProperties_MAINTENANCE_IN_PROGRESS = 8;
 our $DbSystemProperties_NEEDS_ATTENTION = 9;
 our $DbSystemProperties_UPGRADING = 10;
 
-# Enum: DbSystemProperties::ComputeModel
+# Enum: Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::ComputeModel
+{
+    package Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::ComputeModel;
+    use constant {
+        COMPUTE_MODEL_UNSPECIFIED => 0,
+        ECPU => 1,
+        OCPU => 2,
+    };
+}
 our $DbSystemProperties_COMPUTE_MODEL_UNSPECIFIED = 0;
 our $DbSystemProperties_ECPU = 1;
 our $DbSystemProperties_OCPU = 2;
@@ -503,7 +544,15 @@ our $DbSystemProperties_OCPU = 2;
     # Fields for DbSystemOptions
     # Field: storage_management Type: 14 (.google.cloud.oracledatabase.v1.DbSystemOptions.StorageManagement)
 
-# Enum: DbSystemOptions::StorageManagement
+# Enum: Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemOptions::StorageManagement
+{
+    package Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemOptions::StorageManagement;
+    use constant {
+        STORAGE_MANAGEMENT_UNSPECIFIED => 0,
+        ASM => 1,
+        LVM => 2,
+    };
+}
 our $DbSystemOptions_STORAGE_MANAGEMENT_UNSPECIFIED = 0;
 our $DbSystemOptions_ASM = 1;
 our $DbSystemOptions_LVM = 2;
@@ -819,69 +868,77 @@ Optional. The options for the DbSystem.
 
 =back
 
-=head3 Enum: DbSystemProperties::DbSystemDatabaseEdition
+=head3 Enum: Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemDatabaseEdition
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemDatabaseEdition> (e.g. C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemDatabaseEdition::DB_SYSTEM_DATABASE_EDITION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DB_SYSTEM_DATABASE_EDITION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemDatabaseEdition::DB_SYSTEM_DATABASE_EDITION_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD_EDITION> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemDatabaseEdition::STANDARD_EDITION> => C<1>
 
-=item * C<ENTERPRISE_EDITION> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemDatabaseEdition::ENTERPRISE_EDITION> => C<2>
 
-=item * C<ENTERPRISE_EDITION_HIGH_PERFORMANCE> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemDatabaseEdition::ENTERPRISE_EDITION_HIGH_PERFORMANCE> => C<3>
 
 =back
 
-=head3 Enum: DbSystemProperties::LicenseModel
+=head3 Enum: Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::LicenseModel
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::LicenseModel> (e.g. C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::LicenseModel::LICENSE_MODEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LICENSE_MODEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::LicenseModel::LICENSE_MODEL_UNSPECIFIED> => C<0>
 
-=item * C<LICENSE_INCLUDED> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::LicenseModel::LICENSE_INCLUDED> => C<1>
 
-=item * C<BRING_YOUR_OWN_LICENSE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::LicenseModel::BRING_YOUR_OWN_LICENSE> => C<2>
 
 =back
 
-=head3 Enum: DbSystemProperties::DbSystemLifecycleState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState> (e.g. C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState::DB_SYSTEM_LIFECYCLE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DB_SYSTEM_LIFECYCLE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState::DB_SYSTEM_LIFECYCLE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState::PROVISIONING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState::AVAILABLE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState::UPDATING> => C<3>
 
-=item * C<TERMINATING> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState::TERMINATING> => C<4>
 
-=item * C<TERMINATED> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState::TERMINATED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState::FAILED> => C<6>
 
-=item * C<MIGRATED> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState::MIGRATED> => C<7>
 
-=item * C<MAINTENANCE_IN_PROGRESS> => C<8>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState::MAINTENANCE_IN_PROGRESS> => C<8>
 
-=item * C<NEEDS_ATTENTION> => C<9>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState::NEEDS_ATTENTION> => C<9>
 
-=item * C<UPGRADING> => C<10>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::DbSystemLifecycleState::UPGRADING> => C<10>
 
 =back
 
-=head3 Enum: DbSystemProperties::ComputeModel
+=head3 Enum: Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::ComputeModel
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::ComputeModel> (e.g. C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::ComputeModel::COMPUTE_MODEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPUTE_MODEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::ComputeModel::COMPUTE_MODEL_UNSPECIFIED> => C<0>
 
-=item * C<ECPU> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::ComputeModel::ECPU> => C<1>
 
-=item * C<OCPU> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemProperties::ComputeModel::OCPU> => C<2>
 
 =back
 
@@ -927,15 +984,17 @@ Optional. The storage option used in DB system.
 
 =back
 
-=head3 Enum: DbSystemOptions::StorageManagement
+=head3 Enum: Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemOptions::StorageManagement
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemOptions::StorageManagement> (e.g. C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemOptions::StorageManagement::STORAGE_MANAGEMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_MANAGEMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemOptions::StorageManagement::STORAGE_MANAGEMENT_UNSPECIFIED> => C<0>
 
-=item * C<ASM> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemOptions::StorageManagement::ASM> => C<1>
 
-=item * C<LVM> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystem::DbSystemOptions::StorageManagement::LVM> => C<2>
 
 =back
 

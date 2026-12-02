@@ -218,22 +218,6 @@ EOF
 # === Service Client: Google::Cloud::Run::V2::Build::BuildsClient ===
 package Google::Cloud::Run::V2::Build::BuildsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Run::V2::Build::BuildsClient
-
-Client stub representing the remote C<Builds> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<run.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -297,11 +281,37 @@ Google::Cloud::Run::V2::Build - Compiled Protocol Buffers messages for google/cl
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Run::V2::Build::BuildsClient->new();
+    my $resp   = $client->submit_build($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/run/v2/build.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Run::V2::Build::BuildsClient
+
+gRPC client stub for C<google.cloud.run.v2.Builds> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Run::V2::Build::BuildsClient->new(
+        target      => 'run.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<submit_build>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Builds.SubmitBuild>.
+Accepts a C<Google::Cloud::Run::V2::Build::SubmitBuildRequest> object (or hashref) and returns a C<Google::Cloud::Run::V2::Build::SubmitBuildResponse> object.
+
+=back
 
 =head1 MESSAGES
 

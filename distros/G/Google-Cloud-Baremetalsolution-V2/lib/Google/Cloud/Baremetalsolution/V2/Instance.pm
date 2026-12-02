@@ -333,7 +333,20 @@ EOF
     # Field: workload_profile Type: 14 (.google.cloud.baremetalsolution.v2.WorkloadProfile)
     # Field: firmware_version Type: 9 ()
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Baremetalsolution::V2::Instance::Instance::State
+{
+    package Google::Cloud::Baremetalsolution::V2::Instance::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        RUNNING => 2,
+        DELETED => 3,
+        UPDATING => 4,
+        STARTING => 5,
+        STOPPING => 6,
+        SHUTDOWN => 7,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_PROVISIONING = 1;
 our $Instance_RUNNING = 2;
@@ -599,25 +612,27 @@ Output only. The firmware version for the instance.
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Instance::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Instance::Instance::State> (e.g. C<Google::Cloud::Baremetalsolution::V2::Instance::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Instance::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Instance::Instance::State::PROVISIONING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Instance::Instance::State::RUNNING> => C<2>
 
-=item * C<DELETED> => C<3>
+=item * C<Google::Cloud::Baremetalsolution::V2::Instance::Instance::State::DELETED> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Baremetalsolution::V2::Instance::Instance::State::UPDATING> => C<4>
 
-=item * C<STARTING> => C<5>
+=item * C<Google::Cloud::Baremetalsolution::V2::Instance::Instance::State::STARTING> => C<5>
 
-=item * C<STOPPING> => C<6>
+=item * C<Google::Cloud::Baremetalsolution::V2::Instance::Instance::State::STOPPING> => C<6>
 
-=item * C<SHUTDOWN> => C<7>
+=item * C<Google::Cloud::Baremetalsolution::V2::Instance::Instance::State::SHUTDOWN> => C<7>
 
 =back
 

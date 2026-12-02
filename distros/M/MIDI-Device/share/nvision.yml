@@ -1,0 +1,134 @@
+name: "n/vision"
+manufacturer: "Roland"
+port:
+    in: "NVISION"
+    out: "NVISION"
+note_on:
+    min: 0
+    max: 127
+pitch_wheel_change:
+    min: -8192
+    max: 8192
+control_change:
+  - number: 1
+    note: "Modulation Wheel"
+  - number: 3
+    note: "Filter Cutoff"
+  - number: 5
+    note: "Portamento Time"
+  - number: 7
+    note: "Pattern Part Level"
+  - number: 9
+    note: "Filter Resonance"
+  - number: 10
+    note: "Pan"
+  - number: 11
+    note: "Expression"
+  - number: 14
+    note: "LFO Rate"
+  - number: 15
+    note: "LFO Rate Note"
+  - number: 16
+    note: "LFO Delay Time"
+  - number: 17
+    note: "LFO Waveform"
+  - number: 18
+    note: "LFO Key Trg"
+  - number: 20
+    note: "Layer Mix"
+  - number: 21
+    note: "Wave Shaper"
+  - number: 22
+    note: "W.S. Env"
+  - number: 23
+    note: "W.S. LFO"
+  - number: 24
+    note: "OSC Pitch LFO"
+  - number: 25
+    note: "OSC Range"
+  - number: 26
+    note: "Mix Env"
+  - number: 27
+    note: "Mix LFO"
+  - number: 28
+    note: "Layer 2 Oct"
+  - number: 29
+    note: "Position"
+  - number: 30
+    note: "Pos Rnd Sens"
+  - number: 31
+    note: "Mix Rnd Sens"
+  - number: 35
+    note: "WS Drive"
+  - number: 41
+    note: "Bend Pitch"
+  - number: 47
+    note: "OSC Env Attack"
+  - number: 48
+    note: "OSC Env Decay"
+  - number: 49
+    note: "Filter Env Attack"
+  - number: 50
+    note: "Filter Env Decay"
+  - number: 51
+    note: "Filter Env Sustain"
+  - number: 52
+    note: "Filter Env Release"
+  - number: 53
+    note: "Amp Env Attack"
+  - number: 54
+    note: "Amp Env Decay"
+  - number: 55
+    note: "Amp Env Sustain"
+  - number: 56
+    note: "Amp Env Release"
+  - number: 59
+    note: "Spread"
+  - number: 60
+    note: "Position LFO"
+  - number: 61
+    note: "Position Env"
+  - number: 64
+    note: "Hold Pedal"
+  - number: 72
+    note: "Layer 1 Wave"
+  - number: 73
+    note: "Layer 2 Wave"
+  - number: 79
+    note: "Filter HPF"
+  - number: 80
+    note: "Filter Drive"
+  - number: 81
+    note: "Filter LFO Depth"
+  - number: 82
+    note: "Filter Env"
+  - number: 83
+    note: "Filter Key Follow"
+  - number: 84
+    note: "Filter Type"
+  - number: 91
+    note: "Reverb Send Level"
+  - number: 92
+    note: "Reverb Time"
+  - number: 93
+    note: "Delay Send Level"
+  - number: 94
+    note: "Delay Time"
+  - number: 95
+    note: "Delay Note"
+  - number: 96
+    note: "Delay Feedback"
+  - number: 102
+    note: "PD X"
+  - number: 103
+    note: "PD LFO Depth"
+  - number: 104
+    note: "PD Env Depth"
+  - number: 109
+    note: "Amp LFO Mod"
+  - number: 110
+    note: "Amp Level"
+  - number: 118
+    note: "Portamento Sw"
+  - number: 119
+    note: "Mono/Poly"

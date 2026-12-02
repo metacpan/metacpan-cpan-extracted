@@ -550,6 +550,21 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Tasks::V2::Target::HttpMethod ===
+{
+    package Google::Cloud::Tasks::V2::Target::HttpMethod;
+    use constant {
+        HTTP_METHOD_UNSPECIFIED => 0,
+        POST => 1,
+        GET => 2,
+        HEAD => 3,
+        PUT => 4,
+        DELETE => 5,
+        PATCH => 6,
+        OPTIONS => 7,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Tasks::V2::Target::PathOverride ===
@@ -569,12 +584,28 @@ EOF
     # Field: query_override Type: 11 (.google.cloud.tasks.v2.QueryOverride)
     # Field: uri_override_enforce_mode Type: 14 (.google.cloud.tasks.v2.UriOverride.UriOverrideEnforceMode)
 
-# Enum: UriOverride::Scheme
+# Enum: Google::Cloud::Tasks::V2::Target::UriOverride::Scheme
+{
+    package Google::Cloud::Tasks::V2::Target::UriOverride::Scheme;
+    use constant {
+        SCHEME_UNSPECIFIED => 0,
+        HTTP => 1,
+        HTTPS => 2,
+    };
+}
 our $UriOverride_SCHEME_UNSPECIFIED = 0;
 our $UriOverride_HTTP = 1;
 our $UriOverride_HTTPS = 2;
 
-# Enum: UriOverride::UriOverrideEnforceMode
+# Enum: Google::Cloud::Tasks::V2::Target::UriOverride::UriOverrideEnforceMode
+{
+    package Google::Cloud::Tasks::V2::Target::UriOverride::UriOverrideEnforceMode;
+    use constant {
+        URI_OVERRIDE_ENFORCE_MODE_UNSPECIFIED => 0,
+        IF_NOT_EXISTS => 1,
+        ALWAYS => 2,
+    };
+}
 our $UriOverride_URI_OVERRIDE_ENFORCE_MODE_UNSPECIFIED = 0;
 our $UriOverride_IF_NOT_EXISTS = 1;
 our $UriOverride_ALWAYS = 2;
@@ -654,6 +685,32 @@ Google::Cloud::Tasks::V2::Target - Compiled Protocol Buffers messages for google
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/tasks/v2/target.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Tasks::V2::Target::HttpMethod
+
+Enum values are exposed as constants in C<Google::Cloud::Tasks::V2::Target::HttpMethod> (e.g. C<Google::Cloud::Tasks::V2::Target::HttpMethod::HTTP_METHOD_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Tasks::V2::Target::HttpMethod::HTTP_METHOD_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Tasks::V2::Target::HttpMethod::POST> => C<1>
+
+=item * C<Google::Cloud::Tasks::V2::Target::HttpMethod::GET> => C<2>
+
+=item * C<Google::Cloud::Tasks::V2::Target::HttpMethod::HEAD> => C<3>
+
+=item * C<Google::Cloud::Tasks::V2::Target::HttpMethod::PUT> => C<4>
+
+=item * C<Google::Cloud::Tasks::V2::Target::HttpMethod::DELETE> => C<5>
+
+=item * C<Google::Cloud::Tasks::V2::Target::HttpMethod::PATCH> => C<6>
+
+=item * C<Google::Cloud::Tasks::V2::Target::HttpMethod::OPTIONS> => C<7>
+
+=back
 
 =head1 MESSAGES
 
@@ -772,27 +829,31 @@ it defaults to ALWAYS.
 
 =back
 
-=head3 Enum: UriOverride::Scheme
+=head3 Enum: Google::Cloud::Tasks::V2::Target::UriOverride::Scheme
+
+Enum values are exposed as constants in C<Google::Cloud::Tasks::V2::Target::UriOverride::Scheme> (e.g. C<Google::Cloud::Tasks::V2::Target::UriOverride::Scheme::SCHEME_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCHEME_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tasks::V2::Target::UriOverride::Scheme::SCHEME_UNSPECIFIED> => C<0>
 
-=item * C<HTTP> => C<1>
+=item * C<Google::Cloud::Tasks::V2::Target::UriOverride::Scheme::HTTP> => C<1>
 
-=item * C<HTTPS> => C<2>
+=item * C<Google::Cloud::Tasks::V2::Target::UriOverride::Scheme::HTTPS> => C<2>
 
 =back
 
-=head3 Enum: UriOverride::UriOverrideEnforceMode
+=head3 Enum: Google::Cloud::Tasks::V2::Target::UriOverride::UriOverrideEnforceMode
+
+Enum values are exposed as constants in C<Google::Cloud::Tasks::V2::Target::UriOverride::UriOverrideEnforceMode> (e.g. C<Google::Cloud::Tasks::V2::Target::UriOverride::UriOverrideEnforceMode::URI_OVERRIDE_ENFORCE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<URI_OVERRIDE_ENFORCE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tasks::V2::Target::UriOverride::UriOverrideEnforceMode::URI_OVERRIDE_ENFORCE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<IF_NOT_EXISTS> => C<1>
+=item * C<Google::Cloud::Tasks::V2::Target::UriOverride::UriOverrideEnforceMode::IF_NOT_EXISTS> => C<1>
 
-=item * C<ALWAYS> => C<2>
+=item * C<Google::Cloud::Tasks::V2::Target::UriOverride::UriOverrideEnforceMode::ALWAYS> => C<2>
 
 =back
 

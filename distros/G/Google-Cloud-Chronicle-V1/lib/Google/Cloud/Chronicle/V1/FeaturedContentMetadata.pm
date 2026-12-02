@@ -108,7 +108,16 @@ EOF
     # Field: verified Type: 8 ()
     # Field: source_type Type: 14 (.google.cloud.chronicle.v1.FeaturedContentMetadata.ContentSourceType)
 
-# Enum: FeaturedContentMetadata::ContentSourceType
+# Enum: Google::Cloud::Chronicle::V1::FeaturedContentMetadata::FeaturedContentMetadata::ContentSourceType
+{
+    package Google::Cloud::Chronicle::V1::FeaturedContentMetadata::FeaturedContentMetadata::ContentSourceType;
+    use constant {
+        CONTENT_SOURCE_TYPE_UNSPECIFIED => 0,
+        GOOGLE => 1,
+        COMMUNITY => 2,
+        PARTNER => 3,
+    };
+}
 our $FeaturedContentMetadata_CONTENT_SOURCE_TYPE_UNSPECIFIED = 0;
 our $FeaturedContentMetadata_GOOGLE = 1;
 our $FeaturedContentMetadata_COMMUNITY = 2;
@@ -233,17 +242,19 @@ Output only. The source type of the content.
 
 =back
 
-=head3 Enum: FeaturedContentMetadata::ContentSourceType
+=head3 Enum: Google::Cloud::Chronicle::V1::FeaturedContentMetadata::FeaturedContentMetadata::ContentSourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::FeaturedContentMetadata::FeaturedContentMetadata::ContentSourceType> (e.g. C<Google::Cloud::Chronicle::V1::FeaturedContentMetadata::FeaturedContentMetadata::ContentSourceType::CONTENT_SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONTENT_SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::FeaturedContentMetadata::FeaturedContentMetadata::ContentSourceType::CONTENT_SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::FeaturedContentMetadata::FeaturedContentMetadata::ContentSourceType::GOOGLE> => C<1>
 
-=item * C<COMMUNITY> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::FeaturedContentMetadata::FeaturedContentMetadata::ContentSourceType::COMMUNITY> => C<2>
 
-=item * C<PARTNER> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::FeaturedContentMetadata::FeaturedContentMetadata::ContentSourceType::PARTNER> => C<3>
 
 =back
 

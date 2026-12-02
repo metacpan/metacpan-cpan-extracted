@@ -513,7 +513,16 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: cursor Type: 12 ()
 
-# Enum: EntityResult::ResultType
+# Enum: Google::Datastore::V1::Query::EntityResult::ResultType
+{
+    package Google::Datastore::V1::Query::EntityResult::ResultType;
+    use constant {
+        RESULT_TYPE_UNSPECIFIED => 0,
+        FULL => 1,
+        PROJECTION => 2,
+        KEY_ONLY => 3,
+    };
+}
 our $EntityResult_RESULT_TYPE_UNSPECIFIED = 0;
 our $EntityResult_FULL = 1;
 our $EntityResult_PROJECTION = 2;
@@ -554,7 +563,15 @@ our $EntityResult_KEY_ONLY = 3;
     # Field: property Type: 11 (.google.datastore.v1.PropertyReference)
     # Field: direction Type: 14 (.google.datastore.v1.PropertyOrder.Direction)
 
-# Enum: PropertyOrder::Direction
+# Enum: Google::Datastore::V1::Query::PropertyOrder::Direction
+{
+    package Google::Datastore::V1::Query::PropertyOrder::Direction;
+    use constant {
+        DIRECTION_UNSPECIFIED => 0,
+        ASCENDING => 1,
+        DESCENDING => 2,
+    };
+}
 our $PropertyOrder_DIRECTION_UNSPECIFIED = 0;
 our $PropertyOrder_ASCENDING = 1;
 our $PropertyOrder_DESCENDING = 2;
@@ -569,7 +586,15 @@ our $PropertyOrder_DESCENDING = 2;
     # Field: op Type: 14 (.google.datastore.v1.CompositeFilter.Operator)
     # Field: filters Type: 11 (.google.datastore.v1.Filter)
 
-# Enum: CompositeFilter::Operator
+# Enum: Google::Datastore::V1::Query::CompositeFilter::Operator
+{
+    package Google::Datastore::V1::Query::CompositeFilter::Operator;
+    use constant {
+        OPERATOR_UNSPECIFIED => 0,
+        AND => 1,
+        OR => 2,
+    };
+}
 our $CompositeFilter_OPERATOR_UNSPECIFIED = 0;
 our $CompositeFilter_AND = 1;
 our $CompositeFilter_OR = 2;
@@ -580,7 +605,22 @@ our $CompositeFilter_OR = 2;
     # Field: op Type: 14 (.google.datastore.v1.PropertyFilter.Operator)
     # Field: value Type: 11 (.google.datastore.v1.Value)
 
-# Enum: PropertyFilter::Operator
+# Enum: Google::Datastore::V1::Query::PropertyFilter::Operator
+{
+    package Google::Datastore::V1::Query::PropertyFilter::Operator;
+    use constant {
+        OPERATOR_UNSPECIFIED => 0,
+        LESS_THAN => 1,
+        LESS_THAN_OR_EQUAL => 2,
+        GREATER_THAN => 3,
+        GREATER_THAN_OR_EQUAL => 4,
+        EQUAL => 5,
+        IN => 6,
+        NOT_EQUAL => 9,
+        HAS_ANCESTOR => 11,
+        NOT_IN => 13,
+    };
+}
 our $PropertyFilter_OPERATOR_UNSPECIFIED = 0;
 our $PropertyFilter_LESS_THAN = 1;
 our $PropertyFilter_LESS_THAN_OR_EQUAL = 2;
@@ -601,7 +641,16 @@ our $PropertyFilter_NOT_IN = 13;
     # Field: distance_result_property Type: 9 ()
     # Field: distance_threshold Type: 11 (.google.protobuf.DoubleValue)
 
-# Enum: FindNearest::DistanceMeasure
+# Enum: Google::Datastore::V1::Query::FindNearest::DistanceMeasure
+{
+    package Google::Datastore::V1::Query::FindNearest::DistanceMeasure;
+    use constant {
+        DISTANCE_MEASURE_UNSPECIFIED => 0,
+        EUCLIDEAN => 1,
+        COSINE => 2,
+        DOT_PRODUCT => 3,
+    };
+}
 our $FindNearest_DISTANCE_MEASURE_UNSPECIFIED = 0;
 our $FindNearest_EUCLIDEAN = 1;
 our $FindNearest_COSINE = 2;
@@ -630,7 +679,17 @@ our $FindNearest_DOT_PRODUCT = 3;
     # Field: snapshot_version Type: 3 ()
     # Field: read_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: QueryResultBatch::MoreResultsType
+# Enum: Google::Datastore::V1::Query::QueryResultBatch::MoreResultsType
+{
+    package Google::Datastore::V1::Query::QueryResultBatch::MoreResultsType;
+    use constant {
+        MORE_RESULTS_TYPE_UNSPECIFIED => 0,
+        NOT_FINISHED => 1,
+        MORE_RESULTS_AFTER_LIMIT => 2,
+        MORE_RESULTS_AFTER_CURSOR => 4,
+        NO_MORE_RESULTS => 3,
+    };
+}
 our $QueryResultBatch_MORE_RESULTS_TYPE_UNSPECIFIED = 0;
 our $QueryResultBatch_NOT_FINISHED = 1;
 our $QueryResultBatch_MORE_RESULTS_AFTER_LIMIT = 2;
@@ -733,17 +792,19 @@ Set only when the `EntityResult` is part of a `QueryResultBatch` message.
 
 =back
 
-=head3 Enum: EntityResult::ResultType
+=head3 Enum: Google::Datastore::V1::Query::EntityResult::ResultType
+
+Enum values are exposed as constants in C<Google::Datastore::V1::Query::EntityResult::ResultType> (e.g. C<Google::Datastore::V1::Query::EntityResult::ResultType::RESULT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESULT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::V1::Query::EntityResult::ResultType::RESULT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FULL> => C<1>
+=item * C<Google::Datastore::V1::Query::EntityResult::ResultType::FULL> => C<1>
 
-=item * C<PROJECTION> => C<2>
+=item * C<Google::Datastore::V1::Query::EntityResult::ResultType::PROJECTION> => C<2>
 
-=item * C<KEY_ONLY> => C<3>
+=item * C<Google::Datastore::V1::Query::EntityResult::ResultType::KEY_ONLY> => C<3>
 
 =back
 
@@ -964,15 +1025,17 @@ The direction to order by. Defaults to `ASCENDING`.
 
 =back
 
-=head3 Enum: PropertyOrder::Direction
+=head3 Enum: Google::Datastore::V1::Query::PropertyOrder::Direction
+
+Enum values are exposed as constants in C<Google::Datastore::V1::Query::PropertyOrder::Direction> (e.g. C<Google::Datastore::V1::Query::PropertyOrder::Direction::DIRECTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIRECTION_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::V1::Query::PropertyOrder::Direction::DIRECTION_UNSPECIFIED> => C<0>
 
-=item * C<ASCENDING> => C<1>
+=item * C<Google::Datastore::V1::Query::PropertyOrder::Direction::ASCENDING> => C<1>
 
-=item * C<DESCENDING> => C<2>
+=item * C<Google::Datastore::V1::Query::PropertyOrder::Direction::DESCENDING> => C<2>
 
 =back
 
@@ -1028,15 +1091,17 @@ Requires:
 
 =back
 
-=head3 Enum: CompositeFilter::Operator
+=head3 Enum: Google::Datastore::V1::Query::CompositeFilter::Operator
+
+Enum values are exposed as constants in C<Google::Datastore::V1::Query::CompositeFilter::Operator> (e.g. C<Google::Datastore::V1::Query::CompositeFilter::Operator::OPERATOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATOR_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::V1::Query::CompositeFilter::Operator::OPERATOR_UNSPECIFIED> => C<0>
 
-=item * C<AND> => C<1>
+=item * C<Google::Datastore::V1::Query::CompositeFilter::Operator::AND> => C<1>
 
-=item * C<OR> => C<2>
+=item * C<Google::Datastore::V1::Query::CompositeFilter::Operator::OR> => C<2>
 
 =back
 
@@ -1070,29 +1135,31 @@ The value to compare the property to.
 
 =back
 
-=head3 Enum: PropertyFilter::Operator
+=head3 Enum: Google::Datastore::V1::Query::PropertyFilter::Operator
+
+Enum values are exposed as constants in C<Google::Datastore::V1::Query::PropertyFilter::Operator> (e.g. C<Google::Datastore::V1::Query::PropertyFilter::Operator::OPERATOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATOR_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::V1::Query::PropertyFilter::Operator::OPERATOR_UNSPECIFIED> => C<0>
 
-=item * C<LESS_THAN> => C<1>
+=item * C<Google::Datastore::V1::Query::PropertyFilter::Operator::LESS_THAN> => C<1>
 
-=item * C<LESS_THAN_OR_EQUAL> => C<2>
+=item * C<Google::Datastore::V1::Query::PropertyFilter::Operator::LESS_THAN_OR_EQUAL> => C<2>
 
-=item * C<GREATER_THAN> => C<3>
+=item * C<Google::Datastore::V1::Query::PropertyFilter::Operator::GREATER_THAN> => C<3>
 
-=item * C<GREATER_THAN_OR_EQUAL> => C<4>
+=item * C<Google::Datastore::V1::Query::PropertyFilter::Operator::GREATER_THAN_OR_EQUAL> => C<4>
 
-=item * C<EQUAL> => C<5>
+=item * C<Google::Datastore::V1::Query::PropertyFilter::Operator::EQUAL> => C<5>
 
-=item * C<IN> => C<6>
+=item * C<Google::Datastore::V1::Query::PropertyFilter::Operator::IN> => C<6>
 
-=item * C<NOT_EQUAL> => C<9>
+=item * C<Google::Datastore::V1::Query::PropertyFilter::Operator::NOT_EQUAL> => C<9>
 
-=item * C<HAS_ANCESTOR> => C<11>
+=item * C<Google::Datastore::V1::Query::PropertyFilter::Operator::HAS_ANCESTOR> => C<11>
 
-=item * C<NOT_IN> => C<13>
+=item * C<Google::Datastore::V1::Query::PropertyFilter::Operator::NOT_IN> => C<13>
 
 =back
 
@@ -1159,17 +1226,19 @@ increase when the vectors are more similar, the comparison is inverted.
 
 =back
 
-=head3 Enum: FindNearest::DistanceMeasure
+=head3 Enum: Google::Datastore::V1::Query::FindNearest::DistanceMeasure
+
+Enum values are exposed as constants in C<Google::Datastore::V1::Query::FindNearest::DistanceMeasure> (e.g. C<Google::Datastore::V1::Query::FindNearest::DistanceMeasure::DISTANCE_MEASURE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISTANCE_MEASURE_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::V1::Query::FindNearest::DistanceMeasure::DISTANCE_MEASURE_UNSPECIFIED> => C<0>
 
-=item * C<EUCLIDEAN> => C<1>
+=item * C<Google::Datastore::V1::Query::FindNearest::DistanceMeasure::EUCLIDEAN> => C<1>
 
-=item * C<COSINE> => C<2>
+=item * C<Google::Datastore::V1::Query::FindNearest::DistanceMeasure::COSINE> => C<2>
 
-=item * C<DOT_PRODUCT> => C<3>
+=item * C<Google::Datastore::V1::Query::FindNearest::DistanceMeasure::DOT_PRODUCT> => C<3>
 
 =back
 
@@ -1325,19 +1394,21 @@ Datastore.
 
 =back
 
-=head3 Enum: QueryResultBatch::MoreResultsType
+=head3 Enum: Google::Datastore::V1::Query::QueryResultBatch::MoreResultsType
+
+Enum values are exposed as constants in C<Google::Datastore::V1::Query::QueryResultBatch::MoreResultsType> (e.g. C<Google::Datastore::V1::Query::QueryResultBatch::MoreResultsType::MORE_RESULTS_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MORE_RESULTS_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::V1::Query::QueryResultBatch::MoreResultsType::MORE_RESULTS_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NOT_FINISHED> => C<1>
+=item * C<Google::Datastore::V1::Query::QueryResultBatch::MoreResultsType::NOT_FINISHED> => C<1>
 
-=item * C<MORE_RESULTS_AFTER_LIMIT> => C<2>
+=item * C<Google::Datastore::V1::Query::QueryResultBatch::MoreResultsType::MORE_RESULTS_AFTER_LIMIT> => C<2>
 
-=item * C<MORE_RESULTS_AFTER_CURSOR> => C<4>
+=item * C<Google::Datastore::V1::Query::QueryResultBatch::MoreResultsType::MORE_RESULTS_AFTER_CURSOR> => C<4>
 
-=item * C<NO_MORE_RESULTS> => C<3>
+=item * C<Google::Datastore::V1::Query::QueryResultBatch::MoreResultsType::NO_MORE_RESULTS> => C<3>
 
 =back
 

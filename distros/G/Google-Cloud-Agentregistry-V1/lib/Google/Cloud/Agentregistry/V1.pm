@@ -11,18 +11,18 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Agentregistry::V1::Properties;
-use Google::Cloud::Agentregistry::V1::Skill;
 use Google::Cloud::Agentregistry::V1::Binding;
-use Google::Cloud::Agentregistry::V1::Finding;
 use Google::Cloud::Agentregistry::V1::SkillEncryptionSpec;
+use Google::Cloud::Agentregistry::V1::Finding;
+use Google::Cloud::Agentregistry::V1::Skill;
 use Google::Cloud::Agentregistry::V1::AiApplication;
 use Google::Cloud::Agentregistry::V1::Endpoint;
-use Google::Cloud::Agentregistry::V1::Service;
-use Google::Cloud::Agentregistry::V1::McpServer;
 use Google::Cloud::Agentregistry::V1::Agent;
+use Google::Cloud::Agentregistry::V1::McpServer;
+use Google::Cloud::Agentregistry::V1::Service;
 use Google::Cloud::Agentregistry::V1::AgentregistryService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

@@ -177,7 +177,18 @@ EOF
     # Field: application Type: 11 (.google.devicesandservices.health.v4.DataSource.Application)
     # Field: platform Type: 14 (.google.devicesandservices.health.v4.DataSource.Platform)
 
-# Enum: DataSource::RecordingMethod
+# Enum: Google::Devicesandservices::Health::V4::DataSource::DataSource::RecordingMethod
+{
+    package Google::Devicesandservices::Health::V4::DataSource::DataSource::RecordingMethod;
+    use constant {
+        RECORDING_METHOD_UNSPECIFIED => 0,
+        MANUAL => 1,
+        PASSIVELY_MEASURED => 2,
+        DERIVED => 3,
+        ACTIVELY_MEASURED => 4,
+        UNKNOWN => 5,
+    };
+}
 our $DataSource_RECORDING_METHOD_UNSPECIFIED = 0;
 our $DataSource_MANUAL = 1;
 our $DataSource_PASSIVELY_MEASURED = 2;
@@ -185,7 +196,21 @@ our $DataSource_DERIVED = 3;
 our $DataSource_ACTIVELY_MEASURED = 4;
 our $DataSource_UNKNOWN = 5;
 
-# Enum: DataSource::Platform
+# Enum: Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform
+{
+    package Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform;
+    use constant {
+        PLATFORM_UNSPECIFIED => 0,
+        FITBIT => 1,
+        HEALTH_CONNECT => 2,
+        HEALTH_KIT => 3,
+        FIT => 4,
+        FITBIT_WEB_API => 5,
+        NEST => 6,
+        GOOGLE_WEB_API => 7,
+        GOOGLE_PARTNER_INTEGRATION => 8,
+    };
+}
 our $DataSource_PLATFORM_UNSPECIFIED = 0;
 our $DataSource_FITBIT = 1;
 our $DataSource_HEALTH_CONNECT = 2;
@@ -277,45 +302,49 @@ Output only. Captures the platform that uploaded the data.
 
 =back
 
-=head3 Enum: DataSource::RecordingMethod
+=head3 Enum: Google::Devicesandservices::Health::V4::DataSource::DataSource::RecordingMethod
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataSource::DataSource::RecordingMethod> (e.g. C<Google::Devicesandservices::Health::V4::DataSource::DataSource::RecordingMethod::RECORDING_METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RECORDING_METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::RecordingMethod::RECORDING_METHOD_UNSPECIFIED> => C<0>
 
-=item * C<MANUAL> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::RecordingMethod::MANUAL> => C<1>
 
-=item * C<PASSIVELY_MEASURED> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::RecordingMethod::PASSIVELY_MEASURED> => C<2>
 
-=item * C<DERIVED> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::RecordingMethod::DERIVED> => C<3>
 
-=item * C<ACTIVELY_MEASURED> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::RecordingMethod::ACTIVELY_MEASURED> => C<4>
 
-=item * C<UNKNOWN> => C<5>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::RecordingMethod::UNKNOWN> => C<5>
 
 =back
 
-=head3 Enum: DataSource::Platform
+=head3 Enum: Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform> (e.g. C<Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform::PLATFORM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PLATFORM_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform::PLATFORM_UNSPECIFIED> => C<0>
 
-=item * C<FITBIT> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform::FITBIT> => C<1>
 
-=item * C<HEALTH_CONNECT> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform::HEALTH_CONNECT> => C<2>
 
-=item * C<HEALTH_KIT> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform::HEALTH_KIT> => C<3>
 
-=item * C<FIT> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform::FIT> => C<4>
 
-=item * C<FITBIT_WEB_API> => C<5>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform::FITBIT_WEB_API> => C<5>
 
-=item * C<NEST> => C<6>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform::NEST> => C<6>
 
-=item * C<GOOGLE_WEB_API> => C<7>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform::GOOGLE_WEB_API> => C<7>
 
-=item * C<GOOGLE_PARTNER_INTEGRATION> => C<8>
+=item * C<Google::Devicesandservices::Health::V4::DataSource::DataSource::Platform::GOOGLE_PARTNER_INTEGRATION> => C<8>
 
 =back
 

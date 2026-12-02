@@ -1448,19 +1448,45 @@ EOF
     # Field: optimization Type: 14 (.google.cloud.video.transcoder.v1.Job.OptimizationStrategy)
     # Field: fill_content_gaps Type: 8 ()
 
-# Enum: Job::ProcessingState
+# Enum: Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingState
+{
+    package Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingState;
+    use constant {
+        PROCESSING_STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+    };
+}
 our $Job_PROCESSING_STATE_UNSPECIFIED = 0;
 our $Job_PENDING = 1;
 our $Job_RUNNING = 2;
 our $Job_SUCCEEDED = 3;
 our $Job_FAILED = 4;
 
-# Enum: Job::ProcessingMode
+# Enum: Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingMode
+{
+    package Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingMode;
+    use constant {
+        PROCESSING_MODE_UNSPECIFIED => 0,
+        PROCESSING_MODE_INTERACTIVE => 1,
+        PROCESSING_MODE_BATCH => 2,
+    };
+}
 our $Job_PROCESSING_MODE_UNSPECIFIED = 0;
 our $Job_PROCESSING_MODE_INTERACTIVE = 1;
 our $Job_PROCESSING_MODE_BATCH = 2;
 
-# Enum: Job::OptimizationStrategy
+# Enum: Google::Cloud::Video::Transcoder::V1::Resources::Job::OptimizationStrategy
+{
+    package Google::Cloud::Video::Transcoder::V1::Resources::Job::OptimizationStrategy;
+    use constant {
+        OPTIMIZATION_STRATEGY_UNSPECIFIED => 0,
+        AUTODETECT => 1,
+        DISABLED => 2,
+    };
+}
 our $Job_OPTIMIZATION_STRATEGY_UNSPECIFIED = 0;
 our $Job_AUTODETECT = 1;
 our $Job_DISABLED = 2;
@@ -1531,7 +1557,15 @@ our $Job_DISABLED = 2;
     # Field: mux_streams Type: 9 ()
     # Field: dash Type: 11 (.google.cloud.video.transcoder.v1.Manifest.DashConfig)
 
-# Enum: Manifest::ManifestType
+# Enum: Google::Cloud::Video::Transcoder::V1::Resources::Manifest::ManifestType
+{
+    package Google::Cloud::Video::Transcoder::V1::Resources::Manifest::ManifestType;
+    use constant {
+        MANIFEST_TYPE_UNSPECIFIED => 0,
+        HLS => 1,
+        DASH => 2,
+    };
+}
 our $Manifest_MANIFEST_TYPE_UNSPECIFIED = 0;
 our $Manifest_HLS = 1;
 our $Manifest_DASH = 2;
@@ -1559,7 +1593,15 @@ our $Manifest_DASH = 2;
     # Field: image Type: 11 (.google.cloud.video.transcoder.v1.Overlay.Image)
     # Field: animations Type: 11 (.google.cloud.video.transcoder.v1.Overlay.Animation)
 
-# Enum: Overlay::FadeType
+# Enum: Google::Cloud::Video::Transcoder::V1::Resources::Overlay::FadeType
+{
+    package Google::Cloud::Video::Transcoder::V1::Resources::Overlay::FadeType;
+    use constant {
+        FADE_TYPE_UNSPECIFIED => 0,
+        FADE_IN => 1,
+        FADE_OUT => 2,
+    };
+}
 our $Overlay_FADE_TYPE_UNSPECIFIED = 0;
 our $Overlay_FADE_IN = 1;
 our $Overlay_FADE_OUT = 2;
@@ -1591,7 +1633,15 @@ our $Overlay_FADE_OUT = 2;
     # Field: h265 Type: 11 (.google.cloud.video.transcoder.v1.VideoStream.H265CodecSettings)
     # Field: vp9 Type: 11 (.google.cloud.video.transcoder.v1.VideoStream.Vp9CodecSettings)
 
-# Enum: VideoStream::FrameRateConversionStrategy
+# Enum: Google::Cloud::Video::Transcoder::V1::Resources::VideoStream::FrameRateConversionStrategy
+{
+    package Google::Cloud::Video::Transcoder::V1::Resources::VideoStream::FrameRateConversionStrategy;
+    use constant {
+        FRAME_RATE_CONVERSION_STRATEGY_UNSPECIFIED => 0,
+        DOWNSAMPLE => 1,
+        DROP_DUPLICATE => 2,
+    };
+}
 our $VideoStream_FRAME_RATE_CONVERSION_STRATEGY_UNSPECIFIED = 0;
 our $VideoStream_DOWNSAMPLE = 1;
 our $VideoStream_DROP_DUPLICATE = 2;
@@ -1800,43 +1850,49 @@ detected in a given stream.
 
 =back
 
-=head3 Enum: Job::ProcessingState
+=head3 Enum: Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingState
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingState> (e.g. C<Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingState::PROCESSING_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROCESSING_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingState::PROCESSING_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingState::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingState::RUNNING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingState::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingState::FAILED> => C<4>
 
 =back
 
-=head3 Enum: Job::ProcessingMode
+=head3 Enum: Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingMode> (e.g. C<Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingMode::PROCESSING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROCESSING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingMode::PROCESSING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<PROCESSING_MODE_INTERACTIVE> => C<1>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingMode::PROCESSING_MODE_INTERACTIVE> => C<1>
 
-=item * C<PROCESSING_MODE_BATCH> => C<2>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Job::ProcessingMode::PROCESSING_MODE_BATCH> => C<2>
 
 =back
 
-=head3 Enum: Job::OptimizationStrategy
+=head3 Enum: Google::Cloud::Video::Transcoder::V1::Resources::Job::OptimizationStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Transcoder::V1::Resources::Job::OptimizationStrategy> (e.g. C<Google::Cloud::Video::Transcoder::V1::Resources::Job::OptimizationStrategy::OPTIMIZATION_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPTIMIZATION_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Job::OptimizationStrategy::OPTIMIZATION_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<AUTODETECT> => C<1>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Job::OptimizationStrategy::AUTODETECT> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Job::OptimizationStrategy::DISABLED> => C<2>
 
 =back
 
@@ -2244,15 +2300,17 @@ Type: C<Message> (L<Google::Cloud::Video::Transcoder::V1::Resources::Manifest::D
 
 =back
 
-=head3 Enum: Manifest::ManifestType
+=head3 Enum: Google::Cloud::Video::Transcoder::V1::Resources::Manifest::ManifestType
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Transcoder::V1::Resources::Manifest::ManifestType> (e.g. C<Google::Cloud::Video::Transcoder::V1::Resources::Manifest::ManifestType::MANIFEST_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MANIFEST_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Manifest::ManifestType::MANIFEST_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<HLS> => C<1>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Manifest::ManifestType::HLS> => C<1>
 
-=item * C<DASH> => C<2>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Manifest::ManifestType::DASH> => C<2>
 
 =back
 
@@ -2419,15 +2477,17 @@ overlap.
 
 =back
 
-=head3 Enum: Overlay::FadeType
+=head3 Enum: Google::Cloud::Video::Transcoder::V1::Resources::Overlay::FadeType
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Transcoder::V1::Resources::Overlay::FadeType> (e.g. C<Google::Cloud::Video::Transcoder::V1::Resources::Overlay::FadeType::FADE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FADE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Overlay::FadeType::FADE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FADE_IN> => C<1>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Overlay::FadeType::FADE_IN> => C<1>
 
-=item * C<FADE_OUT> => C<2>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::Overlay::FadeType::FADE_OUT> => C<2>
 
 =back
 
@@ -2577,15 +2637,17 @@ VP9 codec settings.
 
 =back
 
-=head3 Enum: VideoStream::FrameRateConversionStrategy
+=head3 Enum: Google::Cloud::Video::Transcoder::V1::Resources::VideoStream::FrameRateConversionStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Transcoder::V1::Resources::VideoStream::FrameRateConversionStrategy> (e.g. C<Google::Cloud::Video::Transcoder::V1::Resources::VideoStream::FrameRateConversionStrategy::FRAME_RATE_CONVERSION_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FRAME_RATE_CONVERSION_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::VideoStream::FrameRateConversionStrategy::FRAME_RATE_CONVERSION_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<DOWNSAMPLE> => C<1>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::VideoStream::FrameRateConversionStrategy::DOWNSAMPLE> => C<1>
 
-=item * C<DROP_DUPLICATE> => C<2>
+=item * C<Google::Cloud::Video::Transcoder::V1::Resources::VideoStream::FrameRateConversionStrategy::DROP_DUPLICATE> => C<2>
 
 =back
 

@@ -10,6 +10,7 @@ use warnings;
 use autodie qw(:all);
 
 use Test::Most;
+use Test::Needs;
 use Test::Mockingbird;
 use Test::Returns;
 use Readonly;
@@ -57,6 +58,27 @@ Readonly::Scalar my $INI_FILENAME	=> 'base.ini';
 # The final assertion fails if any entry survives uncovered.
 # ---------------------------------------------------------------------------
 my %ledger = (
+	'new: required croaks when no config found'		=> 1,
+	'new: required leaves successful construction alone'	=> 1,
+	'new: required reports searched dirs and files'	=> 1,
+	'new: required with lazy defers croak to first access'	=> 1,
+	'share_dir: returns directory of last loaded config file'	=> 1,
+	'share_dir: returns undef when no file was loaded'	=> 1,
+	'share_file: joins parts under the share dir'	=> 1,
+	'share_file: absolute path returned unchanged'	=> 1,
+	'share_file: croaks when no config file was loaded'	=> 1,
+	'reload: picks up changed file values'		=> 1,
+	'reload: rebuilds config_path and records'		=> 1,
+	'reload: re-runs validators and keeps old config on failure'	=> 1,
+	'reload: re-runs the required check'			=> 1,
+	'reload: works on a lazy object'			=> 1,
+	'reload: lazy object re-validates'			=> 1,
+	'reload: re-runs schema validation'			=> 1,
+	'reload: keeps old config when schema fails'		=> 1,
+	'reload: re-runs checker validation'			=> 1,
+	'reload: keeps old config when checker fails'		=> 1,
+	'found: returns the files loaded'			=> 1,
+	'found: returns an empty arrayref for a data-only config'	=> 1,
 	'new: returns blessed object on success'		=> 1,
 	'new: returns undef for empty config'			=> 1,
 	'new: single-arg filename form'				=> 1,
@@ -488,9 +510,8 @@ subtest 'new() - logger option accepted' => sub {
 
 	# Also test the arrayref form when Log::Abstraction is present, but guard with
 	# a SKIP so the ledger delete (below) is always reached.
-	SKIP: {
-		skip 'Log::Abstraction not installed', 1
-			unless eval { require Log::Abstraction; 1 };
+	subtest 'requires Log::Abstraction' => sub {
+		test_needs 'Log::Abstraction';
 		my @captured;
 		my $cfg2 = Config::Abstraction->new(
 			data        => _fresh_data(),
@@ -498,7 +519,7 @@ subtest 'new() - logger option accepted' => sub {
 			logger      => \@captured,
 		);
 		ok(defined($cfg2), 'object created with arrayref logger (Log::Abstraction present)');
-	}
+	};
 
 	delete $ledger{'new: logger option accepted'};
 };
@@ -741,6 +762,238 @@ subtest 'all() - repeated calls return same result (idempotent)' => sub {
 	ok(defined($second),                     'second call to all() succeeds');
 	is($second->{retries}, $EXPECTED_RETRIES, 'value same on second call');
 	delete $ledger{'all: repeated calls are idempotent'};
+};
+
+# ===========================================================================
+# share_dir() / share_file()
+# POD: resolve a data file relative to the last-loaded file in config_path
+# ===========================================================================
+
+subtest 'share_dir() - returns the directory of the last-loaded config file' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml',  "x: 1\n");
+	_write_file($dir, 'local.yaml', "x: 2\n");
+
+	my $cfg = Config::Abstraction->new(config_dirs => [$dir]);
+	is($cfg->share_dir(), $dir, 'share_dir is where the loaded files live');
+
+	# In flat mode config_path is flattened into dotted keys, so the directory
+	# must not be read back from it.
+	my $flat = Config::Abstraction->new(config_dirs => [$dir], flatten => 1);
+	is($flat->share_dir(), $dir, 'share_dir works in flatten mode');
+	delete $ledger{'share_dir: returns directory of last loaded config file'};
+};
+
+subtest 'share_dir() - returns undef when no configuration file was loaded' => sub {
+	my $cfg = Config::Abstraction->new(data => { a => 1 }, config_dirs => []);
+	ok(!defined($cfg->share_dir()), 'share_dir is undef for a data-only config');
+	delete $ledger{'share_dir: returns undef when no file was loaded'};
+};
+
+subtest 'share_file() - joins its parts under the share dir' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml', "x: 1\n");
+
+	my $cfg = Config::Abstraction->new(config_dirs => [$dir]);
+	is($cfg->share_file('templates', 'email.tt'),
+		File::Spec->catfile($dir, 'templates', 'email.tt'),
+		'share_file joins multiple parts');
+	is($cfg->share_file('single.yml'),
+		File::Spec->catfile($dir, 'single.yml'),
+		'share_file accepts a single part');
+	delete $ledger{'share_file: joins parts under the share dir'};
+};
+
+subtest 'share_file() - an absolute path is returned unchanged' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml', "x: 1\n");
+	my $abs = File::Spec->catfile($dir, 'elsewhere', 'file.dat');
+
+	my $cfg = Config::Abstraction->new(config_dirs => [$dir]);
+	is($cfg->share_file($abs), $abs, 'absolute path is not joined onto the share dir');
+	delete $ledger{'share_file: absolute path returned unchanged'};
+};
+
+subtest 'share_file() - croaks when no configuration file was loaded' => sub {
+	my $cfg = Config::Abstraction->new(data => { a => 1 }, config_dirs => []);
+	throws_ok { $cfg->share_file('x.dat') } qr/no configuration file/i,
+		'share_file croaks without a config file';
+	delete $ledger{'share_file: croaks when no config file was loaded'};
+};
+
+# ===========================================================================
+# reload() / found()
+# POD: rebuild the configuration on the same object; list the files read
+# ===========================================================================
+
+subtest 'reload() - picks up changed file values' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml', "port: 1\n");
+
+	my $cfg = Config::Abstraction->new(config_dirs => [$dir]);
+	is($cfg->get('port'), 1, 'initial value loaded');
+
+	_write_file($dir, 'base.yaml', "port: 2\n");
+	my $returned = $cfg->reload();
+	is($returned, $cfg, 'reload returns the object');
+	is($cfg->get('port'), 2, 'value after reload');
+	delete $ledger{'reload: picks up changed file values'};
+};
+
+subtest 'reload() - does not accumulate source records or file list entries' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml', "port: 1\n");
+
+	my $cfg = Config::Abstraction->new(config_dirs => [$dir]);
+	my $before = scalar(@{$cfg->explain_sources()->{port}{sources}});
+
+	$cfg->reload();
+	$cfg->reload();
+
+	is(scalar(@{$cfg->explain_sources()->{port}{sources}}), $before,
+		'one source entry per key after repeated reloads');
+	is(scalar(@{$cfg->found()}), 1, 'one loaded file after repeated reloads');
+	delete $ledger{'reload: rebuilds config_path and records'};
+};
+
+subtest 'reload() - re-runs validators and keeps the old config when they fail' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml', "port: 1\n");
+
+	my $cfg = Config::Abstraction->new(
+		config_dirs => [$dir],
+		validators  => { port => 'integer' },
+	);
+	is($cfg->get('port'), 1, 'valid configuration loaded');
+
+	_write_file($dir, 'base.yaml', "port: not_a_number\n");
+	throws_ok { $cfg->reload() } qr/port/, 'reload croaks when the new value is invalid';
+	is($cfg->get('port'), 1, 'previous configuration kept after a failed reload');
+	is(scalar(@{$cfg->found()}), 1, 'file list kept after a failed reload');
+	delete $ledger{'reload: re-runs validators and keeps old config on failure'};
+};
+
+subtest 'reload() - re-runs schema validation and keeps the old config when it fails' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml', "port: 1\n");
+
+	# config_path is added to the merged config by any file load, so a strict
+	# schema has to allow it as well as the keys of interest.
+	my $cfg = Config::Abstraction->new(
+		config_dirs => [$dir],
+		schema      => {
+			port        => { type => 'integer' },
+			config_path => { type => 'arrayref' },
+		},
+	);
+	is($cfg->get('port'), 1, 'schema: initial configuration accepted');
+
+	_write_file($dir, 'base.yaml', "port: not_an_integer\n");
+	throws_ok { $cfg->reload() } qr/port/,
+		'schema: reload croaks when the new configuration fails validation';
+	is($cfg->get('port'), 1, 'schema: previous configuration kept');
+	is(scalar(@{$cfg->found()}), 1, 'schema: file list kept');
+	delete $ledger{'reload: re-runs schema validation'};
+	delete $ledger{'reload: keeps old config when schema fails'};
+};
+
+subtest 'reload() - re-runs the checker and keeps the old config when it fails' => sub {
+	subtest 'requires Config::Checker' => sub {
+		test_needs 'Config::Checker';
+
+		local $SIG{__WARN__} = sub {
+			warn @_ unless $_[0] =~ /uninitialized value \$where/;
+		};
+
+		# A checker prototype rejects unknown keys, and config_path is only
+		# present when a file is loaded, so this test drives the checker from
+		# the data layer, whose hashref the caller still holds.
+		my %data = (host => 'localhost');
+		my $cfg = Config::Abstraction->new(
+			data        => \%data,
+			config_dirs => [],
+			checker     => "host: the hostname\n",
+		);
+		is($cfg->get('host'), 'localhost', 'checker: initial configuration accepted');
+
+		$data{port} = 8080;	# not in the prototype
+		throws_ok { $cfg->reload() } qr/checker validation failed/,
+			'checker: reload croaks when the new configuration fails validation';
+		is($cfg->get('host'), 'localhost', 'checker: previous configuration kept');
+		ok(!$cfg->exists('port'), 'checker: the rejected key is not visible');
+	};
+	delete $ledger{'reload: re-runs checker validation'};
+	delete $ledger{'reload: keeps old config when checker fails'};
+};
+
+subtest 'reload() - re-runs the required check' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $file = _write_file($dir, 'base.yaml', "port: 1\n");
+
+	my $cfg = Config::Abstraction->new(config_dirs => [$dir], required => 1);
+	unlink $file;
+
+	throws_ok { $cfg->reload() } qr/no configuration found/i,
+		'reload croaks when the sources are gone';
+	is($cfg->get('port'), 1, 'old configuration still available');
+	delete $ledger{'reload: re-runs the required check'};
+};
+
+subtest 'reload() - works on a lazy object' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml', "port: 1\n");
+
+	my $cfg = Config::Abstraction->new(config_dirs => [$dir], lazy => 1);
+	is($cfg->get('port'), 1, 'lazy first load');
+
+	_write_file($dir, 'base.yaml', "port: 7\n");
+	$cfg->reload();
+	is($cfg->get('port'), 7, 'lazy reload picks up the new value');
+	delete $ledger{'reload: works on a lazy object'};
+};
+
+subtest 'reload() - a lazy object still validates after its first load' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml', "port: 1\n");
+
+	my $cfg = Config::Abstraction->new(
+		config_dirs => [$dir],
+		lazy        => 1,
+		validators  => { port => 'integer' },
+	);
+	is($cfg->get('port'), 1, 'lazy first load validates');
+
+	_write_file($dir, 'base.yaml', "port: nope\n");
+	throws_ok { $cfg->reload() } qr/port/,
+		'lazy reload re-runs validators';
+	is($cfg->get('port'), 1, 'old configuration kept');
+	delete $ledger{'reload: lazy object re-validates'};
+};
+
+subtest 'found() - returns the files used by the last load' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, 'base.yaml',  "x: 1\n");
+	_write_file($dir, 'local.yaml', "x: 2\n");
+
+	my $cfg   = Config::Abstraction->new(config_dirs => [$dir]);
+	my $found = $cfg->found();
+	is(ref($found), 'ARRAY', 'found returns an arrayref');
+	is(scalar(@{$found}), 2, 'both loaded files listed');
+	like($found->[0], qr/base\.yaml$/, 'load order preserved');
+
+	# Flatten mode turns config_path into dotted keys, so found() must not read
+	# the file list back out of the config hash.
+	my $flat = Config::Abstraction->new(config_dirs => [$dir], flatten => 1);
+	is(scalar(@{$flat->found()}), 2, 'found works in flatten mode');
+	delete $ledger{'found: returns the files loaded'};
+};
+
+subtest 'found() - returns an empty arrayref when no file was loaded' => sub {
+	my $cfg   = Config::Abstraction->new(data => { a => 1 }, config_dirs => []);
+	my $found = $cfg->found();
+	is(ref($found), 'ARRAY', 'found returns an arrayref');
+	is(scalar(@{$found}), 0, 'empty arrayref for a data-only config');
+	delete $ledger{'found: returns an empty arrayref for a data-only config'};
 };
 
 # ===========================================================================
@@ -1184,6 +1437,60 @@ subtest 'new() - lazy defers schema validation until first accessor call' => sub
 };
 
 # ===========================================================================
+# new() -- required option
+# POD: croaks with the files and directories searched instead of returning undef
+# ===========================================================================
+
+subtest 'new() - required => 1 croaks when no configuration is found' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+
+	my $err;
+	eval {
+		Config::Abstraction->new(config_dirs => [$dir], required => 1);
+		1;
+	} or $err = $@;
+
+	ok(defined($err) && length($err), 'required: constructor croaks');
+	like($err, qr/no configuration found/i, 'required: message says no configuration was found');
+	like($err, qr/\Q$dir\E/, 'required: message names the directory searched');
+	like($err, qr/base\.yaml/, 'required: message names the files searched');
+	like($err, qr/local\.yaml/, 'required: message names the local.* tier too');
+	delete $ledger{'new: required croaks when no config found'};
+	delete $ledger{'new: required reports searched dirs and files'};
+};
+
+subtest 'new() - required leaves a successful construction unchanged' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file($dir, $YAML_FILENAME, "appname: requiredtest\n");
+
+	my $cfg = Config::Abstraction->new(config_dirs => [$dir], required => 1);
+	ok(defined($cfg), 'required: object returned when config is found');
+	is($cfg->get('appname'), 'requiredtest', 'required: configuration readable');
+	delete $ledger{'new: required leaves successful construction alone'};
+};
+
+subtest 'new() - without required, new() still returns undef when nothing is found' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $cfg = Config::Abstraction->new(config_dirs => [$dir]);
+	ok(!defined($cfg), 'default: new() still returns undef for a missing config');
+};
+
+subtest 'new() - required with lazy => 1 defers the croak to the first accessor' => sub {
+	my $cfg;
+	lives_ok {
+		$cfg = Config::Abstraction->new(
+			config_dirs => [],
+			lazy        => 1,
+			required    => 1,
+		);
+	} 'required + lazy: construction does not die';
+	ok(blessed($cfg), 'required + lazy: blessed object returned');
+	throws_ok { $cfg->get('anything') } qr/no configuration found/i,
+		'required + lazy: first accessor croaks';
+	delete $ledger{'new: required with lazy defers croak to first access'};
+};
+
+# ===========================================================================
 # new() -- environment option
 # POD: loads base.{env}.* immediately after base.* in each config_dir
 # ===========================================================================
@@ -1539,9 +1846,8 @@ subtest 'encrypt_value() - croaks when no encryption key is configured' => sub {
 	delete $ledger{'encrypt_value: croaks with no encryption key configured'};
 };
 
-SKIP: {
-	skip 'CryptX (Crypt::AuthEnc::GCM) not installed', 1
-		unless eval { require Crypt::AuthEnc::GCM; 1 };
+subtest 'requires Crypt::AuthEnc::GCM' => sub {
+	test_needs 'Crypt::AuthEnc::GCM';
 
 	subtest 'encrypt_value() - returns a well-formed ENC[AES256GCM,...] token' => sub {
 		# POD: "return ENC[AES256GCM,<base64url(nonce+ciphertext+tag)>]"
@@ -1558,7 +1864,7 @@ SKIP: {
 		my $token2 = $cfg->encrypt_value('plaintext_secret');
 		isnt($token, $token2, 'consecutive calls produce distinct tokens (fresh nonce)');
 	};
-}
+};
 # Ledger delete is outside the SKIP block: the entry is removed whether or not
 # CryptX is installed, so the ledger assertion never fails on machines without it.
 delete $ledger{'encrypt_value: returns ENC[AES256GCM,...] token'};

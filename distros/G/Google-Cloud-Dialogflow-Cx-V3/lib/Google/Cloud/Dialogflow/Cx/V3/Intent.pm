@@ -523,6 +523,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dialogflow::Cx::V3::Intent::IntentView ===
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Intent::IntentView;
+    use constant {
+        INTENT_VIEW_UNSPECIFIED => 0,
+        INTENT_VIEW_PARTIAL => 1,
+        INTENT_VIEW_FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dialogflow::Cx::V3::Intent::Intent ===
@@ -578,7 +588,19 @@ EOF
     # Field: intents_content Type: 11 (.google.cloud.dialogflow.cx.v3.InlineSource)
     # Field: merge_option Type: 14 (.google.cloud.dialogflow.cx.v3.ImportIntentsRequest.MergeOption)
 
-# Enum: ImportIntentsRequest::MergeOption
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest::MergeOption
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest::MergeOption;
+    use constant {
+        MERGE_OPTION_UNSPECIFIED => 0,
+        REJECT => 1,
+        REPLACE => 2,
+        MERGE => 3,
+        RENAME => 4,
+        REPORT_CONFLICT => 5,
+        KEEP => 6,
+    };
+}
 our $ImportIntentsRequest_MERGE_OPTION_UNSPECIFIED = 0;
 our $ImportIntentsRequest_REJECT = 1;
 our $ImportIntentsRequest_REPLACE = 2;
@@ -603,7 +625,16 @@ our $ImportIntentsRequest_KEEP = 6;
     # Field: intents_content_inline Type: 8 ()
     # Field: data_format Type: 14 (.google.cloud.dialogflow.cx.v3.ExportIntentsRequest.DataFormat)
 
-# Enum: ExportIntentsRequest::DataFormat
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Intent::ExportIntentsRequest::DataFormat
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Intent::ExportIntentsRequest::DataFormat;
+    use constant {
+        DATA_FORMAT_UNSPECIFIED => 0,
+        BLOB => 1,
+        JSON => 2,
+        CSV => 3,
+    };
+}
 our $ExportIntentsRequest_DATA_FORMAT_UNSPECIFIED = 0;
 our $ExportIntentsRequest_BLOB = 1;
 our $ExportIntentsRequest_JSON = 2;
@@ -619,22 +650,6 @@ our $ExportIntentsRequest_CSV = 3;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Intent::IntentsClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Intent::IntentsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Intent::IntentsClient
-
-Client stub representing the remote C<Intents> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -777,11 +792,83 @@ Google::Cloud::Dialogflow::Cx::V3::Intent - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Intent::IntentsClient->new();
+    my $resp   = $client->list_intents($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/intent.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Intent::IntentsClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Intents> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Intent::IntentsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_intents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Intents.ListIntents>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Intent::ListIntentsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Intent::ListIntentsResponse> object.
+
+=item * B<get_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Intents.GetIntent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Intent::GetIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Intent::Intent> object.
+
+=item * B<create_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Intents.CreateIntent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Intent::CreateIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Intent::Intent> object.
+
+=item * B<update_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Intents.UpdateIntent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Intent::UpdateIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Intent::Intent> object.
+
+=item * B<delete_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Intents.DeleteIntent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Intent::DeleteIntentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<import_intents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Intents.ImportIntents>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_intents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Intents.ExportIntents>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Intent::ExportIntentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Intent::IntentView
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Intent::IntentView> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Intent::IntentView::INTENT_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::IntentView::INTENT_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::IntentView::INTENT_VIEW_PARTIAL> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::IntentView::INTENT_VIEW_FULL> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1151,23 +1238,25 @@ Merge option for importing intents. If not specified, `REJECT` is assumed.
 
 =back
 
-=head3 Enum: ImportIntentsRequest::MergeOption
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest::MergeOption
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest::MergeOption> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest::MergeOption::MERGE_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MERGE_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest::MergeOption::MERGE_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<REJECT> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest::MergeOption::REJECT> => C<1>
 
-=item * C<REPLACE> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest::MergeOption::REPLACE> => C<2>
 
-=item * C<MERGE> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest::MergeOption::MERGE> => C<3>
 
-=item * C<RENAME> => C<4>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest::MergeOption::RENAME> => C<4>
 
-=item * C<REPORT_CONFLICT> => C<5>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest::MergeOption::REPORT_CONFLICT> => C<5>
 
-=item * C<KEEP> => C<6>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::ImportIntentsRequest::MergeOption::KEEP> => C<6>
 
 =back
 
@@ -1264,17 +1353,19 @@ is assumed.
 
 =back
 
-=head3 Enum: ExportIntentsRequest::DataFormat
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Intent::ExportIntentsRequest::DataFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Intent::ExportIntentsRequest::DataFormat> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Intent::ExportIntentsRequest::DataFormat::DATA_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::ExportIntentsRequest::DataFormat::DATA_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<BLOB> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::ExportIntentsRequest::DataFormat::BLOB> => C<1>
 
-=item * C<JSON> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::ExportIntentsRequest::DataFormat::JSON> => C<2>
 
-=item * C<CSV> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Intent::ExportIntentsRequest::DataFormat::CSV> => C<3>
 
 =back
 

@@ -872,7 +872,20 @@ EOF
     # Field: recurse Type: 8 ()
     # Field: deprecated Type: 8 ()
 
-# Enum: DataSourceParameter::Type
+# Enum: Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type
+{
+    package Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        STRING => 1,
+        INTEGER => 2,
+        DOUBLE => 3,
+        BOOLEAN => 4,
+        RECORD => 5,
+        PLUS_PAGE => 6,
+        LIST => 7,
+    };
+}
 our $DataSourceParameter_TYPE_UNSPECIFIED = 0;
 our $DataSourceParameter_STRING = 1;
 our $DataSourceParameter_INTEGER = 2;
@@ -903,13 +916,30 @@ our $DataSourceParameter_LIST = 7;
     # Field: manual_runs_disabled Type: 8 ()
     # Field: minimum_schedule_interval Type: 11 (.google.protobuf.Duration)
 
-# Enum: DataSource::AuthorizationType
+# Enum: Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::AuthorizationType
+{
+    package Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::AuthorizationType;
+    use constant {
+        AUTHORIZATION_TYPE_UNSPECIFIED => 0,
+        AUTHORIZATION_CODE => 1,
+        GOOGLE_PLUS_AUTHORIZATION_CODE => 2,
+        FIRST_PARTY_OAUTH => 3,
+    };
+}
 our $DataSource_AUTHORIZATION_TYPE_UNSPECIFIED = 0;
 our $DataSource_AUTHORIZATION_CODE = 1;
 our $DataSource_GOOGLE_PLUS_AUTHORIZATION_CODE = 2;
 our $DataSource_FIRST_PARTY_OAUTH = 3;
 
-# Enum: DataSource::DataRefreshType
+# Enum: Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::DataRefreshType
+{
+    package Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::DataRefreshType;
+    use constant {
+        DATA_REFRESH_TYPE_UNSPECIFIED => 0,
+        SLIDING_WINDOW => 1,
+        CUSTOM_SLIDING_WINDOW => 2,
+    };
+}
 our $DataSource_DATA_REFRESH_TYPE_UNSPECIFIED = 0;
 our $DataSource_SLIDING_WINDOW = 1;
 our $DataSource_CUSTOM_SLIDING_WINDOW = 2;
@@ -981,7 +1011,14 @@ our $DataSource_CUSTOM_SLIDING_WINDOW = 2;
     # Field: page_size Type: 5 ()
     # Field: run_attempt Type: 14 (.google.cloud.bigquery.datatransfer.v1.ListTransferRunsRequest.RunAttempt)
 
-# Enum: ListTransferRunsRequest::RunAttempt
+# Enum: Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferRunsRequest::RunAttempt
+{
+    package Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferRunsRequest::RunAttempt;
+    use constant {
+        RUN_ATTEMPT_UNSPECIFIED => 0,
+        LATEST => 1,
+    };
+}
 our $ListTransferRunsRequest_RUN_ATTEMPT_UNSPECIFIED = 0;
 our $ListTransferRunsRequest_LATEST = 1;
 
@@ -1042,22 +1079,6 @@ our $ListTransferRunsRequest_LATEST = 1;
 
 # === Service Client: Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataTransferServiceClient ===
 package Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataTransferServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataTransferServiceClient
-
-Client stub representing the remote C<DataTransferService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1317,11 +1338,112 @@ Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer - Compiled Protocol Buff
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataTransferServiceClient->new();
+    my $resp   = $client->get_data_source($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/datatransfer/v1/datatransfer.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataTransferServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.datatransfer.v1.DataTransferService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataTransferServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_data_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.GetDataSource>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::GetDataSourceRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource> object.
+
+=item * B<list_data_sources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.ListDataSources>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListDataSourcesRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListDataSourcesResponse> object.
+
+=item * B<create_transfer_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.CreateTransferConfig>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::CreateTransferConfigRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferConfig> object.
+
+=item * B<update_transfer_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.UpdateTransferConfig>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::UpdateTransferConfigRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferConfig> object.
+
+=item * B<delete_transfer_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.DeleteTransferConfig>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DeleteTransferConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_transfer_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.GetTransferConfig>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::GetTransferConfigRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferConfig> object.
+
+=item * B<list_transfer_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.ListTransferConfigs>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferConfigsResponse> object.
+
+=item * B<schedule_transfer_runs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.ScheduleTransferRuns>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ScheduleTransferRunsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ScheduleTransferRunsResponse> object.
+
+=item * B<start_manual_transfer_runs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.StartManualTransferRuns>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::StartManualTransferRunsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::StartManualTransferRunsResponse> object.
+
+=item * B<get_transfer_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.GetTransferRun>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::GetTransferRunRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datatransfer::V1::Transfer::TransferRun> object.
+
+=item * B<delete_transfer_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.DeleteTransferRun>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DeleteTransferRunRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_transfer_runs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.ListTransferRuns>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferRunsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferRunsResponse> object.
+
+=item * B<list_transfer_logs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.ListTransferLogs>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferLogsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferLogsResponse> object.
+
+=item * B<check_valid_creds>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.CheckValidCreds>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::CheckValidCredsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::CheckValidCredsResponse> object.
+
+=item * B<enroll_data_sources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.EnrollDataSources>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::EnrollDataSourcesRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<unenroll_data_sources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datatransfer.v1.DataTransferService.UnenrollDataSources>.
+Accepts a C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::UnenrollDataSourcesRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1435,25 +1557,27 @@ visible to users.
 
 =back
 
-=head3 Enum: DataSourceParameter::Type
+=head3 Enum: Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type> (e.g. C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<1>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type::STRING> => C<1>
 
-=item * C<INTEGER> => C<2>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type::INTEGER> => C<2>
 
-=item * C<DOUBLE> => C<3>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type::DOUBLE> => C<3>
 
-=item * C<BOOLEAN> => C<4>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type::BOOLEAN> => C<4>
 
-=item * C<RECORD> => C<5>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type::RECORD> => C<5>
 
-=item * C<PLUS_PAGE> => C<6>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type::PLUS_PAGE> => C<6>
 
-=item * C<LIST> => C<7>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSourceParameter::Type::LIST> => C<7>
 
 =back
 
@@ -1591,29 +1715,33 @@ The minimum interval for scheduler to schedule runs.
 
 =back
 
-=head3 Enum: DataSource::AuthorizationType
+=head3 Enum: Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::AuthorizationType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::AuthorizationType> (e.g. C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::AuthorizationType::AUTHORIZATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTHORIZATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::AuthorizationType::AUTHORIZATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUTHORIZATION_CODE> => C<1>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::AuthorizationType::AUTHORIZATION_CODE> => C<1>
 
-=item * C<GOOGLE_PLUS_AUTHORIZATION_CODE> => C<2>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::AuthorizationType::GOOGLE_PLUS_AUTHORIZATION_CODE> => C<2>
 
-=item * C<FIRST_PARTY_OAUTH> => C<3>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::AuthorizationType::FIRST_PARTY_OAUTH> => C<3>
 
 =back
 
-=head3 Enum: DataSource::DataRefreshType
+=head3 Enum: Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::DataRefreshType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::DataRefreshType> (e.g. C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::DataRefreshType::DATA_REFRESH_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_REFRESH_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::DataRefreshType::DATA_REFRESH_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SLIDING_WINDOW> => C<1>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::DataRefreshType::SLIDING_WINDOW> => C<1>
 
-=item * C<CUSTOM_SLIDING_WINDOW> => C<2>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::DataSource::DataRefreshType::CUSTOM_SLIDING_WINDOW> => C<2>
 
 =back
 
@@ -2083,13 +2211,15 @@ Indicates how run attempts are to be pulled.
 
 =back
 
-=head3 Enum: ListTransferRunsRequest::RunAttempt
+=head3 Enum: Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferRunsRequest::RunAttempt
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferRunsRequest::RunAttempt> (e.g. C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferRunsRequest::RunAttempt::RUN_ATTEMPT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RUN_ATTEMPT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferRunsRequest::RunAttempt::RUN_ATTEMPT_UNSPECIFIED> => C<0>
 
-=item * C<LATEST> => C<1>
+=item * C<Google::Cloud::Bigquery::Datatransfer::V1::Datatransfer::ListTransferRunsRequest::RunAttempt::LATEST> => C<1>
 
 =back
 

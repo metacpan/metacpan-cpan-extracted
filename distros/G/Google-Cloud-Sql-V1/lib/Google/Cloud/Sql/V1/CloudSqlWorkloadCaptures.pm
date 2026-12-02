@@ -286,36 +286,38 @@ EOF
     # Field: backup_id Type: 9 ()
     # Field: capture_mode Type: 14 (.google.cloud.sql.v1.WorkloadCapture.WorkloadCaptureMode)
 
-# Enum: WorkloadCapture::State
+# Enum: Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::State
+{
+    package Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        COMPLETED => 2,
+        FAILED => 3,
+        TERMINATED => 4,
+    };
+}
 our $WorkloadCapture_STATE_UNSPECIFIED = 0;
 our $WorkloadCapture_RUNNING = 1;
 our $WorkloadCapture_COMPLETED = 2;
 our $WorkloadCapture_FAILED = 3;
 our $WorkloadCapture_TERMINATED = 4;
 
-# Enum: WorkloadCapture::WorkloadCaptureMode
+# Enum: Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::WorkloadCaptureMode
+{
+    package Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::WorkloadCaptureMode;
+    use constant {
+        WORKLOAD_CAPTURE_MODE_UNSPECIFIED => 0,
+        CAPTURE_ONLY => 1,
+        CAPTURE_AND_LIVE_REPLAY => 2,
+    };
+}
 our $WorkloadCapture_WORKLOAD_CAPTURE_MODE_UNSPECIFIED = 0;
 our $WorkloadCapture_CAPTURE_ONLY = 1;
 our $WorkloadCapture_CAPTURE_AND_LIVE_REPLAY = 2;
 
 # === Service Client: Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::SqlWorkloadCapturesServiceClient ===
 package Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::SqlWorkloadCapturesServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::SqlWorkloadCapturesServiceClient
-
-Client stub representing the remote C<SqlWorkloadCapturesService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<sql.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -431,11 +433,57 @@ Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures - Compiled Protocol Buffers mes
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::SqlWorkloadCapturesServiceClient->new();
+    my $resp   = $client->start($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/sql/v1/cloud_sql_workload_captures.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::SqlWorkloadCapturesServiceClient
+
+gRPC client stub for C<google.cloud.sql.v1.SqlWorkloadCapturesService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::SqlWorkloadCapturesServiceClient->new(
+        target      => 'sql.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<start>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlWorkloadCapturesService.Start>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapturesStartRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<stop>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlWorkloadCapturesService.Stop>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapturesStopRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<start_replay>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlWorkloadCapturesService.StartReplay>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapturesStartReplayRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<stop_replay>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlWorkloadCapturesService.StopReplay>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapturesStopReplayRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlWorkloadCapturesService.List>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::SqlWorkloadCapturesListRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapturesListResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -685,31 +733,35 @@ Output only. The capture mode of the workload capture.
 
 =back
 
-=head3 Enum: WorkloadCapture::State
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::State
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::State> (e.g. C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::State::RUNNING> => C<1>
 
-=item * C<COMPLETED> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::State::COMPLETED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::State::FAILED> => C<3>
 
-=item * C<TERMINATED> => C<4>
+=item * C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::State::TERMINATED> => C<4>
 
 =back
 
-=head3 Enum: WorkloadCapture::WorkloadCaptureMode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::WorkloadCaptureMode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::WorkloadCaptureMode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::WorkloadCaptureMode::WORKLOAD_CAPTURE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WORKLOAD_CAPTURE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::WorkloadCaptureMode::WORKLOAD_CAPTURE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<CAPTURE_ONLY> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::WorkloadCaptureMode::CAPTURE_ONLY> => C<1>
 
-=item * C<CAPTURE_AND_LIVE_REPLAY> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlWorkloadCaptures::WorkloadCapture::WorkloadCaptureMode::CAPTURE_AND_LIVE_REPLAY> => C<2>
 
 =back
 

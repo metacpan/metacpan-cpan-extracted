@@ -750,6 +750,38 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Chronicle::V1::Rule::RunFrequency ===
+{
+    package Google::Cloud::Chronicle::V1::Rule::RunFrequency;
+    use constant {
+        RUN_FREQUENCY_UNSPECIFIED => 0,
+        LIVE => 1,
+        HOURLY => 2,
+        DAILY => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::Rule::RuleType ===
+{
+    package Google::Cloud::Chronicle::V1::Rule::RuleType;
+    use constant {
+        RULE_TYPE_UNSPECIFIED => 0,
+        SINGLE_EVENT => 1,
+        MULTI_EVENT => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::Rule::RuleView ===
+{
+    package Google::Cloud::Chronicle::V1::Rule::RuleView;
+    use constant {
+        RULE_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+        REVISION_METADATA_ONLY => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Chronicle::V1::Rule::Rule ===
@@ -773,7 +805,15 @@ EOF
     # Field: near_real_time_live_rule_eligible Type: 8 ()
     # Field: inputs_used Type: 11 (.google.cloud.chronicle.v1.InputsUsed)
 
-# Enum: Rule::CompilationState
+# Enum: Google::Cloud::Chronicle::V1::Rule::Rule::CompilationState
+{
+    package Google::Cloud::Chronicle::V1::Rule::Rule::CompilationState;
+    use constant {
+        COMPILATION_STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+    };
+}
 our $Rule_COMPILATION_STATE_UNSPECIFIED = 0;
 our $Rule_SUCCEEDED = 1;
 our $Rule_FAILED = 2;
@@ -791,7 +831,16 @@ our $Rule_FAILED = 2;
     # Field: consumer_rules Type: 9 ()
     # Field: last_alert_status_change_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: RuleDeployment::ExecutionState
+# Enum: Google::Cloud::Chronicle::V1::Rule::RuleDeployment::ExecutionState
+{
+    package Google::Cloud::Chronicle::V1::Rule::RuleDeployment::ExecutionState;
+    use constant {
+        EXECUTION_STATE_UNSPECIFIED => 0,
+        DEFAULT => 1,
+        LIMITED => 2,
+        PAUSED => 3,
+    };
+}
 our $RuleDeployment_EXECUTION_STATE_UNSPECIFIED = 0;
 our $RuleDeployment_DEFAULT = 1;
 our $RuleDeployment_LIMITED = 2;
@@ -805,7 +854,17 @@ our $RuleDeployment_PAUSED = 3;
     # Field: state Type: 14 (.google.cloud.chronicle.v1.Retrohunt.State)
     # Field: progress_percentage Type: 2 ()
 
-# Enum: Retrohunt::State
+# Enum: Google::Cloud::Chronicle::V1::Rule::Retrohunt::State
+{
+    package Google::Cloud::Chronicle::V1::Rule::Retrohunt::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        DONE => 2,
+        CANCELLED => 3,
+        FAILED => 4,
+    };
+}
 our $Retrohunt_STATE_UNSPECIFIED = 0;
 our $Retrohunt_RUNNING = 1;
 our $Retrohunt_DONE = 2;
@@ -923,7 +982,15 @@ our $Retrohunt_FAILED = 4;
     # Field: severity Type: 14 (.google.cloud.chronicle.v1.CompilationDiagnostic.Severity)
     # Field: uri Type: 9 ()
 
-# Enum: CompilationDiagnostic::Severity
+# Enum: Google::Cloud::Chronicle::V1::Rule::CompilationDiagnostic::Severity
+{
+    package Google::Cloud::Chronicle::V1::Rule::CompilationDiagnostic::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        WARNING => 1,
+        ERROR => 2,
+    };
+}
 our $CompilationDiagnostic_SEVERITY_UNSPECIFIED = 0;
 our $CompilationDiagnostic_WARNING = 1;
 our $CompilationDiagnostic_ERROR = 2;
@@ -946,22 +1013,6 @@ our $CompilationDiagnostic_ERROR = 2;
 
 # === Service Client: Google::Cloud::Chronicle::V1::Rule::RuleServiceClient ===
 package Google::Cloud::Chronicle::V1::Rule::RuleServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::Rule::RuleServiceClient
-
-Client stub representing the remote C<RuleService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1182,11 +1233,145 @@ Google::Cloud::Chronicle::V1::Rule - Compiled Protocol Buffers messages for goog
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::Rule::RuleServiceClient->new();
+    my $resp   = $client->create_rule($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/rule.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::Rule::RuleServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.RuleService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::Rule::RuleServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.CreateRule>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::CreateRuleRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Rule::Rule> object.
+
+=item * B<get_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.GetRule>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::GetRuleRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Rule::Rule> object.
+
+=item * B<list_rules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.ListRules>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::ListRulesRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Rule::ListRulesResponse> object.
+
+=item * B<update_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.UpdateRule>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::UpdateRuleRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Rule::Rule> object.
+
+=item * B<delete_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.DeleteRule>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::DeleteRuleRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<verify_rule_text>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.VerifyRuleText>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::VerifyRuleTextRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Rule::VerifyRuleTextResponse> object.
+
+=item * B<list_rule_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.ListRuleRevisions>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::ListRuleRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Rule::ListRuleRevisionsResponse> object.
+
+=item * B<create_retrohunt>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.CreateRetrohunt>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::CreateRetrohuntRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_retrohunt>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.GetRetrohunt>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::GetRetrohuntRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Rule::Retrohunt> object.
+
+=item * B<list_retrohunts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.ListRetrohunts>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::ListRetrohuntsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Rule::ListRetrohuntsResponse> object.
+
+=item * B<get_rule_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.GetRuleDeployment>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::GetRuleDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Rule::RuleDeployment> object.
+
+=item * B<list_rule_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.ListRuleDeployments>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::ListRuleDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Rule::ListRuleDeploymentsResponse> object.
+
+=item * B<update_rule_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.RuleService.UpdateRuleDeployment>.
+Accepts a C<Google::Cloud::Chronicle::V1::Rule::UpdateRuleDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Rule::RuleDeployment> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Chronicle::V1::Rule::RunFrequency
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Rule::RunFrequency> (e.g. C<Google::Cloud::Chronicle::V1::Rule::RunFrequency::RUN_FREQUENCY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::Rule::RunFrequency::RUN_FREQUENCY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::Rule::RunFrequency::LIVE> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::Rule::RunFrequency::HOURLY> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::Rule::RunFrequency::DAILY> => C<3>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::Rule::RuleType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Rule::RuleType> (e.g. C<Google::Cloud::Chronicle::V1::Rule::RuleType::RULE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::Rule::RuleType::RULE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::Rule::RuleType::SINGLE_EVENT> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::Rule::RuleType::MULTI_EVENT> => C<2>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::Rule::RuleView
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Rule::RuleView> (e.g. C<Google::Cloud::Chronicle::V1::Rule::RuleView::RULE_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::Rule::RuleView::RULE_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::Rule::RuleView::BASIC> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::Rule::RuleView::FULL> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::Rule::RuleView::REVISION_METADATA_ONLY> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -1342,15 +1527,17 @@ uses $e.principal.hostname, then the uses_udm field will be true.
 
 =back
 
-=head3 Enum: Rule::CompilationState
+=head3 Enum: Google::Cloud::Chronicle::V1::Rule::Rule::CompilationState
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Rule::Rule::CompilationState> (e.g. C<Google::Cloud::Chronicle::V1::Rule::Rule::CompilationState::COMPILATION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPILATION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Rule::Rule::CompilationState::COMPILATION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Rule::Rule::CompilationState::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Rule::Rule::CompilationState::FAILED> => C<2>
 
 =back
 
@@ -1447,17 +1634,19 @@ the alert status was changed to false.
 
 =back
 
-=head3 Enum: RuleDeployment::ExecutionState
+=head3 Enum: Google::Cloud::Chronicle::V1::Rule::RuleDeployment::ExecutionState
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Rule::RuleDeployment::ExecutionState> (e.g. C<Google::Cloud::Chronicle::V1::Rule::RuleDeployment::ExecutionState::EXECUTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXECUTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Rule::RuleDeployment::ExecutionState::EXECUTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<DEFAULT> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Rule::RuleDeployment::ExecutionState::DEFAULT> => C<1>
 
-=item * C<LIMITED> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Rule::RuleDeployment::ExecutionState::LIMITED> => C<2>
 
-=item * C<PAUSED> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::Rule::RuleDeployment::ExecutionState::PAUSED> => C<3>
 
 =back
 
@@ -1511,19 +1700,21 @@ Output only. Percent progress of the retrohunt towards completion, from
 
 =back
 
-=head3 Enum: Retrohunt::State
+=head3 Enum: Google::Cloud::Chronicle::V1::Rule::Retrohunt::State
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Rule::Retrohunt::State> (e.g. C<Google::Cloud::Chronicle::V1::Rule::Retrohunt::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Rule::Retrohunt::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Rule::Retrohunt::State::RUNNING> => C<1>
 
-=item * C<DONE> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Rule::Retrohunt::State::DONE> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::Rule::Retrohunt::State::CANCELLED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Chronicle::V1::Rule::Retrohunt::State::FAILED> => C<4>
 
 =back
 
@@ -2158,15 +2349,17 @@ detail.
 
 =back
 
-=head3 Enum: CompilationDiagnostic::Severity
+=head3 Enum: Google::Cloud::Chronicle::V1::Rule::CompilationDiagnostic::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Rule::CompilationDiagnostic::Severity> (e.g. C<Google::Cloud::Chronicle::V1::Rule::CompilationDiagnostic::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Rule::CompilationDiagnostic::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<WARNING> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Rule::CompilationDiagnostic::Severity::WARNING> => C<1>
 
-=item * C<ERROR> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Rule::CompilationDiagnostic::Severity::ERROR> => C<2>
 
 =back
 

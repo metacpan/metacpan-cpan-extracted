@@ -88,7 +88,15 @@ EOF
     # Field: accept_unknown_values Type: 8 ()
     # Field: entities Type: 11 (.google.actions.sdk.v2.interactionmodel.type.SynonymType.EntitiesEntry)
 
-# Enum: SynonymType::MatchType
+# Enum: Google::Actions::Sdk::V2::Interactionmodel::Type::SynonymType::SynonymType::MatchType
+{
+    package Google::Actions::Sdk::V2::Interactionmodel::Type::SynonymType::SynonymType::MatchType;
+    use constant {
+        UNSPECIFIED => 0,
+        EXACT_MATCH => 1,
+        FUZZY_MATCH => 2,
+    };
+}
 our $SynonymType_UNSPECIFIED = 0;
 our $SynonymType_EXACT_MATCH = 1;
 our $SynonymType_FUZZY_MATCH = 2;
@@ -163,15 +171,17 @@ Required. Named map of synonym entities.
 
 =back
 
-=head3 Enum: SynonymType::MatchType
+=head3 Enum: Google::Actions::Sdk::V2::Interactionmodel::Type::SynonymType::SynonymType::MatchType
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Interactionmodel::Type::SynonymType::SynonymType::MatchType> (e.g. C<Google::Actions::Sdk::V2::Interactionmodel::Type::SynonymType::SynonymType::MatchType::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Type::SynonymType::SynonymType::MatchType::UNSPECIFIED> => C<0>
 
-=item * C<EXACT_MATCH> => C<1>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Type::SynonymType::SynonymType::MatchType::EXACT_MATCH> => C<1>
 
-=item * C<FUZZY_MATCH> => C<2>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Type::SynonymType::SynonymType::MatchType::FUZZY_MATCH> => C<2>
 
 =back
 

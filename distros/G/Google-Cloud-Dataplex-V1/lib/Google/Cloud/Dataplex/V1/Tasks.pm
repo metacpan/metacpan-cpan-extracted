@@ -461,11 +461,30 @@ EOF
     # Field: trigger Type: 14 (.google.cloud.dataplex.v1.Job.Trigger)
     # Field: execution_spec Type: 11 (.google.cloud.dataplex.v1.Task.ExecutionSpec)
 
-# Enum: Job::Service
+# Enum: Google::Cloud::Dataplex::V1::Tasks::Job::Service
+{
+    package Google::Cloud::Dataplex::V1::Tasks::Job::Service;
+    use constant {
+        SERVICE_UNSPECIFIED => 0,
+        DATAPROC => 1,
+    };
+}
 our $Job_SERVICE_UNSPECIFIED = 0;
 our $Job_DATAPROC = 1;
 
-# Enum: Job::State
+# Enum: Google::Cloud::Dataplex::V1::Tasks::Job::State
+{
+    package Google::Cloud::Dataplex::V1::Tasks::Job::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        CANCELLING => 2,
+        CANCELLED => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+        ABORTED => 6,
+    };
+}
 our $Job_STATE_UNSPECIFIED = 0;
 our $Job_RUNNING = 1;
 our $Job_CANCELLING = 2;
@@ -474,7 +493,15 @@ our $Job_SUCCEEDED = 4;
 our $Job_FAILED = 5;
 our $Job_ABORTED = 6;
 
-# Enum: Job::Trigger
+# Enum: Google::Cloud::Dataplex::V1::Tasks::Job::Trigger
+{
+    package Google::Cloud::Dataplex::V1::Tasks::Job::Trigger;
+    use constant {
+        TRIGGER_UNSPECIFIED => 0,
+        TASK_CONFIG => 1,
+        RUN_REQUEST => 2,
+    };
+}
 our $Job_TRIGGER_UNSPECIFIED = 0;
 our $Job_TASK_CONFIG = 1;
 our $Job_RUN_REQUEST = 2;
@@ -698,45 +725,51 @@ Output only. Spec related to how a task is executed.
 
 =back
 
-=head3 Enum: Job::Service
+=head3 Enum: Google::Cloud::Dataplex::V1::Tasks::Job::Service
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Tasks::Job::Service> (e.g. C<Google::Cloud::Dataplex::V1::Tasks::Job::Service::SERVICE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SERVICE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Tasks::Job::Service::SERVICE_UNSPECIFIED> => C<0>
 
-=item * C<DATAPROC> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Tasks::Job::Service::DATAPROC> => C<1>
 
 =back
 
-=head3 Enum: Job::State
+=head3 Enum: Google::Cloud::Dataplex::V1::Tasks::Job::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Tasks::Job::State> (e.g. C<Google::Cloud::Dataplex::V1::Tasks::Job::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Tasks::Job::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Tasks::Job::State::RUNNING> => C<1>
 
-=item * C<CANCELLING> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Tasks::Job::State::CANCELLING> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Tasks::Job::State::CANCELLED> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::Tasks::Job::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Dataplex::V1::Tasks::Job::State::FAILED> => C<5>
 
-=item * C<ABORTED> => C<6>
+=item * C<Google::Cloud::Dataplex::V1::Tasks::Job::State::ABORTED> => C<6>
 
 =back
 
-=head3 Enum: Job::Trigger
+=head3 Enum: Google::Cloud::Dataplex::V1::Tasks::Job::Trigger
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Tasks::Job::Trigger> (e.g. C<Google::Cloud::Dataplex::V1::Tasks::Job::Trigger::TRIGGER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRIGGER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Tasks::Job::Trigger::TRIGGER_UNSPECIFIED> => C<0>
 
-=item * C<TASK_CONFIG> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Tasks::Job::Trigger::TASK_CONFIG> => C<1>
 
-=item * C<RUN_REQUEST> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Tasks::Job::Trigger::RUN_REQUEST> => C<2>
 
 =back
 

@@ -228,14 +228,34 @@ EOF
     # Field: cloud_location_type Type: 14 (.google.cloud.locationfinder.v1.CloudLocation.CloudLocationType)
     # Field: carbon_free_energy_percentage Type: 2 ()
 
-# Enum: CloudLocation::CloudProvider
+# Enum: Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudProvider
+{
+    package Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudProvider;
+    use constant {
+        CLOUD_PROVIDER_UNSPECIFIED => 0,
+        CLOUD_PROVIDER_GCP => 1,
+        CLOUD_PROVIDER_AWS => 2,
+        CLOUD_PROVIDER_AZURE => 3,
+        CLOUD_PROVIDER_OCI => 4,
+    };
+}
 our $CloudLocation_CLOUD_PROVIDER_UNSPECIFIED = 0;
 our $CloudLocation_CLOUD_PROVIDER_GCP = 1;
 our $CloudLocation_CLOUD_PROVIDER_AWS = 2;
 our $CloudLocation_CLOUD_PROVIDER_AZURE = 3;
 our $CloudLocation_CLOUD_PROVIDER_OCI = 4;
 
-# Enum: CloudLocation::CloudLocationType
+# Enum: Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudLocationType
+{
+    package Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudLocationType;
+    use constant {
+        CLOUD_LOCATION_TYPE_UNSPECIFIED => 0,
+        CLOUD_LOCATION_TYPE_REGION => 1,
+        CLOUD_LOCATION_TYPE_ZONE => 2,
+        CLOUD_LOCATION_TYPE_REGION_EXTENSION => 3,
+        CLOUD_LOCATION_TYPE_GDCC_ZONE => 4,
+    };
+}
 our $CloudLocation_CLOUD_LOCATION_TYPE_UNSPECIFIED = 0;
 our $CloudLocation_CLOUD_LOCATION_TYPE_REGION = 1;
 our $CloudLocation_CLOUD_LOCATION_TYPE_ZONE = 2;
@@ -377,35 +397,39 @@ footprint data is not available.
 
 =back
 
-=head3 Enum: CloudLocation::CloudProvider
+=head3 Enum: Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudProvider
+
+Enum values are exposed as constants in C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudProvider> (e.g. C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudProvider::CLOUD_PROVIDER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLOUD_PROVIDER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudProvider::CLOUD_PROVIDER_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_PROVIDER_GCP> => C<1>
+=item * C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudProvider::CLOUD_PROVIDER_GCP> => C<1>
 
-=item * C<CLOUD_PROVIDER_AWS> => C<2>
+=item * C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudProvider::CLOUD_PROVIDER_AWS> => C<2>
 
-=item * C<CLOUD_PROVIDER_AZURE> => C<3>
+=item * C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudProvider::CLOUD_PROVIDER_AZURE> => C<3>
 
-=item * C<CLOUD_PROVIDER_OCI> => C<4>
+=item * C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudProvider::CLOUD_PROVIDER_OCI> => C<4>
 
 =back
 
-=head3 Enum: CloudLocation::CloudLocationType
+=head3 Enum: Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudLocationType
+
+Enum values are exposed as constants in C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudLocationType> (e.g. C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudLocationType::CLOUD_LOCATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLOUD_LOCATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudLocationType::CLOUD_LOCATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_LOCATION_TYPE_REGION> => C<1>
+=item * C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudLocationType::CLOUD_LOCATION_TYPE_REGION> => C<1>
 
-=item * C<CLOUD_LOCATION_TYPE_ZONE> => C<2>
+=item * C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudLocationType::CLOUD_LOCATION_TYPE_ZONE> => C<2>
 
-=item * C<CLOUD_LOCATION_TYPE_REGION_EXTENSION> => C<3>
+=item * C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudLocationType::CLOUD_LOCATION_TYPE_REGION_EXTENSION> => C<3>
 
-=item * C<CLOUD_LOCATION_TYPE_GDCC_ZONE> => C<4>
+=item * C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation::CloudLocationType::CLOUD_LOCATION_TYPE_GDCC_ZONE> => C<4>
 
 =back
 

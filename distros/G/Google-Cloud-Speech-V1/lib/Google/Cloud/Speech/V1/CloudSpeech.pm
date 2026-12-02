@@ -1040,7 +1040,22 @@ EOF
     # Field: model Type: 9 ()
     # Field: use_enhanced Type: 8 ()
 
-# Enum: RecognitionConfig::AudioEncoding
+# Enum: Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding
+{
+    package Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding;
+    use constant {
+        ENCODING_UNSPECIFIED => 0,
+        LINEAR16 => 1,
+        FLAC => 2,
+        MULAW => 3,
+        AMR => 4,
+        AMR_WB => 5,
+        OGG_OPUS => 6,
+        SPEEX_WITH_HEADER_BYTE => 7,
+        MP3 => 8,
+        WEBM_OPUS => 9,
+    };
+}
 our $RecognitionConfig_ENCODING_UNSPECIFIED = 0;
 our $RecognitionConfig_LINEAR16 = 1;
 our $RecognitionConfig_FLAC = 2;
@@ -1070,7 +1085,21 @@ our $RecognitionConfig_WEBM_OPUS = 9;
     # Field: original_mime_type Type: 9 ()
     # Field: audio_topic Type: 9 ()
 
-# Enum: RecognitionMetadata::InteractionType
+# Enum: Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType
+{
+    package Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType;
+    use constant {
+        INTERACTION_TYPE_UNSPECIFIED => 0,
+        DISCUSSION => 1,
+        PRESENTATION => 2,
+        PHONE_CALL => 3,
+        VOICEMAIL => 4,
+        PROFESSIONALLY_PRODUCED => 5,
+        VOICE_SEARCH => 6,
+        VOICE_COMMAND => 7,
+        DICTATION => 8,
+    };
+}
 our $RecognitionMetadata_INTERACTION_TYPE_UNSPECIFIED = 0;
 our $RecognitionMetadata_DISCUSSION = 1;
 our $RecognitionMetadata_PRESENTATION = 2;
@@ -1081,18 +1110,47 @@ our $RecognitionMetadata_VOICE_SEARCH = 6;
 our $RecognitionMetadata_VOICE_COMMAND = 7;
 our $RecognitionMetadata_DICTATION = 8;
 
-# Enum: RecognitionMetadata::MicrophoneDistance
+# Enum: Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::MicrophoneDistance
+{
+    package Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::MicrophoneDistance;
+    use constant {
+        MICROPHONE_DISTANCE_UNSPECIFIED => 0,
+        NEARFIELD => 1,
+        MIDFIELD => 2,
+        FARFIELD => 3,
+    };
+}
 our $RecognitionMetadata_MICROPHONE_DISTANCE_UNSPECIFIED = 0;
 our $RecognitionMetadata_NEARFIELD = 1;
 our $RecognitionMetadata_MIDFIELD = 2;
 our $RecognitionMetadata_FARFIELD = 3;
 
-# Enum: RecognitionMetadata::OriginalMediaType
+# Enum: Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::OriginalMediaType
+{
+    package Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::OriginalMediaType;
+    use constant {
+        ORIGINAL_MEDIA_TYPE_UNSPECIFIED => 0,
+        AUDIO => 1,
+        VIDEO => 2,
+    };
+}
 our $RecognitionMetadata_ORIGINAL_MEDIA_TYPE_UNSPECIFIED = 0;
 our $RecognitionMetadata_AUDIO = 1;
 our $RecognitionMetadata_VIDEO = 2;
 
-# Enum: RecognitionMetadata::RecordingDeviceType
+# Enum: Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::RecordingDeviceType
+{
+    package Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::RecordingDeviceType;
+    use constant {
+        RECORDING_DEVICE_TYPE_UNSPECIFIED => 0,
+        SMARTPHONE => 1,
+        PC => 2,
+        PHONE_LINE => 3,
+        VEHICLE => 4,
+        OTHER_OUTDOOR_DEVICE => 5,
+        OTHER_INDOOR_DEVICE => 6,
+    };
+}
 our $RecognitionMetadata_RECORDING_DEVICE_TYPE_UNSPECIFIED = 0;
 our $RecognitionMetadata_SMARTPHONE = 1;
 our $RecognitionMetadata_PC = 2;
@@ -1144,7 +1202,17 @@ our $RecognitionMetadata_OTHER_INDOOR_DEVICE = 6;
     # Field: speech_adaptation_info Type: 11 (.google.cloud.speech.v1.SpeechAdaptationInfo)
     # Field: request_id Type: 3 ()
 
-# Enum: StreamingRecognizeResponse::SpeechEventType
+# Enum: Google::Cloud::Speech::V1::CloudSpeech::StreamingRecognizeResponse::SpeechEventType
+{
+    package Google::Cloud::Speech::V1::CloudSpeech::StreamingRecognizeResponse::SpeechEventType;
+    use constant {
+        SPEECH_EVENT_UNSPECIFIED => 0,
+        END_OF_SINGLE_UTTERANCE => 1,
+        SPEECH_ACTIVITY_BEGIN => 2,
+        SPEECH_ACTIVITY_END => 3,
+        SPEECH_ACTIVITY_TIMEOUT => 4,
+    };
+}
 our $StreamingRecognizeResponse_SPEECH_EVENT_UNSPECIFIED = 0;
 our $StreamingRecognizeResponse_END_OF_SINGLE_UTTERANCE = 1;
 our $StreamingRecognizeResponse_SPEECH_ACTIVITY_BEGIN = 2;
@@ -1189,22 +1257,6 @@ our $StreamingRecognizeResponse_SPEECH_ACTIVITY_TIMEOUT = 4;
 
 # === Service Client: Google::Cloud::Speech::V1::CloudSpeech::SpeechClient ===
 package Google::Cloud::Speech::V1::CloudSpeech::SpeechClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Speech::V1::CloudSpeech::SpeechClient
-
-Client stub representing the remote C<Speech> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<speech.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1293,11 +1345,47 @@ Google::Cloud::Speech::V1::CloudSpeech - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Speech::V1::CloudSpeech::SpeechClient->new();
+    my $resp   = $client->recognize($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/speech/v1/cloud_speech.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Speech::V1::CloudSpeech::SpeechClient
+
+gRPC client stub for C<google.cloud.speech.v1.Speech> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Speech::V1::CloudSpeech::SpeechClient->new(
+        target      => 'speech.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<recognize>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Speech.Recognize>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeech::RecognizeRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V1::CloudSpeech::RecognizeResponse> object.
+
+=item * B<long_running_recognize>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Speech.LongRunningRecognize>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeech::LongRunningRecognizeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<streaming_recognize>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Speech.StreamingRecognize>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeech::StreamingRecognizeRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V1::CloudSpeech::StreamingRecognizeResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1757,29 +1845,31 @@ of the specified model.
 
 =back
 
-=head3 Enum: RecognitionConfig::AudioEncoding
+=head3 Enum: Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding> (e.g. C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding::ENCODING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENCODING_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding::ENCODING_UNSPECIFIED> => C<0>
 
-=item * C<LINEAR16> => C<1>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding::LINEAR16> => C<1>
 
-=item * C<FLAC> => C<2>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding::FLAC> => C<2>
 
-=item * C<MULAW> => C<3>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding::MULAW> => C<3>
 
-=item * C<AMR> => C<4>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding::AMR> => C<4>
 
-=item * C<AMR_WB> => C<5>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding::AMR_WB> => C<5>
 
-=item * C<OGG_OPUS> => C<6>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding::OGG_OPUS> => C<6>
 
-=item * C<SPEEX_WITH_HEADER_BYTE> => C<7>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding::SPEEX_WITH_HEADER_BYTE> => C<7>
 
-=item * C<MP3> => C<8>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding::MP3> => C<8>
 
-=item * C<WEBM_OPUS> => C<9>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionConfig::AudioEncoding::WEBM_OPUS> => C<9>
 
 =back
 
@@ -1894,73 +1984,81 @@ hearings from 2012".
 
 =back
 
-=head3 Enum: RecognitionMetadata::InteractionType
+=head3 Enum: Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType> (e.g. C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType::INTERACTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INTERACTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType::INTERACTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DISCUSSION> => C<1>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType::DISCUSSION> => C<1>
 
-=item * C<PRESENTATION> => C<2>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType::PRESENTATION> => C<2>
 
-=item * C<PHONE_CALL> => C<3>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType::PHONE_CALL> => C<3>
 
-=item * C<VOICEMAIL> => C<4>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType::VOICEMAIL> => C<4>
 
-=item * C<PROFESSIONALLY_PRODUCED> => C<5>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType::PROFESSIONALLY_PRODUCED> => C<5>
 
-=item * C<VOICE_SEARCH> => C<6>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType::VOICE_SEARCH> => C<6>
 
-=item * C<VOICE_COMMAND> => C<7>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType::VOICE_COMMAND> => C<7>
 
-=item * C<DICTATION> => C<8>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::InteractionType::DICTATION> => C<8>
 
 =back
 
-=head3 Enum: RecognitionMetadata::MicrophoneDistance
+=head3 Enum: Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::MicrophoneDistance
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::MicrophoneDistance> (e.g. C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::MicrophoneDistance::MICROPHONE_DISTANCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MICROPHONE_DISTANCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::MicrophoneDistance::MICROPHONE_DISTANCE_UNSPECIFIED> => C<0>
 
-=item * C<NEARFIELD> => C<1>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::MicrophoneDistance::NEARFIELD> => C<1>
 
-=item * C<MIDFIELD> => C<2>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::MicrophoneDistance::MIDFIELD> => C<2>
 
-=item * C<FARFIELD> => C<3>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::MicrophoneDistance::FARFIELD> => C<3>
 
 =back
 
-=head3 Enum: RecognitionMetadata::OriginalMediaType
+=head3 Enum: Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::OriginalMediaType
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::OriginalMediaType> (e.g. C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::OriginalMediaType::ORIGINAL_MEDIA_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ORIGINAL_MEDIA_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::OriginalMediaType::ORIGINAL_MEDIA_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUDIO> => C<1>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::OriginalMediaType::AUDIO> => C<1>
 
-=item * C<VIDEO> => C<2>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::OriginalMediaType::VIDEO> => C<2>
 
 =back
 
-=head3 Enum: RecognitionMetadata::RecordingDeviceType
+=head3 Enum: Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::RecordingDeviceType
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::RecordingDeviceType> (e.g. C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::RecordingDeviceType::RECORDING_DEVICE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RECORDING_DEVICE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::RecordingDeviceType::RECORDING_DEVICE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SMARTPHONE> => C<1>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::RecordingDeviceType::SMARTPHONE> => C<1>
 
-=item * C<PC> => C<2>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::RecordingDeviceType::PC> => C<2>
 
-=item * C<PHONE_LINE> => C<3>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::RecordingDeviceType::PHONE_LINE> => C<3>
 
-=item * C<VEHICLE> => C<4>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::RecordingDeviceType::VEHICLE> => C<4>
 
-=item * C<OTHER_OUTDOOR_DEVICE> => C<5>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::RecordingDeviceType::OTHER_OUTDOOR_DEVICE> => C<5>
 
-=item * C<OTHER_INDOOR_DEVICE> => C<6>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::RecognitionMetadata::RecordingDeviceType::OTHER_INDOOR_DEVICE> => C<6>
 
 =back
 
@@ -2285,19 +2383,21 @@ the given request.
 
 =back
 
-=head3 Enum: StreamingRecognizeResponse::SpeechEventType
+=head3 Enum: Google::Cloud::Speech::V1::CloudSpeech::StreamingRecognizeResponse::SpeechEventType
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V1::CloudSpeech::StreamingRecognizeResponse::SpeechEventType> (e.g. C<Google::Cloud::Speech::V1::CloudSpeech::StreamingRecognizeResponse::SpeechEventType::SPEECH_EVENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SPEECH_EVENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::StreamingRecognizeResponse::SpeechEventType::SPEECH_EVENT_UNSPECIFIED> => C<0>
 
-=item * C<END_OF_SINGLE_UTTERANCE> => C<1>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::StreamingRecognizeResponse::SpeechEventType::END_OF_SINGLE_UTTERANCE> => C<1>
 
-=item * C<SPEECH_ACTIVITY_BEGIN> => C<2>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::StreamingRecognizeResponse::SpeechEventType::SPEECH_ACTIVITY_BEGIN> => C<2>
 
-=item * C<SPEECH_ACTIVITY_END> => C<3>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::StreamingRecognizeResponse::SpeechEventType::SPEECH_ACTIVITY_END> => C<3>
 
-=item * C<SPEECH_ACTIVITY_TIMEOUT> => C<4>
+=item * C<Google::Cloud::Speech::V1::CloudSpeech::StreamingRecognizeResponse::SpeechEventType::SPEECH_ACTIVITY_TIMEOUT> => C<4>
 
 =back
 

@@ -1206,6 +1206,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreSourceType ===
+{
+    package Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreSourceType;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        BACKUP => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreInfo ===
@@ -1228,7 +1237,16 @@ EOF
     # Field: enable_drop_protection Type: 8 ()
     # Field: reconciling Type: 8 ()
 
-# Enum: Database::State
+# Enum: Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::Database::State
+{
+    package Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::Database::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        READY_OPTIMIZING => 3,
+    };
+}
 our $Database_STATE_UNSPECIFIED = 0;
 our $Database_CREATING = 1;
 our $Database_READY = 2;
@@ -1334,7 +1352,16 @@ our $Database_READY_OPTIMIZING = 3;
     # Field: kms_key_name Type: 9 ()
     # Field: kms_key_names Type: 9 ()
 
-# Enum: RestoreDatabaseEncryptionConfig::EncryptionType
+# Enum: Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreDatabaseEncryptionConfig::EncryptionType
+{
+    package Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreDatabaseEncryptionConfig::EncryptionType;
+    use constant {
+        ENCRYPTION_TYPE_UNSPECIFIED => 0,
+        USE_CONFIG_DEFAULT_OR_BACKUP_ENCRYPTION => 1,
+        GOOGLE_DEFAULT_ENCRYPTION => 2,
+        CUSTOMER_MANAGED_ENCRYPTION => 3,
+    };
+}
 our $RestoreDatabaseEncryptionConfig_ENCRYPTION_TYPE_UNSPECIFIED = 0;
 our $RestoreDatabaseEncryptionConfig_USE_CONFIG_DEFAULT_OR_BACKUP_ENCRYPTION = 1;
 our $RestoreDatabaseEncryptionConfig_GOOGLE_DEFAULT_ENCRYPTION = 2;
@@ -1398,22 +1425,6 @@ our $RestoreDatabaseEncryptionConfig_CUSTOMER_MANAGED_ENCRYPTION = 3;
 
 # === Service Client: Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::DatabaseAdminClient ===
 package Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::DatabaseAdminClient;
-
-=pod
-
-=head2 Service Client: Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::DatabaseAdminClient
-
-Client stub representing the remote C<DatabaseAdmin> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<spanner.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1814,11 +1825,181 @@ Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin - Compiled Protocol B
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::DatabaseAdminClient->new();
+    my $resp   = $client->list_databases($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/spanner/admin/database/v1/spanner_database_admin.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::DatabaseAdminClient
+
+gRPC client stub for C<google.spanner.admin.database.v1.DatabaseAdmin> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::DatabaseAdminClient->new(
+        target      => 'spanner.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_databases>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.ListDatabases>.
+Accepts a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::ListDatabasesRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::ListDatabasesResponse> object.
+
+=item * B<create_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.CreateDatabase>.
+Accepts a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::CreateDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.GetDatabase>.
+Accepts a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::GetDatabaseRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::Database> object.
+
+=item * B<update_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.UpdateDatabase>.
+Accepts a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::UpdateDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_database_ddl>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.UpdateDatabaseDdl>.
+Accepts a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::UpdateDatabaseDdlRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<drop_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.DropDatabase>.
+Accepts a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::DropDatabaseRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_database_ddl>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.GetDatabaseDdl>.
+Accepts a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::GetDatabaseDdlRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::GetDatabaseDdlResponse> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<create_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.CreateBackup>.
+Accepts a C<Google::Spanner::Admin::Database::V1::Backup::CreateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<copy_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.CopyBackup>.
+Accepts a C<Google::Spanner::Admin::Database::V1::Backup::CopyBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.GetBackup>.
+Accepts a C<Google::Spanner::Admin::Database::V1::Backup::GetBackupRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::Backup::Backup> object.
+
+=item * B<update_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.UpdateBackup>.
+Accepts a C<Google::Spanner::Admin::Database::V1::Backup::UpdateBackupRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::Backup::Backup> object.
+
+=item * B<delete_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.DeleteBackup>.
+Accepts a C<Google::Spanner::Admin::Database::V1::Backup::DeleteBackupRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.ListBackups>.
+Accepts a C<Google::Spanner::Admin::Database::V1::Backup::ListBackupsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::Backup::ListBackupsResponse> object.
+
+=item * B<restore_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.RestoreDatabase>.
+Accepts a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_database_operations>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.ListDatabaseOperations>.
+Accepts a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::ListDatabaseOperationsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::ListDatabaseOperationsResponse> object.
+
+=item * B<list_backup_operations>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.ListBackupOperations>.
+Accepts a C<Google::Spanner::Admin::Database::V1::Backup::ListBackupOperationsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::Backup::ListBackupOperationsResponse> object.
+
+=item * B<list_database_roles>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.ListDatabaseRoles>.
+Accepts a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::ListDatabaseRolesRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::ListDatabaseRolesResponse> object.
+
+=item * B<add_split_points>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.AddSplitPoints>.
+Accepts a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::AddSplitPointsRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::AddSplitPointsResponse> object.
+
+=item * B<create_backup_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.CreateBackupSchedule>.
+Accepts a C<Google::Spanner::Admin::Database::V1::BackupSchedule::CreateBackupScheduleRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::BackupSchedule::BackupSchedule> object.
+
+=item * B<get_backup_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.GetBackupSchedule>.
+Accepts a C<Google::Spanner::Admin::Database::V1::BackupSchedule::GetBackupScheduleRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::BackupSchedule::BackupSchedule> object.
+
+=item * B<update_backup_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.UpdateBackupSchedule>.
+Accepts a C<Google::Spanner::Admin::Database::V1::BackupSchedule::UpdateBackupScheduleRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::BackupSchedule::BackupSchedule> object.
+
+=item * B<delete_backup_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.DeleteBackupSchedule>.
+Accepts a C<Google::Spanner::Admin::Database::V1::BackupSchedule::DeleteBackupScheduleRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_backup_schedules>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.ListBackupSchedules>.
+Accepts a C<Google::Spanner::Admin::Database::V1::BackupSchedule::ListBackupSchedulesRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::BackupSchedule::ListBackupSchedulesResponse> object.
+
+=item * B<internal_update_graph_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.admin.database.v1.DatabaseAdmin.InternalUpdateGraphOperation>.
+Accepts a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::InternalUpdateGraphOperationRequest> object (or hashref) and returns a C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::InternalUpdateGraphOperationResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreSourceType
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreSourceType> (e.g. C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreSourceType::TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreSourceType::TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreSourceType::BACKUP> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -1965,17 +2146,19 @@ ongoing update operations for the database.
 
 =back
 
-=head3 Enum: Database::State
+=head3 Enum: Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::Database::State
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::Database::State> (e.g. C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::Database::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::Database::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::Database::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::Database::State::READY> => C<2>
 
-=item * C<READY_OPTIMIZING> => C<3>
+=item * C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::Database::State::READY_OPTIMIZING> => C<3>
 
 =back
 
@@ -2695,17 +2878,19 @@ instance configs.
 
 =back
 
-=head3 Enum: RestoreDatabaseEncryptionConfig::EncryptionType
+=head3 Enum: Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreDatabaseEncryptionConfig::EncryptionType
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreDatabaseEncryptionConfig::EncryptionType> (e.g. C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreDatabaseEncryptionConfig::EncryptionType::ENCRYPTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENCRYPTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreDatabaseEncryptionConfig::EncryptionType::ENCRYPTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<USE_CONFIG_DEFAULT_OR_BACKUP_ENCRYPTION> => C<1>
+=item * C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreDatabaseEncryptionConfig::EncryptionType::USE_CONFIG_DEFAULT_OR_BACKUP_ENCRYPTION> => C<1>
 
-=item * C<GOOGLE_DEFAULT_ENCRYPTION> => C<2>
+=item * C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreDatabaseEncryptionConfig::EncryptionType::GOOGLE_DEFAULT_ENCRYPTION> => C<2>
 
-=item * C<CUSTOMER_MANAGED_ENCRYPTION> => C<3>
+=item * C<Google::Spanner::Admin::Database::V1::SpannerDatabaseAdmin::RestoreDatabaseEncryptionConfig::EncryptionType::CUSTOMER_MANAGED_ENCRYPTION> => C<3>
 
 =back
 

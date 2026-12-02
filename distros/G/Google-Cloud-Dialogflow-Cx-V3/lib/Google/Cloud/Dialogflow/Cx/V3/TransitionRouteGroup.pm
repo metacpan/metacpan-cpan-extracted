@@ -334,22 +334,6 @@ EOF
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::TransitionRouteGroupsClient ===
 package Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::TransitionRouteGroupsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::TransitionRouteGroupsClient
-
-Client stub representing the remote C<TransitionRouteGroups> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -464,11 +448,57 @@ Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup - Compiled Protocol Buff
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::TransitionRouteGroupsClient->new();
+    my $resp   = $client->list_transition_route_groups($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/transition_route_group.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::TransitionRouteGroupsClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.TransitionRouteGroups> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::TransitionRouteGroupsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_transition_route_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TransitionRouteGroups.ListTransitionRouteGroups>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::ListTransitionRouteGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::ListTransitionRouteGroupsResponse> object.
+
+=item * B<get_transition_route_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TransitionRouteGroups.GetTransitionRouteGroup>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::GetTransitionRouteGroupRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::TransitionRouteGroup> object.
+
+=item * B<create_transition_route_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TransitionRouteGroups.CreateTransitionRouteGroup>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::CreateTransitionRouteGroupRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::TransitionRouteGroup> object.
+
+=item * B<update_transition_route_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TransitionRouteGroups.UpdateTransitionRouteGroup>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::UpdateTransitionRouteGroupRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::TransitionRouteGroup> object.
+
+=item * B<delete_transition_route_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TransitionRouteGroups.DeleteTransitionRouteGroup>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TransitionRouteGroup::DeleteTransitionRouteGroupRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

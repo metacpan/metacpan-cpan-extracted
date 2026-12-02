@@ -706,6 +706,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Vectorsearch::V1::DataObjectSearchService::AggregationMethod ===
+{
+    package Google::Cloud::Vectorsearch::V1::DataObjectSearchService::AggregationMethod;
+    use constant {
+        AGGREGATION_METHOD_UNSPECIFIED => 0,
+        COUNT => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Vectorsearch::V1::DataObjectSearchService::OutputFields ===
@@ -769,7 +778,15 @@ EOF
     # Field: match_type Type: 14 (.google.cloud.vectorsearch.v1.TextQuery.MatchType)
     # Field: query_enhancement Type: 11 (.google.cloud.vectorsearch.v1.QueryEnhancement)
 
-# Enum: TextQuery::MatchType
+# Enum: Google::Cloud::Vectorsearch::V1::DataObjectSearchService::TextQuery::MatchType
+{
+    package Google::Cloud::Vectorsearch::V1::DataObjectSearchService::TextQuery::MatchType;
+    use constant {
+        MATCH_TYPE_UNSPECIFIED => 0,
+        TEXT => 1,
+        EXACT => 2,
+    };
+}
 our $TextQuery_MATCH_TYPE_UNSPECIFIED = 0;
 our $TextQuery_TEXT = 1;
 our $TextQuery_EXACT = 2;
@@ -784,7 +801,14 @@ our $TextQuery_EXACT = 2;
     # Field: op Type: 14 (.google.cloud.vectorsearch.v1.UnaryQuery.Operator)
     # Field: sub_query Type: 11 (.google.cloud.vectorsearch.v1.StructuredQuery)
 
-# Enum: UnaryQuery::Operator
+# Enum: Google::Cloud::Vectorsearch::V1::DataObjectSearchService::UnaryQuery::Operator
+{
+    package Google::Cloud::Vectorsearch::V1::DataObjectSearchService::UnaryQuery::Operator;
+    use constant {
+        OPERATOR_UNSPECIFIED => 0,
+        NOT => 1,
+    };
+}
 our $UnaryQuery_OPERATOR_UNSPECIFIED = 0;
 our $UnaryQuery_NOT = 1;
 
@@ -793,7 +817,15 @@ our $UnaryQuery_NOT = 1;
     # Field: op Type: 14 (.google.cloud.vectorsearch.v1.CombinedQuery.Operator)
     # Field: sub_queries Type: 11 (.google.cloud.vectorsearch.v1.StructuredQuery)
 
-# Enum: CombinedQuery::Operator
+# Enum: Google::Cloud::Vectorsearch::V1::DataObjectSearchService::CombinedQuery::Operator
+{
+    package Google::Cloud::Vectorsearch::V1::DataObjectSearchService::CombinedQuery::Operator;
+    use constant {
+        OPERATOR_UNSPECIFIED => 0,
+        AND => 1,
+        OR => 2,
+    };
+}
 our $CombinedQuery_OPERATOR_UNSPECIFIED = 0;
 our $CombinedQuery_AND = 1;
 our $CombinedQuery_OR = 2;
@@ -867,22 +899,6 @@ our $CombinedQuery_OR = 2;
 
 # === Service Client: Google::Cloud::Vectorsearch::V1::DataObjectSearchService::DataObjectSearchServiceClient ===
 package Google::Cloud::Vectorsearch::V1::DataObjectSearchService::DataObjectSearchServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Vectorsearch::V1::DataObjectSearchService::DataObjectSearchServiceClient
-
-Client stub representing the remote C<DataObjectSearchService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<vectorsearch.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -985,11 +1001,66 @@ Google::Cloud::Vectorsearch::V1::DataObjectSearchService - Compiled Protocol Buf
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Vectorsearch::V1::DataObjectSearchService::DataObjectSearchServiceClient->new();
+    my $resp   = $client->search_data_objects($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/vectorsearch/v1/data_object_search_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Vectorsearch::V1::DataObjectSearchService::DataObjectSearchServiceClient
+
+gRPC client stub for C<google.cloud.vectorsearch.v1.DataObjectSearchService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Vectorsearch::V1::DataObjectSearchService::DataObjectSearchServiceClient->new(
+        target      => 'vectorsearch.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<search_data_objects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.DataObjectSearchService.SearchDataObjects>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::SearchDataObjectsRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::SearchDataObjectsResponse> object.
+
+=item * B<query_data_objects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.DataObjectSearchService.QueryDataObjects>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::QueryDataObjectsRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::QueryDataObjectsResponse> object.
+
+=item * B<aggregate_data_objects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.DataObjectSearchService.AggregateDataObjects>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::AggregateDataObjectsRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::AggregateDataObjectsResponse> object.
+
+=item * B<batch_search_data_objects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vectorsearch.v1.DataObjectSearchService.BatchSearchDataObjects>.
+Accepts a C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::BatchSearchDataObjectsRequest> object (or hashref) and returns a C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::BatchSearchDataObjectsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Vectorsearch::V1::DataObjectSearchService::AggregationMethod
+
+Enum values are exposed as constants in C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::AggregationMethod> (e.g. C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::AggregationMethod::AGGREGATION_METHOD_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::AggregationMethod::AGGREGATION_METHOD_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::AggregationMethod::COUNT> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -1419,15 +1490,17 @@ Optional. The query enhancement settings to apply for this query.
 
 =back
 
-=head3 Enum: TextQuery::MatchType
+=head3 Enum: Google::Cloud::Vectorsearch::V1::DataObjectSearchService::TextQuery::MatchType
+
+Enum values are exposed as constants in C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::TextQuery::MatchType> (e.g. C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::TextQuery::MatchType::MATCH_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MATCH_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::TextQuery::MatchType::MATCH_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TEXT> => C<1>
+=item * C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::TextQuery::MatchType::TEXT> => C<1>
 
-=item * C<EXACT> => C<2>
+=item * C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::TextQuery::MatchType::EXACT> => C<2>
 
 =back
 
@@ -1482,13 +1555,15 @@ Required. The sub-query the operator is applied to.
 
 =back
 
-=head3 Enum: UnaryQuery::Operator
+=head3 Enum: Google::Cloud::Vectorsearch::V1::DataObjectSearchService::UnaryQuery::Operator
+
+Enum values are exposed as constants in C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::UnaryQuery::Operator> (e.g. C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::UnaryQuery::Operator::OPERATOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::UnaryQuery::Operator::OPERATOR_UNSPECIFIED> => C<0>
 
-=item * C<NOT> => C<1>
+=item * C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::UnaryQuery::Operator::NOT> => C<1>
 
 =back
 
@@ -1516,15 +1591,17 @@ Required. The sub-queries to be combined.
 
 =back
 
-=head3 Enum: CombinedQuery::Operator
+=head3 Enum: Google::Cloud::Vectorsearch::V1::DataObjectSearchService::CombinedQuery::Operator
+
+Enum values are exposed as constants in C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::CombinedQuery::Operator> (e.g. C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::CombinedQuery::Operator::OPERATOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::CombinedQuery::Operator::OPERATOR_UNSPECIFIED> => C<0>
 
-=item * C<AND> => C<1>
+=item * C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::CombinedQuery::Operator::AND> => C<1>
 
-=item * C<OR> => C<2>
+=item * C<Google::Cloud::Vectorsearch::V1::DataObjectSearchService::CombinedQuery::Operator::OR> => C<2>
 
 =back
 

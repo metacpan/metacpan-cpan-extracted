@@ -90,7 +90,15 @@ EOF
     # Field: name Type: 9 ()
     # Field: vpcsc_policy Type: 14 (.google.devtools.artifactregistry.v1.VPCSCConfig.VPCSCPolicy)
 
-# Enum: VPCSCConfig::VPCSCPolicy
+# Enum: Google::Devtools::Artifactregistry::V1::VpcscConfig::VPCSCConfig::VPCSCPolicy
+{
+    package Google::Devtools::Artifactregistry::V1::VpcscConfig::VPCSCConfig::VPCSCPolicy;
+    use constant {
+        VPCSC_POLICY_UNSPECIFIED => 0,
+        DENY => 1,
+        ALLOW => 2,
+    };
+}
 our $VPCSCConfig_VPCSC_POLICY_UNSPECIFIED = 0;
 our $VPCSCConfig_DENY = 1;
 our $VPCSCConfig_ALLOW = 2;
@@ -172,15 +180,17 @@ the Remote Repository (Allow/Deny).
 
 =back
 
-=head3 Enum: VPCSCConfig::VPCSCPolicy
+=head3 Enum: Google::Devtools::Artifactregistry::V1::VpcscConfig::VPCSCConfig::VPCSCPolicy
+
+Enum values are exposed as constants in C<Google::Devtools::Artifactregistry::V1::VpcscConfig::VPCSCConfig::VPCSCPolicy> (e.g. C<Google::Devtools::Artifactregistry::V1::VpcscConfig::VPCSCConfig::VPCSCPolicy::VPCSC_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VPCSC_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Artifactregistry::V1::VpcscConfig::VPCSCConfig::VPCSCPolicy::VPCSC_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<DENY> => C<1>
+=item * C<Google::Devtools::Artifactregistry::V1::VpcscConfig::VPCSCConfig::VPCSCPolicy::DENY> => C<1>
 
-=item * C<ALLOW> => C<2>
+=item * C<Google::Devtools::Artifactregistry::V1::VpcscConfig::VPCSCConfig::VPCSCPolicy::ALLOW> => C<2>
 
 =back
 

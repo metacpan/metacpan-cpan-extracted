@@ -100,7 +100,18 @@ EOF
     # Field: entitlement_id Type: 9 ()
     # Field: state Type: 14 (.google.cloud.oracledatabase.v1.Entitlement.State)
 
-# Enum: Entitlement::State
+# Enum: Google::Cloud::Oracledatabase::V1::Entitlement::Entitlement::State
+{
+    package Google::Cloud::Oracledatabase::V1::Entitlement::Entitlement::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACCOUNT_NOT_LINKED => 1,
+        ACCOUNT_NOT_ACTIVE => 2,
+        ACTIVE => 3,
+        ACCOUNT_SUSPENDED => 4,
+        NOT_APPROVED_IN_PRIVATE_MARKETPLACE => 5,
+    };
+}
 our $Entitlement_STATE_UNSPECIFIED = 0;
 our $Entitlement_ACCOUNT_NOT_LINKED = 1;
 our $Entitlement_ACCOUNT_NOT_ACTIVE = 2;
@@ -191,21 +202,23 @@ Output only. Entitlement State.
 
 =back
 
-=head3 Enum: Entitlement::State
+=head3 Enum: Google::Cloud::Oracledatabase::V1::Entitlement::Entitlement::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::Entitlement::Entitlement::State> (e.g. C<Google::Cloud::Oracledatabase::V1::Entitlement::Entitlement::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::Entitlement::Entitlement::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACCOUNT_NOT_LINKED> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::Entitlement::Entitlement::State::ACCOUNT_NOT_LINKED> => C<1>
 
-=item * C<ACCOUNT_NOT_ACTIVE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::Entitlement::Entitlement::State::ACCOUNT_NOT_ACTIVE> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::Entitlement::Entitlement::State::ACTIVE> => C<3>
 
-=item * C<ACCOUNT_SUSPENDED> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::Entitlement::Entitlement::State::ACCOUNT_SUSPENDED> => C<4>
 
-=item * C<NOT_APPROVED_IN_PRIVATE_MARKETPLACE> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::Entitlement::Entitlement::State::NOT_APPROVED_IN_PRIVATE_MARKETPLACE> => C<5>
 
 =back
 

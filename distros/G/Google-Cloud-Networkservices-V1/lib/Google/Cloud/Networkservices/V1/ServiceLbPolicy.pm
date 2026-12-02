@@ -273,18 +273,43 @@ EOF
     # Field: failover_config Type: 11 (.google.cloud.networkservices.v1.ServiceLbPolicy.FailoverConfig)
     # Field: isolation_config Type: 11 (.google.cloud.networkservices.v1.ServiceLbPolicy.IsolationConfig)
 
-# Enum: ServiceLbPolicy::LoadBalancingAlgorithm
+# Enum: Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::LoadBalancingAlgorithm
+{
+    package Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::LoadBalancingAlgorithm;
+    use constant {
+        LOAD_BALANCING_ALGORITHM_UNSPECIFIED => 0,
+        SPRAY_TO_WORLD => 3,
+        SPRAY_TO_REGION => 4,
+        WATERFALL_BY_REGION => 5,
+        WATERFALL_BY_ZONE => 6,
+    };
+}
 our $ServiceLbPolicy_LOAD_BALANCING_ALGORITHM_UNSPECIFIED = 0;
 our $ServiceLbPolicy_SPRAY_TO_WORLD = 3;
 our $ServiceLbPolicy_SPRAY_TO_REGION = 4;
 our $ServiceLbPolicy_WATERFALL_BY_REGION = 5;
 our $ServiceLbPolicy_WATERFALL_BY_ZONE = 6;
 
-# Enum: ServiceLbPolicy::IsolationGranularity
+# Enum: Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationGranularity
+{
+    package Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationGranularity;
+    use constant {
+        ISOLATION_GRANULARITY_UNSPECIFIED => 0,
+        REGION => 1,
+    };
+}
 our $ServiceLbPolicy_ISOLATION_GRANULARITY_UNSPECIFIED = 0;
 our $ServiceLbPolicy_REGION = 1;
 
-# Enum: ServiceLbPolicy::IsolationMode
+# Enum: Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationMode
+{
+    package Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationMode;
+    use constant {
+        ISOLATION_MODE_UNSPECIFIED => 0,
+        NEAREST => 1,
+        STRICT => 2,
+    };
+}
 our $ServiceLbPolicy_ISOLATION_MODE_UNSPECIFIED = 0;
 our $ServiceLbPolicy_NEAREST = 1;
 our $ServiceLbPolicy_STRICT = 2;
@@ -431,41 +456,47 @@ Backend Service.
 
 =back
 
-=head3 Enum: ServiceLbPolicy::LoadBalancingAlgorithm
+=head3 Enum: Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::LoadBalancingAlgorithm
+
+Enum values are exposed as constants in C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::LoadBalancingAlgorithm> (e.g. C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::LoadBalancingAlgorithm::LOAD_BALANCING_ALGORITHM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOAD_BALANCING_ALGORITHM_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::LoadBalancingAlgorithm::LOAD_BALANCING_ALGORITHM_UNSPECIFIED> => C<0>
 
-=item * C<SPRAY_TO_WORLD> => C<3>
+=item * C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::LoadBalancingAlgorithm::SPRAY_TO_WORLD> => C<3>
 
-=item * C<SPRAY_TO_REGION> => C<4>
+=item * C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::LoadBalancingAlgorithm::SPRAY_TO_REGION> => C<4>
 
-=item * C<WATERFALL_BY_REGION> => C<5>
+=item * C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::LoadBalancingAlgorithm::WATERFALL_BY_REGION> => C<5>
 
-=item * C<WATERFALL_BY_ZONE> => C<6>
+=item * C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::LoadBalancingAlgorithm::WATERFALL_BY_ZONE> => C<6>
 
 =back
 
-=head3 Enum: ServiceLbPolicy::IsolationGranularity
+=head3 Enum: Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationGranularity
+
+Enum values are exposed as constants in C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationGranularity> (e.g. C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationGranularity::ISOLATION_GRANULARITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ISOLATION_GRANULARITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationGranularity::ISOLATION_GRANULARITY_UNSPECIFIED> => C<0>
 
-=item * C<REGION> => C<1>
+=item * C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationGranularity::REGION> => C<1>
 
 =back
 
-=head3 Enum: ServiceLbPolicy::IsolationMode
+=head3 Enum: Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationMode> (e.g. C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationMode::ISOLATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ISOLATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationMode::ISOLATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<NEAREST> => C<1>
+=item * C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationMode::NEAREST> => C<1>
 
-=item * C<STRICT> => C<2>
+=item * C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy::IsolationMode::STRICT> => C<2>
 
 =back
 

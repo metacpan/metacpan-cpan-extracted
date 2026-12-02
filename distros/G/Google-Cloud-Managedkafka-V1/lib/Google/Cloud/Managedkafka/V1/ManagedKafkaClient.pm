@@ -11,10 +11,10 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Managedkafka::V1::Resources;
-use Google::Cloud::Managedkafka::V1::ManagedKafkaConnect;
 use Google::Cloud::Managedkafka::V1::ManagedKafka;
+use Google::Cloud::Managedkafka::V1::ManagedKafkaConnect;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

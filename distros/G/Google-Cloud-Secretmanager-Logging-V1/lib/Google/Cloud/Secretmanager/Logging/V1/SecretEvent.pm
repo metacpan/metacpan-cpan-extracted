@@ -81,7 +81,21 @@ EOF
     # Field: type Type: 14 (.google.cloud.secretmanager.logging.v1.SecretEvent.EventType)
     # Field: log_message Type: 9 ()
 
-# Enum: SecretEvent::EventType
+# Enum: Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType
+{
+    package Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        EXPIRES_IN_30_DAYS => 1,
+        EXPIRES_IN_7_DAYS => 2,
+        EXPIRES_IN_1_DAY => 3,
+        EXPIRES_IN_6_HOURS => 4,
+        EXPIRES_IN_1_HOUR => 5,
+        EXPIRED => 6,
+        TOPIC_NOT_FOUND => 7,
+        TOPIC_PERMISSION_DENIED => 8,
+    };
+}
 our $SecretEvent_EVENT_TYPE_UNSPECIFIED = 0;
 our $SecretEvent_EXPIRES_IN_30_DAYS = 1;
 our $SecretEvent_EXPIRES_IN_7_DAYS = 2;
@@ -160,27 +174,29 @@ Human readable message describing the event
 
 =back
 
-=head3 Enum: SecretEvent::EventType
+=head3 Enum: Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType> (e.g. C<Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<EXPIRES_IN_30_DAYS> => C<1>
+=item * C<Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType::EXPIRES_IN_30_DAYS> => C<1>
 
-=item * C<EXPIRES_IN_7_DAYS> => C<2>
+=item * C<Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType::EXPIRES_IN_7_DAYS> => C<2>
 
-=item * C<EXPIRES_IN_1_DAY> => C<3>
+=item * C<Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType::EXPIRES_IN_1_DAY> => C<3>
 
-=item * C<EXPIRES_IN_6_HOURS> => C<4>
+=item * C<Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType::EXPIRES_IN_6_HOURS> => C<4>
 
-=item * C<EXPIRES_IN_1_HOUR> => C<5>
+=item * C<Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType::EXPIRES_IN_1_HOUR> => C<5>
 
-=item * C<EXPIRED> => C<6>
+=item * C<Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType::EXPIRED> => C<6>
 
-=item * C<TOPIC_NOT_FOUND> => C<7>
+=item * C<Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType::TOPIC_NOT_FOUND> => C<7>
 
-=item * C<TOPIC_PERMISSION_DENIED> => C<8>
+=item * C<Google::Cloud::Secretmanager::Logging::V1::SecretEvent::SecretEvent::EventType::TOPIC_PERMISSION_DENIED> => C<8>
 
 =back
 

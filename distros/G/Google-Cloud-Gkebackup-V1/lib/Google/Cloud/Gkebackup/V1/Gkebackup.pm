@@ -1621,22 +1621,6 @@ EOF
 # === Service Client: Google::Cloud::Gkebackup::V1::Gkebackup::BackupForGKEClient ===
 package Google::Cloud::Gkebackup::V1::Gkebackup::BackupForGKEClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Gkebackup::V1::Gkebackup::BackupForGKEClient
-
-Client stub representing the remote C<BackupForGKE> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<gkebackup.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -2194,11 +2178,227 @@ Google::Cloud::Gkebackup::V1::Gkebackup - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Gkebackup::V1::Gkebackup::BackupForGKEClient->new();
+    my $resp   = $client->create_backup_plan($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/gkebackup/v1/gkebackup.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Gkebackup::V1::Gkebackup::BackupForGKEClient
+
+gRPC client stub for C<google.cloud.gkebackup.v1.BackupForGKE> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Gkebackup::V1::Gkebackup::BackupForGKEClient->new(
+        target      => 'gkebackup.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_backup_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.CreateBackupPlan>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::CreateBackupPlanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backup_plans>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.ListBackupPlans>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListBackupPlansRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListBackupPlansResponse> object.
+
+=item * B<get_backup_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.GetBackupPlan>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::GetBackupPlanRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan> object.
+
+=item * B<update_backup_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.UpdateBackupPlan>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::UpdateBackupPlanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backup_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.DeleteBackupPlan>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::DeleteBackupPlanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_backup_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.CreateBackupChannel>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::CreateBackupChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backup_channels>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.ListBackupChannels>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListBackupChannelsRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListBackupChannelsResponse> object.
+
+=item * B<get_backup_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.GetBackupChannel>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::GetBackupChannelRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::BackupChannel::BackupChannel> object.
+
+=item * B<update_backup_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.UpdateBackupChannel>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::UpdateBackupChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backup_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.DeleteBackupChannel>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::DeleteBackupChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backup_plan_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.ListBackupPlanBindings>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListBackupPlanBindingsRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListBackupPlanBindingsResponse> object.
+
+=item * B<get_backup_plan_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.GetBackupPlanBinding>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::GetBackupPlanBindingRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::BackupPlanBinding::BackupPlanBinding> object.
+
+=item * B<create_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.CreateBackup>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::CreateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.ListBackups>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListBackupsRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListBackupsResponse> object.
+
+=item * B<get_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.GetBackup>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::GetBackupRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Backup::Backup> object.
+
+=item * B<update_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.UpdateBackup>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::UpdateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.DeleteBackup>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::DeleteBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_volume_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.ListVolumeBackups>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListVolumeBackupsRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListVolumeBackupsResponse> object.
+
+=item * B<get_volume_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.GetVolumeBackup>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::GetVolumeBackupRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup> object.
+
+=item * B<create_restore_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.CreateRestorePlan>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::CreateRestorePlanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_restore_plans>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.ListRestorePlans>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListRestorePlansRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListRestorePlansResponse> object.
+
+=item * B<get_restore_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.GetRestorePlan>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::GetRestorePlanRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::RestorePlan::RestorePlan> object.
+
+=item * B<update_restore_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.UpdateRestorePlan>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::UpdateRestorePlanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_restore_plan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.DeleteRestorePlan>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::DeleteRestorePlanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_restore_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.CreateRestoreChannel>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::CreateRestoreChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_restore_channels>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.ListRestoreChannels>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListRestoreChannelsRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListRestoreChannelsResponse> object.
+
+=item * B<get_restore_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.GetRestoreChannel>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::GetRestoreChannelRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::RestoreChannel::RestoreChannel> object.
+
+=item * B<update_restore_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.UpdateRestoreChannel>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::UpdateRestoreChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_restore_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.DeleteRestoreChannel>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::DeleteRestoreChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_restore_plan_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.ListRestorePlanBindings>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListRestorePlanBindingsRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListRestorePlanBindingsResponse> object.
+
+=item * B<get_restore_plan_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.GetRestorePlanBinding>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::GetRestorePlanBindingRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::RestorePlanBinding::RestorePlanBinding> object.
+
+=item * B<create_restore>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.CreateRestore>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::CreateRestoreRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_restores>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.ListRestores>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListRestoresRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListRestoresResponse> object.
+
+=item * B<get_restore>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.GetRestore>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::GetRestoreRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Restore::Restore> object.
+
+=item * B<update_restore>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.UpdateRestore>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::UpdateRestoreRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_restore>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.DeleteRestore>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::DeleteRestoreRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_volume_restores>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.ListVolumeRestores>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListVolumeRestoresRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Gkebackup::ListVolumeRestoresResponse> object.
+
+=item * B<get_volume_restore>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.GetVolumeRestore>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::GetVolumeRestoreRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore> object.
+
+=item * B<get_backup_index_download_url>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkebackup.v1.BackupForGKE.GetBackupIndexDownloadUrl>.
+Accepts a C<Google::Cloud::Gkebackup::V1::Gkebackup::GetBackupIndexDownloadUrlRequest> object (or hashref) and returns a C<Google::Cloud::Gkebackup::V1::Gkebackup::GetBackupIndexDownloadUrlResponse> object.
+
+=back
 
 =head1 MESSAGES
 

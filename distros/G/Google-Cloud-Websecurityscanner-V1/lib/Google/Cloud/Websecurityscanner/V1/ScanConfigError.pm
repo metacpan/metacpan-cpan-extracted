@@ -183,7 +183,54 @@ EOF
     # Field: code Type: 14 (.google.cloud.websecurityscanner.v1.ScanConfigError.Code)
     # Field: field_name Type: 9 ()
 
-# Enum: ScanConfigError::Code
+# Enum: Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code
+{
+    package Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        OK => 0,
+        INTERNAL_ERROR => 1,
+        APPENGINE_API_BACKEND_ERROR => 2,
+        APPENGINE_API_NOT_ACCESSIBLE => 3,
+        APPENGINE_DEFAULT_HOST_MISSING => 4,
+        CANNOT_USE_GOOGLE_COM_ACCOUNT => 6,
+        CANNOT_USE_OWNER_ACCOUNT => 7,
+        COMPUTE_API_BACKEND_ERROR => 8,
+        COMPUTE_API_NOT_ACCESSIBLE => 9,
+        CUSTOM_LOGIN_URL_DOES_NOT_BELONG_TO_CURRENT_PROJECT => 10,
+        CUSTOM_LOGIN_URL_MALFORMED => 11,
+        CUSTOM_LOGIN_URL_MAPPED_TO_NON_ROUTABLE_ADDRESS => 12,
+        CUSTOM_LOGIN_URL_MAPPED_TO_UNRESERVED_ADDRESS => 13,
+        CUSTOM_LOGIN_URL_HAS_NON_ROUTABLE_IP_ADDRESS => 14,
+        CUSTOM_LOGIN_URL_HAS_UNRESERVED_IP_ADDRESS => 15,
+        DUPLICATE_SCAN_NAME => 16,
+        INVALID_FIELD_VALUE => 18,
+        FAILED_TO_AUTHENTICATE_TO_TARGET => 19,
+        FINDING_TYPE_UNSPECIFIED => 20,
+        FORBIDDEN_TO_SCAN_COMPUTE => 21,
+        FORBIDDEN_UPDATE_TO_MANAGED_SCAN => 43,
+        MALFORMED_FILTER => 22,
+        MALFORMED_RESOURCE_NAME => 23,
+        PROJECT_INACTIVE => 24,
+        REQUIRED_FIELD => 25,
+        RESOURCE_NAME_INCONSISTENT => 26,
+        SCAN_ALREADY_RUNNING => 27,
+        SCAN_NOT_RUNNING => 28,
+        SEED_URL_DOES_NOT_BELONG_TO_CURRENT_PROJECT => 29,
+        SEED_URL_MALFORMED => 30,
+        SEED_URL_MAPPED_TO_NON_ROUTABLE_ADDRESS => 31,
+        SEED_URL_MAPPED_TO_UNRESERVED_ADDRESS => 32,
+        SEED_URL_HAS_NON_ROUTABLE_IP_ADDRESS => 33,
+        SEED_URL_HAS_UNRESERVED_IP_ADDRESS => 35,
+        SERVICE_ACCOUNT_NOT_CONFIGURED => 36,
+        TOO_MANY_SCANS => 37,
+        UNABLE_TO_RESOLVE_PROJECT_INFO => 38,
+        UNSUPPORTED_BLACKLIST_PATTERN_FORMAT => 39,
+        UNSUPPORTED_FILTER => 40,
+        UNSUPPORTED_FINDING_TYPE => 41,
+        UNSUPPORTED_URL_SCHEME => 42,
+    };
+}
 our $ScanConfigError_CODE_UNSPECIFIED = 0;
 our $ScanConfigError_OK = 0;
 our $ScanConfigError_INTERNAL_ERROR = 1;
@@ -294,93 +341,95 @@ future.
 
 =back
 
-=head3 Enum: ScanConfigError::Code
+=head3 Enum: Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code> (e.g. C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<OK> => C<0>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::OK> => C<0>
 
-=item * C<INTERNAL_ERROR> => C<1>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::INTERNAL_ERROR> => C<1>
 
-=item * C<APPENGINE_API_BACKEND_ERROR> => C<2>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::APPENGINE_API_BACKEND_ERROR> => C<2>
 
-=item * C<APPENGINE_API_NOT_ACCESSIBLE> => C<3>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::APPENGINE_API_NOT_ACCESSIBLE> => C<3>
 
-=item * C<APPENGINE_DEFAULT_HOST_MISSING> => C<4>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::APPENGINE_DEFAULT_HOST_MISSING> => C<4>
 
-=item * C<CANNOT_USE_GOOGLE_COM_ACCOUNT> => C<6>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::CANNOT_USE_GOOGLE_COM_ACCOUNT> => C<6>
 
-=item * C<CANNOT_USE_OWNER_ACCOUNT> => C<7>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::CANNOT_USE_OWNER_ACCOUNT> => C<7>
 
-=item * C<COMPUTE_API_BACKEND_ERROR> => C<8>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::COMPUTE_API_BACKEND_ERROR> => C<8>
 
-=item * C<COMPUTE_API_NOT_ACCESSIBLE> => C<9>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::COMPUTE_API_NOT_ACCESSIBLE> => C<9>
 
-=item * C<CUSTOM_LOGIN_URL_DOES_NOT_BELONG_TO_CURRENT_PROJECT> => C<10>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::CUSTOM_LOGIN_URL_DOES_NOT_BELONG_TO_CURRENT_PROJECT> => C<10>
 
-=item * C<CUSTOM_LOGIN_URL_MALFORMED> => C<11>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::CUSTOM_LOGIN_URL_MALFORMED> => C<11>
 
-=item * C<CUSTOM_LOGIN_URL_MAPPED_TO_NON_ROUTABLE_ADDRESS> => C<12>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::CUSTOM_LOGIN_URL_MAPPED_TO_NON_ROUTABLE_ADDRESS> => C<12>
 
-=item * C<CUSTOM_LOGIN_URL_MAPPED_TO_UNRESERVED_ADDRESS> => C<13>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::CUSTOM_LOGIN_URL_MAPPED_TO_UNRESERVED_ADDRESS> => C<13>
 
-=item * C<CUSTOM_LOGIN_URL_HAS_NON_ROUTABLE_IP_ADDRESS> => C<14>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::CUSTOM_LOGIN_URL_HAS_NON_ROUTABLE_IP_ADDRESS> => C<14>
 
-=item * C<CUSTOM_LOGIN_URL_HAS_UNRESERVED_IP_ADDRESS> => C<15>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::CUSTOM_LOGIN_URL_HAS_UNRESERVED_IP_ADDRESS> => C<15>
 
-=item * C<DUPLICATE_SCAN_NAME> => C<16>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::DUPLICATE_SCAN_NAME> => C<16>
 
-=item * C<INVALID_FIELD_VALUE> => C<18>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::INVALID_FIELD_VALUE> => C<18>
 
-=item * C<FAILED_TO_AUTHENTICATE_TO_TARGET> => C<19>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::FAILED_TO_AUTHENTICATE_TO_TARGET> => C<19>
 
-=item * C<FINDING_TYPE_UNSPECIFIED> => C<20>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::FINDING_TYPE_UNSPECIFIED> => C<20>
 
-=item * C<FORBIDDEN_TO_SCAN_COMPUTE> => C<21>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::FORBIDDEN_TO_SCAN_COMPUTE> => C<21>
 
-=item * C<FORBIDDEN_UPDATE_TO_MANAGED_SCAN> => C<43>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::FORBIDDEN_UPDATE_TO_MANAGED_SCAN> => C<43>
 
-=item * C<MALFORMED_FILTER> => C<22>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::MALFORMED_FILTER> => C<22>
 
-=item * C<MALFORMED_RESOURCE_NAME> => C<23>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::MALFORMED_RESOURCE_NAME> => C<23>
 
-=item * C<PROJECT_INACTIVE> => C<24>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::PROJECT_INACTIVE> => C<24>
 
-=item * C<REQUIRED_FIELD> => C<25>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::REQUIRED_FIELD> => C<25>
 
-=item * C<RESOURCE_NAME_INCONSISTENT> => C<26>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::RESOURCE_NAME_INCONSISTENT> => C<26>
 
-=item * C<SCAN_ALREADY_RUNNING> => C<27>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::SCAN_ALREADY_RUNNING> => C<27>
 
-=item * C<SCAN_NOT_RUNNING> => C<28>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::SCAN_NOT_RUNNING> => C<28>
 
-=item * C<SEED_URL_DOES_NOT_BELONG_TO_CURRENT_PROJECT> => C<29>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::SEED_URL_DOES_NOT_BELONG_TO_CURRENT_PROJECT> => C<29>
 
-=item * C<SEED_URL_MALFORMED> => C<30>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::SEED_URL_MALFORMED> => C<30>
 
-=item * C<SEED_URL_MAPPED_TO_NON_ROUTABLE_ADDRESS> => C<31>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::SEED_URL_MAPPED_TO_NON_ROUTABLE_ADDRESS> => C<31>
 
-=item * C<SEED_URL_MAPPED_TO_UNRESERVED_ADDRESS> => C<32>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::SEED_URL_MAPPED_TO_UNRESERVED_ADDRESS> => C<32>
 
-=item * C<SEED_URL_HAS_NON_ROUTABLE_IP_ADDRESS> => C<33>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::SEED_URL_HAS_NON_ROUTABLE_IP_ADDRESS> => C<33>
 
-=item * C<SEED_URL_HAS_UNRESERVED_IP_ADDRESS> => C<35>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::SEED_URL_HAS_UNRESERVED_IP_ADDRESS> => C<35>
 
-=item * C<SERVICE_ACCOUNT_NOT_CONFIGURED> => C<36>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::SERVICE_ACCOUNT_NOT_CONFIGURED> => C<36>
 
-=item * C<TOO_MANY_SCANS> => C<37>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::TOO_MANY_SCANS> => C<37>
 
-=item * C<UNABLE_TO_RESOLVE_PROJECT_INFO> => C<38>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::UNABLE_TO_RESOLVE_PROJECT_INFO> => C<38>
 
-=item * C<UNSUPPORTED_BLACKLIST_PATTERN_FORMAT> => C<39>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::UNSUPPORTED_BLACKLIST_PATTERN_FORMAT> => C<39>
 
-=item * C<UNSUPPORTED_FILTER> => C<40>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::UNSUPPORTED_FILTER> => C<40>
 
-=item * C<UNSUPPORTED_FINDING_TYPE> => C<41>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::UNSUPPORTED_FINDING_TYPE> => C<41>
 
-=item * C<UNSUPPORTED_URL_SCHEME> => C<42>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfigError::ScanConfigError::Code::UNSUPPORTED_URL_SCHEME> => C<42>
 
 =back
 

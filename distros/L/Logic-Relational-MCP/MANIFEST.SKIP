@@ -1,0 +1,10 @@
+^\.perltidyrc$
+^\.perlcriticrc$
+^\.git/
+^blib/
+^pm_to_blib$
+^Makefile$
+^Makefile\.old$
+^MYMETA\.
+^Logic-Relational-MCP-.*\.tar\.gz$
+\.bak$

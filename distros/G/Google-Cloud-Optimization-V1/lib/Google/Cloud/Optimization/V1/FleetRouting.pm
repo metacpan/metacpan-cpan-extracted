@@ -2852,12 +2852,28 @@ EOF
     # Field: label Type: 9 ()
     # Field: populate_travel_step_polylines Type: 8 ()
 
-# Enum: OptimizeToursRequest::SolvingMode
+# Enum: Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SolvingMode
+{
+    package Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SolvingMode;
+    use constant {
+        DEFAULT_SOLVE => 0,
+        VALIDATE_ONLY => 1,
+        DETECT_SOME_INFEASIBLE_SHIPMENTS => 2,
+    };
+}
 our $OptimizeToursRequest_DEFAULT_SOLVE = 0;
 our $OptimizeToursRequest_VALIDATE_ONLY = 1;
 our $OptimizeToursRequest_DETECT_SOME_INFEASIBLE_SHIPMENTS = 2;
 
-# Enum: OptimizeToursRequest::SearchMode
+# Enum: Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SearchMode
+{
+    package Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SearchMode;
+    use constant {
+        SEARCH_MODE_UNSPECIFIED => 0,
+        RETURN_FAST => 1,
+        CONSUME_ALL_AVAILABLE_TIME => 2,
+    };
+}
 our $OptimizeToursRequest_SEARCH_MODE_UNSPECIFIED = 0;
 our $OptimizeToursRequest_RETURN_FAST = 1;
 our $OptimizeToursRequest_CONSUME_ALL_AVAILABLE_TIME = 2;
@@ -2918,7 +2934,15 @@ our $OptimizeToursRequest_CONSUME_ALL_AVAILABLE_TIME = 2;
     # Field: types Type: 9 ()
     # Field: incompatibility_mode Type: 14 (.google.cloud.optimization.v1.ShipmentTypeIncompatibility.IncompatibilityMode)
 
-# Enum: ShipmentTypeIncompatibility::IncompatibilityMode
+# Enum: Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeIncompatibility::IncompatibilityMode
+{
+    package Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeIncompatibility::IncompatibilityMode;
+    use constant {
+        INCOMPATIBILITY_MODE_UNSPECIFIED => 0,
+        NOT_PERFORMED_BY_SAME_VEHICLE => 1,
+        NOT_IN_SAME_VEHICLE_SIMULTANEOUSLY => 2,
+    };
+}
 our $ShipmentTypeIncompatibility_INCOMPATIBILITY_MODE_UNSPECIFIED = 0;
 our $ShipmentTypeIncompatibility_NOT_PERFORMED_BY_SAME_VEHICLE = 1;
 our $ShipmentTypeIncompatibility_NOT_IN_SAME_VEHICLE_SIMULTANEOUSLY = 2;
@@ -2929,7 +2953,16 @@ our $ShipmentTypeIncompatibility_NOT_IN_SAME_VEHICLE_SIMULTANEOUSLY = 2;
     # Field: dependent_shipment_types Type: 9 ()
     # Field: requirement_mode Type: 14 (.google.cloud.optimization.v1.ShipmentTypeRequirement.RequirementMode)
 
-# Enum: ShipmentTypeRequirement::RequirementMode
+# Enum: Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeRequirement::RequirementMode
+{
+    package Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeRequirement::RequirementMode;
+    use constant {
+        REQUIREMENT_MODE_UNSPECIFIED => 0,
+        PERFORMED_BY_SAME_VEHICLE => 1,
+        IN_SAME_VEHICLE_AT_PICKUP_TIME => 2,
+        IN_SAME_VEHICLE_AT_DELIVERY_TIME => 3,
+    };
+}
 our $ShipmentTypeRequirement_REQUIREMENT_MODE_UNSPECIFIED = 0;
 our $ShipmentTypeRequirement_PERFORMED_BY_SAME_VEHICLE = 1;
 our $ShipmentTypeRequirement_IN_SAME_VEHICLE_AT_PICKUP_TIME = 2;
@@ -2974,12 +3007,28 @@ our $ShipmentTypeRequirement_IN_SAME_VEHICLE_AT_DELIVERY_TIME = 3;
     # Field: start_load_intervals Type: 11 (.google.cloud.optimization.v1.CapacityQuantityInterval)
     # Field: end_load_intervals Type: 11 (.google.cloud.optimization.v1.CapacityQuantityInterval)
 
-# Enum: Vehicle::TravelMode
+# Enum: Google::Cloud::Optimization::V1::FleetRouting::Vehicle::TravelMode
+{
+    package Google::Cloud::Optimization::V1::FleetRouting::Vehicle::TravelMode;
+    use constant {
+        TRAVEL_MODE_UNSPECIFIED => 0,
+        DRIVING => 1,
+        WALKING => 2,
+    };
+}
 our $Vehicle_TRAVEL_MODE_UNSPECIFIED = 0;
 our $Vehicle_DRIVING = 1;
 our $Vehicle_WALKING = 2;
 
-# Enum: Vehicle::UnloadingPolicy
+# Enum: Google::Cloud::Optimization::V1::FleetRouting::Vehicle::UnloadingPolicy
+{
+    package Google::Cloud::Optimization::V1::FleetRouting::Vehicle::UnloadingPolicy;
+    use constant {
+        UNLOADING_POLICY_UNSPECIFIED => 0,
+        LAST_IN_FIRST_OUT => 1,
+        FIRST_IN_FIRST_OUT => 2,
+    };
+}
 our $Vehicle_UNLOADING_POLICY_UNSPECIFIED = 0;
 our $Vehicle_LAST_IN_FIRST_OUT = 1;
 our $Vehicle_FIRST_IN_FIRST_OUT = 2;
@@ -3094,22 +3143,6 @@ our $Vehicle_FIRST_IN_FIRST_OUT = 2;
 # === Service Client: Google::Cloud::Optimization::V1::FleetRouting::FleetRoutingClient ===
 package Google::Cloud::Optimization::V1::FleetRouting::FleetRoutingClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Optimization::V1::FleetRouting::FleetRoutingClient
-
-Client stub representing the remote C<FleetRouting> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<optimization.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -3186,11 +3219,42 @@ Google::Cloud::Optimization::V1::FleetRouting - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Optimization::V1::FleetRouting::FleetRoutingClient->new();
+    my $resp   = $client->optimize_tours($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/optimization/v1/fleet_routing.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Optimization::V1::FleetRouting::FleetRoutingClient
+
+gRPC client stub for C<google.cloud.optimization.v1.FleetRouting> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Optimization::V1::FleetRouting::FleetRoutingClient->new(
+        target      => 'optimization.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<optimize_tours>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.optimization.v1.FleetRouting.OptimizeTours>.
+Accepts a C<Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest> object (or hashref) and returns a C<Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursResponse> object.
+
+=item * B<batch_optimize_tours>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.optimization.v1.FleetRouting.BatchOptimizeTours>.
+Accepts a C<Google::Cloud::Optimization::V1::FleetRouting::BatchOptimizeToursRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -3468,27 +3532,31 @@ deprecated `travel_steps`.
 
 =back
 
-=head3 Enum: OptimizeToursRequest::SolvingMode
+=head3 Enum: Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SolvingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SolvingMode> (e.g. C<Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SolvingMode::DEFAULT_SOLVE>).
 
 =over 4
 
-=item * C<DEFAULT_SOLVE> => C<0>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SolvingMode::DEFAULT_SOLVE> => C<0>
 
-=item * C<VALIDATE_ONLY> => C<1>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SolvingMode::VALIDATE_ONLY> => C<1>
 
-=item * C<DETECT_SOME_INFEASIBLE_SHIPMENTS> => C<2>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SolvingMode::DETECT_SOME_INFEASIBLE_SHIPMENTS> => C<2>
 
 =back
 
-=head3 Enum: OptimizeToursRequest::SearchMode
+=head3 Enum: Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SearchMode
+
+Enum values are exposed as constants in C<Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SearchMode> (e.g. C<Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SearchMode::SEARCH_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEARCH_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SearchMode::SEARCH_MODE_UNSPECIFIED> => C<0>
 
-=item * C<RETURN_FAST> => C<1>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SearchMode::RETURN_FAST> => C<1>
 
-=item * C<CONSUME_ALL_AVAILABLE_TIME> => C<2>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::OptimizeToursRequest::SearchMode::CONSUME_ALL_AVAILABLE_TIME> => C<2>
 
 =back
 
@@ -4043,15 +4111,17 @@ Mode applied to the incompatibility.
 
 =back
 
-=head3 Enum: ShipmentTypeIncompatibility::IncompatibilityMode
+=head3 Enum: Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeIncompatibility::IncompatibilityMode
+
+Enum values are exposed as constants in C<Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeIncompatibility::IncompatibilityMode> (e.g. C<Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeIncompatibility::IncompatibilityMode::INCOMPATIBILITY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INCOMPATIBILITY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeIncompatibility::IncompatibilityMode::INCOMPATIBILITY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<NOT_PERFORMED_BY_SAME_VEHICLE> => C<1>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeIncompatibility::IncompatibilityMode::NOT_PERFORMED_BY_SAME_VEHICLE> => C<1>
 
-=item * C<NOT_IN_SAME_VEHICLE_SIMULTANEOUSLY> => C<2>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeIncompatibility::IncompatibilityMode::NOT_IN_SAME_VEHICLE_SIMULTANEOUSLY> => C<2>
 
 =back
 
@@ -4092,17 +4162,19 @@ Mode applied to the requirement.
 
 =back
 
-=head3 Enum: ShipmentTypeRequirement::RequirementMode
+=head3 Enum: Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeRequirement::RequirementMode
+
+Enum values are exposed as constants in C<Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeRequirement::RequirementMode> (e.g. C<Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeRequirement::RequirementMode::REQUIREMENT_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REQUIREMENT_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeRequirement::RequirementMode::REQUIREMENT_MODE_UNSPECIFIED> => C<0>
 
-=item * C<PERFORMED_BY_SAME_VEHICLE> => C<1>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeRequirement::RequirementMode::PERFORMED_BY_SAME_VEHICLE> => C<1>
 
-=item * C<IN_SAME_VEHICLE_AT_PICKUP_TIME> => C<2>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeRequirement::RequirementMode::IN_SAME_VEHICLE_AT_PICKUP_TIME> => C<2>
 
-=item * C<IN_SAME_VEHICLE_AT_DELIVERY_TIME> => C<3>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::ShipmentTypeRequirement::RequirementMode::IN_SAME_VEHICLE_AT_DELIVERY_TIME> => C<3>
 
 =back
 
@@ -4466,27 +4538,31 @@ instead.
 
 =back
 
-=head3 Enum: Vehicle::TravelMode
+=head3 Enum: Google::Cloud::Optimization::V1::FleetRouting::Vehicle::TravelMode
+
+Enum values are exposed as constants in C<Google::Cloud::Optimization::V1::FleetRouting::Vehicle::TravelMode> (e.g. C<Google::Cloud::Optimization::V1::FleetRouting::Vehicle::TravelMode::TRAVEL_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRAVEL_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::Vehicle::TravelMode::TRAVEL_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DRIVING> => C<1>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::Vehicle::TravelMode::DRIVING> => C<1>
 
-=item * C<WALKING> => C<2>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::Vehicle::TravelMode::WALKING> => C<2>
 
 =back
 
-=head3 Enum: Vehicle::UnloadingPolicy
+=head3 Enum: Google::Cloud::Optimization::V1::FleetRouting::Vehicle::UnloadingPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Optimization::V1::FleetRouting::Vehicle::UnloadingPolicy> (e.g. C<Google::Cloud::Optimization::V1::FleetRouting::Vehicle::UnloadingPolicy::UNLOADING_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNLOADING_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::Vehicle::UnloadingPolicy::UNLOADING_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<LAST_IN_FIRST_OUT> => C<1>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::Vehicle::UnloadingPolicy::LAST_IN_FIRST_OUT> => C<1>
 
-=item * C<FIRST_IN_FIRST_OUT> => C<2>
+=item * C<Google::Cloud::Optimization::V1::FleetRouting::Vehicle::UnloadingPolicy::FIRST_IN_FIRST_OUT> => C<2>
 
 =back
 

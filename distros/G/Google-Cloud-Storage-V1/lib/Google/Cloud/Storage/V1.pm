@@ -8,7 +8,7 @@ use Google::Api::Common;
 use Google::Storage::V1::StorageResources;
 use Google::Storage::V1::Storage;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Storage::V1
 
 __END__

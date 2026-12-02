@@ -11,17 +11,17 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Financialservices::V1::LineOfBusiness;
-use Google::Cloud::Financialservices::V1::EngineVersion;
 use Google::Cloud::Financialservices::V1::BigqueryDestination;
+use Google::Cloud::Financialservices::V1::EngineVersion;
 use Google::Cloud::Financialservices::V1::Dataset;
+use Google::Cloud::Financialservices::V1::PredictionResult;
 use Google::Cloud::Financialservices::V1::BacktestResult;
 use Google::Cloud::Financialservices::V1::Instance;
 use Google::Cloud::Financialservices::V1::EngineConfig;
-use Google::Cloud::Financialservices::V1::PredictionResult;
 use Google::Cloud::Financialservices::V1::Model;
 use Google::Cloud::Financialservices::V1::Service;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

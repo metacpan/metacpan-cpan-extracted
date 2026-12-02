@@ -2278,7 +2278,42 @@ EOF
     # Field: routing_method Type: 14 (.google.cloud.oracledatabase.v1.GoldengateConnectionProperties.GoldengateConnectionRoutingMethod)
     # Field: ingress_ip_addresses Type: 9 ()
 
-# Enum: GoldengateConnectionProperties::GoldengateConnectionType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType;
+    use constant {
+        GOLDENGATE_CONNECTION_TYPE_UNSPECIFIED => 0,
+        GOLDENGATE => 1,
+        KAFKA => 2,
+        KAFKA_SCHEMA_REGISTRY => 3,
+        MYSQL => 4,
+        JAVA_MESSAGE_SERVICE => 5,
+        MICROSOFT_SQLSERVER => 6,
+        OCI_OBJECT_STORAGE => 7,
+        ORACLE => 8,
+        AZURE_DATA_LAKE_STORAGE => 9,
+        POSTGRESQL => 10,
+        AZURE_SYNAPSE_ANALYTICS => 11,
+        SNOWFLAKE => 12,
+        AMAZON_S3 => 13,
+        HDFS => 14,
+        ORACLE_AI_DATA_PLATFORM => 15,
+        ORACLE_NOSQL => 16,
+        MONGODB => 17,
+        AMAZON_KINESIS => 18,
+        AMAZON_REDSHIFT => 19,
+        DB2 => 20,
+        REDIS => 21,
+        ELASTICSEARCH => 22,
+        GENERIC => 23,
+        GOOGLE_CLOUD_STORAGE => 24,
+        GOOGLE_BIGQUERY => 25,
+        DATABRICKS => 26,
+        GOOGLE_PUBSUB => 27,
+        MICROSOFT_FABRIC => 28,
+        ICEBERG => 29,
+    };
+}
 our $GoldengateConnectionProperties_GOLDENGATE_CONNECTION_TYPE_UNSPECIFIED = 0;
 our $GoldengateConnectionProperties_GOLDENGATE = 1;
 our $GoldengateConnectionProperties_KAFKA = 2;
@@ -2310,7 +2345,19 @@ our $GoldengateConnectionProperties_GOOGLE_PUBSUB = 27;
 our $GoldengateConnectionProperties_MICROSOFT_FABRIC = 28;
 our $GoldengateConnectionProperties_ICEBERG = 29;
 
-# Enum: GoldengateConnectionProperties::GoldengateConnectionLifecycleState
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionLifecycleState
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionLifecycleState;
+    use constant {
+        GOLDENGATE_CONNECTION_LIFECYCLE_STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        DELETED => 5,
+        FAILED => 6,
+    };
+}
 our $GoldengateConnectionProperties_GOLDENGATE_CONNECTION_LIFECYCLE_STATE_UNSPECIFIED = 0;
 our $GoldengateConnectionProperties_CREATING = 1;
 our $GoldengateConnectionProperties_ACTIVE = 2;
@@ -2319,7 +2366,15 @@ our $GoldengateConnectionProperties_DELETING = 4;
 our $GoldengateConnectionProperties_DELETED = 5;
 our $GoldengateConnectionProperties_FAILED = 6;
 
-# Enum: GoldengateConnectionProperties::GoldengateConnectionRoutingMethod
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionRoutingMethod
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionRoutingMethod;
+    use constant {
+        GOLDENGATE_CONNECTION_ROUTING_METHOD_UNSPECIFIED => 0,
+        SHARED_DEPLOYMENT_ENDPOINT => 1,
+        DEDICATED_ENDPOINT => 2,
+    };
+}
 our $GoldengateConnectionProperties_GOLDENGATE_CONNECTION_ROUTING_METHOD_UNSPECIFIED = 0;
 our $GoldengateConnectionProperties_SHARED_DEPLOYMENT_ENDPOINT = 1;
 our $GoldengateConnectionProperties_DEDICATED_ENDPOINT = 2;
@@ -2336,12 +2391,28 @@ our $GoldengateConnectionProperties_DEDICATED_ENDPOINT = 2;
     # Field: gcp_oracle_database_id Type: 9 ()
     # Field: wallet_file Type: 9 ()
 
-# Enum: GoldengateOracleConnectionProperties::OracleAuthenticationMode
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::OracleAuthenticationMode
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::OracleAuthenticationMode;
+    use constant {
+        ORACLE_AUTHENTICATION_MODE_UNSPECIFIED => 0,
+        TLS => 1,
+        MTLS => 2,
+    };
+}
 our $GoldengateOracleConnectionProperties_ORACLE_AUTHENTICATION_MODE_UNSPECIFIED = 0;
 our $GoldengateOracleConnectionProperties_TLS = 1;
 our $GoldengateOracleConnectionProperties_MTLS = 2;
 
-# Enum: GoldengateOracleConnectionProperties::SessionMode
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::SessionMode
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::SessionMode;
+    use constant {
+        SESSION_MODE_UNSPECIFIED => 0,
+        DIRECT => 1,
+        REDIRECT => 2,
+    };
+}
 our $GoldengateOracleConnectionProperties_SESSION_MODE_UNSPECIFIED = 0;
 our $GoldengateOracleConnectionProperties_DIRECT = 1;
 our $GoldengateOracleConnectionProperties_REDIRECT = 2;
@@ -2389,13 +2460,33 @@ our $GoldengateOracleConnectionProperties_REDIRECT = 2;
     # Field: additional_attributes Type: 11 (.google.cloud.oracledatabase.v1.NameValuePair)
     # Field: db_system_id Type: 9 ()
 
-# Enum: GoldengateMysqlConnectionProperties::MysqlSecurityProtocol
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::MysqlSecurityProtocol
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::MysqlSecurityProtocol;
+    use constant {
+        MYSQL_SECURITY_PROTOCOL_UNSPECIFIED => 0,
+        PLAIN => 1,
+        TLS => 2,
+        MTLS => 3,
+    };
+}
 our $GoldengateMysqlConnectionProperties_MYSQL_SECURITY_PROTOCOL_UNSPECIFIED = 0;
 our $GoldengateMysqlConnectionProperties_PLAIN = 1;
 our $GoldengateMysqlConnectionProperties_TLS = 2;
 our $GoldengateMysqlConnectionProperties_MTLS = 3;
 
-# Enum: GoldengateMysqlConnectionProperties::SSLMode
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::SSLMode
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::SSLMode;
+    use constant {
+        SSL_MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        PREFERRED => 2,
+        REQUIRED => 3,
+        VERIFY_CA => 4,
+        VERIFY_IDENTITY => 5,
+    };
+}
 our $GoldengateMysqlConnectionProperties_SSL_MODE_UNSPECIFIED = 0;
 our $GoldengateMysqlConnectionProperties_DISABLED = 1;
 our $GoldengateMysqlConnectionProperties_PREFERRED = 2;
@@ -2425,7 +2516,17 @@ our $GoldengateMysqlConnectionProperties_VERIFY_IDENTITY = 5;
     # Field: producer_properties_file Type: 9 ()
     # Field: use_resource_principal Type: 8 ()
 
-# Enum: GoldengateKafkaConnectionProperties::KafkaSecurityProtocol
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaConnectionProperties::KafkaSecurityProtocol
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaConnectionProperties::KafkaSecurityProtocol;
+    use constant {
+        KAFKA_SECURITY_PROTOCOL_UNSPECIFIED => 0,
+        SSL => 1,
+        SASL_SSL => 2,
+        PLAINTEXT => 3,
+        SASL_PLAINTEXT => 4,
+    };
+}
 our $GoldengateKafkaConnectionProperties_KAFKA_SECURITY_PROTOCOL_UNSPECIFIED = 0;
 our $GoldengateKafkaConnectionProperties_SSL = 1;
 our $GoldengateKafkaConnectionProperties_SASL_SSL = 2;
@@ -2449,7 +2550,16 @@ our $GoldengateKafkaConnectionProperties_SASL_PLAINTEXT = 4;
     # Field: trust_store_file Type: 9 ()
     # Field: key_store_file Type: 9 ()
 
-# Enum: GoldengateKafkaSchemaRegistryConnectionProperties::AuthenticationType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaSchemaRegistryConnectionProperties::AuthenticationType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaSchemaRegistryConnectionProperties::AuthenticationType;
+    use constant {
+        AUTHENTICATION_TYPE_UNSPECIFIED => 0,
+        NONE => 1,
+        BASIC => 2,
+        MUTUAL => 3,
+    };
+}
 our $GoldengateKafkaSchemaRegistryConnectionProperties_AUTHENTICATION_TYPE_UNSPECIFIED = 0;
 our $GoldengateKafkaSchemaRegistryConnectionProperties_NONE = 1;
 our $GoldengateKafkaSchemaRegistryConnectionProperties_BASIC = 2;
@@ -2479,7 +2589,16 @@ our $GoldengateKafkaSchemaRegistryConnectionProperties_MUTUAL = 3;
     # Field: endpoint Type: 9 ()
     # Field: azure_authority_host Type: 9 ()
 
-# Enum: GoldengateAzureDataLakeStorageConnectionProperties::AuthenticationType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateAzureDataLakeStorageConnectionProperties::AuthenticationType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateAzureDataLakeStorageConnectionProperties::AuthenticationType;
+    use constant {
+        AUTHENTICATION_TYPE_UNSPECIFIED => 0,
+        SHARED_KEY => 1,
+        SHARED_ACCESS_SIGNATURE => 2,
+        AZURE_ACTIVE_DIRECTORY => 3,
+    };
+}
 our $GoldengateAzureDataLakeStorageConnectionProperties_AUTHENTICATION_TYPE_UNSPECIFIED = 0;
 our $GoldengateAzureDataLakeStorageConnectionProperties_SHARED_KEY = 1;
 our $GoldengateAzureDataLakeStorageConnectionProperties_SHARED_ACCESS_SIGNATURE = 2;
@@ -2511,13 +2630,32 @@ our $GoldengateAzureDataLakeStorageConnectionProperties_AZURE_ACTIVE_DIRECTORY =
     # Field: ssl_key_file Type: 9 ()
     # Field: db_system_id Type: 9 ()
 
-# Enum: GoldengatePostgresqlConnectionProperties::PostgresqlSecurityProtocol
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSecurityProtocol
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSecurityProtocol;
+    use constant {
+        POSTGRESQL_SECURITY_PROTOCOL_UNSPECIFIED => 0,
+        PLAIN => 1,
+        TLS => 2,
+        MTLS => 3,
+    };
+}
 our $GoldengatePostgresqlConnectionProperties_POSTGRESQL_SECURITY_PROTOCOL_UNSPECIFIED = 0;
 our $GoldengatePostgresqlConnectionProperties_PLAIN = 1;
 our $GoldengatePostgresqlConnectionProperties_TLS = 2;
 our $GoldengatePostgresqlConnectionProperties_MTLS = 3;
 
-# Enum: GoldengatePostgresqlConnectionProperties::PostgresqlSslMode
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSslMode
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSslMode;
+    use constant {
+        POSTGRESQL_SSL_MODE_UNSPECIFIED => 0,
+        PREFER => 1,
+        REQUIRE => 2,
+        VERIFY_CA => 3,
+        VERIFY_FULL => 4,
+    };
+}
 our $GoldengatePostgresqlConnectionProperties_POSTGRESQL_SSL_MODE_UNSPECIFIED = 0;
 our $GoldengatePostgresqlConnectionProperties_PREFER = 1;
 our $GoldengatePostgresqlConnectionProperties_REQUIRE = 2;
@@ -2538,7 +2676,15 @@ our $GoldengatePostgresqlConnectionProperties_VERIFY_FULL = 4;
     # Field: ssl_ca_file Type: 9 ()
     # Field: server_certificate_validation_required Type: 8 ()
 
-# Enum: GoldengateMicrosoftSqlserverConnectionProperties::MicrosoftSqlserverSecurityProtocol
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMicrosoftSqlserverConnectionProperties::MicrosoftSqlserverSecurityProtocol
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMicrosoftSqlserverConnectionProperties::MicrosoftSqlserverSecurityProtocol;
+    use constant {
+        MICROSOFT_SQLSERVER_SECURITY_PROTOCOL_UNSPECIFIED => 0,
+        PLAIN => 1,
+        TLS => 2,
+    };
+}
 our $GoldengateMicrosoftSqlserverConnectionProperties_MICROSOFT_SQLSERVER_SECURITY_PROTOCOL_UNSPECIFIED = 0;
 our $GoldengateMicrosoftSqlserverConnectionProperties_PLAIN = 1;
 our $GoldengateMicrosoftSqlserverConnectionProperties_TLS = 2;
@@ -2581,13 +2727,30 @@ our $GoldengateMicrosoftSqlserverConnectionProperties_TLS = 2;
     # Field: trust_store_file Type: 9 ()
     # Field: key_store_file Type: 9 ()
 
-# Enum: GoldengateJavaMessageServiceConnectionProperties::JmsSecurityProtocol
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsSecurityProtocol
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsSecurityProtocol;
+    use constant {
+        JMS_SECURITY_PROTOCOL_UNSPECIFIED => 0,
+        PLAIN => 1,
+        TLS => 2,
+        MTLS => 3,
+    };
+}
 our $GoldengateJavaMessageServiceConnectionProperties_JMS_SECURITY_PROTOCOL_UNSPECIFIED = 0;
 our $GoldengateJavaMessageServiceConnectionProperties_PLAIN = 1;
 our $GoldengateJavaMessageServiceConnectionProperties_TLS = 2;
 our $GoldengateJavaMessageServiceConnectionProperties_MTLS = 3;
 
-# Enum: GoldengateJavaMessageServiceConnectionProperties::JmsAuthenticationType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsAuthenticationType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsAuthenticationType;
+    use constant {
+        JMS_AUTHENTICATION_TYPE_UNSPECIFIED => 0,
+        NONE => 1,
+        BASIC => 2,
+    };
+}
 our $GoldengateJavaMessageServiceConnectionProperties_JMS_AUTHENTICATION_TYPE_UNSPECIFIED = 0;
 our $GoldengateJavaMessageServiceConnectionProperties_NONE = 1;
 our $GoldengateJavaMessageServiceConnectionProperties_BASIC = 2;
@@ -2606,7 +2769,16 @@ our $GoldengateJavaMessageServiceConnectionProperties_BASIC = 2;
     # Field: tls_ca_file Type: 9 ()
     # Field: tls_certificate_key_file Type: 9 ()
 
-# Enum: GoldengateMongodbConnectionProperties::MongodbSecurityProtocol
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMongodbConnectionProperties::MongodbSecurityProtocol
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMongodbConnectionProperties::MongodbSecurityProtocol;
+    use constant {
+        MONGODB_SECURITY_PROTOCOL_UNSPECIFIED => 0,
+        PLAIN => 1,
+        TLS => 2,
+        MTLS => 3,
+    };
+}
 our $GoldengateMongodbConnectionProperties_MONGODB_SECURITY_PROTOCOL_UNSPECIFIED = 0;
 our $GoldengateMongodbConnectionProperties_PLAIN = 1;
 our $GoldengateMongodbConnectionProperties_TLS = 2;
@@ -2634,7 +2806,15 @@ our $GoldengateMongodbConnectionProperties_MTLS = 3;
     # Field: private_key_file Type: 9 ()
     # Field: private_key_passphrase_secret Type: 9 ()
 
-# Enum: GoldengateSnowflakeConnectionProperties::AuthenticationType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateSnowflakeConnectionProperties::AuthenticationType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateSnowflakeConnectionProperties::AuthenticationType;
+    use constant {
+        AUTHENTICATION_TYPE_UNSPECIFIED => 0,
+        BASIC => 1,
+        KEY_PAIR => 2,
+    };
+}
 our $GoldengateSnowflakeConnectionProperties_AUTHENTICATION_TYPE_UNSPECIFIED = 0;
 our $GoldengateSnowflakeConnectionProperties_BASIC = 1;
 our $GoldengateSnowflakeConnectionProperties_KEY_PAIR = 2;
@@ -2658,12 +2838,28 @@ our $GoldengateSnowflakeConnectionProperties_KEY_PAIR = 2;
     # Field: username Type: 9 ()
     # Field: fingerprint Type: 9 ()
 
-# Enum: GoldengateElasticsearchConnectionProperties::ElasticsearchSecurityProtocol
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchSecurityProtocol
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchSecurityProtocol;
+    use constant {
+        ELASTICSEARCH_SECURITY_PROTOCOL_UNSPECIFIED => 0,
+        PLAIN => 1,
+        TLS => 2,
+    };
+}
 our $GoldengateElasticsearchConnectionProperties_ELASTICSEARCH_SECURITY_PROTOCOL_UNSPECIFIED = 0;
 our $GoldengateElasticsearchConnectionProperties_PLAIN = 1;
 our $GoldengateElasticsearchConnectionProperties_TLS = 2;
 
-# Enum: GoldengateElasticsearchConnectionProperties::ElasticsearchAuthenticationType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchAuthenticationType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchAuthenticationType;
+    use constant {
+        ELASTICSEARCH_AUTHENTICATION_TYPE_UNSPECIFIED => 0,
+        NONE => 1,
+        BASIC => 2,
+    };
+}
 our $GoldengateElasticsearchConnectionProperties_ELASTICSEARCH_AUTHENTICATION_TYPE_UNSPECIFIED = 0;
 our $GoldengateElasticsearchConnectionProperties_NONE = 1;
 our $GoldengateElasticsearchConnectionProperties_BASIC = 2;
@@ -2691,7 +2887,15 @@ our $GoldengateElasticsearchConnectionProperties_BASIC = 2;
     # Field: ssl_client_keystash_file Type: 9 ()
     # Field: ssl_server_certificate_file Type: 9 ()
 
-# Enum: GoldengateDb2ConnectionProperties::Db2SecurityProtocol
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDb2ConnectionProperties::Db2SecurityProtocol
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDb2ConnectionProperties::Db2SecurityProtocol;
+    use constant {
+        DB2_SECURITY_PROTOCOL_UNSPECIFIED => 0,
+        PLAIN => 1,
+        TLS => 2,
+    };
+}
 our $GoldengateDb2ConnectionProperties_DB2_SECURITY_PROTOCOL_UNSPECIFIED = 0;
 our $GoldengateDb2ConnectionProperties_PLAIN = 1;
 our $GoldengateDb2ConnectionProperties_TLS = 2;
@@ -2713,13 +2917,30 @@ our $GoldengateDb2ConnectionProperties_TLS = 2;
     # Field: trust_store_file Type: 9 ()
     # Field: key_store_file Type: 9 ()
 
-# Enum: GoldengateRedisConnectionProperties::RedisSecurityProtocol
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisSecurityProtocol
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisSecurityProtocol;
+    use constant {
+        REDIS_SECURITY_PROTOCOL_UNSPECIFIED => 0,
+        PLAIN => 1,
+        TLS => 2,
+        MTLS => 3,
+    };
+}
 our $GoldengateRedisConnectionProperties_REDIS_SECURITY_PROTOCOL_UNSPECIFIED = 0;
 our $GoldengateRedisConnectionProperties_PLAIN = 1;
 our $GoldengateRedisConnectionProperties_TLS = 2;
 our $GoldengateRedisConnectionProperties_MTLS = 3;
 
-# Enum: GoldengateRedisConnectionProperties::RedisAuthenticationType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisAuthenticationType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisAuthenticationType;
+    use constant {
+        REDIS_AUTHENTICATION_TYPE_UNSPECIFIED => 0,
+        NONE => 1,
+        BASIC => 2,
+    };
+}
 our $GoldengateRedisConnectionProperties_REDIS_AUTHENTICATION_TYPE_UNSPECIFIED = 0;
 our $GoldengateRedisConnectionProperties_NONE = 1;
 our $GoldengateRedisConnectionProperties_BASIC = 2;
@@ -2735,7 +2956,15 @@ our $GoldengateRedisConnectionProperties_BASIC = 2;
     # Field: client_secret Type: 9 ()
     # Field: storage_credential Type: 9 ()
 
-# Enum: GoldengateDatabricksConnectionProperties::DatabricksAuthenticationType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDatabricksConnectionProperties::DatabricksAuthenticationType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDatabricksConnectionProperties::DatabricksAuthenticationType;
+    use constant {
+        DATABRICKS_AUTHENTICATION_TYPE_UNSPECIFIED => 0,
+        PERSONAL_ACCESS_TOKEN => 1,
+        OAUTH_M2M => 2,
+    };
+}
 our $GoldengateDatabricksConnectionProperties_DATABRICKS_AUTHENTICATION_TYPE_UNSPECIFIED = 0;
 our $GoldengateDatabricksConnectionProperties_PERSONAL_ACCESS_TOKEN = 1;
 our $GoldengateDatabricksConnectionProperties_OAUTH_M2M = 2;
@@ -2795,7 +3024,18 @@ our $GoldengateDatabricksConnectionProperties_OAUTH_M2M = 2;
     # Field: rest_iceberg_catalog Type: 11 (.google.cloud.oracledatabase.v1.RestIcebergCatalog)
     # Field: catalog_type Type: 14 (.google.cloud.oracledatabase.v1.IcebergCatalog.CatalogType)
 
-# Enum: IcebergCatalog::CatalogType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergCatalog::CatalogType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergCatalog::CatalogType;
+    use constant {
+        CATALOG_TYPE_UNSPECIFIED => 0,
+        GLUE => 1,
+        HADOOP => 2,
+        NESSIE => 3,
+        POLARIS => 4,
+        REST => 5,
+    };
+}
 our $IcebergCatalog_CATALOG_TYPE_UNSPECIFIED = 0;
 our $IcebergCatalog_GLUE = 1;
 our $IcebergCatalog_HADOOP = 2;
@@ -2812,7 +3052,15 @@ our $IcebergCatalog_REST = 5;
     # Field: endpoint Type: 9 ()
     # Field: secret_access_key_secret Type: 9 ()
 
-# Enum: AmazonS3IcebergStorage::SchemeType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::AmazonS3IcebergStorage::SchemeType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::AmazonS3IcebergStorage::SchemeType;
+    use constant {
+        SCHEME_TYPE_UNSPECIFIED => 0,
+        S3 => 1,
+        S3A => 2,
+    };
+}
 our $AmazonS3IcebergStorage_SCHEME_TYPE_UNSPECIFIED = 0;
 our $AmazonS3IcebergStorage_S3 = 1;
 our $AmazonS3IcebergStorage_S3A = 2;
@@ -2837,7 +3085,16 @@ our $AmazonS3IcebergStorage_S3A = 2;
     # Field: azure_data_lake_storage_iceberg_storage Type: 11 (.google.cloud.oracledatabase.v1.AzureDataLakeStorageIcebergStorage)
     # Field: storage_type Type: 14 (.google.cloud.oracledatabase.v1.IcebergStorage.StorageType)
 
-# Enum: IcebergStorage::StorageType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergStorage::StorageType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergStorage::StorageType;
+    use constant {
+        STORAGE_TYPE_UNSPECIFIED => 0,
+        AMAZON_S3 => 1,
+        GOOGLE_CLOUD_STORAGE => 2,
+        AZURE_DATA_LAKE_STORAGE => 3,
+    };
+}
 our $IcebergStorage_STORAGE_TYPE_UNSPECIFIED = 0;
 our $IcebergStorage_AMAZON_S3 = 1;
 our $IcebergStorage_GOOGLE_CLOUD_STORAGE = 2;
@@ -3256,101 +3513,107 @@ Output only. The Ingress IPs of the GoldengateConnection.
 
 =back
 
-=head3 Enum: GoldengateConnectionProperties::GoldengateConnectionType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::GOLDENGATE_CONNECTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GOLDENGATE_CONNECTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::GOLDENGATE_CONNECTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GOLDENGATE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::GOLDENGATE> => C<1>
 
-=item * C<KAFKA> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::KAFKA> => C<2>
 
-=item * C<KAFKA_SCHEMA_REGISTRY> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::KAFKA_SCHEMA_REGISTRY> => C<3>
 
-=item * C<MYSQL> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::MYSQL> => C<4>
 
-=item * C<JAVA_MESSAGE_SERVICE> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::JAVA_MESSAGE_SERVICE> => C<5>
 
-=item * C<MICROSOFT_SQLSERVER> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::MICROSOFT_SQLSERVER> => C<6>
 
-=item * C<OCI_OBJECT_STORAGE> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::OCI_OBJECT_STORAGE> => C<7>
 
-=item * C<ORACLE> => C<8>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::ORACLE> => C<8>
 
-=item * C<AZURE_DATA_LAKE_STORAGE> => C<9>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::AZURE_DATA_LAKE_STORAGE> => C<9>
 
-=item * C<POSTGRESQL> => C<10>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::POSTGRESQL> => C<10>
 
-=item * C<AZURE_SYNAPSE_ANALYTICS> => C<11>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::AZURE_SYNAPSE_ANALYTICS> => C<11>
 
-=item * C<SNOWFLAKE> => C<12>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::SNOWFLAKE> => C<12>
 
-=item * C<AMAZON_S3> => C<13>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::AMAZON_S3> => C<13>
 
-=item * C<HDFS> => C<14>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::HDFS> => C<14>
 
-=item * C<ORACLE_AI_DATA_PLATFORM> => C<15>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::ORACLE_AI_DATA_PLATFORM> => C<15>
 
-=item * C<ORACLE_NOSQL> => C<16>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::ORACLE_NOSQL> => C<16>
 
-=item * C<MONGODB> => C<17>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::MONGODB> => C<17>
 
-=item * C<AMAZON_KINESIS> => C<18>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::AMAZON_KINESIS> => C<18>
 
-=item * C<AMAZON_REDSHIFT> => C<19>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::AMAZON_REDSHIFT> => C<19>
 
-=item * C<DB2> => C<20>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::DB2> => C<20>
 
-=item * C<REDIS> => C<21>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::REDIS> => C<21>
 
-=item * C<ELASTICSEARCH> => C<22>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::ELASTICSEARCH> => C<22>
 
-=item * C<GENERIC> => C<23>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::GENERIC> => C<23>
 
-=item * C<GOOGLE_CLOUD_STORAGE> => C<24>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::GOOGLE_CLOUD_STORAGE> => C<24>
 
-=item * C<GOOGLE_BIGQUERY> => C<25>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::GOOGLE_BIGQUERY> => C<25>
 
-=item * C<DATABRICKS> => C<26>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::DATABRICKS> => C<26>
 
-=item * C<GOOGLE_PUBSUB> => C<27>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::GOOGLE_PUBSUB> => C<27>
 
-=item * C<MICROSOFT_FABRIC> => C<28>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::MICROSOFT_FABRIC> => C<28>
 
-=item * C<ICEBERG> => C<29>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionType::ICEBERG> => C<29>
 
 =back
 
-=head3 Enum: GoldengateConnectionProperties::GoldengateConnectionLifecycleState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionLifecycleState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionLifecycleState> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionLifecycleState::GOLDENGATE_CONNECTION_LIFECYCLE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GOLDENGATE_CONNECTION_LIFECYCLE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionLifecycleState::GOLDENGATE_CONNECTION_LIFECYCLE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionLifecycleState::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionLifecycleState::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionLifecycleState::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionLifecycleState::DELETING> => C<4>
 
-=item * C<DELETED> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionLifecycleState::DELETED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionLifecycleState::FAILED> => C<6>
 
 =back
 
-=head3 Enum: GoldengateConnectionProperties::GoldengateConnectionRoutingMethod
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionRoutingMethod
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionRoutingMethod> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionRoutingMethod::GOLDENGATE_CONNECTION_ROUTING_METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GOLDENGATE_CONNECTION_ROUTING_METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionRoutingMethod::GOLDENGATE_CONNECTION_ROUTING_METHOD_UNSPECIFIED> => C<0>
 
-=item * C<SHARED_DEPLOYMENT_ENDPOINT> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionRoutingMethod::SHARED_DEPLOYMENT_ENDPOINT> => C<1>
 
-=item * C<DEDICATED_ENDPOINT> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateConnectionProperties::GoldengateConnectionRoutingMethod::DEDICATED_ENDPOINT> => C<2>
 
 =back
 
@@ -3428,27 +3691,31 @@ a database. This attribute is expected to be base64 encoded.
 
 =back
 
-=head3 Enum: GoldengateOracleConnectionProperties::OracleAuthenticationMode
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::OracleAuthenticationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::OracleAuthenticationMode> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::OracleAuthenticationMode::ORACLE_AUTHENTICATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ORACLE_AUTHENTICATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::OracleAuthenticationMode::ORACLE_AUTHENTICATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<TLS> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::OracleAuthenticationMode::TLS> => C<1>
 
-=item * C<MTLS> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::OracleAuthenticationMode::MTLS> => C<2>
 
 =back
 
-=head3 Enum: GoldengateOracleConnectionProperties::SessionMode
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::SessionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::SessionMode> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::SessionMode::SESSION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SESSION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::SessionMode::SESSION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DIRECT> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::SessionMode::DIRECT> => C<1>
 
-=item * C<REDIRECT> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateOracleConnectionProperties::SessionMode::REDIRECT> => C<2>
 
 =back
 
@@ -3698,35 +3965,39 @@ Optional. The OCID of the database system being referenced.
 
 =back
 
-=head3 Enum: GoldengateMysqlConnectionProperties::MysqlSecurityProtocol
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::MysqlSecurityProtocol
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::MysqlSecurityProtocol> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::MysqlSecurityProtocol::MYSQL_SECURITY_PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MYSQL_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::MysqlSecurityProtocol::MYSQL_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<PLAIN> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::MysqlSecurityProtocol::PLAIN> => C<1>
 
-=item * C<TLS> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::MysqlSecurityProtocol::TLS> => C<2>
 
-=item * C<MTLS> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::MysqlSecurityProtocol::MTLS> => C<3>
 
 =back
 
-=head3 Enum: GoldengateMysqlConnectionProperties::SSLMode
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::SSLMode
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::SSLMode> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::SSLMode::SSL_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SSL_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::SSLMode::SSL_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::SSLMode::DISABLED> => C<1>
 
-=item * C<PREFERRED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::SSLMode::PREFERRED> => C<2>
 
-=item * C<REQUIRED> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::SSLMode::REQUIRED> => C<3>
 
-=item * C<VERIFY_CA> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::SSLMode::VERIFY_CA> => C<4>
 
-=item * C<VERIFY_IDENTITY> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMysqlConnectionProperties::SSLMode::VERIFY_IDENTITY> => C<5>
 
 =back
 
@@ -3872,19 +4143,21 @@ using a resource principal. Applicable only for OCI Streaming connections.
 
 =back
 
-=head3 Enum: GoldengateKafkaConnectionProperties::KafkaSecurityProtocol
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaConnectionProperties::KafkaSecurityProtocol
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaConnectionProperties::KafkaSecurityProtocol> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaConnectionProperties::KafkaSecurityProtocol::KAFKA_SECURITY_PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KAFKA_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaConnectionProperties::KafkaSecurityProtocol::KAFKA_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<SSL> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaConnectionProperties::KafkaSecurityProtocol::SSL> => C<1>
 
-=item * C<SASL_SSL> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaConnectionProperties::KafkaSecurityProtocol::SASL_SSL> => C<2>
 
-=item * C<PLAINTEXT> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaConnectionProperties::KafkaSecurityProtocol::PLAINTEXT> => C<3>
 
-=item * C<SASL_PLAINTEXT> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaConnectionProperties::KafkaSecurityProtocol::SASL_PLAINTEXT> => C<4>
 
 =back
 
@@ -3999,17 +4272,19 @@ Optional. The base64 encoded content of the KeyStore file.
 
 =back
 
-=head3 Enum: GoldengateKafkaSchemaRegistryConnectionProperties::AuthenticationType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaSchemaRegistryConnectionProperties::AuthenticationType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaSchemaRegistryConnectionProperties::AuthenticationType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaSchemaRegistryConnectionProperties::AuthenticationType::AUTHENTICATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaSchemaRegistryConnectionProperties::AuthenticationType::AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaSchemaRegistryConnectionProperties::AuthenticationType::NONE> => C<1>
 
-=item * C<BASIC> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaSchemaRegistryConnectionProperties::AuthenticationType::BASIC> => C<2>
 
-=item * C<MUTUAL> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateKafkaSchemaRegistryConnectionProperties::AuthenticationType::MUTUAL> => C<3>
 
 =back
 
@@ -4158,17 +4433,19 @@ https://login.microsoftonline.com
 
 =back
 
-=head3 Enum: GoldengateAzureDataLakeStorageConnectionProperties::AuthenticationType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateAzureDataLakeStorageConnectionProperties::AuthenticationType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateAzureDataLakeStorageConnectionProperties::AuthenticationType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateAzureDataLakeStorageConnectionProperties::AuthenticationType::AUTHENTICATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateAzureDataLakeStorageConnectionProperties::AuthenticationType::AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SHARED_KEY> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateAzureDataLakeStorageConnectionProperties::AuthenticationType::SHARED_KEY> => C<1>
 
-=item * C<SHARED_ACCESS_SIGNATURE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateAzureDataLakeStorageConnectionProperties::AuthenticationType::SHARED_ACCESS_SIGNATURE> => C<2>
 
-=item * C<AZURE_ACTIVE_DIRECTORY> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateAzureDataLakeStorageConnectionProperties::AuthenticationType::AZURE_ACTIVE_DIRECTORY> => C<3>
 
 =back
 
@@ -4331,33 +4608,37 @@ Optional. The OCID of the database system being referenced.
 
 =back
 
-=head3 Enum: GoldengatePostgresqlConnectionProperties::PostgresqlSecurityProtocol
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSecurityProtocol
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSecurityProtocol> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSecurityProtocol::POSTGRESQL_SECURITY_PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POSTGRESQL_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSecurityProtocol::POSTGRESQL_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<PLAIN> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSecurityProtocol::PLAIN> => C<1>
 
-=item * C<TLS> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSecurityProtocol::TLS> => C<2>
 
-=item * C<MTLS> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSecurityProtocol::MTLS> => C<3>
 
 =back
 
-=head3 Enum: GoldengatePostgresqlConnectionProperties::PostgresqlSslMode
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSslMode
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSslMode> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSslMode::POSTGRESQL_SSL_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POSTGRESQL_SSL_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSslMode::POSTGRESQL_SSL_MODE_UNSPECIFIED> => C<0>
 
-=item * C<PREFER> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSslMode::PREFER> => C<1>
 
-=item * C<REQUIRE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSslMode::REQUIRE> => C<2>
 
-=item * C<VERIFY_CA> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSslMode::VERIFY_CA> => C<3>
 
-=item * C<VERIFY_FULL> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengatePostgresqlConnectionProperties::PostgresqlSslMode::VERIFY_FULL> => C<4>
 
 =back
 
@@ -4447,15 +4728,17 @@ by the database server.
 
 =back
 
-=head3 Enum: GoldengateMicrosoftSqlserverConnectionProperties::MicrosoftSqlserverSecurityProtocol
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMicrosoftSqlserverConnectionProperties::MicrosoftSqlserverSecurityProtocol
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMicrosoftSqlserverConnectionProperties::MicrosoftSqlserverSecurityProtocol> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMicrosoftSqlserverConnectionProperties::MicrosoftSqlserverSecurityProtocol::MICROSOFT_SQLSERVER_SECURITY_PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MICROSOFT_SQLSERVER_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMicrosoftSqlserverConnectionProperties::MicrosoftSqlserverSecurityProtocol::MICROSOFT_SQLSERVER_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<PLAIN> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMicrosoftSqlserverConnectionProperties::MicrosoftSqlserverSecurityProtocol::PLAIN> => C<1>
 
-=item * C<TLS> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMicrosoftSqlserverConnectionProperties::MicrosoftSqlserverSecurityProtocol::TLS> => C<2>
 
 =back
 
@@ -4689,29 +4972,33 @@ Optional. The base64 encoded content of the KeyStore file.
 
 =back
 
-=head3 Enum: GoldengateJavaMessageServiceConnectionProperties::JmsSecurityProtocol
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsSecurityProtocol
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsSecurityProtocol> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsSecurityProtocol::JMS_SECURITY_PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<JMS_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsSecurityProtocol::JMS_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<PLAIN> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsSecurityProtocol::PLAIN> => C<1>
 
-=item * C<TLS> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsSecurityProtocol::TLS> => C<2>
 
-=item * C<MTLS> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsSecurityProtocol::MTLS> => C<3>
 
 =back
 
-=head3 Enum: GoldengateJavaMessageServiceConnectionProperties::JmsAuthenticationType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsAuthenticationType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsAuthenticationType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsAuthenticationType::JMS_AUTHENTICATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<JMS_AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsAuthenticationType::JMS_AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsAuthenticationType::NONE> => C<1>
 
-=item * C<BASIC> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateJavaMessageServiceConnectionProperties::JmsAuthenticationType::BASIC> => C<2>
 
 =back
 
@@ -4803,17 +5090,19 @@ containing the client public key (for 2-way SSL).
 
 =back
 
-=head3 Enum: GoldengateMongodbConnectionProperties::MongodbSecurityProtocol
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMongodbConnectionProperties::MongodbSecurityProtocol
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMongodbConnectionProperties::MongodbSecurityProtocol> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMongodbConnectionProperties::MongodbSecurityProtocol::MONGODB_SECURITY_PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MONGODB_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMongodbConnectionProperties::MongodbSecurityProtocol::MONGODB_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<PLAIN> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMongodbConnectionProperties::MongodbSecurityProtocol::PLAIN> => C<1>
 
-=item * C<TLS> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMongodbConnectionProperties::MongodbSecurityProtocol::TLS> => C<2>
 
-=item * C<MTLS> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateMongodbConnectionProperties::MongodbSecurityProtocol::MTLS> => C<3>
 
 =back
 
@@ -4947,15 +5236,17 @@ Optional. Password if the private key file is encrypted.
 
 =back
 
-=head3 Enum: GoldengateSnowflakeConnectionProperties::AuthenticationType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateSnowflakeConnectionProperties::AuthenticationType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateSnowflakeConnectionProperties::AuthenticationType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateSnowflakeConnectionProperties::AuthenticationType::AUTHENTICATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateSnowflakeConnectionProperties::AuthenticationType::AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateSnowflakeConnectionProperties::AuthenticationType::BASIC> => C<1>
 
-=item * C<KEY_PAIR> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateSnowflakeConnectionProperties::AuthenticationType::KEY_PAIR> => C<2>
 
 =back
 
@@ -5077,27 +5368,31 @@ Eg.: '6152b2dfbff200f973c5074a5b91d06ab3b472c07c09a1ea57bb7fd406cdce9c'
 
 =back
 
-=head3 Enum: GoldengateElasticsearchConnectionProperties::ElasticsearchSecurityProtocol
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchSecurityProtocol
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchSecurityProtocol> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchSecurityProtocol::ELASTICSEARCH_SECURITY_PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ELASTICSEARCH_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchSecurityProtocol::ELASTICSEARCH_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<PLAIN> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchSecurityProtocol::PLAIN> => C<1>
 
-=item * C<TLS> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchSecurityProtocol::TLS> => C<2>
 
 =back
 
-=head3 Enum: GoldengateElasticsearchConnectionProperties::ElasticsearchAuthenticationType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchAuthenticationType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchAuthenticationType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchAuthenticationType::ELASTICSEARCH_AUTHENTICATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ELASTICSEARCH_AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchAuthenticationType::ELASTICSEARCH_AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchAuthenticationType::NONE> => C<1>
 
-=item * C<BASIC> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateElasticsearchConnectionProperties::ElasticsearchAuthenticationType::BASIC> => C<2>
 
 =back
 
@@ -5240,15 +5535,17 @@ Optional. The file which contains the self-signed server certificate
 
 =back
 
-=head3 Enum: GoldengateDb2ConnectionProperties::Db2SecurityProtocol
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDb2ConnectionProperties::Db2SecurityProtocol
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDb2ConnectionProperties::Db2SecurityProtocol> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDb2ConnectionProperties::Db2SecurityProtocol::DB2_SECURITY_PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DB2_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDb2ConnectionProperties::Db2SecurityProtocol::DB2_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<PLAIN> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDb2ConnectionProperties::Db2SecurityProtocol::PLAIN> => C<1>
 
-=item * C<TLS> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDb2ConnectionProperties::Db2SecurityProtocol::TLS> => C<2>
 
 =back
 
@@ -5360,29 +5657,33 @@ Optional. The base64 encoded content of the KeyStore file.
 
 =back
 
-=head3 Enum: GoldengateRedisConnectionProperties::RedisSecurityProtocol
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisSecurityProtocol
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisSecurityProtocol> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisSecurityProtocol::REDIS_SECURITY_PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REDIS_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisSecurityProtocol::REDIS_SECURITY_PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<PLAIN> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisSecurityProtocol::PLAIN> => C<1>
 
-=item * C<TLS> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisSecurityProtocol::TLS> => C<2>
 
-=item * C<MTLS> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisSecurityProtocol::MTLS> => C<3>
 
 =back
 
-=head3 Enum: GoldengateRedisConnectionProperties::RedisAuthenticationType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisAuthenticationType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisAuthenticationType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisAuthenticationType::REDIS_AUTHENTICATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REDIS_AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisAuthenticationType::REDIS_AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisAuthenticationType::NONE> => C<1>
 
-=item * C<BASIC> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateRedisConnectionProperties::RedisAuthenticationType::BASIC> => C<2>
 
 =back
 
@@ -5454,15 +5755,17 @@ storage such as ADLS Gen2, S3 or Cloud Storage.
 
 =back
 
-=head3 Enum: GoldengateDatabricksConnectionProperties::DatabricksAuthenticationType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDatabricksConnectionProperties::DatabricksAuthenticationType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDatabricksConnectionProperties::DatabricksAuthenticationType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDatabricksConnectionProperties::DatabricksAuthenticationType::DATABRICKS_AUTHENTICATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABRICKS_AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDatabricksConnectionProperties::DatabricksAuthenticationType::DATABRICKS_AUTHENTICATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PERSONAL_ACCESS_TOKEN> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDatabricksConnectionProperties::DatabricksAuthenticationType::PERSONAL_ACCESS_TOKEN> => C<1>
 
-=item * C<OAUTH_M2M> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::GoldengateDatabricksConnectionProperties::DatabricksAuthenticationType::OAUTH_M2M> => C<2>
 
 =back
 
@@ -5754,21 +6057,23 @@ Required. The type of Iceberg catalog.
 
 =back
 
-=head3 Enum: IcebergCatalog::CatalogType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergCatalog::CatalogType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergCatalog::CatalogType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergCatalog::CatalogType::CATALOG_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CATALOG_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergCatalog::CatalogType::CATALOG_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GLUE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergCatalog::CatalogType::GLUE> => C<1>
 
-=item * C<HADOOP> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergCatalog::CatalogType::HADOOP> => C<2>
 
-=item * C<NESSIE> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergCatalog::CatalogType::NESSIE> => C<3>
 
-=item * C<POLARIS> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergCatalog::CatalogType::POLARIS> => C<4>
 
-=item * C<REST> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergCatalog::CatalogType::REST> => C<5>
 
 =back
 
@@ -5820,15 +6125,17 @@ Optional. The secret access key of Amazon S3.
 
 =back
 
-=head3 Enum: AmazonS3IcebergStorage::SchemeType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::AmazonS3IcebergStorage::SchemeType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::AmazonS3IcebergStorage::SchemeType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::AmazonS3IcebergStorage::SchemeType::SCHEME_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCHEME_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::AmazonS3IcebergStorage::SchemeType::SCHEME_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<S3> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::AmazonS3IcebergStorage::SchemeType::S3> => C<1>
 
-=item * C<S3A> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::AmazonS3IcebergStorage::SchemeType::S3A> => C<2>
 
 =back
 
@@ -5935,17 +6242,19 @@ Required. The type of Iceberg storage.
 
 =back
 
-=head3 Enum: IcebergStorage::StorageType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergStorage::StorageType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergStorage::StorageType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergStorage::StorageType::STORAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergStorage::StorageType::STORAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AMAZON_S3> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergStorage::StorageType::AMAZON_S3> => C<1>
 
-=item * C<GOOGLE_CLOUD_STORAGE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergStorage::StorageType::GOOGLE_CLOUD_STORAGE> => C<2>
 
-=item * C<AZURE_DATA_LAKE_STORAGE> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnection::IcebergStorage::StorageType::AZURE_DATA_LAKE_STORAGE> => C<3>
 
 =back
 

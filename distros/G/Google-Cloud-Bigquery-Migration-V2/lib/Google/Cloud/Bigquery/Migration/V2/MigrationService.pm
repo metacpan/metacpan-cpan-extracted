@@ -281,22 +281,6 @@ EOF
 # === Service Client: Google::Cloud::Bigquery::Migration::V2::MigrationService::MigrationServiceClient ===
 package Google::Cloud::Bigquery::Migration::V2::MigrationService::MigrationServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::Migration::V2::MigrationService::MigrationServiceClient
-
-Client stub representing the remote C<MigrationService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -436,11 +420,67 @@ Google::Cloud::Bigquery::Migration::V2::MigrationService - Compiled Protocol Buf
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::Migration::V2::MigrationService::MigrationServiceClient->new();
+    my $resp   = $client->create_migration_workflow($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/migration/v2/migration_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::Migration::V2::MigrationService::MigrationServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.migration.v2.MigrationService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::Migration::V2::MigrationService::MigrationServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_migration_workflow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.migration.v2.MigrationService.CreateMigrationWorkflow>.
+Accepts a C<Google::Cloud::Bigquery::Migration::V2::MigrationService::CreateMigrationWorkflowRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationWorkflow> object.
+
+=item * B<get_migration_workflow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.migration.v2.MigrationService.GetMigrationWorkflow>.
+Accepts a C<Google::Cloud::Bigquery::Migration::V2::MigrationService::GetMigrationWorkflowRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationWorkflow> object.
+
+=item * B<list_migration_workflows>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.migration.v2.MigrationService.ListMigrationWorkflows>.
+Accepts a C<Google::Cloud::Bigquery::Migration::V2::MigrationService::ListMigrationWorkflowsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Migration::V2::MigrationService::ListMigrationWorkflowsResponse> object.
+
+=item * B<delete_migration_workflow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.migration.v2.MigrationService.DeleteMigrationWorkflow>.
+Accepts a C<Google::Cloud::Bigquery::Migration::V2::MigrationService::DeleteMigrationWorkflowRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<start_migration_workflow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.migration.v2.MigrationService.StartMigrationWorkflow>.
+Accepts a C<Google::Cloud::Bigquery::Migration::V2::MigrationService::StartMigrationWorkflowRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_migration_subtask>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.migration.v2.MigrationService.GetMigrationSubtask>.
+Accepts a C<Google::Cloud::Bigquery::Migration::V2::MigrationService::GetMigrationSubtaskRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask> object.
+
+=item * B<list_migration_subtasks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.migration.v2.MigrationService.ListMigrationSubtasks>.
+Accepts a C<Google::Cloud::Bigquery::Migration::V2::MigrationService::ListMigrationSubtasksRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Migration::V2::MigrationService::ListMigrationSubtasksResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -73,7 +73,17 @@ EOF
     # Field: type Type: 14 (.google.cloud.notebooks.v1.Event.EventType)
     # Field: details Type: 11 (.google.cloud.notebooks.v1.Event.DetailsEntry)
 
-# Enum: Event::EventType
+# Enum: Google::Cloud::Notebooks::V1::Event::Event::EventType
+{
+    package Google::Cloud::Notebooks::V1::Event::Event::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        IDLE => 1,
+        HEARTBEAT => 2,
+        HEALTH => 3,
+        MAINTENANCE => 4,
+    };
+}
 our $Event_EVENT_TYPE_UNSPECIFIED = 0;
 our $Event_IDLE = 1;
 our $Event_HEARTBEAT = 2;
@@ -148,19 +158,21 @@ Optional. Event details. This field is used to pass event information.
 
 =back
 
-=head3 Enum: Event::EventType
+=head3 Enum: Google::Cloud::Notebooks::V1::Event::Event::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Event::Event::EventType> (e.g. C<Google::Cloud::Notebooks::V1::Event::Event::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Event::Event::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IDLE> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Event::Event::EventType::IDLE> => C<1>
 
-=item * C<HEARTBEAT> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Event::Event::EventType::HEARTBEAT> => C<2>
 
-=item * C<HEALTH> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Event::Event::EventType::HEALTH> => C<3>
 
-=item * C<MAINTENANCE> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Event::Event::EventType::MAINTENANCE> => C<4>
 
 =back
 

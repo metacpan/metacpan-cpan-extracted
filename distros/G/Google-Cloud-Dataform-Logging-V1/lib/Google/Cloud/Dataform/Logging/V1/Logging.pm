@@ -180,7 +180,16 @@ EOF
     # Field: release_config_id Type: 9 ()
     # Field: terminal_state Type: 14 (.google.cloud.dataform.logging.v1.WorkflowInvocationCompletionLogEntry.TerminalState)
 
-# Enum: WorkflowInvocationCompletionLogEntry::TerminalState
+# Enum: Google::Cloud::Dataform::Logging::V1::Logging::WorkflowInvocationCompletionLogEntry::TerminalState
+{
+    package Google::Cloud::Dataform::Logging::V1::Logging::WorkflowInvocationCompletionLogEntry::TerminalState;
+    use constant {
+        TERMINAL_STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        CANCELLED => 2,
+        FAILED => 3,
+    };
+}
 our $WorkflowInvocationCompletionLogEntry_TERMINAL_STATE_UNSPECIFIED = 0;
 our $WorkflowInvocationCompletionLogEntry_SUCCEEDED = 1;
 our $WorkflowInvocationCompletionLogEntry_CANCELLED = 2;
@@ -275,17 +284,19 @@ Required. The workflow invocation's final termination state.
 
 =back
 
-=head3 Enum: WorkflowInvocationCompletionLogEntry::TerminalState
+=head3 Enum: Google::Cloud::Dataform::Logging::V1::Logging::WorkflowInvocationCompletionLogEntry::TerminalState
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::Logging::V1::Logging::WorkflowInvocationCompletionLogEntry::TerminalState> (e.g. C<Google::Cloud::Dataform::Logging::V1::Logging::WorkflowInvocationCompletionLogEntry::TerminalState::TERMINAL_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TERMINAL_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataform::Logging::V1::Logging::WorkflowInvocationCompletionLogEntry::TerminalState::TERMINAL_STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Dataform::Logging::V1::Logging::WorkflowInvocationCompletionLogEntry::TerminalState::SUCCEEDED> => C<1>
 
-=item * C<CANCELLED> => C<2>
+=item * C<Google::Cloud::Dataform::Logging::V1::Logging::WorkflowInvocationCompletionLogEntry::TerminalState::CANCELLED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Dataform::Logging::V1::Logging::WorkflowInvocationCompletionLogEntry::TerminalState::FAILED> => C<3>
 
 =back
 

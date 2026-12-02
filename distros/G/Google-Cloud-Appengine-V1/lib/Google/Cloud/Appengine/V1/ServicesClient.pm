@@ -6,23 +6,23 @@ use warnings;
 use Protobuf;
 use Google::Api::Common;
 use Google::Appengine::V1::DeployedFiles;
-use Google::Appengine::V1::NetworkSettings;
-use Google::Appengine::V1::Domain;
 use Google::Appengine::V1::Firewall;
+use Google::Appengine::V1::Domain;
 use Google::Appengine::V1::DomainMapping;
-use Google::Appengine::V1::Service;
+use Google::Appengine::V1::NetworkSettings;
 use Google::Appengine::V1::Certificate;
 use Google::Appengine::V1::Operation;
-use Google::Appengine::V1::Location;
 use Google::Appengine::V1::Deploy;
-use Google::Appengine::V1::Application;
 use Google::Appengine::V1::AppYaml;
+use Google::Appengine::V1::Application;
+use Google::Appengine::V1::Location;
 use Google::Appengine::V1::Instance;
+use Google::Appengine::V1::Service;
 use Google::Appengine::V1::Version;
 use Google::Appengine::V1::Appengine;
 use Google::Appengine::V1::AuditData;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Appengine::V1::ServicesClient
 
 __END__

@@ -3,7 +3,7 @@ Locale::Codes::LangExt_Codes;
 
 # This file was automatically generated.  Any changes to this file will
 # be lost the next time 'harvest_data' is run.
-#    Generated on: Tue Sep  1 11:19:07 EDT 2026
+#    Generated on: Tue Dec  1 14:08:17 EST 2026
 
 use strict;
 require 5.006;
@@ -11,7 +11,7 @@ use warnings;
 use utf8;
 
 our($VERSION);
-$VERSION='3.91';
+$VERSION='3.92';
 
 $Locale::Codes::Data{'langext'}{'id'} = '0254';
 
@@ -102,161 +102,161 @@ $Locale::Codes::Data{'langext'}{'id2names'} = {
       q(Austrian Sign Language),
       ],
    q(0029) => [
-      q(Australian Aborigines Sign Language),
-      ],
-   q(0030) => [
       q(Uzbeki Arabic),
       ],
-   q(0031) => [
+   q(0030) => [
       q(Eastern Egyptian Bedawi Arabic),
       ],
-   q(0032) => [
+   q(0031) => [
       q(Hadrami Arabic),
       ],
-   q(0033) => [
+   q(0032) => [
       q(Libyan Arabic),
       ],
-   q(0034) => [
+   q(0033) => [
       q(Sanaani Arabic),
       ],
-   q(0035) => [
+   q(0034) => [
       q(North Mesopotamian Arabic),
       ],
-   q(0036) => [
+   q(0035) => [
       q(British Sign Language),
       ],
-   q(0037) => [
+   q(0036) => [
       q(Ban Khor Sign Language),
       ],
-   q(0038) => [
+   q(0037) => [
       q(Banjar),
       ],
-   q(0039) => [
+   q(0038) => [
       q(Bamako Sign Language),
       ],
-   q(0040) => [
+   q(0039) => [
       q(Bulgarian Sign Language),
       ],
-   q(0041) => [
+   q(0040) => [
       q(Bengkala Sign Language),
       ],
-   q(0042) => [
+   q(0041) => [
       q(Bacanese Malay),
       ],
-   q(0043) => [
+   q(0042) => [
       q(Berau Malay),
       ],
-   q(0044) => [
+   q(0043) => [
       q(Bolivian Sign Language),
       ],
-   q(0045) => [
+   q(0044) => [
       q(Bukit Malay),
       ],
-   q(0046) => [
+   q(0045) => [
       q(Brazilian Sign Language),
       ],
-   q(0047) => [
+   q(0046) => [
       q(Min Dong Chinese),
       ],
-   q(0048) => [
+   q(0047) => [
       q(Chadian Sign Language),
       ],
-   q(0049) => [
+   q(0048) => [
       q(Jinyu Chinese),
       ],
-   q(0050) => [
+   q(0049) => [
       q(Mandarin Chinese),
       ],
-   q(0051) => [
+   q(0050) => [
       q(Northern Ping Chinese),
       q(Northern Pinghua),
       ],
-   q(0052) => [
+   q(0051) => [
       q(Cocos Islands Malay),
       ],
-   q(0053) => [
+   q(0052) => [
       q(Pu-Xian Chinese),
       ],
-   q(0054) => [
+   q(0053) => [
       q(Catalan Sign Language),
       q(Lengua de senas catalana),
       q(Llengua de Signes Catalana),
       ],
-   q(0055) => [
+   q(0054) => [
       q(Chiangmai Sign Language),
       ],
-   q(0056) => [
+   q(0055) => [
       q(Czech Sign Language),
       ],
-   q(0057) => [
+   q(0056) => [
       q(Cuba Sign Language),
       ],
-   q(0058) => [
+   q(0057) => [
       q(Chilean Sign Language),
       ],
-   q(0059) => [
+   q(0058) => [
       q(Chinese Sign Language),
       ],
-   q(0060) => [
+   q(0059) => [
       q(Colombian Sign Language),
       ],
-   q(0061) => [
+   q(0060) => [
       q(Southern Ping Chinese),
       q(Southern Pinghua),
       ],
-   q(0062) => [
+   q(0061) => [
       q(Croatia Sign Language),
       ],
-   q(0063) => [
+   q(0062) => [
       q(Costa Rican Sign Language),
       ],
-   q(0064) => [
+   q(0063) => [
       q(Cambodian Sign Language),
       ],
-   q(0065) => [
+   q(0064) => [
       q(Huizhou Chinese),
       ],
-   q(0066) => [
+   q(0065) => [
       q(Min Zhong Chinese),
       ],
-   q(0067) => [
+   q(0066) => [
       q(Dominican Sign Language),
       ],
-   q(0068) => [
+   q(0067) => [
       q(Dutch Sign Language),
       ],
-   q(0069) => [
+   q(0068) => [
       q(Danish Sign Language),
       ],
-   q(0070) => [
+   q(0069) => [
       q(Mardin Sign Language),
       ],
-   q(0071) => [
+   q(0070) => [
       q(Duano),
       ],
-   q(0072) => [
+   q(0071) => [
       q(Bhutanese Sign Language),
       ],
-   q(0073) => [
+   q(0072) => [
       q(Ecuadorian Sign Language),
       ],
-   q(0074) => [
+   q(0073) => [
       q(Miyakubo Sign Language),
       ],
-   q(0075) => [
+   q(0074) => [
       q(Egypt Sign Language),
       ],
-   q(0076) => [
+   q(0075) => [
       q(Salvadoran Sign Language),
       ],
-   q(0077) => [
+   q(0076) => [
       q(Estonian Sign Language),
       ],
-   q(0078) => [
+   q(0077) => [
       q(Ethiopian Sign Language),
       ],
-   q(0079) => [
+   q(0078) => [
       q(Quebec Sign Language),
+      ],
+   q(0079) => [
+      q(Fiji Sign Language),
       ],
    q(0080) => [
       q(Finnish Sign Language),
@@ -523,6 +523,8 @@ $Locale::Codes::Data{'langext'}{'id2names'} = {
       ],
    q(0164) => [
       q(Min Nan Chinese),
+      q(Taigi),
+      q(Taiwanese),
       ],
    q(0165) => [
       q(Namibian Sign Language),
@@ -859,10 +861,6 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0026),
       q(0),
       ],
-   q(australian aborigines sign language) => [
-      q(0029),
-      q(0),
-      ],
    q(australian sign language) => [
       q(0026),
       q(1),
@@ -872,7 +870,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(bacanese malay) => [
-      q(0042),
+      q(0041),
       q(0),
       ],
    q(baharna arabic) => [
@@ -880,11 +878,11 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(bamako sign language) => [
-      q(0039),
+      q(0038),
       q(0),
       ],
    q(ban khor sign language) => [
-      q(0037),
+      q(0036),
       q(0),
       ],
    q(bangka) => [
@@ -892,27 +890,27 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(banjar) => [
-      q(0038),
+      q(0037),
       q(0),
       ],
    q(bengkala sign language) => [
-      q(0041),
+      q(0040),
       q(0),
       ],
    q(berau malay) => [
-      q(0043),
+      q(0042),
       q(0),
       ],
    q(bhutanese sign language) => [
-      q(0072),
+      q(0071),
       q(0),
       ],
    q(bolivian sign language) => [
-      q(0044),
+      q(0043),
       q(0),
       ],
    q(brazilian sign language) => [
-      q(0046),
+      q(0045),
       q(0),
       ],
    q(bribri sign language) => [
@@ -920,7 +918,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(british sign language) => [
-      q(0036),
+      q(0035),
       q(0),
       ],
    q(brunca sign language) => [
@@ -932,11 +930,11 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(bukit malay) => [
-      q(0045),
+      q(0044),
       q(0),
       ],
    q(bulgarian sign language) => [
-      q(0040),
+      q(0039),
       q(0),
       ],
    q(burundian sign language) => [
@@ -944,7 +942,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(cambodian sign language) => [
-      q(0064),
+      q(0063),
       q(0),
       ],
    q(cantonese) => [
@@ -952,7 +950,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(1),
       ],
    q(catalan sign language) => [
-      q(0054),
+      q(0053),
       q(0),
       ],
    q(central malay) => [
@@ -964,23 +962,23 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(chadian sign language) => [
-      q(0048),
+      q(0047),
       q(0),
       ],
    q(chiangmai sign language) => [
-      q(0055),
+      q(0054),
       q(0),
       ],
    q(chilean sign language) => [
-      q(0058),
+      q(0057),
       q(0),
       ],
    q(chinese sign language) => [
-      q(0059),
+      q(0058),
       q(0),
       ],
    q(cocos islands malay) => [
-      q(0052),
+      q(0051),
       q(0),
       ],
    q(col) => [
@@ -988,7 +986,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(colombian sign language) => [
-      q(0060),
+      q(0059),
       q(0),
       ],
    q(congo swahili) => [
@@ -996,15 +994,15 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(costa rican sign language) => [
-      q(0063),
-      q(0),
-      ],
-   q(croatia sign language) => [
       q(0062),
       q(0),
       ],
+   q(croatia sign language) => [
+      q(0061),
+      q(0),
+      ],
    q(cuba sign language) => [
-      q(0057),
+      q(0056),
       q(0),
       ],
    q(cypriot arabic) => [
@@ -1012,11 +1010,11 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(czech sign language) => [
-      q(0056),
+      q(0055),
       q(0),
       ],
    q(danish sign language) => [
-      q(0069),
+      q(0068),
       q(0),
       ],
    q(dhofari arabic) => [
@@ -1024,27 +1022,27 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(dominican sign language) => [
-      q(0067),
+      q(0066),
       q(0),
       ],
    q(duano) => [
-      q(0071),
+      q(0070),
       q(0),
       ],
    q(dutch sign language) => [
-      q(0068),
+      q(0067),
       q(0),
       ],
    q(eastern egyptian bedawi arabic) => [
-      q(0031),
+      q(0030),
       q(0),
       ],
    q(ecuadorian sign language) => [
-      q(0073),
+      q(0072),
       q(0),
       ],
    q(egypt sign language) => [
-      q(0075),
+      q(0074),
       q(0),
       ],
    q(egyptian arabic) => [
@@ -1052,11 +1050,15 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(estonian sign language) => [
-      q(0077),
+      q(0076),
       q(0),
       ],
    q(ethiopian sign language) => [
-      q(0078),
+      q(0077),
+      q(0),
+      ],
+   q(fiji sign language) => [
+      q(0079),
       q(0),
       ],
    q(finland-swedish sign language) => [
@@ -1124,7 +1126,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(hadrami arabic) => [
-      q(0032),
+      q(0031),
       q(0),
       ],
    q(hainanese) => [
@@ -1180,7 +1182,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(huizhou chinese) => [
-      q(0065),
+      q(0064),
       q(0),
       ],
    q(hungarian sign language) => [
@@ -1248,7 +1250,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(jinyu chinese) => [
-      q(0049),
+      q(0048),
       q(0),
       ],
    q(jordanian sign language) => [
@@ -1344,7 +1346,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(1),
       ],
    q(lengua de senas catalana) => [
-      q(0054),
+      q(0053),
       q(1),
       ],
    q(lengua de senas del paraguay) => [
@@ -1360,7 +1362,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(libyan arabic) => [
-      q(0033),
+      q(0032),
       q(0),
       ],
    q(libyan sign language) => [
@@ -1380,7 +1382,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(llengua de signes catalana) => [
-      q(0054),
+      q(0053),
       q(2),
       ],
    q(llengua de signes valenciana) => [
@@ -1420,11 +1422,11 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(mandarin chinese) => [
-      q(0050),
+      q(0049),
       q(0),
       ],
    q(mardin sign language) => [
-      q(0070),
+      q(0069),
       q(0),
       ],
    q(maritime sign language) => [
@@ -1452,7 +1454,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(min dong chinese) => [
-      q(0047),
+      q(0046),
       q(0),
       ],
    q(min nan chinese) => [
@@ -1460,7 +1462,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(min zhong chinese) => [
-      q(0066),
+      q(0065),
       q(0),
       ],
    q(minangkabau) => [
@@ -1472,7 +1474,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(miyakubo sign language) => [
-      q(0074),
+      q(0073),
       q(0),
       ],
    q(moldova sign language) => [
@@ -1536,7 +1538,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(north mesopotamian arabic) => [
-      q(0035),
+      q(0034),
       q(0),
       ],
    q(north moluccan malay) => [
@@ -1544,11 +1546,11 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(northern ping chinese) => [
-      q(0051),
+      q(0050),
       q(0),
       ],
    q(northern pinghua) => [
-      q(0051),
+      q(0050),
       q(1),
       ],
    q(northern uzbek) => [
@@ -1632,7 +1634,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(pu-xian chinese) => [
-      q(0053),
+      q(0052),
       q(0),
       ],
    q(puerto rican sign language) => [
@@ -1640,7 +1642,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(quebec sign language) => [
-      q(0079),
+      q(0078),
       q(0),
       ],
    q(romanian sign language) => [
@@ -1664,11 +1666,11 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(salvadoran sign language) => [
-      q(0076),
+      q(0075),
       q(0),
       ],
    q(sanaani arabic) => [
-      q(0034),
+      q(0033),
       q(0),
       ],
    q(saudi arabian sign language) => [
@@ -1720,11 +1722,11 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(southern ping chinese) => [
-      q(0061),
+      q(0060),
       q(0),
       ],
    q(southern pinghua) => [
-      q(0061),
+      q(0060),
       q(1),
       ],
    q(southern uzbek) => [
@@ -1787,9 +1789,17 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0005),
       q(0),
       ],
+   q(taigi) => [
+      q(0164),
+      q(1),
+      ],
    q(taiwan sign language) => [
       q(0221),
       q(0),
+      ],
+   q(taiwanese) => [
+      q(0164),
+      q(2),
       ],
    q(tajiki arabic) => [
       q(0002),
@@ -1860,7 +1870,7 @@ $Locale::Codes::Data{'langext'}{'alias2id'} = {
       q(0),
       ],
    q(uzbeki arabic) => [
-      q(0030),
+      q(0029),
       q(0),
       ],
    q(valencian sign language) => [
@@ -2031,207 +2041,207 @@ $Locale::Codes::Data{'langext'}{'code2id'} = {
          q(0028),
          q(0),
          ],
-      q(asw) => [
+      q(auz) => [
          q(0029),
          q(0),
          ],
-      q(auz) => [
+      q(avl) => [
          q(0030),
          q(0),
          ],
-      q(avl) => [
+      q(ayh) => [
          q(0031),
          q(0),
          ],
-      q(ayh) => [
+      q(ayl) => [
          q(0032),
          q(0),
          ],
-      q(ayl) => [
+      q(ayn) => [
          q(0033),
          q(0),
          ],
-      q(ayn) => [
+      q(ayp) => [
          q(0034),
          q(0),
          ],
-      q(ayp) => [
+      q(bfi) => [
          q(0035),
          q(0),
          ],
-      q(bfi) => [
+      q(bfk) => [
          q(0036),
          q(0),
          ],
-      q(bfk) => [
+      q(bjn) => [
          q(0037),
          q(0),
          ],
-      q(bjn) => [
+      q(bog) => [
          q(0038),
          q(0),
          ],
-      q(bog) => [
+      q(bqn) => [
          q(0039),
          q(0),
          ],
-      q(bqn) => [
+      q(bqy) => [
          q(0040),
          q(0),
          ],
-      q(bqy) => [
+      q(btj) => [
          q(0041),
          q(0),
          ],
-      q(btj) => [
+      q(bve) => [
          q(0042),
          q(0),
          ],
-      q(bve) => [
+      q(bvl) => [
          q(0043),
          q(0),
          ],
-      q(bvl) => [
+      q(bvu) => [
          q(0044),
          q(0),
          ],
-      q(bvu) => [
+      q(bzs) => [
          q(0045),
          q(0),
          ],
-      q(bzs) => [
+      q(cdo) => [
          q(0046),
          q(0),
          ],
-      q(cdo) => [
+      q(cds) => [
          q(0047),
          q(0),
          ],
-      q(cds) => [
+      q(cjy) => [
          q(0048),
          q(0),
          ],
-      q(cjy) => [
+      q(cmn) => [
          q(0049),
          q(0),
          ],
-      q(cmn) => [
+      q(cnp) => [
          q(0050),
          q(0),
          ],
-      q(cnp) => [
+      q(coa) => [
          q(0051),
          q(0),
          ],
-      q(coa) => [
+      q(cpx) => [
          q(0052),
          q(0),
          ],
-      q(cpx) => [
+      q(csc) => [
          q(0053),
          q(0),
          ],
-      q(csc) => [
+      q(csd) => [
          q(0054),
          q(0),
          ],
-      q(csd) => [
+      q(cse) => [
          q(0055),
          q(0),
          ],
-      q(cse) => [
+      q(csf) => [
          q(0056),
          q(0),
          ],
-      q(csf) => [
+      q(csg) => [
          q(0057),
          q(0),
          ],
-      q(csg) => [
+      q(csl) => [
          q(0058),
          q(0),
          ],
-      q(csl) => [
+      q(csn) => [
          q(0059),
          q(0),
          ],
-      q(csn) => [
+      q(csp) => [
          q(0060),
          q(0),
          ],
-      q(csp) => [
+      q(csq) => [
          q(0061),
          q(0),
          ],
-      q(csq) => [
+      q(csr) => [
          q(0062),
          q(0),
          ],
-      q(csr) => [
+      q(csx) => [
          q(0063),
          q(0),
          ],
-      q(csx) => [
+      q(czh) => [
          q(0064),
          q(0),
          ],
-      q(czh) => [
+      q(czo) => [
          q(0065),
          q(0),
          ],
-      q(czo) => [
+      q(doq) => [
          q(0066),
          q(0),
          ],
-      q(doq) => [
+      q(dse) => [
          q(0067),
          q(0),
          ],
-      q(dse) => [
+      q(dsl) => [
          q(0068),
          q(0),
          ],
-      q(dsl) => [
+      q(dsz) => [
          q(0069),
          q(0),
          ],
-      q(dsz) => [
+      q(dup) => [
          q(0070),
          q(0),
          ],
-      q(dup) => [
+      q(dyl) => [
          q(0071),
          q(0),
          ],
-      q(dyl) => [
+      q(ecs) => [
          q(0072),
          q(0),
          ],
-      q(ecs) => [
+      q(ehs) => [
          q(0073),
          q(0),
          ],
-      q(ehs) => [
+      q(esl) => [
          q(0074),
          q(0),
          ],
-      q(esl) => [
+      q(esn) => [
          q(0075),
          q(0),
          ],
-      q(esn) => [
+      q(eso) => [
          q(0076),
          q(0),
          ],
-      q(eso) => [
+      q(eth) => [
          q(0077),
          q(0),
          ],
-      q(eth) => [
+      q(fcs) => [
          q(0078),
          q(0),
          ],
-      q(fcs) => [
+      q(fjs) => [
          q(0079),
          q(0),
          ],
@@ -2964,57 +2974,57 @@ $Locale::Codes::Data{'langext'}{'id2code'} = {
       q(0026) => q(asf),
       q(0027) => q(asp),
       q(0028) => q(asq),
-      q(0029) => q(asw),
-      q(0030) => q(auz),
-      q(0031) => q(avl),
-      q(0032) => q(ayh),
-      q(0033) => q(ayl),
-      q(0034) => q(ayn),
-      q(0035) => q(ayp),
-      q(0036) => q(bfi),
-      q(0037) => q(bfk),
-      q(0038) => q(bjn),
-      q(0039) => q(bog),
-      q(0040) => q(bqn),
-      q(0041) => q(bqy),
-      q(0042) => q(btj),
-      q(0043) => q(bve),
-      q(0044) => q(bvl),
-      q(0045) => q(bvu),
-      q(0046) => q(bzs),
-      q(0047) => q(cdo),
-      q(0048) => q(cds),
-      q(0049) => q(cjy),
-      q(0050) => q(cmn),
-      q(0051) => q(cnp),
-      q(0052) => q(coa),
-      q(0053) => q(cpx),
-      q(0054) => q(csc),
-      q(0055) => q(csd),
-      q(0056) => q(cse),
-      q(0057) => q(csf),
-      q(0058) => q(csg),
-      q(0059) => q(csl),
-      q(0060) => q(csn),
-      q(0061) => q(csp),
-      q(0062) => q(csq),
-      q(0063) => q(csr),
-      q(0064) => q(csx),
-      q(0065) => q(czh),
-      q(0066) => q(czo),
-      q(0067) => q(doq),
-      q(0068) => q(dse),
-      q(0069) => q(dsl),
-      q(0070) => q(dsz),
-      q(0071) => q(dup),
-      q(0072) => q(dyl),
-      q(0073) => q(ecs),
-      q(0074) => q(ehs),
-      q(0075) => q(esl),
-      q(0076) => q(esn),
-      q(0077) => q(eso),
-      q(0078) => q(eth),
-      q(0079) => q(fcs),
+      q(0029) => q(auz),
+      q(0030) => q(avl),
+      q(0031) => q(ayh),
+      q(0032) => q(ayl),
+      q(0033) => q(ayn),
+      q(0034) => q(ayp),
+      q(0035) => q(bfi),
+      q(0036) => q(bfk),
+      q(0037) => q(bjn),
+      q(0038) => q(bog),
+      q(0039) => q(bqn),
+      q(0040) => q(bqy),
+      q(0041) => q(btj),
+      q(0042) => q(bve),
+      q(0043) => q(bvl),
+      q(0044) => q(bvu),
+      q(0045) => q(bzs),
+      q(0046) => q(cdo),
+      q(0047) => q(cds),
+      q(0048) => q(cjy),
+      q(0049) => q(cmn),
+      q(0050) => q(cnp),
+      q(0051) => q(coa),
+      q(0052) => q(cpx),
+      q(0053) => q(csc),
+      q(0054) => q(csd),
+      q(0055) => q(cse),
+      q(0056) => q(csf),
+      q(0057) => q(csg),
+      q(0058) => q(csl),
+      q(0059) => q(csn),
+      q(0060) => q(csp),
+      q(0061) => q(csq),
+      q(0062) => q(csr),
+      q(0063) => q(csx),
+      q(0064) => q(czh),
+      q(0065) => q(czo),
+      q(0066) => q(doq),
+      q(0067) => q(dse),
+      q(0068) => q(dsl),
+      q(0069) => q(dsz),
+      q(0070) => q(dup),
+      q(0071) => q(dyl),
+      q(0072) => q(ecs),
+      q(0073) => q(ehs),
+      q(0074) => q(esl),
+      q(0075) => q(esn),
+      q(0076) => q(eso),
+      q(0077) => q(eth),
+      q(0078) => q(fcs),
+      q(0079) => q(fjs),
       q(0080) => q(fse),
       q(0081) => q(fsl),
       q(0082) => q(fss),

@@ -323,12 +323,33 @@ EOF
     # Field: oci_uri Type: 9 ()
     # Field: gi_version Type: 9 ()
 
-# Enum: ExadbVmClusterProperties::LicenseModel
+# Enum: Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::LicenseModel
+{
+    package Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::LicenseModel;
+    use constant {
+        LICENSE_MODEL_UNSPECIFIED => 0,
+        LICENSE_INCLUDED => 1,
+        BRING_YOUR_OWN_LICENSE => 2,
+    };
+}
 our $ExadbVmClusterProperties_LICENSE_MODEL_UNSPECIFIED = 0;
 our $ExadbVmClusterProperties_LICENSE_INCLUDED = 1;
 our $ExadbVmClusterProperties_BRING_YOUR_OWN_LICENSE = 2;
 
-# Enum: ExadbVmClusterProperties::ExadbVmClusterLifecycleState
+# Enum: Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState
+{
+    package Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState;
+    use constant {
+        EXADB_VM_CLUSTER_LIFECYCLE_STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        AVAILABLE => 2,
+        UPDATING => 3,
+        TERMINATING => 4,
+        TERMINATED => 5,
+        FAILED => 6,
+        MAINTENANCE_IN_PROGRESS => 7,
+    };
+}
 our $ExadbVmClusterProperties_EXADB_VM_CLUSTER_LIFECYCLE_STATE_UNSPECIFIED = 0;
 our $ExadbVmClusterProperties_PROVISIONING = 1;
 our $ExadbVmClusterProperties_AVAILABLE = 2;
@@ -338,7 +359,15 @@ our $ExadbVmClusterProperties_TERMINATED = 5;
 our $ExadbVmClusterProperties_FAILED = 6;
 our $ExadbVmClusterProperties_MAINTENANCE_IN_PROGRESS = 7;
 
-# Enum: ExadbVmClusterProperties::ShapeAttribute
+# Enum: Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ShapeAttribute
+{
+    package Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ShapeAttribute;
+    use constant {
+        SHAPE_ATTRIBUTE_UNSPECIFIED => 0,
+        SMART_STORAGE => 1,
+        BLOCK_STORAGE => 2,
+    };
+}
 our $ExadbVmClusterProperties_SHAPE_ATTRIBUTE_UNSPECIFIED = 0;
 our $ExadbVmClusterProperties_SMART_STORAGE = 1;
 our $ExadbVmClusterProperties_BLOCK_STORAGE = 2;
@@ -648,49 +677,55 @@ Output only. The Oracle Grid Infrastructure (GI) software version.
 
 =back
 
-=head3 Enum: ExadbVmClusterProperties::LicenseModel
+=head3 Enum: Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::LicenseModel
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::LicenseModel> (e.g. C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::LicenseModel::LICENSE_MODEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LICENSE_MODEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::LicenseModel::LICENSE_MODEL_UNSPECIFIED> => C<0>
 
-=item * C<LICENSE_INCLUDED> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::LicenseModel::LICENSE_INCLUDED> => C<1>
 
-=item * C<BRING_YOUR_OWN_LICENSE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::LicenseModel::BRING_YOUR_OWN_LICENSE> => C<2>
 
 =back
 
-=head3 Enum: ExadbVmClusterProperties::ExadbVmClusterLifecycleState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState> (e.g. C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState::EXADB_VM_CLUSTER_LIFECYCLE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXADB_VM_CLUSTER_LIFECYCLE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState::EXADB_VM_CLUSTER_LIFECYCLE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState::PROVISIONING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState::AVAILABLE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState::UPDATING> => C<3>
 
-=item * C<TERMINATING> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState::TERMINATING> => C<4>
 
-=item * C<TERMINATED> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState::TERMINATED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState::FAILED> => C<6>
 
-=item * C<MAINTENANCE_IN_PROGRESS> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ExadbVmClusterLifecycleState::MAINTENANCE_IN_PROGRESS> => C<7>
 
 =back
 
-=head3 Enum: ExadbVmClusterProperties::ShapeAttribute
+=head3 Enum: Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ShapeAttribute
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ShapeAttribute> (e.g. C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ShapeAttribute::SHAPE_ATTRIBUTE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SHAPE_ATTRIBUTE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ShapeAttribute::SHAPE_ATTRIBUTE_UNSPECIFIED> => C<0>
 
-=item * C<SMART_STORAGE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ShapeAttribute::SMART_STORAGE> => C<1>
 
-=item * C<BLOCK_STORAGE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::ExadbVmCluster::ExadbVmClusterProperties::ShapeAttribute::BLOCK_STORAGE> => C<2>
 
 =back
 

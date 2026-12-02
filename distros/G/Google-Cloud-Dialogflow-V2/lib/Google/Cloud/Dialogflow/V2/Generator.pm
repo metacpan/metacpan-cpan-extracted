@@ -670,6 +670,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dialogflow::V2::Generator::TriggerEvent ===
+{
+    package Google::Cloud::Dialogflow::V2::Generator::TriggerEvent;
+    use constant {
+        TRIGGER_EVENT_UNSPECIFIED => 0,
+        END_OF_UTTERANCE => 1,
+        MANUAL_CALL => 2,
+        CUSTOMER_MESSAGE => 3,
+        AGENT_MESSAGE => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dialogflow::V2::Generator::CreateGeneratorRequest ===
@@ -709,7 +721,16 @@ EOF
     # Field: language_code Type: 9 ()
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: MessageEntry::Role
+# Enum: Google::Cloud::Dialogflow::V2::Generator::MessageEntry::Role
+{
+    package Google::Cloud::Dialogflow::V2::Generator::MessageEntry::Role;
+    use constant {
+        ROLE_UNSPECIFIED => 0,
+        HUMAN_AGENT => 1,
+        AUTOMATED_AGENT => 2,
+        END_USER => 3,
+    };
+}
 our $MessageEntry_ROLE_UNSPECIFIED = 0;
 our $MessageEntry_HUMAN_AGENT = 1;
 our $MessageEntry_AUTOMATED_AGENT = 2;
@@ -750,7 +771,22 @@ our $MessageEntry_END_USER = 3;
     # Field: definition Type: 9 ()
     # Field: type Type: 14 (.google.cloud.dialogflow.v2.SummarizationSection.Type)
 
-# Enum: SummarizationSection::Type
+# Enum: Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type
+{
+    package Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        SITUATION => 1,
+        ACTION => 2,
+        RESOLUTION => 3,
+        REASON_FOR_CANCELLATION => 4,
+        CUSTOMER_SATISFACTION => 5,
+        ENTITIES => 6,
+        CUSTOMER_DEFINED => 7,
+        SITUATION_CONCISE => 9,
+        ACTION_CONCISE => 10,
+    };
+}
 our $SummarizationSection_TYPE_UNSPECIFIED = 0;
 our $SummarizationSection_SITUATION = 1;
 our $SummarizationSection_ACTION = 2;
@@ -823,22 +859,6 @@ our $SummarizationSection_ACTION_CONCISE = 10;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::Generator::GeneratorsClient ===
 package Google::Cloud::Dialogflow::V2::Generator::GeneratorsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::Generator::GeneratorsClient
-
-Client stub representing the remote C<Generators> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -954,11 +974,77 @@ Google::Cloud::Dialogflow::V2::Generator - Compiled Protocol Buffers messages fo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::Generator::GeneratorsClient->new();
+    my $resp   = $client->create_generator($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/generator.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::Generator::GeneratorsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.Generators> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::Generator::GeneratorsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_generator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Generators.CreateGenerator>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Generator::CreateGeneratorRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Generator::Generator> object.
+
+=item * B<get_generator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Generators.GetGenerator>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Generator::GetGeneratorRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Generator::Generator> object.
+
+=item * B<list_generators>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Generators.ListGenerators>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Generator::ListGeneratorsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Generator::ListGeneratorsResponse> object.
+
+=item * B<delete_generator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Generators.DeleteGenerator>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Generator::DeleteGeneratorRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_generator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Generators.UpdateGenerator>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Generator::UpdateGeneratorRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Generator::Generator> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dialogflow::V2::Generator::TriggerEvent
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Generator::TriggerEvent> (e.g. C<Google::Cloud::Dialogflow::V2::Generator::TriggerEvent::TRIGGER_EVENT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::V2::Generator::TriggerEvent::TRIGGER_EVENT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::V2::Generator::TriggerEvent::END_OF_UTTERANCE> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::V2::Generator::TriggerEvent::MANUAL_CALL> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::V2::Generator::TriggerEvent::CUSTOMER_MESSAGE> => C<3>
+
+=item * C<Google::Cloud::Dialogflow::V2::Generator::TriggerEvent::AGENT_MESSAGE> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -1160,17 +1246,19 @@ Optional. Create time of the message entry.
 
 =back
 
-=head3 Enum: MessageEntry::Role
+=head3 Enum: Google::Cloud::Dialogflow::V2::Generator::MessageEntry::Role
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Generator::MessageEntry::Role> (e.g. C<Google::Cloud::Dialogflow::V2::Generator::MessageEntry::Role::ROLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::MessageEntry::Role::ROLE_UNSPECIFIED> => C<0>
 
-=item * C<HUMAN_AGENT> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::MessageEntry::Role::HUMAN_AGENT> => C<1>
 
-=item * C<AUTOMATED_AGENT> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::MessageEntry::Role::AUTOMATED_AGENT> => C<2>
 
-=item * C<END_USER> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::MessageEntry::Role::END_USER> => C<3>
 
 =back
 
@@ -1371,29 +1459,31 @@ Optional. Type of the summarization section.
 
 =back
 
-=head3 Enum: SummarizationSection::Type
+=head3 Enum: Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type> (e.g. C<Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SITUATION> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type::SITUATION> => C<1>
 
-=item * C<ACTION> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type::ACTION> => C<2>
 
-=item * C<RESOLUTION> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type::RESOLUTION> => C<3>
 
-=item * C<REASON_FOR_CANCELLATION> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type::REASON_FOR_CANCELLATION> => C<4>
 
-=item * C<CUSTOMER_SATISFACTION> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type::CUSTOMER_SATISFACTION> => C<5>
 
-=item * C<ENTITIES> => C<6>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type::ENTITIES> => C<6>
 
-=item * C<CUSTOMER_DEFINED> => C<7>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type::CUSTOMER_DEFINED> => C<7>
 
-=item * C<SITUATION_CONCISE> => C<9>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type::SITUATION_CONCISE> => C<9>
 
-=item * C<ACTION_CONCISE> => C<10>
+=item * C<Google::Cloud::Dialogflow::V2::Generator::SummarizationSection::Type::ACTION_CONCISE> => C<10>
 
 =back
 

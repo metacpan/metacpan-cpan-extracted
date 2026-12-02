@@ -28,7 +28,7 @@ use Date::Manip::Base;
 use Date::Manip::TZ;
 
 our $VERSION;
-$VERSION='7.00';
+$VERSION='7.01';
 END { undef $VERSION; }
 
 ########################################################################
@@ -109,6 +109,12 @@ sub parse {
    my $dmt = $$self{'tz'};
    my $dmb = $$dmt{'base'};
    delete $$self{'data'}{'default_time'};
+   my $max_parse_length = $dmb->_config('max_parse_length');
+
+   if ($max_parse_length  &&  length($instring) > $max_parse_length) {
+      $$self{'err'} = '[parse] Date string too long';
+      return 1;
+   }
 
    my($done,$y,$m,$d,$h,$mn,$s,$tzstring,$zone,$abb,$off,$dow,$got_time,
       $default_time,$firsterr);
@@ -379,6 +385,15 @@ sub parse_time {
 
    if (! $string) {
       $$self{'err'} = '[parse_time] Empty time string';
+      return 1;
+   }
+
+   my $dmt = $$self{'tz'};
+   my $dmb = $$dmt{'base'};
+   my $max_parse_length = $dmb->_config('max_parse_length');
+
+   if ($max_parse_length  &&  length($string) > $max_parse_length) {
+      $$self{'err'} = '[parse_time] Time string too long';
       return 1;
    }
 

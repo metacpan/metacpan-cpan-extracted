@@ -8,7 +8,7 @@ use RxPerl::Subscription;
 
 use Scalar::Util 'weaken';
 
-our $VERSION = "v6.29.8";
+our $VERSION = "v6.30.0";
 
 sub new {
     my ($class, $source, $subject_factory) = @_;
@@ -17,7 +17,9 @@ sub new {
     my $self = $class->SUPER::new(sub {
         my ($subscriber) = @_;
 
-        return $weak_self->{_subject}->subscribe($subscriber);
+        $weak_self->{_subject}->subscribe($subscriber);
+
+        return;
     });
     weaken($weak_self = $self);
 

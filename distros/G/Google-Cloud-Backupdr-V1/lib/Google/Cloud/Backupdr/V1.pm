@@ -10,28 +10,28 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
+use Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding;
+use Google::Cloud::Backupdr::V1::Backupplan;
+use Google::Cloud::Backupdr::V1::BackupvaultGce;
 use Google::Cloud::Backupdr::V1::BackupvaultBa;
 use Google::Cloud::Backupdr::V1::RestoreTemplateCommon;
 use Google::Cloud::Backupdr::V1::BackupvaultCloudsql;
 use Google::Cloud::Backupdr::V1::Autoprotectionpolicy;
-use Google::Cloud::Backupdr::V1::ProtectionSummary;
 use Google::Cloud::Backupdr::V1::RestoreVerificationPlan;
 use Google::Cloud::Backupdr::V1::BackupvaultAlloydb;
-use Google::Cloud::Backupdr::V1::Autoprotectionpolicybinding;
-use Google::Cloud::Backupdr::V1::BackupvaultGce;
-use Google::Cloud::Backupdr::V1::Bindingmatchingresource;
 use Google::Cloud::Backupdr::V1::RestoreVerificationPlanAssociation;
-use Google::Cloud::Backupdr::V1::Backupplan;
+use Google::Cloud::Backupdr::V1::Bindingmatchingresource;
+use Google::Cloud::Backupdr::V1::ProtectionSummary;
+use Google::Cloud::Backupdr::V1::BackupvaultDisk;
+use Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy;
 use Google::Cloud::Backupdr::V1::RestoreTemplateExecution;
 use Google::Cloud::Backupdr::V1::Backupplanassociation;
-use Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy;
-use Google::Cloud::Backupdr::V1::BackupvaultDisk;
-use Google::Cloud::Backupdr::V1::RestoreTemplate;
 use Google::Cloud::Backupdr::V1::Backupvault;
+use Google::Cloud::Backupdr::V1::RestoreTemplate;
 use Google::Cloud::Backupdr::V1::Datasourcereference;
 use Google::Cloud::Backupdr::V1::Backupdr;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

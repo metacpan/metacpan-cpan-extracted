@@ -356,22 +356,6 @@ EOF
 # === Service Client: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::StorageBatchOperationsClient ===
 package Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::StorageBatchOperationsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::StorageBatchOperationsClient
-
-Client stub representing the remote C<StorageBatchOperations> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<storagebatchoperations.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -513,11 +497,67 @@ Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations - Compiled Pro
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::StorageBatchOperationsClient->new();
+    my $resp   = $client->list_jobs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/storagebatchoperations/v1/storage_batch_operations.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::StorageBatchOperationsClient
+
+gRPC client stub for C<google.cloud.storagebatchoperations.v1.StorageBatchOperations> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::StorageBatchOperationsClient->new(
+        target      => 'storagebatchoperations.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storagebatchoperations.v1.StorageBatchOperations.ListJobs>.
+Accepts a C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::ListJobsRequest> object (or hashref) and returns a C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::ListJobsResponse> object.
+
+=item * B<get_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storagebatchoperations.v1.StorageBatchOperations.GetJob>.
+Accepts a C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::GetJobRequest> object (or hashref) and returns a C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::Job> object.
+
+=item * B<create_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storagebatchoperations.v1.StorageBatchOperations.CreateJob>.
+Accepts a C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::CreateJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storagebatchoperations.v1.StorageBatchOperations.DeleteJob>.
+Accepts a C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::DeleteJobRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<cancel_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storagebatchoperations.v1.StorageBatchOperations.CancelJob>.
+Accepts a C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::CancelJobRequest> object (or hashref) and returns a C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::CancelJobResponse> object.
+
+=item * B<list_bucket_operations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storagebatchoperations.v1.StorageBatchOperations.ListBucketOperations>.
+Accepts a C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::ListBucketOperationsRequest> object (or hashref) and returns a C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::ListBucketOperationsResponse> object.
+
+=item * B<get_bucket_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.storagebatchoperations.v1.StorageBatchOperations.GetBucketOperation>.
+Accepts a C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations::GetBucketOperationRequest> object (or hashref) and returns a C<Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes::BucketOperation> object.
+
+=back
 
 =head1 MESSAGES
 

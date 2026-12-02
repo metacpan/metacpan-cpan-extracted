@@ -123,6 +123,9 @@ it is unset the home directory in the password file entry is used instead.
 
 =back
 
+The settings can also come from L<Object::Configure>, which wins over the
+variables above; see L<Mail::Send::DKIM/ENVIRONMENT>.
+
 =head1 LOGGING
 
 When sendmail accepts a message, one line is written to syslog, under the
@@ -155,7 +158,13 @@ problems do not change the exit status: the mail is still delivered.
 L<Mail::Send::DKIM>, which does the signing, and F<dmarc-report.pl>, which is
 what makes the reports worth signing for.
 
+=head1 AUTHOR
+
+Nigel Horne, C<< <njh at nigelhorne.com> >>
+
 =head1 LICENCE
+
+Copyright 2026 Nigel Horne.
 
 GNU General Public License, version 2, as in the F<LICENSE> file.
 

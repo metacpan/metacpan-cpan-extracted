@@ -5,7 +5,7 @@ lib/Arithmetic/PaperAndPencil/Char.pm
 lib/Arithmetic/PaperAndPencil/Label.pm
 lib/Arithmetic/PaperAndPencil/Number.pm
 Makefile.PL
-MANIFEST			This list of files
+MANIFEST                        This list of files
 README
 README.md
 t/00-load.t
@@ -37,6 +37,10 @@ xt/17-square-root.t
 xt/18-conversion.t
 xt/19-conversion-div.t
 xt/20-gcd.t
+xt/21-file-output.t
+xt/22-file-output.t
+xt/23-skip-zero.t
+xt/24-iron-div.t
 xt/boilerplate.t
 xt/data/02-html.csv
 xt/data/02-html-en-silent.html
@@ -74,6 +78,22 @@ xt/data/19-conversion-div.csv
 xt/data/19-conversion-div.html
 xt/data/20-gcd.csv
 xt/data/20-gcd.html
+xt/data/21-ref1.csv
+xt/data/21-ref1.html
+xt/data/21-ref1.tex
+xt/data/21-ref2.csv
+xt/data/21-ref2.html
+xt/data/21-ref2.tex
+xt/data/21-ref3.csv
+xt/data/21-ref3.html
+xt/data/21-ref3.tex
+xt/data/21-ref4.csv
+xt/data/21-ref4.html
+xt/data/21-ref4.tex
+xt/data/23-skip-zero.csv
+xt/data/23-skip-zero.html
+xt/data/24-iron-div.csv
+xt/data/24-iron-div.html
 doc/documentation.en.md
 doc/documentation.fr.md
 META.yml                                 Module YAML meta-data (added by MakeMaker)

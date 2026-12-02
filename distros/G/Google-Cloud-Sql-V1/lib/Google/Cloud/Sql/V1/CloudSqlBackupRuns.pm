@@ -236,6 +236,43 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus;
+    use constant {
+        SQL_BACKUP_RUN_STATUS_UNSPECIFIED => 0,
+        ENQUEUED => 1,
+        OVERDUE => 2,
+        RUNNING => 3,
+        FAILED => 4,
+        SUCCESSFUL => 5,
+        SKIPPED => 6,
+        DELETION_PENDING => 7,
+        DELETION_FAILED => 8,
+        DELETED => 9,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupKind ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupKind;
+    use constant {
+        SQL_BACKUP_KIND_UNSPECIFIED => 0,
+        SNAPSHOT => 1,
+        PHYSICAL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunType ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunType;
+    use constant {
+        SQL_BACKUP_RUN_TYPE_UNSPECIFIED => 0,
+        AUTOMATED => 1,
+        ON_DEMAND => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunsDeleteRequest ===
@@ -293,22 +330,6 @@ EOF
 
 # === Service Client: Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunsServiceClient ===
 package Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunsServiceClient
-
-Client stub representing the remote C<SqlBackupRunsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<sql.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -411,11 +432,110 @@ Google::Cloud::Sql::V1::CloudSqlBackupRuns - Compiled Protocol Buffers messages 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunsServiceClient->new();
+    my $resp   = $client->delete($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/sql/v1/cloud_sql_backup_runs.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunsServiceClient
+
+gRPC client stub for C<google.cloud.sql.v1.SqlBackupRunsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunsServiceClient->new(
+        target      => 'sql.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<delete>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlBackupRunsService.Delete>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunsDeleteRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<get>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlBackupRunsService.Get>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunsGetRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::BackupRun> object.
+
+=item * B<insert>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlBackupRunsService.Insert>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunsInsertRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlBackupRunsService.List>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunsListRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::BackupRunsListResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus> (e.g. C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus::SQL_BACKUP_RUN_STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus::SQL_BACKUP_RUN_STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus::ENQUEUED> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus::OVERDUE> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus::RUNNING> => C<3>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus::FAILED> => C<4>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus::SUCCESSFUL> => C<5>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus::SKIPPED> => C<6>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus::DELETION_PENDING> => C<7>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus::DELETION_FAILED> => C<8>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunStatus::DELETED> => C<9>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupKind
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupKind> (e.g. C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupKind::SQL_BACKUP_KIND_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupKind::SQL_BACKUP_KIND_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupKind::SNAPSHOT> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupKind::PHYSICAL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunType::SQL_BACKUP_RUN_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunType::SQL_BACKUP_RUN_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunType::AUTOMATED> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlBackupRuns::SqlBackupRunType::ON_DEMAND> => C<2>
+
+=back
 
 =head1 MESSAGES
 

@@ -371,6 +371,58 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding ===
+{
+    package Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding;
+    use constant {
+        AUDIO_ENCODING_UNSPECIFIED => 0,
+        AUDIO_ENCODING_LINEAR_16 => 1,
+        AUDIO_ENCODING_FLAC => 2,
+        AUDIO_ENCODING_MULAW => 3,
+        AUDIO_ENCODING_AMR => 4,
+        AUDIO_ENCODING_AMR_WB => 5,
+        AUDIO_ENCODING_OGG_OPUS => 6,
+        AUDIO_ENCODING_SPEEX_WITH_HEADER_BYTE => 7,
+        AUDIO_ENCODING_ALAW => 8,
+    };
+}
+
+# === Enum: Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SpeechModelVariant ===
+{
+    package Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SpeechModelVariant;
+    use constant {
+        SPEECH_MODEL_VARIANT_UNSPECIFIED => 0,
+        USE_BEST_AVAILABLE => 1,
+        USE_STANDARD => 2,
+        USE_ENHANCED => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SsmlVoiceGender ===
+{
+    package Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SsmlVoiceGender;
+    use constant {
+        SSML_VOICE_GENDER_UNSPECIFIED => 0,
+        SSML_VOICE_GENDER_MALE => 1,
+        SSML_VOICE_GENDER_FEMALE => 2,
+        SSML_VOICE_GENDER_NEUTRAL => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Dialogflow::Cx::V3::AudioConfig::OutputAudioEncoding ===
+{
+    package Google::Cloud::Dialogflow::Cx::V3::AudioConfig::OutputAudioEncoding;
+    use constant {
+        OUTPUT_AUDIO_ENCODING_UNSPECIFIED => 0,
+        OUTPUT_AUDIO_ENCODING_LINEAR_16 => 1,
+        OUTPUT_AUDIO_ENCODING_MP3 => 2,
+        OUTPUT_AUDIO_ENCODING_MP3_64_KBPS => 4,
+        OUTPUT_AUDIO_ENCODING_OGG_OPUS => 3,
+        OUTPUT_AUDIO_ENCODING_MULAW => 5,
+        OUTPUT_AUDIO_ENCODING_ALAW => 6,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SpeechWordInfo ===
@@ -456,6 +508,88 @@ Google::Cloud::Dialogflow::Cx::V3::AudioConfig - Compiled Protocol Buffers messa
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/audio_config.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding::AUDIO_ENCODING_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding::AUDIO_ENCODING_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding::AUDIO_ENCODING_LINEAR_16> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding::AUDIO_ENCODING_FLAC> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding::AUDIO_ENCODING_MULAW> => C<3>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding::AUDIO_ENCODING_AMR> => C<4>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding::AUDIO_ENCODING_AMR_WB> => C<5>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding::AUDIO_ENCODING_OGG_OPUS> => C<6>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding::AUDIO_ENCODING_SPEEX_WITH_HEADER_BYTE> => C<7>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::AudioEncoding::AUDIO_ENCODING_ALAW> => C<8>
+
+=back
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SpeechModelVariant
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SpeechModelVariant> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SpeechModelVariant::SPEECH_MODEL_VARIANT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SpeechModelVariant::SPEECH_MODEL_VARIANT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SpeechModelVariant::USE_BEST_AVAILABLE> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SpeechModelVariant::USE_STANDARD> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SpeechModelVariant::USE_ENHANCED> => C<3>
+
+=back
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SsmlVoiceGender
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SsmlVoiceGender> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SsmlVoiceGender::SSML_VOICE_GENDER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SsmlVoiceGender::SSML_VOICE_GENDER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SsmlVoiceGender::SSML_VOICE_GENDER_MALE> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SsmlVoiceGender::SSML_VOICE_GENDER_FEMALE> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::SsmlVoiceGender::SSML_VOICE_GENDER_NEUTRAL> => C<3>
+
+=back
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::AudioConfig::OutputAudioEncoding
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::OutputAudioEncoding> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_LINEAR_16> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_MP3> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_MP3_64_KBPS> => C<4>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_OGG_OPUS> => C<3>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_MULAW> => C<5>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::AudioConfig::OutputAudioEncoding::OUTPUT_AUDIO_ENCODING_ALAW> => C<6>
+
+=back
 
 =head1 MESSAGES
 

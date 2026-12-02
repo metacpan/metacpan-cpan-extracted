@@ -80,7 +80,17 @@ EOF
     # Field: entries Type: 9 ()
     # Field: error_message Type: 9 ()
 
-# Enum: ValidationError::Severity
+# Enum: Google::Cloud::Dialogflow::V2::ValidationResult::ValidationError::Severity
+{
+    package Google::Cloud::Dialogflow::V2::ValidationResult::ValidationError::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        INFO => 1,
+        WARNING => 2,
+        ERROR => 3,
+        CRITICAL => 4,
+    };
+}
 our $ValidationError_SEVERITY_UNSPECIFIED = 0;
 our $ValidationError_INFO = 1;
 our $ValidationError_WARNING = 2;
@@ -172,19 +182,21 @@ The detailed error message.
 
 =back
 
-=head3 Enum: ValidationError::Severity
+=head3 Enum: Google::Cloud::Dialogflow::V2::ValidationResult::ValidationError::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::ValidationResult::ValidationError::Severity> (e.g. C<Google::Cloud::Dialogflow::V2::ValidationResult::ValidationError::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::ValidationResult::ValidationError::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<INFO> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::ValidationResult::ValidationError::Severity::INFO> => C<1>
 
-=item * C<WARNING> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::ValidationResult::ValidationError::Severity::WARNING> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::ValidationResult::ValidationError::Severity::ERROR> => C<3>
 
-=item * C<CRITICAL> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::ValidationResult::ValidationError::Severity::CRITICAL> => C<4>
 
 =back
 

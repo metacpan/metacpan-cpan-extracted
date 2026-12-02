@@ -484,24 +484,60 @@ EOF
     # Field: allocation_options Type: 11 (.google.cloud.networkconnectivity.v1.InternalRange.AllocationOptions)
     # Field: exclude_cidr_ranges Type: 9 ()
 
-# Enum: InternalRange::Usage
+# Enum: Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Usage
+{
+    package Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Usage;
+    use constant {
+        USAGE_UNSPECIFIED => 0,
+        FOR_VPC => 1,
+        EXTERNAL_TO_VPC => 2,
+        FOR_MIGRATION => 3,
+    };
+}
 our $InternalRange_USAGE_UNSPECIFIED = 0;
 our $InternalRange_FOR_VPC = 1;
 our $InternalRange_EXTERNAL_TO_VPC = 2;
 our $InternalRange_FOR_MIGRATION = 3;
 
-# Enum: InternalRange::Peering
+# Enum: Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Peering
+{
+    package Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Peering;
+    use constant {
+        PEERING_UNSPECIFIED => 0,
+        FOR_SELF => 1,
+        FOR_PEER => 2,
+        NOT_SHARED => 3,
+    };
+}
 our $InternalRange_PEERING_UNSPECIFIED = 0;
 our $InternalRange_FOR_SELF = 1;
 our $InternalRange_FOR_PEER = 2;
 our $InternalRange_NOT_SHARED = 3;
 
-# Enum: InternalRange::Overlap
+# Enum: Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Overlap
+{
+    package Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Overlap;
+    use constant {
+        OVERLAP_UNSPECIFIED => 0,
+        OVERLAP_ROUTE_RANGE => 1,
+        OVERLAP_EXISTING_SUBNET_RANGE => 2,
+    };
+}
 our $InternalRange_OVERLAP_UNSPECIFIED = 0;
 our $InternalRange_OVERLAP_ROUTE_RANGE = 1;
 our $InternalRange_OVERLAP_EXISTING_SUBNET_RANGE = 2;
 
-# Enum: InternalRange::AllocationStrategy
+# Enum: Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::AllocationStrategy
+{
+    package Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::AllocationStrategy;
+    use constant {
+        ALLOCATION_STRATEGY_UNSPECIFIED => 0,
+        RANDOM => 1,
+        FIRST_AVAILABLE => 2,
+        RANDOM_FIRST_N_AVAILABLE => 3,
+        FIRST_SMALLEST_FITTING => 4,
+    };
+}
 our $InternalRange_ALLOCATION_STRATEGY_UNSPECIFIED = 0;
 our $InternalRange_RANDOM = 1;
 our $InternalRange_FIRST_AVAILABLE = 2;
@@ -546,22 +582,6 @@ our $InternalRange_FIRST_SMALLEST_FITTING = 4;
 
 # === Service Client: Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRangeServiceClient ===
 package Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRangeServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRangeServiceClient
-
-Client stub representing the remote C<InternalRangeService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networkconnectivity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -678,11 +698,57 @@ Google::Cloud::Networkconnectivity::V1::InternalRange - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRangeServiceClient->new();
+    my $resp   = $client->list_internal_ranges($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networkconnectivity/v1/internal_range.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRangeServiceClient
+
+gRPC client stub for C<google.cloud.networkconnectivity.v1.InternalRangeService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRangeServiceClient->new(
+        target      => 'networkconnectivity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_internal_ranges>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.InternalRangeService.ListInternalRanges>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::InternalRange::ListInternalRangesRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::InternalRange::ListInternalRangesResponse> object.
+
+=item * B<get_internal_range>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.InternalRangeService.GetInternalRange>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::InternalRange::GetInternalRangeRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange> object.
+
+=item * B<create_internal_range>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.InternalRangeService.CreateInternalRange>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::InternalRange::CreateInternalRangeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_internal_range>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.InternalRangeService.UpdateInternalRange>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::InternalRange::UpdateInternalRangeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_internal_range>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.InternalRangeService.DeleteInternalRange>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::InternalRange::DeleteInternalRangeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -840,59 +906,67 @@ process, without having to reserve these blocks
 
 =back
 
-=head3 Enum: InternalRange::Usage
+=head3 Enum: Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Usage
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Usage> (e.g. C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Usage::USAGE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<USAGE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Usage::USAGE_UNSPECIFIED> => C<0>
 
-=item * C<FOR_VPC> => C<1>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Usage::FOR_VPC> => C<1>
 
-=item * C<EXTERNAL_TO_VPC> => C<2>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Usage::EXTERNAL_TO_VPC> => C<2>
 
-=item * C<FOR_MIGRATION> => C<3>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Usage::FOR_MIGRATION> => C<3>
 
 =back
 
-=head3 Enum: InternalRange::Peering
+=head3 Enum: Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Peering
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Peering> (e.g. C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Peering::PEERING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PEERING_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Peering::PEERING_UNSPECIFIED> => C<0>
 
-=item * C<FOR_SELF> => C<1>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Peering::FOR_SELF> => C<1>
 
-=item * C<FOR_PEER> => C<2>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Peering::FOR_PEER> => C<2>
 
-=item * C<NOT_SHARED> => C<3>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Peering::NOT_SHARED> => C<3>
 
 =back
 
-=head3 Enum: InternalRange::Overlap
+=head3 Enum: Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Overlap
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Overlap> (e.g. C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Overlap::OVERLAP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OVERLAP_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Overlap::OVERLAP_UNSPECIFIED> => C<0>
 
-=item * C<OVERLAP_ROUTE_RANGE> => C<1>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Overlap::OVERLAP_ROUTE_RANGE> => C<1>
 
-=item * C<OVERLAP_EXISTING_SUBNET_RANGE> => C<2>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::Overlap::OVERLAP_EXISTING_SUBNET_RANGE> => C<2>
 
 =back
 
-=head3 Enum: InternalRange::AllocationStrategy
+=head3 Enum: Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::AllocationStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::AllocationStrategy> (e.g. C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::AllocationStrategy::ALLOCATION_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ALLOCATION_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::AllocationStrategy::ALLOCATION_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<RANDOM> => C<1>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::AllocationStrategy::RANDOM> => C<1>
 
-=item * C<FIRST_AVAILABLE> => C<2>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::AllocationStrategy::FIRST_AVAILABLE> => C<2>
 
-=item * C<RANDOM_FIRST_N_AVAILABLE> => C<3>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::AllocationStrategy::RANDOM_FIRST_N_AVAILABLE> => C<3>
 
-=item * C<FIRST_SMALLEST_FITTING> => C<4>
+=item * C<Google::Cloud::Networkconnectivity::V1::InternalRange::InternalRange::AllocationStrategy::FIRST_SMALLEST_FITTING> => C<4>
 
 =back
 

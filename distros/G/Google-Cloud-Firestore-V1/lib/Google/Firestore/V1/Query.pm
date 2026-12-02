@@ -475,7 +475,15 @@ EOF
     # Field: limit Type: 11 (.google.protobuf.Int32Value)
     # Field: find_nearest Type: 11 (.google.firestore.v1.StructuredQuery.FindNearest)
 
-# Enum: StructuredQuery::Direction
+# Enum: Google::Firestore::V1::Query::StructuredQuery::Direction
+{
+    package Google::Firestore::V1::Query::StructuredQuery::Direction;
+    use constant {
+        DIRECTION_UNSPECIFIED => 0,
+        ASCENDING => 1,
+        DESCENDING => 2,
+    };
+}
 our $StructuredQuery_DIRECTION_UNSPECIFIED = 0;
 our $StructuredQuery_ASCENDING = 1;
 our $StructuredQuery_DESCENDING = 2;
@@ -692,15 +700,17 @@ Finds the closest vector embeddings to the given query vector.
 
 =back
 
-=head3 Enum: StructuredQuery::Direction
+=head3 Enum: Google::Firestore::V1::Query::StructuredQuery::Direction
+
+Enum values are exposed as constants in C<Google::Firestore::V1::Query::StructuredQuery::Direction> (e.g. C<Google::Firestore::V1::Query::StructuredQuery::Direction::DIRECTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIRECTION_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::V1::Query::StructuredQuery::Direction::DIRECTION_UNSPECIFIED> => C<0>
 
-=item * C<ASCENDING> => C<1>
+=item * C<Google::Firestore::V1::Query::StructuredQuery::Direction::ASCENDING> => C<1>
 
-=item * C<DESCENDING> => C<2>
+=item * C<Google::Firestore::V1::Query::StructuredQuery::Direction::DESCENDING> => C<2>
 
 =back
 

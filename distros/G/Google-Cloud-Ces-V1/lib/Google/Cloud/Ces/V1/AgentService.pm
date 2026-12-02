@@ -1493,7 +1493,15 @@ EOF
     # Field: gcs_uri Type: 9 ()
     # Field: app_version Type: 9 ()
 
-# Enum: ExportAppRequest::ExportFormat
+# Enum: Google::Cloud::Ces::V1::AgentService::ExportAppRequest::ExportFormat
+{
+    package Google::Cloud::Ces::V1::AgentService::ExportAppRequest::ExportFormat;
+    use constant {
+        EXPORT_FORMAT_UNSPECIFIED => 0,
+        JSON => 1,
+        YAML => 2,
+    };
+}
 our $ExportAppRequest_EXPORT_FORMAT_UNSPECIFIED = 0;
 our $ExportAppRequest_JSON = 1;
 our $ExportAppRequest_YAML = 2;
@@ -1815,22 +1823,6 @@ our $ExportAppRequest_YAML = 2;
 
 # === Service Client: Google::Cloud::Ces::V1::AgentService::AgentServiceClient ===
 package Google::Cloud::Ces::V1::AgentService::AgentServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Ces::V1::AgentService::AgentServiceClient
-
-Client stub representing the remote C<AgentService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<ces.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2506,11 +2498,272 @@ Google::Cloud::Ces::V1::AgentService - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Ces::V1::AgentService::AgentServiceClient->new();
+    my $resp   = $client->list_apps($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/ces/v1/agent_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Ces::V1::AgentService::AgentServiceClient
+
+gRPC client stub for C<google.cloud.ces.v1.AgentService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Ces::V1::AgentService::AgentServiceClient->new(
+        target      => 'ces.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_apps>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.ListApps>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::ListAppsRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::AgentService::ListAppsResponse> object.
+
+=item * B<get_app>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.GetApp>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::GetAppRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::App::App> object.
+
+=item * B<create_app>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.CreateApp>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::CreateAppRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_app>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.UpdateApp>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::UpdateAppRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::App::App> object.
+
+=item * B<delete_app>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.DeleteApp>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::DeleteAppRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_app>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.ExportApp>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::ExportAppRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_app>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.ImportApp>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::ImportAppRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_agents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.ListAgents>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::ListAgentsRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::AgentService::ListAgentsResponse> object.
+
+=item * B<get_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.GetAgent>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::GetAgentRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Agent::Agent> object.
+
+=item * B<create_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.CreateAgent>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::CreateAgentRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Agent::Agent> object.
+
+=item * B<update_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.UpdateAgent>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::UpdateAgentRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Agent::Agent> object.
+
+=item * B<delete_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.DeleteAgent>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::DeleteAgentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_examples>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.ListExamples>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::ListExamplesRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::AgentService::ListExamplesResponse> object.
+
+=item * B<get_example>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.GetExample>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::GetExampleRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Example::Example> object.
+
+=item * B<create_example>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.CreateExample>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::CreateExampleRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Example::Example> object.
+
+=item * B<update_example>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.UpdateExample>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::UpdateExampleRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Example::Example> object.
+
+=item * B<delete_example>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.DeleteExample>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::DeleteExampleRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_tools>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.ListTools>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::ListToolsRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::AgentService::ListToolsResponse> object.
+
+=item * B<get_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.GetTool>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::GetToolRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Tool::Tool> object.
+
+=item * B<list_conversations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.ListConversations>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::ListConversationsRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::AgentService::ListConversationsResponse> object.
+
+=item * B<get_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.GetConversation>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::GetConversationRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Conversation::Conversation> object.
+
+=item * B<delete_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.DeleteConversation>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::DeleteConversationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<batch_delete_conversations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.BatchDeleteConversations>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::BatchDeleteConversationsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.CreateTool>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::CreateToolRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Tool::Tool> object.
+
+=item * B<update_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.UpdateTool>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::UpdateToolRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Tool::Tool> object.
+
+=item * B<delete_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.DeleteTool>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::DeleteToolRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_guardrails>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.ListGuardrails>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::ListGuardrailsRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::AgentService::ListGuardrailsResponse> object.
+
+=item * B<get_guardrail>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.GetGuardrail>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::GetGuardrailRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Guardrail::Guardrail> object.
+
+=item * B<create_guardrail>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.CreateGuardrail>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::CreateGuardrailRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Guardrail::Guardrail> object.
+
+=item * B<update_guardrail>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.UpdateGuardrail>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::UpdateGuardrailRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Guardrail::Guardrail> object.
+
+=item * B<delete_guardrail>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.DeleteGuardrail>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::DeleteGuardrailRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.ListDeployments>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::ListDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::AgentService::ListDeploymentsResponse> object.
+
+=item * B<get_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.GetDeployment>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::GetDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Deployment::Deployment> object.
+
+=item * B<create_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.CreateDeployment>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::CreateDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Deployment::Deployment> object.
+
+=item * B<update_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.UpdateDeployment>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::UpdateDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Deployment::Deployment> object.
+
+=item * B<delete_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.DeleteDeployment>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::DeleteDeploymentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_toolsets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.ListToolsets>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::ListToolsetsRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::AgentService::ListToolsetsResponse> object.
+
+=item * B<get_toolset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.GetToolset>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::GetToolsetRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Toolset::Toolset> object.
+
+=item * B<create_toolset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.CreateToolset>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::CreateToolsetRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Toolset::Toolset> object.
+
+=item * B<update_toolset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.UpdateToolset>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::UpdateToolsetRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Toolset::Toolset> object.
+
+=item * B<delete_toolset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.DeleteToolset>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::DeleteToolsetRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_app_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.ListAppVersions>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::ListAppVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::AgentService::ListAppVersionsResponse> object.
+
+=item * B<get_app_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.GetAppVersion>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::GetAppVersionRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::AppVersion::AppVersion> object.
+
+=item * B<create_app_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.CreateAppVersion>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::CreateAppVersionRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::AppVersion::AppVersion> object.
+
+=item * B<delete_app_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.DeleteAppVersion>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::DeleteAppVersionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<restore_app_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.RestoreAppVersion>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::RestoreAppVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_changelogs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.ListChangelogs>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::ListChangelogsRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::AgentService::ListChangelogsResponse> object.
+
+=item * B<get_changelog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.AgentService.GetChangelog>.
+Accepts a C<Google::Cloud::Ces::V1::AgentService::GetChangelogRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::Changelog::Changelog> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2745,15 +2998,17 @@ Format:
 
 =back
 
-=head3 Enum: ExportAppRequest::ExportFormat
+=head3 Enum: Google::Cloud::Ces::V1::AgentService::ExportAppRequest::ExportFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::AgentService::ExportAppRequest::ExportFormat> (e.g. C<Google::Cloud::Ces::V1::AgentService::ExportAppRequest::ExportFormat::EXPORT_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXPORT_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::AgentService::ExportAppRequest::ExportFormat::EXPORT_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<JSON> => C<1>
+=item * C<Google::Cloud::Ces::V1::AgentService::ExportAppRequest::ExportFormat::JSON> => C<1>
 
-=item * C<YAML> => C<2>
+=item * C<Google::Cloud::Ces::V1::AgentService::ExportAppRequest::ExportFormat::YAML> => C<2>
 
 =back
 

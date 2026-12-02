@@ -119,12 +119,28 @@ EOF
     # Field: verdict Type: 14 (.google.cloud.deploy.v1.DeployPolicyEvaluationEvent.PolicyVerdict)
     # Field: overrides Type: 14 (.google.cloud.deploy.v1.DeployPolicyEvaluationEvent.PolicyVerdictOverride)
 
-# Enum: DeployPolicyEvaluationEvent::PolicyVerdict
+# Enum: Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdict
+{
+    package Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdict;
+    use constant {
+        POLICY_VERDICT_UNSPECIFIED => 0,
+        ALLOWED_BY_POLICY => 1,
+        DENIED_BY_POLICY => 2,
+    };
+}
 our $DeployPolicyEvaluationEvent_POLICY_VERDICT_UNSPECIFIED = 0;
 our $DeployPolicyEvaluationEvent_ALLOWED_BY_POLICY = 1;
 our $DeployPolicyEvaluationEvent_DENIED_BY_POLICY = 2;
 
-# Enum: DeployPolicyEvaluationEvent::PolicyVerdictOverride
+# Enum: Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdictOverride
+{
+    package Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdictOverride;
+    use constant {
+        POLICY_VERDICT_OVERRIDE_UNSPECIFIED => 0,
+        POLICY_OVERRIDDEN => 1,
+        POLICY_SUSPENDED => 2,
+    };
+}
 our $DeployPolicyEvaluationEvent_POLICY_VERDICT_OVERRIDE_UNSPECIFIED = 0;
 our $DeployPolicyEvaluationEvent_POLICY_OVERRIDDEN = 1;
 our $DeployPolicyEvaluationEvent_POLICY_SUSPENDED = 2;
@@ -266,27 +282,31 @@ with verdict decide whether the request is allowed.
 
 =back
 
-=head3 Enum: DeployPolicyEvaluationEvent::PolicyVerdict
+=head3 Enum: Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdict
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdict> (e.g. C<Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdict::POLICY_VERDICT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POLICY_VERDICT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdict::POLICY_VERDICT_UNSPECIFIED> => C<0>
 
-=item * C<ALLOWED_BY_POLICY> => C<1>
+=item * C<Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdict::ALLOWED_BY_POLICY> => C<1>
 
-=item * C<DENIED_BY_POLICY> => C<2>
+=item * C<Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdict::DENIED_BY_POLICY> => C<2>
 
 =back
 
-=head3 Enum: DeployPolicyEvaluationEvent::PolicyVerdictOverride
+=head3 Enum: Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdictOverride
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdictOverride> (e.g. C<Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdictOverride::POLICY_VERDICT_OVERRIDE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POLICY_VERDICT_OVERRIDE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdictOverride::POLICY_VERDICT_OVERRIDE_UNSPECIFIED> => C<0>
 
-=item * C<POLICY_OVERRIDDEN> => C<1>
+=item * C<Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdictOverride::POLICY_OVERRIDDEN> => C<1>
 
-=item * C<POLICY_SUSPENDED> => C<2>
+=item * C<Google::Cloud::Deploy::V1::DeploypolicyEvaluationPayload::DeployPolicyEvaluationEvent::PolicyVerdictOverride::POLICY_SUSPENDED> => C<2>
 
 =back
 

@@ -13,7 +13,7 @@ use Google::Api::Common;
 use Google::Cloud::Servicehealth::V1::EventResources;
 use Google::Cloud::Servicehealth::V1::EventService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

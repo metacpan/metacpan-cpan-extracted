@@ -980,22 +980,6 @@ EOF
 # === Service Client: Google::Cloud::Dataplex::V1::Service::DataplexServiceClient ===
 package Google::Cloud::Dataplex::V1::Service::DataplexServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Dataplex::V1::Service::DataplexServiceClient
-
-Client stub representing the remote C<DataplexService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataplex.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1397,11 +1381,167 @@ Google::Cloud::Dataplex::V1::Service - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataplex::V1::Service::DataplexServiceClient->new();
+    my $resp   = $client->create_lake($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataplex/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataplex::V1::Service::DataplexServiceClient
+
+gRPC client stub for C<google.cloud.dataplex.v1.DataplexService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataplex::V1::Service::DataplexServiceClient->new(
+        target      => 'dataplex.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_lake>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.CreateLake>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::CreateLakeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_lake>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.UpdateLake>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::UpdateLakeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_lake>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.DeleteLake>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::DeleteLakeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_lakes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.ListLakes>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::ListLakesRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Service::ListLakesResponse> object.
+
+=item * B<get_lake>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.GetLake>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::GetLakeRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Resources::Lake> object.
+
+=item * B<list_lake_actions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.ListLakeActions>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::ListLakeActionsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Service::ListActionsResponse> object.
+
+=item * B<create_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.CreateZone>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::CreateZoneRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.UpdateZone>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::UpdateZoneRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.DeleteZone>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::DeleteZoneRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_zones>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.ListZones>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::ListZonesRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Service::ListZonesResponse> object.
+
+=item * B<get_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.GetZone>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::GetZoneRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Resources::Zone> object.
+
+=item * B<list_zone_actions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.ListZoneActions>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::ListZoneActionsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Service::ListActionsResponse> object.
+
+=item * B<create_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.CreateAsset>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::CreateAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.UpdateAsset>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::UpdateAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.DeleteAsset>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::DeleteAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.ListAssets>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::ListAssetsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Service::ListAssetsResponse> object.
+
+=item * B<get_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.GetAsset>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::GetAssetRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Resources::Asset> object.
+
+=item * B<list_asset_actions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.ListAssetActions>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::ListAssetActionsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Service::ListActionsResponse> object.
+
+=item * B<create_task>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.CreateTask>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::CreateTaskRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_task>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.UpdateTask>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::UpdateTaskRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_task>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.DeleteTask>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::DeleteTaskRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_tasks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.ListTasks>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::ListTasksRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Service::ListTasksResponse> object.
+
+=item * B<get_task>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.GetTask>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::GetTaskRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Tasks::Task> object.
+
+=item * B<list_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.ListJobs>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::ListJobsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Service::ListJobsResponse> object.
+
+=item * B<run_task>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.RunTask>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::RunTaskRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Service::RunTaskResponse> object.
+
+=item * B<get_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.GetJob>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::GetJobRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Tasks::Job> object.
+
+=item * B<cancel_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataplexService.CancelJob>.
+Accepts a C<Google::Cloud::Dataplex::V1::Service::CancelJobRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

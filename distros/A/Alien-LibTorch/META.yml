@@ -1,0 +1,49 @@
+---
+abstract: 'Find or download the PyTorch C++ (LibTorch) library'
+author:
+  - 'C.J. Collier <cjac@google.com>'
+build_requires:
+  Alien::Build::MM: '0.32'
+  Archive::Zip: '0'
+  HTTP::Tiny: '0.044'
+  IO::Socket::SSL: '1.56'
+  Mozilla::CA: '0'
+  Net::SSLeay: '1.49'
+  Test::Alien: '0'
+  Test::More: '0.88'
+  URI: '0'
+configure_requires:
+  Alien::Build: '1.19'
+  Alien::Build::MM: '0.32'
+  ExtUtils::MakeMaker: '6.52'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Alien-LibTorch
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  Alien::Base: '0.038'
+  Alien::Build: '0.25'
+  perl: '5.010'
+resources:
+  bugtracker: https://github.com/PDLPorters/Alien-LibTorch/issues
+  repository: https://github.com/PDLPorters/Alien-LibTorch.git
+version: '0.002'
+x_alienfile:
+  generated_by: 'Alien::Build::MM version 2.88'
+  requires:
+    share:
+      Archive::Zip: '0'
+      HTTP::Tiny: '0.044'
+      IO::Socket::SSL: '1.56'
+      Mozilla::CA: '0'
+      Net::SSLeay: '1.49'
+      URI: '0'
+    system: {}
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -285,7 +285,15 @@ EOF
     # Field: action Type: 14 (.google.cloud.networksecurity.v1.AuthorizationPolicy.Action)
     # Field: rules Type: 11 (.google.cloud.networksecurity.v1.AuthorizationPolicy.Rule)
 
-# Enum: AuthorizationPolicy::Action
+# Enum: Google::Cloud::Networksecurity::V1::AuthorizationPolicy::AuthorizationPolicy::Action
+{
+    package Google::Cloud::Networksecurity::V1::AuthorizationPolicy::AuthorizationPolicy::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        ALLOW => 1,
+        DENY => 2,
+    };
+}
 our $AuthorizationPolicy_ACTION_UNSPECIFIED = 0;
 our $AuthorizationPolicy_ALLOW = 1;
 our $AuthorizationPolicy_DENY = 2;
@@ -423,15 +431,17 @@ request.
 
 =back
 
-=head3 Enum: AuthorizationPolicy::Action
+=head3 Enum: Google::Cloud::Networksecurity::V1::AuthorizationPolicy::AuthorizationPolicy::Action
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::AuthorizationPolicy::AuthorizationPolicy::Action> (e.g. C<Google::Cloud::Networksecurity::V1::AuthorizationPolicy::AuthorizationPolicy::Action::ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::AuthorizationPolicy::AuthorizationPolicy::Action::ACTION_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::AuthorizationPolicy::AuthorizationPolicy::Action::ALLOW> => C<1>
 
-=item * C<DENY> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::AuthorizationPolicy::AuthorizationPolicy::Action::DENY> => C<2>
 
 =back
 

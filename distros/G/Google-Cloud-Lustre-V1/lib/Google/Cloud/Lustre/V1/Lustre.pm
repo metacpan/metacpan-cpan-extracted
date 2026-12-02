@@ -197,22 +197,6 @@ EOF
 # === Service Client: Google::Cloud::Lustre::V1::Lustre::LustreClient ===
 package Google::Cloud::Lustre::V1::Lustre::LustreClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Lustre::V1::Lustre::LustreClient
-
-Client stub representing the remote C<Lustre> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<lustre.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -468,6 +452,108 @@ Google::Cloud::Lustre::V1::Lustre - Compiled Protocol Buffers messages for googl
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/lustre/v1/lustre.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Lustre::V1::Lustre::LustreClient
+
+gRPC client stub for C<google.cloud.lustre.v1.Lustre> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Lustre::V1::Lustre::LustreClient->new(
+        target      => 'lustre.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.ListInstances>.
+Accepts a C<Google::Cloud::Lustre::V1::Instance::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Lustre::V1::Instance::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.GetInstance>.
+Accepts a C<Google::Cloud::Lustre::V1::Instance::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Lustre::V1::Instance::Instance> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.CreateInstance>.
+Accepts a C<Google::Cloud::Lustre::V1::Instance::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.UpdateInstance>.
+Accepts a C<Google::Cloud::Lustre::V1::Instance::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.DeleteInstance>.
+Accepts a C<Google::Cloud::Lustre::V1::Instance::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reschedule_maintenance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.RescheduleMaintenance>.
+Accepts a C<Google::Cloud::Lustre::V1::Instance::RescheduleMaintenanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_data>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.ImportData>.
+Accepts a C<Google::Cloud::Lustre::V1::Transfer::ImportDataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_data>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.ExportData>.
+Accepts a C<Google::Cloud::Lustre::V1::Transfer::ExportDataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_mirror>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.CreateMirror>.
+Accepts a C<Google::Cloud::Lustre::V1::Mirror::CreateMirrorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_mirror>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.UpdateMirror>.
+Accepts a C<Google::Cloud::Lustre::V1::Mirror::UpdateMirrorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_mirror>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.DeleteMirror>.
+Accepts a C<Google::Cloud::Lustre::V1::Mirror::DeleteMirrorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_mirror>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.GetMirror>.
+Accepts a C<Google::Cloud::Lustre::V1::Mirror::GetMirrorRequest> object (or hashref) and returns a C<Google::Cloud::Lustre::V1::Mirror::Mirror> object.
+
+=item * B<list_mirrors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.ListMirrors>.
+Accepts a C<Google::Cloud::Lustre::V1::Mirror::ListMirrorsRequest> object (or hashref) and returns a C<Google::Cloud::Lustre::V1::Mirror::ListMirrorsResponse> object.
+
+=item * B<create_directory_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.CreateDirectoryPolicy>.
+Accepts a C<Google::Cloud::Lustre::V1::DirectoryPolicy::CreateDirectoryPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_directory_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.DeleteDirectoryPolicy>.
+Accepts a C<Google::Cloud::Lustre::V1::DirectoryPolicy::DeleteDirectoryPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_directory_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.GetDirectoryPolicy>.
+Accepts a C<Google::Cloud::Lustre::V1::DirectoryPolicy::GetDirectoryPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Lustre::V1::DirectoryPolicy::DirectoryPolicy> object.
+
+=item * B<list_directory_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.lustre.v1.Lustre.ListDirectoryPolicies>.
+Accepts a C<Google::Cloud::Lustre::V1::DirectoryPolicy::ListDirectoryPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Lustre::V1::DirectoryPolicy::ListDirectoryPoliciesResponse> object.
+
+=back
 
 =head1 SEE ALSO
 

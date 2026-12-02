@@ -556,6 +556,39 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Chronicle::V1::NativeDashboard::DashboardType ===
+{
+    package Google::Cloud::Chronicle::V1::NativeDashboard::DashboardType;
+    use constant {
+        DASHBOARD_TYPE_UNSPECIFIED => 0,
+        CURATED => 1,
+        PRIVATE => 2,
+        PUBLIC => 3,
+        CUSTOM => 4,
+        MARKETPLACE => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::NativeDashboard::DashboardAccess ===
+{
+    package Google::Cloud::Chronicle::V1::NativeDashboard::DashboardAccess;
+    use constant {
+        DASHBOARD_ACCESS_UNSPECIFIED => 0,
+        DASHBOARD_PRIVATE => 1,
+        DASHBOARD_PUBLIC => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardView ===
+{
+    package Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardView;
+    use constant {
+        NATIVE_DASHBOARD_VIEW_UNSPECIFIED => 0,
+        NATIVE_DASHBOARD_VIEW_BASIC => 1,
+        NATIVE_DASHBOARD_VIEW_FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Chronicle::V1::NativeDashboard::ExportNativeDashboardsRequest ===
@@ -699,22 +732,6 @@ EOF
 
 # === Service Client: Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardServiceClient ===
 package Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardServiceClient
-
-Client stub representing the remote C<NativeDashboardService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -920,11 +937,142 @@ Google::Cloud::Chronicle::V1::NativeDashboard - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardServiceClient->new();
+    my $resp   = $client->create_native_dashboard($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/native_dashboard.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.NativeDashboardService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_native_dashboard>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.NativeDashboardService.CreateNativeDashboard>.
+Accepts a C<Google::Cloud::Chronicle::V1::NativeDashboard::CreateNativeDashboardRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboard> object.
+
+=item * B<get_native_dashboard>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.NativeDashboardService.GetNativeDashboard>.
+Accepts a C<Google::Cloud::Chronicle::V1::NativeDashboard::GetNativeDashboardRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboard> object.
+
+=item * B<list_native_dashboards>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.NativeDashboardService.ListNativeDashboards>.
+Accepts a C<Google::Cloud::Chronicle::V1::NativeDashboard::ListNativeDashboardsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::NativeDashboard::ListNativeDashboardsResponse> object.
+
+=item * B<update_native_dashboard>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.NativeDashboardService.UpdateNativeDashboard>.
+Accepts a C<Google::Cloud::Chronicle::V1::NativeDashboard::UpdateNativeDashboardRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboard> object.
+
+=item * B<duplicate_native_dashboard>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.NativeDashboardService.DuplicateNativeDashboard>.
+Accepts a C<Google::Cloud::Chronicle::V1::NativeDashboard::DuplicateNativeDashboardRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboard> object.
+
+=item * B<delete_native_dashboard>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.NativeDashboardService.DeleteNativeDashboard>.
+Accepts a C<Google::Cloud::Chronicle::V1::NativeDashboard::DeleteNativeDashboardRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<add_chart>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.NativeDashboardService.AddChart>.
+Accepts a C<Google::Cloud::Chronicle::V1::NativeDashboard::AddChartRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::NativeDashboard::AddChartResponse> object.
+
+=item * B<remove_chart>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.NativeDashboardService.RemoveChart>.
+Accepts a C<Google::Cloud::Chronicle::V1::NativeDashboard::RemoveChartRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboard> object.
+
+=item * B<edit_chart>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.NativeDashboardService.EditChart>.
+Accepts a C<Google::Cloud::Chronicle::V1::NativeDashboard::EditChartRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::NativeDashboard::EditChartResponse> object.
+
+=item * B<duplicate_chart>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.NativeDashboardService.DuplicateChart>.
+Accepts a C<Google::Cloud::Chronicle::V1::NativeDashboard::DuplicateChartRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::NativeDashboard::DuplicateChartResponse> object.
+
+=item * B<export_native_dashboards>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.NativeDashboardService.ExportNativeDashboards>.
+Accepts a C<Google::Cloud::Chronicle::V1::NativeDashboard::ExportNativeDashboardsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::NativeDashboard::ExportNativeDashboardsResponse> object.
+
+=item * B<import_native_dashboards>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.NativeDashboardService.ImportNativeDashboards>.
+Accepts a C<Google::Cloud::Chronicle::V1::NativeDashboard::ImportNativeDashboardsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::NativeDashboard::ImportNativeDashboardsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Chronicle::V1::NativeDashboard::DashboardType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardType> (e.g. C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardType::DASHBOARD_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardType::DASHBOARD_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardType::CURATED> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardType::PRIVATE> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardType::PUBLIC> => C<3>
+
+=item * C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardType::CUSTOM> => C<4>
+
+=item * C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardType::MARKETPLACE> => C<5>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::NativeDashboard::DashboardAccess
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardAccess> (e.g. C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardAccess::DASHBOARD_ACCESS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardAccess::DASHBOARD_ACCESS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardAccess::DASHBOARD_PRIVATE> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::NativeDashboard::DashboardAccess::DASHBOARD_PUBLIC> => C<2>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardView
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardView> (e.g. C<Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardView::NATIVE_DASHBOARD_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardView::NATIVE_DASHBOARD_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardView::NATIVE_DASHBOARD_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::NativeDashboard::NativeDashboardView::NATIVE_DASHBOARD_VIEW_FULL> => C<2>
+
+=back
 
 =head1 MESSAGES
 

@@ -1,5 +1,54 @@
 Revision history for App-Saisons
 
+0.3.0  2026-12-01
+    - New: saisons --export writes your sessions to one file and
+      saisons --import adds them on another machine; e exports from the
+      list.
+    - New: import shows which project folders are missing, with the
+      git clone command for each, and can clone them for you.
+    - New: import --map FROM=TO moves sessions of folders that live
+      somewhere else on the new machine, e.g. --map /projects=~/projects.
+    - New: f forks a Claude Code, opencode 2 or Aider session into the
+      same or another folder, optionally a new git worktree, and opens
+      the fork; it is listed under the session it came from.
+    - New: opencode 2 sessions show up in the list and can be viewed,
+      deleted and exported.
+    - New: sessions exported from opencode 1 can be imported into
+      opencode 2.
+    - Fix: agents put on PATH in ~/.bashrc, such as opencode, now start
+      in new tabs; a session that fails to start keeps its tab open with
+      the error.
+    - Fix: Aider chat histories with Windows line endings show up.
+    - Fix: export and import work in the downloadable saisons script.
+    - Fix: grouping by agent shows the agent names in the downloadable
+      script.
+    - New: inside Epiton, sessions open as tabs, or as tiles with
+      SAISONS_LAUNCHER=epiton-tile.
+    - New: a Claude Code session that ran out of context is dimmed and
+      listed with the session that took over under it.
+    - New: opening a session that ran out of context offers its newest
+      continuation instead.
+    - Fix: Claude Code sessions renamed with /rename show the new name.
+    - Fix: Codex sessions with non-ASCII text now show up, and Gemini and
+      Claude sessions keep their non-ASCII titles.
+    - Fix: SAISONS_SEARCH_DIRS works on Windows; separate directories with
+      ';' there, as in PATH.
+    - Fix: the list picks up opencode changes made within the same second.
+    - Fix: viewing a Codex session shows the assistant's replies.
+
+0.3.0  2026-11-04
+    - New: the running bullet shows state — yellow while the agent is
+      working, green when it waits for your input.
+    - New: Codex and opencode sessions resumed through saisons get the
+      running bullet too.
+    - New: inside Ptyxis, sessions open as tabs in the active window.
+    - New: inside Tilix, sessions open as tabs in the active window.
+    - Fix: several sessions opened with gnome-terminal share one new
+      window instead of opening a window each.
+    - New: r and the automatic refresh reload the whole list, so new,
+      deleted and retitled sessions show up; the cursor stays on its
+      session and unchanged session files are not re-read.
+
 0.2.1  2026-10-22
     - Fix: reading Gemini sessions no longer dies on Windows, where
       POSIX::tzset is unimplemented.

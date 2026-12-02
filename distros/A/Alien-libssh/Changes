@@ -1,5 +1,26 @@
 Revision history for Alien-libssh
 
+0.004     2026-12-01 17:28:33Z
+  - The share build declares its static libssh: cflags define LIBSSH_STATIC,
+    without which libssh.h declares the API dllimport on Windows and Cygwin
+    and an XS module fails to link with undefined __imp_ssh_* references.
+    On Windows the libs also name pthread, iphlpapi and ws2_32, which libssh
+    links there
+  - The share build's libs name -lpthread on every system: the static libssh
+    calls pthread_create, which lives outside libc on FreeBSD, OpenBSD and
+    glibc before 2.34, where a stand-alone program linked with these libs
+    found no pthread_create
+  - A share install checks for OpenSSL 1.1.1, which the bundled libssh 0.12
+    needs, and reports a system with an older OpenSSL (Debian 8, Strawberry
+    Perl up to 5.28) unsupported at configure time; cmake used to stop the
+    build midway there
+  - The share build finds zlib and OpenSSL on Strawberry Perl before 5.40:
+    cmake gets the toolchain tree as CMAKE_PREFIX_PATH, where the cmake
+    from Alien::cmake3 does not look on its own
+  - The alienfile parses on perl 5.8: it reads the build properties without
+    the defined-or operator
+  - t/01-alien.t loads version, which perl 5.8 does not have loaded
+
 0.003     2026-11-17 04:34:08Z
   - Bundle libssh 0.12.2 (was 0.10.6) so the statically linked fallback
     carries the upstream security fixes released since

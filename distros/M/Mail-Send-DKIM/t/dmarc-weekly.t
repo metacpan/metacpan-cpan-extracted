@@ -541,4 +541,20 @@ subtest 'the installed wrapper works from a prefix, with no PERL5LIB' => sub {
 	};
 };
 
+subtest 'a damaged report is mailed, an unrelated file is not' => sub {
+	local $main::HOME = fresh_home('unreadable');
+
+	my $junk = reports_dir('weekly-junk');
+	write_file(File::Spec->catfile($junk, 'other.xml'), "<other/>\n");
+	my ($status, undef, undef, $mail) = run_wrapper(DMARC_DIR => $junk);
+	is($status, 0, 'nothing that is a report: a quiet week');
+	is($mail, '', 'and no mail');
+
+	my $damaged = reports_dir('weekly-damaged');
+	write_file(File::Spec->catfile($damaged, 'x.xml.gz'), "\x1f\x8bnot really");
+	($status, undef, undef, $mail) = run_wrapper(DMARC_DIR => $damaged);
+	is($status, 1, 'a report that cannot be read is not quiet');
+	like($mail, qr/could not be read/, 'and the mail says so');
+};
+
 done_testing();

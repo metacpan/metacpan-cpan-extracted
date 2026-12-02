@@ -111,7 +111,14 @@ EOF
     # Field: kubernetes_namespace Type: 9 ()
     # Field: operating_system Type: 14 (.google.cloud.gkeconnect.gateway.v1.GenerateCredentialsRequest.OperatingSystem)
 
-# Enum: GenerateCredentialsRequest::OperatingSystem
+# Enum: Google::Cloud::Gkeconnect::Gateway::V1::Control::GenerateCredentialsRequest::OperatingSystem
+{
+    package Google::Cloud::Gkeconnect::Gateway::V1::Control::GenerateCredentialsRequest::OperatingSystem;
+    use constant {
+        OPERATING_SYSTEM_UNSPECIFIED => 0,
+        OPERATING_SYSTEM_WINDOWS => 1,
+    };
+}
 our $GenerateCredentialsRequest_OPERATING_SYSTEM_UNSPECIFIED = 0;
 our $GenerateCredentialsRequest_OPERATING_SYSTEM_WINDOWS = 1;
 
@@ -122,22 +129,6 @@ our $GenerateCredentialsRequest_OPERATING_SYSTEM_WINDOWS = 1;
 
 # === Service Client: Google::Cloud::Gkeconnect::Gateway::V1::Control::GatewayControlClient ===
 package Google::Cloud::Gkeconnect::Gateway::V1::Control::GatewayControlClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Gkeconnect::Gateway::V1::Control::GatewayControlClient
-
-Client stub representing the remote C<GatewayControl> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<gkeconnect.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -202,11 +193,37 @@ Google::Cloud::Gkeconnect::Gateway::V1::Control - Compiled Protocol Buffers mess
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Gkeconnect::Gateway::V1::Control::GatewayControlClient->new();
+    my $resp   = $client->generate_credentials($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/gkeconnect/gateway/v1/control.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Gkeconnect::Gateway::V1::Control::GatewayControlClient
+
+gRPC client stub for C<google.cloud.gkeconnect.gateway.v1.GatewayControl> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Gkeconnect::Gateway::V1::Control::GatewayControlClient->new(
+        target      => 'gkeconnect.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<generate_credentials>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkeconnect.gateway.v1.GatewayControl.GenerateCredentials>.
+Accepts a C<Google::Cloud::Gkeconnect::Gateway::V1::Control::GenerateCredentialsRequest> object (or hashref) and returns a C<Google::Cloud::Gkeconnect::Gateway::V1::Control::GenerateCredentialsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -263,13 +280,15 @@ Optional. The operating system where the kubeconfig will be used.
 
 =back
 
-=head3 Enum: GenerateCredentialsRequest::OperatingSystem
+=head3 Enum: Google::Cloud::Gkeconnect::Gateway::V1::Control::GenerateCredentialsRequest::OperatingSystem
+
+Enum values are exposed as constants in C<Google::Cloud::Gkeconnect::Gateway::V1::Control::GenerateCredentialsRequest::OperatingSystem> (e.g. C<Google::Cloud::Gkeconnect::Gateway::V1::Control::GenerateCredentialsRequest::OperatingSystem::OPERATING_SYSTEM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATING_SYSTEM_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkeconnect::Gateway::V1::Control::GenerateCredentialsRequest::OperatingSystem::OPERATING_SYSTEM_UNSPECIFIED> => C<0>
 
-=item * C<OPERATING_SYSTEM_WINDOWS> => C<1>
+=item * C<Google::Cloud::Gkeconnect::Gateway::V1::Control::GenerateCredentialsRequest::OperatingSystem::OPERATING_SYSTEM_WINDOWS> => C<1>
 
 =back
 

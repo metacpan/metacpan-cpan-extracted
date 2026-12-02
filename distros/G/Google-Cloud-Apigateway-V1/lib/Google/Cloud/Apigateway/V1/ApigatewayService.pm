@@ -159,22 +159,6 @@ EOF
 # === Service Client: Google::Cloud::Apigateway::V1::ApigatewayService::ApiGatewayServiceClient ===
 package Google::Cloud::Apigateway::V1::ApigatewayService::ApiGatewayServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Apigateway::V1::ApigatewayService::ApiGatewayServiceClient
-
-Client stub representing the remote C<ApiGatewayService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<apigateway.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -404,6 +388,98 @@ Google::Cloud::Apigateway::V1::ApigatewayService - Compiled Protocol Buffers mes
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apigateway/v1/apigateway_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Apigateway::V1::ApigatewayService::ApiGatewayServiceClient
+
+gRPC client stub for C<google.cloud.apigateway.v1.ApiGatewayService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Apigateway::V1::ApigatewayService::ApiGatewayServiceClient->new(
+        target      => 'apigateway.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_gateways>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.ListGateways>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::ListGatewaysRequest> object (or hashref) and returns a C<Google::Cloud::Apigateway::V1::Apigateway::ListGatewaysResponse> object.
+
+=item * B<get_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.GetGateway>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::GetGatewayRequest> object (or hashref) and returns a C<Google::Cloud::Apigateway::V1::Apigateway::Gateway> object.
+
+=item * B<create_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.CreateGateway>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::CreateGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.UpdateGateway>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::UpdateGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.DeleteGateway>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::DeleteGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_apis>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.ListApis>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::ListApisRequest> object (or hashref) and returns a C<Google::Cloud::Apigateway::V1::Apigateway::ListApisResponse> object.
+
+=item * B<get_api>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.GetApi>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::GetApiRequest> object (or hashref) and returns a C<Google::Cloud::Apigateway::V1::Apigateway::Api> object.
+
+=item * B<create_api>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.CreateApi>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::CreateApiRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_api>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.UpdateApi>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::UpdateApiRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_api>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.DeleteApi>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::DeleteApiRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_api_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.ListApiConfigs>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::ListApiConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Apigateway::V1::Apigateway::ListApiConfigsResponse> object.
+
+=item * B<get_api_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.GetApiConfig>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::GetApiConfigRequest> object (or hashref) and returns a C<Google::Cloud::Apigateway::V1::Apigateway::ApiConfig> object.
+
+=item * B<create_api_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.CreateApiConfig>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::CreateApiConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_api_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.UpdateApiConfig>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::UpdateApiConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_api_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apigateway.v1.ApiGatewayService.DeleteApiConfig>.
+Accepts a C<Google::Cloud::Apigateway::V1::Apigateway::DeleteApiConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 SEE ALSO
 

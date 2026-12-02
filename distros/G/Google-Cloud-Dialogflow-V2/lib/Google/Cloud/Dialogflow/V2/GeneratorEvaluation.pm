@@ -650,7 +650,15 @@ EOF
     # Field: output_gcs_bucket_path Type: 9 ()
     # Field: summarization_config Type: 11 (.google.cloud.dialogflow.v2.GeneratorEvaluationConfig.SummarizationConfig)
 
-# Enum: GeneratorEvaluationConfig::InputDataSourceType
+# Enum: Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationConfig::InputDataSourceType
+{
+    package Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationConfig::InputDataSourceType;
+    use constant {
+        INPUT_DATA_SOURCE_TYPE_UNSPECIFIED => 0,
+        AGENT_ASSIST_CONVERSATIONS => 1,
+        INSIGHTS_CONVERSATIONS => 2,
+    };
+}
 our $GeneratorEvaluationConfig_INPUT_DATA_SOURCE_TYPE_UNSPECIFIED = 0;
 our $GeneratorEvaluationConfig_AGENT_ASSIST_CONVERSATIONS = 1;
 our $GeneratorEvaluationConfig_INSIGHTS_CONVERSATIONS = 2;
@@ -662,22 +670,6 @@ our $GeneratorEvaluationConfig_INSIGHTS_CONVERSATIONS = 2;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationsClient ===
 package Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationsClient
-
-Client stub representing the remote C<GeneratorEvaluations> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -779,11 +771,52 @@ Google::Cloud::Dialogflow::V2::GeneratorEvaluation - Compiled Protocol Buffers m
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationsClient->new();
+    my $resp   = $client->create_generator_evaluation($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/generator_evaluation.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.GeneratorEvaluations> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_generator_evaluation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.GeneratorEvaluations.CreateGeneratorEvaluation>.
+Accepts a C<Google::Cloud::Dialogflow::V2::GeneratorEvaluation::CreateGeneratorEvaluationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_generator_evaluation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.GeneratorEvaluations.GetGeneratorEvaluation>.
+Accepts a C<Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GetGeneratorEvaluationRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluation> object.
+
+=item * B<list_generator_evaluations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.GeneratorEvaluations.ListGeneratorEvaluations>.
+Accepts a C<Google::Cloud::Dialogflow::V2::GeneratorEvaluation::ListGeneratorEvaluationsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::GeneratorEvaluation::ListGeneratorEvaluationsResponse> object.
+
+=item * B<delete_generator_evaluation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.GeneratorEvaluations.DeleteGeneratorEvaluation>.
+Accepts a C<Google::Cloud::Dialogflow::V2::GeneratorEvaluation::DeleteGeneratorEvaluationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1075,15 +1108,17 @@ Evaluation configs for summarization generator.
 
 =back
 
-=head3 Enum: GeneratorEvaluationConfig::InputDataSourceType
+=head3 Enum: Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationConfig::InputDataSourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationConfig::InputDataSourceType> (e.g. C<Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationConfig::InputDataSourceType::INPUT_DATA_SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INPUT_DATA_SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationConfig::InputDataSourceType::INPUT_DATA_SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AGENT_ASSIST_CONVERSATIONS> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationConfig::InputDataSourceType::AGENT_ASSIST_CONVERSATIONS> => C<1>
 
-=item * C<INSIGHTS_CONVERSATIONS> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::GeneratorEvaluation::GeneratorEvaluationConfig::InputDataSourceType::INSIGHTS_CONVERSATIONS> => C<2>
 
 =back
 

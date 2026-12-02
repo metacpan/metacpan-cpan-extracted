@@ -337,6 +337,26 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Pubsub::V1::Schema::SchemaView ===
+{
+    package Google::Pubsub::V1::Schema::SchemaView;
+    use constant {
+        SCHEMA_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
+
+# === Enum: Google::Pubsub::V1::Schema::Encoding ===
+{
+    package Google::Pubsub::V1::Schema::Encoding;
+    use constant {
+        ENCODING_UNSPECIFIED => 0,
+        JSON => 1,
+        BINARY => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Pubsub::V1::Schema::Schema ===
@@ -348,7 +368,15 @@ EOF
     # Field: revision_id Type: 9 ()
     # Field: revision_create_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Schema::Type
+# Enum: Google::Pubsub::V1::Schema::Schema::Type
+{
+    package Google::Pubsub::V1::Schema::Schema::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        PROTOCOL_BUFFER => 1,
+        AVRO => 2,
+    };
+}
 our $Schema_TYPE_UNSPECIFIED = 0;
 our $Schema_PROTOCOL_BUFFER = 1;
 our $Schema_AVRO = 2;
@@ -433,22 +461,6 @@ our $Schema_AVRO = 2;
 
 # === Service Client: Google::Pubsub::V1::Schema::SchemaServiceClient ===
 package Google::Pubsub::V1::Schema::SchemaServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Pubsub::V1::Schema::SchemaServiceClient
-
-Client stub representing the remote C<SchemaService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<pubsub.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -630,11 +642,112 @@ Google::Pubsub::V1::Schema - Compiled Protocol Buffers messages for google/pubsu
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Pubsub::V1::Schema::SchemaServiceClient->new();
+    my $resp   = $client->create_schema($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/pubsub/v1/schema.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Pubsub::V1::Schema::SchemaServiceClient
+
+gRPC client stub for C<google.pubsub.v1.SchemaService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Pubsub::V1::Schema::SchemaServiceClient->new(
+        target      => 'pubsub.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.SchemaService.CreateSchema>.
+Accepts a C<Google::Pubsub::V1::Schema::CreateSchemaRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Schema::Schema> object.
+
+=item * B<get_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.SchemaService.GetSchema>.
+Accepts a C<Google::Pubsub::V1::Schema::GetSchemaRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Schema::Schema> object.
+
+=item * B<list_schemas>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.SchemaService.ListSchemas>.
+Accepts a C<Google::Pubsub::V1::Schema::ListSchemasRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Schema::ListSchemasResponse> object.
+
+=item * B<list_schema_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.SchemaService.ListSchemaRevisions>.
+Accepts a C<Google::Pubsub::V1::Schema::ListSchemaRevisionsRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Schema::ListSchemaRevisionsResponse> object.
+
+=item * B<commit_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.SchemaService.CommitSchema>.
+Accepts a C<Google::Pubsub::V1::Schema::CommitSchemaRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Schema::Schema> object.
+
+=item * B<rollback_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.SchemaService.RollbackSchema>.
+Accepts a C<Google::Pubsub::V1::Schema::RollbackSchemaRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Schema::Schema> object.
+
+=item * B<delete_schema_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.SchemaService.DeleteSchemaRevision>.
+Accepts a C<Google::Pubsub::V1::Schema::DeleteSchemaRevisionRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Schema::Schema> object.
+
+=item * B<delete_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.SchemaService.DeleteSchema>.
+Accepts a C<Google::Pubsub::V1::Schema::DeleteSchemaRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<validate_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.SchemaService.ValidateSchema>.
+Accepts a C<Google::Pubsub::V1::Schema::ValidateSchemaRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Schema::ValidateSchemaResponse> object.
+
+=item * B<validate_message>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.SchemaService.ValidateMessage>.
+Accepts a C<Google::Pubsub::V1::Schema::ValidateMessageRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Schema::ValidateMessageResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Pubsub::V1::Schema::SchemaView
+
+Enum values are exposed as constants in C<Google::Pubsub::V1::Schema::SchemaView> (e.g. C<Google::Pubsub::V1::Schema::SchemaView::SCHEMA_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Pubsub::V1::Schema::SchemaView::SCHEMA_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Pubsub::V1::Schema::SchemaView::BASIC> => C<1>
+
+=item * C<Google::Pubsub::V1::Schema::SchemaView::FULL> => C<2>
+
+=back
+
+=head2 Google::Pubsub::V1::Schema::Encoding
+
+Enum values are exposed as constants in C<Google::Pubsub::V1::Schema::Encoding> (e.g. C<Google::Pubsub::V1::Schema::Encoding::ENCODING_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Pubsub::V1::Schema::Encoding::ENCODING_UNSPECIFIED> => C<0>
+
+=item * C<Google::Pubsub::V1::Schema::Encoding::JSON> => C<1>
+
+=item * C<Google::Pubsub::V1::Schema::Encoding::BINARY> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -691,15 +804,17 @@ Output only. The timestamp that the revision was created.
 
 =back
 
-=head3 Enum: Schema::Type
+=head3 Enum: Google::Pubsub::V1::Schema::Schema::Type
+
+Enum values are exposed as constants in C<Google::Pubsub::V1::Schema::Schema::Type> (e.g. C<Google::Pubsub::V1::Schema::Schema::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Pubsub::V1::Schema::Schema::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PROTOCOL_BUFFER> => C<1>
+=item * C<Google::Pubsub::V1::Schema::Schema::Type::PROTOCOL_BUFFER> => C<1>
 
-=item * C<AVRO> => C<2>
+=item * C<Google::Pubsub::V1::Schema::Schema::Type::AVRO> => C<2>
 
 =back
 

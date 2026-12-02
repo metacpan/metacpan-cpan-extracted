@@ -190,12 +190,32 @@ EOF
     # Field: files Type: 11 (.grafeas.v1.DiscoveryOccurrence.File)
     # Field: last_vulnerability_update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: DiscoveryOccurrence::ContinuousAnalysis
+# Enum: Grafeas::V1::Discovery::DiscoveryOccurrence::ContinuousAnalysis
+{
+    package Grafeas::V1::Discovery::DiscoveryOccurrence::ContinuousAnalysis;
+    use constant {
+        CONTINUOUS_ANALYSIS_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        INACTIVE => 2,
+    };
+}
 our $DiscoveryOccurrence_CONTINUOUS_ANALYSIS_UNSPECIFIED = 0;
 our $DiscoveryOccurrence_ACTIVE = 1;
 our $DiscoveryOccurrence_INACTIVE = 2;
 
-# Enum: DiscoveryOccurrence::AnalysisStatus
+# Enum: Grafeas::V1::Discovery::DiscoveryOccurrence::AnalysisStatus
+{
+    package Grafeas::V1::Discovery::DiscoveryOccurrence::AnalysisStatus;
+    use constant {
+        ANALYSIS_STATUS_UNSPECIFIED => 0,
+        PENDING => 1,
+        SCANNING => 2,
+        FINISHED_SUCCESS => 3,
+        COMPLETE => 3,
+        FINISHED_FAILED => 4,
+        FINISHED_UNSUPPORTED => 5,
+    };
+}
 our $DiscoveryOccurrence_ANALYSIS_STATUS_UNSPECIFIED = 0;
 our $DiscoveryOccurrence_PENDING = 1;
 our $DiscoveryOccurrence_SCANNING = 2;
@@ -346,35 +366,39 @@ The last time vulnerability scan results changed.
 
 =back
 
-=head3 Enum: DiscoveryOccurrence::ContinuousAnalysis
+=head3 Enum: Grafeas::V1::Discovery::DiscoveryOccurrence::ContinuousAnalysis
+
+Enum values are exposed as constants in C<Grafeas::V1::Discovery::DiscoveryOccurrence::ContinuousAnalysis> (e.g. C<Grafeas::V1::Discovery::DiscoveryOccurrence::ContinuousAnalysis::CONTINUOUS_ANALYSIS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONTINUOUS_ANALYSIS_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Discovery::DiscoveryOccurrence::ContinuousAnalysis::CONTINUOUS_ANALYSIS_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Grafeas::V1::Discovery::DiscoveryOccurrence::ContinuousAnalysis::ACTIVE> => C<1>
 
-=item * C<INACTIVE> => C<2>
+=item * C<Grafeas::V1::Discovery::DiscoveryOccurrence::ContinuousAnalysis::INACTIVE> => C<2>
 
 =back
 
-=head3 Enum: DiscoveryOccurrence::AnalysisStatus
+=head3 Enum: Grafeas::V1::Discovery::DiscoveryOccurrence::AnalysisStatus
+
+Enum values are exposed as constants in C<Grafeas::V1::Discovery::DiscoveryOccurrence::AnalysisStatus> (e.g. C<Grafeas::V1::Discovery::DiscoveryOccurrence::AnalysisStatus::ANALYSIS_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ANALYSIS_STATUS_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Discovery::DiscoveryOccurrence::AnalysisStatus::ANALYSIS_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Grafeas::V1::Discovery::DiscoveryOccurrence::AnalysisStatus::PENDING> => C<1>
 
-=item * C<SCANNING> => C<2>
+=item * C<Grafeas::V1::Discovery::DiscoveryOccurrence::AnalysisStatus::SCANNING> => C<2>
 
-=item * C<FINISHED_SUCCESS> => C<3>
+=item * C<Grafeas::V1::Discovery::DiscoveryOccurrence::AnalysisStatus::FINISHED_SUCCESS> => C<3>
 
-=item * C<COMPLETE> => C<3>
+=item * C<Grafeas::V1::Discovery::DiscoveryOccurrence::AnalysisStatus::COMPLETE> => C<3>
 
-=item * C<FINISHED_FAILED> => C<4>
+=item * C<Grafeas::V1::Discovery::DiscoveryOccurrence::AnalysisStatus::FINISHED_FAILED> => C<4>
 
-=item * C<FINISHED_UNSUPPORTED> => C<5>
+=item * C<Grafeas::V1::Discovery::DiscoveryOccurrence::AnalysisStatus::FINISHED_UNSUPPORTED> => C<5>
 
 =back
 

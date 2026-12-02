@@ -168,7 +168,15 @@ EOF
     # Field: description_summary Type: 9 ()
     # Field: compute_model Type: 14 (.google.cloud.oracledatabase.v1.ComputeModel)
 
-# Enum: FlexComponentProperties::HardwareType
+# Enum: Google::Cloud::Oracledatabase::V1::FlexComponent::FlexComponentProperties::HardwareType
+{
+    package Google::Cloud::Oracledatabase::V1::FlexComponent::FlexComponentProperties::HardwareType;
+    use constant {
+        HARDWARE_TYPE_UNSPECIFIED => 0,
+        COMPUTE => 1,
+        CELL => 2,
+    };
+}
 our $FlexComponentProperties_HARDWARE_TYPE_UNSPECIFIED = 0;
 our $FlexComponentProperties_COMPUTE = 1;
 our $FlexComponentProperties_CELL = 2;
@@ -334,15 +342,17 @@ Output only. The compute model of the DB Server for this Flex Component.
 
 =back
 
-=head3 Enum: FlexComponentProperties::HardwareType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::FlexComponent::FlexComponentProperties::HardwareType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::FlexComponent::FlexComponentProperties::HardwareType> (e.g. C<Google::Cloud::Oracledatabase::V1::FlexComponent::FlexComponentProperties::HardwareType::HARDWARE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HARDWARE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::FlexComponent::FlexComponentProperties::HardwareType::HARDWARE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<COMPUTE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::FlexComponent::FlexComponentProperties::HardwareType::COMPUTE> => C<1>
 
-=item * C<CELL> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::FlexComponent::FlexComponentProperties::HardwareType::CELL> => C<2>
 
 =back
 

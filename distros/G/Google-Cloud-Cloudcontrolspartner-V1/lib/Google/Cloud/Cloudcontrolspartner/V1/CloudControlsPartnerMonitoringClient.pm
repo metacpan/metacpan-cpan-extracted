@@ -11,17 +11,17 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Cloudcontrolspartner::V1::CompletionState;
-use Google::Cloud::Cloudcontrolspartner::V1::EkmConnections;
 use Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions;
+use Google::Cloud::Cloudcontrolspartner::V1::EkmConnections;
+use Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads;
+use Google::Cloud::Cloudcontrolspartner::V1::Customers;
+use Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests;
 use Google::Cloud::Cloudcontrolspartner::V1::Partners;
 use Google::Cloud::Cloudcontrolspartner::V1::Violations;
-use Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads;
-use Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests;
-use Google::Cloud::Cloudcontrolspartner::V1::Customers;
-use Google::Cloud::Cloudcontrolspartner::V1::Monitoring;
 use Google::Cloud::Cloudcontrolspartner::V1::Core;
+use Google::Cloud::Cloudcontrolspartner::V1::Monitoring;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

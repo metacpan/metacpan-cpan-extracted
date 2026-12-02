@@ -802,22 +802,6 @@ EOF
 # === Service Client: Google::Cloud::Gkerecommender::V1::Gkerecommender::GkeInferenceQuickstartClient ===
 package Google::Cloud::Gkerecommender::V1::Gkerecommender::GkeInferenceQuickstartClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Gkerecommender::V1::Gkerecommender::GkeInferenceQuickstartClient
-
-Client stub representing the remote C<GkeInferenceQuickstart> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<gkerecommender.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -944,11 +928,62 @@ Google::Cloud::Gkerecommender::V1::Gkerecommender - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Gkerecommender::V1::Gkerecommender::GkeInferenceQuickstartClient->new();
+    my $resp   = $client->fetch_models($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/gkerecommender/v1/gkerecommender.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Gkerecommender::V1::Gkerecommender::GkeInferenceQuickstartClient
+
+gRPC client stub for C<google.cloud.gkerecommender.v1.GkeInferenceQuickstart> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Gkerecommender::V1::Gkerecommender::GkeInferenceQuickstartClient->new(
+        target      => 'gkerecommender.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<fetch_models>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkerecommender.v1.GkeInferenceQuickstart.FetchModels>.
+Accepts a C<Google::Cloud::Gkerecommender::V1::Gkerecommender::FetchModelsRequest> object (or hashref) and returns a C<Google::Cloud::Gkerecommender::V1::Gkerecommender::FetchModelsResponse> object.
+
+=item * B<fetch_model_servers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkerecommender.v1.GkeInferenceQuickstart.FetchModelServers>.
+Accepts a C<Google::Cloud::Gkerecommender::V1::Gkerecommender::FetchModelServersRequest> object (or hashref) and returns a C<Google::Cloud::Gkerecommender::V1::Gkerecommender::FetchModelServersResponse> object.
+
+=item * B<fetch_model_server_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkerecommender.v1.GkeInferenceQuickstart.FetchModelServerVersions>.
+Accepts a C<Google::Cloud::Gkerecommender::V1::Gkerecommender::FetchModelServerVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Gkerecommender::V1::Gkerecommender::FetchModelServerVersionsResponse> object.
+
+=item * B<fetch_profiles>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkerecommender.v1.GkeInferenceQuickstart.FetchProfiles>.
+Accepts a C<Google::Cloud::Gkerecommender::V1::Gkerecommender::FetchProfilesRequest> object (or hashref) and returns a C<Google::Cloud::Gkerecommender::V1::Gkerecommender::FetchProfilesResponse> object.
+
+=item * B<generate_optimized_manifest>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkerecommender.v1.GkeInferenceQuickstart.GenerateOptimizedManifest>.
+Accepts a C<Google::Cloud::Gkerecommender::V1::Gkerecommender::GenerateOptimizedManifestRequest> object (or hashref) and returns a C<Google::Cloud::Gkerecommender::V1::Gkerecommender::GenerateOptimizedManifestResponse> object.
+
+=item * B<fetch_benchmarking_data>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkerecommender.v1.GkeInferenceQuickstart.FetchBenchmarkingData>.
+Accepts a C<Google::Cloud::Gkerecommender::V1::Gkerecommender::FetchBenchmarkingDataRequest> object (or hashref) and returns a C<Google::Cloud::Gkerecommender::V1::Gkerecommender::FetchBenchmarkingDataResponse> object.
+
+=back
 
 =head1 MESSAGES
 

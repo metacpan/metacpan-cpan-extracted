@@ -796,6 +796,19 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Functions::V1::Functions::CloudFunctionStatus ===
+{
+    package Google::Cloud::Functions::V1::Functions::CloudFunctionStatus;
+    use constant {
+        CLOUD_FUNCTION_STATUS_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        OFFLINE => 2,
+        DEPLOY_IN_PROGRESS => 3,
+        DELETE_IN_PROGRESS => 4,
+        UNKNOWN => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Functions::V1::Functions::CloudFunction ===
@@ -837,18 +850,43 @@ EOF
     # Field: on_deploy_update_policy Type: 11 (.google.cloud.functions.v1.CloudFunction.OnDeployUpdatePolicy)
     # Field: build_service_account Type: 9 ()
 
-# Enum: CloudFunction::VpcConnectorEgressSettings
+# Enum: Google::Cloud::Functions::V1::Functions::CloudFunction::VpcConnectorEgressSettings
+{
+    package Google::Cloud::Functions::V1::Functions::CloudFunction::VpcConnectorEgressSettings;
+    use constant {
+        VPC_CONNECTOR_EGRESS_SETTINGS_UNSPECIFIED => 0,
+        PRIVATE_RANGES_ONLY => 1,
+        ALL_TRAFFIC => 2,
+    };
+}
 our $CloudFunction_VPC_CONNECTOR_EGRESS_SETTINGS_UNSPECIFIED = 0;
 our $CloudFunction_PRIVATE_RANGES_ONLY = 1;
 our $CloudFunction_ALL_TRAFFIC = 2;
 
-# Enum: CloudFunction::IngressSettings
+# Enum: Google::Cloud::Functions::V1::Functions::CloudFunction::IngressSettings
+{
+    package Google::Cloud::Functions::V1::Functions::CloudFunction::IngressSettings;
+    use constant {
+        INGRESS_SETTINGS_UNSPECIFIED => 0,
+        ALLOW_ALL => 1,
+        ALLOW_INTERNAL_ONLY => 2,
+        ALLOW_INTERNAL_AND_GCLB => 3,
+    };
+}
 our $CloudFunction_INGRESS_SETTINGS_UNSPECIFIED = 0;
 our $CloudFunction_ALLOW_ALL = 1;
 our $CloudFunction_ALLOW_INTERNAL_ONLY = 2;
 our $CloudFunction_ALLOW_INTERNAL_AND_GCLB = 3;
 
-# Enum: CloudFunction::DockerRegistry
+# Enum: Google::Cloud::Functions::V1::Functions::CloudFunction::DockerRegistry
+{
+    package Google::Cloud::Functions::V1::Functions::CloudFunction::DockerRegistry;
+    use constant {
+        DOCKER_REGISTRY_UNSPECIFIED => 0,
+        CONTAINER_REGISTRY => 1,
+        ARTIFACT_REGISTRY => 2,
+    };
+}
 our $CloudFunction_DOCKER_REGISTRY_UNSPECIFIED = 0;
 our $CloudFunction_CONTAINER_REGISTRY = 1;
 our $CloudFunction_ARTIFACT_REGISTRY = 2;
@@ -863,7 +901,15 @@ our $CloudFunction_ARTIFACT_REGISTRY = 2;
     # Field: url Type: 9 ()
     # Field: security_level Type: 14 (.google.cloud.functions.v1.HttpsTrigger.SecurityLevel)
 
-# Enum: HttpsTrigger::SecurityLevel
+# Enum: Google::Cloud::Functions::V1::Functions::HttpsTrigger::SecurityLevel
+{
+    package Google::Cloud::Functions::V1::Functions::HttpsTrigger::SecurityLevel;
+    use constant {
+        SECURITY_LEVEL_UNSPECIFIED => 0,
+        SECURE_ALWAYS => 1,
+        SECURE_OPTIONAL => 2,
+    };
+}
 our $HttpsTrigger_SECURITY_LEVEL_UNSPECIFIED = 0;
 our $HttpsTrigger_SECURE_ALWAYS = 1;
 our $HttpsTrigger_SECURE_OPTIONAL = 2;
@@ -955,22 +1001,6 @@ our $HttpsTrigger_SECURE_OPTIONAL = 2;
 
 # === Service Client: Google::Cloud::Functions::V1::Functions::CloudFunctionsServiceClient ===
 package Google::Cloud::Functions::V1::Functions::CloudFunctionsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Functions::V1::Functions::CloudFunctionsServiceClient
-
-Client stub representing the remote C<CloudFunctionsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<functions.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1165,11 +1195,109 @@ Google::Cloud::Functions::V1::Functions - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Functions::V1::Functions::CloudFunctionsServiceClient->new();
+    my $resp   = $client->list_functions($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/functions/v1/functions.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Functions::V1::Functions::CloudFunctionsServiceClient
+
+gRPC client stub for C<google.cloud.functions.v1.CloudFunctionsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Functions::V1::Functions::CloudFunctionsServiceClient->new(
+        target      => 'functions.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_functions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v1.CloudFunctionsService.ListFunctions>.
+Accepts a C<Google::Cloud::Functions::V1::Functions::ListFunctionsRequest> object (or hashref) and returns a C<Google::Cloud::Functions::V1::Functions::ListFunctionsResponse> object.
+
+=item * B<get_function>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v1.CloudFunctionsService.GetFunction>.
+Accepts a C<Google::Cloud::Functions::V1::Functions::GetFunctionRequest> object (or hashref) and returns a C<Google::Cloud::Functions::V1::Functions::CloudFunction> object.
+
+=item * B<create_function>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v1.CloudFunctionsService.CreateFunction>.
+Accepts a C<Google::Cloud::Functions::V1::Functions::CreateFunctionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_function>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v1.CloudFunctionsService.UpdateFunction>.
+Accepts a C<Google::Cloud::Functions::V1::Functions::UpdateFunctionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_function>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v1.CloudFunctionsService.DeleteFunction>.
+Accepts a C<Google::Cloud::Functions::V1::Functions::DeleteFunctionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<call_function>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v1.CloudFunctionsService.CallFunction>.
+Accepts a C<Google::Cloud::Functions::V1::Functions::CallFunctionRequest> object (or hashref) and returns a C<Google::Cloud::Functions::V1::Functions::CallFunctionResponse> object.
+
+=item * B<generate_upload_url>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v1.CloudFunctionsService.GenerateUploadUrl>.
+Accepts a C<Google::Cloud::Functions::V1::Functions::GenerateUploadUrlRequest> object (or hashref) and returns a C<Google::Cloud::Functions::V1::Functions::GenerateUploadUrlResponse> object.
+
+=item * B<generate_download_url>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v1.CloudFunctionsService.GenerateDownloadUrl>.
+Accepts a C<Google::Cloud::Functions::V1::Functions::GenerateDownloadUrlRequest> object (or hashref) and returns a C<Google::Cloud::Functions::V1::Functions::GenerateDownloadUrlResponse> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v1.CloudFunctionsService.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v1.CloudFunctionsService.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.functions.v1.CloudFunctionsService.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Functions::V1::Functions::CloudFunctionStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V1::Functions::CloudFunctionStatus> (e.g. C<Google::Cloud::Functions::V1::Functions::CloudFunctionStatus::CLOUD_FUNCTION_STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunctionStatus::CLOUD_FUNCTION_STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunctionStatus::ACTIVE> => C<1>
+
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunctionStatus::OFFLINE> => C<2>
+
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunctionStatus::DEPLOY_IN_PROGRESS> => C<3>
+
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunctionStatus::DELETE_IN_PROGRESS> => C<4>
+
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunctionStatus::UNKNOWN> => C<5>
+
+=back
 
 =head1 MESSAGES
 
@@ -1505,41 +1633,47 @@ this field is
 
 =back
 
-=head3 Enum: CloudFunction::VpcConnectorEgressSettings
+=head3 Enum: Google::Cloud::Functions::V1::Functions::CloudFunction::VpcConnectorEgressSettings
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V1::Functions::CloudFunction::VpcConnectorEgressSettings> (e.g. C<Google::Cloud::Functions::V1::Functions::CloudFunction::VpcConnectorEgressSettings::VPC_CONNECTOR_EGRESS_SETTINGS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VPC_CONNECTOR_EGRESS_SETTINGS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunction::VpcConnectorEgressSettings::VPC_CONNECTOR_EGRESS_SETTINGS_UNSPECIFIED> => C<0>
 
-=item * C<PRIVATE_RANGES_ONLY> => C<1>
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunction::VpcConnectorEgressSettings::PRIVATE_RANGES_ONLY> => C<1>
 
-=item * C<ALL_TRAFFIC> => C<2>
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunction::VpcConnectorEgressSettings::ALL_TRAFFIC> => C<2>
 
 =back
 
-=head3 Enum: CloudFunction::IngressSettings
+=head3 Enum: Google::Cloud::Functions::V1::Functions::CloudFunction::IngressSettings
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V1::Functions::CloudFunction::IngressSettings> (e.g. C<Google::Cloud::Functions::V1::Functions::CloudFunction::IngressSettings::INGRESS_SETTINGS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INGRESS_SETTINGS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunction::IngressSettings::INGRESS_SETTINGS_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW_ALL> => C<1>
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunction::IngressSettings::ALLOW_ALL> => C<1>
 
-=item * C<ALLOW_INTERNAL_ONLY> => C<2>
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunction::IngressSettings::ALLOW_INTERNAL_ONLY> => C<2>
 
-=item * C<ALLOW_INTERNAL_AND_GCLB> => C<3>
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunction::IngressSettings::ALLOW_INTERNAL_AND_GCLB> => C<3>
 
 =back
 
-=head3 Enum: CloudFunction::DockerRegistry
+=head3 Enum: Google::Cloud::Functions::V1::Functions::CloudFunction::DockerRegistry
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V1::Functions::CloudFunction::DockerRegistry> (e.g. C<Google::Cloud::Functions::V1::Functions::CloudFunction::DockerRegistry::DOCKER_REGISTRY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DOCKER_REGISTRY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunction::DockerRegistry::DOCKER_REGISTRY_UNSPECIFIED> => C<0>
 
-=item * C<CONTAINER_REGISTRY> => C<1>
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunction::DockerRegistry::CONTAINER_REGISTRY> => C<1>
 
-=item * C<ARTIFACT_REGISTRY> => C<2>
+=item * C<Google::Cloud::Functions::V1::Functions::CloudFunction::DockerRegistry::ARTIFACT_REGISTRY> => C<2>
 
 =back
 
@@ -1607,15 +1741,17 @@ The security level for the function.
 
 =back
 
-=head3 Enum: HttpsTrigger::SecurityLevel
+=head3 Enum: Google::Cloud::Functions::V1::Functions::HttpsTrigger::SecurityLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V1::Functions::HttpsTrigger::SecurityLevel> (e.g. C<Google::Cloud::Functions::V1::Functions::HttpsTrigger::SecurityLevel::SECURITY_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SECURITY_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Functions::V1::Functions::HttpsTrigger::SecurityLevel::SECURITY_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<SECURE_ALWAYS> => C<1>
+=item * C<Google::Cloud::Functions::V1::Functions::HttpsTrigger::SecurityLevel::SECURE_ALWAYS> => C<1>
 
-=item * C<SECURE_OPTIONAL> => C<2>
+=item * C<Google::Cloud::Functions::V1::Functions::HttpsTrigger::SecurityLevel::SECURE_OPTIONAL> => C<2>
 
 =back
 

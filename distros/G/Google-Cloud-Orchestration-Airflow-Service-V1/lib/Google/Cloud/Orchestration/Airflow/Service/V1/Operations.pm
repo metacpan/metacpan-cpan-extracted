@@ -101,7 +101,18 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: OperationMetadata::State
+# Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::State
+{
+    package Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        SUCCEEDED => 3,
+        SUCCESSFUL => 3,
+        FAILED => 4,
+    };
+}
 our $OperationMetadata_STATE_UNSPECIFIED = 0;
 our $OperationMetadata_PENDING = 1;
 our $OperationMetadata_RUNNING = 2;
@@ -109,7 +120,20 @@ our $OperationMetadata_SUCCEEDED = 3;
 our $OperationMetadata_SUCCESSFUL = 3;
 our $OperationMetadata_FAILED = 4;
 
-# Enum: OperationMetadata::Type
+# Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type
+{
+    package Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        CREATE => 1,
+        DELETE => 2,
+        UPDATE => 3,
+        CHECK => 4,
+        SAVE_SNAPSHOT => 5,
+        LOAD_SNAPSHOT => 6,
+        DATABASE_FAILOVER => 7,
+    };
+}
 our $OperationMetadata_TYPE_UNSPECIFIED = 0;
 our $OperationMetadata_CREATE = 1;
 our $OperationMetadata_DELETE = 2;
@@ -208,43 +232,47 @@ success. This field is unset if the operation is still ongoing.
 
 =back
 
-=head3 Enum: OperationMetadata::State
+=head3 Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::State> (e.g. C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::State::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::State::RUNNING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::State::SUCCEEDED> => C<3>
 
-=item * C<SUCCESSFUL> => C<3>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::State::SUCCESSFUL> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::State::FAILED> => C<4>
 
 =back
 
-=head3 Enum: OperationMetadata::Type
+=head3 Enum: Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type> (e.g. C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CREATE> => C<1>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type::CREATE> => C<1>
 
-=item * C<DELETE> => C<2>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type::DELETE> => C<2>
 
-=item * C<UPDATE> => C<3>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type::UPDATE> => C<3>
 
-=item * C<CHECK> => C<4>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type::CHECK> => C<4>
 
-=item * C<SAVE_SNAPSHOT> => C<5>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type::SAVE_SNAPSHOT> => C<5>
 
-=item * C<LOAD_SNAPSHOT> => C<6>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type::LOAD_SNAPSHOT> => C<6>
 
-=item * C<DATABASE_FAILOVER> => C<7>
+=item * C<Google::Cloud::Orchestration::Airflow::Service::V1::Operations::OperationMetadata::Type::DATABASE_FAILOVER> => C<7>
 
 =back
 

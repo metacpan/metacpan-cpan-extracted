@@ -121,7 +121,16 @@ EOF
     # Field: digest Type: 9 ()
     # Field: hash_type Type: 14 (.google.devtools.resultstore.v2.File.HashType)
 
-# Enum: File::HashType
+# Enum: Google::Devtools::Resultstore::V2::File::File::HashType
+{
+    package Google::Devtools::Resultstore::V2::File::File::HashType;
+    use constant {
+        HASH_TYPE_UNSPECIFIED => 0,
+        MD5 => 1,
+        SHA1 => 2,
+        SHA256 => 3,
+    };
+}
 our $File_HASH_TYPE_UNSPECIFIED = 0;
 our $File_MD5 = 1;
 our $File_SHA1 = 2;
@@ -261,17 +270,19 @@ The algorithm corresponding to the digest if known.
 
 =back
 
-=head3 Enum: File::HashType
+=head3 Enum: Google::Devtools::Resultstore::V2::File::File::HashType
+
+Enum values are exposed as constants in C<Google::Devtools::Resultstore::V2::File::File::HashType> (e.g. C<Google::Devtools::Resultstore::V2::File::File::HashType::HASH_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HASH_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Resultstore::V2::File::File::HashType::HASH_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MD5> => C<1>
+=item * C<Google::Devtools::Resultstore::V2::File::File::HashType::MD5> => C<1>
 
-=item * C<SHA1> => C<2>
+=item * C<Google::Devtools::Resultstore::V2::File::File::HashType::SHA1> => C<2>
 
-=item * C<SHA256> => C<3>
+=item * C<Google::Devtools::Resultstore::V2::File::File::HashType::SHA256> => C<3>
 
 =back
 

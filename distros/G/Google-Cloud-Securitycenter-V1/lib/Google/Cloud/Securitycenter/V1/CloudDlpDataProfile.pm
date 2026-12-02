@@ -117,7 +117,15 @@ EOF
     # Field: parent_type Type: 14 (.google.cloud.securitycenter.v1.CloudDlpDataProfile.ParentType)
     # Field: info_types Type: 11 (.google.cloud.securitycenter.v1.InfoType)
 
-# Enum: CloudDlpDataProfile::ParentType
+# Enum: Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::CloudDlpDataProfile::ParentType
+{
+    package Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::CloudDlpDataProfile::ParentType;
+    use constant {
+        PARENT_TYPE_UNSPECIFIED => 0,
+        ORGANIZATION => 1,
+        PROJECT => 2,
+    };
+}
 our $CloudDlpDataProfile_PARENT_TYPE_UNSPECIFIED = 0;
 our $CloudDlpDataProfile_ORGANIZATION = 1;
 our $CloudDlpDataProfile_PROJECT = 2;
@@ -132,7 +140,17 @@ our $CloudDlpDataProfile_PROJECT = 2;
     # Fields for SensitivityScore
     # Field: score Type: 14 (.google.cloud.securitycenter.v1.SensitivityScore.SensitivityScoreLevel)
 
-# Enum: SensitivityScore::SensitivityScoreLevel
+# Enum: Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::SensitivityScore::SensitivityScoreLevel
+{
+    package Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::SensitivityScore::SensitivityScoreLevel;
+    use constant {
+        SENSITIVITY_SCORE_LEVEL_UNSPECIFIED => 0,
+        SENSITIVITY_LOW => 10,
+        SENSITIVITY_UNKNOWN => 12,
+        SENSITIVITY_MODERATE => 20,
+        SENSITIVITY_HIGH => 30,
+    };
+}
 our $SensitivityScore_SENSITIVITY_SCORE_LEVEL_UNSPECIFIED = 0;
 our $SensitivityScore_SENSITIVITY_LOW = 10;
 our $SensitivityScore_SENSITIVITY_UNKNOWN = 12;
@@ -211,15 +229,17 @@ information type.
 
 =back
 
-=head3 Enum: CloudDlpDataProfile::ParentType
+=head3 Enum: Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::CloudDlpDataProfile::ParentType
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::CloudDlpDataProfile::ParentType> (e.g. C<Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::CloudDlpDataProfile::ParentType::PARENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PARENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::CloudDlpDataProfile::ParentType::PARENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ORGANIZATION> => C<1>
+=item * C<Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::CloudDlpDataProfile::ParentType::ORGANIZATION> => C<1>
 
-=item * C<PROJECT> => C<2>
+=item * C<Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::CloudDlpDataProfile::ParentType::PROJECT> => C<2>
 
 =back
 
@@ -279,19 +299,21 @@ The sensitivity score applied to the resource.
 
 =back
 
-=head3 Enum: SensitivityScore::SensitivityScoreLevel
+=head3 Enum: Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::SensitivityScore::SensitivityScoreLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::SensitivityScore::SensitivityScoreLevel> (e.g. C<Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::SensitivityScore::SensitivityScoreLevel::SENSITIVITY_SCORE_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SENSITIVITY_SCORE_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::SensitivityScore::SensitivityScoreLevel::SENSITIVITY_SCORE_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<SENSITIVITY_LOW> => C<10>
+=item * C<Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::SensitivityScore::SensitivityScoreLevel::SENSITIVITY_LOW> => C<10>
 
-=item * C<SENSITIVITY_UNKNOWN> => C<12>
+=item * C<Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::SensitivityScore::SensitivityScoreLevel::SENSITIVITY_UNKNOWN> => C<12>
 
-=item * C<SENSITIVITY_MODERATE> => C<20>
+=item * C<Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::SensitivityScore::SensitivityScoreLevel::SENSITIVITY_MODERATE> => C<20>
 
-=item * C<SENSITIVITY_HIGH> => C<30>
+=item * C<Google::Cloud::Securitycenter::V1::CloudDlpDataProfile::SensitivityScore::SensitivityScoreLevel::SENSITIVITY_HIGH> => C<30>
 
 =back
 

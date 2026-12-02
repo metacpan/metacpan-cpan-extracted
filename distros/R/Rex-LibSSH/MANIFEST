@@ -135,6 +135,7 @@ t/05-hostkey.t
 t/06-file-errors.t
 t/07-glob.t
 t/08-connect-hint.t
+t/09-bsd-stat.t
 t/author-pod-syntax.t
 t/lib/TestSSHD.pm
 t/lib/TestSSHDNoSFTP.pm

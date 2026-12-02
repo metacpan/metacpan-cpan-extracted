@@ -10,7 +10,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Types ();
 
-our $VERSION   = '0.01';
+our $VERSION   = '0.012';
 our @EXPORT_OK = qw(rsafetensors wsafetensors safetensors_header);
 
 my %DTYPE_TO_PDL = (
@@ -33,33 +33,46 @@ my %PDL_TO_DTYPE = (
     sbyte    => 'I8',
 );
 
-sub safetensors_header {
-    my ($file) = @_;
-    croak 'Filename required' unless defined $file;
-    open my $fh, '<:raw', $file or croak "Cannot open '$file': $!";
+my $MAX_HEADER_LEN = 100 * 1024 * 1024; # 100 MB per safetensors spec
+my $MAX_SAFE_INT   = 9_007_199_254_740_991; # 2^53 - 1
+
+sub _read_header_fh {
+    my ($fh) = @_;
+    my $file_size = -s $fh;
+    croak 'Cannot determine safetensors file size' unless defined $file_size;
+    croak 'Truncated safetensors file' if $file_size < 8;
+
     my $len_buf;
     my $n = read($fh, $len_buf, 8);
     croak 'Truncated safetensors header length' unless defined $n && $n == 8;
     my $header_len = unpack('Q<', $len_buf);
+    croak "Safetensors header length $header_len exceeds 100 MB limit"
+        if $header_len > $MAX_HEADER_LEN;
+    croak "Safetensors header length $header_len exceeds file size"
+        if $header_len > $file_size - 8;
+
     my $json_buf;
     $n = read($fh, $json_buf, $header_len);
     croak 'Truncated safetensors JSON header' unless defined $n && $n == $header_len;
+    my $header = decode_json($json_buf);
+    croak 'Safetensors JSON header must be an object' unless ref($header) eq 'HASH';
+    return ($header, $header_len, $file_size);
+}
+
+sub safetensors_header {
+    my ($file) = @_;
+    croak 'Filename required' unless defined $file;
+    open my $fh, '<:raw', $file or croak "Cannot open '$file': $!";
+    my ($header) = _read_header_fh($fh);
     close $fh;
-    return decode_json($json_buf);
+    return $header;
 }
 
 sub rsafetensors {
     my ($file) = @_;
     croak 'Filename required' unless defined $file;
     open my $fh, '<:raw', $file or croak "Cannot open '$file': $!";
-    my $len_buf;
-    my $n = read($fh, $len_buf, 8);
-    croak 'Truncated safetensors header length' unless defined $n && $n == 8;
-    my $header_len = unpack('Q<', $len_buf);
-    my $json_buf;
-    $n = read($fh, $json_buf, $header_len);
-    croak 'Truncated safetensors JSON header' unless defined $n && $n == $header_len;
-    my $header = decode_json($json_buf);
+    my ($header, $header_len, $file_size) = _read_header_fh($fh);
 
     my $data_start = 8 + $header_len;
     my %tensors;
@@ -67,12 +80,38 @@ sub rsafetensors {
     for my $name (sort keys %{$header}) {
         next if $name eq '__metadata__';
         my $info = $header->{$name};
+        croak "Invalid tensor metadata for '$name'" unless ref($info) eq 'HASH';
         my $dtype = $info->{dtype} // croak "Missing dtype for '$name'";
         my $pdl_type = $DTYPE_TO_PDL{$dtype}
             // croak "Unsupported safetensors dtype '$dtype' for '$name'";
-        my $offsets = $info->{data_offsets} // croak "Missing data_offsets for '$name'";
+        my $offsets = $info->{data_offsets};
+        croak "Invalid data_offsets for '$name'"
+            unless ref($offsets) eq 'ARRAY' && scalar(@{$offsets}) == 2;
         my ($start, $end) = @{$offsets};
+        croak "Invalid data_offsets values for '$name'"
+            unless defined $start && defined $end
+                && $start =~ /\A\d+\z/ && $end =~ /\A\d+\z/
+                && $start <= $end;
+        croak "Tensor '$name' data_offsets exceed file size"
+            if $end > $file_size - $data_start;
         my $byte_len = $end - $start;
+
+        my $raw_shape = $info->{shape} // [];
+        croak "Invalid shape for '$name'" unless ref($raw_shape) eq 'ARRAY';
+        my $nelem = 1;
+        for my $d (@{$raw_shape}) {
+            croak "Invalid shape dimension for '$name'"
+                unless defined $d && $d =~ /\A\d+\z/;
+            croak "Shape overflow for '$name'"
+                if $d > 0 && $nelem > int($MAX_SAFE_INT / $d);
+            $nelem *= $d;
+        }
+        my $elem_bytes = PDL::Core::howbig($pdl_type);
+        croak "Byte size overflow for '$name'"
+            if $nelem > int($MAX_SAFE_INT / $elem_bytes);
+        my $expected_bytes = $nelem * $elem_bytes;
+        croak "Tensor '$name' data_offsets length ($byte_len) != expected ($expected_bytes)"
+            unless $byte_len == $expected_bytes;
 
         seek($fh, $data_start + $start, 0) or croak "seek failed: $!";
         my $raw = '';
@@ -80,8 +119,9 @@ sub rsafetensors {
             my $got = read($fh, $raw, $byte_len);
             croak "Truncated tensor data for '$name'" unless defined $got && $got == $byte_len;
         }
+        croak "Payload length mismatch for '$name'" unless length($raw) == $expected_bytes;
 
-        my @shape = reverse @{ $info->{shape} || [] };
+        my @shape = reverse @{$raw_shape};
         my $pdl = PDL->zeroes($pdl_type, @shape);
         ${ $pdl->get_dataref } = $raw;
         $pdl->upd_data;
@@ -163,7 +203,8 @@ PDL::IO::Safetensors - Read and write HuggingFace Safetensors files as PDL ndarr
 =head1 DESCRIPTION
 
 C<PDL::IO::Safetensors> provides pure-Perl reading and writing of HuggingFace
-C<.safetensors> model weight files directly to and from L<PDL> ndarrays.
+Safetensors (C<.safetensors>) model weight files directly to and from L<PDL>
+ndarrays.
 
 =head1 FUNCTIONS
 
@@ -180,12 +221,79 @@ L<PDL> ndarrays.
 
 Reads and returns only the decoded JSON header from C<$file>.
 
+=head1 TUTORIAL
+
+This tutorial translates the HuggingFace Safetensors save/load quickstart into
+idiomatic Perl and L<PDL>.
+
+=head2 1. Save Named PDL Tensors to a Safetensors File
+
+Pass the output path, a hashref of named L<PDL> ndarrays, and an optional
+C<__metadata__> hashref to C<wsafetensors>:
+
+    use strict;
+    use warnings;
+    use File::Temp qw(tempfile);
+    use PDL;
+    use PDL::IO::Safetensors qw(rsafetensors wsafetensors safetensors_header);
+
+    my (undef, $path) = tempfile(SUFFIX => '.safetensors', UNLINK => 1);
+
+    my $tensors = {
+        'linear.weight' => float([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]),
+        'linear.bias'   => float([0.1, -0.2]),
+    };
+
+    wsafetensors($path, $tensors, { format => 'pt', framework => 'pdl' });
+
+=head2 2. Inspect the JSON Header Without Loading Tensor Data
+
+Use C<safetensors_header> to inspect metadata, dtypes, row-major shapes, and
+byte offsets without reading tensor payloads:
+
+    my $hdr = safetensors_header($path);
+    print 'Format: ', $hdr->{__metadata__}{format}, "\n";
+    for my $name (sort grep { $_ ne '__metadata__' } keys %{$hdr}) {
+        my $info = $hdr->{$name};
+        printf "Tensor %-15s dtype=%-3s shape=[%s] bytes=%d\n",
+            $name,
+            $info->{dtype},
+            join(',', @{ $info->{shape} }),
+            $info->{data_offsets}[1] - $info->{data_offsets}[0];
+    }
+
+=head2 3. Load Tensors Back into PDL
+
+Use C<rsafetensors> to load all tensors into a hashref of L<PDL> ndarrays and
+perform vectorized operations:
+
+    my $loaded = rsafetensors($path);
+    my $w = $loaded->{'linear.weight'};
+    my $b = $loaded->{'linear.bias'};
+
+    printf "Weight dims: (%s), bias sum: %.2f\n",
+        join(',', $w->dims), $b->sum;
+
+See C<examples/quickstart.pl> in the distribution for a complete runnable
+script.
+
+=head1 TYPES
+
+Supports real numeric tensor dtypes defined by the Safetensors specification
+(C<F32>/C<float>, C<F64>/C<double>, C<I8>/C<sbyte>, C<U8>/C<byte>,
+C<I16>/C<short>, C<U16>/C<ushort>, C<I32>/C<long>, C<U32>/C<ulong>,
+C<I64>/C<longlong>, C<U64>/C<ulonglong>). Complex types are not part of the
+Safetensors format specification.
+
 =head1 AUTHOR
 
 C.J. Collier E<lt>cjac@google.comE<gt>
 
-=head1 LICENSE AND COPYRIGHT
+=head1 COPYRIGHT AND LICENSE
 
-Copyright 2026 Google LLC. Apache License, Version 2.0.
+Copyright 2026 Google LLC
+
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself.
 
 =cut

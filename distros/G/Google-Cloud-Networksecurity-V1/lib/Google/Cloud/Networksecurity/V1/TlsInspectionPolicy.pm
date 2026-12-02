@@ -277,14 +277,34 @@ EOF
     # Field: tls_feature_profile Type: 14 (.google.cloud.networksecurity.v1.TlsInspectionPolicy.Profile)
     # Field: custom_tls_features Type: 9 ()
 
-# Enum: TlsInspectionPolicy::TlsVersion
+# Enum: Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::TlsVersion
+{
+    package Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::TlsVersion;
+    use constant {
+        TLS_VERSION_UNSPECIFIED => 0,
+        TLS_1_0 => 1,
+        TLS_1_1 => 2,
+        TLS_1_2 => 3,
+        TLS_1_3 => 4,
+    };
+}
 our $TlsInspectionPolicy_TLS_VERSION_UNSPECIFIED = 0;
 our $TlsInspectionPolicy_TLS_1_0 = 1;
 our $TlsInspectionPolicy_TLS_1_1 = 2;
 our $TlsInspectionPolicy_TLS_1_2 = 3;
 our $TlsInspectionPolicy_TLS_1_3 = 4;
 
-# Enum: TlsInspectionPolicy::Profile
+# Enum: Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::Profile
+{
+    package Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::Profile;
+    use constant {
+        PROFILE_UNSPECIFIED => 0,
+        PROFILE_COMPATIBLE => 1,
+        PROFILE_MODERN => 2,
+        PROFILE_RESTRICTED => 3,
+        PROFILE_CUSTOM => 4,
+    };
+}
 our $TlsInspectionPolicy_PROFILE_UNSPECIFIED = 0;
 our $TlsInspectionPolicy_PROFILE_COMPATIBLE = 1;
 our $TlsInspectionPolicy_PROFILE_MODERN = 2;
@@ -468,35 +488,39 @@ Note that Secure Web Proxy does not yet honor this field.
 
 =back
 
-=head3 Enum: TlsInspectionPolicy::TlsVersion
+=head3 Enum: Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::TlsVersion
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::TlsVersion> (e.g. C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::TlsVersion::TLS_VERSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TLS_VERSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::TlsVersion::TLS_VERSION_UNSPECIFIED> => C<0>
 
-=item * C<TLS_1_0> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::TlsVersion::TLS_1_0> => C<1>
 
-=item * C<TLS_1_1> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::TlsVersion::TLS_1_1> => C<2>
 
-=item * C<TLS_1_2> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::TlsVersion::TLS_1_2> => C<3>
 
-=item * C<TLS_1_3> => C<4>
+=item * C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::TlsVersion::TLS_1_3> => C<4>
 
 =back
 
-=head3 Enum: TlsInspectionPolicy::Profile
+=head3 Enum: Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::Profile
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::Profile> (e.g. C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::Profile::PROFILE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROFILE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::Profile::PROFILE_UNSPECIFIED> => C<0>
 
-=item * C<PROFILE_COMPATIBLE> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::Profile::PROFILE_COMPATIBLE> => C<1>
 
-=item * C<PROFILE_MODERN> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::Profile::PROFILE_MODERN> => C<2>
 
-=item * C<PROFILE_RESTRICTED> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::Profile::PROFILE_RESTRICTED> => C<3>
 
-=item * C<PROFILE_CUSTOM> => C<4>
+=item * C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy::Profile::PROFILE_CUSTOM> => C<4>
 
 =back
 

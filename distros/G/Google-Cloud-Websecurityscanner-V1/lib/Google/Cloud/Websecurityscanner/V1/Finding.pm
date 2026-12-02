@@ -154,7 +154,17 @@ EOF
     # Field: xss Type: 11 (.google.cloud.websecurityscanner.v1.Xss)
     # Field: xxe Type: 11 (.google.cloud.websecurityscanner.v1.Xxe)
 
-# Enum: Finding::Severity
+# Enum: Google::Cloud::Websecurityscanner::V1::Finding::Finding::Severity
+{
+    package Google::Cloud::Websecurityscanner::V1::Finding::Finding::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        CRITICAL => 1,
+        HIGH => 2,
+        MEDIUM => 3,
+        LOW => 4,
+    };
+}
 our $Finding_SEVERITY_UNSPECIFIED = 0;
 our $Finding_CRITICAL = 1;
 our $Finding_HIGH = 2;
@@ -333,19 +343,21 @@ Output only. An addon containing information reported for an XXE, if any.
 
 =back
 
-=head3 Enum: Finding::Severity
+=head3 Enum: Google::Cloud::Websecurityscanner::V1::Finding::Finding::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Websecurityscanner::V1::Finding::Finding::Severity> (e.g. C<Google::Cloud::Websecurityscanner::V1::Finding::Finding::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Websecurityscanner::V1::Finding::Finding::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<CRITICAL> => C<1>
+=item * C<Google::Cloud::Websecurityscanner::V1::Finding::Finding::Severity::CRITICAL> => C<1>
 
-=item * C<HIGH> => C<2>
+=item * C<Google::Cloud::Websecurityscanner::V1::Finding::Finding::Severity::HIGH> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Websecurityscanner::V1::Finding::Finding::Severity::MEDIUM> => C<3>
 
-=item * C<LOW> => C<4>
+=item * C<Google::Cloud::Websecurityscanner::V1::Finding::Finding::Severity::LOW> => C<4>
 
 =back
 

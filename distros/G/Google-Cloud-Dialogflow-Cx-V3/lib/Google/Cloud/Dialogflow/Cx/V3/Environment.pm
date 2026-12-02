@@ -541,7 +541,15 @@ EOF
     # Field: test_case_results Type: 9 ()
     # Field: run_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: ContinuousTestResult::AggregatedTestResult
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Environment::ContinuousTestResult::AggregatedTestResult
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Environment::ContinuousTestResult::AggregatedTestResult;
+    use constant {
+        AGGREGATED_TEST_RESULT_UNSPECIFIED => 0,
+        PASSED => 1,
+        FAILED => 2,
+    };
+}
 our $ContinuousTestResult_AGGREGATED_TEST_RESULT_UNSPECIFIED = 0;
 our $ContinuousTestResult_PASSED = 1;
 our $ContinuousTestResult_FAILED = 2;
@@ -585,22 +593,6 @@ our $ContinuousTestResult_FAILED = 2;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Environment::EnvironmentsClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Environment::EnvironmentsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Environment::EnvironmentsClient
-
-Client stub representing the remote C<Environments> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -769,11 +761,77 @@ Google::Cloud::Dialogflow::Cx::V3::Environment - Compiled Protocol Buffers messa
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Environment::EnvironmentsClient->new();
+    my $resp   = $client->list_environments($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/environment.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Environment::EnvironmentsClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Environments> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Environment::EnvironmentsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_environments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Environments.ListEnvironments>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Environment::ListEnvironmentsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Environment::ListEnvironmentsResponse> object.
+
+=item * B<get_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Environments.GetEnvironment>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Environment::GetEnvironmentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Environment::Environment> object.
+
+=item * B<create_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Environments.CreateEnvironment>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Environment::CreateEnvironmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Environments.UpdateEnvironment>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Environment::UpdateEnvironmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Environments.DeleteEnvironment>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Environment::DeleteEnvironmentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<lookup_environment_history>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Environments.LookupEnvironmentHistory>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Environment::LookupEnvironmentHistoryRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Environment::LookupEnvironmentHistoryResponse> object.
+
+=item * B<run_continuous_test>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Environments.RunContinuousTest>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Environment::RunContinuousTestRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_continuous_test_results>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Environments.ListContinuousTestResults>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Environment::ListContinuousTestResultsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Environment::ListContinuousTestResultsResponse> object.
+
+=item * B<deploy_flow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Environments.DeployFlow>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Environment::DeployFlowRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1102,15 +1160,17 @@ Time when the continuous testing run starts.
 
 =back
 
-=head3 Enum: ContinuousTestResult::AggregatedTestResult
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Environment::ContinuousTestResult::AggregatedTestResult
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Environment::ContinuousTestResult::AggregatedTestResult> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Environment::ContinuousTestResult::AggregatedTestResult::AGGREGATED_TEST_RESULT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AGGREGATED_TEST_RESULT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Environment::ContinuousTestResult::AggregatedTestResult::AGGREGATED_TEST_RESULT_UNSPECIFIED> => C<0>
 
-=item * C<PASSED> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Environment::ContinuousTestResult::AggregatedTestResult::PASSED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Environment::ContinuousTestResult::AggregatedTestResult::FAILED> => C<2>
 
 =back
 

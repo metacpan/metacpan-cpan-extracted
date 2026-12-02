@@ -740,7 +740,20 @@ EOF
     # Field: patch_deployment Type: 9 ()
     # Field: rollout Type: 11 (.google.cloud.osconfig.v1.PatchRollout)
 
-# Enum: PatchJob::State
+# Enum: Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State
+{
+    package Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STARTED => 1,
+        INSTANCE_LOOKUP => 2,
+        PATCHING => 3,
+        SUCCEEDED => 4,
+        COMPLETED_WITH_ERRORS => 5,
+        CANCELED => 6,
+        TIMED_OUT => 7,
+    };
+}
 our $PatchJob_STATE_UNSPECIFIED = 0;
 our $PatchJob_STARTED = 1;
 our $PatchJob_INSTANCE_LOOKUP = 2;
@@ -762,7 +775,16 @@ our $PatchJob_TIMED_OUT = 7;
     # Field: post_step Type: 11 (.google.cloud.osconfig.v1.ExecStep)
     # Field: mig_instances_allowed Type: 8 ()
 
-# Enum: PatchConfig::RebootConfig
+# Enum: Google::Cloud::Osconfig::V1::PatchJobs::PatchConfig::RebootConfig
+{
+    package Google::Cloud::Osconfig::V1::PatchJobs::PatchConfig::RebootConfig;
+    use constant {
+        REBOOT_CONFIG_UNSPECIFIED => 0,
+        DEFAULT => 1,
+        ALWAYS => 2,
+        NEVER => 3,
+    };
+}
 our $PatchConfig_REBOOT_CONFIG_UNSPECIFIED = 0;
 our $PatchConfig_DEFAULT = 1;
 our $PatchConfig_ALWAYS = 2;
@@ -771,7 +793,28 @@ our $PatchConfig_NEVER = 3;
 # === Message: Google::Cloud::Osconfig::V1::PatchJobs::Instance ===
     # Fields for Instance
 
-# Enum: Instance::PatchState
+# Enum: Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState
+{
+    package Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState;
+    use constant {
+        PATCH_STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        INACTIVE => 2,
+        NOTIFIED => 3,
+        STARTED => 4,
+        DOWNLOADING_PATCHES => 5,
+        APPLYING_PATCHES => 6,
+        REBOOTING => 7,
+        SUCCEEDED => 8,
+        SUCCEEDED_REBOOT_REQUIRED => 9,
+        FAILED => 10,
+        ACKED => 11,
+        TIMED_OUT => 12,
+        RUNNING_PRE_PATCH_STEP => 13,
+        RUNNING_POST_PATCH_STEP => 14,
+        NO_AGENT_DETECTED => 15,
+    };
+}
 our $Instance_PATCH_STATE_UNSPECIFIED = 0;
 our $Instance_PENDING = 1;
 our $Instance_INACTIVE = 2;
@@ -799,7 +842,15 @@ our $Instance_NO_AGENT_DETECTED = 15;
     # Field: excludes Type: 9 ()
     # Field: exclusive_packages Type: 9 ()
 
-# Enum: AptSettings::Type
+# Enum: Google::Cloud::Osconfig::V1::PatchJobs::AptSettings::Type
+{
+    package Google::Cloud::Osconfig::V1::PatchJobs::AptSettings::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        DIST => 1,
+        UPGRADE => 2,
+    };
+}
 our $AptSettings_TYPE_UNSPECIFIED = 0;
 our $AptSettings_DIST = 1;
 our $AptSettings_UPGRADE = 2;
@@ -829,7 +880,22 @@ our $AptSettings_UPGRADE = 2;
     # Field: excludes Type: 9 ()
     # Field: exclusive_patches Type: 9 ()
 
-# Enum: WindowsUpdateSettings::Classification
+# Enum: Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification
+{
+    package Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification;
+    use constant {
+        CLASSIFICATION_UNSPECIFIED => 0,
+        CRITICAL => 1,
+        SECURITY => 2,
+        DEFINITION => 3,
+        DRIVER => 4,
+        FEATURE_PACK => 5,
+        SERVICE_PACK => 6,
+        TOOL => 7,
+        UPDATE_ROLLUP => 8,
+        UPDATE => 9,
+    };
+}
 our $WindowsUpdateSettings_CLASSIFICATION_UNSPECIFIED = 0;
 our $WindowsUpdateSettings_CRITICAL = 1;
 our $WindowsUpdateSettings_SECURITY = 2;
@@ -853,7 +919,15 @@ our $WindowsUpdateSettings_UPDATE = 9;
     # Field: allowed_success_codes Type: 5 ()
     # Field: interpreter Type: 14 (.google.cloud.osconfig.v1.ExecStepConfig.Interpreter)
 
-# Enum: ExecStepConfig::Interpreter
+# Enum: Google::Cloud::Osconfig::V1::PatchJobs::ExecStepConfig::Interpreter
+{
+    package Google::Cloud::Osconfig::V1::PatchJobs::ExecStepConfig::Interpreter;
+    use constant {
+        INTERPRETER_UNSPECIFIED => 0,
+        SHELL => 1,
+        POWERSHELL => 2,
+    };
+}
 our $ExecStepConfig_INTERPRETER_UNSPECIFIED = 0;
 our $ExecStepConfig_SHELL = 1;
 our $ExecStepConfig_POWERSHELL = 2;
@@ -877,7 +951,15 @@ our $ExecStepConfig_POWERSHELL = 2;
     # Field: mode Type: 14 (.google.cloud.osconfig.v1.PatchRollout.Mode)
     # Field: disruption_budget Type: 11 (.google.cloud.osconfig.v1.FixedOrPercent)
 
-# Enum: PatchRollout::Mode
+# Enum: Google::Cloud::Osconfig::V1::PatchJobs::PatchRollout::Mode
+{
+    package Google::Cloud::Osconfig::V1::PatchJobs::PatchRollout::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        ZONE_BY_ZONE => 1,
+        CONCURRENT_ZONES => 2,
+    };
+}
 our $PatchRollout_MODE_UNSPECIFIED = 0;
 our $PatchRollout_ZONE_BY_ZONE = 1;
 our $PatchRollout_CONCURRENT_ZONES = 2;
@@ -1294,25 +1376,27 @@ Rollout strategy being applied.
 
 =back
 
-=head3 Enum: PatchJob::State
+=head3 Enum: Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State> (e.g. C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STARTED> => C<1>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State::STARTED> => C<1>
 
-=item * C<INSTANCE_LOOKUP> => C<2>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State::INSTANCE_LOOKUP> => C<2>
 
-=item * C<PATCHING> => C<3>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State::PATCHING> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State::SUCCEEDED> => C<4>
 
-=item * C<COMPLETED_WITH_ERRORS> => C<5>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State::COMPLETED_WITH_ERRORS> => C<5>
 
-=item * C<CANCELED> => C<6>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State::CANCELED> => C<6>
 
-=item * C<TIMED_OUT> => C<7>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob::State::TIMED_OUT> => C<7>
 
 =back
 
@@ -1387,17 +1471,19 @@ Allows the patch job to run on Managed instance groups (MIGs).
 
 =back
 
-=head3 Enum: PatchConfig::RebootConfig
+=head3 Enum: Google::Cloud::Osconfig::V1::PatchJobs::PatchConfig::RebootConfig
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::V1::PatchJobs::PatchConfig::RebootConfig> (e.g. C<Google::Cloud::Osconfig::V1::PatchJobs::PatchConfig::RebootConfig::REBOOT_CONFIG_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REBOOT_CONFIG_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchConfig::RebootConfig::REBOOT_CONFIG_UNSPECIFIED> => C<0>
 
-=item * C<DEFAULT> => C<1>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchConfig::RebootConfig::DEFAULT> => C<1>
 
-=item * C<ALWAYS> => C<2>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchConfig::RebootConfig::ALWAYS> => C<2>
 
-=item * C<NEVER> => C<3>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchConfig::RebootConfig::NEVER> => C<3>
 
 =back
 
@@ -1407,41 +1493,43 @@ Namespace for instance state enums.
 
 Inherits from L<Protobuf::Message>.
 
-=head3 Enum: Instance::PatchState
+=head3 Enum: Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState> (e.g. C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::PATCH_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PATCH_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::PATCH_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::PENDING> => C<1>
 
-=item * C<INACTIVE> => C<2>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::INACTIVE> => C<2>
 
-=item * C<NOTIFIED> => C<3>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::NOTIFIED> => C<3>
 
-=item * C<STARTED> => C<4>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::STARTED> => C<4>
 
-=item * C<DOWNLOADING_PATCHES> => C<5>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::DOWNLOADING_PATCHES> => C<5>
 
-=item * C<APPLYING_PATCHES> => C<6>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::APPLYING_PATCHES> => C<6>
 
-=item * C<REBOOTING> => C<7>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::REBOOTING> => C<7>
 
-=item * C<SUCCEEDED> => C<8>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::SUCCEEDED> => C<8>
 
-=item * C<SUCCEEDED_REBOOT_REQUIRED> => C<9>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::SUCCEEDED_REBOOT_REQUIRED> => C<9>
 
-=item * C<FAILED> => C<10>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::FAILED> => C<10>
 
-=item * C<ACKED> => C<11>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::ACKED> => C<11>
 
-=item * C<TIMED_OUT> => C<12>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::TIMED_OUT> => C<12>
 
-=item * C<RUNNING_PRE_PATCH_STEP> => C<13>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::RUNNING_PRE_PATCH_STEP> => C<13>
 
-=item * C<RUNNING_POST_PATCH_STEP> => C<14>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::RUNNING_POST_PATCH_STEP> => C<14>
 
-=item * C<NO_AGENT_DETECTED> => C<15>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::Instance::PatchState::NO_AGENT_DETECTED> => C<15>
 
 =back
 
@@ -1498,15 +1586,17 @@ fields.
 
 =back
 
-=head3 Enum: AptSettings::Type
+=head3 Enum: Google::Cloud::Osconfig::V1::PatchJobs::AptSettings::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::V1::PatchJobs::AptSettings::Type> (e.g. C<Google::Cloud::Osconfig::V1::PatchJobs::AptSettings::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::AptSettings::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DIST> => C<1>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::AptSettings::Type::DIST> => C<1>
 
-=item * C<UPGRADE> => C<2>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::AptSettings::Type::UPGRADE> => C<2>
 
 =back
 
@@ -1646,29 +1736,31 @@ patch configurations.
 
 =back
 
-=head3 Enum: WindowsUpdateSettings::Classification
+=head3 Enum: Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification> (e.g. C<Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification::CLASSIFICATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLASSIFICATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification::CLASSIFICATION_UNSPECIFIED> => C<0>
 
-=item * C<CRITICAL> => C<1>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification::CRITICAL> => C<1>
 
-=item * C<SECURITY> => C<2>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification::SECURITY> => C<2>
 
-=item * C<DEFINITION> => C<3>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification::DEFINITION> => C<3>
 
-=item * C<DRIVER> => C<4>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification::DRIVER> => C<4>
 
-=item * C<FEATURE_PACK> => C<5>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification::FEATURE_PACK> => C<5>
 
-=item * C<SERVICE_PACK> => C<6>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification::SERVICE_PACK> => C<6>
 
-=item * C<TOOL> => C<7>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification::TOOL> => C<7>
 
-=item * C<UPDATE_ROLLUP> => C<8>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification::UPDATE_ROLLUP> => C<8>
 
-=item * C<UPDATE> => C<9>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::WindowsUpdateSettings::Classification::UPDATE> => C<9>
 
 =back
 
@@ -1736,15 +1828,17 @@ only succeed for scripts with [shebang lines]
 
 =back
 
-=head3 Enum: ExecStepConfig::Interpreter
+=head3 Enum: Google::Cloud::Osconfig::V1::PatchJobs::ExecStepConfig::Interpreter
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::V1::PatchJobs::ExecStepConfig::Interpreter> (e.g. C<Google::Cloud::Osconfig::V1::PatchJobs::ExecStepConfig::Interpreter::INTERPRETER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INTERPRETER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::ExecStepConfig::Interpreter::INTERPRETER_UNSPECIFIED> => C<0>
 
-=item * C<SHELL> => C<1>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::ExecStepConfig::Interpreter::SHELL> => C<1>
 
-=item * C<POWERSHELL> => C<2>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::ExecStepConfig::Interpreter::POWERSHELL> => C<2>
 
 =back
 
@@ -1879,15 +1973,17 @@ VMs in the next zone fail to patch, the patch job stops.
 
 =back
 
-=head3 Enum: PatchRollout::Mode
+=head3 Enum: Google::Cloud::Osconfig::V1::PatchJobs::PatchRollout::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::V1::PatchJobs::PatchRollout::Mode> (e.g. C<Google::Cloud::Osconfig::V1::PatchJobs::PatchRollout::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchRollout::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<ZONE_BY_ZONE> => C<1>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchRollout::Mode::ZONE_BY_ZONE> => C<1>
 
-=item * C<CONCURRENT_ZONES> => C<2>
+=item * C<Google::Cloud::Osconfig::V1::PatchJobs::PatchRollout::Mode::CONCURRENT_ZONES> => C<2>
 
 =back
 

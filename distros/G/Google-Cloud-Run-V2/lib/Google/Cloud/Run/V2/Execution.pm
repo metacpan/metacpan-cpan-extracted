@@ -378,22 +378,6 @@ EOF
 # === Service Client: Google::Cloud::Run::V2::Execution::ExecutionsClient ===
 package Google::Cloud::Run::V2::Execution::ExecutionsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Run::V2::Execution::ExecutionsClient
-
-Client stub representing the remote C<Executions> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<run.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -493,11 +477,52 @@ Google::Cloud::Run::V2::Execution - Compiled Protocol Buffers messages for googl
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Run::V2::Execution::ExecutionsClient->new();
+    my $resp   = $client->get_execution($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/run/v2/execution.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Run::V2::Execution::ExecutionsClient
+
+gRPC client stub for C<google.cloud.run.v2.Executions> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Run::V2::Execution::ExecutionsClient->new(
+        target      => 'run.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_execution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Executions.GetExecution>.
+Accepts a C<Google::Cloud::Run::V2::Execution::GetExecutionRequest> object (or hashref) and returns a C<Google::Cloud::Run::V2::Execution::Execution> object.
+
+=item * B<list_executions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Executions.ListExecutions>.
+Accepts a C<Google::Cloud::Run::V2::Execution::ListExecutionsRequest> object (or hashref) and returns a C<Google::Cloud::Run::V2::Execution::ListExecutionsResponse> object.
+
+=item * B<delete_execution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Executions.DeleteExecution>.
+Accepts a C<Google::Cloud::Run::V2::Execution::DeleteExecutionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<cancel_execution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Executions.CancelExecution>.
+Accepts a C<Google::Cloud::Run::V2::Execution::CancelExecutionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -4627,6 +4627,41 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Deploy::V1::CloudDeploy::SkaffoldSupportState ===
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::SkaffoldSupportState;
+    use constant {
+        SKAFFOLD_SUPPORT_STATE_UNSPECIFIED => 0,
+        SKAFFOLD_SUPPORT_STATE_SUPPORTED => 1,
+        SKAFFOLD_SUPPORT_STATE_MAINTENANCE_MODE => 2,
+        SKAFFOLD_SUPPORT_STATE_UNSUPPORTED => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Deploy::V1::CloudDeploy::BackoffMode ===
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::BackoffMode;
+    use constant {
+        BACKOFF_MODE_UNSPECIFIED => 0,
+        BACKOFF_MODE_LINEAR => 1,
+        BACKOFF_MODE_EXPONENTIAL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Deploy::V1::CloudDeploy::RepairState ===
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::RepairState;
+    use constant {
+        REPAIR_STATE_UNSPECIFIED => 0,
+        REPAIR_STATE_SUCCEEDED => 1,
+        REPAIR_STATE_CANCELLED => 2,
+        REPAIR_STATE_FAILED => 3,
+        REPAIR_STATE_IN_PROGRESS => 4,
+        REPAIR_STATE_PENDING => 5,
+        REPAIR_STATE_ABORTED => 7,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Deploy::V1::CloudDeploy::DeliveryPipeline ===
@@ -4829,7 +4864,18 @@ EOF
     # Field: execution_timeout Type: 11 (.google.protobuf.Duration)
     # Field: verbose Type: 8 ()
 
-# Enum: ExecutionConfig::ExecutionEnvironmentUsage
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::ExecutionConfig::ExecutionEnvironmentUsage
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::ExecutionConfig::ExecutionEnvironmentUsage;
+    use constant {
+        EXECUTION_ENVIRONMENT_USAGE_UNSPECIFIED => 0,
+        RENDER => 1,
+        DEPLOY => 2,
+        VERIFY => 3,
+        PREDEPLOY => 4,
+        POSTDEPLOY => 5,
+    };
+}
 our $ExecutionConfig_EXECUTION_ENVIRONMENT_USAGE_UNSPECIFIED = 0;
 our $ExecutionConfig_RENDER = 1;
 our $ExecutionConfig_DEPLOY = 2;
@@ -5000,7 +5046,15 @@ our $ExecutionConfig_POSTDEPLOY = 5;
     # Field: rules Type: 11 (.google.cloud.deploy.v1.PolicyRule)
     # Field: etag Type: 9 ()
 
-# Enum: DeployPolicy::Invoker
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::DeployPolicy::Invoker
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::DeployPolicy::Invoker;
+    use constant {
+        INVOKER_UNSPECIFIED => 0,
+        USER => 1,
+        DEPLOY_AUTOMATION => 2,
+    };
+}
 our $DeployPolicy_INVOKER_UNSPECIFIED = 0;
 our $DeployPolicy_USER = 1;
 our $DeployPolicy_DEPLOY_AUTOMATION = 2;
@@ -5031,7 +5085,21 @@ our $DeployPolicy_DEPLOY_AUTOMATION = 2;
     # Field: actions Type: 14 (.google.cloud.deploy.v1.RolloutRestriction.RolloutActions)
     # Field: time_windows Type: 11 (.google.cloud.deploy.v1.TimeWindows)
 
-# Enum: RolloutRestriction::RolloutActions
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions;
+    use constant {
+        ROLLOUT_ACTIONS_UNSPECIFIED => 0,
+        ADVANCE => 1,
+        APPROVE => 2,
+        CANCEL => 3,
+        CREATE => 4,
+        IGNORE_JOB => 5,
+        RETRY_JOB => 6,
+        ROLLBACK => 7,
+        TERMINATE_JOBRUN => 8,
+    };
+}
 our $RolloutRestriction_ROLLOUT_ACTIONS_UNSPECIFIED = 0;
 our $RolloutRestriction_ADVANCE = 1;
 our $RolloutRestriction_APPROVE = 2;
@@ -5096,7 +5164,16 @@ our $RolloutRestriction_TERMINATE_JOBRUN = 8;
     # Field: condition Type: 11 (.google.cloud.deploy.v1.Release.ReleaseCondition)
     # Field: deploy_parameters Type: 11 (.google.cloud.deploy.v1.Release.DeployParametersEntry)
 
-# Enum: Release::RenderState
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::Release::RenderState
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::Release::RenderState;
+    use constant {
+        RENDER_STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+        IN_PROGRESS => 3,
+    };
+}
 our $Release_RENDER_STATE_UNSPECIFIED = 0;
 our $Release_SUCCEEDED = 1;
 our $Release_FAILED = 2;
@@ -5223,14 +5300,40 @@ our $Release_IN_PROGRESS = 3;
     # Field: rolled_back_by_rollouts Type: 9 ()
     # Field: active_repair_automation_run Type: 9 ()
 
-# Enum: Rollout::ApprovalState
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::Rollout::ApprovalState
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::Rollout::ApprovalState;
+    use constant {
+        APPROVAL_STATE_UNSPECIFIED => 0,
+        NEEDS_APPROVAL => 1,
+        DOES_NOT_NEED_APPROVAL => 2,
+        APPROVED => 3,
+        REJECTED => 4,
+    };
+}
 our $Rollout_APPROVAL_STATE_UNSPECIFIED = 0;
 our $Rollout_NEEDS_APPROVAL = 1;
 our $Rollout_DOES_NOT_NEED_APPROVAL = 2;
 our $Rollout_APPROVED = 3;
 our $Rollout_REJECTED = 4;
 
-# Enum: Rollout::State
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+        IN_PROGRESS => 3,
+        PENDING_APPROVAL => 4,
+        APPROVAL_REJECTED => 5,
+        PENDING => 6,
+        PENDING_RELEASE => 7,
+        CANCELLING => 8,
+        CANCELLED => 9,
+        HALTED => 10,
+    };
+}
 our $Rollout_STATE_UNSPECIFIED = 0;
 our $Rollout_SUCCEEDED = 1;
 our $Rollout_FAILED = 2;
@@ -5243,7 +5346,21 @@ our $Rollout_CANCELLING = 8;
 our $Rollout_CANCELLED = 9;
 our $Rollout_HALTED = 10;
 
-# Enum: Rollout::FailureCause
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause;
+    use constant {
+        FAILURE_CAUSE_UNSPECIFIED => 0,
+        CLOUD_BUILD_UNAVAILABLE => 1,
+        EXECUTION_FAILED => 2,
+        DEADLINE_EXCEEDED => 3,
+        RELEASE_FAILED => 4,
+        RELEASE_ABANDONED => 5,
+        VERIFICATION_CONFIG_NOT_FOUND => 6,
+        CLOUD_BUILD_REQUEST_FAILED => 7,
+        OPERATION_FEATURE_NOT_SUPPORTED => 8,
+    };
+}
 our $Rollout_FAILURE_CAUSE_UNSPECIFIED = 0;
 our $Rollout_CLOUD_BUILD_UNAVAILABLE = 1;
 our $Rollout_EXECUTION_FAILED = 2;
@@ -5295,7 +5412,19 @@ our $Rollout_OPERATION_FEATURE_NOT_SUPPORTED = 8;
     # Field: deployment_jobs Type: 11 (.google.cloud.deploy.v1.DeploymentJobs)
     # Field: child_rollout_jobs Type: 11 (.google.cloud.deploy.v1.ChildRolloutJobs)
 
-# Enum: Phase::State
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::Phase::State
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::Phase::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        IN_PROGRESS => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        ABORTED => 5,
+        SKIPPED => 6,
+    };
+}
 our $Phase_STATE_UNSPECIFIED = 0;
 our $Phase_PENDING = 1;
 our $Phase_IN_PROGRESS = 2;
@@ -5329,7 +5458,21 @@ our $Phase_SKIPPED = 6;
     # Field: create_child_rollout_job Type: 11 (.google.cloud.deploy.v1.CreateChildRolloutJob)
     # Field: advance_child_rollout_job Type: 11 (.google.cloud.deploy.v1.AdvanceChildRolloutJob)
 
-# Enum: Job::State
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::Job::State
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::Job::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        DISABLED => 2,
+        IN_PROGRESS => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+        ABORTED => 6,
+        SKIPPED => 7,
+        IGNORED => 8,
+    };
+}
 our $Job_STATE_UNSPECIFIED = 0;
 our $Job_PENDING = 1;
 our $Job_DISABLED = 2;
@@ -5469,7 +5612,18 @@ our $Job_IGNORED = 8;
     # Field: advance_child_rollout_job_run Type: 11 (.google.cloud.deploy.v1.AdvanceChildRolloutJobRun)
     # Field: etag Type: 9 ()
 
-# Enum: JobRun::State
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::JobRun::State
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::JobRun::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        TERMINATING => 4,
+        TERMINATED => 5,
+    };
+}
 our $JobRun_STATE_UNSPECIFIED = 0;
 our $JobRun_IN_PROGRESS = 1;
 our $JobRun_SUCCEEDED = 2;
@@ -5485,7 +5639,19 @@ our $JobRun_TERMINATED = 5;
     # Field: metadata Type: 11 (.google.cloud.deploy.v1.DeployJobRunMetadata)
     # Field: artifact Type: 11 (.google.cloud.deploy.v1.DeployArtifact)
 
-# Enum: DeployJobRun::FailureCause
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::DeployJobRun::FailureCause
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::DeployJobRun::FailureCause;
+    use constant {
+        FAILURE_CAUSE_UNSPECIFIED => 0,
+        CLOUD_BUILD_UNAVAILABLE => 1,
+        EXECUTION_FAILED => 2,
+        DEADLINE_EXCEEDED => 3,
+        MISSING_RESOURCES_FOR_CANARY => 4,
+        CLOUD_BUILD_REQUEST_FAILED => 5,
+        DEPLOY_FEATURE_NOT_SUPPORTED => 6,
+    };
+}
 our $DeployJobRun_FAILURE_CAUSE_UNSPECIFIED = 0;
 our $DeployJobRun_CLOUD_BUILD_UNAVAILABLE = 1;
 our $DeployJobRun_EXECUTION_FAILED = 2;
@@ -5502,7 +5668,18 @@ our $DeployJobRun_DEPLOY_FEATURE_NOT_SUPPORTED = 6;
     # Field: failure_cause Type: 14 (.google.cloud.deploy.v1.VerifyJobRun.FailureCause)
     # Field: failure_message Type: 9 ()
 
-# Enum: VerifyJobRun::FailureCause
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::VerifyJobRun::FailureCause
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::VerifyJobRun::FailureCause;
+    use constant {
+        FAILURE_CAUSE_UNSPECIFIED => 0,
+        CLOUD_BUILD_UNAVAILABLE => 1,
+        EXECUTION_FAILED => 2,
+        DEADLINE_EXCEEDED => 3,
+        VERIFICATION_CONFIG_NOT_FOUND => 4,
+        CLOUD_BUILD_REQUEST_FAILED => 5,
+    };
+}
 our $VerifyJobRun_FAILURE_CAUSE_UNSPECIFIED = 0;
 our $VerifyJobRun_CLOUD_BUILD_UNAVAILABLE = 1;
 our $VerifyJobRun_EXECUTION_FAILED = 2;
@@ -5516,7 +5693,17 @@ our $VerifyJobRun_CLOUD_BUILD_REQUEST_FAILED = 5;
     # Field: failure_cause Type: 14 (.google.cloud.deploy.v1.PredeployJobRun.FailureCause)
     # Field: failure_message Type: 9 ()
 
-# Enum: PredeployJobRun::FailureCause
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::PredeployJobRun::FailureCause
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::PredeployJobRun::FailureCause;
+    use constant {
+        FAILURE_CAUSE_UNSPECIFIED => 0,
+        CLOUD_BUILD_UNAVAILABLE => 1,
+        EXECUTION_FAILED => 2,
+        DEADLINE_EXCEEDED => 3,
+        CLOUD_BUILD_REQUEST_FAILED => 4,
+    };
+}
 our $PredeployJobRun_FAILURE_CAUSE_UNSPECIFIED = 0;
 our $PredeployJobRun_CLOUD_BUILD_UNAVAILABLE = 1;
 our $PredeployJobRun_EXECUTION_FAILED = 2;
@@ -5529,7 +5716,17 @@ our $PredeployJobRun_CLOUD_BUILD_REQUEST_FAILED = 4;
     # Field: failure_cause Type: 14 (.google.cloud.deploy.v1.PostdeployJobRun.FailureCause)
     # Field: failure_message Type: 9 ()
 
-# Enum: PostdeployJobRun::FailureCause
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::PostdeployJobRun::FailureCause
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::PostdeployJobRun::FailureCause;
+    use constant {
+        FAILURE_CAUSE_UNSPECIFIED => 0,
+        CLOUD_BUILD_UNAVAILABLE => 1,
+        EXECUTION_FAILED => 2,
+        DEADLINE_EXCEEDED => 3,
+        CLOUD_BUILD_REQUEST_FAILED => 4,
+    };
+}
 our $PostdeployJobRun_FAILURE_CAUSE_UNSPECIFIED = 0;
 our $PostdeployJobRun_CLOUD_BUILD_UNAVAILABLE = 1;
 our $PostdeployJobRun_EXECUTION_FAILED = 2;
@@ -5736,7 +5933,19 @@ our $PostdeployJobRun_CLOUD_BUILD_REQUEST_FAILED = 4;
     # Field: timed_promote_release_operation Type: 11 (.google.cloud.deploy.v1.TimedPromoteReleaseOperation)
     # Field: wait_until_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: AutomationRun::State
+# Enum: Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun::State
+{
+    package Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        CANCELLED => 2,
+        FAILED => 3,
+        IN_PROGRESS => 4,
+        PENDING => 5,
+        ABORTED => 6,
+    };
+}
 our $AutomationRun_STATE_UNSPECIFIED = 0;
 our $AutomationRun_SUCCEEDED = 1;
 our $AutomationRun_CANCELLED = 2;
@@ -5826,22 +6035,6 @@ our $AutomationRun_ABORTED = 6;
 
 # === Service Client: Google::Cloud::Deploy::V1::CloudDeploy::CloudDeployClient ===
 package Google::Cloud::Deploy::V1::CloudDeploy::CloudDeployClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Deploy::V1::CloudDeploy::CloudDeployClient
-
-Client stub representing the remote C<CloudDeploy> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<deploy.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -6478,11 +6671,311 @@ Google::Cloud::Deploy::V1::CloudDeploy - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Deploy::V1::CloudDeploy::CloudDeployClient->new();
+    my $resp   = $client->list_delivery_pipelines($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/deploy/v1/cloud_deploy.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Deploy::V1::CloudDeploy::CloudDeployClient
+
+gRPC client stub for C<google.cloud.deploy.v1.CloudDeploy> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Deploy::V1::CloudDeploy::CloudDeployClient->new(
+        target      => 'deploy.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_delivery_pipelines>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.ListDeliveryPipelines>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::ListDeliveryPipelinesRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::ListDeliveryPipelinesResponse> object.
+
+=item * B<get_delivery_pipeline>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.GetDeliveryPipeline>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::GetDeliveryPipelineRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::DeliveryPipeline> object.
+
+=item * B<create_delivery_pipeline>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.CreateDeliveryPipeline>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::CreateDeliveryPipelineRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_delivery_pipeline>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.UpdateDeliveryPipeline>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::UpdateDeliveryPipelineRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_delivery_pipeline>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.DeleteDeliveryPipeline>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::DeleteDeliveryPipelineRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_targets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.ListTargets>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::ListTargetsRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::ListTargetsResponse> object.
+
+=item * B<rollback_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.RollbackTarget>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::RollbackTargetRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::RollbackTargetResponse> object.
+
+=item * B<get_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.GetTarget>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::GetTargetRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::Target> object.
+
+=item * B<create_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.CreateTarget>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::CreateTargetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.UpdateTarget>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::UpdateTargetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_target>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.DeleteTarget>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::DeleteTargetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_custom_target_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.ListCustomTargetTypes>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::ListCustomTargetTypesRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::ListCustomTargetTypesResponse> object.
+
+=item * B<get_custom_target_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.GetCustomTargetType>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::GetCustomTargetTypeRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::CustomTargetType> object.
+
+=item * B<create_custom_target_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.CreateCustomTargetType>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::CreateCustomTargetTypeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_custom_target_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.UpdateCustomTargetType>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::UpdateCustomTargetTypeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_custom_target_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.DeleteCustomTargetType>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::DeleteCustomTargetTypeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_releases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.ListReleases>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::ListReleasesRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::ListReleasesResponse> object.
+
+=item * B<get_release>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.GetRelease>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::GetReleaseRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::Release> object.
+
+=item * B<create_release>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.CreateRelease>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::CreateReleaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<abandon_release>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.AbandonRelease>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::AbandonReleaseRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::AbandonReleaseResponse> object.
+
+=item * B<create_deploy_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.CreateDeployPolicy>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::CreateDeployPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_deploy_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.UpdateDeployPolicy>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::UpdateDeployPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_deploy_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.DeleteDeployPolicy>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::DeleteDeployPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_deploy_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.ListDeployPolicies>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::ListDeployPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::ListDeployPoliciesResponse> object.
+
+=item * B<get_deploy_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.GetDeployPolicy>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::GetDeployPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::DeployPolicy> object.
+
+=item * B<approve_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.ApproveRollout>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::ApproveRolloutRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::ApproveRolloutResponse> object.
+
+=item * B<advance_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.AdvanceRollout>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::AdvanceRolloutRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::AdvanceRolloutResponse> object.
+
+=item * B<cancel_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.CancelRollout>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::CancelRolloutRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::CancelRolloutResponse> object.
+
+=item * B<list_rollouts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.ListRollouts>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::ListRolloutsRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::ListRolloutsResponse> object.
+
+=item * B<get_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.GetRollout>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::GetRolloutRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout> object.
+
+=item * B<create_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.CreateRollout>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::CreateRolloutRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<ignore_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.IgnoreJob>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::IgnoreJobRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::IgnoreJobResponse> object.
+
+=item * B<retry_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.RetryJob>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::RetryJobRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::RetryJobResponse> object.
+
+=item * B<list_job_runs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.ListJobRuns>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::ListJobRunsRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::ListJobRunsResponse> object.
+
+=item * B<get_job_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.GetJobRun>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::GetJobRunRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::JobRun> object.
+
+=item * B<terminate_job_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.TerminateJobRun>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::TerminateJobRunRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::TerminateJobRunResponse> object.
+
+=item * B<get_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.GetConfig>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::GetConfigRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::Config> object.
+
+=item * B<create_automation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.CreateAutomation>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::CreateAutomationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_automation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.UpdateAutomation>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::UpdateAutomationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_automation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.DeleteAutomation>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::DeleteAutomationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_automation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.GetAutomation>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::GetAutomationRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::Automation> object.
+
+=item * B<list_automations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.ListAutomations>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::ListAutomationsRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::ListAutomationsResponse> object.
+
+=item * B<get_automation_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.GetAutomationRun>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::GetAutomationRunRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun> object.
+
+=item * B<list_automation_runs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.ListAutomationRuns>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::ListAutomationRunsRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::ListAutomationRunsResponse> object.
+
+=item * B<cancel_automation_run>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.deploy.v1.CloudDeploy.CancelAutomationRun>.
+Accepts a C<Google::Cloud::Deploy::V1::CloudDeploy::CancelAutomationRunRequest> object (or hashref) and returns a C<Google::Cloud::Deploy::V1::CloudDeploy::CancelAutomationRunResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Deploy::V1::CloudDeploy::SkaffoldSupportState
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::SkaffoldSupportState> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::SkaffoldSupportState::SKAFFOLD_SUPPORT_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::SkaffoldSupportState::SKAFFOLD_SUPPORT_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::SkaffoldSupportState::SKAFFOLD_SUPPORT_STATE_SUPPORTED> => C<1>
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::SkaffoldSupportState::SKAFFOLD_SUPPORT_STATE_MAINTENANCE_MODE> => C<2>
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::SkaffoldSupportState::SKAFFOLD_SUPPORT_STATE_UNSUPPORTED> => C<3>
+
+=back
+
+=head2 Google::Cloud::Deploy::V1::CloudDeploy::BackoffMode
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::BackoffMode> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::BackoffMode::BACKOFF_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::BackoffMode::BACKOFF_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::BackoffMode::BACKOFF_MODE_LINEAR> => C<1>
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::BackoffMode::BACKOFF_MODE_EXPONENTIAL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Deploy::V1::CloudDeploy::RepairState
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::RepairState> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::RepairState::REPAIR_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RepairState::REPAIR_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RepairState::REPAIR_STATE_SUCCEEDED> => C<1>
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RepairState::REPAIR_STATE_CANCELLED> => C<2>
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RepairState::REPAIR_STATE_FAILED> => C<3>
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RepairState::REPAIR_STATE_IN_PROGRESS> => C<4>
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RepairState::REPAIR_STATE_PENDING> => C<5>
+
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RepairState::REPAIR_STATE_ABORTED> => C<7>
+
+=back
 
 =head1 MESSAGES
 
@@ -7693,21 +8186,23 @@ in this execution environment.
 
 =back
 
-=head3 Enum: ExecutionConfig::ExecutionEnvironmentUsage
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::ExecutionConfig::ExecutionEnvironmentUsage
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::ExecutionConfig::ExecutionEnvironmentUsage> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::ExecutionConfig::ExecutionEnvironmentUsage::EXECUTION_ENVIRONMENT_USAGE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXECUTION_ENVIRONMENT_USAGE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::ExecutionConfig::ExecutionEnvironmentUsage::EXECUTION_ENVIRONMENT_USAGE_UNSPECIFIED> => C<0>
 
-=item * C<RENDER> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::ExecutionConfig::ExecutionEnvironmentUsage::RENDER> => C<1>
 
-=item * C<DEPLOY> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::ExecutionConfig::ExecutionEnvironmentUsage::DEPLOY> => C<2>
 
-=item * C<VERIFY> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::ExecutionConfig::ExecutionEnvironmentUsage::VERIFY> => C<3>
 
-=item * C<PREDEPLOY> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::ExecutionConfig::ExecutionEnvironmentUsage::PREDEPLOY> => C<4>
 
-=item * C<POSTDEPLOY> => C<5>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::ExecutionConfig::ExecutionEnvironmentUsage::POSTDEPLOY> => C<5>
 
 =back
 
@@ -8762,15 +9257,17 @@ client has an up-to-date value before proceeding.
 
 =back
 
-=head3 Enum: DeployPolicy::Invoker
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::DeployPolicy::Invoker
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::DeployPolicy::Invoker> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::DeployPolicy::Invoker::INVOKER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INVOKER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::DeployPolicy::Invoker::INVOKER_UNSPECIFIED> => C<0>
 
-=item * C<USER> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::DeployPolicy::Invoker::USER> => C<1>
 
-=item * C<DEPLOY_AUTOMATION> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::DeployPolicy::Invoker::DEPLOY_AUTOMATION> => C<2>
 
 =back
 
@@ -8916,27 +9413,29 @@ Required. Time window within which actions are restricted.
 
 =back
 
-=head3 Enum: RolloutRestriction::RolloutActions
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions::ROLLOUT_ACTIONS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLLOUT_ACTIONS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions::ROLLOUT_ACTIONS_UNSPECIFIED> => C<0>
 
-=item * C<ADVANCE> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions::ADVANCE> => C<1>
 
-=item * C<APPROVE> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions::APPROVE> => C<2>
 
-=item * C<CANCEL> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions::CANCEL> => C<3>
 
-=item * C<CREATE> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions::CREATE> => C<4>
 
-=item * C<IGNORE_JOB> => C<5>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions::IGNORE_JOB> => C<5>
 
-=item * C<RETRY_JOB> => C<6>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions::RETRY_JOB> => C<6>
 
-=item * C<ROLLBACK> => C<7>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions::ROLLBACK> => C<7>
 
-=item * C<TERMINATE_JOBRUN> => C<8>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::RolloutRestriction::RolloutActions::TERMINATE_JOBRUN> => C<8>
 
 =back
 
@@ -9272,17 +9771,19 @@ Optional. The deploy parameters to use for all targets in this release.
 
 =back
 
-=head3 Enum: Release::RenderState
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::Release::RenderState
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::Release::RenderState> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::Release::RenderState::RENDER_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RENDER_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Release::RenderState::RENDER_STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Release::RenderState::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Release::RenderState::FAILED> => C<2>
 
-=item * C<IN_PROGRESS> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Release::RenderState::IN_PROGRESS> => C<3>
 
 =back
 
@@ -10040,71 +10541,77 @@ Output only. The AutomationRun actively repairing the rollout.
 
 =back
 
-=head3 Enum: Rollout::ApprovalState
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::Rollout::ApprovalState
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::ApprovalState> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::ApprovalState::APPROVAL_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<APPROVAL_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::ApprovalState::APPROVAL_STATE_UNSPECIFIED> => C<0>
 
-=item * C<NEEDS_APPROVAL> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::ApprovalState::NEEDS_APPROVAL> => C<1>
 
-=item * C<DOES_NOT_NEED_APPROVAL> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::ApprovalState::DOES_NOT_NEED_APPROVAL> => C<2>
 
-=item * C<APPROVED> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::ApprovalState::APPROVED> => C<3>
 
-=item * C<REJECTED> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::ApprovalState::REJECTED> => C<4>
 
 =back
 
-=head3 Enum: Rollout::State
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State::FAILED> => C<2>
 
-=item * C<IN_PROGRESS> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State::IN_PROGRESS> => C<3>
 
-=item * C<PENDING_APPROVAL> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State::PENDING_APPROVAL> => C<4>
 
-=item * C<APPROVAL_REJECTED> => C<5>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State::APPROVAL_REJECTED> => C<5>
 
-=item * C<PENDING> => C<6>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State::PENDING> => C<6>
 
-=item * C<PENDING_RELEASE> => C<7>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State::PENDING_RELEASE> => C<7>
 
-=item * C<CANCELLING> => C<8>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State::CANCELLING> => C<8>
 
-=item * C<CANCELLED> => C<9>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State::CANCELLED> => C<9>
 
-=item * C<HALTED> => C<10>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::State::HALTED> => C<10>
 
 =back
 
-=head3 Enum: Rollout::FailureCause
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause::FAILURE_CAUSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FAILURE_CAUSE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause::FAILURE_CAUSE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_BUILD_UNAVAILABLE> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause::CLOUD_BUILD_UNAVAILABLE> => C<1>
 
-=item * C<EXECUTION_FAILED> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause::EXECUTION_FAILED> => C<2>
 
-=item * C<DEADLINE_EXCEEDED> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause::DEADLINE_EXCEEDED> => C<3>
 
-=item * C<RELEASE_FAILED> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause::RELEASE_FAILED> => C<4>
 
-=item * C<RELEASE_ABANDONED> => C<5>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause::RELEASE_ABANDONED> => C<5>
 
-=item * C<VERIFICATION_CONFIG_NOT_FOUND> => C<6>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause::VERIFICATION_CONFIG_NOT_FOUND> => C<6>
 
-=item * C<CLOUD_BUILD_REQUEST_FAILED> => C<7>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause::CLOUD_BUILD_REQUEST_FAILED> => C<7>
 
-=item * C<OPERATION_FEATURE_NOT_SUPPORTED> => C<8>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Rollout::FailureCause::OPERATION_FEATURE_NOT_SUPPORTED> => C<8>
 
 =back
 
@@ -10329,23 +10836,25 @@ Output only. ChildRollout job composition.
 
 =back
 
-=head3 Enum: Phase::State
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::Phase::State
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::Phase::State> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::Phase::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Phase::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Phase::State::PENDING> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Phase::State::IN_PROGRESS> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Phase::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Phase::State::FAILED> => C<4>
 
-=item * C<ABORTED> => C<5>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Phase::State::ABORTED> => C<5>
 
-=item * C<SKIPPED> => C<6>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Phase::State::SKIPPED> => C<6>
 
 =back
 
@@ -10483,27 +10992,29 @@ Output only. An advanceChildRollout Job.
 
 =back
 
-=head3 Enum: Job::State
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::Job::State
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::Job::State> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::Job::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Job::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Job::State::PENDING> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Job::State::DISABLED> => C<2>
 
-=item * C<IN_PROGRESS> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Job::State::IN_PROGRESS> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Job::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Job::State::FAILED> => C<5>
 
-=item * C<ABORTED> => C<6>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Job::State::ABORTED> => C<6>
 
-=item * C<SKIPPED> => C<7>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Job::State::SKIPPED> => C<7>
 
-=item * C<IGNORED> => C<8>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::Job::State::IGNORED> => C<8>
 
 =back
 
@@ -11126,21 +11637,23 @@ client has an up-to-date value before proceeding.
 
 =back
 
-=head3 Enum: JobRun::State
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::JobRun::State
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::JobRun::State> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::JobRun::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::JobRun::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::JobRun::State::IN_PROGRESS> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::JobRun::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::JobRun::State::FAILED> => C<3>
 
-=item * C<TERMINATING> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::JobRun::State::TERMINATING> => C<4>
 
-=item * C<TERMINATED> => C<5>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::JobRun::State::TERMINATED> => C<5>
 
 =back
 
@@ -11189,23 +11702,25 @@ Output only. The artifact of a deploy job run, if available.
 
 =back
 
-=head3 Enum: DeployJobRun::FailureCause
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::DeployJobRun::FailureCause
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::DeployJobRun::FailureCause> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::DeployJobRun::FailureCause::FAILURE_CAUSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FAILURE_CAUSE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::DeployJobRun::FailureCause::FAILURE_CAUSE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_BUILD_UNAVAILABLE> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::DeployJobRun::FailureCause::CLOUD_BUILD_UNAVAILABLE> => C<1>
 
-=item * C<EXECUTION_FAILED> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::DeployJobRun::FailureCause::EXECUTION_FAILED> => C<2>
 
-=item * C<DEADLINE_EXCEEDED> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::DeployJobRun::FailureCause::DEADLINE_EXCEEDED> => C<3>
 
-=item * C<MISSING_RESOURCES_FOR_CANARY> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::DeployJobRun::FailureCause::MISSING_RESOURCES_FOR_CANARY> => C<4>
 
-=item * C<CLOUD_BUILD_REQUEST_FAILED> => C<5>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::DeployJobRun::FailureCause::CLOUD_BUILD_REQUEST_FAILED> => C<5>
 
-=item * C<DEPLOY_FEATURE_NOT_SUPPORTED> => C<6>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::DeployJobRun::FailureCause::DEPLOY_FEATURE_NOT_SUPPORTED> => C<6>
 
 =back
 
@@ -11256,21 +11771,23 @@ Output only. Additional information about the verify failure, if available.
 
 =back
 
-=head3 Enum: VerifyJobRun::FailureCause
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::VerifyJobRun::FailureCause
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::VerifyJobRun::FailureCause> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::VerifyJobRun::FailureCause::FAILURE_CAUSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FAILURE_CAUSE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::VerifyJobRun::FailureCause::FAILURE_CAUSE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_BUILD_UNAVAILABLE> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::VerifyJobRun::FailureCause::CLOUD_BUILD_UNAVAILABLE> => C<1>
 
-=item * C<EXECUTION_FAILED> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::VerifyJobRun::FailureCause::EXECUTION_FAILED> => C<2>
 
-=item * C<DEADLINE_EXCEEDED> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::VerifyJobRun::FailureCause::DEADLINE_EXCEEDED> => C<3>
 
-=item * C<VERIFICATION_CONFIG_NOT_FOUND> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::VerifyJobRun::FailureCause::VERIFICATION_CONFIG_NOT_FOUND> => C<4>
 
-=item * C<CLOUD_BUILD_REQUEST_FAILED> => C<5>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::VerifyJobRun::FailureCause::CLOUD_BUILD_REQUEST_FAILED> => C<5>
 
 =back
 
@@ -11308,19 +11825,21 @@ available.
 
 =back
 
-=head3 Enum: PredeployJobRun::FailureCause
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::PredeployJobRun::FailureCause
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::PredeployJobRun::FailureCause> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::PredeployJobRun::FailureCause::FAILURE_CAUSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FAILURE_CAUSE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::PredeployJobRun::FailureCause::FAILURE_CAUSE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_BUILD_UNAVAILABLE> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::PredeployJobRun::FailureCause::CLOUD_BUILD_UNAVAILABLE> => C<1>
 
-=item * C<EXECUTION_FAILED> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::PredeployJobRun::FailureCause::EXECUTION_FAILED> => C<2>
 
-=item * C<DEADLINE_EXCEEDED> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::PredeployJobRun::FailureCause::DEADLINE_EXCEEDED> => C<3>
 
-=item * C<CLOUD_BUILD_REQUEST_FAILED> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::PredeployJobRun::FailureCause::CLOUD_BUILD_REQUEST_FAILED> => C<4>
 
 =back
 
@@ -11358,19 +11877,21 @@ available.
 
 =back
 
-=head3 Enum: PostdeployJobRun::FailureCause
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::PostdeployJobRun::FailureCause
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::PostdeployJobRun::FailureCause> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::PostdeployJobRun::FailureCause::FAILURE_CAUSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FAILURE_CAUSE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::PostdeployJobRun::FailureCause::FAILURE_CAUSE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_BUILD_UNAVAILABLE> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::PostdeployJobRun::FailureCause::CLOUD_BUILD_UNAVAILABLE> => C<1>
 
-=item * C<EXECUTION_FAILED> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::PostdeployJobRun::FailureCause::EXECUTION_FAILED> => C<2>
 
-=item * C<DEADLINE_EXCEEDED> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::PostdeployJobRun::FailureCause::DEADLINE_EXCEEDED> => C<3>
 
-=item * C<CLOUD_BUILD_REQUEST_FAILED> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::PostdeployJobRun::FailureCause::CLOUD_BUILD_REQUEST_FAILED> => C<4>
 
 =back
 
@@ -12587,23 +13108,25 @@ Wait-time is configured by `wait` in automation rule.
 
 =back
 
-=head3 Enum: AutomationRun::State
+=head3 Enum: Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun::State
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun::State> (e.g. C<Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun::State::SUCCEEDED> => C<1>
 
-=item * C<CANCELLED> => C<2>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun::State::CANCELLED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun::State::FAILED> => C<3>
 
-=item * C<IN_PROGRESS> => C<4>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun::State::IN_PROGRESS> => C<4>
 
-=item * C<PENDING> => C<5>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun::State::PENDING> => C<5>
 
-=item * C<ABORTED> => C<6>
+=item * C<Google::Cloud::Deploy::V1::CloudDeploy::AutomationRun::State::ABORTED> => C<6>
 
 =back
 

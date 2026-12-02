@@ -268,12 +268,28 @@ EOF
     # Field: labels Type: 11 (.google.cloud.backupdr.v1.DiskRestoreProperties.LabelsEntry)
     # Field: resource_manager_tags Type: 11 (.google.cloud.backupdr.v1.DiskRestoreProperties.ResourceManagerTagsEntry)
 
-# Enum: DiskRestoreProperties::AccessMode
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::AccessMode
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::AccessMode;
+    use constant {
+        READ_WRITE_SINGLE => 0,
+        READ_WRITE_MANY => 1,
+        READ_ONLY_MANY => 2,
+    };
+}
 our $DiskRestoreProperties_READ_WRITE_SINGLE = 0;
 our $DiskRestoreProperties_READ_WRITE_MANY = 1;
 our $DiskRestoreProperties_READ_ONLY_MANY = 2;
 
-# Enum: DiskRestoreProperties::Architecture
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::Architecture
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::Architecture;
+    use constant {
+        ARCHITECTURE_UNSPECIFIED => 0,
+        X86_64 => 1,
+        ARM64 => 2,
+    };
+}
 our $DiskRestoreProperties_ARCHITECTURE_UNSPECIFIED = 0;
 our $DiskRestoreProperties_X86_64 = 1;
 our $DiskRestoreProperties_ARM64 = 2;
@@ -291,7 +307,15 @@ our $DiskRestoreProperties_ARM64 = 2;
     # Field: replica_zones Type: 9 ()
     # Field: source_disk Type: 9 ()
 
-# Enum: DiskBackupProperties::Architecture
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskBackupProperties::Architecture
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskBackupProperties::Architecture;
+    use constant {
+        ARCHITECTURE_UNSPECIFIED => 0,
+        X86_64 => 1,
+        ARM64 => 2,
+    };
+}
 our $DiskBackupProperties_ARCHITECTURE_UNSPECIFIED = 0;
 our $DiskBackupProperties_X86_64 = 1;
 our $DiskBackupProperties_ARM64 = 2;
@@ -522,27 +546,31 @@ Optional. Resource manager tags to be bound to the disk.
 
 =back
 
-=head3 Enum: DiskRestoreProperties::AccessMode
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::AccessMode
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::AccessMode> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::AccessMode::READ_WRITE_SINGLE>).
 
 =over 4
 
-=item * C<READ_WRITE_SINGLE> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::AccessMode::READ_WRITE_SINGLE> => C<0>
 
-=item * C<READ_WRITE_MANY> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::AccessMode::READ_WRITE_MANY> => C<1>
 
-=item * C<READ_ONLY_MANY> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::AccessMode::READ_ONLY_MANY> => C<2>
 
 =back
 
-=head3 Enum: DiskRestoreProperties::Architecture
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::Architecture
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::Architecture> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::Architecture::ARCHITECTURE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ARCHITECTURE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::Architecture::ARCHITECTURE_UNSPECIFIED> => C<0>
 
-=item * C<X86_64> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::Architecture::X86_64> => C<1>
 
-=item * C<ARM64> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskRestoreProperties::Architecture::ARM64> => C<2>
 
 =back
 
@@ -622,15 +650,17 @@ The source disk used to create this backup.
 
 =back
 
-=head3 Enum: DiskBackupProperties::Architecture
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskBackupProperties::Architecture
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskBackupProperties::Architecture> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskBackupProperties::Architecture::ARCHITECTURE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ARCHITECTURE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskBackupProperties::Architecture::ARCHITECTURE_UNSPECIFIED> => C<0>
 
-=item * C<X86_64> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskBackupProperties::Architecture::X86_64> => C<1>
 
-=item * C<ARM64> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultDisk::DiskBackupProperties::Architecture::ARM64> => C<2>
 
 =back
 

@@ -791,6 +791,22 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Ai::Generativelanguage::V1::GenerativeService::TaskType ===
+{
+    package Google::Ai::Generativelanguage::V1::GenerativeService::TaskType;
+    use constant {
+        TASK_TYPE_UNSPECIFIED => 0,
+        RETRIEVAL_QUERY => 1,
+        RETRIEVAL_DOCUMENT => 2,
+        SEMANTIC_SIMILARITY => 3,
+        CLASSIFICATION => 4,
+        CLUSTERING => 5,
+        QUESTION_ANSWERING => 6,
+        FACT_VERIFICATION => 7,
+        CODE_RETRIEVAL_QUERY => 8,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Ai::Generativelanguage::V1::GenerativeService::GenerateContentRequest ===
@@ -838,7 +854,30 @@ EOF
     # Field: logprobs_result Type: 11 (.google.ai.generativelanguage.v1.LogprobsResult)
     # Field: url_context_metadata Type: 11 (.google.ai.generativelanguage.v1.UrlContextMetadata)
 
-# Enum: Candidate::FinishReason
+# Enum: Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason
+{
+    package Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason;
+    use constant {
+        FINISH_REASON_UNSPECIFIED => 0,
+        STOP => 1,
+        MAX_TOKENS => 2,
+        SAFETY => 3,
+        RECITATION => 4,
+        LANGUAGE => 6,
+        OTHER => 5,
+        BLOCKLIST => 7,
+        PROHIBITED_CONTENT => 8,
+        SPII => 9,
+        MALFORMED_FUNCTION_CALL => 10,
+        IMAGE_SAFETY => 11,
+        IMAGE_PROHIBITED_CONTENT => 14,
+        IMAGE_OTHER => 15,
+        NO_IMAGE => 16,
+        IMAGE_RECITATION => 17,
+        UNEXPECTED_TOOL_CALL => 12,
+        TOO_MANY_TOOL_CALLS => 13,
+    };
+}
 our $Candidate_FINISH_REASON_UNSPECIFIED = 0;
 our $Candidate_STOP = 1;
 our $Candidate_MAX_TOKENS = 2;
@@ -867,7 +906,17 @@ our $Candidate_TOO_MANY_TOOL_CALLS = 13;
     # Field: retrieved_url Type: 9 ()
     # Field: url_retrieval_status Type: 14 (.google.ai.generativelanguage.v1.UrlMetadata.UrlRetrievalStatus)
 
-# Enum: UrlMetadata::UrlRetrievalStatus
+# Enum: Google::Ai::Generativelanguage::V1::GenerativeService::UrlMetadata::UrlRetrievalStatus
+{
+    package Google::Ai::Generativelanguage::V1::GenerativeService::UrlMetadata::UrlRetrievalStatus;
+    use constant {
+        URL_RETRIEVAL_STATUS_UNSPECIFIED => 0,
+        URL_RETRIEVAL_STATUS_SUCCESS => 1,
+        URL_RETRIEVAL_STATUS_ERROR => 2,
+        URL_RETRIEVAL_STATUS_PAYWALL => 3,
+        URL_RETRIEVAL_STATUS_UNSAFE => 4,
+    };
+}
 our $UrlMetadata_URL_RETRIEVAL_STATUS_UNSPECIFIED = 0;
 our $UrlMetadata_URL_RETRIEVAL_STATUS_SUCCESS = 1;
 our $UrlMetadata_URL_RETRIEVAL_STATUS_ERROR = 2;
@@ -954,22 +1003,6 @@ our $UrlMetadata_URL_RETRIEVAL_STATUS_UNSAFE = 4;
 
 # === Service Client: Google::Ai::Generativelanguage::V1::GenerativeService::GenerativeServiceClient ===
 package Google::Ai::Generativelanguage::V1::GenerativeService::GenerativeServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Ai::Generativelanguage::V1::GenerativeService::GenerativeServiceClient
-
-Client stub representing the remote C<GenerativeService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<ai.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1086,11 +1119,85 @@ Google::Ai::Generativelanguage::V1::GenerativeService - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Ai::Generativelanguage::V1::GenerativeService::GenerativeServiceClient->new();
+    my $resp   = $client->generate_content($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/ai/generativelanguage/v1/generative_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Ai::Generativelanguage::V1::GenerativeService::GenerativeServiceClient
+
+gRPC client stub for C<google.ai.generativelanguage.v1.GenerativeService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Ai::Generativelanguage::V1::GenerativeService::GenerativeServiceClient->new(
+        target      => 'ai.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<generate_content>( $request | \%args )
+
+Invokes gRPC RPC C<google.ai.generativelanguage.v1.GenerativeService.GenerateContent>.
+Accepts a C<Google::Ai::Generativelanguage::V1::GenerativeService::GenerateContentRequest> object (or hashref) and returns a C<Google::Ai::Generativelanguage::V1::GenerativeService::GenerateContentResponse> object.
+
+=item * B<stream_generate_content>( $request | \%args )
+
+Invokes gRPC RPC C<google.ai.generativelanguage.v1.GenerativeService.StreamGenerateContent>.
+Accepts a C<Google::Ai::Generativelanguage::V1::GenerativeService::GenerateContentRequest> object (or hashref) and returns a C<Google::Ai::Generativelanguage::V1::GenerativeService::GenerateContentResponse> object.
+
+=item * B<embed_content>( $request | \%args )
+
+Invokes gRPC RPC C<google.ai.generativelanguage.v1.GenerativeService.EmbedContent>.
+Accepts a C<Google::Ai::Generativelanguage::V1::GenerativeService::EmbedContentRequest> object (or hashref) and returns a C<Google::Ai::Generativelanguage::V1::GenerativeService::EmbedContentResponse> object.
+
+=item * B<batch_embed_contents>( $request | \%args )
+
+Invokes gRPC RPC C<google.ai.generativelanguage.v1.GenerativeService.BatchEmbedContents>.
+Accepts a C<Google::Ai::Generativelanguage::V1::GenerativeService::BatchEmbedContentsRequest> object (or hashref) and returns a C<Google::Ai::Generativelanguage::V1::GenerativeService::BatchEmbedContentsResponse> object.
+
+=item * B<count_tokens>( $request | \%args )
+
+Invokes gRPC RPC C<google.ai.generativelanguage.v1.GenerativeService.CountTokens>.
+Accepts a C<Google::Ai::Generativelanguage::V1::GenerativeService::CountTokensRequest> object (or hashref) and returns a C<Google::Ai::Generativelanguage::V1::GenerativeService::CountTokensResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Ai::Generativelanguage::V1::GenerativeService::TaskType
+
+Enum values are exposed as constants in C<Google::Ai::Generativelanguage::V1::GenerativeService::TaskType> (e.g. C<Google::Ai::Generativelanguage::V1::GenerativeService::TaskType::TASK_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::TaskType::TASK_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::TaskType::RETRIEVAL_QUERY> => C<1>
+
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::TaskType::RETRIEVAL_DOCUMENT> => C<2>
+
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::TaskType::SEMANTIC_SIMILARITY> => C<3>
+
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::TaskType::CLASSIFICATION> => C<4>
+
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::TaskType::CLUSTERING> => C<5>
+
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::TaskType::QUESTION_ANSWERING> => C<6>
+
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::TaskType::FACT_VERIFICATION> => C<7>
+
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::TaskType::CODE_RETRIEVAL_QUERY> => C<8>
+
+=back
 
 =head1 MESSAGES
 
@@ -1453,45 +1560,47 @@ Output only. Metadata related to url context retrieval tool.
 
 =back
 
-=head3 Enum: Candidate::FinishReason
+=head3 Enum: Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason
+
+Enum values are exposed as constants in C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason> (e.g. C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::FINISH_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FINISH_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::FINISH_REASON_UNSPECIFIED> => C<0>
 
-=item * C<STOP> => C<1>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::STOP> => C<1>
 
-=item * C<MAX_TOKENS> => C<2>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::MAX_TOKENS> => C<2>
 
-=item * C<SAFETY> => C<3>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::SAFETY> => C<3>
 
-=item * C<RECITATION> => C<4>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::RECITATION> => C<4>
 
-=item * C<LANGUAGE> => C<6>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::LANGUAGE> => C<6>
 
-=item * C<OTHER> => C<5>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::OTHER> => C<5>
 
-=item * C<BLOCKLIST> => C<7>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::BLOCKLIST> => C<7>
 
-=item * C<PROHIBITED_CONTENT> => C<8>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::PROHIBITED_CONTENT> => C<8>
 
-=item * C<SPII> => C<9>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::SPII> => C<9>
 
-=item * C<MALFORMED_FUNCTION_CALL> => C<10>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::MALFORMED_FUNCTION_CALL> => C<10>
 
-=item * C<IMAGE_SAFETY> => C<11>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::IMAGE_SAFETY> => C<11>
 
-=item * C<IMAGE_PROHIBITED_CONTENT> => C<14>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::IMAGE_PROHIBITED_CONTENT> => C<14>
 
-=item * C<IMAGE_OTHER> => C<15>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::IMAGE_OTHER> => C<15>
 
-=item * C<NO_IMAGE> => C<16>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::NO_IMAGE> => C<16>
 
-=item * C<IMAGE_RECITATION> => C<17>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::IMAGE_RECITATION> => C<17>
 
-=item * C<UNEXPECTED_TOOL_CALL> => C<12>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::UNEXPECTED_TOOL_CALL> => C<12>
 
-=item * C<TOO_MANY_TOOL_CALLS> => C<13>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::Candidate::FinishReason::TOO_MANY_TOOL_CALLS> => C<13>
 
 =back
 
@@ -1537,19 +1646,21 @@ Status of the url retrieval.
 
 =back
 
-=head3 Enum: UrlMetadata::UrlRetrievalStatus
+=head3 Enum: Google::Ai::Generativelanguage::V1::GenerativeService::UrlMetadata::UrlRetrievalStatus
+
+Enum values are exposed as constants in C<Google::Ai::Generativelanguage::V1::GenerativeService::UrlMetadata::UrlRetrievalStatus> (e.g. C<Google::Ai::Generativelanguage::V1::GenerativeService::UrlMetadata::UrlRetrievalStatus::URL_RETRIEVAL_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<URL_RETRIEVAL_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::UrlMetadata::UrlRetrievalStatus::URL_RETRIEVAL_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<URL_RETRIEVAL_STATUS_SUCCESS> => C<1>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::UrlMetadata::UrlRetrievalStatus::URL_RETRIEVAL_STATUS_SUCCESS> => C<1>
 
-=item * C<URL_RETRIEVAL_STATUS_ERROR> => C<2>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::UrlMetadata::UrlRetrievalStatus::URL_RETRIEVAL_STATUS_ERROR> => C<2>
 
-=item * C<URL_RETRIEVAL_STATUS_PAYWALL> => C<3>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::UrlMetadata::UrlRetrievalStatus::URL_RETRIEVAL_STATUS_PAYWALL> => C<3>
 
-=item * C<URL_RETRIEVAL_STATUS_UNSAFE> => C<4>
+=item * C<Google::Ai::Generativelanguage::V1::GenerativeService::UrlMetadata::UrlRetrievalStatus::URL_RETRIEVAL_STATUS_UNSAFE> => C<4>
 
 =back
 

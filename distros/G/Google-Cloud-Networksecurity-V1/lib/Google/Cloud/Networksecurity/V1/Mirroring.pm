@@ -1211,7 +1211,19 @@ EOF
     # Field: associations Type: 11 (.google.cloud.networksecurity.v1.MirroringEndpointGroup.AssociationDetails)
     # Field: description Type: 9 ()
 
-# Enum: MirroringEndpointGroup::State
+# Enum: Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::State
+{
+    package Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CLOSED => 2,
+        CREATING => 3,
+        DELETING => 4,
+        OUT_OF_SYNC => 5,
+        DELETE_FAILED => 6,
+    };
+}
 our $MirroringEndpointGroup_STATE_UNSPECIFIED = 0;
 our $MirroringEndpointGroup_ACTIVE = 1;
 our $MirroringEndpointGroup_CLOSED = 2;
@@ -1220,7 +1232,14 @@ our $MirroringEndpointGroup_DELETING = 4;
 our $MirroringEndpointGroup_OUT_OF_SYNC = 5;
 our $MirroringEndpointGroup_DELETE_FAILED = 6;
 
-# Enum: MirroringEndpointGroup::Type
+# Enum: Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::Type
+{
+    package Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        DIRECT => 1,
+    };
+}
 our $MirroringEndpointGroup_TYPE_UNSPECIFIED = 0;
 our $MirroringEndpointGroup_DIRECT = 1;
 
@@ -1272,7 +1291,19 @@ our $MirroringEndpointGroup_DIRECT = 1;
     # Field: reconciling Type: 8 ()
     # Field: locations Type: 11 (.google.cloud.networksecurity.v1.MirroringLocation)
 
-# Enum: MirroringEndpointGroupAssociation::State
+# Enum: Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation::State
+{
+    package Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 3,
+        DELETING => 4,
+        CLOSED => 5,
+        OUT_OF_SYNC => 6,
+        DELETE_FAILED => 7,
+    };
+}
 our $MirroringEndpointGroupAssociation_STATE_UNSPECIFIED = 0;
 our $MirroringEndpointGroupAssociation_ACTIVE = 1;
 our $MirroringEndpointGroupAssociation_CREATING = 3;
@@ -1330,7 +1361,17 @@ our $MirroringEndpointGroupAssociation_DELETE_FAILED = 7;
     # Field: description Type: 9 ()
     # Field: locations Type: 11 (.google.cloud.networksecurity.v1.MirroringLocation)
 
-# Enum: MirroringDeploymentGroup::State
+# Enum: Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeploymentGroup::State
+{
+    package Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeploymentGroup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        DELETING => 3,
+        CLOSED => 4,
+    };
+}
 our $MirroringDeploymentGroup_STATE_UNSPECIFIED = 0;
 our $MirroringDeploymentGroup_ACTIVE = 1;
 our $MirroringDeploymentGroup_CREATING = 2;
@@ -1384,7 +1425,18 @@ our $MirroringDeploymentGroup_CLOSED = 4;
     # Field: reconciling Type: 8 ()
     # Field: description Type: 9 ()
 
-# Enum: MirroringDeployment::State
+# Enum: Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeployment::State
+{
+    package Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeployment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        DELETING => 3,
+        OUT_OF_SYNC => 4,
+        DELETE_FAILED => 5,
+    };
+}
 our $MirroringDeployment_STATE_UNSPECIFIED = 0;
 our $MirroringDeployment_ACTIVE = 1;
 our $MirroringDeployment_CREATING = 2;
@@ -1433,29 +1485,21 @@ our $MirroringDeployment_DELETE_FAILED = 5;
     # Field: location Type: 9 ()
     # Field: state Type: 14 (.google.cloud.networksecurity.v1.MirroringLocation.State)
 
-# Enum: MirroringLocation::State
+# Enum: Google::Cloud::Networksecurity::V1::Mirroring::MirroringLocation::State
+{
+    package Google::Cloud::Networksecurity::V1::Mirroring::MirroringLocation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        OUT_OF_SYNC => 2,
+    };
+}
 our $MirroringLocation_STATE_UNSPECIFIED = 0;
 our $MirroringLocation_ACTIVE = 1;
 our $MirroringLocation_OUT_OF_SYNC = 2;
 
 # === Service Client: Google::Cloud::Networksecurity::V1::Mirroring::MirroringClient ===
 package Google::Cloud::Networksecurity::V1::Mirroring::MirroringClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networksecurity::V1::Mirroring::MirroringClient
-
-Client stub representing the remote C<Mirroring> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networksecurity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1767,11 +1811,132 @@ Google::Cloud::Networksecurity::V1::Mirroring - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networksecurity::V1::Mirroring::MirroringClient->new();
+    my $resp   = $client->list_mirroring_endpoint_groups($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networksecurity/v1/mirroring.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networksecurity::V1::Mirroring::MirroringClient
+
+gRPC client stub for C<google.cloud.networksecurity.v1.Mirroring> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networksecurity::V1::Mirroring::MirroringClient->new(
+        target      => 'networksecurity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_mirroring_endpoint_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.ListMirroringEndpointGroups>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::ListMirroringEndpointGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Mirroring::ListMirroringEndpointGroupsResponse> object.
+
+=item * B<get_mirroring_endpoint_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.GetMirroringEndpointGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::GetMirroringEndpointGroupRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup> object.
+
+=item * B<create_mirroring_endpoint_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.CreateMirroringEndpointGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::CreateMirroringEndpointGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_mirroring_endpoint_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.UpdateMirroringEndpointGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::UpdateMirroringEndpointGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_mirroring_endpoint_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.DeleteMirroringEndpointGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::DeleteMirroringEndpointGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_mirroring_endpoint_group_associations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.ListMirroringEndpointGroupAssociations>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::ListMirroringEndpointGroupAssociationsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Mirroring::ListMirroringEndpointGroupAssociationsResponse> object.
+
+=item * B<get_mirroring_endpoint_group_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.GetMirroringEndpointGroupAssociation>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::GetMirroringEndpointGroupAssociationRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation> object.
+
+=item * B<create_mirroring_endpoint_group_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.CreateMirroringEndpointGroupAssociation>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::CreateMirroringEndpointGroupAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_mirroring_endpoint_group_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.UpdateMirroringEndpointGroupAssociation>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::UpdateMirroringEndpointGroupAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_mirroring_endpoint_group_association>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.DeleteMirroringEndpointGroupAssociation>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::DeleteMirroringEndpointGroupAssociationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_mirroring_deployment_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.ListMirroringDeploymentGroups>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::ListMirroringDeploymentGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Mirroring::ListMirroringDeploymentGroupsResponse> object.
+
+=item * B<get_mirroring_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.GetMirroringDeploymentGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::GetMirroringDeploymentGroupRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeploymentGroup> object.
+
+=item * B<create_mirroring_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.CreateMirroringDeploymentGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::CreateMirroringDeploymentGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_mirroring_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.UpdateMirroringDeploymentGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::UpdateMirroringDeploymentGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_mirroring_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.DeleteMirroringDeploymentGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::DeleteMirroringDeploymentGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_mirroring_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.ListMirroringDeployments>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::ListMirroringDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Mirroring::ListMirroringDeploymentsResponse> object.
+
+=item * B<get_mirroring_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.GetMirroringDeployment>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::GetMirroringDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeployment> object.
+
+=item * B<create_mirroring_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.CreateMirroringDeployment>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::CreateMirroringDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_mirroring_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.UpdateMirroringDeployment>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::UpdateMirroringDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_mirroring_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.Mirroring.DeleteMirroringDeployment>.
+Accepts a C<Google::Cloud::Networksecurity::V1::Mirroring::DeleteMirroringDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1873,33 +2038,37 @@ Used as additional context for the endpoint group.
 
 =back
 
-=head3 Enum: MirroringEndpointGroup::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::State> (e.g. C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::State::ACTIVE> => C<1>
 
-=item * C<CLOSED> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::State::CLOSED> => C<2>
 
-=item * C<CREATING> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::State::CREATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::State::DELETING> => C<4>
 
-=item * C<OUT_OF_SYNC> => C<5>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::State::OUT_OF_SYNC> => C<5>
 
-=item * C<DELETE_FAILED> => C<6>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::State::DELETE_FAILED> => C<6>
 
 =back
 
-=head3 Enum: MirroringEndpointGroup::Type
+=head3 Enum: Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::Type> (e.g. C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DIRECT> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroup::Type::DIRECT> => C<1>
 
 =back
 
@@ -2198,23 +2367,25 @@ This information is retrieved from the linked endpoint group.
 
 =back
 
-=head3 Enum: MirroringEndpointGroupAssociation::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation::State> (e.g. C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation::State::CREATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation::State::DELETING> => C<4>
 
-=item * C<CLOSED> => C<5>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation::State::CLOSED> => C<5>
 
-=item * C<OUT_OF_SYNC> => C<6>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation::State::OUT_OF_SYNC> => C<6>
 
-=item * C<DELETE_FAILED> => C<7>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringEndpointGroupAssociation::State::DELETE_FAILED> => C<7>
 
 =back
 
@@ -2513,19 +2684,21 @@ Output only. The list of locations where the deployment group is present.
 
 =back
 
-=head3 Enum: MirroringDeploymentGroup::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeploymentGroup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeploymentGroup::State> (e.g. C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeploymentGroup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeploymentGroup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeploymentGroup::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeploymentGroup::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeploymentGroup::State::DELETING> => C<3>
 
-=item * C<CLOSED> => C<4>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeploymentGroup::State::CLOSED> => C<4>
 
 =back
 
@@ -2814,21 +2987,23 @@ Used as additional context for the deployment.
 
 =back
 
-=head3 Enum: MirroringDeployment::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeployment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeployment::State> (e.g. C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeployment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeployment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeployment::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeployment::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeployment::State::DELETING> => C<3>
 
-=item * C<OUT_OF_SYNC> => C<4>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeployment::State::OUT_OF_SYNC> => C<4>
 
-=item * C<DELETE_FAILED> => C<5>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringDeployment::State::DELETE_FAILED> => C<5>
 
 =back
 
@@ -3061,15 +3236,17 @@ Output only. The current state of the association in this location.
 
 =back
 
-=head3 Enum: MirroringLocation::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::Mirroring::MirroringLocation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringLocation::State> (e.g. C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringLocation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringLocation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringLocation::State::ACTIVE> => C<1>
 
-=item * C<OUT_OF_SYNC> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::Mirroring::MirroringLocation::State::OUT_OF_SYNC> => C<2>
 
 =back
 

@@ -16,7 +16,7 @@ use Google::Cloud::Alloydb::V1::Resources;
 use Google::Cloud::Alloydb::V1::Service;
 use Google::Cloud::Alloydb::V1::CsqlService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

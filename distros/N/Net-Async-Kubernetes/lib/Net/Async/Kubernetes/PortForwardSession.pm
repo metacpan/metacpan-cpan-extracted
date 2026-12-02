@@ -1,6 +1,6 @@
 package Net::Async::Kubernetes::PortForwardSession;
 # ABSTRACT: Duplex websocket session for pod port-forward, exec and attach
-our $VERSION = '0.012';
+our $VERSION = '0.013';
 use strict;
 use warnings;
 use Carp qw(croak);
@@ -158,7 +158,7 @@ Net::Async::Kubernetes::PortForwardSession - Duplex websocket session for pod po
 
 =head1 VERSION
 
-version 0.012
+version 0.013
 
 =head1 SYNOPSIS
 
@@ -354,7 +354,7 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHOR
 
-Torsten Raudssus <torsten@raudssus.de>
+Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 

@@ -1142,7 +1142,18 @@ EOF
     # Field: additional_notification_targets Type: 11 (.google.cloud.privilegedaccessmanager.v1.Entitlement.AdditionalNotificationTargets)
     # Field: etag Type: 9 ()
 
-# Enum: Entitlement::State
+# Enum: Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Entitlement::State
+{
+    package Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Entitlement::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        AVAILABLE => 2,
+        DELETING => 3,
+        DELETED => 4,
+        UPDATING => 5,
+    };
+}
 our $Entitlement_STATE_UNSPECIFIED = 0;
 our $Entitlement_CREATING = 1;
 our $Entitlement_AVAILABLE = 2;
@@ -1189,7 +1200,15 @@ our $Entitlement_UPDATING = 5;
     # Field: page_size Type: 5 ()
     # Field: page_token Type: 9 ()
 
-# Enum: SearchEntitlementsRequest::CallerAccessType
+# Enum: Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchEntitlementsRequest::CallerAccessType
+{
+    package Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchEntitlementsRequest::CallerAccessType;
+    use constant {
+        CALLER_ACCESS_TYPE_UNSPECIFIED => 0,
+        GRANT_REQUESTER => 1,
+        GRANT_APPROVER => 2,
+    };
+}
 our $SearchEntitlementsRequest_CALLER_ACCESS_TYPE_UNSPECIFIED = 0;
 our $SearchEntitlementsRequest_GRANT_REQUESTER = 1;
 our $SearchEntitlementsRequest_GRANT_APPROVER = 2;
@@ -1236,7 +1255,25 @@ our $SearchEntitlementsRequest_GRANT_APPROVER = 2;
     # Field: additional_email_recipients Type: 9 ()
     # Field: externally_modified Type: 8 ()
 
-# Enum: Grant::State
+# Enum: Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State
+{
+    package Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        APPROVAL_AWAITED => 1,
+        DENIED => 3,
+        SCHEDULED => 4,
+        ACTIVATING => 5,
+        ACTIVE => 6,
+        ACTIVATION_FAILED => 7,
+        EXPIRED => 8,
+        REVOKING => 9,
+        REVOKED => 10,
+        ENDED => 11,
+        WITHDRAWING => 12,
+        WITHDRAWN => 13,
+    };
+}
 our $Grant_STATE_UNSPECIFIED = 0;
 our $Grant_APPROVAL_AWAITED = 1;
 our $Grant_DENIED = 3;
@@ -1277,7 +1314,16 @@ our $Grant_WITHDRAWN = 13;
     # Field: page_size Type: 5 ()
     # Field: page_token Type: 9 ()
 
-# Enum: SearchGrantsRequest::CallerRelationshipType
+# Enum: Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchGrantsRequest::CallerRelationshipType
+{
+    package Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchGrantsRequest::CallerRelationshipType;
+    use constant {
+        CALLER_RELATIONSHIP_TYPE_UNSPECIFIED => 0,
+        HAD_CREATED => 1,
+        CAN_APPROVE => 2,
+        HAD_APPROVED => 3,
+    };
+}
 our $SearchGrantsRequest_CALLER_RELATIONSHIP_TYPE_UNSPECIFIED = 0;
 our $SearchGrantsRequest_HAD_CREATED = 1;
 our $SearchGrantsRequest_CAN_APPROVE = 2;
@@ -1325,22 +1371,6 @@ our $SearchGrantsRequest_HAD_APPROVED = 3;
 
 # === Service Client: Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::PrivilegedAccessManagerClient ===
 package Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::PrivilegedAccessManagerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::PrivilegedAccessManagerClient
-
-Client stub representing the remote C<PrivilegedAccessManager> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<privilegedaccessmanager.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1571,11 +1601,102 @@ Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager - Compiled P
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::PrivilegedAccessManagerClient->new();
+    my $resp   = $client->check_onboarding_status($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/privilegedaccessmanager/v1/privilegedaccessmanager.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::PrivilegedAccessManagerClient
+
+gRPC client stub for C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::PrivilegedAccessManagerClient->new(
+        target      => 'privilegedaccessmanager.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<check_onboarding_status>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.CheckOnboardingStatus>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::CheckOnboardingStatusRequest> object (or hashref) and returns a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::CheckOnboardingStatusResponse> object.
+
+=item * B<list_entitlements>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.ListEntitlements>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::ListEntitlementsRequest> object (or hashref) and returns a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::ListEntitlementsResponse> object.
+
+=item * B<search_entitlements>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.SearchEntitlements>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchEntitlementsRequest> object (or hashref) and returns a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchEntitlementsResponse> object.
+
+=item * B<get_entitlement>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.GetEntitlement>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::GetEntitlementRequest> object (or hashref) and returns a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Entitlement> object.
+
+=item * B<create_entitlement>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.CreateEntitlement>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::CreateEntitlementRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_entitlement>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.DeleteEntitlement>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::DeleteEntitlementRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_entitlement>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.UpdateEntitlement>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::UpdateEntitlementRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_grants>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.ListGrants>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::ListGrantsRequest> object (or hashref) and returns a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::ListGrantsResponse> object.
+
+=item * B<search_grants>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.SearchGrants>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchGrantsRequest> object (or hashref) and returns a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchGrantsResponse> object.
+
+=item * B<get_grant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.GetGrant>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::GetGrantRequest> object (or hashref) and returns a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant> object.
+
+=item * B<create_grant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.CreateGrant>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::CreateGrantRequest> object (or hashref) and returns a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant> object.
+
+=item * B<approve_grant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.ApproveGrant>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::ApproveGrantRequest> object (or hashref) and returns a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant> object.
+
+=item * B<deny_grant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.DenyGrant>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::DenyGrantRequest> object (or hashref) and returns a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant> object.
+
+=item * B<revoke_grant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.privilegedaccessmanager.v1.PrivilegedAccessManager.RevokeGrant>.
+Accepts a C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::RevokeGrantRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1722,21 +1843,23 @@ updating an entitlement, then the server rejects the request.
 
 =back
 
-=head3 Enum: Entitlement::State
+=head3 Enum: Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Entitlement::State
+
+Enum values are exposed as constants in C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Entitlement::State> (e.g. C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Entitlement::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Entitlement::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Entitlement::State::CREATING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Entitlement::State::AVAILABLE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Entitlement::State::DELETING> => C<3>
 
-=item * C<DELETED> => C<4>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Entitlement::State::DELETED> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Entitlement::State::UPDATING> => C<5>
 
 =back
 
@@ -1956,15 +2079,17 @@ Optional. A token identifying a page of results the server should return.
 
 =back
 
-=head3 Enum: SearchEntitlementsRequest::CallerAccessType
+=head3 Enum: Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchEntitlementsRequest::CallerAccessType
+
+Enum values are exposed as constants in C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchEntitlementsRequest::CallerAccessType> (e.g. C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchEntitlementsRequest::CallerAccessType::CALLER_ACCESS_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CALLER_ACCESS_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchEntitlementsRequest::CallerAccessType::CALLER_ACCESS_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GRANT_REQUESTER> => C<1>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchEntitlementsRequest::CallerAccessType::GRANT_REQUESTER> => C<1>
 
-=item * C<GRANT_APPROVER> => C<2>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchEntitlementsRequest::CallerAccessType::GRANT_APPROVER> => C<2>
 
 =back
 
@@ -2246,35 +2371,37 @@ on the access a user has because of this grant.
 
 =back
 
-=head3 Enum: Grant::State
+=head3 Enum: Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State
+
+Enum values are exposed as constants in C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State> (e.g. C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<APPROVAL_AWAITED> => C<1>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::APPROVAL_AWAITED> => C<1>
 
-=item * C<DENIED> => C<3>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::DENIED> => C<3>
 
-=item * C<SCHEDULED> => C<4>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::SCHEDULED> => C<4>
 
-=item * C<ACTIVATING> => C<5>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::ACTIVATING> => C<5>
 
-=item * C<ACTIVE> => C<6>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::ACTIVE> => C<6>
 
-=item * C<ACTIVATION_FAILED> => C<7>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::ACTIVATION_FAILED> => C<7>
 
-=item * C<EXPIRED> => C<8>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::EXPIRED> => C<8>
 
-=item * C<REVOKING> => C<9>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::REVOKING> => C<9>
 
-=item * C<REVOKED> => C<10>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::REVOKED> => C<10>
 
-=item * C<ENDED> => C<11>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::ENDED> => C<11>
 
-=item * C<WITHDRAWING> => C<12>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::WITHDRAWING> => C<12>
 
-=item * C<WITHDRAWN> => C<13>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::Grant::State::WITHDRAWN> => C<13>
 
 =back
 
@@ -2414,17 +2541,19 @@ Optional. A token identifying a page of results the server should return.
 
 =back
 
-=head3 Enum: SearchGrantsRequest::CallerRelationshipType
+=head3 Enum: Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchGrantsRequest::CallerRelationshipType
+
+Enum values are exposed as constants in C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchGrantsRequest::CallerRelationshipType> (e.g. C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchGrantsRequest::CallerRelationshipType::CALLER_RELATIONSHIP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CALLER_RELATIONSHIP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchGrantsRequest::CallerRelationshipType::CALLER_RELATIONSHIP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<HAD_CREATED> => C<1>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchGrantsRequest::CallerRelationshipType::HAD_CREATED> => C<1>
 
-=item * C<CAN_APPROVE> => C<2>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchGrantsRequest::CallerRelationshipType::CAN_APPROVE> => C<2>
 
-=item * C<HAD_APPROVED> => C<3>
+=item * C<Google::Cloud::Privilegedaccessmanager::V1::Privilegedaccessmanager::SearchGrantsRequest::CallerRelationshipType::HAD_APPROVED> => C<3>
 
 =back
 

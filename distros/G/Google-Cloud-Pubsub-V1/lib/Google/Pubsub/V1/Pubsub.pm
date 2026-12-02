@@ -2735,7 +2735,18 @@ EOF
     # Fields for PlatformLogsSettings
     # Field: severity Type: 14 (.google.pubsub.v1.PlatformLogsSettings.Severity)
 
-# Enum: PlatformLogsSettings::Severity
+# Enum: Google::Pubsub::V1::Pubsub::PlatformLogsSettings::Severity
+{
+    package Google::Pubsub::V1::Pubsub::PlatformLogsSettings::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        DISABLED => 1,
+        DEBUG => 2,
+        INFO => 3,
+        WARNING => 4,
+        ERROR => 5,
+    };
+}
 our $PlatformLogsSettings_SEVERITY_UNSPECIFIED = 0;
 our $PlatformLogsSettings_DISABLED = 1;
 our $PlatformLogsSettings_DEBUG = 2;
@@ -2763,12 +2774,28 @@ our $PlatformLogsSettings_ERROR = 5;
     # Field: compression_algorithm Type: 14 (.google.pubsub.v1.Compression.CompressionAlgorithm)
     # Field: compression_mode Type: 14 (.google.pubsub.v1.Compression.CompressionMode)
 
-# Enum: Compression::CompressionAlgorithm
+# Enum: Google::Pubsub::V1::Pubsub::Compression::CompressionAlgorithm
+{
+    package Google::Pubsub::V1::Pubsub::Compression::CompressionAlgorithm;
+    use constant {
+        COMPRESSION_ALGORITHM_UNSPECIFIED => 0,
+        ZLIB => 1,
+        ZSTD => 3,
+    };
+}
 our $Compression_COMPRESSION_ALGORITHM_UNSPECIFIED = 0;
 our $Compression_ZLIB = 1;
 our $Compression_ZSTD = 3;
 
-# Enum: Compression::CompressionMode
+# Enum: Google::Pubsub::V1::Pubsub::Compression::CompressionMode
+{
+    package Google::Pubsub::V1::Pubsub::Compression::CompressionMode;
+    use constant {
+        COMPRESSION_MODE_UNSPECIFIED => 0,
+        COMPRESS => 1,
+        DECOMPRESS => 2,
+    };
+}
 our $Compression_COMPRESSION_MODE_UNSPECIFIED = 0;
 our $Compression_COMPRESS = 1;
 our $Compression_DECOMPRESS = 2;
@@ -2801,7 +2828,15 @@ our $Compression_DECOMPRESS = 2;
     # Field: message_transforms Type: 11 (.google.pubsub.v1.MessageTransform)
     # Field: tags Type: 11 (.google.pubsub.v1.Topic.TagsEntry)
 
-# Enum: Topic::State
+# Enum: Google::Pubsub::V1::Pubsub::Topic::State
+{
+    package Google::Pubsub::V1::Pubsub::Topic::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        INGESTION_RESOURCE_ERROR => 2,
+    };
+}
 our $Topic_STATE_UNSPECIFIED = 0;
 our $Topic_ACTIVE = 1;
 our $Topic_INGESTION_RESOURCE_ERROR = 2;
@@ -2901,7 +2936,15 @@ our $Topic_INGESTION_RESOURCE_ERROR = 2;
     # Field: message_transforms Type: 11 (.google.pubsub.v1.MessageTransform)
     # Field: tags Type: 11 (.google.pubsub.v1.Subscription.TagsEntry)
 
-# Enum: Subscription::State
+# Enum: Google::Pubsub::V1::Pubsub::Subscription::State
+{
+    package Google::Pubsub::V1::Pubsub::Subscription::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        RESOURCE_ERROR => 2,
+    };
+}
 our $Subscription_STATE_UNSPECIFIED = 0;
 our $Subscription_ACTIVE = 1;
 our $Subscription_RESOURCE_ERROR = 2;
@@ -2938,7 +2981,19 @@ our $Subscription_RESOURCE_ERROR = 2;
     # Field: use_table_schema Type: 8 ()
     # Field: service_account_email Type: 9 ()
 
-# Enum: BigQueryConfig::State
+# Enum: Google::Pubsub::V1::Pubsub::BigQueryConfig::State
+{
+    package Google::Pubsub::V1::Pubsub::BigQueryConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        PERMISSION_DENIED => 2,
+        NOT_FOUND => 3,
+        SCHEMA_MISMATCH => 4,
+        IN_TRANSIT_LOCATION_RESTRICTION => 5,
+        VERTEX_AI_LOCATION_RESTRICTION => 6,
+    };
+}
 our $BigQueryConfig_STATE_UNSPECIFIED = 0;
 our $BigQueryConfig_ACTIVE = 1;
 our $BigQueryConfig_PERMISSION_DENIED = 2;
@@ -2956,7 +3011,20 @@ our $BigQueryConfig_VERTEX_AI_LOCATION_RESTRICTION = 6;
     # Field: column_family_mapping Type: 11 (.google.pubsub.v1.BigtableConfig.ColumnFamilyMapping)
     # Field: state Type: 14 (.google.pubsub.v1.BigtableConfig.State)
 
-# Enum: BigtableConfig::State
+# Enum: Google::Pubsub::V1::Pubsub::BigtableConfig::State
+{
+    package Google::Pubsub::V1::Pubsub::BigtableConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        NOT_FOUND => 2,
+        APP_PROFILE_MISCONFIGURED => 3,
+        PERMISSION_DENIED => 4,
+        SCHEMA_MISMATCH => 5,
+        IN_TRANSIT_LOCATION_RESTRICTION => 6,
+        VERTEX_AI_LOCATION_RESTRICTION => 7,
+    };
+}
 our $BigtableConfig_STATE_UNSPECIFIED = 0;
 our $BigtableConfig_ACTIVE = 1;
 our $BigtableConfig_NOT_FOUND = 2;
@@ -2980,7 +3048,19 @@ our $BigtableConfig_VERTEX_AI_LOCATION_RESTRICTION = 7;
     # Field: state Type: 14 (.google.pubsub.v1.CloudStorageConfig.State)
     # Field: service_account_email Type: 9 ()
 
-# Enum: CloudStorageConfig::State
+# Enum: Google::Pubsub::V1::Pubsub::CloudStorageConfig::State
+{
+    package Google::Pubsub::V1::Pubsub::CloudStorageConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        PERMISSION_DENIED => 2,
+        NOT_FOUND => 3,
+        IN_TRANSIT_LOCATION_RESTRICTION => 4,
+        SCHEMA_MISMATCH => 5,
+        VERTEX_AI_LOCATION_RESTRICTION => 6,
+    };
+}
 our $CloudStorageConfig_STATE_UNSPECIFIED = 0;
 our $CloudStorageConfig_ACTIVE = 1;
 our $CloudStorageConfig_PERMISSION_DENIED = 2;
@@ -3117,22 +3197,6 @@ our $CloudStorageConfig_VERTEX_AI_LOCATION_RESTRICTION = 6;
 
 # === Service Client: Google::Pubsub::V1::Pubsub::PublisherClient ===
 package Google::Pubsub::V1::Pubsub::PublisherClient;
-
-=pod
-
-=head2 Service Client: Google::Pubsub::V1::Pubsub::PublisherClient
-
-Client stub representing the remote C<Publisher> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<pubsub.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3272,22 +3336,6 @@ sub detach_subscription {
 
 # === Service Client: Google::Pubsub::V1::Pubsub::SubscriberClient ===
 package Google::Pubsub::V1::Pubsub::SubscriberClient;
-
-=pod
-
-=head2 Service Client: Google::Pubsub::V1::Pubsub::SubscriberClient
-
-Client stub representing the remote C<Subscriber> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<pubsub.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3545,11 +3593,172 @@ Google::Pubsub::V1::Pubsub - Compiled Protocol Buffers messages for google/pubsu
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Pubsub::V1::Pubsub::PublisherClient->new();
+    my $resp   = $client->create_topic($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/pubsub/v1/pubsub.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Pubsub::V1::Pubsub::PublisherClient
+
+gRPC client stub for C<google.pubsub.v1.Publisher> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Pubsub::V1::Pubsub::PublisherClient->new(
+        target      => 'pubsub.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_topic>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Publisher.CreateTopic>.
+Accepts a C<Google::Pubsub::V1::Pubsub::Topic> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::Topic> object.
+
+=item * B<update_topic>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Publisher.UpdateTopic>.
+Accepts a C<Google::Pubsub::V1::Pubsub::UpdateTopicRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::Topic> object.
+
+=item * B<publish>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Publisher.Publish>.
+Accepts a C<Google::Pubsub::V1::Pubsub::PublishRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::PublishResponse> object.
+
+=item * B<get_topic>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Publisher.GetTopic>.
+Accepts a C<Google::Pubsub::V1::Pubsub::GetTopicRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::Topic> object.
+
+=item * B<list_topics>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Publisher.ListTopics>.
+Accepts a C<Google::Pubsub::V1::Pubsub::ListTopicsRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::ListTopicsResponse> object.
+
+=item * B<list_topic_subscriptions>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Publisher.ListTopicSubscriptions>.
+Accepts a C<Google::Pubsub::V1::Pubsub::ListTopicSubscriptionsRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::ListTopicSubscriptionsResponse> object.
+
+=item * B<list_topic_snapshots>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Publisher.ListTopicSnapshots>.
+Accepts a C<Google::Pubsub::V1::Pubsub::ListTopicSnapshotsRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::ListTopicSnapshotsResponse> object.
+
+=item * B<delete_topic>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Publisher.DeleteTopic>.
+Accepts a C<Google::Pubsub::V1::Pubsub::DeleteTopicRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<detach_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Publisher.DetachSubscription>.
+Accepts a C<Google::Pubsub::V1::Pubsub::DetachSubscriptionRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::DetachSubscriptionResponse> object.
+
+=back
+
+=head2 Google::Pubsub::V1::Pubsub::SubscriberClient
+
+gRPC client stub for C<google.pubsub.v1.Subscriber> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Pubsub::V1::Pubsub::SubscriberClient->new(
+        target      => 'pubsub.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.CreateSubscription>.
+Accepts a C<Google::Pubsub::V1::Pubsub::Subscription> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::Subscription> object.
+
+=item * B<get_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.GetSubscription>.
+Accepts a C<Google::Pubsub::V1::Pubsub::GetSubscriptionRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::Subscription> object.
+
+=item * B<update_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.UpdateSubscription>.
+Accepts a C<Google::Pubsub::V1::Pubsub::UpdateSubscriptionRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::Subscription> object.
+
+=item * B<list_subscriptions>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.ListSubscriptions>.
+Accepts a C<Google::Pubsub::V1::Pubsub::ListSubscriptionsRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::ListSubscriptionsResponse> object.
+
+=item * B<delete_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.DeleteSubscription>.
+Accepts a C<Google::Pubsub::V1::Pubsub::DeleteSubscriptionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<modify_ack_deadline>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.ModifyAckDeadline>.
+Accepts a C<Google::Pubsub::V1::Pubsub::ModifyAckDeadlineRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<acknowledge>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.Acknowledge>.
+Accepts a C<Google::Pubsub::V1::Pubsub::AcknowledgeRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<pull>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.Pull>.
+Accepts a C<Google::Pubsub::V1::Pubsub::PullRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::PullResponse> object.
+
+=item * B<streaming_pull>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.StreamingPull>.
+Accepts a C<Google::Pubsub::V1::Pubsub::StreamingPullRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::StreamingPullResponse> object.
+
+=item * B<modify_push_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.ModifyPushConfig>.
+Accepts a C<Google::Pubsub::V1::Pubsub::ModifyPushConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.GetSnapshot>.
+Accepts a C<Google::Pubsub::V1::Pubsub::GetSnapshotRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::Snapshot> object.
+
+=item * B<list_snapshots>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.ListSnapshots>.
+Accepts a C<Google::Pubsub::V1::Pubsub::ListSnapshotsRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::ListSnapshotsResponse> object.
+
+=item * B<create_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.CreateSnapshot>.
+Accepts a C<Google::Pubsub::V1::Pubsub::CreateSnapshotRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::Snapshot> object.
+
+=item * B<update_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.UpdateSnapshot>.
+Accepts a C<Google::Pubsub::V1::Pubsub::UpdateSnapshotRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::Snapshot> object.
+
+=item * B<delete_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.DeleteSnapshot>.
+Accepts a C<Google::Pubsub::V1::Pubsub::DeleteSnapshotRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<seek>( $request | \%args )
+
+Invokes gRPC RPC C<google.pubsub.v1.Subscriber.Seek>.
+Accepts a C<Google::Pubsub::V1::Pubsub::SeekRequest> object (or hashref) and returns a C<Google::Pubsub::V1::Pubsub::SeekResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -3696,21 +3905,23 @@ Optional. The minimum severity level of Platform Logs that will be written.
 
 =back
 
-=head3 Enum: PlatformLogsSettings::Severity
+=head3 Enum: Google::Pubsub::V1::Pubsub::PlatformLogsSettings::Severity
+
+Enum values are exposed as constants in C<Google::Pubsub::V1::Pubsub::PlatformLogsSettings::Severity> (e.g. C<Google::Pubsub::V1::Pubsub::PlatformLogsSettings::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Pubsub::V1::Pubsub::PlatformLogsSettings::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Pubsub::V1::Pubsub::PlatformLogsSettings::Severity::DISABLED> => C<1>
 
-=item * C<DEBUG> => C<2>
+=item * C<Google::Pubsub::V1::Pubsub::PlatformLogsSettings::Severity::DEBUG> => C<2>
 
-=item * C<INFO> => C<3>
+=item * C<Google::Pubsub::V1::Pubsub::PlatformLogsSettings::Severity::INFO> => C<3>
 
-=item * C<WARNING> => C<4>
+=item * C<Google::Pubsub::V1::Pubsub::PlatformLogsSettings::Severity::WARNING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Pubsub::V1::Pubsub::PlatformLogsSettings::Severity::ERROR> => C<5>
 
 =back
 
@@ -3850,27 +4061,31 @@ Required. Specifies whether to compress or decompress the message.
 
 =back
 
-=head3 Enum: Compression::CompressionAlgorithm
+=head3 Enum: Google::Pubsub::V1::Pubsub::Compression::CompressionAlgorithm
+
+Enum values are exposed as constants in C<Google::Pubsub::V1::Pubsub::Compression::CompressionAlgorithm> (e.g. C<Google::Pubsub::V1::Pubsub::Compression::CompressionAlgorithm::COMPRESSION_ALGORITHM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPRESSION_ALGORITHM_UNSPECIFIED> => C<0>
+=item * C<Google::Pubsub::V1::Pubsub::Compression::CompressionAlgorithm::COMPRESSION_ALGORITHM_UNSPECIFIED> => C<0>
 
-=item * C<ZLIB> => C<1>
+=item * C<Google::Pubsub::V1::Pubsub::Compression::CompressionAlgorithm::ZLIB> => C<1>
 
-=item * C<ZSTD> => C<3>
+=item * C<Google::Pubsub::V1::Pubsub::Compression::CompressionAlgorithm::ZSTD> => C<3>
 
 =back
 
-=head3 Enum: Compression::CompressionMode
+=head3 Enum: Google::Pubsub::V1::Pubsub::Compression::CompressionMode
+
+Enum values are exposed as constants in C<Google::Pubsub::V1::Pubsub::Compression::CompressionMode> (e.g. C<Google::Pubsub::V1::Pubsub::Compression::CompressionMode::COMPRESSION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPRESSION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Pubsub::V1::Pubsub::Compression::CompressionMode::COMPRESSION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<COMPRESS> => C<1>
+=item * C<Google::Pubsub::V1::Pubsub::Compression::CompressionMode::COMPRESS> => C<1>
 
-=item * C<DECOMPRESS> => C<2>
+=item * C<Google::Pubsub::V1::Pubsub::Compression::CompressionMode::DECOMPRESS> => C<2>
 
 =back
 
@@ -4064,15 +4279,17 @@ for more information on using tags with Pub/Sub resources.
 
 =back
 
-=head3 Enum: Topic::State
+=head3 Enum: Google::Pubsub::V1::Pubsub::Topic::State
+
+Enum values are exposed as constants in C<Google::Pubsub::V1::Pubsub::Topic::State> (e.g. C<Google::Pubsub::V1::Pubsub::Topic::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Pubsub::V1::Pubsub::Topic::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Pubsub::V1::Pubsub::Topic::State::ACTIVE> => C<1>
 
-=item * C<INGESTION_RESOURCE_ERROR> => C<2>
+=item * C<Google::Pubsub::V1::Pubsub::Topic::State::INGESTION_RESOURCE_ERROR> => C<2>
 
 =back
 
@@ -4696,15 +4913,17 @@ for more information on using tags with Pub/Sub resources.
 
 =back
 
-=head3 Enum: Subscription::State
+=head3 Enum: Google::Pubsub::V1::Pubsub::Subscription::State
+
+Enum values are exposed as constants in C<Google::Pubsub::V1::Pubsub::Subscription::State> (e.g. C<Google::Pubsub::V1::Pubsub::Subscription::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Pubsub::V1::Pubsub::Subscription::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Pubsub::V1::Pubsub::Subscription::State::ACTIVE> => C<1>
 
-=item * C<RESOURCE_ERROR> => C<2>
+=item * C<Google::Pubsub::V1::Pubsub::Subscription::State::RESOURCE_ERROR> => C<2>
 
 =back
 
@@ -4959,23 +5178,25 @@ service-{project_number}@gcp-sa-pubsub.iam.gserviceaccount.com, is used.
 
 =back
 
-=head3 Enum: BigQueryConfig::State
+=head3 Enum: Google::Pubsub::V1::Pubsub::BigQueryConfig::State
+
+Enum values are exposed as constants in C<Google::Pubsub::V1::Pubsub::BigQueryConfig::State> (e.g. C<Google::Pubsub::V1::Pubsub::BigQueryConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Pubsub::V1::Pubsub::BigQueryConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Pubsub::V1::Pubsub::BigQueryConfig::State::ACTIVE> => C<1>
 
-=item * C<PERMISSION_DENIED> => C<2>
+=item * C<Google::Pubsub::V1::Pubsub::BigQueryConfig::State::PERMISSION_DENIED> => C<2>
 
-=item * C<NOT_FOUND> => C<3>
+=item * C<Google::Pubsub::V1::Pubsub::BigQueryConfig::State::NOT_FOUND> => C<3>
 
-=item * C<SCHEMA_MISMATCH> => C<4>
+=item * C<Google::Pubsub::V1::Pubsub::BigQueryConfig::State::SCHEMA_MISMATCH> => C<4>
 
-=item * C<IN_TRANSIT_LOCATION_RESTRICTION> => C<5>
+=item * C<Google::Pubsub::V1::Pubsub::BigQueryConfig::State::IN_TRANSIT_LOCATION_RESTRICTION> => C<5>
 
-=item * C<VERTEX_AI_LOCATION_RESTRICTION> => C<6>
+=item * C<Google::Pubsub::V1::Pubsub::BigQueryConfig::State::VERTEX_AI_LOCATION_RESTRICTION> => C<6>
 
 =back
 
@@ -5047,25 +5268,27 @@ subscription can receive messages.
 
 =back
 
-=head3 Enum: BigtableConfig::State
+=head3 Enum: Google::Pubsub::V1::Pubsub::BigtableConfig::State
+
+Enum values are exposed as constants in C<Google::Pubsub::V1::Pubsub::BigtableConfig::State> (e.g. C<Google::Pubsub::V1::Pubsub::BigtableConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Pubsub::V1::Pubsub::BigtableConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Pubsub::V1::Pubsub::BigtableConfig::State::ACTIVE> => C<1>
 
-=item * C<NOT_FOUND> => C<2>
+=item * C<Google::Pubsub::V1::Pubsub::BigtableConfig::State::NOT_FOUND> => C<2>
 
-=item * C<APP_PROFILE_MISCONFIGURED> => C<3>
+=item * C<Google::Pubsub::V1::Pubsub::BigtableConfig::State::APP_PROFILE_MISCONFIGURED> => C<3>
 
-=item * C<PERMISSION_DENIED> => C<4>
+=item * C<Google::Pubsub::V1::Pubsub::BigtableConfig::State::PERMISSION_DENIED> => C<4>
 
-=item * C<SCHEMA_MISMATCH> => C<5>
+=item * C<Google::Pubsub::V1::Pubsub::BigtableConfig::State::SCHEMA_MISMATCH> => C<5>
 
-=item * C<IN_TRANSIT_LOCATION_RESTRICTION> => C<6>
+=item * C<Google::Pubsub::V1::Pubsub::BigtableConfig::State::IN_TRANSIT_LOCATION_RESTRICTION> => C<6>
 
-=item * C<VERTEX_AI_LOCATION_RESTRICTION> => C<7>
+=item * C<Google::Pubsub::V1::Pubsub::BigtableConfig::State::VERTEX_AI_LOCATION_RESTRICTION> => C<7>
 
 =back
 
@@ -5168,23 +5391,25 @@ service-{project_number}@gcp-sa-pubsub.iam.gserviceaccount.com, is used.
 
 =back
 
-=head3 Enum: CloudStorageConfig::State
+=head3 Enum: Google::Pubsub::V1::Pubsub::CloudStorageConfig::State
+
+Enum values are exposed as constants in C<Google::Pubsub::V1::Pubsub::CloudStorageConfig::State> (e.g. C<Google::Pubsub::V1::Pubsub::CloudStorageConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Pubsub::V1::Pubsub::CloudStorageConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Pubsub::V1::Pubsub::CloudStorageConfig::State::ACTIVE> => C<1>
 
-=item * C<PERMISSION_DENIED> => C<2>
+=item * C<Google::Pubsub::V1::Pubsub::CloudStorageConfig::State::PERMISSION_DENIED> => C<2>
 
-=item * C<NOT_FOUND> => C<3>
+=item * C<Google::Pubsub::V1::Pubsub::CloudStorageConfig::State::NOT_FOUND> => C<3>
 
-=item * C<IN_TRANSIT_LOCATION_RESTRICTION> => C<4>
+=item * C<Google::Pubsub::V1::Pubsub::CloudStorageConfig::State::IN_TRANSIT_LOCATION_RESTRICTION> => C<4>
 
-=item * C<SCHEMA_MISMATCH> => C<5>
+=item * C<Google::Pubsub::V1::Pubsub::CloudStorageConfig::State::SCHEMA_MISMATCH> => C<5>
 
-=item * C<VERTEX_AI_LOCATION_RESTRICTION> => C<6>
+=item * C<Google::Pubsub::V1::Pubsub::CloudStorageConfig::State::VERTEX_AI_LOCATION_RESTRICTION> => C<6>
 
 =back
 

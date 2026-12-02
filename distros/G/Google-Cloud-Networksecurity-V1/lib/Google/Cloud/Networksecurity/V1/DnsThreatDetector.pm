@@ -226,7 +226,14 @@ EOF
     # Field: excluded_networks Type: 9 ()
     # Field: provider Type: 14 (.google.cloud.networksecurity.v1.DnsThreatDetector.Provider)
 
-# Enum: DnsThreatDetector::Provider
+# Enum: Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetector::Provider
+{
+    package Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetector::Provider;
+    use constant {
+        PROVIDER_UNSPECIFIED => 0,
+        INFOBLOX => 1,
+    };
+}
 our $DnsThreatDetector_PROVIDER_UNSPECIFIED = 0;
 our $DnsThreatDetector_INFOBLOX = 1;
 
@@ -263,22 +270,6 @@ our $DnsThreatDetector_INFOBLOX = 1;
 
 # === Service Client: Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetectorServiceClient ===
 package Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetectorServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetectorServiceClient
-
-Client stub representing the remote C<DnsThreatDetectorService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networksecurity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -395,11 +386,57 @@ Google::Cloud::Networksecurity::V1::DnsThreatDetector - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetectorServiceClient->new();
+    my $resp   = $client->list_dns_threat_detectors($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networksecurity/v1/dns_threat_detector.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetectorServiceClient
+
+gRPC client stub for C<google.cloud.networksecurity.v1.DnsThreatDetectorService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetectorServiceClient->new(
+        target      => 'networksecurity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_dns_threat_detectors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.DnsThreatDetectorService.ListDnsThreatDetectors>.
+Accepts a C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::ListDnsThreatDetectorsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::ListDnsThreatDetectorsResponse> object.
+
+=item * B<get_dns_threat_detector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.DnsThreatDetectorService.GetDnsThreatDetector>.
+Accepts a C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::GetDnsThreatDetectorRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetector> object.
+
+=item * B<create_dns_threat_detector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.DnsThreatDetectorService.CreateDnsThreatDetector>.
+Accepts a C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::CreateDnsThreatDetectorRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetector> object.
+
+=item * B<update_dns_threat_detector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.DnsThreatDetectorService.UpdateDnsThreatDetector>.
+Accepts a C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::UpdateDnsThreatDetectorRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetector> object.
+
+=item * B<delete_dns_threat_detector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.DnsThreatDetectorService.DeleteDnsThreatDetector>.
+Accepts a C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::DeleteDnsThreatDetectorRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -459,13 +496,15 @@ Required. The provider used for DNS threat analysis.
 
 =back
 
-=head3 Enum: DnsThreatDetector::Provider
+=head3 Enum: Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetector::Provider
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetector::Provider> (e.g. C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetector::Provider::PROVIDER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROVIDER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetector::Provider::PROVIDER_UNSPECIFIED> => C<0>
 
-=item * C<INFOBLOX> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::DnsThreatDetector::DnsThreatDetector::Provider::INFOBLOX> => C<1>
 
 =back
 

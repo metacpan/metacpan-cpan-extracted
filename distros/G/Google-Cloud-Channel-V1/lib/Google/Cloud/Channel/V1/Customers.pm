@@ -170,7 +170,15 @@ EOF
     # Field: correlation_id Type: 9 ()
     # Field: customer_attestation_state Type: 14 (.google.cloud.channel.v1.Customer.CustomerAttestationState)
 
-# Enum: Customer::CustomerAttestationState
+# Enum: Google::Cloud::Channel::V1::Customers::Customer::CustomerAttestationState
+{
+    package Google::Cloud::Channel::V1::Customers::Customer::CustomerAttestationState;
+    use constant {
+        CUSTOMER_ATTESTATION_STATE_UNSPECIFIED => 0,
+        EXEMPT => 1,
+        NON_EXEMPT_AND_INFO_VERIFIED => 2,
+    };
+}
 our $Customer_CUSTOMER_ATTESTATION_STATE_UNSPECIFIED = 0;
 our $Customer_EXEMPT = 1;
 our $Customer_NON_EXEMPT_AND_INFO_VERIFIED = 2;
@@ -335,15 +343,17 @@ provided information. Only required if creating a GCP Entitlement.
 
 =back
 
-=head3 Enum: Customer::CustomerAttestationState
+=head3 Enum: Google::Cloud::Channel::V1::Customers::Customer::CustomerAttestationState
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Customers::Customer::CustomerAttestationState> (e.g. C<Google::Cloud::Channel::V1::Customers::Customer::CustomerAttestationState::CUSTOMER_ATTESTATION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CUSTOMER_ATTESTATION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::Customers::Customer::CustomerAttestationState::CUSTOMER_ATTESTATION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<EXEMPT> => C<1>
+=item * C<Google::Cloud::Channel::V1::Customers::Customer::CustomerAttestationState::EXEMPT> => C<1>
 
-=item * C<NON_EXEMPT_AND_INFO_VERIFIED> => C<2>
+=item * C<Google::Cloud::Channel::V1::Customers::Customer::CustomerAttestationState::NON_EXEMPT_AND_INFO_VERIFIED> => C<2>
 
 =back
 

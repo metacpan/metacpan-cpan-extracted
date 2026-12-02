@@ -940,22 +940,6 @@ EOF
 # === Service Client: Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::SiteSearchEngineServiceClient ===
 package Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::SiteSearchEngineServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::SiteSearchEngineServiceClient
-
-Client stub representing the remote C<SiteSearchEngineService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1198,11 +1182,107 @@ Google::Cloud::Discoveryengine::V1::SiteSearchEngineService - Compiled Protocol 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::SiteSearchEngineServiceClient->new();
+    my $resp   = $client->get_site_search_engine($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/site_search_engine_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::SiteSearchEngineServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.SiteSearchEngineService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::SiteSearchEngineServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_site_search_engine>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.GetSiteSearchEngine>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::GetSiteSearchEngineRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::SiteSearchEngine> object.
+
+=item * B<create_target_site>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.CreateTargetSite>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::CreateTargetSiteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<batch_create_target_sites>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.BatchCreateTargetSites>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::BatchCreateTargetSitesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_target_site>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.GetTargetSite>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::GetTargetSiteRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngine::TargetSite> object.
+
+=item * B<update_target_site>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.UpdateTargetSite>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::UpdateTargetSiteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_target_site>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.DeleteTargetSite>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::DeleteTargetSiteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_target_sites>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.ListTargetSites>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::ListTargetSitesRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::ListTargetSitesResponse> object.
+
+=item * B<create_sitemap>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.CreateSitemap>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::CreateSitemapRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_sitemap>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.DeleteSitemap>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::DeleteSitemapRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_sitemaps>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.FetchSitemaps>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::FetchSitemapsRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::FetchSitemapsResponse> object.
+
+=item * B<enable_advanced_site_search>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.EnableAdvancedSiteSearch>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::EnableAdvancedSiteSearchRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<disable_advanced_site_search>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.DisableAdvancedSiteSearch>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::DisableAdvancedSiteSearchRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<recrawl_uris>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.RecrawlUris>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::RecrawlUrisRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<batch_verify_target_sites>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.BatchVerifyTargetSites>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::BatchVerifyTargetSitesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_domain_verification_status>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.SiteSearchEngineService.FetchDomainVerificationStatus>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::FetchDomainVerificationStatusRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::SiteSearchEngineService::FetchDomainVerificationStatusResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -1,0 +1,62 @@
+use strict;
+use warnings;
+use Test::More;
+use Test::PDL;
+use PDL::LiteF;
+use PDL::ML::Quantize qw(
+  to_bf16 from_bf16 to_fp16 from_fp16
+  quantize_int8 dequantize_int8
+  quantize_fp8_e4m3 dequantize_fp8_e4m3
+  quantize_nvfp4 dequantize_nvfp4
+  quantize_mxfp4 dequantize_mxfp4
+  quantize_q4_0 dequantize_q4_0
+  quantize_q8_0 dequantize_q8_0
+);
+
+my $x = float([
+  [ -3.5, -1.25, -0.5, 0.0, 0.25, 1.0, 2.5, 5.75 ],
+  [ -4.0, -2.0,  -0.1, 0.5, 1.5,  3.0, 4.5, 6.0  ],
+]);
+
+subtest 'BF16 and FP16 round-trips' => sub {
+  my $bf = to_bf16($x);
+  is $bf->type, ushort, 'to_bf16 returns ushort';
+  is_pdl from_bf16($bf), $x, { atol => 0.05, test_name => 'BF16 round-trip' };
+
+  my $fp = to_fp16($x);
+  is $fp->type, ushort, 'to_fp16 returns ushort';
+  is_pdl from_fp16($fp), $x, { atol => 0.01, test_name => 'FP16 round-trip' };
+};
+
+subtest 'INT8 and FP8 E4M3 round-trips' => sub {
+  my $q8 = quantize_int8($x);
+  is $q8->{format}, 'int8', 'int8 format tag';
+  is_pdl dequantize_int8($q8), $x, { atol => 0.06, test_name => 'INT8 round-trip' };
+
+  my $f8 = quantize_fp8_e4m3($x);
+  is $f8->{format}, 'fp8_e4m3', 'fp8_e4m3 format tag';
+  is_pdl dequantize_fp8_e4m3($f8), $x, { atol => 0.3, test_name => 'FP8 E4M3 round-trip' };
+};
+
+subtest 'NVFP4 and MXFP4 round-trips' => sub {
+  my $nv = quantize_nvfp4($x);
+  is $nv->{format}, 'nvfp4', 'nvfp4 format tag';
+  is $nv->{data}->nelem, 8, '16 elements packed into 8 bytes';
+  is_pdl dequantize_nvfp4($nv), $x, { atol => 0.6, test_name => 'NVFP4 round-trip' };
+
+  my $mx = quantize_mxfp4($x);
+  is $mx->{format}, 'mxfp4', 'mxfp4 format tag';
+  is_pdl dequantize_mxfp4($mx), $x, { atol => 0.8, test_name => 'MXFP4 round-trip' };
+};
+
+subtest 'GGML Q4_0 and Q8_0 round-trips' => sub {
+  my $q4 = quantize_q4_0($x);
+  is $q4->{format}, 'q4_0', 'q4_0 format tag';
+  is_pdl dequantize_q4_0($q4), $x, { atol => 0.6, test_name => 'Q4_0 round-trip' };
+
+  my $q8 = quantize_q8_0($x);
+  is $q8->{format}, 'q8_0', 'q8_0 format tag';
+  is_pdl dequantize_q8_0($q8), $x, { atol => 0.06, test_name => 'Q8_0 round-trip' };
+};
+
+done_testing;

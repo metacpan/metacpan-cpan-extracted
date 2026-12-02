@@ -314,7 +314,14 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: version Type: 14 (.google.logging.v2.LogMetric.ApiVersion)
 
-# Enum: LogMetric::ApiVersion
+# Enum: Google::Logging::V2::LoggingMetrics::LogMetric::ApiVersion
+{
+    package Google::Logging::V2::LoggingMetrics::LogMetric::ApiVersion;
+    use constant {
+        V2 => 0,
+        V1 => 1,
+    };
+}
 our $LogMetric_V2 = 0;
 our $LogMetric_V1 = 1;
 
@@ -349,22 +356,6 @@ our $LogMetric_V1 = 1;
 
 # === Service Client: Google::Logging::V2::LoggingMetrics::MetricsServiceV2Client ===
 package Google::Logging::V2::LoggingMetrics::MetricsServiceV2Client;
-
-=pod
-
-=head2 Service Client: Google::Logging::V2::LoggingMetrics::MetricsServiceV2Client
-
-Client stub representing the remote C<MetricsServiceV2> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<logging.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -481,11 +472,57 @@ Google::Logging::V2::LoggingMetrics - Compiled Protocol Buffers messages for goo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Logging::V2::LoggingMetrics::MetricsServiceV2Client->new();
+    my $resp   = $client->list_log_metrics($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/logging/v2/logging_metrics.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Logging::V2::LoggingMetrics::MetricsServiceV2Client
+
+gRPC client stub for C<google.logging.v2.MetricsServiceV2> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Logging::V2::LoggingMetrics::MetricsServiceV2Client->new(
+        target      => 'logging.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_log_metrics>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.MetricsServiceV2.ListLogMetrics>.
+Accepts a C<Google::Logging::V2::LoggingMetrics::ListLogMetricsRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingMetrics::ListLogMetricsResponse> object.
+
+=item * B<get_log_metric>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.MetricsServiceV2.GetLogMetric>.
+Accepts a C<Google::Logging::V2::LoggingMetrics::GetLogMetricRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingMetrics::LogMetric> object.
+
+=item * B<create_log_metric>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.MetricsServiceV2.CreateLogMetric>.
+Accepts a C<Google::Logging::V2::LoggingMetrics::CreateLogMetricRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingMetrics::LogMetric> object.
+
+=item * B<update_log_metric>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.MetricsServiceV2.UpdateLogMetric>.
+Accepts a C<Google::Logging::V2::LoggingMetrics::UpdateLogMetricRequest> object (or hashref) and returns a C<Google::Logging::V2::LoggingMetrics::LogMetric> object.
+
+=item * B<delete_log_metric>( $request | \%args )
+
+Invokes gRPC RPC C<google.logging.v2.MetricsServiceV2.DeleteLogMetric>.
+Accepts a C<Google::Logging::V2::LoggingMetrics::DeleteLogMetricRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -666,13 +703,15 @@ The v2 format is used by default and cannot be changed.
 
 =back
 
-=head3 Enum: LogMetric::ApiVersion
+=head3 Enum: Google::Logging::V2::LoggingMetrics::LogMetric::ApiVersion
+
+Enum values are exposed as constants in C<Google::Logging::V2::LoggingMetrics::LogMetric::ApiVersion> (e.g. C<Google::Logging::V2::LoggingMetrics::LogMetric::ApiVersion::V2>).
 
 =over 4
 
-=item * C<V2> => C<0>
+=item * C<Google::Logging::V2::LoggingMetrics::LogMetric::ApiVersion::V2> => C<0>
 
-=item * C<V1> => C<1>
+=item * C<Google::Logging::V2::LoggingMetrics::LogMetric::ApiVersion::V1> => C<1>
 
 =back
 

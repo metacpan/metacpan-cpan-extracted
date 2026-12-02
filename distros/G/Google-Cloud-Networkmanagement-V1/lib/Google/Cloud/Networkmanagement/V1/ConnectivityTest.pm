@@ -537,13 +537,32 @@ EOF
     # Field: network_type Type: 14 (.google.cloud.networkmanagement.v1.Endpoint.NetworkType)
     # Field: project_id Type: 9 ()
 
-# Enum: Endpoint::NetworkType
+# Enum: Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::NetworkType
+{
+    package Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::NetworkType;
+    use constant {
+        NETWORK_TYPE_UNSPECIFIED => 0,
+        GCP_NETWORK => 1,
+        NON_GCP_NETWORK => 2,
+        INTERNET => 3,
+    };
+}
 our $Endpoint_NETWORK_TYPE_UNSPECIFIED = 0;
 our $Endpoint_GCP_NETWORK = 1;
 our $Endpoint_NON_GCP_NETWORK = 2;
 our $Endpoint_INTERNET = 3;
 
-# Enum: Endpoint::ForwardingRuleTarget
+# Enum: Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::ForwardingRuleTarget
+{
+    package Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::ForwardingRuleTarget;
+    use constant {
+        FORWARDING_RULE_TARGET_UNSPECIFIED => 0,
+        INSTANCE => 1,
+        LOAD_BALANCER => 2,
+        VPN_GATEWAY => 3,
+        PSC => 4,
+    };
+}
 our $Endpoint_FORWARDING_RULE_TARGET_UNSPECIFIED = 0;
 our $Endpoint_INSTANCE = 1;
 our $Endpoint_LOAD_BALANCER = 2;
@@ -557,7 +576,17 @@ our $Endpoint_PSC = 4;
     # Field: error Type: 11 (.google.rpc.Status)
     # Field: traces Type: 11 (.google.cloud.networkmanagement.v1.Trace)
 
-# Enum: ReachabilityDetails::Result
+# Enum: Google::Cloud::Networkmanagement::V1::ConnectivityTest::ReachabilityDetails::Result
+{
+    package Google::Cloud::Networkmanagement::V1::ConnectivityTest::ReachabilityDetails::Result;
+    use constant {
+        RESULT_UNSPECIFIED => 0,
+        REACHABLE => 1,
+        UNREACHABLE => 2,
+        AMBIGUOUS => 4,
+        UNDETERMINED => 5,
+    };
+}
 our $ReachabilityDetails_RESULT_UNSPECIFIED = 0;
 our $ReachabilityDetails_REACHABLE = 1;
 our $ReachabilityDetails_UNREACHABLE = 2;
@@ -587,14 +616,32 @@ our $ReachabilityDetails_UNDETERMINED = 5;
     # Field: edge_responses Type: 11 (.google.cloud.networkmanagement.v1.ProbingDetails.SingleEdgeResponse)
     # Field: probed_all_devices Type: 8 ()
 
-# Enum: ProbingDetails::ProbingResult
+# Enum: Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingResult
+{
+    package Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingResult;
+    use constant {
+        PROBING_RESULT_UNSPECIFIED => 0,
+        REACHABLE => 1,
+        UNREACHABLE => 2,
+        REACHABILITY_INCONSISTENT => 3,
+        UNDETERMINED => 4,
+    };
+}
 our $ProbingDetails_PROBING_RESULT_UNSPECIFIED = 0;
 our $ProbingDetails_REACHABLE = 1;
 our $ProbingDetails_UNREACHABLE = 2;
 our $ProbingDetails_REACHABILITY_INCONSISTENT = 3;
 our $ProbingDetails_UNDETERMINED = 4;
 
-# Enum: ProbingDetails::ProbingAbortCause
+# Enum: Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingAbortCause
+{
+    package Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingAbortCause;
+    use constant {
+        PROBING_ABORT_CAUSE_UNSPECIFIED => 0,
+        PERMISSION_DENIED => 1,
+        NO_SOURCE_LOCATION => 2,
+    };
+}
 our $ProbingDetails_PROBING_ABORT_CAUSE_UNSPECIFIED = 0;
 our $ProbingDetails_PERMISSION_DENIED = 1;
 our $ProbingDetails_NO_SOURCE_LOCATION = 2;
@@ -945,33 +992,37 @@ For source endpoints, endpoint project ID. Used according to the
 
 =back
 
-=head3 Enum: Endpoint::NetworkType
+=head3 Enum: Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::NetworkType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::NetworkType> (e.g. C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::NetworkType::NETWORK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NETWORK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::NetworkType::NETWORK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GCP_NETWORK> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::NetworkType::GCP_NETWORK> => C<1>
 
-=item * C<NON_GCP_NETWORK> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::NetworkType::NON_GCP_NETWORK> => C<2>
 
-=item * C<INTERNET> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::NetworkType::INTERNET> => C<3>
 
 =back
 
-=head3 Enum: Endpoint::ForwardingRuleTarget
+=head3 Enum: Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::ForwardingRuleTarget
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::ForwardingRuleTarget> (e.g. C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::ForwardingRuleTarget::FORWARDING_RULE_TARGET_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FORWARDING_RULE_TARGET_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::ForwardingRuleTarget::FORWARDING_RULE_TARGET_UNSPECIFIED> => C<0>
 
-=item * C<INSTANCE> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::ForwardingRuleTarget::INSTANCE> => C<1>
 
-=item * C<LOAD_BALANCER> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::ForwardingRuleTarget::LOAD_BALANCER> => C<2>
 
-=item * C<VPN_GATEWAY> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::ForwardingRuleTarget::VPN_GATEWAY> => C<3>
 
-=item * C<PSC> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::Endpoint::ForwardingRuleTarget::PSC> => C<4>
 
 =back
 
@@ -1013,19 +1064,21 @@ with multiple backends.
 
 =back
 
-=head3 Enum: ReachabilityDetails::Result
+=head3 Enum: Google::Cloud::Networkmanagement::V1::ConnectivityTest::ReachabilityDetails::Result
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ReachabilityDetails::Result> (e.g. C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ReachabilityDetails::Result::RESULT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESULT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ReachabilityDetails::Result::RESULT_UNSPECIFIED> => C<0>
 
-=item * C<REACHABLE> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ReachabilityDetails::Result::REACHABLE> => C<1>
 
-=item * C<UNREACHABLE> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ReachabilityDetails::Result::UNREACHABLE> => C<2>
 
-=item * C<AMBIGUOUS> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ReachabilityDetails::Result::AMBIGUOUS> => C<4>
 
-=item * C<UNDETERMINED> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ReachabilityDetails::Result::UNDETERMINED> => C<5>
 
 =back
 
@@ -1158,31 +1211,35 @@ Whether all relevant edge devices were probed.
 
 =back
 
-=head3 Enum: ProbingDetails::ProbingResult
+=head3 Enum: Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingResult
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingResult> (e.g. C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingResult::PROBING_RESULT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROBING_RESULT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingResult::PROBING_RESULT_UNSPECIFIED> => C<0>
 
-=item * C<REACHABLE> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingResult::REACHABLE> => C<1>
 
-=item * C<UNREACHABLE> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingResult::UNREACHABLE> => C<2>
 
-=item * C<REACHABILITY_INCONSISTENT> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingResult::REACHABILITY_INCONSISTENT> => C<3>
 
-=item * C<UNDETERMINED> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingResult::UNDETERMINED> => C<4>
 
 =back
 
-=head3 Enum: ProbingDetails::ProbingAbortCause
+=head3 Enum: Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingAbortCause
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingAbortCause> (e.g. C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingAbortCause::PROBING_ABORT_CAUSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROBING_ABORT_CAUSE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingAbortCause::PROBING_ABORT_CAUSE_UNSPECIFIED> => C<0>
 
-=item * C<PERMISSION_DENIED> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingAbortCause::PERMISSION_DENIED> => C<1>
 
-=item * C<NO_SOURCE_LOCATION> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::ConnectivityTest::ProbingDetails::ProbingAbortCause::NO_SOURCE_LOCATION> => C<2>
 
 =back
 

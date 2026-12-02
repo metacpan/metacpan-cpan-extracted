@@ -7,7 +7,7 @@ use Protobuf;
 use Google::Api::Common;
 use Google::Apps::Script::Type::Gmail::GmailAddonManifest;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Apps::Script::Type::Gmail
 
 __END__

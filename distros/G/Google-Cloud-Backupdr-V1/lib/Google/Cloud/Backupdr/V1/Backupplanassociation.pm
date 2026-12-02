@@ -447,7 +447,18 @@ EOF
     # Field: backup_plan_revision_name Type: 9 ()
     # Field: auto_protection_policy_binding Type: 9 ()
 
-# Enum: BackupPlanAssociation::State
+# Enum: Google::Cloud::Backupdr::V1::Backupplanassociation::BackupPlanAssociation::State
+{
+    package Google::Cloud::Backupdr::V1::Backupplanassociation::BackupPlanAssociation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        INACTIVE => 4,
+        UPDATING => 5,
+    };
+}
 our $BackupPlanAssociation_STATE_UNSPECIFIED = 0;
 our $BackupPlanAssociation_CREATING = 1;
 our $BackupPlanAssociation_ACTIVE = 2;
@@ -462,7 +473,17 @@ our $BackupPlanAssociation_UPDATING = 5;
     # Field: last_backup_error Type: 11 (.google.rpc.Status)
     # Field: last_successful_backup_consistency_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: RuleConfigInfo::LastBackupState
+# Enum: Google::Cloud::Backupdr::V1::Backupplanassociation::RuleConfigInfo::LastBackupState
+{
+    package Google::Cloud::Backupdr::V1::Backupplanassociation::RuleConfigInfo::LastBackupState;
+    use constant {
+        LAST_BACKUP_STATE_UNSPECIFIED => 0,
+        FIRST_BACKUP_PENDING => 1,
+        PERMISSION_DENIED => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+    };
+}
 our $RuleConfigInfo_LAST_BACKUP_STATE_UNSPECIFIED = 0;
 our $RuleConfigInfo_FIRST_BACKUP_PENDING = 1;
 our $RuleConfigInfo_PERMISSION_DENIED = 2;
@@ -681,21 +702,23 @@ manages this association, if any. Format:
 
 =back
 
-=head3 Enum: BackupPlanAssociation::State
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupplanassociation::BackupPlanAssociation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupplanassociation::BackupPlanAssociation::State> (e.g. C<Google::Cloud::Backupdr::V1::Backupplanassociation::BackupPlanAssociation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupplanassociation::BackupPlanAssociation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupplanassociation::BackupPlanAssociation::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupplanassociation::BackupPlanAssociation::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupplanassociation::BackupPlanAssociation::State::DELETING> => C<3>
 
-=item * C<INACTIVE> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Backupplanassociation::BackupPlanAssociation::State::INACTIVE> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Backupdr::V1::Backupplanassociation::BackupPlanAssociation::State::UPDATING> => C<5>
 
 =back
 
@@ -736,19 +759,21 @@ from the source.
 
 =back
 
-=head3 Enum: RuleConfigInfo::LastBackupState
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupplanassociation::RuleConfigInfo::LastBackupState
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupplanassociation::RuleConfigInfo::LastBackupState> (e.g. C<Google::Cloud::Backupdr::V1::Backupplanassociation::RuleConfigInfo::LastBackupState::LAST_BACKUP_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LAST_BACKUP_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupplanassociation::RuleConfigInfo::LastBackupState::LAST_BACKUP_STATE_UNSPECIFIED> => C<0>
 
-=item * C<FIRST_BACKUP_PENDING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupplanassociation::RuleConfigInfo::LastBackupState::FIRST_BACKUP_PENDING> => C<1>
 
-=item * C<PERMISSION_DENIED> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupplanassociation::RuleConfigInfo::LastBackupState::PERMISSION_DENIED> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupplanassociation::RuleConfigInfo::LastBackupState::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Backupplanassociation::RuleConfigInfo::LastBackupState::FAILED> => C<4>
 
 =back
 

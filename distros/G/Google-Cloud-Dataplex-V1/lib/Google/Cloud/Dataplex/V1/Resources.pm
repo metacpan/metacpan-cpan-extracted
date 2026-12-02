@@ -790,6 +790,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dataplex::V1::Resources::State ===
+{
+    package Google::Cloud::Dataplex::V1::Resources::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        DELETING => 3,
+        ACTION_REQUIRED => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dataplex::V1::Resources::Lake ===
@@ -828,7 +840,15 @@ EOF
     # Field: resource_spec Type: 11 (.google.cloud.dataplex.v1.Zone.ResourceSpec)
     # Field: asset_status Type: 11 (.google.cloud.dataplex.v1.AssetStatus)
 
-# Enum: Zone::Type
+# Enum: Google::Cloud::Dataplex::V1::Resources::Zone::Type
+{
+    package Google::Cloud::Dataplex::V1::Resources::Zone::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        RAW => 1,
+        CURATED => 2,
+    };
+}
 our $Zone_TYPE_UNSPECIFIED = 0;
 our $Zone_RAW = 1;
 our $Zone_CURATED = 2;
@@ -852,7 +872,16 @@ our $Zone_CURATED = 2;
     # Field: failed_security_policy_apply Type: 11 (.google.cloud.dataplex.v1.Action.FailedSecurityPolicyApply)
     # Field: invalid_data_organization Type: 11 (.google.cloud.dataplex.v1.Action.InvalidDataOrganization)
 
-# Enum: Action::Category
+# Enum: Google::Cloud::Dataplex::V1::Resources::Action::Category
+{
+    package Google::Cloud::Dataplex::V1::Resources::Action::Category;
+    use constant {
+        CATEGORY_UNSPECIFIED => 0,
+        RESOURCE_MANAGEMENT => 1,
+        SECURITY_POLICY => 2,
+        DATA_DISCOVERY => 3,
+    };
+}
 our $Action_CATEGORY_UNSPECIFIED = 0;
 our $Action_RESOURCE_MANAGEMENT = 1;
 our $Action_SECURITY_POLICY = 2;
@@ -910,6 +939,26 @@ Google::Cloud::Dataplex::V1::Resources - Compiled Protocol Buffers messages for 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataplex/v1/resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dataplex::V1::Resources::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Resources::State> (e.g. C<Google::Cloud::Dataplex::V1::Resources::State::STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dataplex::V1::Resources::State::STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dataplex::V1::Resources::State::ACTIVE> => C<1>
+
+=item * C<Google::Cloud::Dataplex::V1::Resources::State::CREATING> => C<2>
+
+=item * C<Google::Cloud::Dataplex::V1::Resources::State::DELETING> => C<3>
+
+=item * C<Google::Cloud::Dataplex::V1::Resources::State::ACTION_REQUIRED> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -1131,15 +1180,17 @@ Output only. Aggregated status of the underlying assets of the zone.
 
 =back
 
-=head3 Enum: Zone::Type
+=head3 Enum: Google::Cloud::Dataplex::V1::Resources::Zone::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Resources::Zone::Type> (e.g. C<Google::Cloud::Dataplex::V1::Resources::Zone::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Resources::Zone::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<RAW> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Resources::Zone::Type::RAW> => C<1>
 
-=item * C<CURATED> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Resources::Zone::Type::CURATED> => C<2>
 
 =back
 
@@ -1263,17 +1314,19 @@ Details for issues related to invalid data arrangement.
 
 =back
 
-=head3 Enum: Action::Category
+=head3 Enum: Google::Cloud::Dataplex::V1::Resources::Action::Category
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Resources::Action::Category> (e.g. C<Google::Cloud::Dataplex::V1::Resources::Action::Category::CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Resources::Action::Category::CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<RESOURCE_MANAGEMENT> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Resources::Action::Category::RESOURCE_MANAGEMENT> => C<1>
 
-=item * C<SECURITY_POLICY> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Resources::Action::Category::SECURITY_POLICY> => C<2>
 
-=item * C<DATA_DISCOVERY> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Resources::Action::Category::DATA_DISCOVERY> => C<3>
 
 =back
 

@@ -112,6 +112,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Agentregistry::V1::Finding::Severity ===
+{
+    package Google::Cloud::Agentregistry::V1::Finding::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        SEVERITY_CRITICAL => 1,
+        SEVERITY_HIGH => 2,
+        SEVERITY_MEDIUM => 3,
+        SEVERITY_LOW => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Agentregistry::V1::Finding::Finding ===
@@ -126,7 +138,15 @@ EOF
     # Field: detail Type: 9 ()
     # Field: resource Type: 9 ()
 
-# Enum: Finding::FindingClass
+# Enum: Google::Cloud::Agentregistry::V1::Finding::Finding::FindingClass
+{
+    package Google::Cloud::Agentregistry::V1::Finding::Finding::FindingClass;
+    use constant {
+        FINDING_CLASS_UNSPECIFIED => 0,
+        VULNERABILITY => 1,
+        SECRET => 3,
+    };
+}
 our $Finding_FINDING_CLASS_UNSPECIFIED = 0;
 our $Finding_VULNERABILITY = 1;
 our $Finding_SECRET = 3;
@@ -167,6 +187,26 @@ Google::Cloud::Agentregistry::V1::Finding - Compiled Protocol Buffers messages f
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/agentregistry/v1/finding.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Agentregistry::V1::Finding::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Agentregistry::V1::Finding::Severity> (e.g. C<Google::Cloud::Agentregistry::V1::Finding::Severity::SEVERITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Agentregistry::V1::Finding::Severity::SEVERITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Agentregistry::V1::Finding::Severity::SEVERITY_CRITICAL> => C<1>
+
+=item * C<Google::Cloud::Agentregistry::V1::Finding::Severity::SEVERITY_HIGH> => C<2>
+
+=item * C<Google::Cloud::Agentregistry::V1::Finding::Severity::SEVERITY_MEDIUM> => C<3>
+
+=item * C<Google::Cloud::Agentregistry::V1::Finding::Severity::SEVERITY_LOW> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -237,15 +277,17 @@ Optional. The resource that the finding is associated with.
 
 =back
 
-=head3 Enum: Finding::FindingClass
+=head3 Enum: Google::Cloud::Agentregistry::V1::Finding::Finding::FindingClass
+
+Enum values are exposed as constants in C<Google::Cloud::Agentregistry::V1::Finding::Finding::FindingClass> (e.g. C<Google::Cloud::Agentregistry::V1::Finding::Finding::FindingClass::FINDING_CLASS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FINDING_CLASS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Agentregistry::V1::Finding::Finding::FindingClass::FINDING_CLASS_UNSPECIFIED> => C<0>
 
-=item * C<VULNERABILITY> => C<1>
+=item * C<Google::Cloud::Agentregistry::V1::Finding::Finding::FindingClass::VULNERABILITY> => C<1>
 
-=item * C<SECRET> => C<3>
+=item * C<Google::Cloud::Agentregistry::V1::Finding::Finding::FindingClass::SECRET> => C<3>
 
 =back
 

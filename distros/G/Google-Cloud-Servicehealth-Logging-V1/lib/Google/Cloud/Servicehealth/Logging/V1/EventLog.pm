@@ -156,23 +156,59 @@ EOF
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
     # Field: next_update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: EventLog::EventCategory
+# Enum: Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::EventCategory
+{
+    package Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::EventCategory;
+    use constant {
+        EVENT_CATEGORY_UNSPECIFIED => 0,
+        INCIDENT => 2,
+    };
+}
 our $EventLog_EVENT_CATEGORY_UNSPECIFIED = 0;
 our $EventLog_INCIDENT = 2;
 
-# Enum: EventLog::State
+# Enum: Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::State
+{
+    package Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CLOSED => 2,
+    };
+}
 our $EventLog_STATE_UNSPECIFIED = 0;
 our $EventLog_ACTIVE = 1;
 our $EventLog_CLOSED = 2;
 
-# Enum: EventLog::DetailedState
+# Enum: Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::DetailedState
+{
+    package Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::DetailedState;
+    use constant {
+        DETAILED_STATE_UNSPECIFIED => 0,
+        EMERGING => 1,
+        CONFIRMED => 2,
+        RESOLVED => 3,
+        MERGED => 4,
+    };
+}
 our $EventLog_DETAILED_STATE_UNSPECIFIED = 0;
 our $EventLog_EMERGING = 1;
 our $EventLog_CONFIRMED = 2;
 our $EventLog_RESOLVED = 3;
 our $EventLog_MERGED = 4;
 
-# Enum: EventLog::Relevance
+# Enum: Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::Relevance
+{
+    package Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::Relevance;
+    use constant {
+        RELEVANCE_UNSPECIFIED => 0,
+        UNKNOWN => 2,
+        NOT_IMPACTED => 6,
+        PARTIALLY_RELATED => 7,
+        RELATED => 8,
+        IMPACTED => 9,
+    };
+}
 our $EventLog_RELEVANCE_UNSPECIFIED = 0;
 our $EventLog_UNKNOWN = 2;
 our $EventLog_NOT_IMPACTED = 6;
@@ -319,59 +355,67 @@ Incident-only field. The time when the next update can be expected.
 
 =back
 
-=head3 Enum: EventLog::EventCategory
+=head3 Enum: Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::EventCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::EventCategory> (e.g. C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::EventCategory::EVENT_CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::EventCategory::EVENT_CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<INCIDENT> => C<2>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::EventCategory::INCIDENT> => C<2>
 
 =back
 
-=head3 Enum: EventLog::State
+=head3 Enum: Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::State
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::State> (e.g. C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::State::ACTIVE> => C<1>
 
-=item * C<CLOSED> => C<2>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::State::CLOSED> => C<2>
 
 =back
 
-=head3 Enum: EventLog::DetailedState
+=head3 Enum: Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::DetailedState
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::DetailedState> (e.g. C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::DetailedState::DETAILED_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DETAILED_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::DetailedState::DETAILED_STATE_UNSPECIFIED> => C<0>
 
-=item * C<EMERGING> => C<1>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::DetailedState::EMERGING> => C<1>
 
-=item * C<CONFIRMED> => C<2>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::DetailedState::CONFIRMED> => C<2>
 
-=item * C<RESOLVED> => C<3>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::DetailedState::RESOLVED> => C<3>
 
-=item * C<MERGED> => C<4>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::DetailedState::MERGED> => C<4>
 
 =back
 
-=head3 Enum: EventLog::Relevance
+=head3 Enum: Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::Relevance
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::Relevance> (e.g. C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::Relevance::RELEVANCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RELEVANCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::Relevance::RELEVANCE_UNSPECIFIED> => C<0>
 
-=item * C<UNKNOWN> => C<2>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::Relevance::UNKNOWN> => C<2>
 
-=item * C<NOT_IMPACTED> => C<6>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::Relevance::NOT_IMPACTED> => C<6>
 
-=item * C<PARTIALLY_RELATED> => C<7>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::Relevance::PARTIALLY_RELATED> => C<7>
 
-=item * C<RELATED> => C<8>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::Relevance::RELATED> => C<8>
 
-=item * C<IMPACTED> => C<9>
+=item * C<Google::Cloud::Servicehealth::Logging::V1::EventLog::EventLog::Relevance::IMPACTED> => C<9>
 
 =back
 

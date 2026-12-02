@@ -16,7 +16,7 @@ use Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources;
 use Google::Cloud::Saasplatform::Saasservicemgmt::V1::DeploymentsService;
 use Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

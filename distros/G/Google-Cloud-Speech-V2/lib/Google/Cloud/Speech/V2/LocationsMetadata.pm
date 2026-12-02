@@ -114,7 +114,14 @@ EOF
     # Fields for AccessMetadata
     # Field: constraint_type Type: 14 (.google.cloud.speech.v2.AccessMetadata.ConstraintType)
 
-# Enum: AccessMetadata::ConstraintType
+# Enum: Google::Cloud::Speech::V2::LocationsMetadata::AccessMetadata::ConstraintType
+{
+    package Google::Cloud::Speech::V2::LocationsMetadata::AccessMetadata::ConstraintType;
+    use constant {
+        CONSTRAINT_TYPE_UNSPECIFIED => 0,
+        RESOURCE_LOCATIONS_ORG_POLICY_CREATE_CONSTRAINT => 1,
+    };
+}
 our $AccessMetadata_CONSTRAINT_TYPE_UNSPECIFIED = 0;
 our $AccessMetadata_RESOURCE_LOCATIONS_ORG_POLICY_CREATE_CONSTRAINT = 1;
 
@@ -260,13 +267,15 @@ Describes the different types of constraints that are applied.
 
 =back
 
-=head3 Enum: AccessMetadata::ConstraintType
+=head3 Enum: Google::Cloud::Speech::V2::LocationsMetadata::AccessMetadata::ConstraintType
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V2::LocationsMetadata::AccessMetadata::ConstraintType> (e.g. C<Google::Cloud::Speech::V2::LocationsMetadata::AccessMetadata::ConstraintType::CONSTRAINT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONSTRAINT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V2::LocationsMetadata::AccessMetadata::ConstraintType::CONSTRAINT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<RESOURCE_LOCATIONS_ORG_POLICY_CREATE_CONSTRAINT> => C<1>
+=item * C<Google::Cloud::Speech::V2::LocationsMetadata::AccessMetadata::ConstraintType::RESOURCE_LOCATIONS_ORG_POLICY_CREATE_CONSTRAINT> => C<1>
 
 =back
 

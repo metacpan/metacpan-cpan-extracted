@@ -11,13 +11,13 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Ai::Generativelanguage::V1::Model;
-use Google::Ai::Generativelanguage::V1::Safety;
-use Google::Ai::Generativelanguage::V1::Citation;
 use Google::Ai::Generativelanguage::V1::Content;
+use Google::Ai::Generativelanguage::V1::Citation;
+use Google::Ai::Generativelanguage::V1::Safety;
 use Google::Ai::Generativelanguage::V1::ModelService;
 use Google::Ai::Generativelanguage::V1::GenerativeService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

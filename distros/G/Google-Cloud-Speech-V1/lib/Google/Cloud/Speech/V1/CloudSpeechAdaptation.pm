@@ -383,22 +383,6 @@ EOF
 # === Service Client: Google::Cloud::Speech::V1::CloudSpeechAdaptation::AdaptationClient ===
 package Google::Cloud::Speech::V1::CloudSpeechAdaptation::AdaptationClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Speech::V1::CloudSpeechAdaptation::AdaptationClient
-
-Client stub representing the remote C<Adaptation> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<speech.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -578,11 +562,82 @@ Google::Cloud::Speech::V1::CloudSpeechAdaptation - Compiled Protocol Buffers mes
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Speech::V1::CloudSpeechAdaptation::AdaptationClient->new();
+    my $resp   = $client->create_phrase_set($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/speech/v1/cloud_speech_adaptation.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Speech::V1::CloudSpeechAdaptation::AdaptationClient
+
+gRPC client stub for C<google.cloud.speech.v1.Adaptation> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Speech::V1::CloudSpeechAdaptation::AdaptationClient->new(
+        target      => 'speech.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_phrase_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Adaptation.CreatePhraseSet>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeechAdaptation::CreatePhraseSetRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V1::Resource::PhraseSet> object.
+
+=item * B<get_phrase_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Adaptation.GetPhraseSet>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeechAdaptation::GetPhraseSetRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V1::Resource::PhraseSet> object.
+
+=item * B<list_phrase_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Adaptation.ListPhraseSet>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeechAdaptation::ListPhraseSetRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V1::CloudSpeechAdaptation::ListPhraseSetResponse> object.
+
+=item * B<update_phrase_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Adaptation.UpdatePhraseSet>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeechAdaptation::UpdatePhraseSetRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V1::Resource::PhraseSet> object.
+
+=item * B<delete_phrase_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Adaptation.DeletePhraseSet>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeechAdaptation::DeletePhraseSetRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_custom_class>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Adaptation.CreateCustomClass>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeechAdaptation::CreateCustomClassRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V1::Resource::CustomClass> object.
+
+=item * B<get_custom_class>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Adaptation.GetCustomClass>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeechAdaptation::GetCustomClassRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V1::Resource::CustomClass> object.
+
+=item * B<list_custom_classes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Adaptation.ListCustomClasses>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeechAdaptation::ListCustomClassesRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V1::CloudSpeechAdaptation::ListCustomClassesResponse> object.
+
+=item * B<update_custom_class>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Adaptation.UpdateCustomClass>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeechAdaptation::UpdateCustomClassRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V1::Resource::CustomClass> object.
+
+=item * B<delete_custom_class>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v1.Adaptation.DeleteCustomClass>.
+Accepts a C<Google::Cloud::Speech::V1::CloudSpeechAdaptation::DeleteCustomClassRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

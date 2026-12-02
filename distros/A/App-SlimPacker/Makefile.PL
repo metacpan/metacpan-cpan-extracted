@@ -11,7 +11,7 @@ WriteMakefile(
     MIN_PERL_VERSION => '5.010',
     EXE_FILES        => ['bin/slimpack', 'bin/minify'],
     PREREQ_PM        => {
-        'PPI'              => 0,
+        'PPI'              => '1.277',  # older PPI mis-parses `CONST ? OTHER_CONST : ...`
         'App::FatPacker'   => 0,
         'Module::CoreList' => '3.07',    # first release with is_core()
     },

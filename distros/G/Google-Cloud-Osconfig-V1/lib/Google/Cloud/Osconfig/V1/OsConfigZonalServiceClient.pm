@@ -11,17 +11,17 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Osconfig::V1::OsconfigCommon;
-use Google::Cloud::Osconfig::V1::OsPolicy;
-use Google::Cloud::Osconfig::V1::Inventory;
-use Google::Cloud::Osconfig::V1::Vulnerability;
-use Google::Cloud::Osconfig::V1::PatchJobs;
 use Google::Cloud::Osconfig::V1::OsPolicyAssignmentReports;
-use Google::Cloud::Osconfig::V1::OsPolicyAssignments;
+use Google::Cloud::Osconfig::V1::Inventory;
+use Google::Cloud::Osconfig::V1::PatchJobs;
+use Google::Cloud::Osconfig::V1::Vulnerability;
+use Google::Cloud::Osconfig::V1::OsPolicy;
 use Google::Cloud::Osconfig::V1::PatchDeployments;
-use Google::Cloud::Osconfig::V1::OsconfigZonalService;
+use Google::Cloud::Osconfig::V1::OsPolicyAssignments;
 use Google::Cloud::Osconfig::V1::OsconfigService;
+use Google::Cloud::Osconfig::V1::OsconfigZonalService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

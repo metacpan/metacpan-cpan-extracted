@@ -1,6 +1,7 @@
 #!/usr/bin/env perl
 use Test2::V0;
 use Test::Alien;
+use version 0.77;
 use Alien::libssh;
 
 alien_ok 'Alien::libssh';
@@ -24,6 +25,27 @@ if (Alien::libssh->install_type eq 'share') {
     # (0.11.5 on the 0.11 line, 0.12.2 on the 0.12 line).
     my $secure = '0.11.5';
     ok( version->parse($bundled) >= version->parse($secure), "bundled libssh $bundled >= $secure" );
+
+    # The share build is a static libssh.a. On Windows and Cygwin libssh.h
+    # declares its API dllimport unless LIBSSH_STATIC is defined, and the
+    # __imp_ symbols that asks for exist only in a DLL's import library.
+    for my $m (qw( cflags cflags_static )) {
+        like( Alien::libssh->$m, qr/(?:^|\s)-DLIBSSH_STATIC(?:\s|\z)/, "share $m define LIBSSH_STATIC" );
+    }
+    # libssh calls pthread_create, which lives outside libc on the BSDs and
+    # glibc before 2.34: a stand-alone program linked with these libs needs
+    # the thread library named.
+    for my $m (qw( libs libs_static )) {
+        like( Alien::libssh->$m, qr/(?:^|\s)-lpthread(?:\s|\z)/, "share $m name the thread library" );
+    }
+    # What libssh's CMake links on Windows besides OpenSSL and zlib: the
+    # MinGW threads, iphlpapi and ws2_32, which goes last.
+    if ($^O eq 'MSWin32') {
+        for my $m (qw( libs libs_static )) {
+            like( Alien::libssh->$m, qr/-lpthread\b.*-liphlpapi\b.*-lws2_32\s*\z/,
+                "share $m name pthread, iphlpapi and ws2_32" );
+        }
+    }
 }
 
 my $xs = <<'END';

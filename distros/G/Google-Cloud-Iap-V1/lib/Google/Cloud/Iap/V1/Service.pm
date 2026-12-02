@@ -835,7 +835,14 @@ EOF
     # Field: workforce_identity_settings Type: 11 (.google.cloud.iap.v1.WorkforceIdentitySettings)
     # Field: identity_sources Type: 14 (.google.cloud.iap.v1.AccessSettings.IdentitySource)
 
-# Enum: AccessSettings::IdentitySource
+# Enum: Google::Cloud::Iap::V1::Service::AccessSettings::IdentitySource
+{
+    package Google::Cloud::Iap::V1::Service::AccessSettings::IdentitySource;
+    use constant {
+        IDENTITY_SOURCE_UNSPECIFIED => 0,
+        WORKFORCE_IDENTITY_FEDERATION => 3,
+    };
+}
 our $AccessSettings_IDENTITY_SOURCE_UNSPECIFIED = 0;
 our $AccessSettings_WORKFORCE_IDENTITY_FEDERATION = 3;
 
@@ -873,14 +880,32 @@ our $AccessSettings_WORKFORCE_IDENTITY_FEDERATION = 3;
     # Field: max_age Type: 11 (.google.protobuf.Duration)
     # Field: policy_type Type: 14 (.google.cloud.iap.v1.ReauthSettings.PolicyType)
 
-# Enum: ReauthSettings::Method
+# Enum: Google::Cloud::Iap::V1::Service::ReauthSettings::Method
+{
+    package Google::Cloud::Iap::V1::Service::ReauthSettings::Method;
+    use constant {
+        METHOD_UNSPECIFIED => 0,
+        LOGIN => 1,
+        PASSWORD => 2,
+        SECURE_KEY => 3,
+        ENROLLED_SECOND_FACTORS => 4,
+    };
+}
 our $ReauthSettings_METHOD_UNSPECIFIED = 0;
 our $ReauthSettings_LOGIN = 1;
 our $ReauthSettings_PASSWORD = 2;
 our $ReauthSettings_SECURE_KEY = 3;
 our $ReauthSettings_ENROLLED_SECOND_FACTORS = 4;
 
-# Enum: ReauthSettings::PolicyType
+# Enum: Google::Cloud::Iap::V1::Service::ReauthSettings::PolicyType
+{
+    package Google::Cloud::Iap::V1::Service::ReauthSettings::PolicyType;
+    use constant {
+        POLICY_TYPE_UNSPECIFIED => 0,
+        MINIMUM => 1,
+        DEFAULT => 2,
+    };
+}
 our $ReauthSettings_POLICY_TYPE_UNSPECIFIED = 0;
 our $ReauthSettings_MINIMUM = 1;
 our $ReauthSettings_DEFAULT = 2;
@@ -913,7 +938,16 @@ our $ReauthSettings_DEFAULT = 2;
     # Field: output_credentials Type: 14 (.google.cloud.iap.v1.AttributePropagationSettings.OutputCredentials)
     # Field: enable Type: 8 ()
 
-# Enum: AttributePropagationSettings::OutputCredentials
+# Enum: Google::Cloud::Iap::V1::Service::AttributePropagationSettings::OutputCredentials
+{
+    package Google::Cloud::Iap::V1::Service::AttributePropagationSettings::OutputCredentials;
+    use constant {
+        OUTPUT_CREDENTIALS_UNSPECIFIED => 0,
+        HEADER => 1,
+        JWT => 2,
+        RCTOKEN => 3,
+    };
+}
 our $AttributePropagationSettings_OUTPUT_CREDENTIALS_UNSPECIFIED = 0;
 our $AttributePropagationSettings_HEADER = 1;
 our $AttributePropagationSettings_JWT = 2;
@@ -987,22 +1021,6 @@ our $AttributePropagationSettings_RCTOKEN = 3;
 
 # === Service Client: Google::Cloud::Iap::V1::Service::IdentityAwareProxyAdminServiceClient ===
 package Google::Cloud::Iap::V1::Service::IdentityAwareProxyAdminServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Iap::V1::Service::IdentityAwareProxyAdminServiceClient
-
-Client stub representing the remote C<IdentityAwareProxyAdminService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<iap.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1169,22 +1187,6 @@ sub update_tunnel_dest_group {
 # === Service Client: Google::Cloud::Iap::V1::Service::IdentityAwareProxyOAuthServiceClient ===
 package Google::Cloud::Iap::V1::Service::IdentityAwareProxyOAuthServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Iap::V1::Service::IdentityAwareProxyOAuthServiceClient
-
-Client stub representing the remote C<IdentityAwareProxyOAuthService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<iap.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1338,11 +1340,142 @@ Google::Cloud::Iap::V1::Service - Compiled Protocol Buffers messages for google/
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Iap::V1::Service::IdentityAwareProxyAdminServiceClient->new();
+    my $resp   = $client->set_iam_policy($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/iap/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Iap::V1::Service::IdentityAwareProxyAdminServiceClient
+
+gRPC client stub for C<google.cloud.iap.v1.IdentityAwareProxyAdminService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Iap::V1::Service::IdentityAwareProxyAdminServiceClient->new(
+        target      => 'iap.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyAdminService.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyAdminService.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyAdminService.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<get_iap_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyAdminService.GetIapSettings>.
+Accepts a C<Google::Cloud::Iap::V1::Service::GetIapSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::IapSettings> object.
+
+=item * B<update_iap_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyAdminService.UpdateIapSettings>.
+Accepts a C<Google::Cloud::Iap::V1::Service::UpdateIapSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::IapSettings> object.
+
+=item * B<validate_iap_attribute_expression>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyAdminService.ValidateIapAttributeExpression>.
+Accepts a C<Google::Cloud::Iap::V1::Service::ValidateIapAttributeExpressionRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::ValidateIapAttributeExpressionResponse> object.
+
+=item * B<list_tunnel_dest_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyAdminService.ListTunnelDestGroups>.
+Accepts a C<Google::Cloud::Iap::V1::Service::ListTunnelDestGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::ListTunnelDestGroupsResponse> object.
+
+=item * B<create_tunnel_dest_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyAdminService.CreateTunnelDestGroup>.
+Accepts a C<Google::Cloud::Iap::V1::Service::CreateTunnelDestGroupRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::TunnelDestGroup> object.
+
+=item * B<get_tunnel_dest_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyAdminService.GetTunnelDestGroup>.
+Accepts a C<Google::Cloud::Iap::V1::Service::GetTunnelDestGroupRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::TunnelDestGroup> object.
+
+=item * B<delete_tunnel_dest_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyAdminService.DeleteTunnelDestGroup>.
+Accepts a C<Google::Cloud::Iap::V1::Service::DeleteTunnelDestGroupRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_tunnel_dest_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyAdminService.UpdateTunnelDestGroup>.
+Accepts a C<Google::Cloud::Iap::V1::Service::UpdateTunnelDestGroupRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::TunnelDestGroup> object.
+
+=back
+
+=head2 Google::Cloud::Iap::V1::Service::IdentityAwareProxyOAuthServiceClient
+
+gRPC client stub for C<google.cloud.iap.v1.IdentityAwareProxyOAuthService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Iap::V1::Service::IdentityAwareProxyOAuthServiceClient->new(
+        target      => 'iap.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_brands>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyOAuthService.ListBrands>.
+Accepts a C<Google::Cloud::Iap::V1::Service::ListBrandsRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::ListBrandsResponse> object.
+
+=item * B<create_brand>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyOAuthService.CreateBrand>.
+Accepts a C<Google::Cloud::Iap::V1::Service::CreateBrandRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::Brand> object.
+
+=item * B<get_brand>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyOAuthService.GetBrand>.
+Accepts a C<Google::Cloud::Iap::V1::Service::GetBrandRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::Brand> object.
+
+=item * B<create_identity_aware_proxy_client>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyOAuthService.CreateIdentityAwareProxyClient>.
+Accepts a C<Google::Cloud::Iap::V1::Service::CreateIdentityAwareProxyClientRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::IdentityAwareProxyClient> object.
+
+=item * B<list_identity_aware_proxy_clients>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyOAuthService.ListIdentityAwareProxyClients>.
+Accepts a C<Google::Cloud::Iap::V1::Service::ListIdentityAwareProxyClientsRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::ListIdentityAwareProxyClientsResponse> object.
+
+=item * B<get_identity_aware_proxy_client>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyOAuthService.GetIdentityAwareProxyClient>.
+Accepts a C<Google::Cloud::Iap::V1::Service::GetIdentityAwareProxyClientRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::IdentityAwareProxyClient> object.
+
+=item * B<reset_identity_aware_proxy_client_secret>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyOAuthService.ResetIdentityAwareProxyClientSecret>.
+Accepts a C<Google::Cloud::Iap::V1::Service::ResetIdentityAwareProxyClientSecretRequest> object (or hashref) and returns a C<Google::Cloud::Iap::V1::Service::IdentityAwareProxyClient> object.
+
+=item * B<delete_identity_aware_proxy_client>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iap.v1.IdentityAwareProxyOAuthService.DeleteIdentityAwareProxyClient>.
+Accepts a C<Google::Cloud::Iap::V1::Service::DeleteIdentityAwareProxyClientRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1683,13 +1816,15 @@ Only one identity source can be configured.
 
 =back
 
-=head3 Enum: AccessSettings::IdentitySource
+=head3 Enum: Google::Cloud::Iap::V1::Service::AccessSettings::IdentitySource
+
+Enum values are exposed as constants in C<Google::Cloud::Iap::V1::Service::AccessSettings::IdentitySource> (e.g. C<Google::Cloud::Iap::V1::Service::AccessSettings::IdentitySource::IDENTITY_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IDENTITY_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Iap::V1::Service::AccessSettings::IdentitySource::IDENTITY_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<WORKFORCE_IDENTITY_FEDERATION> => C<3>
+=item * C<Google::Cloud::Iap::V1::Service::AccessSettings::IdentitySource::WORKFORCE_IDENTITY_FEDERATION> => C<3>
 
 =back
 
@@ -1889,31 +2024,35 @@ hierarchy.
 
 =back
 
-=head3 Enum: ReauthSettings::Method
+=head3 Enum: Google::Cloud::Iap::V1::Service::ReauthSettings::Method
+
+Enum values are exposed as constants in C<Google::Cloud::Iap::V1::Service::ReauthSettings::Method> (e.g. C<Google::Cloud::Iap::V1::Service::ReauthSettings::Method::METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Iap::V1::Service::ReauthSettings::Method::METHOD_UNSPECIFIED> => C<0>
 
-=item * C<LOGIN> => C<1>
+=item * C<Google::Cloud::Iap::V1::Service::ReauthSettings::Method::LOGIN> => C<1>
 
-=item * C<PASSWORD> => C<2>
+=item * C<Google::Cloud::Iap::V1::Service::ReauthSettings::Method::PASSWORD> => C<2>
 
-=item * C<SECURE_KEY> => C<3>
+=item * C<Google::Cloud::Iap::V1::Service::ReauthSettings::Method::SECURE_KEY> => C<3>
 
-=item * C<ENROLLED_SECOND_FACTORS> => C<4>
+=item * C<Google::Cloud::Iap::V1::Service::ReauthSettings::Method::ENROLLED_SECOND_FACTORS> => C<4>
 
 =back
 
-=head3 Enum: ReauthSettings::PolicyType
+=head3 Enum: Google::Cloud::Iap::V1::Service::ReauthSettings::PolicyType
+
+Enum values are exposed as constants in C<Google::Cloud::Iap::V1::Service::ReauthSettings::PolicyType> (e.g. C<Google::Cloud::Iap::V1::Service::ReauthSettings::PolicyType::POLICY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POLICY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Iap::V1::Service::ReauthSettings::PolicyType::POLICY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MINIMUM> => C<1>
+=item * C<Google::Cloud::Iap::V1::Service::ReauthSettings::PolicyType::MINIMUM> => C<1>
 
-=item * C<DEFAULT> => C<2>
+=item * C<Google::Cloud::Iap::V1::Service::ReauthSettings::PolicyType::DEFAULT> => C<2>
 
 =back
 
@@ -2098,17 +2237,19 @@ expression will be propagated in the set output credentials.
 
 =back
 
-=head3 Enum: AttributePropagationSettings::OutputCredentials
+=head3 Enum: Google::Cloud::Iap::V1::Service::AttributePropagationSettings::OutputCredentials
+
+Enum values are exposed as constants in C<Google::Cloud::Iap::V1::Service::AttributePropagationSettings::OutputCredentials> (e.g. C<Google::Cloud::Iap::V1::Service::AttributePropagationSettings::OutputCredentials::OUTPUT_CREDENTIALS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OUTPUT_CREDENTIALS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Iap::V1::Service::AttributePropagationSettings::OutputCredentials::OUTPUT_CREDENTIALS_UNSPECIFIED> => C<0>
 
-=item * C<HEADER> => C<1>
+=item * C<Google::Cloud::Iap::V1::Service::AttributePropagationSettings::OutputCredentials::HEADER> => C<1>
 
-=item * C<JWT> => C<2>
+=item * C<Google::Cloud::Iap::V1::Service::AttributePropagationSettings::OutputCredentials::JWT> => C<2>
 
-=item * C<RCTOKEN> => C<3>
+=item * C<Google::Cloud::Iap::V1::Service::AttributePropagationSettings::OutputCredentials::RCTOKEN> => C<3>
 
 =back
 

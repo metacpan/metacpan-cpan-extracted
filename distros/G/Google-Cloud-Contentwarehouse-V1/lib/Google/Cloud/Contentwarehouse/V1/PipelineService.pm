@@ -109,22 +109,6 @@ EOF
 # === Service Client: Google::Cloud::Contentwarehouse::V1::PipelineService::PipelineServiceClient ===
 package Google::Cloud::Contentwarehouse::V1::PipelineService::PipelineServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Contentwarehouse::V1::PipelineService::PipelineServiceClient
-
-Client stub representing the remote C<PipelineService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<contentwarehouse.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -188,11 +172,37 @@ Google::Cloud::Contentwarehouse::V1::PipelineService - Compiled Protocol Buffers
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Contentwarehouse::V1::PipelineService::PipelineServiceClient->new();
+    my $resp   = $client->run_pipeline($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/contentwarehouse/v1/pipeline_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Contentwarehouse::V1::PipelineService::PipelineServiceClient
+
+gRPC client stub for C<google.cloud.contentwarehouse.v1.PipelineService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Contentwarehouse::V1::PipelineService::PipelineServiceClient->new(
+        target      => 'contentwarehouse.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<run_pipeline>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.PipelineService.RunPipeline>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::PipelineService::RunPipelineRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

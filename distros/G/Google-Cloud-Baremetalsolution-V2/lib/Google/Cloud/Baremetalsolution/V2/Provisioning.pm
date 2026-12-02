@@ -537,7 +537,20 @@ EOF
     # Field: status_message Type: 9 ()
     # Field: custom_id Type: 9 ()
 
-# Enum: ProvisioningConfig::State
+# Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State
+{
+    package Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        DRAFT => 1,
+        SUBMITTED => 2,
+        PROVISIONING => 3,
+        PROVISIONED => 4,
+        VALIDATED => 5,
+        CANCELLED => 6,
+        FAILED => 7,
+    };
+}
 our $ProvisioningConfig_STATE_UNSPECIFIED = 0;
 our $ProvisioningConfig_DRAFT = 1;
 our $ProvisioningConfig_SUBMITTED = 2;
@@ -569,7 +582,16 @@ our $ProvisioningConfig_FAILED = 7;
     # Field: network_bandwidth Type: 3 ()
     # Field: storage_gib Type: 3 ()
 
-# Enum: ProvisioningQuota::AssetType
+# Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningQuota::AssetType
+{
+    package Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningQuota::AssetType;
+    use constant {
+        ASSET_TYPE_UNSPECIFIED => 0,
+        ASSET_TYPE_SERVER => 1,
+        ASSET_TYPE_STORAGE => 2,
+        ASSET_TYPE_NETWORK => 3,
+    };
+}
 our $ProvisioningQuota_ASSET_TYPE_UNSPECIFIED = 0;
 our $ProvisioningQuota_ASSET_TYPE_SERVER = 1;
 our $ProvisioningQuota_ASSET_TYPE_STORAGE = 2;
@@ -602,7 +624,15 @@ our $ProvisioningQuota_ASSET_TYPE_NETWORK = 3;
     # Field: logical_interfaces Type: 11 (.google.cloud.baremetalsolution.v2.LogicalInterface)
     # Field: ssh_key_names Type: 9 ()
 
-# Enum: InstanceConfig::NetworkConfig
+# Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::InstanceConfig::NetworkConfig
+{
+    package Google::Cloud::Baremetalsolution::V2::Provisioning::InstanceConfig::NetworkConfig;
+    use constant {
+        NETWORKCONFIG_UNSPECIFIED => 0,
+        SINGLE_VLAN => 1,
+        MULTI_VLAN => 2,
+    };
+}
 our $InstanceConfig_NETWORKCONFIG_UNSPECIFIED = 0;
 our $InstanceConfig_SINGLE_VLAN = 1;
 our $InstanceConfig_MULTI_VLAN = 2;
@@ -622,12 +652,28 @@ our $InstanceConfig_MULTI_VLAN = 2;
     # Field: gcp_service Type: 9 ()
     # Field: performance_tier Type: 14 (.google.cloud.baremetalsolution.v2.VolumePerformanceTier)
 
-# Enum: VolumeConfig::Type
+# Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Type
+{
+    package Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        FLASH => 1,
+        DISK => 2,
+    };
+}
 our $VolumeConfig_TYPE_UNSPECIFIED = 0;
 our $VolumeConfig_FLASH = 1;
 our $VolumeConfig_DISK = 2;
 
-# Enum: VolumeConfig::Protocol
+# Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Protocol
+{
+    package Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Protocol;
+    use constant {
+        PROTOCOL_UNSPECIFIED => 0,
+        PROTOCOL_FC => 1,
+        PROTOCOL_NFS => 2,
+    };
+}
 our $VolumeConfig_PROTOCOL_UNSPECIFIED = 0;
 our $VolumeConfig_PROTOCOL_FC = 1;
 our $VolumeConfig_PROTOCOL_NFS = 2;
@@ -646,19 +692,47 @@ our $VolumeConfig_PROTOCOL_NFS = 2;
     # Field: vlan_same_project Type: 8 ()
     # Field: jumbo_frames_enabled Type: 8 ()
 
-# Enum: NetworkConfig::Type
+# Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Type
+{
+    package Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        CLIENT => 1,
+        PRIVATE => 2,
+    };
+}
 our $NetworkConfig_TYPE_UNSPECIFIED = 0;
 our $NetworkConfig_CLIENT = 1;
 our $NetworkConfig_PRIVATE = 2;
 
-# Enum: NetworkConfig::Bandwidth
+# Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Bandwidth
+{
+    package Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Bandwidth;
+    use constant {
+        BANDWIDTH_UNSPECIFIED => 0,
+        BW_1_GBPS => 1,
+        BW_2_GBPS => 2,
+        BW_5_GBPS => 3,
+        BW_10_GBPS => 4,
+    };
+}
 our $NetworkConfig_BANDWIDTH_UNSPECIFIED = 0;
 our $NetworkConfig_BW_1_GBPS = 1;
 our $NetworkConfig_BW_2_GBPS = 2;
 our $NetworkConfig_BW_5_GBPS = 3;
 our $NetworkConfig_BW_10_GBPS = 4;
 
-# Enum: NetworkConfig::ServiceCidr
+# Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::ServiceCidr
+{
+    package Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::ServiceCidr;
+    use constant {
+        SERVICE_CIDR_UNSPECIFIED => 0,
+        DISABLED => 1,
+        HIGH_26 => 2,
+        HIGH_27 => 3,
+        HIGH_28 => 4,
+    };
+}
 our $NetworkConfig_SERVICE_CIDR_UNSPECIFIED = 0;
 our $NetworkConfig_DISABLED = 1;
 our $NetworkConfig_HIGH_26 = 2;
@@ -828,25 +902,27 @@ Optional. The user-defined identifier of the provisioning config.
 
 =back
 
-=head3 Enum: ProvisioningConfig::State
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State> (e.g. C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<DRAFT> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State::DRAFT> => C<1>
 
-=item * C<SUBMITTED> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State::SUBMITTED> => C<2>
 
-=item * C<PROVISIONING> => C<3>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State::PROVISIONING> => C<3>
 
-=item * C<PROVISIONED> => C<4>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State::PROVISIONED> => C<4>
 
-=item * C<VALIDATED> => C<5>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State::VALIDATED> => C<5>
 
-=item * C<CANCELLED> => C<6>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State::CANCELLED> => C<6>
 
-=item * C<FAILED> => C<7>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig::State::FAILED> => C<7>
 
 =back
 
@@ -966,17 +1042,19 @@ Storage size (GB).
 
 =back
 
-=head3 Enum: ProvisioningQuota::AssetType
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningQuota::AssetType
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningQuota::AssetType> (e.g. C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningQuota::AssetType::ASSET_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ASSET_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningQuota::AssetType::ASSET_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ASSET_TYPE_SERVER> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningQuota::AssetType::ASSET_TYPE_SERVER> => C<1>
 
-=item * C<ASSET_TYPE_STORAGE> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningQuota::AssetType::ASSET_TYPE_STORAGE> => C<2>
 
-=item * C<ASSET_TYPE_NETWORK> => C<3>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningQuota::AssetType::ASSET_TYPE_NETWORK> => C<3>
 
 =back
 
@@ -1138,15 +1216,17 @@ List of names of ssh keys used to provision the instance.
 
 =back
 
-=head3 Enum: InstanceConfig::NetworkConfig
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::InstanceConfig::NetworkConfig
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Provisioning::InstanceConfig::NetworkConfig> (e.g. C<Google::Cloud::Baremetalsolution::V2::Provisioning::InstanceConfig::NetworkConfig::NETWORKCONFIG_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NETWORKCONFIG_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::InstanceConfig::NetworkConfig::NETWORKCONFIG_UNSPECIFIED> => C<0>
 
-=item * C<SINGLE_VLAN> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::InstanceConfig::NetworkConfig::SINGLE_VLAN> => C<1>
 
-=item * C<MULTI_VLAN> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::InstanceConfig::NetworkConfig::MULTI_VLAN> => C<2>
 
 =back
 
@@ -1239,27 +1319,31 @@ Default is SHARED.
 
 =back
 
-=head3 Enum: VolumeConfig::Type
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Type> (e.g. C<Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FLASH> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Type::FLASH> => C<1>
 
-=item * C<DISK> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Type::DISK> => C<2>
 
 =back
 
-=head3 Enum: VolumeConfig::Protocol
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Protocol
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Protocol> (e.g. C<Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Protocol::PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Protocol::PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<PROTOCOL_FC> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Protocol::PROTOCOL_FC> => C<1>
 
-=item * C<PROTOCOL_NFS> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::VolumeConfig::Protocol::PROTOCOL_NFS> => C<2>
 
 =back
 
@@ -1345,47 +1429,53 @@ The JumboFramesEnabled option for customer to set.
 
 =back
 
-=head3 Enum: NetworkConfig::Type
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Type> (e.g. C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLIENT> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Type::CLIENT> => C<1>
 
-=item * C<PRIVATE> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Type::PRIVATE> => C<2>
 
 =back
 
-=head3 Enum: NetworkConfig::Bandwidth
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Bandwidth
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Bandwidth> (e.g. C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Bandwidth::BANDWIDTH_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BANDWIDTH_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Bandwidth::BANDWIDTH_UNSPECIFIED> => C<0>
 
-=item * C<BW_1_GBPS> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Bandwidth::BW_1_GBPS> => C<1>
 
-=item * C<BW_2_GBPS> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Bandwidth::BW_2_GBPS> => C<2>
 
-=item * C<BW_5_GBPS> => C<3>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Bandwidth::BW_5_GBPS> => C<3>
 
-=item * C<BW_10_GBPS> => C<4>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::Bandwidth::BW_10_GBPS> => C<4>
 
 =back
 
-=head3 Enum: NetworkConfig::ServiceCidr
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::ServiceCidr
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::ServiceCidr> (e.g. C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::ServiceCidr::SERVICE_CIDR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SERVICE_CIDR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::ServiceCidr::SERVICE_CIDR_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::ServiceCidr::DISABLED> => C<1>
 
-=item * C<HIGH_26> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::ServiceCidr::HIGH_26> => C<2>
 
-=item * C<HIGH_27> => C<3>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::ServiceCidr::HIGH_27> => C<3>
 
-=item * C<HIGH_28> => C<4>
+=item * C<Google::Cloud::Baremetalsolution::V2::Provisioning::NetworkConfig::ServiceCidr::HIGH_28> => C<4>
 
 =back
 

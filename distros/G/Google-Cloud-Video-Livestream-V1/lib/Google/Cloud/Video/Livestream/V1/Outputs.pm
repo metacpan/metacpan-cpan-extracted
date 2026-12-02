@@ -735,7 +735,15 @@ EOF
     # Field: use_timecode_as_timeline Type: 8 ()
     # Field: key Type: 9 ()
 
-# Enum: Manifest::ManifestType
+# Enum: Google::Cloud::Video::Livestream::V1::Outputs::Manifest::ManifestType
+{
+    package Google::Cloud::Video::Livestream::V1::Outputs::Manifest::ManifestType;
+    use constant {
+        MANIFEST_TYPE_UNSPECIFIED => 0,
+        HLS => 1,
+        DASH => 2,
+    };
+}
 our $Manifest_MANIFEST_TYPE_UNSPECIFIED = 0;
 our $Manifest_HLS = 1;
 our $Manifest_DASH = 2;
@@ -755,7 +763,18 @@ our $Manifest_DASH = 2;
     # Field: srt_push Type: 11 (.google.cloud.video.livestream.v1.SrtPushOutputEndpoint)
     # Field: rtmp_push Type: 11 (.google.cloud.video.livestream.v1.RtmpPushOutputEndpoint)
 
-# Enum: Distribution::State
+# Enum: Google::Cloud::Video::Livestream::V1::Outputs::Distribution::State
+{
+    package Google::Cloud::Video::Livestream::V1::Outputs::Distribution::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ERROR => 5,
+        NOT_READY => 6,
+        READY => 7,
+        AWAITING_INPUT => 8,
+        DISTRIBUTING => 9,
+    };
+}
 our $Distribution_STATE_UNSPECIFIED = 0;
 our $Distribution_ERROR = 5;
 our $Distribution_NOT_READY = 6;
@@ -823,7 +842,15 @@ our $Distribution_DISTRIBUTING = 9;
     # Field: utc_offset Type: 11 (.google.protobuf.Duration)
     # Field: time_zone Type: 11 (.google.type.TimeZone)
 
-# Enum: TimecodeConfig::TimecodeSource
+# Enum: Google::Cloud::Video::Livestream::V1::Outputs::TimecodeConfig::TimecodeSource
+{
+    package Google::Cloud::Video::Livestream::V1::Outputs::TimecodeConfig::TimecodeSource;
+    use constant {
+        TIMECODE_SOURCE_UNSPECIFIED => 0,
+        MEDIA_TIMESTAMP => 1,
+        EMBEDDED_TIMECODE => 2,
+    };
+}
 our $TimecodeConfig_TIMECODE_SOURCE_UNSPECIFIED = 0;
 our $TimecodeConfig_MEDIA_TIMESTAMP = 1;
 our $TimecodeConfig_EMBEDDED_TIMECODE = 2;
@@ -1046,15 +1073,17 @@ Optional. A unique key for this manifest.
 
 =back
 
-=head3 Enum: Manifest::ManifestType
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Outputs::Manifest::ManifestType
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Outputs::Manifest::ManifestType> (e.g. C<Google::Cloud::Video::Livestream::V1::Outputs::Manifest::ManifestType::MANIFEST_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MANIFEST_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Outputs::Manifest::ManifestType::MANIFEST_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<HLS> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Outputs::Manifest::ManifestType::HLS> => C<1>
 
-=item * C<DASH> => C<2>
+=item * C<Google::Cloud::Video::Livestream::V1::Outputs::Manifest::ManifestType::DASH> => C<2>
 
 =back
 
@@ -1156,21 +1185,23 @@ Output endpoint using RTMP_PUSH.
 
 =back
 
-=head3 Enum: Distribution::State
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Outputs::Distribution::State
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Outputs::Distribution::State> (e.g. C<Google::Cloud::Video::Livestream::V1::Outputs::Distribution::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Outputs::Distribution::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Video::Livestream::V1::Outputs::Distribution::State::ERROR> => C<5>
 
-=item * C<NOT_READY> => C<6>
+=item * C<Google::Cloud::Video::Livestream::V1::Outputs::Distribution::State::NOT_READY> => C<6>
 
-=item * C<READY> => C<7>
+=item * C<Google::Cloud::Video::Livestream::V1::Outputs::Distribution::State::READY> => C<7>
 
-=item * C<AWAITING_INPUT> => C<8>
+=item * C<Google::Cloud::Video::Livestream::V1::Outputs::Distribution::State::AWAITING_INPUT> => C<8>
 
-=item * C<DISTRIBUTING> => C<9>
+=item * C<Google::Cloud::Video::Livestream::V1::Outputs::Distribution::State::DISTRIBUTING> => C<9>
 
 =back
 
@@ -1543,15 +1574,17 @@ Time zone e.g. "America/Los_Angeles".
 
 =back
 
-=head3 Enum: TimecodeConfig::TimecodeSource
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Outputs::TimecodeConfig::TimecodeSource
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Outputs::TimecodeConfig::TimecodeSource> (e.g. C<Google::Cloud::Video::Livestream::V1::Outputs::TimecodeConfig::TimecodeSource::TIMECODE_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIMECODE_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Outputs::TimecodeConfig::TimecodeSource::TIMECODE_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<MEDIA_TIMESTAMP> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Outputs::TimecodeConfig::TimecodeSource::MEDIA_TIMESTAMP> => C<1>
 
-=item * C<EMBEDDED_TIMECODE> => C<2>
+=item * C<Google::Cloud::Video::Livestream::V1::Outputs::TimecodeConfig::TimecodeSource::EMBEDDED_TIMECODE> => C<2>
 
 =back
 

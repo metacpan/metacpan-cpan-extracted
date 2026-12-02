@@ -1378,6 +1378,50 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Networkservices::V1::Dep::EventType ===
+{
+    package Google::Cloud::Networkservices::V1::Dep::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        REQUEST_HEADERS => 1,
+        REQUEST_BODY => 2,
+        RESPONSE_HEADERS => 3,
+        RESPONSE_BODY => 4,
+        REQUEST_TRAILERS => 5,
+        RESPONSE_TRAILERS => 6,
+    };
+}
+
+# === Enum: Google::Cloud::Networkservices::V1::Dep::LoadBalancingScheme ===
+{
+    package Google::Cloud::Networkservices::V1::Dep::LoadBalancingScheme;
+    use constant {
+        LOAD_BALANCING_SCHEME_UNSPECIFIED => 0,
+        INTERNAL_MANAGED => 1,
+        EXTERNAL_MANAGED => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Networkservices::V1::Dep::WireFormat ===
+{
+    package Google::Cloud::Networkservices::V1::Dep::WireFormat;
+    use constant {
+        WIRE_FORMAT_UNSPECIFIED => 0,
+        EXT_PROC_GRPC => 1,
+        EXT_AUTHZ_GRPC => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Networkservices::V1::Dep::BodySendMode ===
+{
+    package Google::Cloud::Networkservices::V1::Dep::BodySendMode;
+    use constant {
+        BODY_SEND_MODE_UNSPECIFIED => 0,
+        BODY_SEND_MODE_STREAMED => 1,
+        BODY_SEND_MODE_FULL_DUPLEX_STREAMED => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Networkservices::V1::Dep::ExtensionChain ===
@@ -1584,22 +1628,6 @@ EOF
 
 # === Service Client: Google::Cloud::Networkservices::V1::Dep::DepServiceClient ===
 package Google::Cloud::Networkservices::V1::Dep::DepServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networkservices::V1::Dep::DepServiceClient
-
-Client stub representing the remote C<DepService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networkservices.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1910,11 +1938,198 @@ Google::Cloud::Networkservices::V1::Dep - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networkservices::V1::Dep::DepServiceClient->new();
+    my $resp   = $client->list_lb_traffic_extensions($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networkservices/v1/dep.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networkservices::V1::Dep::DepServiceClient
+
+gRPC client stub for C<google.cloud.networkservices.v1.DepService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networkservices::V1::Dep::DepServiceClient->new(
+        target      => 'networkservices.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_lb_traffic_extensions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.ListLbTrafficExtensions>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::ListLbTrafficExtensionsRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Dep::ListLbTrafficExtensionsResponse> object.
+
+=item * B<get_lb_traffic_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.GetLbTrafficExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::GetLbTrafficExtensionRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Dep::LbTrafficExtension> object.
+
+=item * B<create_lb_traffic_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.CreateLbTrafficExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::CreateLbTrafficExtensionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_lb_traffic_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.UpdateLbTrafficExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::UpdateLbTrafficExtensionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_lb_traffic_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.DeleteLbTrafficExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::DeleteLbTrafficExtensionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_lb_route_extensions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.ListLbRouteExtensions>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::ListLbRouteExtensionsRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Dep::ListLbRouteExtensionsResponse> object.
+
+=item * B<get_lb_route_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.GetLbRouteExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::GetLbRouteExtensionRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Dep::LbRouteExtension> object.
+
+=item * B<create_lb_route_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.CreateLbRouteExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::CreateLbRouteExtensionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_lb_route_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.UpdateLbRouteExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::UpdateLbRouteExtensionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_lb_route_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.DeleteLbRouteExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::DeleteLbRouteExtensionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_lb_edge_extensions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.ListLbEdgeExtensions>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::ListLbEdgeExtensionsRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Dep::ListLbEdgeExtensionsResponse> object.
+
+=item * B<get_lb_edge_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.GetLbEdgeExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::GetLbEdgeExtensionRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Dep::LbEdgeExtension> object.
+
+=item * B<create_lb_edge_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.CreateLbEdgeExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::CreateLbEdgeExtensionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_lb_edge_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.UpdateLbEdgeExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::UpdateLbEdgeExtensionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_lb_edge_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.DeleteLbEdgeExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::DeleteLbEdgeExtensionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_authz_extensions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.ListAuthzExtensions>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::ListAuthzExtensionsRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Dep::ListAuthzExtensionsResponse> object.
+
+=item * B<get_authz_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.GetAuthzExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::GetAuthzExtensionRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Dep::AuthzExtension> object.
+
+=item * B<create_authz_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.CreateAuthzExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::CreateAuthzExtensionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_authz_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.UpdateAuthzExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::UpdateAuthzExtensionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_authz_extension>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.DepService.DeleteAuthzExtension>.
+Accepts a C<Google::Cloud::Networkservices::V1::Dep::DeleteAuthzExtensionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Networkservices::V1::Dep::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkservices::V1::Dep::EventType> (e.g. C<Google::Cloud::Networkservices::V1::Dep::EventType::EVENT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::EventType::REQUEST_HEADERS> => C<1>
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::EventType::REQUEST_BODY> => C<2>
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::EventType::RESPONSE_HEADERS> => C<3>
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::EventType::RESPONSE_BODY> => C<4>
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::EventType::REQUEST_TRAILERS> => C<5>
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::EventType::RESPONSE_TRAILERS> => C<6>
+
+=back
+
+=head2 Google::Cloud::Networkservices::V1::Dep::LoadBalancingScheme
+
+Enum values are exposed as constants in C<Google::Cloud::Networkservices::V1::Dep::LoadBalancingScheme> (e.g. C<Google::Cloud::Networkservices::V1::Dep::LoadBalancingScheme::LOAD_BALANCING_SCHEME_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::LoadBalancingScheme::LOAD_BALANCING_SCHEME_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::LoadBalancingScheme::INTERNAL_MANAGED> => C<1>
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::LoadBalancingScheme::EXTERNAL_MANAGED> => C<2>
+
+=back
+
+=head2 Google::Cloud::Networkservices::V1::Dep::WireFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Networkservices::V1::Dep::WireFormat> (e.g. C<Google::Cloud::Networkservices::V1::Dep::WireFormat::WIRE_FORMAT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::WireFormat::WIRE_FORMAT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::WireFormat::EXT_PROC_GRPC> => C<1>
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::WireFormat::EXT_AUTHZ_GRPC> => C<3>
+
+=back
+
+=head2 Google::Cloud::Networkservices::V1::Dep::BodySendMode
+
+Enum values are exposed as constants in C<Google::Cloud::Networkservices::V1::Dep::BodySendMode> (e.g. C<Google::Cloud::Networkservices::V1::Dep::BodySendMode::BODY_SEND_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::BodySendMode::BODY_SEND_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::BodySendMode::BODY_SEND_MODE_STREAMED> => C<1>
+
+=item * C<Google::Cloud::Networkservices::V1::Dep::BodySendMode::BODY_SEND_MODE_FULL_DUPLEX_STREAMED> => C<2>
+
+=back
 
 =head1 MESSAGES
 

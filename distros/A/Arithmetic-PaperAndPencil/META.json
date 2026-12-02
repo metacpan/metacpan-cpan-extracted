@@ -1,10 +1,10 @@
 {
    "abstract" : "simulating paper and pencil techniques for basic arithmetic operations",
    "author" : [
-      "jforget <J2N-FORGET@orange.fr>"
+      "Jean Forget <J2N-FORGET@orange.fr>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "artistic_2"
    ],
@@ -59,23 +59,23 @@
    "provides" : {
       "Arithmetic::PaperAndPencil" : {
          "file" : "lib/Arithmetic/PaperAndPencil.pm",
-         "version" : "0.01"
+         "version" : "0.02"
       },
       "Arithmetic::PaperAndPencil::Action" : {
          "file" : "lib/Arithmetic/PaperAndPencil/Action.pm",
-         "version" : "0.01"
+         "version" : "0.02"
       },
       "Arithmetic::PaperAndPencil::Char" : {
          "file" : "lib/Arithmetic/PaperAndPencil/Char.pm",
-         "version" : "0.01"
+         "version" : "0.02"
       },
       "Arithmetic::PaperAndPencil::Label" : {
          "file" : "lib/Arithmetic/PaperAndPencil/Label.pm",
-         "version" : "0.01"
+         "version" : "0.02"
       },
       "Arithmetic::PaperAndPencil::Number" : {
          "file" : "lib/Arithmetic/PaperAndPencil/Number.pm",
-         "version" : "0.01"
+         "version" : "0.02"
       }
    },
    "release_status" : "stable",
@@ -86,6 +86,6 @@
          "web" : "https://github.com/jforget/perl-Arithmetic-PaperAndPencil"
       }
    },
-   "version" : 0.01,
+   "version" : 0.02,
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

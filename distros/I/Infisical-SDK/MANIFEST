@@ -1,0 +1,39 @@
+.perlcriticrc
+.perltidyrc
+Changes
+examples/quickstart.pl
+examples/run-with-secrets.pl
+lib/Infisical/SDK.pm
+lib/Infisical/SDK/Args.pm
+lib/Infisical/SDK/Auth.pm
+lib/Infisical/SDK/Auth/UniversalAuth.pm
+lib/Infisical/SDK/Error.pm
+lib/Infisical/SDK/Error/ApprovalRequired.pm
+lib/Infisical/SDK/Error/Network.pm
+lib/Infisical/SDK/Error/Request.pm
+lib/Infisical/SDK/Error/Validation.pm
+lib/Infisical/SDK/HTTP.pm
+lib/Infisical/SDK/Secret.pm
+lib/Infisical/SDK/Secrets.pm
+lib/Infisical/SDK/Types.pm
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+README.md
+t/00-load.t
+t/auth.t
+t/errors.t
+t/http.t
+t/lib/Test/Infisical.pm
+t/secrets-create.t
+t/secrets-delete.t
+t/secrets-get.t
+t/secrets-list.t
+t/secrets-update.t
+xt/author/critic.t
+xt/author/pod-coverage.t
+xt/author/pod.t
+xt/author/tidy.t
+xt/live/secrets.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

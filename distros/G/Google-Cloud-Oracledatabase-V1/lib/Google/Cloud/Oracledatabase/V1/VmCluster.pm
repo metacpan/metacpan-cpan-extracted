@@ -438,17 +438,46 @@ EOF
     # Field: vm_file_system_storage_type Type: 14 (.google.cloud.oracledatabase.v1.CloudVmClusterProperties.VmFileSystemStorageType)
     # Field: vm_backup_storage_type Type: 14 (.google.cloud.oracledatabase.v1.CloudVmClusterProperties.VmBackupStorageType)
 
-# Enum: CloudVmClusterProperties::LicenseType
+# Enum: Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::LicenseType
+{
+    package Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::LicenseType;
+    use constant {
+        LICENSE_TYPE_UNSPECIFIED => 0,
+        LICENSE_INCLUDED => 1,
+        BRING_YOUR_OWN_LICENSE => 2,
+    };
+}
 our $CloudVmClusterProperties_LICENSE_TYPE_UNSPECIFIED = 0;
 our $CloudVmClusterProperties_LICENSE_INCLUDED = 1;
 our $CloudVmClusterProperties_BRING_YOUR_OWN_LICENSE = 2;
 
-# Enum: CloudVmClusterProperties::DiskRedundancy
+# Enum: Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::DiskRedundancy
+{
+    package Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::DiskRedundancy;
+    use constant {
+        DISK_REDUNDANCY_UNSPECIFIED => 0,
+        HIGH => 1,
+        NORMAL => 2,
+    };
+}
 our $CloudVmClusterProperties_DISK_REDUNDANCY_UNSPECIFIED = 0;
 our $CloudVmClusterProperties_HIGH = 1;
 our $CloudVmClusterProperties_NORMAL = 2;
 
-# Enum: CloudVmClusterProperties::State
+# Enum: Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State
+{
+    package Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        AVAILABLE => 2,
+        UPDATING => 3,
+        TERMINATING => 4,
+        TERMINATED => 5,
+        FAILED => 6,
+        MAINTENANCE_IN_PROGRESS => 7,
+    };
+}
 our $CloudVmClusterProperties_STATE_UNSPECIFIED = 0;
 our $CloudVmClusterProperties_PROVISIONING = 1;
 our $CloudVmClusterProperties_AVAILABLE = 2;
@@ -458,17 +487,41 @@ our $CloudVmClusterProperties_TERMINATED = 5;
 our $CloudVmClusterProperties_FAILED = 6;
 our $CloudVmClusterProperties_MAINTENANCE_IN_PROGRESS = 7;
 
-# Enum: CloudVmClusterProperties::StorageManagementType
+# Enum: Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::StorageManagementType
+{
+    package Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::StorageManagementType;
+    use constant {
+        STORAGE_MANAGEMENT_TYPE_UNSPECIFIED => 0,
+        ASM => 1,
+        EXASCALE => 2,
+    };
+}
 our $CloudVmClusterProperties_STORAGE_MANAGEMENT_TYPE_UNSPECIFIED = 0;
 our $CloudVmClusterProperties_ASM = 1;
 our $CloudVmClusterProperties_EXASCALE = 2;
 
-# Enum: CloudVmClusterProperties::VmFileSystemStorageType
+# Enum: Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmFileSystemStorageType
+{
+    package Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmFileSystemStorageType;
+    use constant {
+        VM_FILE_SYSTEM_STORAGE_TYPE_UNSPECIFIED => 0,
+        VM_FILE_SYSTEM_STORAGE_TYPE_LOCAL => 1,
+        VM_FILE_SYSTEM_STORAGE_TYPE_EXASCALE => 2,
+    };
+}
 our $CloudVmClusterProperties_VM_FILE_SYSTEM_STORAGE_TYPE_UNSPECIFIED = 0;
 our $CloudVmClusterProperties_VM_FILE_SYSTEM_STORAGE_TYPE_LOCAL = 1;
 our $CloudVmClusterProperties_VM_FILE_SYSTEM_STORAGE_TYPE_EXASCALE = 2;
 
-# Enum: CloudVmClusterProperties::VmBackupStorageType
+# Enum: Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmBackupStorageType
+{
+    package Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmBackupStorageType;
+    use constant {
+        VM_BACKUP_STORAGE_TYPE_UNSPECIFIED => 0,
+        VM_BACKUP_STORAGE_TYPE_LOCAL => 1,
+        VM_BACKUP_STORAGE_TYPE_EXASCALE => 2,
+    };
+}
 our $CloudVmClusterProperties_VM_BACKUP_STORAGE_TYPE_UNSPECIFIED = 0;
 our $CloudVmClusterProperties_VM_BACKUP_STORAGE_TYPE_LOCAL = 1;
 our $CloudVmClusterProperties_VM_BACKUP_STORAGE_TYPE_EXASCALE = 2;
@@ -891,85 +944,97 @@ storage or Exascale storage.
 
 =back
 
-=head3 Enum: CloudVmClusterProperties::LicenseType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::LicenseType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::LicenseType> (e.g. C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::LicenseType::LICENSE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LICENSE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::LicenseType::LICENSE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<LICENSE_INCLUDED> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::LicenseType::LICENSE_INCLUDED> => C<1>
 
-=item * C<BRING_YOUR_OWN_LICENSE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::LicenseType::BRING_YOUR_OWN_LICENSE> => C<2>
 
 =back
 
-=head3 Enum: CloudVmClusterProperties::DiskRedundancy
+=head3 Enum: Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::DiskRedundancy
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::DiskRedundancy> (e.g. C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::DiskRedundancy::DISK_REDUNDANCY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISK_REDUNDANCY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::DiskRedundancy::DISK_REDUNDANCY_UNSPECIFIED> => C<0>
 
-=item * C<HIGH> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::DiskRedundancy::HIGH> => C<1>
 
-=item * C<NORMAL> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::DiskRedundancy::NORMAL> => C<2>
 
 =back
 
-=head3 Enum: CloudVmClusterProperties::State
+=head3 Enum: Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State> (e.g. C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State::PROVISIONING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State::AVAILABLE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State::UPDATING> => C<3>
 
-=item * C<TERMINATING> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State::TERMINATING> => C<4>
 
-=item * C<TERMINATED> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State::TERMINATED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State::FAILED> => C<6>
 
-=item * C<MAINTENANCE_IN_PROGRESS> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::State::MAINTENANCE_IN_PROGRESS> => C<7>
 
 =back
 
-=head3 Enum: CloudVmClusterProperties::StorageManagementType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::StorageManagementType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::StorageManagementType> (e.g. C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::StorageManagementType::STORAGE_MANAGEMENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_MANAGEMENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::StorageManagementType::STORAGE_MANAGEMENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ASM> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::StorageManagementType::ASM> => C<1>
 
-=item * C<EXASCALE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::StorageManagementType::EXASCALE> => C<2>
 
 =back
 
-=head3 Enum: CloudVmClusterProperties::VmFileSystemStorageType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmFileSystemStorageType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmFileSystemStorageType> (e.g. C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmFileSystemStorageType::VM_FILE_SYSTEM_STORAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VM_FILE_SYSTEM_STORAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmFileSystemStorageType::VM_FILE_SYSTEM_STORAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<VM_FILE_SYSTEM_STORAGE_TYPE_LOCAL> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmFileSystemStorageType::VM_FILE_SYSTEM_STORAGE_TYPE_LOCAL> => C<1>
 
-=item * C<VM_FILE_SYSTEM_STORAGE_TYPE_EXASCALE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmFileSystemStorageType::VM_FILE_SYSTEM_STORAGE_TYPE_EXASCALE> => C<2>
 
 =back
 
-=head3 Enum: CloudVmClusterProperties::VmBackupStorageType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmBackupStorageType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmBackupStorageType> (e.g. C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmBackupStorageType::VM_BACKUP_STORAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VM_BACKUP_STORAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmBackupStorageType::VM_BACKUP_STORAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<VM_BACKUP_STORAGE_TYPE_LOCAL> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmBackupStorageType::VM_BACKUP_STORAGE_TYPE_LOCAL> => C<1>
 
-=item * C<VM_BACKUP_STORAGE_TYPE_EXASCALE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::VmCluster::CloudVmClusterProperties::VmBackupStorageType::VM_BACKUP_STORAGE_TYPE_EXASCALE> => C<2>
 
 =back
 

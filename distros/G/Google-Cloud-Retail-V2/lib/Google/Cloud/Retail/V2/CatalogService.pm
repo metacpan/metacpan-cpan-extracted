@@ -487,22 +487,6 @@ EOF
 # === Service Client: Google::Cloud::Retail::V2::CatalogService::CatalogServiceClient ===
 package Google::Cloud::Retail::V2::CatalogService::CatalogServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Retail::V2::CatalogService::CatalogServiceClient
-
-Client stub representing the remote C<CatalogService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<retail.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -695,11 +679,87 @@ Google::Cloud::Retail::V2::CatalogService - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Retail::V2::CatalogService::CatalogServiceClient->new();
+    my $resp   = $client->list_catalogs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/retail/v2/catalog_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Retail::V2::CatalogService::CatalogServiceClient
+
+gRPC client stub for C<google.cloud.retail.v2.CatalogService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Retail::V2::CatalogService::CatalogServiceClient->new(
+        target      => 'retail.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_catalogs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.CatalogService.ListCatalogs>.
+Accepts a C<Google::Cloud::Retail::V2::CatalogService::ListCatalogsRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::CatalogService::ListCatalogsResponse> object.
+
+=item * B<update_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.CatalogService.UpdateCatalog>.
+Accepts a C<Google::Cloud::Retail::V2::CatalogService::UpdateCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Catalog::Catalog> object.
+
+=item * B<set_default_branch>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.CatalogService.SetDefaultBranch>.
+Accepts a C<Google::Cloud::Retail::V2::CatalogService::SetDefaultBranchRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_default_branch>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.CatalogService.GetDefaultBranch>.
+Accepts a C<Google::Cloud::Retail::V2::CatalogService::GetDefaultBranchRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::CatalogService::GetDefaultBranchResponse> object.
+
+=item * B<get_completion_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.CatalogService.GetCompletionConfig>.
+Accepts a C<Google::Cloud::Retail::V2::CatalogService::GetCompletionConfigRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Catalog::CompletionConfig> object.
+
+=item * B<update_completion_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.CatalogService.UpdateCompletionConfig>.
+Accepts a C<Google::Cloud::Retail::V2::CatalogService::UpdateCompletionConfigRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Catalog::CompletionConfig> object.
+
+=item * B<get_attributes_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.CatalogService.GetAttributesConfig>.
+Accepts a C<Google::Cloud::Retail::V2::CatalogService::GetAttributesConfigRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Catalog::AttributesConfig> object.
+
+=item * B<update_attributes_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.CatalogService.UpdateAttributesConfig>.
+Accepts a C<Google::Cloud::Retail::V2::CatalogService::UpdateAttributesConfigRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Catalog::AttributesConfig> object.
+
+=item * B<add_catalog_attribute>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.CatalogService.AddCatalogAttribute>.
+Accepts a C<Google::Cloud::Retail::V2::CatalogService::AddCatalogAttributeRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Catalog::AttributesConfig> object.
+
+=item * B<remove_catalog_attribute>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.CatalogService.RemoveCatalogAttribute>.
+Accepts a C<Google::Cloud::Retail::V2::CatalogService::RemoveCatalogAttributeRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Catalog::AttributesConfig> object.
+
+=item * B<replace_catalog_attribute>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.CatalogService.ReplaceCatalogAttribute>.
+Accepts a C<Google::Cloud::Retail::V2::CatalogService::ReplaceCatalogAttributeRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Catalog::AttributesConfig> object.
+
+=back
 
 =head1 MESSAGES
 

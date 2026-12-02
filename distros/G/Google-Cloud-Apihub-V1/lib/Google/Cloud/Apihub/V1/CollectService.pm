@@ -215,6 +215,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Apihub::V1::CollectService::CollectionType ===
+{
+    package Google::Cloud::Apihub::V1::CollectService::CollectionType;
+    use constant {
+        COLLECTION_TYPE_UNSPECIFIED => 0,
+        COLLECTION_TYPE_UPSERT => 1,
+        COLLECTION_TYPE_DELETE => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Apihub::V1::CollectService::CollectApiDataRequest ===
@@ -269,22 +279,6 @@ EOF
 
 # === Service Client: Google::Cloud::Apihub::V1::CollectService::ApiHubCollectClient ===
 package Google::Cloud::Apihub::V1::CollectService::ApiHubCollectClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Apihub::V1::CollectService::ApiHubCollectClient
-
-Client stub representing the remote C<ApiHubCollect> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<apihub.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -349,11 +343,53 @@ Google::Cloud::Apihub::V1::CollectService - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Apihub::V1::CollectService::ApiHubCollectClient->new();
+    my $resp   = $client->collect_api_data($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apihub/v1/collect_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Apihub::V1::CollectService::ApiHubCollectClient
+
+gRPC client stub for C<google.cloud.apihub.v1.ApiHubCollect> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Apihub::V1::CollectService::ApiHubCollectClient->new(
+        target      => 'apihub.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<collect_api_data>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubCollect.CollectApiData>.
+Accepts a C<Google::Cloud::Apihub::V1::CollectService::CollectApiDataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Apihub::V1::CollectService::CollectionType
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CollectService::CollectionType> (e.g. C<Google::Cloud::Apihub::V1::CollectService::CollectionType::COLLECTION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apihub::V1::CollectService::CollectionType::COLLECTION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apihub::V1::CollectService::CollectionType::COLLECTION_TYPE_UPSERT> => C<1>
+
+=item * C<Google::Cloud::Apihub::V1::CollectService::CollectionType::COLLECTION_TYPE_DELETE> => C<2>
+
+=back
 
 =head1 MESSAGES
 

@@ -895,6 +895,37 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Privacy::Dlp::V2::Storage::Likelihood ===
+{
+    package Google::Privacy::Dlp::V2::Storage::Likelihood;
+    use constant {
+        LIKELIHOOD_UNSPECIFIED => 0,
+        VERY_UNLIKELY => 1,
+        UNLIKELY => 2,
+        POSSIBLE => 3,
+        LIKELY => 4,
+        VERY_LIKELY => 5,
+    };
+}
+
+# === Enum: Google::Privacy::Dlp::V2::Storage::FileType ===
+{
+    package Google::Privacy::Dlp::V2::Storage::FileType;
+    use constant {
+        FILE_TYPE_UNSPECIFIED => 0,
+        BINARY_FILE => 1,
+        TEXT_FILE => 2,
+        IMAGE => 3,
+        WORD => 5,
+        PDF => 6,
+        AVRO => 7,
+        CSV => 8,
+        TSV => 9,
+        POWERPOINT => 11,
+        EXCEL => 12,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Privacy::Dlp::V2::Storage::InfoType ===
@@ -907,7 +938,17 @@ EOF
     # Fields for SensitivityScore
     # Field: score Type: 14 (.google.privacy.dlp.v2.SensitivityScore.SensitivityScoreLevel)
 
-# Enum: SensitivityScore::SensitivityScoreLevel
+# Enum: Google::Privacy::Dlp::V2::Storage::SensitivityScore::SensitivityScoreLevel
+{
+    package Google::Privacy::Dlp::V2::Storage::SensitivityScore::SensitivityScoreLevel;
+    use constant {
+        SENSITIVITY_SCORE_UNSPECIFIED => 0,
+        SENSITIVITY_LOW => 10,
+        SENSITIVITY_UNKNOWN => 12,
+        SENSITIVITY_MODERATE => 20,
+        SENSITIVITY_HIGH => 30,
+    };
+}
 our $SensitivityScore_SENSITIVITY_SCORE_UNSPECIFIED = 0;
 our $SensitivityScore_SENSITIVITY_LOW = 10;
 our $SensitivityScore_SENSITIVITY_UNKNOWN = 12;
@@ -933,7 +974,14 @@ our $SensitivityScore_SENSITIVITY_HIGH = 30;
     # Field: exclusion_type Type: 14 (.google.privacy.dlp.v2.CustomInfoType.ExclusionType)
     # Field: sensitivity_score Type: 11 (.google.privacy.dlp.v2.SensitivityScore)
 
-# Enum: CustomInfoType::ExclusionType
+# Enum: Google::Privacy::Dlp::V2::Storage::CustomInfoType::ExclusionType
+{
+    package Google::Privacy::Dlp::V2::Storage::CustomInfoType::ExclusionType;
+    use constant {
+        EXCLUSION_TYPE_UNSPECIFIED => 0,
+        EXCLUSION_TYPE_EXCLUDE => 1,
+    };
+}
 our $CustomInfoType_EXCLUSION_TYPE_UNSPECIFIED = 0;
 our $CustomInfoType_EXCLUSION_TYPE_EXCLUDE = 1;
 
@@ -970,7 +1018,15 @@ our $CustomInfoType_EXCLUSION_TYPE_EXCLUDE = 1;
     # Field: sample_method Type: 14 (.google.privacy.dlp.v2.CloudStorageOptions.SampleMethod)
     # Field: files_limit_percent Type: 5 ()
 
-# Enum: CloudStorageOptions::SampleMethod
+# Enum: Google::Privacy::Dlp::V2::Storage::CloudStorageOptions::SampleMethod
+{
+    package Google::Privacy::Dlp::V2::Storage::CloudStorageOptions::SampleMethod;
+    use constant {
+        SAMPLE_METHOD_UNSPECIFIED => 0,
+        TOP => 1,
+        RANDOM_START => 2,
+    };
+}
 our $CloudStorageOptions_SAMPLE_METHOD_UNSPECIFIED = 0;
 our $CloudStorageOptions_TOP = 1;
 our $CloudStorageOptions_RANDOM_START = 2;
@@ -993,7 +1049,15 @@ our $CloudStorageOptions_RANDOM_START = 2;
     # Field: excluded_fields Type: 11 (.google.privacy.dlp.v2.FieldId)
     # Field: included_fields Type: 11 (.google.privacy.dlp.v2.FieldId)
 
-# Enum: BigQueryOptions::SampleMethod
+# Enum: Google::Privacy::Dlp::V2::Storage::BigQueryOptions::SampleMethod
+{
+    package Google::Privacy::Dlp::V2::Storage::BigQueryOptions::SampleMethod;
+    use constant {
+        SAMPLE_METHOD_UNSPECIFIED => 0,
+        TOP => 1,
+        RANDOM_START => 2,
+    };
+}
 our $BigQueryOptions_SAMPLE_METHOD_UNSPECIFIED = 0;
 our $BigQueryOptions_TOP = 1;
 our $BigQueryOptions_RANDOM_START = 2;
@@ -1094,6 +1158,58 @@ Auto-generated L<Protobuf> message classes compiled from C<google/privacy/dlp/v2
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Privacy::Dlp::V2::Storage::Likelihood
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Storage::Likelihood> (e.g. C<Google::Privacy::Dlp::V2::Storage::Likelihood::LIKELIHOOD_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Storage::Likelihood::LIKELIHOOD_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::Likelihood::VERY_UNLIKELY> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::Likelihood::UNLIKELY> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::Likelihood::POSSIBLE> => C<3>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::Likelihood::LIKELY> => C<4>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::Likelihood::VERY_LIKELY> => C<5>
+
+=back
+
+=head2 Google::Privacy::Dlp::V2::Storage::FileType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Storage::FileType> (e.g. C<Google::Privacy::Dlp::V2::Storage::FileType::FILE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Privacy::Dlp::V2::Storage::FileType::FILE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::FileType::BINARY_FILE> => C<1>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::FileType::TEXT_FILE> => C<2>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::FileType::IMAGE> => C<3>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::FileType::WORD> => C<5>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::FileType::PDF> => C<6>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::FileType::AVRO> => C<7>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::FileType::CSV> => C<8>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::FileType::TSV> => C<9>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::FileType::POWERPOINT> => C<11>
+
+=item * C<Google::Privacy::Dlp::V2::Storage::FileType::EXCEL> => C<12>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Privacy::Dlp::V2::Storage::InfoType
@@ -1152,19 +1268,21 @@ The sensitivity score applied to the resource.
 
 =back
 
-=head3 Enum: SensitivityScore::SensitivityScoreLevel
+=head3 Enum: Google::Privacy::Dlp::V2::Storage::SensitivityScore::SensitivityScoreLevel
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Storage::SensitivityScore::SensitivityScoreLevel> (e.g. C<Google::Privacy::Dlp::V2::Storage::SensitivityScore::SensitivityScoreLevel::SENSITIVITY_SCORE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SENSITIVITY_SCORE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Storage::SensitivityScore::SensitivityScoreLevel::SENSITIVITY_SCORE_UNSPECIFIED> => C<0>
 
-=item * C<SENSITIVITY_LOW> => C<10>
+=item * C<Google::Privacy::Dlp::V2::Storage::SensitivityScore::SensitivityScoreLevel::SENSITIVITY_LOW> => C<10>
 
-=item * C<SENSITIVITY_UNKNOWN> => C<12>
+=item * C<Google::Privacy::Dlp::V2::Storage::SensitivityScore::SensitivityScoreLevel::SENSITIVITY_UNKNOWN> => C<12>
 
-=item * C<SENSITIVITY_MODERATE> => C<20>
+=item * C<Google::Privacy::Dlp::V2::Storage::SensitivityScore::SensitivityScoreLevel::SENSITIVITY_MODERATE> => C<20>
 
-=item * C<SENSITIVITY_HIGH> => C<30>
+=item * C<Google::Privacy::Dlp::V2::Storage::SensitivityScore::SensitivityScoreLevel::SENSITIVITY_HIGH> => C<30>
 
 =back
 
@@ -1290,13 +1408,15 @@ This only applies to data profiling.
 
 =back
 
-=head3 Enum: CustomInfoType::ExclusionType
+=head3 Enum: Google::Privacy::Dlp::V2::Storage::CustomInfoType::ExclusionType
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Storage::CustomInfoType::ExclusionType> (e.g. C<Google::Privacy::Dlp::V2::Storage::CustomInfoType::ExclusionType::EXCLUSION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXCLUSION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Storage::CustomInfoType::ExclusionType::EXCLUSION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<EXCLUSION_TYPE_EXCLUDE> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Storage::CustomInfoType::ExclusionType::EXCLUSION_TYPE_EXCLUDE> => C<1>
 
 =back
 
@@ -1535,15 +1655,17 @@ inclusively. Both 0 and 100 means no limit. Defaults to 0.
 
 =back
 
-=head3 Enum: CloudStorageOptions::SampleMethod
+=head3 Enum: Google::Privacy::Dlp::V2::Storage::CloudStorageOptions::SampleMethod
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Storage::CloudStorageOptions::SampleMethod> (e.g. C<Google::Privacy::Dlp::V2::Storage::CloudStorageOptions::SampleMethod::SAMPLE_METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SAMPLE_METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Storage::CloudStorageOptions::SampleMethod::SAMPLE_METHOD_UNSPECIFIED> => C<0>
 
-=item * C<TOP> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Storage::CloudStorageOptions::SampleMethod::TOP> => C<1>
 
-=item * C<RANDOM_START> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Storage::CloudStorageOptions::SampleMethod::RANDOM_START> => C<2>
 
 =back
 
@@ -1662,15 +1784,17 @@ will not be used.
 
 =back
 
-=head3 Enum: BigQueryOptions::SampleMethod
+=head3 Enum: Google::Privacy::Dlp::V2::Storage::BigQueryOptions::SampleMethod
+
+Enum values are exposed as constants in C<Google::Privacy::Dlp::V2::Storage::BigQueryOptions::SampleMethod> (e.g. C<Google::Privacy::Dlp::V2::Storage::BigQueryOptions::SampleMethod::SAMPLE_METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SAMPLE_METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Privacy::Dlp::V2::Storage::BigQueryOptions::SampleMethod::SAMPLE_METHOD_UNSPECIFIED> => C<0>
 
-=item * C<TOP> => C<1>
+=item * C<Google::Privacy::Dlp::V2::Storage::BigQueryOptions::SampleMethod::TOP> => C<1>
 
-=item * C<RANDOM_START> => C<2>
+=item * C<Google::Privacy::Dlp::V2::Storage::BigQueryOptions::SampleMethod::RANDOM_START> => C<2>
 
 =back
 

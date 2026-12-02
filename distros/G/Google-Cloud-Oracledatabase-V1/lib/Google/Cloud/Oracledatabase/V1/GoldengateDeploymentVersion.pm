@@ -188,7 +188,23 @@ EOF
     # Field: release_time Type: 11 (.google.protobuf.Timestamp)
     # Field: support_end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: GoldengateDeploymentVersionProperties::DeploymentType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType;
+    use constant {
+        DEPLOYMENT_TYPE_UNSPECIFIED => 0,
+        OGG => 1,
+        DATABASE_ORACLE => 2,
+        BIGDATA => 3,
+        DATABASE_MICROSOFT_SQLSERVER => 4,
+        DATABASE_MYSQL => 5,
+        DATABASE_POSTGRESQL => 6,
+        DATABASE_DB2ZOS => 7,
+        DATABASE_DB2I => 8,
+        GGSA => 9,
+        DATA_TRANSFORMS => 10,
+    };
+}
 our $GoldengateDeploymentVersionProperties_DEPLOYMENT_TYPE_UNSPECIFIED = 0;
 our $GoldengateDeploymentVersionProperties_OGG = 1;
 our $GoldengateDeploymentVersionProperties_DATABASE_ORACLE = 2;
@@ -201,7 +217,16 @@ our $GoldengateDeploymentVersionProperties_DATABASE_DB2I = 8;
 our $GoldengateDeploymentVersionProperties_GGSA = 9;
 our $GoldengateDeploymentVersionProperties_DATA_TRANSFORMS = 10;
 
-# Enum: GoldengateDeploymentVersionProperties::DeploymentReleaseType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentReleaseType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentReleaseType;
+    use constant {
+        DEPLOYMENT_RELEASE_TYPE_UNSPECIFIED => 0,
+        MAJOR => 1,
+        BUNDLE => 2,
+        MINOR => 3,
+    };
+}
 our $GoldengateDeploymentVersionProperties_DEPLOYMENT_RELEASE_TYPE_UNSPECIFIED = 0;
 our $GoldengateDeploymentVersionProperties_MAJOR = 1;
 our $GoldengateDeploymentVersionProperties_BUNDLE = 2;
@@ -345,45 +370,49 @@ resource.
 
 =back
 
-=head3 Enum: GoldengateDeploymentVersionProperties::DeploymentType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType::DEPLOYMENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType::DEPLOYMENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<OGG> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType::OGG> => C<1>
 
-=item * C<DATABASE_ORACLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType::DATABASE_ORACLE> => C<2>
 
-=item * C<BIGDATA> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType::BIGDATA> => C<3>
 
-=item * C<DATABASE_MICROSOFT_SQLSERVER> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType::DATABASE_MICROSOFT_SQLSERVER> => C<4>
 
-=item * C<DATABASE_MYSQL> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType::DATABASE_MYSQL> => C<5>
 
-=item * C<DATABASE_POSTGRESQL> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType::DATABASE_POSTGRESQL> => C<6>
 
-=item * C<DATABASE_DB2ZOS> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType::DATABASE_DB2ZOS> => C<7>
 
-=item * C<DATABASE_DB2I> => C<8>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType::DATABASE_DB2I> => C<8>
 
-=item * C<GGSA> => C<9>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType::GGSA> => C<9>
 
-=item * C<DATA_TRANSFORMS> => C<10>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentType::DATA_TRANSFORMS> => C<10>
 
 =back
 
-=head3 Enum: GoldengateDeploymentVersionProperties::DeploymentReleaseType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentReleaseType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentReleaseType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentReleaseType::DEPLOYMENT_RELEASE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_RELEASE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentReleaseType::DEPLOYMENT_RELEASE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MAJOR> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentReleaseType::MAJOR> => C<1>
 
-=item * C<BUNDLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentReleaseType::BUNDLE> => C<2>
 
-=item * C<MINOR> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateDeploymentVersion::GoldengateDeploymentVersionProperties::DeploymentReleaseType::MINOR> => C<3>
 
 =back
 

@@ -591,7 +591,21 @@ EOF
     # Field: target_version Type: 9 ()
     # Field: effective_version Type: 9 ()
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Lustre::V1::Instance::Instance::State
+{
+    package Google::Cloud::Lustre::V1::Instance::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        DELETING => 3,
+        UPGRADING => 4,
+        REPAIRING => 5,
+        STOPPED => 6,
+        UPDATING => 7,
+        SUSPENDED => 8,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_ACTIVE = 1;
 our $Instance_CREATING = 2;
@@ -606,7 +620,15 @@ our $Instance_SUSPENDED = 8;
     # Fields for DynamicTierOptions
     # Field: mode Type: 14 (.google.cloud.lustre.v1.DynamicTierOptions.Mode)
 
-# Enum: DynamicTierOptions::Mode
+# Enum: Google::Cloud::Lustre::V1::Instance::DynamicTierOptions::Mode
+{
+    package Google::Cloud::Lustre::V1::Instance::DynamicTierOptions::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        DEFAULT_CACHE => 2,
+    };
+}
 our $DynamicTierOptions_MODE_UNSPECIFIED = 0;
 our $DynamicTierOptions_DISABLED = 1;
 our $DynamicTierOptions_DEFAULT_CACHE = 2;
@@ -618,7 +640,15 @@ our $DynamicTierOptions_DEFAULT_CACHE = 2;
     # Field: default_squash_uid Type: 5 ()
     # Field: default_squash_gid Type: 5 ()
 
-# Enum: AccessRulesOptions::SquashMode
+# Enum: Google::Cloud::Lustre::V1::Instance::AccessRulesOptions::SquashMode
+{
+    package Google::Cloud::Lustre::V1::Instance::AccessRulesOptions::SquashMode;
+    use constant {
+        SQUASH_MODE_UNSPECIFIED => 0,
+        NO_SQUASH => 1,
+        ROOT_SQUASH => 2,
+    };
+}
 our $AccessRulesOptions_SQUASH_MODE_UNSPECIFIED = 0;
 our $AccessRulesOptions_NO_SQUASH = 1;
 our $AccessRulesOptions_ROOT_SQUASH = 2;
@@ -686,7 +716,16 @@ our $AccessRulesOptions_ROOT_SQUASH = 2;
     # Field: reschedule Type: 11 (.google.cloud.lustre.v1.RescheduleMaintenanceRequest.Reschedule)
     # Field: request_id Type: 9 ()
 
-# Enum: RescheduleMaintenanceRequest::RescheduleType
+# Enum: Google::Cloud::Lustre::V1::Instance::RescheduleMaintenanceRequest::RescheduleType
+{
+    package Google::Cloud::Lustre::V1::Instance::RescheduleMaintenanceRequest::RescheduleType;
+    use constant {
+        RESCHEDULE_TYPE_UNSPECIFIED => 0,
+        IMMEDIATE => 1,
+        NEXT_AVAILABLE_WINDOW => 2,
+        BY_TIME => 3,
+    };
+}
 our $RescheduleMaintenanceRequest_RESCHEDULE_TYPE_UNSPECIFIED = 0;
 our $RescheduleMaintenanceRequest_IMMEDIATE = 1;
 our $RescheduleMaintenanceRequest_NEXT_AVAILABLE_WINDOW = 2;
@@ -915,27 +954,29 @@ Format: `Lustre_YYYYMMDD.NN_pXX`
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Lustre::V1::Instance::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Lustre::V1::Instance::Instance::State> (e.g. C<Google::Cloud::Lustre::V1::Instance::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Lustre::V1::Instance::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Lustre::V1::Instance::Instance::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Lustre::V1::Instance::Instance::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Lustre::V1::Instance::Instance::State::DELETING> => C<3>
 
-=item * C<UPGRADING> => C<4>
+=item * C<Google::Cloud::Lustre::V1::Instance::Instance::State::UPGRADING> => C<4>
 
-=item * C<REPAIRING> => C<5>
+=item * C<Google::Cloud::Lustre::V1::Instance::Instance::State::REPAIRING> => C<5>
 
-=item * C<STOPPED> => C<6>
+=item * C<Google::Cloud::Lustre::V1::Instance::Instance::State::STOPPED> => C<6>
 
-=item * C<UPDATING> => C<7>
+=item * C<Google::Cloud::Lustre::V1::Instance::Instance::State::UPDATING> => C<7>
 
-=item * C<SUSPENDED> => C<8>
+=item * C<Google::Cloud::Lustre::V1::Instance::Instance::State::SUSPENDED> => C<8>
 
 =back
 
@@ -957,15 +998,17 @@ Required. Immutable. The dynamic tier mode of the instance.
 
 =back
 
-=head3 Enum: DynamicTierOptions::Mode
+=head3 Enum: Google::Cloud::Lustre::V1::Instance::DynamicTierOptions::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Lustre::V1::Instance::DynamicTierOptions::Mode> (e.g. C<Google::Cloud::Lustre::V1::Instance::DynamicTierOptions::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Lustre::V1::Instance::DynamicTierOptions::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Lustre::V1::Instance::DynamicTierOptions::Mode::DISABLED> => C<1>
 
-=item * C<DEFAULT_CACHE> => C<2>
+=item * C<Google::Cloud::Lustre::V1::Instance::DynamicTierOptions::Mode::DEFAULT_CACHE> => C<2>
 
 =back
 
@@ -1012,15 +1055,17 @@ is 0 (no GID squash).
 
 =back
 
-=head3 Enum: AccessRulesOptions::SquashMode
+=head3 Enum: Google::Cloud::Lustre::V1::Instance::AccessRulesOptions::SquashMode
+
+Enum values are exposed as constants in C<Google::Cloud::Lustre::V1::Instance::AccessRulesOptions::SquashMode> (e.g. C<Google::Cloud::Lustre::V1::Instance::AccessRulesOptions::SquashMode::SQUASH_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQUASH_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Lustre::V1::Instance::AccessRulesOptions::SquashMode::SQUASH_MODE_UNSPECIFIED> => C<0>
 
-=item * C<NO_SQUASH> => C<1>
+=item * C<Google::Cloud::Lustre::V1::Instance::AccessRulesOptions::SquashMode::NO_SQUASH> => C<1>
 
-=item * C<ROOT_SQUASH> => C<2>
+=item * C<Google::Cloud::Lustre::V1::Instance::AccessRulesOptions::SquashMode::ROOT_SQUASH> => C<2>
 
 =back
 
@@ -1410,17 +1455,19 @@ recommended. This request is only idempotent if a `request_id` is provided.
 
 =back
 
-=head3 Enum: RescheduleMaintenanceRequest::RescheduleType
+=head3 Enum: Google::Cloud::Lustre::V1::Instance::RescheduleMaintenanceRequest::RescheduleType
+
+Enum values are exposed as constants in C<Google::Cloud::Lustre::V1::Instance::RescheduleMaintenanceRequest::RescheduleType> (e.g. C<Google::Cloud::Lustre::V1::Instance::RescheduleMaintenanceRequest::RescheduleType::RESCHEDULE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESCHEDULE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Lustre::V1::Instance::RescheduleMaintenanceRequest::RescheduleType::RESCHEDULE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IMMEDIATE> => C<1>
+=item * C<Google::Cloud::Lustre::V1::Instance::RescheduleMaintenanceRequest::RescheduleType::IMMEDIATE> => C<1>
 
-=item * C<NEXT_AVAILABLE_WINDOW> => C<2>
+=item * C<Google::Cloud::Lustre::V1::Instance::RescheduleMaintenanceRequest::RescheduleType::NEXT_AVAILABLE_WINDOW> => C<2>
 
-=item * C<BY_TIME> => C<3>
+=item * C<Google::Cloud::Lustre::V1::Instance::RescheduleMaintenanceRequest::RescheduleType::BY_TIME> => C<3>
 
 =back
 

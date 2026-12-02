@@ -653,22 +653,6 @@ EOF
 # === Service Client: Google::Cloud::Orgpolicy::V2::Orgpolicy::OrgPolicyClient ===
 package Google::Cloud::Orgpolicy::V2::Orgpolicy::OrgPolicyClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Orgpolicy::V2::Orgpolicy::OrgPolicyClient
-
-Client stub representing the remote C<OrgPolicy> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<orgpolicy.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -875,11 +859,92 @@ Google::Cloud::Orgpolicy::V2::Orgpolicy - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Orgpolicy::V2::Orgpolicy::OrgPolicyClient->new();
+    my $resp   = $client->list_constraints($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/orgpolicy/v2/orgpolicy.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Orgpolicy::V2::Orgpolicy::OrgPolicyClient
+
+gRPC client stub for C<google.cloud.orgpolicy.v2.OrgPolicy> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Orgpolicy::V2::Orgpolicy::OrgPolicyClient->new(
+        target      => 'orgpolicy.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_constraints>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orgpolicy.v2.OrgPolicy.ListConstraints>.
+Accepts a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::ListConstraintsRequest> object (or hashref) and returns a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::ListConstraintsResponse> object.
+
+=item * B<list_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orgpolicy.v2.OrgPolicy.ListPolicies>.
+Accepts a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::ListPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::ListPoliciesResponse> object.
+
+=item * B<get_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orgpolicy.v2.OrgPolicy.GetPolicy>.
+Accepts a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::GetPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::Policy> object.
+
+=item * B<get_effective_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orgpolicy.v2.OrgPolicy.GetEffectivePolicy>.
+Accepts a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::GetEffectivePolicyRequest> object (or hashref) and returns a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::Policy> object.
+
+=item * B<create_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orgpolicy.v2.OrgPolicy.CreatePolicy>.
+Accepts a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::CreatePolicyRequest> object (or hashref) and returns a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::Policy> object.
+
+=item * B<update_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orgpolicy.v2.OrgPolicy.UpdatePolicy>.
+Accepts a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::UpdatePolicyRequest> object (or hashref) and returns a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::Policy> object.
+
+=item * B<delete_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orgpolicy.v2.OrgPolicy.DeletePolicy>.
+Accepts a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::DeletePolicyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_custom_constraint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orgpolicy.v2.OrgPolicy.CreateCustomConstraint>.
+Accepts a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::CreateCustomConstraintRequest> object (or hashref) and returns a C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint> object.
+
+=item * B<update_custom_constraint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orgpolicy.v2.OrgPolicy.UpdateCustomConstraint>.
+Accepts a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::UpdateCustomConstraintRequest> object (or hashref) and returns a C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint> object.
+
+=item * B<get_custom_constraint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orgpolicy.v2.OrgPolicy.GetCustomConstraint>.
+Accepts a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::GetCustomConstraintRequest> object (or hashref) and returns a C<Google::Cloud::Orgpolicy::V2::Constraint::CustomConstraint> object.
+
+=item * B<list_custom_constraints>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orgpolicy.v2.OrgPolicy.ListCustomConstraints>.
+Accepts a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::ListCustomConstraintsRequest> object (or hashref) and returns a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::ListCustomConstraintsResponse> object.
+
+=item * B<delete_custom_constraint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orgpolicy.v2.OrgPolicy.DeleteCustomConstraint>.
+Accepts a C<Google::Cloud::Orgpolicy::V2::Orgpolicy::DeleteCustomConstraintRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -288,12 +288,31 @@ EOF
     # Field: billing_account Type: 9 ()
     # Field: price_reference_id Type: 9 ()
 
-# Enum: Entitlement::ProvisioningState
+# Enum: Google::Cloud::Channel::V1::Entitlements::Entitlement::ProvisioningState
+{
+    package Google::Cloud::Channel::V1::Entitlements::Entitlement::ProvisioningState;
+    use constant {
+        PROVISIONING_STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        SUSPENDED => 5,
+    };
+}
 our $Entitlement_PROVISIONING_STATE_UNSPECIFIED = 0;
 our $Entitlement_ACTIVE = 1;
 our $Entitlement_SUSPENDED = 5;
 
-# Enum: Entitlement::SuspensionReason
+# Enum: Google::Cloud::Channel::V1::Entitlements::Entitlement::SuspensionReason
+{
+    package Google::Cloud::Channel::V1::Entitlements::Entitlement::SuspensionReason;
+    use constant {
+        SUSPENSION_REASON_UNSPECIFIED => 0,
+        RESELLER_INITIATED => 1,
+        TRIAL_ENDED => 2,
+        RENEWAL_WITH_TYPE_CANCEL => 3,
+        PENDING_TOS_ACCEPTANCE => 4,
+        OTHER => 100,
+    };
+}
 our $Entitlement_SUSPENSION_REASON_UNSPECIFIED = 0;
 our $Entitlement_RESELLER_INITIATED = 1;
 our $Entitlement_TRIAL_ENDED = 2;
@@ -347,7 +366,17 @@ our $Entitlement_OTHER = 100;
     # Field: description Type: 9 ()
     # Field: ineligibility_reason Type: 14 (.google.cloud.channel.v1.TransferEligibility.Reason)
 
-# Enum: TransferEligibility::Reason
+# Enum: Google::Cloud::Channel::V1::Entitlements::TransferEligibility::Reason
+{
+    package Google::Cloud::Channel::V1::Entitlements::TransferEligibility::Reason;
+    use constant {
+        REASON_UNSPECIFIED => 0,
+        PENDING_TOS_ACCEPTANCE => 1,
+        SKU_NOT_ELIGIBLE => 2,
+        SKU_SUSPENDED => 3,
+        CHANNEL_PARTNER_NOT_AUTHORIZED_FOR_SKU => 4,
+    };
+}
 our $TransferEligibility_REASON_UNSPECIFIED = 0;
 our $TransferEligibility_PENDING_TOS_ACCEPTANCE = 1;
 our $TransferEligibility_SKU_NOT_ELIGIBLE = 2;
@@ -519,33 +548,37 @@ consistent between quoting the offer and placing the order.
 
 =back
 
-=head3 Enum: Entitlement::ProvisioningState
+=head3 Enum: Google::Cloud::Channel::V1::Entitlements::Entitlement::ProvisioningState
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Entitlements::Entitlement::ProvisioningState> (e.g. C<Google::Cloud::Channel::V1::Entitlements::Entitlement::ProvisioningState::PROVISIONING_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROVISIONING_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::Entitlements::Entitlement::ProvisioningState::PROVISIONING_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Channel::V1::Entitlements::Entitlement::ProvisioningState::ACTIVE> => C<1>
 
-=item * C<SUSPENDED> => C<5>
+=item * C<Google::Cloud::Channel::V1::Entitlements::Entitlement::ProvisioningState::SUSPENDED> => C<5>
 
 =back
 
-=head3 Enum: Entitlement::SuspensionReason
+=head3 Enum: Google::Cloud::Channel::V1::Entitlements::Entitlement::SuspensionReason
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Entitlements::Entitlement::SuspensionReason> (e.g. C<Google::Cloud::Channel::V1::Entitlements::Entitlement::SuspensionReason::SUSPENSION_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SUSPENSION_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::Entitlements::Entitlement::SuspensionReason::SUSPENSION_REASON_UNSPECIFIED> => C<0>
 
-=item * C<RESELLER_INITIATED> => C<1>
+=item * C<Google::Cloud::Channel::V1::Entitlements::Entitlement::SuspensionReason::RESELLER_INITIATED> => C<1>
 
-=item * C<TRIAL_ENDED> => C<2>
+=item * C<Google::Cloud::Channel::V1::Entitlements::Entitlement::SuspensionReason::TRIAL_ENDED> => C<2>
 
-=item * C<RENEWAL_WITH_TYPE_CANCEL> => C<3>
+=item * C<Google::Cloud::Channel::V1::Entitlements::Entitlement::SuspensionReason::RENEWAL_WITH_TYPE_CANCEL> => C<3>
 
-=item * C<PENDING_TOS_ACCEPTANCE> => C<4>
+=item * C<Google::Cloud::Channel::V1::Entitlements::Entitlement::SuspensionReason::PENDING_TOS_ACCEPTANCE> => C<4>
 
-=item * C<OTHER> => C<100>
+=item * C<Google::Cloud::Channel::V1::Entitlements::Entitlement::SuspensionReason::OTHER> => C<100>
 
 =back
 
@@ -793,19 +826,21 @@ Specified the reason for ineligibility.
 
 =back
 
-=head3 Enum: TransferEligibility::Reason
+=head3 Enum: Google::Cloud::Channel::V1::Entitlements::TransferEligibility::Reason
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Entitlements::TransferEligibility::Reason> (e.g. C<Google::Cloud::Channel::V1::Entitlements::TransferEligibility::Reason::REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::Entitlements::TransferEligibility::Reason::REASON_UNSPECIFIED> => C<0>
 
-=item * C<PENDING_TOS_ACCEPTANCE> => C<1>
+=item * C<Google::Cloud::Channel::V1::Entitlements::TransferEligibility::Reason::PENDING_TOS_ACCEPTANCE> => C<1>
 
-=item * C<SKU_NOT_ELIGIBLE> => C<2>
+=item * C<Google::Cloud::Channel::V1::Entitlements::TransferEligibility::Reason::SKU_NOT_ELIGIBLE> => C<2>
 
-=item * C<SKU_SUSPENDED> => C<3>
+=item * C<Google::Cloud::Channel::V1::Entitlements::TransferEligibility::Reason::SKU_SUSPENDED> => C<3>
 
-=item * C<CHANNEL_PARTNER_NOT_AUTHORIZED_FOR_SKU> => C<4>
+=item * C<Google::Cloud::Channel::V1::Entitlements::TransferEligibility::Reason::CHANNEL_PARTNER_NOT_AUTHORIZED_FOR_SKU> => C<4>
 
 =back
 

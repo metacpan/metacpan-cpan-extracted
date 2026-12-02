@@ -1444,7 +1444,20 @@ EOF
     # Field: telemetry_config Type: 11 (.google.cloud.metastore.v1.TelemetryConfig)
     # Field: scaling_config Type: 11 (.google.cloud.metastore.v1.ScalingConfig)
 
-# Enum: Service::State
+# Enum: Google::Cloud::Metastore::V1::Metastore::Service::State
+{
+    package Google::Cloud::Metastore::V1::Metastore::Service::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        SUSPENDING => 3,
+        SUSPENDED => 4,
+        UPDATING => 5,
+        DELETING => 6,
+        ERROR => 7,
+    };
+}
 our $Service_STATE_UNSPECIFIED = 0;
 our $Service_CREATING = 1;
 our $Service_ACTIVE = 2;
@@ -1454,17 +1467,41 @@ our $Service_UPDATING = 5;
 our $Service_DELETING = 6;
 our $Service_ERROR = 7;
 
-# Enum: Service::Tier
+# Enum: Google::Cloud::Metastore::V1::Metastore::Service::Tier
+{
+    package Google::Cloud::Metastore::V1::Metastore::Service::Tier;
+    use constant {
+        TIER_UNSPECIFIED => 0,
+        DEVELOPER => 1,
+        ENTERPRISE => 3,
+    };
+}
 our $Service_TIER_UNSPECIFIED = 0;
 our $Service_DEVELOPER = 1;
 our $Service_ENTERPRISE = 3;
 
-# Enum: Service::ReleaseChannel
+# Enum: Google::Cloud::Metastore::V1::Metastore::Service::ReleaseChannel
+{
+    package Google::Cloud::Metastore::V1::Metastore::Service::ReleaseChannel;
+    use constant {
+        RELEASE_CHANNEL_UNSPECIFIED => 0,
+        CANARY => 1,
+        STABLE => 2,
+    };
+}
 our $Service_RELEASE_CHANNEL_UNSPECIFIED = 0;
 our $Service_CANARY = 1;
 our $Service_STABLE = 2;
 
-# Enum: Service::DatabaseType
+# Enum: Google::Cloud::Metastore::V1::Metastore::Service::DatabaseType
+{
+    package Google::Cloud::Metastore::V1::Metastore::Service::DatabaseType;
+    use constant {
+        DATABASE_TYPE_UNSPECIFIED => 0,
+        MYSQL => 1,
+        SPANNER => 2,
+    };
+}
 our $Service_DATABASE_TYPE_UNSPECIFIED = 0;
 our $Service_MYSQL = 1;
 our $Service_SPANNER = 2;
@@ -1482,7 +1519,15 @@ our $Service_SPANNER = 2;
     # Field: endpoint_protocol Type: 14 (.google.cloud.metastore.v1.HiveMetastoreConfig.EndpointProtocol)
     # Field: auxiliary_versions Type: 11 (.google.cloud.metastore.v1.HiveMetastoreConfig.AuxiliaryVersionsEntry)
 
-# Enum: HiveMetastoreConfig::EndpointProtocol
+# Enum: Google::Cloud::Metastore::V1::Metastore::HiveMetastoreConfig::EndpointProtocol
+{
+    package Google::Cloud::Metastore::V1::Metastore::HiveMetastoreConfig::EndpointProtocol;
+    use constant {
+        ENDPOINT_PROTOCOL_UNSPECIFIED => 0,
+        THRIFT => 1,
+        GRPC => 2,
+    };
+}
 our $HiveMetastoreConfig_ENDPOINT_PROTOCOL_UNSPECIFIED = 0;
 our $HiveMetastoreConfig_THRIFT = 1;
 our $HiveMetastoreConfig_GRPC = 2;
@@ -1515,7 +1560,15 @@ our $HiveMetastoreConfig_GRPC = 2;
     # Fields for TelemetryConfig
     # Field: log_format Type: 14 (.google.cloud.metastore.v1.TelemetryConfig.LogFormat)
 
-# Enum: TelemetryConfig::LogFormat
+# Enum: Google::Cloud::Metastore::V1::Metastore::TelemetryConfig::LogFormat
+{
+    package Google::Cloud::Metastore::V1::Metastore::TelemetryConfig::LogFormat;
+    use constant {
+        LOG_FORMAT_UNSPECIFIED => 0,
+        LEGACY => 1,
+        JSON => 2,
+    };
+}
 our $TelemetryConfig_LOG_FORMAT_UNSPECIFIED = 0;
 our $TelemetryConfig_LEGACY = 1;
 our $TelemetryConfig_JSON = 2;
@@ -1535,7 +1588,17 @@ our $TelemetryConfig_JSON = 2;
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
     # Field: state Type: 14 (.google.cloud.metastore.v1.MetadataImport.State)
 
-# Enum: MetadataImport::State
+# Enum: Google::Cloud::Metastore::V1::Metastore::MetadataImport::State
+{
+    package Google::Cloud::Metastore::V1::Metastore::MetadataImport::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        UPDATING => 3,
+        FAILED => 4,
+    };
+}
 our $MetadataImport_STATE_UNSPECIFIED = 0;
 our $MetadataImport_RUNNING = 1;
 our $MetadataImport_SUCCEEDED = 2;
@@ -1550,7 +1613,17 @@ our $MetadataImport_FAILED = 4;
     # Field: state Type: 14 (.google.cloud.metastore.v1.MetadataExport.State)
     # Field: database_dump_type Type: 14 (.google.cloud.metastore.v1.DatabaseDumpSpec.Type)
 
-# Enum: MetadataExport::State
+# Enum: Google::Cloud::Metastore::V1::Metastore::MetadataExport::State
+{
+    package Google::Cloud::Metastore::V1::Metastore::MetadataExport::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        CANCELLED => 4,
+    };
+}
 our $MetadataExport_STATE_UNSPECIFIED = 0;
 our $MetadataExport_RUNNING = 1;
 our $MetadataExport_SUCCEEDED = 2;
@@ -1567,7 +1640,18 @@ our $MetadataExport_CANCELLED = 4;
     # Field: description Type: 9 ()
     # Field: restoring_services Type: 9 ()
 
-# Enum: Backup::State
+# Enum: Google::Cloud::Metastore::V1::Metastore::Backup::State
+{
+    package Google::Cloud::Metastore::V1::Metastore::Backup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        DELETING => 2,
+        ACTIVE => 3,
+        FAILED => 4,
+        RESTORING => 5,
+    };
+}
 our $Backup_STATE_UNSPECIFIED = 0;
 our $Backup_CREATING = 1;
 our $Backup_DELETING = 2;
@@ -1584,14 +1668,32 @@ our $Backup_RESTORING = 5;
     # Field: type Type: 14 (.google.cloud.metastore.v1.Restore.RestoreType)
     # Field: details Type: 9 ()
 
-# Enum: Restore::State
+# Enum: Google::Cloud::Metastore::V1::Metastore::Restore::State
+{
+    package Google::Cloud::Metastore::V1::Metastore::Restore::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        CANCELLED => 4,
+    };
+}
 our $Restore_STATE_UNSPECIFIED = 0;
 our $Restore_RUNNING = 1;
 our $Restore_SUCCEEDED = 2;
 our $Restore_FAILED = 3;
 our $Restore_CANCELLED = 4;
 
-# Enum: Restore::RestoreType
+# Enum: Google::Cloud::Metastore::V1::Metastore::Restore::RestoreType
+{
+    package Google::Cloud::Metastore::V1::Metastore::Restore::RestoreType;
+    use constant {
+        RESTORE_TYPE_UNSPECIFIED => 0,
+        FULL => 1,
+        METADATA_ONLY => 2,
+    };
+}
 our $Restore_RESTORE_TYPE_UNSPECIFIED = 0;
 our $Restore_FULL = 1;
 our $Restore_METADATA_ONLY = 2;
@@ -1601,7 +1703,18 @@ our $Restore_METADATA_ONLY = 2;
     # Field: instance_size Type: 14 (.google.cloud.metastore.v1.ScalingConfig.InstanceSize)
     # Field: scaling_factor Type: 2 ()
 
-# Enum: ScalingConfig::InstanceSize
+# Enum: Google::Cloud::Metastore::V1::Metastore::ScalingConfig::InstanceSize
+{
+    package Google::Cloud::Metastore::V1::Metastore::ScalingConfig::InstanceSize;
+    use constant {
+        INSTANCE_SIZE_UNSPECIFIED => 0,
+        EXTRA_SMALL => 1,
+        SMALL => 2,
+        MEDIUM => 3,
+        LARGE => 4,
+        EXTRA_LARGE => 5,
+    };
+}
 our $ScalingConfig_INSTANCE_SIZE_UNSPECIFIED = 0;
 our $ScalingConfig_EXTRA_SMALL = 1;
 our $ScalingConfig_SMALL = 2;
@@ -1737,7 +1850,15 @@ our $ScalingConfig_EXTRA_LARGE = 5;
 # === Message: Google::Cloud::Metastore::V1::Metastore::DatabaseDumpSpec ===
     # Fields for DatabaseDumpSpec
 
-# Enum: DatabaseDumpSpec::Type
+# Enum: Google::Cloud::Metastore::V1::Metastore::DatabaseDumpSpec::Type
+{
+    package Google::Cloud::Metastore::V1::Metastore::DatabaseDumpSpec::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        MYSQL => 1,
+        AVRO => 2,
+    };
+}
 our $DatabaseDumpSpec_TYPE_UNSPECIFIED = 0;
 our $DatabaseDumpSpec_MYSQL = 1;
 our $DatabaseDumpSpec_AVRO = 2;
@@ -1776,22 +1897,6 @@ our $DatabaseDumpSpec_AVRO = 2;
 
 # === Service Client: Google::Cloud::Metastore::V1::Metastore::DataprocMetastoreClient ===
 package Google::Cloud::Metastore::V1::Metastore::DataprocMetastoreClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Metastore::V1::Metastore::DataprocMetastoreClient
-
-Client stub representing the remote C<DataprocMetastore> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<metastore.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2077,11 +2182,122 @@ Google::Cloud::Metastore::V1::Metastore - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Metastore::V1::Metastore::DataprocMetastoreClient->new();
+    my $resp   = $client->list_services($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/metastore/v1/metastore.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Metastore::V1::Metastore::DataprocMetastoreClient
+
+gRPC client stub for C<google.cloud.metastore.v1.DataprocMetastore> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Metastore::V1::Metastore::DataprocMetastoreClient->new(
+        target      => 'metastore.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_services>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.ListServices>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::ListServicesRequest> object (or hashref) and returns a C<Google::Cloud::Metastore::V1::Metastore::ListServicesResponse> object.
+
+=item * B<get_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.GetService>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::GetServiceRequest> object (or hashref) and returns a C<Google::Cloud::Metastore::V1::Metastore::Service> object.
+
+=item * B<create_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.CreateService>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::CreateServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.UpdateService>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::UpdateServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.DeleteService>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::DeleteServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_metadata_imports>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.ListMetadataImports>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::ListMetadataImportsRequest> object (or hashref) and returns a C<Google::Cloud::Metastore::V1::Metastore::ListMetadataImportsResponse> object.
+
+=item * B<get_metadata_import>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.GetMetadataImport>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::GetMetadataImportRequest> object (or hashref) and returns a C<Google::Cloud::Metastore::V1::Metastore::MetadataImport> object.
+
+=item * B<create_metadata_import>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.CreateMetadataImport>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::CreateMetadataImportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_metadata_import>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.UpdateMetadataImport>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::UpdateMetadataImportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_metadata>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.ExportMetadata>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::ExportMetadataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restore_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.RestoreService>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::RestoreServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.ListBackups>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::ListBackupsRequest> object (or hashref) and returns a C<Google::Cloud::Metastore::V1::Metastore::ListBackupsResponse> object.
+
+=item * B<get_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.GetBackup>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::GetBackupRequest> object (or hashref) and returns a C<Google::Cloud::Metastore::V1::Metastore::Backup> object.
+
+=item * B<create_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.CreateBackup>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::CreateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.DeleteBackup>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::DeleteBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<query_metadata>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.QueryMetadata>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::QueryMetadataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<move_table_to_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.MoveTableToDatabase>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::MoveTableToDatabaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<alter_metadata_resource_location>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastore.AlterMetadataResourceLocation>.
+Accepts a C<Google::Cloud::Metastore::V1::Metastore::AlterMetadataResourceLocationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2240,61 +2456,69 @@ Scaling configuration of the metastore service.
 
 =back
 
-=head3 Enum: Service::State
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::Service::State
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::Service::State> (e.g. C<Google::Cloud::Metastore::V1::Metastore::Service::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::State::ACTIVE> => C<2>
 
-=item * C<SUSPENDING> => C<3>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::State::SUSPENDING> => C<3>
 
-=item * C<SUSPENDED> => C<4>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::State::SUSPENDED> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::State::UPDATING> => C<5>
 
-=item * C<DELETING> => C<6>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::State::DELETING> => C<6>
 
-=item * C<ERROR> => C<7>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::State::ERROR> => C<7>
 
 =back
 
-=head3 Enum: Service::Tier
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::Service::Tier
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::Service::Tier> (e.g. C<Google::Cloud::Metastore::V1::Metastore::Service::Tier::TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::Tier::TIER_UNSPECIFIED> => C<0>
 
-=item * C<DEVELOPER> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::Tier::DEVELOPER> => C<1>
 
-=item * C<ENTERPRISE> => C<3>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::Tier::ENTERPRISE> => C<3>
 
 =back
 
-=head3 Enum: Service::ReleaseChannel
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::Service::ReleaseChannel
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::Service::ReleaseChannel> (e.g. C<Google::Cloud::Metastore::V1::Metastore::Service::ReleaseChannel::RELEASE_CHANNEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RELEASE_CHANNEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::ReleaseChannel::RELEASE_CHANNEL_UNSPECIFIED> => C<0>
 
-=item * C<CANARY> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::ReleaseChannel::CANARY> => C<1>
 
-=item * C<STABLE> => C<2>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::ReleaseChannel::STABLE> => C<2>
 
 =back
 
-=head3 Enum: Service::DatabaseType
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::Service::DatabaseType
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::Service::DatabaseType> (e.g. C<Google::Cloud::Metastore::V1::Metastore::Service::DatabaseType::DATABASE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABASE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::DatabaseType::DATABASE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MYSQL> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::DatabaseType::MYSQL> => C<1>
 
-=item * C<SPANNER> => C<2>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Service::DatabaseType::SPANNER> => C<2>
 
 =back
 
@@ -2382,15 +2606,17 @@ the last character, which cannot be a hyphen.
 
 =back
 
-=head3 Enum: HiveMetastoreConfig::EndpointProtocol
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::HiveMetastoreConfig::EndpointProtocol
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::HiveMetastoreConfig::EndpointProtocol> (e.g. C<Google::Cloud::Metastore::V1::Metastore::HiveMetastoreConfig::EndpointProtocol::ENDPOINT_PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENDPOINT_PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::HiveMetastoreConfig::EndpointProtocol::ENDPOINT_PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<THRIFT> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::HiveMetastoreConfig::EndpointProtocol::THRIFT> => C<1>
 
-=item * C<GRPC> => C<2>
+=item * C<Google::Cloud::Metastore::V1::Metastore::HiveMetastoreConfig::EndpointProtocol::GRPC> => C<2>
 
 =back
 
@@ -2546,15 +2772,17 @@ The output format of the Dataproc Metastore service's logs.
 
 =back
 
-=head3 Enum: TelemetryConfig::LogFormat
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::TelemetryConfig::LogFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::TelemetryConfig::LogFormat> (e.g. C<Google::Cloud::Metastore::V1::Metastore::TelemetryConfig::LogFormat::LOG_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOG_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::TelemetryConfig::LogFormat::LOG_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<LEGACY> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::TelemetryConfig::LogFormat::LEGACY> => C<1>
 
-=item * C<JSON> => C<2>
+=item * C<Google::Cloud::Metastore::V1::Metastore::TelemetryConfig::LogFormat::JSON> => C<2>
 
 =back
 
@@ -2638,19 +2866,21 @@ Output only. The current state of the metadata import.
 
 =back
 
-=head3 Enum: MetadataImport::State
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::MetadataImport::State
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::MetadataImport::State> (e.g. C<Google::Cloud::Metastore::V1::Metastore::MetadataImport::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::MetadataImport::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::MetadataImport::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Metastore::V1::Metastore::MetadataImport::State::SUCCEEDED> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Metastore::V1::Metastore::MetadataImport::State::UPDATING> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Metastore::V1::Metastore::MetadataImport::State::FAILED> => C<4>
 
 =back
 
@@ -2699,19 +2929,21 @@ Output only. The type of the database dump.
 
 =back
 
-=head3 Enum: MetadataExport::State
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::MetadataExport::State
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::MetadataExport::State> (e.g. C<Google::Cloud::Metastore::V1::Metastore::MetadataExport::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::MetadataExport::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::MetadataExport::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Metastore::V1::Metastore::MetadataExport::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Metastore::V1::Metastore::MetadataExport::State::FAILED> => C<3>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Cloud::Metastore::V1::Metastore::MetadataExport::State::CANCELLED> => C<4>
 
 =back
 
@@ -2771,21 +3003,23 @@ Output only. Services that are restoring from the backup.
 
 =back
 
-=head3 Enum: Backup::State
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::Backup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::Backup::State> (e.g. C<Google::Cloud::Metastore::V1::Metastore::Backup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Backup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Backup::State::CREATING> => C<1>
 
-=item * C<DELETING> => C<2>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Backup::State::DELETING> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Backup::State::ACTIVE> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Backup::State::FAILED> => C<4>
 
-=item * C<RESTORING> => C<5>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Backup::State::RESTORING> => C<5>
 
 =back
 
@@ -2841,31 +3075,35 @@ be restored to, in format of JSON.
 
 =back
 
-=head3 Enum: Restore::State
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::Restore::State
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::Restore::State> (e.g. C<Google::Cloud::Metastore::V1::Metastore::Restore::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Restore::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Restore::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Restore::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Restore::State::FAILED> => C<3>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Restore::State::CANCELLED> => C<4>
 
 =back
 
-=head3 Enum: Restore::RestoreType
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::Restore::RestoreType
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::Restore::RestoreType> (e.g. C<Google::Cloud::Metastore::V1::Metastore::Restore::RestoreType::RESTORE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESTORE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Restore::RestoreType::RESTORE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FULL> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Restore::RestoreType::FULL> => C<1>
 
-=item * C<METADATA_ONLY> => C<2>
+=item * C<Google::Cloud::Metastore::V1::Metastore::Restore::RestoreType::METADATA_ONLY> => C<2>
 
 =back
 
@@ -2895,21 +3133,23 @@ increments of 1.0 for values greater than 1.0.
 
 =back
 
-=head3 Enum: ScalingConfig::InstanceSize
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::ScalingConfig::InstanceSize
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::ScalingConfig::InstanceSize> (e.g. C<Google::Cloud::Metastore::V1::Metastore::ScalingConfig::InstanceSize::INSTANCE_SIZE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INSTANCE_SIZE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::ScalingConfig::InstanceSize::INSTANCE_SIZE_UNSPECIFIED> => C<0>
 
-=item * C<EXTRA_SMALL> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::ScalingConfig::InstanceSize::EXTRA_SMALL> => C<1>
 
-=item * C<SMALL> => C<2>
+=item * C<Google::Cloud::Metastore::V1::Metastore::ScalingConfig::InstanceSize::SMALL> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Metastore::V1::Metastore::ScalingConfig::InstanceSize::MEDIUM> => C<3>
 
-=item * C<LARGE> => C<4>
+=item * C<Google::Cloud::Metastore::V1::Metastore::ScalingConfig::InstanceSize::LARGE> => C<4>
 
-=item * C<EXTRA_LARGE> => C<5>
+=item * C<Google::Cloud::Metastore::V1::Metastore::ScalingConfig::InstanceSize::EXTRA_LARGE> => C<5>
 
 =back
 
@@ -3790,15 +4030,17 @@ The specification of database dump to import from or export to.
 
 Inherits from L<Protobuf::Message>.
 
-=head3 Enum: DatabaseDumpSpec::Type
+=head3 Enum: Google::Cloud::Metastore::V1::Metastore::DatabaseDumpSpec::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::Metastore::DatabaseDumpSpec::Type> (e.g. C<Google::Cloud::Metastore::V1::Metastore::DatabaseDumpSpec::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::Metastore::DatabaseDumpSpec::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MYSQL> => C<1>
+=item * C<Google::Cloud::Metastore::V1::Metastore::DatabaseDumpSpec::Type::MYSQL> => C<1>
 
-=item * C<AVRO> => C<2>
+=item * C<Google::Cloud::Metastore::V1::Metastore::DatabaseDumpSpec::Type::AVRO> => C<2>
 
 =back
 

@@ -728,7 +728,24 @@ EOF
     # Field: action Type: 11 (.google.cloud.dataplex.v1.DiscoveryEvent.ActionDetails)
     # Field: table Type: 11 (.google.cloud.dataplex.v1.DiscoveryEvent.TableDetails)
 
-# Enum: DiscoveryEvent::EventType
+# Enum: Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType
+{
+    package Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        CONFIG => 1,
+        ENTITY_CREATED => 2,
+        ENTITY_UPDATED => 3,
+        ENTITY_DELETED => 4,
+        PARTITION_CREATED => 5,
+        PARTITION_UPDATED => 6,
+        PARTITION_DELETED => 7,
+        TABLE_PUBLISHED => 10,
+        TABLE_UPDATED => 11,
+        TABLE_IGNORED => 12,
+        TABLE_DELETED => 13,
+    };
+}
 our $DiscoveryEvent_EVENT_TYPE_UNSPECIFIED = 0;
 our $DiscoveryEvent_CONFIG = 1;
 our $DiscoveryEvent_ENTITY_CREATED = 2;
@@ -742,12 +759,29 @@ our $DiscoveryEvent_TABLE_UPDATED = 11;
 our $DiscoveryEvent_TABLE_IGNORED = 12;
 our $DiscoveryEvent_TABLE_DELETED = 13;
 
-# Enum: DiscoveryEvent::EntityType
+# Enum: Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EntityType
+{
+    package Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EntityType;
+    use constant {
+        ENTITY_TYPE_UNSPECIFIED => 0,
+        TABLE => 1,
+        FILESET => 2,
+    };
+}
 our $DiscoveryEvent_ENTITY_TYPE_UNSPECIFIED = 0;
 our $DiscoveryEvent_TABLE = 1;
 our $DiscoveryEvent_FILESET = 2;
 
-# Enum: DiscoveryEvent::TableType
+# Enum: Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::TableType
+{
+    package Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::TableType;
+    use constant {
+        TABLE_TYPE_UNSPECIFIED => 0,
+        EXTERNAL_TABLE => 1,
+        BIGLAKE_TABLE => 2,
+        OBJECT_TABLE => 3,
+    };
+}
 our $DiscoveryEvent_TABLE_TYPE_UNSPECIFIED = 0;
 our $DiscoveryEvent_EXTERNAL_TABLE = 1;
 our $DiscoveryEvent_BIGLAKE_TABLE = 2;
@@ -766,23 +800,56 @@ our $DiscoveryEvent_OBJECT_TABLE = 3;
     # Field: service_job Type: 9 ()
     # Field: execution_trigger Type: 14 (.google.cloud.dataplex.v1.JobEvent.ExecutionTrigger)
 
-# Enum: JobEvent::Type
+# Enum: Google::Cloud::Dataplex::V1::Logs::JobEvent::Type
+{
+    package Google::Cloud::Dataplex::V1::Logs::JobEvent::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        SPARK => 1,
+        NOTEBOOK => 2,
+    };
+}
 our $JobEvent_TYPE_UNSPECIFIED = 0;
 our $JobEvent_SPARK = 1;
 our $JobEvent_NOTEBOOK = 2;
 
-# Enum: JobEvent::State
+# Enum: Google::Cloud::Dataplex::V1::Logs::JobEvent::State
+{
+    package Google::Cloud::Dataplex::V1::Logs::JobEvent::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+        CANCELLED => 3,
+        ABORTED => 4,
+    };
+}
 our $JobEvent_STATE_UNSPECIFIED = 0;
 our $JobEvent_SUCCEEDED = 1;
 our $JobEvent_FAILED = 2;
 our $JobEvent_CANCELLED = 3;
 our $JobEvent_ABORTED = 4;
 
-# Enum: JobEvent::Service
+# Enum: Google::Cloud::Dataplex::V1::Logs::JobEvent::Service
+{
+    package Google::Cloud::Dataplex::V1::Logs::JobEvent::Service;
+    use constant {
+        SERVICE_UNSPECIFIED => 0,
+        DATAPROC => 1,
+    };
+}
 our $JobEvent_SERVICE_UNSPECIFIED = 0;
 our $JobEvent_DATAPROC = 1;
 
-# Enum: JobEvent::ExecutionTrigger
+# Enum: Google::Cloud::Dataplex::V1::Logs::JobEvent::ExecutionTrigger
+{
+    package Google::Cloud::Dataplex::V1::Logs::JobEvent::ExecutionTrigger;
+    use constant {
+        EXECUTION_TRIGGER_UNSPECIFIED => 0,
+        TASK_CONFIG => 1,
+        RUN_REQUEST => 2,
+    };
+}
 our $JobEvent_EXECUTION_TRIGGER_UNSPECIFIED = 0;
 our $JobEvent_TASK_CONFIG = 1;
 our $JobEvent_RUN_REQUEST = 2;
@@ -798,7 +865,17 @@ our $JobEvent_RUN_REQUEST = 2;
     # Field: fast_startup_enabled Type: 8 ()
     # Field: unassigned_duration Type: 11 (.google.protobuf.Duration)
 
-# Enum: SessionEvent::EventType
+# Enum: Google::Cloud::Dataplex::V1::Logs::SessionEvent::EventType
+{
+    package Google::Cloud::Dataplex::V1::Logs::SessionEvent::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        START => 1,
+        STOP => 2,
+        QUERY => 3,
+        CREATE => 4,
+    };
+}
 our $SessionEvent_EVENT_TYPE_UNSPECIFIED = 0;
 our $SessionEvent_START = 1;
 our $SessionEvent_STOP = 2;
@@ -811,7 +888,29 @@ our $SessionEvent_CREATE = 4;
     # Field: event_type Type: 14 (.google.cloud.dataplex.v1.GovernanceEvent.EventType)
     # Field: entity Type: 11 (.google.cloud.dataplex.v1.GovernanceEvent.Entity)
 
-# Enum: GovernanceEvent::EventType
+# Enum: Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType
+{
+    package Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        RESOURCE_IAM_POLICY_UPDATE => 1,
+        BIGQUERY_TABLE_CREATE => 2,
+        BIGQUERY_TABLE_UPDATE => 3,
+        BIGQUERY_TABLE_DELETE => 4,
+        BIGQUERY_CONNECTION_CREATE => 5,
+        BIGQUERY_CONNECTION_UPDATE => 6,
+        BIGQUERY_CONNECTION_DELETE => 7,
+        BIGQUERY_TAXONOMY_CREATE => 10,
+        BIGQUERY_POLICY_TAG_CREATE => 11,
+        BIGQUERY_POLICY_TAG_DELETE => 12,
+        BIGQUERY_POLICY_TAG_SET_IAM_POLICY => 13,
+        ACCESS_POLICY_UPDATE => 14,
+        GOVERNANCE_RULE_MATCHED_RESOURCES => 15,
+        GOVERNANCE_RULE_SEARCH_LIMIT_EXCEEDS => 16,
+        GOVERNANCE_RULE_ERRORS => 17,
+        GOVERNANCE_RULE_PROCESSING => 18,
+    };
+}
 our $GovernanceEvent_EVENT_TYPE_UNSPECIFIED = 0;
 our $GovernanceEvent_RESOURCE_IAM_POLICY_UPDATE = 1;
 our $GovernanceEvent_BIGQUERY_TABLE_CREATE = 2;
@@ -850,13 +949,33 @@ our $GovernanceEvent_GOVERNANCE_RULE_PROCESSING = 18;
     # Field: post_scan_actions_result Type: 11 (.google.cloud.dataplex.v1.DataScanEvent.PostScanActionsResult)
     # Field: catalog_publishing_status Type: 11 (.google.cloud.dataplex.v1.DataScanCatalogPublishingStatus)
 
-# Enum: DataScanEvent::ScanType
+# Enum: Google::Cloud::Dataplex::V1::Logs::DataScanEvent::ScanType
+{
+    package Google::Cloud::Dataplex::V1::Logs::DataScanEvent::ScanType;
+    use constant {
+        SCAN_TYPE_UNSPECIFIED => 0,
+        DATA_PROFILE => 1,
+        DATA_QUALITY => 2,
+        DATA_DISCOVERY => 4,
+    };
+}
 our $DataScanEvent_SCAN_TYPE_UNSPECIFIED = 0;
 our $DataScanEvent_DATA_PROFILE = 1;
 our $DataScanEvent_DATA_QUALITY = 2;
 our $DataScanEvent_DATA_DISCOVERY = 4;
 
-# Enum: DataScanEvent::State
+# Enum: Google::Cloud::Dataplex::V1::Logs::DataScanEvent::State
+{
+    package Google::Cloud::Dataplex::V1::Logs::DataScanEvent::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STARTED => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        CANCELLED => 4,
+        CREATED => 5,
+    };
+}
 our $DataScanEvent_STATE_UNSPECIFIED = 0;
 our $DataScanEvent_STARTED = 1;
 our $DataScanEvent_SUCCEEDED = 2;
@@ -864,13 +983,30 @@ our $DataScanEvent_FAILED = 3;
 our $DataScanEvent_CANCELLED = 4;
 our $DataScanEvent_CREATED = 5;
 
-# Enum: DataScanEvent::Trigger
+# Enum: Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Trigger
+{
+    package Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Trigger;
+    use constant {
+        TRIGGER_UNSPECIFIED => 0,
+        ON_DEMAND => 1,
+        SCHEDULE => 2,
+        ONE_TIME => 3,
+    };
+}
 our $DataScanEvent_TRIGGER_UNSPECIFIED = 0;
 our $DataScanEvent_ON_DEMAND = 1;
 our $DataScanEvent_SCHEDULE = 2;
 our $DataScanEvent_ONE_TIME = 3;
 
-# Enum: DataScanEvent::Scope
+# Enum: Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Scope
+{
+    package Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Scope;
+    use constant {
+        SCOPE_UNSPECIFIED => 0,
+        FULL => 1,
+        INCREMENTAL => 2,
+    };
+}
 our $DataScanEvent_SCOPE_UNSPECIFIED = 0;
 our $DataScanEvent_FULL = 1;
 our $DataScanEvent_INCREMENTAL = 2;
@@ -891,7 +1027,23 @@ our $DataScanEvent_INCREMENTAL = 2;
     # Field: null_row_count Type: 3 ()
     # Field: assertion_row_count Type: 3 ()
 
-# Enum: DataQualityScanRuleResult::RuleType
+# Enum: Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType
+{
+    package Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType;
+    use constant {
+        RULE_TYPE_UNSPECIFIED => 0,
+        NON_NULL_EXPECTATION => 1,
+        RANGE_EXPECTATION => 2,
+        REGEX_EXPECTATION => 3,
+        ROW_CONDITION_EXPECTATION => 4,
+        SET_EXPECTATION => 5,
+        STATISTIC_RANGE_EXPECTATION => 6,
+        TABLE_CONDITION_EXPECTATION => 7,
+        UNIQUENESS_EXPECTATION => 8,
+        SQL_ASSERTION => 9,
+        TEMPLATE_REFERENCE => 10,
+    };
+}
 our $DataQualityScanRuleResult_RULE_TYPE_UNSPECIFIED = 0;
 our $DataQualityScanRuleResult_NON_NULL_EXPECTATION = 1;
 our $DataQualityScanRuleResult_RANGE_EXPECTATION = 2;
@@ -904,12 +1056,28 @@ our $DataQualityScanRuleResult_UNIQUENESS_EXPECTATION = 8;
 our $DataQualityScanRuleResult_SQL_ASSERTION = 9;
 our $DataQualityScanRuleResult_TEMPLATE_REFERENCE = 10;
 
-# Enum: DataQualityScanRuleResult::EvaluationType
+# Enum: Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::EvaluationType
+{
+    package Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::EvaluationType;
+    use constant {
+        EVALUATION_TYPE_UNSPECIFIED => 0,
+        PER_ROW => 1,
+        AGGREGATE => 2,
+    };
+}
 our $DataQualityScanRuleResult_EVALUATION_TYPE_UNSPECIFIED = 0;
 our $DataQualityScanRuleResult_PER_ROW = 1;
 our $DataQualityScanRuleResult_AGGREGATE = 2;
 
-# Enum: DataQualityScanRuleResult::Result
+# Enum: Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::Result
+{
+    package Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::Result;
+    use constant {
+        RESULT_UNSPECIFIED => 0,
+        PASSED => 1,
+        FAILED => 2,
+    };
+}
 our $DataQualityScanRuleResult_RESULT_UNSPECIFIED = 0;
 our $DataQualityScanRuleResult_PASSED = 1;
 our $DataQualityScanRuleResult_FAILED = 2;
@@ -920,7 +1088,22 @@ our $DataQualityScanRuleResult_FAILED = 2;
     # Field: event_type Type: 14 (.google.cloud.dataplex.v1.BusinessGlossaryEvent.EventType)
     # Field: resource Type: 9 ()
 
-# Enum: BusinessGlossaryEvent::EventType
+# Enum: Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType
+{
+    package Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        GLOSSARY_CREATE => 1,
+        GLOSSARY_UPDATE => 2,
+        GLOSSARY_DELETE => 3,
+        GLOSSARY_CATEGORY_CREATE => 4,
+        GLOSSARY_CATEGORY_UPDATE => 5,
+        GLOSSARY_CATEGORY_DELETE => 6,
+        GLOSSARY_TERM_CREATE => 7,
+        GLOSSARY_TERM_UPDATE => 8,
+        GLOSSARY_TERM_DELETE => 9,
+    };
+}
 our $BusinessGlossaryEvent_EVENT_TYPE_UNSPECIFIED = 0;
 our $BusinessGlossaryEvent_GLOSSARY_CREATE = 1;
 our $BusinessGlossaryEvent_GLOSSARY_UPDATE = 2;
@@ -938,7 +1121,15 @@ our $BusinessGlossaryEvent_GLOSSARY_TERM_DELETE = 9;
     # Field: event_type Type: 14 (.google.cloud.dataplex.v1.EntryLinkEvent.EventType)
     # Field: resource Type: 9 ()
 
-# Enum: EntryLinkEvent::EventType
+# Enum: Google::Cloud::Dataplex::V1::Logs::EntryLinkEvent::EventType
+{
+    package Google::Cloud::Dataplex::V1::Logs::EntryLinkEvent::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        ENTRY_LINK_CREATE => 1,
+        ENTRY_LINK_DELETE => 2,
+    };
+}
 our $EntryLinkEvent_EVENT_TYPE_UNSPECIFIED = 0;
 our $EntryLinkEvent_ENTRY_LINK_CREATE = 1;
 our $EntryLinkEvent_ENTRY_LINK_DELETE = 2;
@@ -1066,59 +1257,65 @@ Details about the BigQuery table publishing associated with the event.
 
 =back
 
-=head3 Enum: DiscoveryEvent::EventType
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType> (e.g. C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CONFIG> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::CONFIG> => C<1>
 
-=item * C<ENTITY_CREATED> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::ENTITY_CREATED> => C<2>
 
-=item * C<ENTITY_UPDATED> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::ENTITY_UPDATED> => C<3>
 
-=item * C<ENTITY_DELETED> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::ENTITY_DELETED> => C<4>
 
-=item * C<PARTITION_CREATED> => C<5>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::PARTITION_CREATED> => C<5>
 
-=item * C<PARTITION_UPDATED> => C<6>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::PARTITION_UPDATED> => C<6>
 
-=item * C<PARTITION_DELETED> => C<7>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::PARTITION_DELETED> => C<7>
 
-=item * C<TABLE_PUBLISHED> => C<10>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::TABLE_PUBLISHED> => C<10>
 
-=item * C<TABLE_UPDATED> => C<11>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::TABLE_UPDATED> => C<11>
 
-=item * C<TABLE_IGNORED> => C<12>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::TABLE_IGNORED> => C<12>
 
-=item * C<TABLE_DELETED> => C<13>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EventType::TABLE_DELETED> => C<13>
 
 =back
 
-=head3 Enum: DiscoveryEvent::EntityType
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EntityType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EntityType> (e.g. C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EntityType::ENTITY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENTITY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EntityType::ENTITY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TABLE> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EntityType::TABLE> => C<1>
 
-=item * C<FILESET> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::EntityType::FILESET> => C<2>
 
 =back
 
-=head3 Enum: DiscoveryEvent::TableType
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::TableType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::TableType> (e.g. C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::TableType::TABLE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TABLE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::TableType::TABLE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<EXTERNAL_TABLE> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::TableType::EXTERNAL_TABLE> => C<1>
 
-=item * C<BIGLAKE_TABLE> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::TableType::BIGLAKE_TABLE> => C<2>
 
-=item * C<OBJECT_TABLE> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DiscoveryEvent::TableType::OBJECT_TABLE> => C<3>
 
 =back
 
@@ -1195,53 +1392,61 @@ Job execution trigger.
 
 =back
 
-=head3 Enum: JobEvent::Type
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::JobEvent::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::JobEvent::Type> (e.g. C<Google::Cloud::Dataplex::V1::Logs::JobEvent::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SPARK> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::Type::SPARK> => C<1>
 
-=item * C<NOTEBOOK> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::Type::NOTEBOOK> => C<2>
 
 =back
 
-=head3 Enum: JobEvent::State
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::JobEvent::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::JobEvent::State> (e.g. C<Google::Cloud::Dataplex::V1::Logs::JobEvent::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::State::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::State::FAILED> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::State::CANCELLED> => C<3>
 
-=item * C<ABORTED> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::State::ABORTED> => C<4>
 
 =back
 
-=head3 Enum: JobEvent::Service
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::JobEvent::Service
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::JobEvent::Service> (e.g. C<Google::Cloud::Dataplex::V1::Logs::JobEvent::Service::SERVICE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SERVICE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::Service::SERVICE_UNSPECIFIED> => C<0>
 
-=item * C<DATAPROC> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::Service::DATAPROC> => C<1>
 
 =back
 
-=head3 Enum: JobEvent::ExecutionTrigger
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::JobEvent::ExecutionTrigger
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::JobEvent::ExecutionTrigger> (e.g. C<Google::Cloud::Dataplex::V1::Logs::JobEvent::ExecutionTrigger::EXECUTION_TRIGGER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXECUTION_TRIGGER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::ExecutionTrigger::EXECUTION_TRIGGER_UNSPECIFIED> => C<0>
 
-=item * C<TASK_CONFIG> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::ExecutionTrigger::TASK_CONFIG> => C<1>
 
-=item * C<RUN_REQUEST> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::JobEvent::ExecutionTrigger::RUN_REQUEST> => C<2>
 
 =back
 
@@ -1308,19 +1513,21 @@ The idle duration of a warm pooled session before it is assigned to user.
 
 =back
 
-=head3 Enum: SessionEvent::EventType
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::SessionEvent::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::SessionEvent::EventType> (e.g. C<Google::Cloud::Dataplex::V1::Logs::SessionEvent::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::SessionEvent::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<START> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::SessionEvent::EventType::START> => C<1>
 
-=item * C<STOP> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::SessionEvent::EventType::STOP> => C<2>
 
-=item * C<QUERY> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Logs::SessionEvent::EventType::QUERY> => C<3>
 
-=item * C<CREATE> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::Logs::SessionEvent::EventType::CREATE> => C<4>
 
 =back
 
@@ -1355,43 +1562,45 @@ specific entity.
 
 =back
 
-=head3 Enum: GovernanceEvent::EventType
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType> (e.g. C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<RESOURCE_IAM_POLICY_UPDATE> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::RESOURCE_IAM_POLICY_UPDATE> => C<1>
 
-=item * C<BIGQUERY_TABLE_CREATE> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::BIGQUERY_TABLE_CREATE> => C<2>
 
-=item * C<BIGQUERY_TABLE_UPDATE> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::BIGQUERY_TABLE_UPDATE> => C<3>
 
-=item * C<BIGQUERY_TABLE_DELETE> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::BIGQUERY_TABLE_DELETE> => C<4>
 
-=item * C<BIGQUERY_CONNECTION_CREATE> => C<5>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::BIGQUERY_CONNECTION_CREATE> => C<5>
 
-=item * C<BIGQUERY_CONNECTION_UPDATE> => C<6>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::BIGQUERY_CONNECTION_UPDATE> => C<6>
 
-=item * C<BIGQUERY_CONNECTION_DELETE> => C<7>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::BIGQUERY_CONNECTION_DELETE> => C<7>
 
-=item * C<BIGQUERY_TAXONOMY_CREATE> => C<10>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::BIGQUERY_TAXONOMY_CREATE> => C<10>
 
-=item * C<BIGQUERY_POLICY_TAG_CREATE> => C<11>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::BIGQUERY_POLICY_TAG_CREATE> => C<11>
 
-=item * C<BIGQUERY_POLICY_TAG_DELETE> => C<12>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::BIGQUERY_POLICY_TAG_DELETE> => C<12>
 
-=item * C<BIGQUERY_POLICY_TAG_SET_IAM_POLICY> => C<13>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::BIGQUERY_POLICY_TAG_SET_IAM_POLICY> => C<13>
 
-=item * C<ACCESS_POLICY_UPDATE> => C<14>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::ACCESS_POLICY_UPDATE> => C<14>
 
-=item * C<GOVERNANCE_RULE_MATCHED_RESOURCES> => C<15>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::GOVERNANCE_RULE_MATCHED_RESOURCES> => C<15>
 
-=item * C<GOVERNANCE_RULE_SEARCH_LIMIT_EXCEEDS> => C<16>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::GOVERNANCE_RULE_SEARCH_LIMIT_EXCEEDS> => C<16>
 
-=item * C<GOVERNANCE_RULE_ERRORS> => C<17>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::GOVERNANCE_RULE_ERRORS> => C<17>
 
-=item * C<GOVERNANCE_RULE_PROCESSING> => C<18>
+=item * C<Google::Cloud::Dataplex::V1::Logs::GovernanceEvent::EventType::GOVERNANCE_RULE_PROCESSING> => C<18>
 
 =back
 
@@ -1511,61 +1720,69 @@ metadata.
 
 =back
 
-=head3 Enum: DataScanEvent::ScanType
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::DataScanEvent::ScanType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::ScanType> (e.g. C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::ScanType::SCAN_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCAN_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::ScanType::SCAN_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DATA_PROFILE> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::ScanType::DATA_PROFILE> => C<1>
 
-=item * C<DATA_QUALITY> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::ScanType::DATA_QUALITY> => C<2>
 
-=item * C<DATA_DISCOVERY> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::ScanType::DATA_DISCOVERY> => C<4>
 
 =back
 
-=head3 Enum: DataScanEvent::State
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::DataScanEvent::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::State> (e.g. C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STARTED> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::State::STARTED> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::State::FAILED> => C<3>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::State::CANCELLED> => C<4>
 
-=item * C<CREATED> => C<5>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::State::CREATED> => C<5>
 
 =back
 
-=head3 Enum: DataScanEvent::Trigger
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Trigger
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Trigger> (e.g. C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Trigger::TRIGGER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRIGGER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Trigger::TRIGGER_UNSPECIFIED> => C<0>
 
-=item * C<ON_DEMAND> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Trigger::ON_DEMAND> => C<1>
 
-=item * C<SCHEDULE> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Trigger::SCHEDULE> => C<2>
 
-=item * C<ONE_TIME> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Trigger::ONE_TIME> => C<3>
 
 =back
 
-=head3 Enum: DataScanEvent::Scope
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Scope
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Scope> (e.g. C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Scope::SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Scope::SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<FULL> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Scope::FULL> => C<1>
 
-=item * C<INCREMENTAL> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataScanEvent::Scope::INCREMENTAL> => C<2>
 
 =back
 
@@ -1663,55 +1880,61 @@ This field is only valid for SQL assertion rules.
 
 =back
 
-=head3 Enum: DataQualityScanRuleResult::RuleType
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType> (e.g. C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType::RULE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RULE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType::RULE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NON_NULL_EXPECTATION> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType::NON_NULL_EXPECTATION> => C<1>
 
-=item * C<RANGE_EXPECTATION> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType::RANGE_EXPECTATION> => C<2>
 
-=item * C<REGEX_EXPECTATION> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType::REGEX_EXPECTATION> => C<3>
 
-=item * C<ROW_CONDITION_EXPECTATION> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType::ROW_CONDITION_EXPECTATION> => C<4>
 
-=item * C<SET_EXPECTATION> => C<5>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType::SET_EXPECTATION> => C<5>
 
-=item * C<STATISTIC_RANGE_EXPECTATION> => C<6>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType::STATISTIC_RANGE_EXPECTATION> => C<6>
 
-=item * C<TABLE_CONDITION_EXPECTATION> => C<7>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType::TABLE_CONDITION_EXPECTATION> => C<7>
 
-=item * C<UNIQUENESS_EXPECTATION> => C<8>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType::UNIQUENESS_EXPECTATION> => C<8>
 
-=item * C<SQL_ASSERTION> => C<9>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType::SQL_ASSERTION> => C<9>
 
-=item * C<TEMPLATE_REFERENCE> => C<10>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::RuleType::TEMPLATE_REFERENCE> => C<10>
 
 =back
 
-=head3 Enum: DataQualityScanRuleResult::EvaluationType
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::EvaluationType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::EvaluationType> (e.g. C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::EvaluationType::EVALUATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVALUATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::EvaluationType::EVALUATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PER_ROW> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::EvaluationType::PER_ROW> => C<1>
 
-=item * C<AGGREGATE> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::EvaluationType::AGGREGATE> => C<2>
 
 =back
 
-=head3 Enum: DataQualityScanRuleResult::Result
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::Result
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::Result> (e.g. C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::Result::RESULT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESULT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::Result::RESULT_UNSPECIFIED> => C<0>
 
-=item * C<PASSED> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::Result::PASSED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::DataQualityScanRuleResult::Result::FAILED> => C<2>
 
 =back
 
@@ -1745,29 +1968,31 @@ Name of the resource.
 
 =back
 
-=head3 Enum: BusinessGlossaryEvent::EventType
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType> (e.g. C<Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GLOSSARY_CREATE> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType::GLOSSARY_CREATE> => C<1>
 
-=item * C<GLOSSARY_UPDATE> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType::GLOSSARY_UPDATE> => C<2>
 
-=item * C<GLOSSARY_DELETE> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType::GLOSSARY_DELETE> => C<3>
 
-=item * C<GLOSSARY_CATEGORY_CREATE> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType::GLOSSARY_CATEGORY_CREATE> => C<4>
 
-=item * C<GLOSSARY_CATEGORY_UPDATE> => C<5>
+=item * C<Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType::GLOSSARY_CATEGORY_UPDATE> => C<5>
 
-=item * C<GLOSSARY_CATEGORY_DELETE> => C<6>
+=item * C<Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType::GLOSSARY_CATEGORY_DELETE> => C<6>
 
-=item * C<GLOSSARY_TERM_CREATE> => C<7>
+=item * C<Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType::GLOSSARY_TERM_CREATE> => C<7>
 
-=item * C<GLOSSARY_TERM_UPDATE> => C<8>
+=item * C<Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType::GLOSSARY_TERM_UPDATE> => C<8>
 
-=item * C<GLOSSARY_TERM_DELETE> => C<9>
+=item * C<Google::Cloud::Dataplex::V1::Logs::BusinessGlossaryEvent::EventType::GLOSSARY_TERM_DELETE> => C<9>
 
 =back
 
@@ -1801,15 +2026,17 @@ Name of the resource.
 
 =back
 
-=head3 Enum: EntryLinkEvent::EventType
+=head3 Enum: Google::Cloud::Dataplex::V1::Logs::EntryLinkEvent::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Logs::EntryLinkEvent::EventType> (e.g. C<Google::Cloud::Dataplex::V1::Logs::EntryLinkEvent::EventType::EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Logs::EntryLinkEvent::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ENTRY_LINK_CREATE> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Logs::EntryLinkEvent::EventType::ENTRY_LINK_CREATE> => C<1>
 
-=item * C<ENTRY_LINK_DELETE> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Logs::EntryLinkEvent::EventType::ENTRY_LINK_DELETE> => C<2>
 
 =back
 

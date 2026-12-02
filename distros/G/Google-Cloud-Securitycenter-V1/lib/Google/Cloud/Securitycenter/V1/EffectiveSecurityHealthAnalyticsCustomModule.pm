@@ -108,7 +108,15 @@ EOF
     # Field: enablement_state Type: 14 (.google.cloud.securitycenter.v1.EffectiveSecurityHealthAnalyticsCustomModule.EnablementState)
     # Field: display_name Type: 9 ()
 
-# Enum: EffectiveSecurityHealthAnalyticsCustomModule::EnablementState
+# Enum: Google::Cloud::Securitycenter::V1::EffectiveSecurityHealthAnalyticsCustomModule::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState
+{
+    package Google::Cloud::Securitycenter::V1::EffectiveSecurityHealthAnalyticsCustomModule::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState;
+    use constant {
+        ENABLEMENT_STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $EffectiveSecurityHealthAnalyticsCustomModule_ENABLEMENT_STATE_UNSPECIFIED = 0;
 our $EffectiveSecurityHealthAnalyticsCustomModule_ENABLED = 1;
 our $EffectiveSecurityHealthAnalyticsCustomModule_DISABLED = 2;
@@ -205,15 +213,17 @@ alphanumeric characters or underscores only.
 
 =back
 
-=head3 Enum: EffectiveSecurityHealthAnalyticsCustomModule::EnablementState
+=head3 Enum: Google::Cloud::Securitycenter::V1::EffectiveSecurityHealthAnalyticsCustomModule::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V1::EffectiveSecurityHealthAnalyticsCustomModule::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState> (e.g. C<Google::Cloud::Securitycenter::V1::EffectiveSecurityHealthAnalyticsCustomModule::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENABLEMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V1::EffectiveSecurityHealthAnalyticsCustomModule::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Securitycenter::V1::EffectiveSecurityHealthAnalyticsCustomModule::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Securitycenter::V1::EffectiveSecurityHealthAnalyticsCustomModule::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState::DISABLED> => C<2>
 
 =back
 

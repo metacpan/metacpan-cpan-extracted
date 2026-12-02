@@ -404,38 +404,95 @@ EOF
     # Field: firestore_data_access_mode Type: 14 (.google.firestore.admin.v1.Database.DataAccessMode)
     # Field: mongodb_compatible_data_access_mode Type: 14 (.google.firestore.admin.v1.Database.DataAccessMode)
 
-# Enum: Database::DatabaseType
+# Enum: Google::Firestore::Admin::V1::Database::Database::DatabaseType
+{
+    package Google::Firestore::Admin::V1::Database::Database::DatabaseType;
+    use constant {
+        DATABASE_TYPE_UNSPECIFIED => 0,
+        FIRESTORE_NATIVE => 1,
+        DATASTORE_MODE => 2,
+    };
+}
 our $Database_DATABASE_TYPE_UNSPECIFIED = 0;
 our $Database_FIRESTORE_NATIVE = 1;
 our $Database_DATASTORE_MODE = 2;
 
-# Enum: Database::ConcurrencyMode
+# Enum: Google::Firestore::Admin::V1::Database::Database::ConcurrencyMode
+{
+    package Google::Firestore::Admin::V1::Database::Database::ConcurrencyMode;
+    use constant {
+        CONCURRENCY_MODE_UNSPECIFIED => 0,
+        OPTIMISTIC => 1,
+        PESSIMISTIC => 2,
+        OPTIMISTIC_WITH_ENTITY_GROUPS => 3,
+    };
+}
 our $Database_CONCURRENCY_MODE_UNSPECIFIED = 0;
 our $Database_OPTIMISTIC = 1;
 our $Database_PESSIMISTIC = 2;
 our $Database_OPTIMISTIC_WITH_ENTITY_GROUPS = 3;
 
-# Enum: Database::PointInTimeRecoveryEnablement
+# Enum: Google::Firestore::Admin::V1::Database::Database::PointInTimeRecoveryEnablement
+{
+    package Google::Firestore::Admin::V1::Database::Database::PointInTimeRecoveryEnablement;
+    use constant {
+        POINT_IN_TIME_RECOVERY_ENABLEMENT_UNSPECIFIED => 0,
+        POINT_IN_TIME_RECOVERY_ENABLED => 1,
+        POINT_IN_TIME_RECOVERY_DISABLED => 2,
+    };
+}
 our $Database_POINT_IN_TIME_RECOVERY_ENABLEMENT_UNSPECIFIED = 0;
 our $Database_POINT_IN_TIME_RECOVERY_ENABLED = 1;
 our $Database_POINT_IN_TIME_RECOVERY_DISABLED = 2;
 
-# Enum: Database::AppEngineIntegrationMode
+# Enum: Google::Firestore::Admin::V1::Database::Database::AppEngineIntegrationMode
+{
+    package Google::Firestore::Admin::V1::Database::Database::AppEngineIntegrationMode;
+    use constant {
+        APP_ENGINE_INTEGRATION_MODE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $Database_APP_ENGINE_INTEGRATION_MODE_UNSPECIFIED = 0;
 our $Database_ENABLED = 1;
 our $Database_DISABLED = 2;
 
-# Enum: Database::DeleteProtectionState
+# Enum: Google::Firestore::Admin::V1::Database::Database::DeleteProtectionState
+{
+    package Google::Firestore::Admin::V1::Database::Database::DeleteProtectionState;
+    use constant {
+        DELETE_PROTECTION_STATE_UNSPECIFIED => 0,
+        DELETE_PROTECTION_DISABLED => 1,
+        DELETE_PROTECTION_ENABLED => 2,
+    };
+}
 our $Database_DELETE_PROTECTION_STATE_UNSPECIFIED = 0;
 our $Database_DELETE_PROTECTION_DISABLED = 1;
 our $Database_DELETE_PROTECTION_ENABLED = 2;
 
-# Enum: Database::DatabaseEdition
+# Enum: Google::Firestore::Admin::V1::Database::Database::DatabaseEdition
+{
+    package Google::Firestore::Admin::V1::Database::Database::DatabaseEdition;
+    use constant {
+        DATABASE_EDITION_UNSPECIFIED => 0,
+        STANDARD => 1,
+        ENTERPRISE => 2,
+    };
+}
 our $Database_DATABASE_EDITION_UNSPECIFIED = 0;
 our $Database_STANDARD = 1;
 our $Database_ENTERPRISE = 2;
 
-# Enum: Database::DataAccessMode
+# Enum: Google::Firestore::Admin::V1::Database::Database::DataAccessMode
+{
+    package Google::Firestore::Admin::V1::Database::Database::DataAccessMode;
+    use constant {
+        DATA_ACCESS_MODE_UNSPECIFIED => 0,
+        DATA_ACCESS_MODE_ENABLED => 1,
+        DATA_ACCESS_MODE_DISABLED => 2,
+    };
+}
 our $Database_DATA_ACCESS_MODE_UNSPECIFIED = 0;
 our $Database_DATA_ACCESS_MODE_ENABLED = 1;
 our $Database_DATA_ACCESS_MODE_DISABLED = 2;
@@ -691,89 +748,103 @@ DATA_ACCESS_MODE_DISABLED for Standard Edition.
 
 =back
 
-=head3 Enum: Database::DatabaseType
+=head3 Enum: Google::Firestore::Admin::V1::Database::Database::DatabaseType
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Database::Database::DatabaseType> (e.g. C<Google::Firestore::Admin::V1::Database::Database::DatabaseType::DATABASE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABASE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::Admin::V1::Database::Database::DatabaseType::DATABASE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FIRESTORE_NATIVE> => C<1>
+=item * C<Google::Firestore::Admin::V1::Database::Database::DatabaseType::FIRESTORE_NATIVE> => C<1>
 
-=item * C<DATASTORE_MODE> => C<2>
+=item * C<Google::Firestore::Admin::V1::Database::Database::DatabaseType::DATASTORE_MODE> => C<2>
 
 =back
 
-=head3 Enum: Database::ConcurrencyMode
+=head3 Enum: Google::Firestore::Admin::V1::Database::Database::ConcurrencyMode
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Database::Database::ConcurrencyMode> (e.g. C<Google::Firestore::Admin::V1::Database::Database::ConcurrencyMode::CONCURRENCY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONCURRENCY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::Admin::V1::Database::Database::ConcurrencyMode::CONCURRENCY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<OPTIMISTIC> => C<1>
+=item * C<Google::Firestore::Admin::V1::Database::Database::ConcurrencyMode::OPTIMISTIC> => C<1>
 
-=item * C<PESSIMISTIC> => C<2>
+=item * C<Google::Firestore::Admin::V1::Database::Database::ConcurrencyMode::PESSIMISTIC> => C<2>
 
-=item * C<OPTIMISTIC_WITH_ENTITY_GROUPS> => C<3>
+=item * C<Google::Firestore::Admin::V1::Database::Database::ConcurrencyMode::OPTIMISTIC_WITH_ENTITY_GROUPS> => C<3>
 
 =back
 
-=head3 Enum: Database::PointInTimeRecoveryEnablement
+=head3 Enum: Google::Firestore::Admin::V1::Database::Database::PointInTimeRecoveryEnablement
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Database::Database::PointInTimeRecoveryEnablement> (e.g. C<Google::Firestore::Admin::V1::Database::Database::PointInTimeRecoveryEnablement::POINT_IN_TIME_RECOVERY_ENABLEMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POINT_IN_TIME_RECOVERY_ENABLEMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::Admin::V1::Database::Database::PointInTimeRecoveryEnablement::POINT_IN_TIME_RECOVERY_ENABLEMENT_UNSPECIFIED> => C<0>
 
-=item * C<POINT_IN_TIME_RECOVERY_ENABLED> => C<1>
+=item * C<Google::Firestore::Admin::V1::Database::Database::PointInTimeRecoveryEnablement::POINT_IN_TIME_RECOVERY_ENABLED> => C<1>
 
-=item * C<POINT_IN_TIME_RECOVERY_DISABLED> => C<2>
+=item * C<Google::Firestore::Admin::V1::Database::Database::PointInTimeRecoveryEnablement::POINT_IN_TIME_RECOVERY_DISABLED> => C<2>
 
 =back
 
-=head3 Enum: Database::AppEngineIntegrationMode
+=head3 Enum: Google::Firestore::Admin::V1::Database::Database::AppEngineIntegrationMode
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Database::Database::AppEngineIntegrationMode> (e.g. C<Google::Firestore::Admin::V1::Database::Database::AppEngineIntegrationMode::APP_ENGINE_INTEGRATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<APP_ENGINE_INTEGRATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::Admin::V1::Database::Database::AppEngineIntegrationMode::APP_ENGINE_INTEGRATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Firestore::Admin::V1::Database::Database::AppEngineIntegrationMode::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Firestore::Admin::V1::Database::Database::AppEngineIntegrationMode::DISABLED> => C<2>
 
 =back
 
-=head3 Enum: Database::DeleteProtectionState
+=head3 Enum: Google::Firestore::Admin::V1::Database::Database::DeleteProtectionState
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Database::Database::DeleteProtectionState> (e.g. C<Google::Firestore::Admin::V1::Database::Database::DeleteProtectionState::DELETE_PROTECTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DELETE_PROTECTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::Admin::V1::Database::Database::DeleteProtectionState::DELETE_PROTECTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<DELETE_PROTECTION_DISABLED> => C<1>
+=item * C<Google::Firestore::Admin::V1::Database::Database::DeleteProtectionState::DELETE_PROTECTION_DISABLED> => C<1>
 
-=item * C<DELETE_PROTECTION_ENABLED> => C<2>
+=item * C<Google::Firestore::Admin::V1::Database::Database::DeleteProtectionState::DELETE_PROTECTION_ENABLED> => C<2>
 
 =back
 
-=head3 Enum: Database::DatabaseEdition
+=head3 Enum: Google::Firestore::Admin::V1::Database::Database::DatabaseEdition
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Database::Database::DatabaseEdition> (e.g. C<Google::Firestore::Admin::V1::Database::Database::DatabaseEdition::DATABASE_EDITION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABASE_EDITION_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::Admin::V1::Database::Database::DatabaseEdition::DATABASE_EDITION_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Firestore::Admin::V1::Database::Database::DatabaseEdition::STANDARD> => C<1>
 
-=item * C<ENTERPRISE> => C<2>
+=item * C<Google::Firestore::Admin::V1::Database::Database::DatabaseEdition::ENTERPRISE> => C<2>
 
 =back
 
-=head3 Enum: Database::DataAccessMode
+=head3 Enum: Google::Firestore::Admin::V1::Database::Database::DataAccessMode
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Database::Database::DataAccessMode> (e.g. C<Google::Firestore::Admin::V1::Database::Database::DataAccessMode::DATA_ACCESS_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_ACCESS_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::Admin::V1::Database::Database::DataAccessMode::DATA_ACCESS_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DATA_ACCESS_MODE_ENABLED> => C<1>
+=item * C<Google::Firestore::Admin::V1::Database::Database::DataAccessMode::DATA_ACCESS_MODE_ENABLED> => C<1>
 
-=item * C<DATA_ACCESS_MODE_DISABLED> => C<2>
+=item * C<Google::Firestore::Admin::V1::Database::Database::DataAccessMode::DATA_ACCESS_MODE_DISABLED> => C<2>
 
 =back
 

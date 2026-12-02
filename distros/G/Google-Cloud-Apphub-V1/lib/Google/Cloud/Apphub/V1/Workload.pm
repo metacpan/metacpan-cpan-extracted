@@ -193,7 +193,17 @@ EOF
     # Field: uid Type: 9 ()
     # Field: state Type: 14 (.google.cloud.apphub.v1.Workload.State)
 
-# Enum: Workload::State
+# Enum: Google::Cloud::Apphub::V1::Workload::Workload::State
+{
+    package Google::Cloud::Apphub::V1::Workload::Workload::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        DETACHED => 4,
+    };
+}
 our $Workload_STATE_UNSPECIFIED = 0;
 our $Workload_CREATING = 1;
 our $Workload_ACTIVE = 2;
@@ -345,19 +355,21 @@ Output only. Workload state.
 
 =back
 
-=head3 Enum: Workload::State
+=head3 Enum: Google::Cloud::Apphub::V1::Workload::Workload::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apphub::V1::Workload::Workload::State> (e.g. C<Google::Cloud::Apphub::V1::Workload::Workload::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apphub::V1::Workload::Workload::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Apphub::V1::Workload::Workload::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Apphub::V1::Workload::Workload::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Apphub::V1::Workload::Workload::State::DELETING> => C<3>
 
-=item * C<DETACHED> => C<4>
+=item * C<Google::Cloud::Apphub::V1::Workload::Workload::State::DETACHED> => C<4>
 
 =back
 

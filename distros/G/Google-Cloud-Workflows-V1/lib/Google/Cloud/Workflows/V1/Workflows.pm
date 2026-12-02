@@ -445,6 +445,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Workflows::V1::Workflows::ExecutionHistoryLevel ===
+{
+    package Google::Cloud::Workflows::V1::Workflows::ExecutionHistoryLevel;
+    use constant {
+        EXECUTION_HISTORY_LEVEL_UNSPECIFIED => 0,
+        EXECUTION_HISTORY_BASIC => 1,
+        EXECUTION_HISTORY_DETAILED => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Workflows::V1::Workflows::Workflow ===
@@ -469,12 +479,29 @@ EOF
     # Field: crypto_key_version Type: 9 ()
     # Field: tags Type: 11 (.google.cloud.workflows.v1.Workflow.TagsEntry)
 
-# Enum: Workflow::State
+# Enum: Google::Cloud::Workflows::V1::Workflows::Workflow::State
+{
+    package Google::Cloud::Workflows::V1::Workflows::Workflow::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        UNAVAILABLE => 2,
+    };
+}
 our $Workflow_STATE_UNSPECIFIED = 0;
 our $Workflow_ACTIVE = 1;
 our $Workflow_UNAVAILABLE = 2;
 
-# Enum: Workflow::CallLogLevel
+# Enum: Google::Cloud::Workflows::V1::Workflows::Workflow::CallLogLevel
+{
+    package Google::Cloud::Workflows::V1::Workflows::Workflow::CallLogLevel;
+    use constant {
+        CALL_LOG_LEVEL_UNSPECIFIED => 0,
+        LOG_ALL_CALLS => 1,
+        LOG_ERRORS_ONLY => 2,
+        LOG_NONE => 3,
+    };
+}
 our $Workflow_CALL_LOG_LEVEL_UNSPECIFIED = 0;
 our $Workflow_LOG_ALL_CALLS = 1;
 our $Workflow_LOG_ERRORS_ONLY = 2;
@@ -535,22 +562,6 @@ our $Workflow_LOG_NONE = 3;
 
 # === Service Client: Google::Cloud::Workflows::V1::Workflows::WorkflowsClient ===
 package Google::Cloud::Workflows::V1::Workflows::WorkflowsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Workflows::V1::Workflows::WorkflowsClient
-
-Client stub representing the remote C<Workflows> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<workflows.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -680,11 +691,78 @@ Google::Cloud::Workflows::V1::Workflows - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Workflows::V1::Workflows::WorkflowsClient->new();
+    my $resp   = $client->list_workflows($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/workflows/v1/workflows.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Workflows::V1::Workflows::WorkflowsClient
+
+gRPC client stub for C<google.cloud.workflows.v1.Workflows> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Workflows::V1::Workflows::WorkflowsClient->new(
+        target      => 'workflows.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_workflows>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workflows.v1.Workflows.ListWorkflows>.
+Accepts a C<Google::Cloud::Workflows::V1::Workflows::ListWorkflowsRequest> object (or hashref) and returns a C<Google::Cloud::Workflows::V1::Workflows::ListWorkflowsResponse> object.
+
+=item * B<get_workflow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workflows.v1.Workflows.GetWorkflow>.
+Accepts a C<Google::Cloud::Workflows::V1::Workflows::GetWorkflowRequest> object (or hashref) and returns a C<Google::Cloud::Workflows::V1::Workflows::Workflow> object.
+
+=item * B<create_workflow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workflows.v1.Workflows.CreateWorkflow>.
+Accepts a C<Google::Cloud::Workflows::V1::Workflows::CreateWorkflowRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_workflow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workflows.v1.Workflows.DeleteWorkflow>.
+Accepts a C<Google::Cloud::Workflows::V1::Workflows::DeleteWorkflowRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_workflow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workflows.v1.Workflows.UpdateWorkflow>.
+Accepts a C<Google::Cloud::Workflows::V1::Workflows::UpdateWorkflowRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_workflow_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workflows.v1.Workflows.ListWorkflowRevisions>.
+Accepts a C<Google::Cloud::Workflows::V1::Workflows::ListWorkflowRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Workflows::V1::Workflows::ListWorkflowRevisionsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Workflows::V1::Workflows::ExecutionHistoryLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Workflows::V1::Workflows::ExecutionHistoryLevel> (e.g. C<Google::Cloud::Workflows::V1::Workflows::ExecutionHistoryLevel::EXECUTION_HISTORY_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Workflows::V1::Workflows::ExecutionHistoryLevel::EXECUTION_HISTORY_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Workflows::V1::Workflows::ExecutionHistoryLevel::EXECUTION_HISTORY_BASIC> => C<1>
+
+=item * C<Google::Cloud::Workflows::V1::Workflows::ExecutionHistoryLevel::EXECUTION_HISTORY_DETAILED> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -871,29 +949,33 @@ Optional. Input only. Immutable. Tags associated with this workflow.
 
 =back
 
-=head3 Enum: Workflow::State
+=head3 Enum: Google::Cloud::Workflows::V1::Workflows::Workflow::State
+
+Enum values are exposed as constants in C<Google::Cloud::Workflows::V1::Workflows::Workflow::State> (e.g. C<Google::Cloud::Workflows::V1::Workflows::Workflow::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workflows::V1::Workflows::Workflow::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Workflows::V1::Workflows::Workflow::State::ACTIVE> => C<1>
 
-=item * C<UNAVAILABLE> => C<2>
+=item * C<Google::Cloud::Workflows::V1::Workflows::Workflow::State::UNAVAILABLE> => C<2>
 
 =back
 
-=head3 Enum: Workflow::CallLogLevel
+=head3 Enum: Google::Cloud::Workflows::V1::Workflows::Workflow::CallLogLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Workflows::V1::Workflows::Workflow::CallLogLevel> (e.g. C<Google::Cloud::Workflows::V1::Workflows::Workflow::CallLogLevel::CALL_LOG_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CALL_LOG_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workflows::V1::Workflows::Workflow::CallLogLevel::CALL_LOG_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<LOG_ALL_CALLS> => C<1>
+=item * C<Google::Cloud::Workflows::V1::Workflows::Workflow::CallLogLevel::LOG_ALL_CALLS> => C<1>
 
-=item * C<LOG_ERRORS_ONLY> => C<2>
+=item * C<Google::Cloud::Workflows::V1::Workflows::Workflow::CallLogLevel::LOG_ERRORS_ONLY> => C<2>
 
-=item * C<LOG_NONE> => C<3>
+=item * C<Google::Cloud::Workflows::V1::Workflows::Workflow::CallLogLevel::LOG_NONE> => C<3>
 
 =back
 

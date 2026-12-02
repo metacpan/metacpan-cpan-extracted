@@ -1459,8 +1459,7 @@ subtest 'end-to-end: validators hashref required croaks when key absent from con
 # ===========================================================================
 
 subtest 'end-to-end: TOML file loaded from config_dirs' => sub {
-	plan skip_all => 'TOML::Tiny not installed'
-		unless eval { require TOML::Tiny; 1 };
+	test_needs 'TOML::Tiny';
 
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, 'base.toml',
@@ -1474,8 +1473,7 @@ subtest 'end-to-end: TOML file loaded from config_dirs' => sub {
 };
 
 subtest 'end-to-end: TOML file coexists with YAML in the same directory' => sub {
-	plan skip_all => 'TOML::Tiny not installed'
-		unless eval { require TOML::Tiny; 1 };
+	test_needs 'TOML::Tiny';
 
 	my $dir = tempdir(CLEANUP => 1);
 	_write_file($dir, $YAML_BASE, "source: yaml\ntimeout: $EXPECTED_TIMEOUT\n");
@@ -1497,8 +1495,7 @@ subtest 'end-to-end: TOML file coexists with YAML in the same directory' => sub 
 # ===========================================================================
 
 subtest 'end-to-end: Config::Checker accepts structurally valid config' => sub {
-	plan skip_all => 'Config::Checker not installed'
-		unless eval { require Config::Checker; 1 };
+	test_needs 'Config::Checker';
 
 	# Suppress the spurious "uninitialized value $where" warning from Config::Checker.
 	local $SIG{__WARN__} = sub {
@@ -1524,9 +1521,8 @@ subtest 'end-to-end: Config::Checker accepts structurally valid config' => sub {
 # here are skipped together when CryptX is absent.
 # ===========================================================================
 
-SKIP: {
-	skip 'CryptX (Crypt::AuthEnc::GCM) not installed', 3
-		unless eval { require Crypt::AuthEnc::GCM; 1 };
+subtest 'requires Crypt::AuthEnc::GCM' => sub {
+	test_needs 'Crypt::AuthEnc::GCM';
 
 	Readonly::Scalar my $HEX_KEY  => 'a' x 64;
 	Readonly::Scalar my $WRONG_KEY => 'b' x 64;
@@ -1592,6 +1588,6 @@ SKIP: {
 			);
 		} qr/.+/, 'decryption with wrong key causes croak';
 	};
-}
+};
 
 done_testing();

@@ -539,7 +539,15 @@ EOF
     # Field: etag Type: 9 ()
     # Field: labels Type: 11 (.google.cloud.resourcemanager.v3.Project.LabelsEntry)
 
-# Enum: Project::State
+# Enum: Google::Cloud::Resourcemanager::V3::Projects::Project::State
+{
+    package Google::Cloud::Resourcemanager::V3::Projects::Project::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        DELETE_REQUESTED => 2,
+    };
+}
 our $Project_STATE_UNSPECIFIED = 0;
 our $Project_ACTIVE = 1;
 our $Project_DELETE_REQUESTED = 2;
@@ -613,22 +621,6 @@ our $Project_DELETE_REQUESTED = 2;
 
 # === Service Client: Google::Cloud::Resourcemanager::V3::Projects::ProjectsClient ===
 package Google::Cloud::Resourcemanager::V3::Projects::ProjectsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Resourcemanager::V3::Projects::ProjectsClient
-
-Client stub representing the remote C<Projects> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<resourcemanager.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -823,11 +815,87 @@ Google::Cloud::Resourcemanager::V3::Projects - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Resourcemanager::V3::Projects::ProjectsClient->new();
+    my $resp   = $client->get_project($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/resourcemanager/v3/projects.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Resourcemanager::V3::Projects::ProjectsClient
+
+gRPC client stub for C<google.cloud.resourcemanager.v3.Projects> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Resourcemanager::V3::Projects::ProjectsClient->new(
+        target      => 'resourcemanager.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.Projects.GetProject>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::Projects::GetProjectRequest> object (or hashref) and returns a C<Google::Cloud::Resourcemanager::V3::Projects::Project> object.
+
+=item * B<list_projects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.Projects.ListProjects>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::Projects::ListProjectsRequest> object (or hashref) and returns a C<Google::Cloud::Resourcemanager::V3::Projects::ListProjectsResponse> object.
+
+=item * B<search_projects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.Projects.SearchProjects>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::Projects::SearchProjectsRequest> object (or hashref) and returns a C<Google::Cloud::Resourcemanager::V3::Projects::SearchProjectsResponse> object.
+
+=item * B<create_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.Projects.CreateProject>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::Projects::CreateProjectRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.Projects.UpdateProject>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::Projects::UpdateProjectRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<move_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.Projects.MoveProject>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::Projects::MoveProjectRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.Projects.DeleteProject>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::Projects::DeleteProjectRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<undelete_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.Projects.UndeleteProject>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::Projects::UndeleteProjectRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.Projects.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.Projects.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.Projects.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -934,15 +1002,17 @@ Example: `"myBusinessDimension" : "businessValue"`
 
 =back
 
-=head3 Enum: Project::State
+=head3 Enum: Google::Cloud::Resourcemanager::V3::Projects::Project::State
+
+Enum values are exposed as constants in C<Google::Cloud::Resourcemanager::V3::Projects::Project::State> (e.g. C<Google::Cloud::Resourcemanager::V3::Projects::Project::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Resourcemanager::V3::Projects::Project::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Resourcemanager::V3::Projects::Project::State::ACTIVE> => C<1>
 
-=item * C<DELETE_REQUESTED> => C<2>
+=item * C<Google::Cloud::Resourcemanager::V3::Projects::Project::State::DELETE_REQUESTED> => C<2>
 
 =back
 

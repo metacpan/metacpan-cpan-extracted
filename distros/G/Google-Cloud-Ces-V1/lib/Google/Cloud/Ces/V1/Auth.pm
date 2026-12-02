@@ -199,7 +199,15 @@ EOF
     # Field: api_key_secret_version Type: 9 ()
     # Field: request_location Type: 14 (.google.cloud.ces.v1.ApiKeyConfig.RequestLocation)
 
-# Enum: ApiKeyConfig::RequestLocation
+# Enum: Google::Cloud::Ces::V1::Auth::ApiKeyConfig::RequestLocation
+{
+    package Google::Cloud::Ces::V1::Auth::ApiKeyConfig::RequestLocation;
+    use constant {
+        REQUEST_LOCATION_UNSPECIFIED => 0,
+        HEADER => 1,
+        QUERY_STRING => 2,
+    };
+}
 our $ApiKeyConfig_REQUEST_LOCATION_UNSPECIFIED = 0;
 our $ApiKeyConfig_HEADER = 1;
 our $ApiKeyConfig_QUERY_STRING = 2;
@@ -212,7 +220,14 @@ our $ApiKeyConfig_QUERY_STRING = 2;
     # Field: token_endpoint Type: 9 ()
     # Field: scopes Type: 9 ()
 
-# Enum: OAuthConfig::OauthGrantType
+# Enum: Google::Cloud::Ces::V1::Auth::OAuthConfig::OauthGrantType
+{
+    package Google::Cloud::Ces::V1::Auth::OAuthConfig::OauthGrantType;
+    use constant {
+        OAUTH_GRANT_TYPE_UNSPECIFIED => 0,
+        CLIENT_CREDENTIAL => 1,
+    };
+}
 our $OAuthConfig_OAUTH_GRANT_TYPE_UNSPECIFIED = 0;
 our $OAuthConfig_CLIENT_CREDENTIAL = 1;
 
@@ -316,15 +331,17 @@ Required. Key location in the request.
 
 =back
 
-=head3 Enum: ApiKeyConfig::RequestLocation
+=head3 Enum: Google::Cloud::Ces::V1::Auth::ApiKeyConfig::RequestLocation
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::Auth::ApiKeyConfig::RequestLocation> (e.g. C<Google::Cloud::Ces::V1::Auth::ApiKeyConfig::RequestLocation::REQUEST_LOCATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REQUEST_LOCATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::Auth::ApiKeyConfig::RequestLocation::REQUEST_LOCATION_UNSPECIFIED> => C<0>
 
-=item * C<HEADER> => C<1>
+=item * C<Google::Cloud::Ces::V1::Auth::ApiKeyConfig::RequestLocation::HEADER> => C<1>
 
-=item * C<QUERY_STRING> => C<2>
+=item * C<Google::Cloud::Ces::V1::Auth::ApiKeyConfig::RequestLocation::QUERY_STRING> => C<2>
 
 =back
 
@@ -377,13 +394,15 @@ Optional. The OAuth scopes to grant.
 
 =back
 
-=head3 Enum: OAuthConfig::OauthGrantType
+=head3 Enum: Google::Cloud::Ces::V1::Auth::OAuthConfig::OauthGrantType
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::Auth::OAuthConfig::OauthGrantType> (e.g. C<Google::Cloud::Ces::V1::Auth::OAuthConfig::OauthGrantType::OAUTH_GRANT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OAUTH_GRANT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::Auth::OAuthConfig::OauthGrantType::OAUTH_GRANT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLIENT_CREDENTIAL> => C<1>
+=item * C<Google::Cloud::Ces::V1::Auth::OAuthConfig::OauthGrantType::CLIENT_CREDENTIAL> => C<1>
 
 =back
 

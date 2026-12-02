@@ -70,6 +70,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Spanner::Admin::Instance::V1::Common::FulfillmentPeriod ===
+{
+    package Google::Spanner::Admin::Instance::V1::Common::FulfillmentPeriod;
+    use constant {
+        FULFILLMENT_PERIOD_UNSPECIFIED => 0,
+        FULFILLMENT_PERIOD_NORMAL => 1,
+        FULFILLMENT_PERIOD_EXTENDED => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Spanner::Admin::Instance::V1::Common::OperationProgress ===
@@ -117,6 +127,22 @@ Google::Spanner::Admin::Instance::V1::Common - Compiled Protocol Buffers message
 Auto-generated L<Protobuf> message classes compiled from C<google/spanner/admin/instance/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Spanner::Admin::Instance::V1::Common::FulfillmentPeriod
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Instance::V1::Common::FulfillmentPeriod> (e.g. C<Google::Spanner::Admin::Instance::V1::Common::FulfillmentPeriod::FULFILLMENT_PERIOD_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Spanner::Admin::Instance::V1::Common::FulfillmentPeriod::FULFILLMENT_PERIOD_UNSPECIFIED> => C<0>
+
+=item * C<Google::Spanner::Admin::Instance::V1::Common::FulfillmentPeriod::FULFILLMENT_PERIOD_NORMAL> => C<1>
+
+=item * C<Google::Spanner::Admin::Instance::V1::Common::FulfillmentPeriod::FULFILLMENT_PERIOD_EXTENDED> => C<2>
+
+=back
 
 =head1 MESSAGES
 

@@ -13,10 +13,10 @@ use Google::Api::Common;
 use Google::Iam::V1::Options;
 use Google::Iam::V1::Policy;
 use Google::Iam::V1::ResourcePolicyMember;
-use Google::Iam::V1::IamPolicy;
 use Google::Iam::V1::Logging::AuditData;
+use Google::Iam::V1::IamPolicy;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

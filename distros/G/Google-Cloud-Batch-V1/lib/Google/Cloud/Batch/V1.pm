@@ -15,7 +15,7 @@ use Google::Cloud::Batch::V1::Task;
 use Google::Cloud::Batch::V1::Job;
 use Google::Cloud::Batch::V1::Batch;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

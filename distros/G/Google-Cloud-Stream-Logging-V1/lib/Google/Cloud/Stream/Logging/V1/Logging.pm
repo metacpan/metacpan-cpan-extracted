@@ -176,6 +176,57 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Stream::Logging::V1::Logging::OperationEventType ===
+{
+    package Google::Cloud::Stream::Logging::V1::Logging::OperationEventType;
+    use constant {
+        OPERATION_EVENT_TYPE_UNSPECIFIED => 0,
+        OPERATION_EVENT_CREATE_CONTENT_STARTED => 1,
+        OPERATION_EVENT_CREATE_CONTENT_ENDED => 2,
+        OPERATION_EVENT_BUILD_CONTENT_STARTED => 3,
+        OPERATION_EVENT_BUILD_CONTENT_ENDED => 4,
+        OPERATION_EVENT_UPDATE_CONTENT_STARTED => 5,
+        OPERATION_EVENT_UPDATE_CONTENT_ENDED => 6,
+        OPERATION_EVENT_DELETE_CONTENT_STARTED => 7,
+        OPERATION_EVENT_DELETE_CONTENT_ENDED => 8,
+        OPERATION_EVENT_CREATE_INSTANCE_STARTED => 9,
+        OPERATION_EVENT_CREATE_INSTANCE_ENDED => 10,
+        OPERATION_EVENT_UPDATE_INSTANCE_STARTED => 11,
+        OPERATION_EVENT_UPDATE_INSTANCE_ENDED => 12,
+        OPERATION_EVENT_DELETE_INSTANCE_STARTED => 13,
+        OPERATION_EVENT_DELETE_INSTANCE_ENDED => 14,
+    };
+}
+
+# === Enum: Google::Cloud::Stream::Logging::V1::Logging::SessionEventType ===
+{
+    package Google::Cloud::Stream::Logging::V1::Logging::SessionEventType;
+    use constant {
+        SESSION_EVENT_TYPE_UNSPECIFIED => 0,
+        SESSION_EVENT_SERVER_STREAMER_SHUTTING_DOWN => 1,
+        SESSION_EVENT_SERVER_STREAMER_READY => 2,
+        SESSION_EVENT_SERVER_STREAMER_BINARY_STARTED => 3,
+        SESSION_EVENT_SERVER_STREAMER_READ_POD_IMAGE_NAMES => 4,
+        SESSION_EVENT_SERVER_STREAMER_CONNECTED_TO_GAME => 5,
+        SESSION_EVENT_SERVER_STREAMER_CONNECTED_TO_CLIENT => 6,
+        SESSION_EVENT_SERVER_STREAMER_DISCONNECTED_FROM_CLIENT => 7,
+        SESSION_EVENT_SERVER_STREAMER_RECEIVED_CREATE_SESSION_REQUEST => 8,
+        SESSION_EVENT_SERVER_STREAMER_GAME_MESSAGE_STREAM_CLOSED => 9,
+        SESSION_EVENT_SERVER_STREAMER_GAME_FRAME_STREAM_CLOSED => 10,
+        SESSION_EVENT_SERVER_STREAMER_GAME_MESSAGE_STREAM_ERROR => 11,
+        SESSION_EVENT_SERVER_STREAMER_GAME_AUDIO_STREAM_ERROR => 12,
+        SESSION_EVENT_SERVER_STREAMER_GAME_AUDIO_STREAM_CLOSED => 13,
+        SESSION_EVENT_SERVER_STREAMER_GAME_FRAME_STREAM_ERROR => 14,
+        SESSION_EVENT_SERVER_GAME_DISCONNECTING_AFTER_PAUSED_TOO_LONG => 15,
+        SESSION_EVENT_SERVER_STREAMER_RECEIVED_EXPERIMENT_CONFIGURATION => 16,
+        SESSION_EVENT_SERVER_GAME_CONNECTED_TO_LOGGING_SERVICE => 17,
+        SESSION_EVENT_SERVER_STREAMER_DETERMINED_SESSION_OPTIONS => 18,
+        SESSION_EVENT_SERVER_STREAMER_KILLED_IN_MIDDLE_OF_SESSION => 19,
+        SESSION_EVENT_SERVER_GAME_UPDATED_FRAME_PIPELINE => 20,
+        SESSION_EVENT_SERVER_ERROR => 21,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Stream::Logging::V1::Logging::OperationEventLog ===
@@ -232,6 +283,98 @@ Google::Cloud::Stream::Logging::V1::Logging - Compiled Protocol Buffers messages
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/stream/logging/v1/logging.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Stream::Logging::V1::Logging::OperationEventType
+
+Enum values are exposed as constants in C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType> (e.g. C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_CREATE_CONTENT_STARTED> => C<1>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_CREATE_CONTENT_ENDED> => C<2>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_BUILD_CONTENT_STARTED> => C<3>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_BUILD_CONTENT_ENDED> => C<4>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_UPDATE_CONTENT_STARTED> => C<5>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_UPDATE_CONTENT_ENDED> => C<6>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_DELETE_CONTENT_STARTED> => C<7>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_DELETE_CONTENT_ENDED> => C<8>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_CREATE_INSTANCE_STARTED> => C<9>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_CREATE_INSTANCE_ENDED> => C<10>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_UPDATE_INSTANCE_STARTED> => C<11>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_UPDATE_INSTANCE_ENDED> => C<12>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_DELETE_INSTANCE_STARTED> => C<13>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::OperationEventType::OPERATION_EVENT_DELETE_INSTANCE_ENDED> => C<14>
+
+=back
+
+=head2 Google::Cloud::Stream::Logging::V1::Logging::SessionEventType
+
+Enum values are exposed as constants in C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType> (e.g. C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_SHUTTING_DOWN> => C<1>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_READY> => C<2>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_BINARY_STARTED> => C<3>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_READ_POD_IMAGE_NAMES> => C<4>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_CONNECTED_TO_GAME> => C<5>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_CONNECTED_TO_CLIENT> => C<6>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_DISCONNECTED_FROM_CLIENT> => C<7>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_RECEIVED_CREATE_SESSION_REQUEST> => C<8>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_GAME_MESSAGE_STREAM_CLOSED> => C<9>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_GAME_FRAME_STREAM_CLOSED> => C<10>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_GAME_MESSAGE_STREAM_ERROR> => C<11>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_GAME_AUDIO_STREAM_ERROR> => C<12>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_GAME_AUDIO_STREAM_CLOSED> => C<13>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_GAME_FRAME_STREAM_ERROR> => C<14>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_GAME_DISCONNECTING_AFTER_PAUSED_TOO_LONG> => C<15>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_RECEIVED_EXPERIMENT_CONFIGURATION> => C<16>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_GAME_CONNECTED_TO_LOGGING_SERVICE> => C<17>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_DETERMINED_SESSION_OPTIONS> => C<18>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_STREAMER_KILLED_IN_MIDDLE_OF_SESSION> => C<19>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_GAME_UPDATED_FRAME_PIPELINE> => C<20>
+
+=item * C<Google::Cloud::Stream::Logging::V1::Logging::SessionEventType::SESSION_EVENT_SERVER_ERROR> => C<21>
+
+=back
 
 =head1 MESSAGES
 

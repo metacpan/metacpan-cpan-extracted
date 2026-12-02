@@ -113,6 +113,19 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Ai::Generativelanguage::V1::Content::Modality ===
+{
+    package Google::Ai::Generativelanguage::V1::Content::Modality;
+    use constant {
+        MODALITY_UNSPECIFIED => 0,
+        TEXT => 1,
+        IMAGE => 2,
+        VIDEO => 3,
+        AUDIO => 4,
+        DOCUMENT => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Ai::Generativelanguage::V1::Content::Content ===
@@ -176,6 +189,28 @@ Google::Ai::Generativelanguage::V1::Content - Compiled Protocol Buffers messages
 Auto-generated L<Protobuf> message classes compiled from C<google/ai/generativelanguage/v1/content.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Ai::Generativelanguage::V1::Content::Modality
+
+Enum values are exposed as constants in C<Google::Ai::Generativelanguage::V1::Content::Modality> (e.g. C<Google::Ai::Generativelanguage::V1::Content::Modality::MODALITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Ai::Generativelanguage::V1::Content::Modality::MODALITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Ai::Generativelanguage::V1::Content::Modality::TEXT> => C<1>
+
+=item * C<Google::Ai::Generativelanguage::V1::Content::Modality::IMAGE> => C<2>
+
+=item * C<Google::Ai::Generativelanguage::V1::Content::Modality::VIDEO> => C<3>
+
+=item * C<Google::Ai::Generativelanguage::V1::Content::Modality::AUDIO> => C<4>
+
+=item * C<Google::Ai::Generativelanguage::V1::Content::Modality::DOCUMENT> => C<5>
+
+=back
 
 =head1 MESSAGES
 

@@ -150,7 +150,16 @@ EOF
     # Field: uid Type: 9 ()
     # Field: state Type: 14 (.google.cloud.lustre.v1.DirectoryPolicy.State)
 
-# Enum: DirectoryPolicy::State
+# Enum: Google::Cloud::Lustre::V1::DirectoryPolicy::DirectoryPolicy::State
+{
+    package Google::Cloud::Lustre::V1::DirectoryPolicy::DirectoryPolicy::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+    };
+}
 our $DirectoryPolicy_STATE_UNSPECIFIED = 0;
 our $DirectoryPolicy_CREATING = 1;
 our $DirectoryPolicy_ACTIVE = 2;
@@ -269,17 +278,19 @@ Output only. The current state of the directory policy.
 
 =back
 
-=head3 Enum: DirectoryPolicy::State
+=head3 Enum: Google::Cloud::Lustre::V1::DirectoryPolicy::DirectoryPolicy::State
+
+Enum values are exposed as constants in C<Google::Cloud::Lustre::V1::DirectoryPolicy::DirectoryPolicy::State> (e.g. C<Google::Cloud::Lustre::V1::DirectoryPolicy::DirectoryPolicy::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Lustre::V1::DirectoryPolicy::DirectoryPolicy::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Lustre::V1::DirectoryPolicy::DirectoryPolicy::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Lustre::V1::DirectoryPolicy::DirectoryPolicy::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Lustre::V1::DirectoryPolicy::DirectoryPolicy::State::DELETING> => C<3>
 
 =back
 

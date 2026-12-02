@@ -624,6 +624,32 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Texttospeech::V1::CloudTts::SsmlVoiceGender ===
+{
+    package Google::Cloud::Texttospeech::V1::CloudTts::SsmlVoiceGender;
+    use constant {
+        SSML_VOICE_GENDER_UNSPECIFIED => 0,
+        MALE => 1,
+        FEMALE => 2,
+        NEUTRAL => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding ===
+{
+    package Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding;
+    use constant {
+        AUDIO_ENCODING_UNSPECIFIED => 0,
+        LINEAR16 => 1,
+        MP3 => 2,
+        OGG_OPUS => 3,
+        MULAW => 5,
+        ALAW => 6,
+        PCM => 7,
+        M4A => 8,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Texttospeech::V1::CloudTts::ListVoicesRequest ===
@@ -648,14 +674,35 @@ EOF
     # Field: safety_settings Type: 11 (.google.cloud.texttospeech.v1.AdvancedVoiceOptions.SafetySettings)
     # Field: enable_textnorm Type: 8 ()
 
-# Enum: AdvancedVoiceOptions::HarmCategory
+# Enum: Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmCategory
+{
+    package Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmCategory;
+    use constant {
+        HARM_CATEGORY_UNSPECIFIED => 0,
+        HARM_CATEGORY_HATE_SPEECH => 1,
+        HARM_CATEGORY_DANGEROUS_CONTENT => 2,
+        HARM_CATEGORY_HARASSMENT => 3,
+        HARM_CATEGORY_SEXUALLY_EXPLICIT => 4,
+    };
+}
 our $AdvancedVoiceOptions_HARM_CATEGORY_UNSPECIFIED = 0;
 our $AdvancedVoiceOptions_HARM_CATEGORY_HATE_SPEECH = 1;
 our $AdvancedVoiceOptions_HARM_CATEGORY_DANGEROUS_CONTENT = 2;
 our $AdvancedVoiceOptions_HARM_CATEGORY_HARASSMENT = 3;
 our $AdvancedVoiceOptions_HARM_CATEGORY_SEXUALLY_EXPLICIT = 4;
 
-# Enum: AdvancedVoiceOptions::HarmBlockThreshold
+# Enum: Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmBlockThreshold
+{
+    package Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmBlockThreshold;
+    use constant {
+        HARM_BLOCK_THRESHOLD_UNSPECIFIED => 0,
+        BLOCK_LOW_AND_ABOVE => 1,
+        BLOCK_MEDIUM_AND_ABOVE => 2,
+        BLOCK_ONLY_HIGH => 3,
+        BLOCK_NONE => 4,
+        OFF => 5,
+    };
+}
 our $AdvancedVoiceOptions_HARM_BLOCK_THRESHOLD_UNSPECIFIED = 0;
 our $AdvancedVoiceOptions_BLOCK_LOW_AND_ABOVE = 1;
 our $AdvancedVoiceOptions_BLOCK_MEDIUM_AND_ABOVE = 2;
@@ -676,7 +723,17 @@ our $AdvancedVoiceOptions_OFF = 5;
     # Field: phonetic_encoding Type: 14 (.google.cloud.texttospeech.v1.CustomPronunciationParams.PhoneticEncoding)
     # Field: pronunciation Type: 9 ()
 
-# Enum: CustomPronunciationParams::PhoneticEncoding
+# Enum: Google::Cloud::Texttospeech::V1::CloudTts::CustomPronunciationParams::PhoneticEncoding
+{
+    package Google::Cloud::Texttospeech::V1::CloudTts::CustomPronunciationParams::PhoneticEncoding;
+    use constant {
+        PHONETIC_ENCODING_UNSPECIFIED => 0,
+        PHONETIC_ENCODING_IPA => 1,
+        PHONETIC_ENCODING_X_SAMPA => 2,
+        PHONETIC_ENCODING_JAPANESE_YOMIGANA => 3,
+        PHONETIC_ENCODING_PINYIN => 4,
+    };
+}
 our $CustomPronunciationParams_PHONETIC_ENCODING_UNSPECIFIED = 0;
 our $CustomPronunciationParams_PHONETIC_ENCODING_IPA = 1;
 our $CustomPronunciationParams_PHONETIC_ENCODING_X_SAMPA = 2;
@@ -733,7 +790,15 @@ our $CustomPronunciationParams_PHONETIC_ENCODING_PINYIN = 4;
     # Field: model Type: 9 ()
     # Field: reported_usage Type: 14 (.google.cloud.texttospeech.v1.CustomVoiceParams.ReportedUsage)
 
-# Enum: CustomVoiceParams::ReportedUsage
+# Enum: Google::Cloud::Texttospeech::V1::CloudTts::CustomVoiceParams::ReportedUsage
+{
+    package Google::Cloud::Texttospeech::V1::CloudTts::CustomVoiceParams::ReportedUsage;
+    use constant {
+        REPORTED_USAGE_UNSPECIFIED => 0,
+        REALTIME => 1,
+        OFFLINE => 2,
+    };
+}
 our $CustomVoiceParams_REPORTED_USAGE_UNSPECIFIED = 0;
 our $CustomVoiceParams_REALTIME = 1;
 our $CustomVoiceParams_OFFLINE = 2;
@@ -777,22 +842,6 @@ our $CustomVoiceParams_OFFLINE = 2;
 
 # === Service Client: Google::Cloud::Texttospeech::V1::CloudTts::TextToSpeechClient ===
 package Google::Cloud::Texttospeech::V1::CloudTts::TextToSpeechClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Texttospeech::V1::CloudTts::TextToSpeechClient
-
-Client stub representing the remote C<TextToSpeech> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<texttospeech.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -880,11 +929,89 @@ Google::Cloud::Texttospeech::V1::CloudTts - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Texttospeech::V1::CloudTts::TextToSpeechClient->new();
+    my $resp   = $client->list_voices($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/texttospeech/v1/cloud_tts.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Texttospeech::V1::CloudTts::TextToSpeechClient
+
+gRPC client stub for C<google.cloud.texttospeech.v1.TextToSpeech> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Texttospeech::V1::CloudTts::TextToSpeechClient->new(
+        target      => 'texttospeech.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_voices>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.texttospeech.v1.TextToSpeech.ListVoices>.
+Accepts a C<Google::Cloud::Texttospeech::V1::CloudTts::ListVoicesRequest> object (or hashref) and returns a C<Google::Cloud::Texttospeech::V1::CloudTts::ListVoicesResponse> object.
+
+=item * B<synthesize_speech>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.texttospeech.v1.TextToSpeech.SynthesizeSpeech>.
+Accepts a C<Google::Cloud::Texttospeech::V1::CloudTts::SynthesizeSpeechRequest> object (or hashref) and returns a C<Google::Cloud::Texttospeech::V1::CloudTts::SynthesizeSpeechResponse> object.
+
+=item * B<streaming_synthesize>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.texttospeech.v1.TextToSpeech.StreamingSynthesize>.
+Accepts a C<Google::Cloud::Texttospeech::V1::CloudTts::StreamingSynthesizeRequest> object (or hashref) and returns a C<Google::Cloud::Texttospeech::V1::CloudTts::StreamingSynthesizeResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Texttospeech::V1::CloudTts::SsmlVoiceGender
+
+Enum values are exposed as constants in C<Google::Cloud::Texttospeech::V1::CloudTts::SsmlVoiceGender> (e.g. C<Google::Cloud::Texttospeech::V1::CloudTts::SsmlVoiceGender::SSML_VOICE_GENDER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::SsmlVoiceGender::SSML_VOICE_GENDER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::SsmlVoiceGender::MALE> => C<1>
+
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::SsmlVoiceGender::FEMALE> => C<2>
+
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::SsmlVoiceGender::NEUTRAL> => C<3>
+
+=back
+
+=head2 Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding
+
+Enum values are exposed as constants in C<Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding> (e.g. C<Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding::AUDIO_ENCODING_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding::AUDIO_ENCODING_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding::LINEAR16> => C<1>
+
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding::MP3> => C<2>
+
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding::OGG_OPUS> => C<3>
+
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding::MULAW> => C<5>
+
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding::ALAW> => C<6>
+
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding::PCM> => C<7>
+
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AudioEncoding::M4A> => C<8>
+
+=back
 
 =head1 MESSAGES
 
@@ -1011,37 +1138,41 @@ enabled by default. Only applies for Gemini TTS.
 
 =back
 
-=head3 Enum: AdvancedVoiceOptions::HarmCategory
+=head3 Enum: Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmCategory> (e.g. C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmCategory::HARM_CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HARM_CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmCategory::HARM_CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<HARM_CATEGORY_HATE_SPEECH> => C<1>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmCategory::HARM_CATEGORY_HATE_SPEECH> => C<1>
 
-=item * C<HARM_CATEGORY_DANGEROUS_CONTENT> => C<2>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmCategory::HARM_CATEGORY_DANGEROUS_CONTENT> => C<2>
 
-=item * C<HARM_CATEGORY_HARASSMENT> => C<3>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmCategory::HARM_CATEGORY_HARASSMENT> => C<3>
 
-=item * C<HARM_CATEGORY_SEXUALLY_EXPLICIT> => C<4>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmCategory::HARM_CATEGORY_SEXUALLY_EXPLICIT> => C<4>
 
 =back
 
-=head3 Enum: AdvancedVoiceOptions::HarmBlockThreshold
+=head3 Enum: Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmBlockThreshold
+
+Enum values are exposed as constants in C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmBlockThreshold> (e.g. C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmBlockThreshold::HARM_BLOCK_THRESHOLD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HARM_BLOCK_THRESHOLD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmBlockThreshold::HARM_BLOCK_THRESHOLD_UNSPECIFIED> => C<0>
 
-=item * C<BLOCK_LOW_AND_ABOVE> => C<1>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmBlockThreshold::BLOCK_LOW_AND_ABOVE> => C<1>
 
-=item * C<BLOCK_MEDIUM_AND_ABOVE> => C<2>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmBlockThreshold::BLOCK_MEDIUM_AND_ABOVE> => C<2>
 
-=item * C<BLOCK_ONLY_HIGH> => C<3>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmBlockThreshold::BLOCK_ONLY_HIGH> => C<3>
 
-=item * C<BLOCK_NONE> => C<4>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmBlockThreshold::BLOCK_NONE> => C<4>
 
-=item * C<OFF> => C<5>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::AdvancedVoiceOptions::HarmBlockThreshold::OFF> => C<5>
 
 =back
 
@@ -1114,19 +1245,21 @@ specified above.
 
 =back
 
-=head3 Enum: CustomPronunciationParams::PhoneticEncoding
+=head3 Enum: Google::Cloud::Texttospeech::V1::CloudTts::CustomPronunciationParams::PhoneticEncoding
+
+Enum values are exposed as constants in C<Google::Cloud::Texttospeech::V1::CloudTts::CustomPronunciationParams::PhoneticEncoding> (e.g. C<Google::Cloud::Texttospeech::V1::CloudTts::CustomPronunciationParams::PhoneticEncoding::PHONETIC_ENCODING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PHONETIC_ENCODING_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::CustomPronunciationParams::PhoneticEncoding::PHONETIC_ENCODING_UNSPECIFIED> => C<0>
 
-=item * C<PHONETIC_ENCODING_IPA> => C<1>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::CustomPronunciationParams::PhoneticEncoding::PHONETIC_ENCODING_IPA> => C<1>
 
-=item * C<PHONETIC_ENCODING_X_SAMPA> => C<2>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::CustomPronunciationParams::PhoneticEncoding::PHONETIC_ENCODING_X_SAMPA> => C<2>
 
-=item * C<PHONETIC_ENCODING_JAPANESE_YOMIGANA> => C<3>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::CustomPronunciationParams::PhoneticEncoding::PHONETIC_ENCODING_JAPANESE_YOMIGANA> => C<3>
 
-=item * C<PHONETIC_ENCODING_PINYIN> => C<4>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::CustomPronunciationParams::PhoneticEncoding::PHONETIC_ENCODING_PINYIN> => C<4>
 
 =back
 
@@ -1455,15 +1588,17 @@ Optional. Deprecated. The usage of the synthesized audio to be reported.
 
 =back
 
-=head3 Enum: CustomVoiceParams::ReportedUsage
+=head3 Enum: Google::Cloud::Texttospeech::V1::CloudTts::CustomVoiceParams::ReportedUsage
+
+Enum values are exposed as constants in C<Google::Cloud::Texttospeech::V1::CloudTts::CustomVoiceParams::ReportedUsage> (e.g. C<Google::Cloud::Texttospeech::V1::CloudTts::CustomVoiceParams::ReportedUsage::REPORTED_USAGE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REPORTED_USAGE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::CustomVoiceParams::ReportedUsage::REPORTED_USAGE_UNSPECIFIED> => C<0>
 
-=item * C<REALTIME> => C<1>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::CustomVoiceParams::ReportedUsage::REALTIME> => C<1>
 
-=item * C<OFFLINE> => C<2>
+=item * C<Google::Cloud::Texttospeech::V1::CloudTts::CustomVoiceParams::ReportedUsage::OFFLINE> => C<2>
 
 =back
 

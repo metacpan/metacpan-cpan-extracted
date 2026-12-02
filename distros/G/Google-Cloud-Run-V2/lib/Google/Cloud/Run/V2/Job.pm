@@ -569,7 +569,18 @@ EOF
     # Field: delete_time Type: 11 (.google.protobuf.Timestamp)
     # Field: completion_status Type: 14 (.google.cloud.run.v2.ExecutionReference.CompletionStatus)
 
-# Enum: ExecutionReference::CompletionStatus
+# Enum: Google::Cloud::Run::V2::Job::ExecutionReference::CompletionStatus
+{
+    package Google::Cloud::Run::V2::Job::ExecutionReference::CompletionStatus;
+    use constant {
+        COMPLETION_STATUS_UNSPECIFIED => 0,
+        EXECUTION_SUCCEEDED => 1,
+        EXECUTION_FAILED => 2,
+        EXECUTION_RUNNING => 3,
+        EXECUTION_PENDING => 4,
+        EXECUTION_CANCELLED => 5,
+    };
+}
 our $ExecutionReference_COMPLETION_STATUS_UNSPECIFIED = 0;
 our $ExecutionReference_EXECUTION_SUCCEEDED = 1;
 our $ExecutionReference_EXECUTION_FAILED = 2;
@@ -579,22 +590,6 @@ our $ExecutionReference_EXECUTION_CANCELLED = 5;
 
 # === Service Client: Google::Cloud::Run::V2::Job::JobsClient ===
 package Google::Cloud::Run::V2::Job::JobsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Run::V2::Job::JobsClient
-
-Client stub representing the remote C<Jobs> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<run.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -763,11 +758,77 @@ Google::Cloud::Run::V2::Job - Compiled Protocol Buffers messages for google/clou
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Run::V2::Job::JobsClient->new();
+    my $resp   = $client->create_job($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/run/v2/job.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Run::V2::Job::JobsClient
+
+gRPC client stub for C<google.cloud.run.v2.Jobs> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Run::V2::Job::JobsClient->new(
+        target      => 'run.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Jobs.CreateJob>.
+Accepts a C<Google::Cloud::Run::V2::Job::CreateJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Jobs.GetJob>.
+Accepts a C<Google::Cloud::Run::V2::Job::GetJobRequest> object (or hashref) and returns a C<Google::Cloud::Run::V2::Job::Job> object.
+
+=item * B<list_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Jobs.ListJobs>.
+Accepts a C<Google::Cloud::Run::V2::Job::ListJobsRequest> object (or hashref) and returns a C<Google::Cloud::Run::V2::Job::ListJobsResponse> object.
+
+=item * B<update_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Jobs.UpdateJob>.
+Accepts a C<Google::Cloud::Run::V2::Job::UpdateJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Jobs.DeleteJob>.
+Accepts a C<Google::Cloud::Run::V2::Job::DeleteJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<run_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Jobs.RunJob>.
+Accepts a C<Google::Cloud::Run::V2::Job::RunJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Jobs.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Jobs.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Jobs.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1292,21 +1353,23 @@ Status for the execution completion.
 
 =back
 
-=head3 Enum: ExecutionReference::CompletionStatus
+=head3 Enum: Google::Cloud::Run::V2::Job::ExecutionReference::CompletionStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::Job::ExecutionReference::CompletionStatus> (e.g. C<Google::Cloud::Run::V2::Job::ExecutionReference::CompletionStatus::COMPLETION_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPLETION_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Run::V2::Job::ExecutionReference::CompletionStatus::COMPLETION_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<EXECUTION_SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Run::V2::Job::ExecutionReference::CompletionStatus::EXECUTION_SUCCEEDED> => C<1>
 
-=item * C<EXECUTION_FAILED> => C<2>
+=item * C<Google::Cloud::Run::V2::Job::ExecutionReference::CompletionStatus::EXECUTION_FAILED> => C<2>
 
-=item * C<EXECUTION_RUNNING> => C<3>
+=item * C<Google::Cloud::Run::V2::Job::ExecutionReference::CompletionStatus::EXECUTION_RUNNING> => C<3>
 
-=item * C<EXECUTION_PENDING> => C<4>
+=item * C<Google::Cloud::Run::V2::Job::ExecutionReference::CompletionStatus::EXECUTION_PENDING> => C<4>
 
-=item * C<EXECUTION_CANCELLED> => C<5>
+=item * C<Google::Cloud::Run::V2::Job::ExecutionReference::CompletionStatus::EXECUTION_CANCELLED> => C<5>
 
 =back
 

@@ -159,7 +159,19 @@ EOF
     # Field: minimum Type: 1 ()
     # Field: maximum Type: 1 ()
 
-# Enum: Schema::Type
+# Enum: Google::Cloud::Ces::V1::Schema::Schema::Type
+{
+    package Google::Cloud::Ces::V1::Schema::Schema::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        STRING => 1,
+        INTEGER => 2,
+        NUMBER => 3,
+        BOOLEAN => 4,
+        OBJECT => 5,
+        ARRAY => 6,
+    };
+}
 our $Schema_TYPE_UNSPECIFIED = 0;
 our $Schema_STRING = 1;
 our $Schema_INTEGER = 2;
@@ -364,23 +376,25 @@ Optional. Maximum value for Type.INTEGER and Type.NUMBER.
 
 =back
 
-=head3 Enum: Schema::Type
+=head3 Enum: Google::Cloud::Ces::V1::Schema::Schema::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::Schema::Schema::Type> (e.g. C<Google::Cloud::Ces::V1::Schema::Schema::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::Schema::Schema::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<1>
+=item * C<Google::Cloud::Ces::V1::Schema::Schema::Type::STRING> => C<1>
 
-=item * C<INTEGER> => C<2>
+=item * C<Google::Cloud::Ces::V1::Schema::Schema::Type::INTEGER> => C<2>
 
-=item * C<NUMBER> => C<3>
+=item * C<Google::Cloud::Ces::V1::Schema::Schema::Type::NUMBER> => C<3>
 
-=item * C<BOOLEAN> => C<4>
+=item * C<Google::Cloud::Ces::V1::Schema::Schema::Type::BOOLEAN> => C<4>
 
-=item * C<OBJECT> => C<5>
+=item * C<Google::Cloud::Ces::V1::Schema::Schema::Type::OBJECT> => C<5>
 
-=item * C<ARRAY> => C<6>
+=item * C<Google::Cloud::Ces::V1::Schema::Schema::Type::ARRAY> => C<6>
 
 =back
 

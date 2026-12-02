@@ -132,7 +132,16 @@ EOF
     # Field: ancestor_module Type: 9 ()
     # Field: custom_config Type: 11 (.google.cloud.securitycenter.v1.CustomConfig)
 
-# Enum: SecurityHealthAnalyticsCustomModule::EnablementState
+# Enum: Google::Cloud::Securitycenter::V1::SecurityHealthAnalyticsCustomModule::SecurityHealthAnalyticsCustomModule::EnablementState
+{
+    package Google::Cloud::Securitycenter::V1::SecurityHealthAnalyticsCustomModule::SecurityHealthAnalyticsCustomModule::EnablementState;
+    use constant {
+        ENABLEMENT_STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+        INHERITED => 3,
+    };
+}
 our $SecurityHealthAnalyticsCustomModule_ENABLEMENT_STATE_UNSPECIFIED = 0;
 our $SecurityHealthAnalyticsCustomModule_ENABLED = 1;
 our $SecurityHealthAnalyticsCustomModule_DISABLED = 2;
@@ -251,17 +260,19 @@ The user specified custom configuration for the module.
 
 =back
 
-=head3 Enum: SecurityHealthAnalyticsCustomModule::EnablementState
+=head3 Enum: Google::Cloud::Securitycenter::V1::SecurityHealthAnalyticsCustomModule::SecurityHealthAnalyticsCustomModule::EnablementState
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V1::SecurityHealthAnalyticsCustomModule::SecurityHealthAnalyticsCustomModule::EnablementState> (e.g. C<Google::Cloud::Securitycenter::V1::SecurityHealthAnalyticsCustomModule::SecurityHealthAnalyticsCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENABLEMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V1::SecurityHealthAnalyticsCustomModule::SecurityHealthAnalyticsCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Securitycenter::V1::SecurityHealthAnalyticsCustomModule::SecurityHealthAnalyticsCustomModule::EnablementState::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Securitycenter::V1::SecurityHealthAnalyticsCustomModule::SecurityHealthAnalyticsCustomModule::EnablementState::DISABLED> => C<2>
 
-=item * C<INHERITED> => C<3>
+=item * C<Google::Cloud::Securitycenter::V1::SecurityHealthAnalyticsCustomModule::SecurityHealthAnalyticsCustomModule::EnablementState::INHERITED> => C<3>
 
 =back
 

@@ -211,7 +211,19 @@ EOF
     # Field: intrusion_attempt_event Type: 11 (.google.cloud.abuseevent.logging.v1.IntrusionAttemptEvent)
     # Field: remediation_link Type: 9 ()
 
-# Enum: AbuseEvent::DetectionType
+# Enum: Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::DetectionType
+{
+    package Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::DetectionType;
+    use constant {
+        DETECTION_TYPE_UNSPECIFIED => 0,
+        CRYPTO_MINING => 1,
+        LEAKED_CREDENTIALS => 2,
+        PHISHING => 3,
+        MALWARE => 4,
+        NO_ABUSE => 5,
+        INTRUSION_ATTEMPT => 6,
+    };
+}
 our $AbuseEvent_DETECTION_TYPE_UNSPECIFIED = 0;
 our $AbuseEvent_CRYPTO_MINING = 1;
 our $AbuseEvent_LEAKED_CREDENTIALS = 2;
@@ -220,7 +232,18 @@ our $AbuseEvent_MALWARE = 4;
 our $AbuseEvent_NO_ABUSE = 5;
 our $AbuseEvent_INTRUSION_ATTEMPT = 6;
 
-# Enum: AbuseEvent::ActionType
+# Enum: Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::ActionType
+{
+    package Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::ActionType;
+    use constant {
+        ACTION_TYPE_UNSPECIFIED => 0,
+        NOTIFY => 1,
+        PROJECT_SUSPENSION => 2,
+        REINSTATE => 3,
+        WARN => 4,
+        RESOURCE_SUSPENSION => 5,
+    };
+}
 our $AbuseEvent_ACTION_TYPE_UNSPECIFIED = 0;
 our $AbuseEvent_NOTIFY = 1;
 our $AbuseEvent_PROJECT_SUSPENSION = 2;
@@ -382,41 +405,45 @@ Contains the umbrella link for remediation after an abuse notification.
 
 =back
 
-=head3 Enum: AbuseEvent::DetectionType
+=head3 Enum: Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::DetectionType
+
+Enum values are exposed as constants in C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::DetectionType> (e.g. C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::DetectionType::DETECTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DETECTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::DetectionType::DETECTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CRYPTO_MINING> => C<1>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::DetectionType::CRYPTO_MINING> => C<1>
 
-=item * C<LEAKED_CREDENTIALS> => C<2>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::DetectionType::LEAKED_CREDENTIALS> => C<2>
 
-=item * C<PHISHING> => C<3>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::DetectionType::PHISHING> => C<3>
 
-=item * C<MALWARE> => C<4>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::DetectionType::MALWARE> => C<4>
 
-=item * C<NO_ABUSE> => C<5>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::DetectionType::NO_ABUSE> => C<5>
 
-=item * C<INTRUSION_ATTEMPT> => C<6>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::DetectionType::INTRUSION_ATTEMPT> => C<6>
 
 =back
 
-=head3 Enum: AbuseEvent::ActionType
+=head3 Enum: Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::ActionType
+
+Enum values are exposed as constants in C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::ActionType> (e.g. C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::ActionType::ACTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::ActionType::ACTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NOTIFY> => C<1>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::ActionType::NOTIFY> => C<1>
 
-=item * C<PROJECT_SUSPENSION> => C<2>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::ActionType::PROJECT_SUSPENSION> => C<2>
 
-=item * C<REINSTATE> => C<3>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::ActionType::REINSTATE> => C<3>
 
-=item * C<WARN> => C<4>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::ActionType::WARN> => C<4>
 
-=item * C<RESOURCE_SUSPENSION> => C<5>
+=item * C<Google::Cloud::Abuseevent::Logging::V1::AbuseEvent::AbuseEvent::ActionType::RESOURCE_SUSPENSION> => C<5>
 
 =back
 

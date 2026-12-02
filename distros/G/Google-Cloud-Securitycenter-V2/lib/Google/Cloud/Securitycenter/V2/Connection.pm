@@ -75,7 +75,18 @@ EOF
     # Field: source_port Type: 5 ()
     # Field: protocol Type: 14 (.google.cloud.securitycenter.v2.Connection.Protocol)
 
-# Enum: Connection::Protocol
+# Enum: Google::Cloud::Securitycenter::V2::Connection::Connection::Protocol
+{
+    package Google::Cloud::Securitycenter::V2::Connection::Connection::Protocol;
+    use constant {
+        PROTOCOL_UNSPECIFIED => 0,
+        ICMP => 1,
+        TCP => 6,
+        UDP => 17,
+        GRE => 47,
+        ESP => 50,
+    };
+}
 our $Connection_PROTOCOL_UNSPECIFIED = 0;
 our $Connection_ICMP = 1;
 our $Connection_TCP = 6;
@@ -166,21 +177,23 @@ IANA Internet Protocol Number such as TCP(6) and UDP(17).
 
 =back
 
-=head3 Enum: Connection::Protocol
+=head3 Enum: Google::Cloud::Securitycenter::V2::Connection::Connection::Protocol
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::Connection::Connection::Protocol> (e.g. C<Google::Cloud::Securitycenter::V2::Connection::Connection::Protocol::PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::Connection::Connection::Protocol::PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<ICMP> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::Connection::Connection::Protocol::ICMP> => C<1>
 
-=item * C<TCP> => C<6>
+=item * C<Google::Cloud::Securitycenter::V2::Connection::Connection::Protocol::TCP> => C<6>
 
-=item * C<UDP> => C<17>
+=item * C<Google::Cloud::Securitycenter::V2::Connection::Connection::Protocol::UDP> => C<17>
 
-=item * C<GRE> => C<47>
+=item * C<Google::Cloud::Securitycenter::V2::Connection::Connection::Protocol::GRE> => C<47>
 
-=item * C<ESP> => C<50>
+=item * C<Google::Cloud::Securitycenter::V2::Connection::Connection::Protocol::ESP> => C<50>
 
 =back
 

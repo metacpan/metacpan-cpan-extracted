@@ -286,22 +286,6 @@ EOF
 # === Service Client: Google::Monitoring::V3::UptimeService::UptimeCheckServiceClient ===
 package Google::Monitoring::V3::UptimeService::UptimeCheckServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Monitoring::V3::UptimeService::UptimeCheckServiceClient
-
-Client stub representing the remote C<UptimeCheckService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<monitoring.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -430,11 +414,62 @@ Google::Monitoring::V3::UptimeService - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Monitoring::V3::UptimeService::UptimeCheckServiceClient->new();
+    my $resp   = $client->list_uptime_check_configs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/monitoring/v3/uptime_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Monitoring::V3::UptimeService::UptimeCheckServiceClient
+
+gRPC client stub for C<google.monitoring.v3.UptimeCheckService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Monitoring::V3::UptimeService::UptimeCheckServiceClient->new(
+        target      => 'monitoring.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_uptime_check_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.UptimeCheckService.ListUptimeCheckConfigs>.
+Accepts a C<Google::Monitoring::V3::UptimeService::ListUptimeCheckConfigsRequest> object (or hashref) and returns a C<Google::Monitoring::V3::UptimeService::ListUptimeCheckConfigsResponse> object.
+
+=item * B<get_uptime_check_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.UptimeCheckService.GetUptimeCheckConfig>.
+Accepts a C<Google::Monitoring::V3::UptimeService::GetUptimeCheckConfigRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Uptime::UptimeCheckConfig> object.
+
+=item * B<create_uptime_check_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.UptimeCheckService.CreateUptimeCheckConfig>.
+Accepts a C<Google::Monitoring::V3::UptimeService::CreateUptimeCheckConfigRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Uptime::UptimeCheckConfig> object.
+
+=item * B<update_uptime_check_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.UptimeCheckService.UpdateUptimeCheckConfig>.
+Accepts a C<Google::Monitoring::V3::UptimeService::UpdateUptimeCheckConfigRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Uptime::UptimeCheckConfig> object.
+
+=item * B<delete_uptime_check_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.UptimeCheckService.DeleteUptimeCheckConfig>.
+Accepts a C<Google::Monitoring::V3::UptimeService::DeleteUptimeCheckConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_uptime_check_ips>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.UptimeCheckService.ListUptimeCheckIps>.
+Accepts a C<Google::Monitoring::V3::UptimeService::ListUptimeCheckIpsRequest> object (or hashref) and returns a C<Google::Monitoring::V3::UptimeService::ListUptimeCheckIpsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

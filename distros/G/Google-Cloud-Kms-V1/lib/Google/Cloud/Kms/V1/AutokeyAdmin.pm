@@ -236,14 +236,33 @@ EOF
     # Field: etag Type: 9 ()
     # Field: key_project_resolution_mode Type: 14 (.google.cloud.kms.v1.AutokeyConfig.KeyProjectResolutionMode)
 
-# Enum: AutokeyConfig::State
+# Enum: Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::State
+{
+    package Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        KEY_PROJECT_DELETED => 2,
+        UNINITIALIZED => 3,
+        KEY_PROJECT_PERMISSION_DENIED => 4,
+    };
+}
 our $AutokeyConfig_STATE_UNSPECIFIED = 0;
 our $AutokeyConfig_ACTIVE = 1;
 our $AutokeyConfig_KEY_PROJECT_DELETED = 2;
 our $AutokeyConfig_UNINITIALIZED = 3;
 our $AutokeyConfig_KEY_PROJECT_PERMISSION_DENIED = 4;
 
-# Enum: AutokeyConfig::KeyProjectResolutionMode
+# Enum: Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::KeyProjectResolutionMode
+{
+    package Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::KeyProjectResolutionMode;
+    use constant {
+        KEY_PROJECT_RESOLUTION_MODE_UNSPECIFIED => 0,
+        DEDICATED_KEY_PROJECT => 1,
+        RESOURCE_PROJECT => 2,
+        DISABLED => 3,
+    };
+}
 our $AutokeyConfig_KEY_PROJECT_RESOLUTION_MODE_UNSPECIFIED = 0;
 our $AutokeyConfig_DEDICATED_KEY_PROJECT = 1;
 our $AutokeyConfig_RESOURCE_PROJECT = 2;
@@ -259,22 +278,6 @@ our $AutokeyConfig_DISABLED = 3;
 
 # === Service Client: Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyAdminClient ===
 package Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyAdminClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyAdminClient
-
-Client stub representing the remote C<AutokeyAdmin> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<kms.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -363,11 +366,47 @@ Google::Cloud::Kms::V1::AutokeyAdmin - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyAdminClient->new();
+    my $resp   = $client->update_autokey_config($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/kms/v1/autokey_admin.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyAdminClient
+
+gRPC client stub for C<google.cloud.kms.v1.AutokeyAdmin> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyAdminClient->new(
+        target      => 'kms.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<update_autokey_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.AutokeyAdmin.UpdateAutokeyConfig>.
+Accepts a C<Google::Cloud::Kms::V1::AutokeyAdmin::UpdateAutokeyConfigRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig> object.
+
+=item * B<get_autokey_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.AutokeyAdmin.GetAutokeyConfig>.
+Accepts a C<Google::Cloud::Kms::V1::AutokeyAdmin::GetAutokeyConfigRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig> object.
+
+=item * B<show_effective_autokey_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.AutokeyAdmin.ShowEffectiveAutokeyConfig>.
+Accepts a C<Google::Cloud::Kms::V1::AutokeyAdmin::ShowEffectiveAutokeyConfigRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::AutokeyAdmin::ShowEffectiveAutokeyConfigResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -479,33 +518,37 @@ Valid values are `DEDICATED_KEY_PROJECT`, `RESOURCE_PROJECT`, or
 
 =back
 
-=head3 Enum: AutokeyConfig::State
+=head3 Enum: Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::State> (e.g. C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::State::ACTIVE> => C<1>
 
-=item * C<KEY_PROJECT_DELETED> => C<2>
+=item * C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::State::KEY_PROJECT_DELETED> => C<2>
 
-=item * C<UNINITIALIZED> => C<3>
+=item * C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::State::UNINITIALIZED> => C<3>
 
-=item * C<KEY_PROJECT_PERMISSION_DENIED> => C<4>
+=item * C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::State::KEY_PROJECT_PERMISSION_DENIED> => C<4>
 
 =back
 
-=head3 Enum: AutokeyConfig::KeyProjectResolutionMode
+=head3 Enum: Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::KeyProjectResolutionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::KeyProjectResolutionMode> (e.g. C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::KeyProjectResolutionMode::KEY_PROJECT_RESOLUTION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KEY_PROJECT_RESOLUTION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::KeyProjectResolutionMode::KEY_PROJECT_RESOLUTION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DEDICATED_KEY_PROJECT> => C<1>
+=item * C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::KeyProjectResolutionMode::DEDICATED_KEY_PROJECT> => C<1>
 
-=item * C<RESOURCE_PROJECT> => C<2>
+=item * C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::KeyProjectResolutionMode::RESOURCE_PROJECT> => C<2>
 
-=item * C<DISABLED> => C<3>
+=item * C<Google::Cloud::Kms::V1::AutokeyAdmin::AutokeyConfig::KeyProjectResolutionMode::DISABLED> => C<3>
 
 =back
 

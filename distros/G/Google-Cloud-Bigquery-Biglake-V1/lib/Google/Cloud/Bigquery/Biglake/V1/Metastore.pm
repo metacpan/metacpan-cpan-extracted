@@ -566,6 +566,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Bigquery::Biglake::V1::Metastore::TableView ===
+{
+    package Google::Cloud::Bigquery::Biglake::V1::Metastore::TableView;
+    use constant {
+        TABLE_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Bigquery::Biglake::V1::Metastore::Catalog ===
@@ -586,7 +596,14 @@ EOF
     # Field: expire_time Type: 11 (.google.protobuf.Timestamp)
     # Field: type Type: 14 (.google.cloud.bigquery.biglake.v1.Database.Type)
 
-# Enum: Database::Type
+# Enum: Google::Cloud::Bigquery::Biglake::V1::Metastore::Database::Type
+{
+    package Google::Cloud::Bigquery::Biglake::V1::Metastore::Database::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        HIVE => 1,
+    };
+}
 our $Database_TYPE_UNSPECIFIED = 0;
 our $Database_HIVE = 1;
 
@@ -601,7 +618,14 @@ our $Database_HIVE = 1;
     # Field: type Type: 14 (.google.cloud.bigquery.biglake.v1.Table.Type)
     # Field: etag Type: 9 ()
 
-# Enum: Table::Type
+# Enum: Google::Cloud::Bigquery::Biglake::V1::Metastore::Table::Type
+{
+    package Google::Cloud::Bigquery::Biglake::V1::Metastore::Table::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        HIVE => 1,
+    };
+}
 our $Table_TYPE_UNSPECIFIED = 0;
 our $Table_HIVE = 1;
 
@@ -709,22 +733,6 @@ our $Table_HIVE = 1;
 
 # === Service Client: Google::Cloud::Bigquery::Biglake::V1::Metastore::MetastoreServiceClient ===
 package Google::Cloud::Bigquery::Biglake::V1::Metastore::MetastoreServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::Biglake::V1::Metastore::MetastoreServiceClient
-
-Client stub representing the remote C<MetastoreService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -971,11 +979,123 @@ Google::Cloud::Bigquery::Biglake::V1::Metastore - Compiled Protocol Buffers mess
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::Biglake::V1::Metastore::MetastoreServiceClient->new();
+    my $resp   = $client->create_catalog($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/biglake/v1/metastore.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::Biglake::V1::Metastore::MetastoreServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.biglake.v1.MetastoreService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::Biglake::V1::Metastore::MetastoreServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.CreateCatalog>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::CreateCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Catalog> object.
+
+=item * B<delete_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.DeleteCatalog>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::DeleteCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Catalog> object.
+
+=item * B<get_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.GetCatalog>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::GetCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Catalog> object.
+
+=item * B<list_catalogs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.ListCatalogs>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::ListCatalogsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::ListCatalogsResponse> object.
+
+=item * B<create_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.CreateDatabase>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::CreateDatabaseRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Database> object.
+
+=item * B<delete_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.DeleteDatabase>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::DeleteDatabaseRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Database> object.
+
+=item * B<update_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.UpdateDatabase>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::UpdateDatabaseRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Database> object.
+
+=item * B<get_database>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.GetDatabase>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::GetDatabaseRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Database> object.
+
+=item * B<list_databases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.ListDatabases>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::ListDatabasesRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::ListDatabasesResponse> object.
+
+=item * B<create_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.CreateTable>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::CreateTableRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Table> object.
+
+=item * B<delete_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.DeleteTable>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::DeleteTableRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Table> object.
+
+=item * B<update_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.UpdateTable>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::UpdateTableRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Table> object.
+
+=item * B<rename_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.RenameTable>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::RenameTableRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Table> object.
+
+=item * B<get_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.GetTable>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::GetTableRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Table> object.
+
+=item * B<list_tables>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.biglake.v1.MetastoreService.ListTables>.
+Accepts a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::ListTablesRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Biglake::V1::Metastore::ListTablesResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Bigquery::Biglake::V1::Metastore::TableView
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Biglake::V1::Metastore::TableView> (e.g. C<Google::Cloud::Bigquery::Biglake::V1::Metastore::TableView::TABLE_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::Biglake::V1::Metastore::TableView::TABLE_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Bigquery::Biglake::V1::Metastore::TableView::BASIC> => C<1>
+
+=item * C<Google::Cloud::Bigquery::Biglake::V1::Metastore::TableView::FULL> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1083,13 +1203,15 @@ The database type.
 
 =back
 
-=head3 Enum: Database::Type
+=head3 Enum: Google::Cloud::Bigquery::Biglake::V1::Metastore::Database::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Database::Type> (e.g. C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Database::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Database::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<HIVE> => C<1>
+=item * C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Database::Type::HIVE> => C<1>
 
 =back
 
@@ -1160,13 +1282,15 @@ operations.
 
 =back
 
-=head3 Enum: Table::Type
+=head3 Enum: Google::Cloud::Bigquery::Biglake::V1::Metastore::Table::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Table::Type> (e.g. C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Table::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Table::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<HIVE> => C<1>
+=item * C<Google::Cloud::Bigquery::Biglake::V1::Metastore::Table::Type::HIVE> => C<1>
 
 =back
 

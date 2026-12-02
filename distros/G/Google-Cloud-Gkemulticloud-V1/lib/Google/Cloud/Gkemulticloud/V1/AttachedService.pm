@@ -515,22 +515,6 @@ EOF
 # === Service Client: Google::Cloud::Gkemulticloud::V1::AttachedService::AttachedClustersClient ===
 package Google::Cloud::Gkemulticloud::V1::AttachedService::AttachedClustersClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Gkemulticloud::V1::AttachedService::AttachedClustersClient
-
-Client stub representing the remote C<AttachedClusters> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<gkemulticloud.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -698,11 +682,77 @@ Google::Cloud::Gkemulticloud::V1::AttachedService - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Gkemulticloud::V1::AttachedService::AttachedClustersClient->new();
+    my $resp   = $client->create_attached_cluster($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/gkemulticloud/v1/attached_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Gkemulticloud::V1::AttachedService::AttachedClustersClient
+
+gRPC client stub for C<google.cloud.gkemulticloud.v1.AttachedClusters> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Gkemulticloud::V1::AttachedService::AttachedClustersClient->new(
+        target      => 'gkemulticloud.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_attached_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AttachedClusters.CreateAttachedCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AttachedService::CreateAttachedClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_attached_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AttachedClusters.UpdateAttachedCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AttachedService::UpdateAttachedClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_attached_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AttachedClusters.ImportAttachedCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AttachedService::ImportAttachedClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_attached_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AttachedClusters.GetAttachedCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AttachedService::GetAttachedClusterRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster> object.
+
+=item * B<list_attached_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AttachedClusters.ListAttachedClusters>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AttachedService::ListAttachedClustersRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AttachedService::ListAttachedClustersResponse> object.
+
+=item * B<delete_attached_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AttachedClusters.DeleteAttachedCluster>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AttachedService::DeleteAttachedClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_attached_server_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AttachedClusters.GetAttachedServerConfig>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AttachedService::GetAttachedServerConfigRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedServerConfig> object.
+
+=item * B<generate_attached_cluster_install_manifest>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AttachedClusters.GenerateAttachedClusterInstallManifest>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AttachedService::GenerateAttachedClusterInstallManifestRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AttachedService::GenerateAttachedClusterInstallManifestResponse> object.
+
+=item * B<generate_attached_cluster_agent_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkemulticloud.v1.AttachedClusters.GenerateAttachedClusterAgentToken>.
+Accepts a C<Google::Cloud::Gkemulticloud::V1::AttachedService::GenerateAttachedClusterAgentTokenRequest> object (or hashref) and returns a C<Google::Cloud::Gkemulticloud::V1::AttachedService::GenerateAttachedClusterAgentTokenResponse> object.
+
+=back
 
 =head1 MESSAGES
 

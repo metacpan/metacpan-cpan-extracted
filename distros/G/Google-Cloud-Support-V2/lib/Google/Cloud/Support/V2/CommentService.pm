@@ -146,22 +146,6 @@ EOF
 # === Service Client: Google::Cloud::Support::V2::CommentService::CommentServiceClient ===
 package Google::Cloud::Support::V2::CommentService::CommentServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Support::V2::CommentService::CommentServiceClient
-
-Client stub representing the remote C<CommentService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<support.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -250,11 +234,47 @@ Google::Cloud::Support::V2::CommentService - Compiled Protocol Buffers messages 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Support::V2::CommentService::CommentServiceClient->new();
+    my $resp   = $client->list_comments($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/support/v2/comment_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Support::V2::CommentService::CommentServiceClient
+
+gRPC client stub for C<google.cloud.support.v2.CommentService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Support::V2::CommentService::CommentServiceClient->new(
+        target      => 'support.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_comments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CommentService.ListComments>.
+Accepts a C<Google::Cloud::Support::V2::CommentService::ListCommentsRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::CommentService::ListCommentsResponse> object.
+
+=item * B<create_comment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CommentService.CreateComment>.
+Accepts a C<Google::Cloud::Support::V2::CommentService::CreateCommentRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::Comment::Comment> object.
+
+=item * B<get_comment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CommentService.GetComment>.
+Accepts a C<Google::Cloud::Support::V2::CommentService::GetCommentRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::Comment::Comment> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -617,7 +617,16 @@ EOF
     # Field: endpoint_authorization Type: 11 (.google.devicesandservices.health.v4.EndpointAuthorization)
     # Field: state Type: 14 (.google.devicesandservices.health.v4.Subscriber.State)
 
-# Enum: Subscriber::State
+# Enum: Google::Devicesandservices::Health::V4::DataSubscriptionService::Subscriber::State
+{
+    package Google::Devicesandservices::Health::V4::DataSubscriptionService::Subscriber::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        UNVERIFIED => 1,
+        ACTIVE => 2,
+        INACTIVE => 3,
+    };
+}
 our $Subscriber_STATE_UNSPECIFIED = 0;
 our $Subscriber_UNVERIFIED = 1;
 our $Subscriber_ACTIVE = 2;
@@ -634,7 +643,15 @@ our $Subscriber_INACTIVE = 3;
     # Field: data_types Type: 9 ()
     # Field: subscription_create_policy Type: 14 (.google.devicesandservices.health.v4.SubscriberConfig.SubscriptionCreatePolicy)
 
-# Enum: SubscriberConfig::SubscriptionCreatePolicy
+# Enum: Google::Devicesandservices::Health::V4::DataSubscriptionService::SubscriberConfig::SubscriptionCreatePolicy
+{
+    package Google::Devicesandservices::Health::V4::DataSubscriptionService::SubscriberConfig::SubscriptionCreatePolicy;
+    use constant {
+        SUBSCRIPTION_CREATE_POLICY_UNSPECIFIED => 0,
+        AUTOMATIC => 1,
+        MANUAL => 2,
+    };
+}
 our $SubscriberConfig_SUBSCRIPTION_CREATE_POLICY_UNSPECIFIED = 0;
 our $SubscriberConfig_AUTOMATIC = 1;
 our $SubscriberConfig_MANUAL = 2;
@@ -666,22 +683,6 @@ our $SubscriberConfig_MANUAL = 2;
 
 # === Service Client: Google::Devicesandservices::Health::V4::DataSubscriptionService::DataSubscriptionServiceClient ===
 package Google::Devicesandservices::Health::V4::DataSubscriptionService::DataSubscriptionServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Devicesandservices::Health::V4::DataSubscriptionService::DataSubscriptionServiceClient
-
-Client stub representing the remote C<DataSubscriptionService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devicesandservices.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -836,11 +837,72 @@ Google::Devicesandservices::Health::V4::DataSubscriptionService - Compiled Proto
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devicesandservices::Health::V4::DataSubscriptionService::DataSubscriptionServiceClient->new();
+    my $resp   = $client->create_subscriber($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devicesandservices/health/v4/data_subscription_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devicesandservices::Health::V4::DataSubscriptionService::DataSubscriptionServiceClient
+
+gRPC client stub for C<google.devicesandservices.health.v4.DataSubscriptionService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devicesandservices::Health::V4::DataSubscriptionService::DataSubscriptionServiceClient->new(
+        target      => 'devicesandservices.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_subscriber>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataSubscriptionService.CreateSubscriber>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataSubscriptionService::CreateSubscriberRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_subscribers>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataSubscriptionService.ListSubscribers>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataSubscriptionService::ListSubscribersRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::DataSubscriptionService::ListSubscribersResponse> object.
+
+=item * B<update_subscriber>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataSubscriptionService.UpdateSubscriber>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataSubscriptionService::UpdateSubscriberRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_subscriber>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataSubscriptionService.DeleteSubscriber>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataSubscriptionService::DeleteSubscriberRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataSubscriptionService.CreateSubscription>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataSubscriptionService::CreateSubscriptionRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::DataSubscriptionService::Subscription> object.
+
+=item * B<list_subscriptions>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataSubscriptionService.ListSubscriptions>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataSubscriptionService::ListSubscriptionsRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::DataSubscriptionService::ListSubscriptionsResponse> object.
+
+=item * B<update_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataSubscriptionService.UpdateSubscription>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataSubscriptionService::UpdateSubscriptionRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::DataSubscriptionService::Subscription> object.
+
+=item * B<delete_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.DataSubscriptionService.DeleteSubscription>.
+Accepts a C<Google::Devicesandservices::Health::V4::DataSubscriptionService::DeleteSubscriptionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1256,17 +1318,19 @@ Output only. The state of the subscriber.
 
 =back
 
-=head3 Enum: Subscriber::State
+=head3 Enum: Google::Devicesandservices::Health::V4::DataSubscriptionService::Subscriber::State
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataSubscriptionService::Subscriber::State> (e.g. C<Google::Devicesandservices::Health::V4::DataSubscriptionService::Subscriber::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataSubscriptionService::Subscriber::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<UNVERIFIED> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataSubscriptionService::Subscriber::State::UNVERIFIED> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataSubscriptionService::Subscriber::State::ACTIVE> => C<2>
 
-=item * C<INACTIVE> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataSubscriptionService::Subscriber::State::INACTIVE> => C<3>
 
 =back
 
@@ -1349,15 +1413,17 @@ Required. Policy for subscription creation.
 
 =back
 
-=head3 Enum: SubscriberConfig::SubscriptionCreatePolicy
+=head3 Enum: Google::Devicesandservices::Health::V4::DataSubscriptionService::SubscriberConfig::SubscriptionCreatePolicy
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataSubscriptionService::SubscriberConfig::SubscriptionCreatePolicy> (e.g. C<Google::Devicesandservices::Health::V4::DataSubscriptionService::SubscriberConfig::SubscriptionCreatePolicy::SUBSCRIPTION_CREATE_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SUBSCRIPTION_CREATE_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataSubscriptionService::SubscriberConfig::SubscriptionCreatePolicy::SUBSCRIPTION_CREATE_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATIC> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataSubscriptionService::SubscriberConfig::SubscriptionCreatePolicy::AUTOMATIC> => C<1>
 
-=item * C<MANUAL> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataSubscriptionService::SubscriberConfig::SubscriptionCreatePolicy::MANUAL> => C<2>
 
 =back
 

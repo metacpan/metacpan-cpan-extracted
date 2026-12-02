@@ -460,11 +460,28 @@ EOF
     # Field: pairing_key Type: 11 (.google.cloud.networksecurity.v1.SACRealm.PairingKey)
     # Field: state Type: 14 (.google.cloud.networksecurity.v1.SACRealm.State)
 
-# Enum: SACRealm::SecurityService
+# Enum: Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::SecurityService
+{
+    package Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::SecurityService;
+    use constant {
+        SECURITY_SERVICE_UNSPECIFIED => 0,
+        PALO_ALTO_PRISMA_ACCESS => 1,
+    };
+}
 our $SACRealm_SECURITY_SERVICE_UNSPECIFIED = 0;
 our $SACRealm_PALO_ALTO_PRISMA_ACCESS = 1;
 
-# Enum: SACRealm::State
+# Enum: Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::State
+{
+    package Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING_PARTNER_ATTACHMENT => 7,
+        PARTNER_ATTACHED => 1,
+        PARTNER_DETACHED => 2,
+        KEY_EXPIRED => 3,
+    };
+}
 our $SACRealm_STATE_UNSPECIFIED = 0;
 our $SACRealm_PENDING_PARTNER_ATTACHMENT = 7;
 our $SACRealm_PARTNER_ATTACHED = 1;
@@ -511,7 +528,16 @@ our $SACRealm_KEY_EXPIRED = 3;
     # Field: ncc_gateway Type: 9 ()
     # Field: state Type: 14 (.google.cloud.networksecurity.v1.SACAttachment.State)
 
-# Enum: SACAttachment::State
+# Enum: Google::Cloud::Networksecurity::V1::SseRealm::SACAttachment::State
+{
+    package Google::Cloud::Networksecurity::V1::SseRealm::SACAttachment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING_PARTNER_ATTACHMENT => 1,
+        PARTNER_ATTACHED => 2,
+        PARTNER_DETACHED => 3,
+    };
+}
 our $SACAttachment_STATE_UNSPECIFIED = 0;
 our $SACAttachment_PENDING_PARTNER_ATTACHMENT = 1;
 our $SACAttachment_PARTNER_ATTACHED = 2;
@@ -549,22 +575,6 @@ our $SACAttachment_PARTNER_DETACHED = 3;
 
 # === Service Client: Google::Cloud::Networksecurity::V1::SseRealm::SSERealmServiceClient ===
 package Google::Cloud::Networksecurity::V1::SseRealm::SSERealmServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networksecurity::V1::SseRealm::SSERealmServiceClient
-
-Client stub representing the remote C<SSERealmService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networksecurity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -720,11 +730,72 @@ Google::Cloud::Networksecurity::V1::SseRealm - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networksecurity::V1::SseRealm::SSERealmServiceClient->new();
+    my $resp   = $client->list_s_a_c_realms($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networksecurity/v1/sse_realm.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networksecurity::V1::SseRealm::SSERealmServiceClient
+
+gRPC client stub for C<google.cloud.networksecurity.v1.SSERealmService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networksecurity::V1::SseRealm::SSERealmServiceClient->new(
+        target      => 'networksecurity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_s_a_c_realms>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SSERealmService.ListSACRealms>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SseRealm::ListSACRealmsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::SseRealm::ListSACRealmsResponse> object.
+
+=item * B<get_s_a_c_realm>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SSERealmService.GetSACRealm>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SseRealm::GetSACRealmRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::SseRealm::SACRealm> object.
+
+=item * B<create_s_a_c_realm>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SSERealmService.CreateSACRealm>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SseRealm::CreateSACRealmRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_s_a_c_realm>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SSERealmService.DeleteSACRealm>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SseRealm::DeleteSACRealmRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_s_a_c_attachments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SSERealmService.ListSACAttachments>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SseRealm::ListSACAttachmentsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::SseRealm::ListSACAttachmentsResponse> object.
+
+=item * B<get_s_a_c_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SSERealmService.GetSACAttachment>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SseRealm::GetSACAttachmentRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::SseRealm::SACAttachment> object.
+
+=item * B<create_s_a_c_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SSERealmService.CreateSACAttachment>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SseRealm::CreateSACAttachmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_s_a_c_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.SSERealmService.DeleteSACAttachment>.
+Accepts a C<Google::Cloud::Networksecurity::V1::SseRealm::DeleteSACAttachmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -786,29 +857,33 @@ Output only. State of the realm.
 
 =back
 
-=head3 Enum: SACRealm::SecurityService
+=head3 Enum: Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::SecurityService
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::SecurityService> (e.g. C<Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::SecurityService::SECURITY_SERVICE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SECURITY_SERVICE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::SecurityService::SECURITY_SERVICE_UNSPECIFIED> => C<0>
 
-=item * C<PALO_ALTO_PRISMA_ACCESS> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::SecurityService::PALO_ALTO_PRISMA_ACCESS> => C<1>
 
 =back
 
-=head3 Enum: SACRealm::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::State> (e.g. C<Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING_PARTNER_ATTACHMENT> => C<7>
+=item * C<Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::State::PENDING_PARTNER_ATTACHMENT> => C<7>
 
-=item * C<PARTNER_ATTACHED> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::State::PARTNER_ATTACHED> => C<1>
 
-=item * C<PARTNER_DETACHED> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::State::PARTNER_DETACHED> => C<2>
 
-=item * C<KEY_EXPIRED> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::SseRealm::SACRealm::State::KEY_EXPIRED> => C<3>
 
 =back
 
@@ -1058,17 +1133,19 @@ Output only. State of the attachment.
 
 =back
 
-=head3 Enum: SACAttachment::State
+=head3 Enum: Google::Cloud::Networksecurity::V1::SseRealm::SACAttachment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::SseRealm::SACAttachment::State> (e.g. C<Google::Cloud::Networksecurity::V1::SseRealm::SACAttachment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::SseRealm::SACAttachment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING_PARTNER_ATTACHMENT> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::SseRealm::SACAttachment::State::PENDING_PARTNER_ATTACHMENT> => C<1>
 
-=item * C<PARTNER_ATTACHED> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::SseRealm::SACAttachment::State::PARTNER_ATTACHED> => C<2>
 
-=item * C<PARTNER_DETACHED> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::SseRealm::SACAttachment::State::PARTNER_DETACHED> => C<3>
 
 =back
 

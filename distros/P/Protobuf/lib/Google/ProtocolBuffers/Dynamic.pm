@@ -7,7 +7,7 @@ use Protobuf::DescriptorPool;
 use File::Basename qw(dirname basename);
 use File::Temp qw(tempfile);
 
-our $VERSION = '0.14';
+our $VERSION = '0.141';
 
 sub new {
     my ($class, %opts) = @_;

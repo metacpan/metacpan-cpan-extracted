@@ -1,6 +1,6 @@
 package Kubernetes::Comb::CRD::CombEndpoint;
 # ABSTRACT: One resolved endpoint in the status of a Comb custom resource
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 use IO::K8s::Resource;
 
@@ -34,7 +34,7 @@ Kubernetes::Comb::CRD::CombEndpoint - One resolved endpoint in the status of a C
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 DESCRIPTION
 

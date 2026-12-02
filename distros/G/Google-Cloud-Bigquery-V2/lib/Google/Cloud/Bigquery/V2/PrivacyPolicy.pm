@@ -222,7 +222,17 @@ EOF
     # Field: join_condition Type: 14 (.google.cloud.bigquery.v2.JoinRestrictionPolicy.JoinCondition)
     # Field: join_allowed_columns Type: 9 ()
 
-# Enum: JoinRestrictionPolicy::JoinCondition
+# Enum: Google::Cloud::Bigquery::V2::PrivacyPolicy::JoinRestrictionPolicy::JoinCondition
+{
+    package Google::Cloud::Bigquery::V2::PrivacyPolicy::JoinRestrictionPolicy::JoinCondition;
+    use constant {
+        JOIN_CONDITION_UNSPECIFIED => 0,
+        JOIN_ANY => 1,
+        JOIN_ALL => 2,
+        JOIN_NOT_REQUIRED => 3,
+        JOIN_BLOCKED => 4,
+    };
+}
 our $JoinRestrictionPolicy_JOIN_CONDITION_UNSPECIFIED = 0;
 our $JoinRestrictionPolicy_JOIN_ANY = 1;
 our $JoinRestrictionPolicy_JOIN_ALL = 2;
@@ -431,19 +441,21 @@ and it cannot be set for JOIN_BLOCKED.
 
 =back
 
-=head3 Enum: JoinRestrictionPolicy::JoinCondition
+=head3 Enum: Google::Cloud::Bigquery::V2::PrivacyPolicy::JoinRestrictionPolicy::JoinCondition
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::PrivacyPolicy::JoinRestrictionPolicy::JoinCondition> (e.g. C<Google::Cloud::Bigquery::V2::PrivacyPolicy::JoinRestrictionPolicy::JoinCondition::JOIN_CONDITION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<JOIN_CONDITION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::PrivacyPolicy::JoinRestrictionPolicy::JoinCondition::JOIN_CONDITION_UNSPECIFIED> => C<0>
 
-=item * C<JOIN_ANY> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::PrivacyPolicy::JoinRestrictionPolicy::JoinCondition::JOIN_ANY> => C<1>
 
-=item * C<JOIN_ALL> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::PrivacyPolicy::JoinRestrictionPolicy::JoinCondition::JOIN_ALL> => C<2>
 
-=item * C<JOIN_NOT_REQUIRED> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::PrivacyPolicy::JoinRestrictionPolicy::JoinCondition::JOIN_NOT_REQUIRED> => C<3>
 
-=item * C<JOIN_BLOCKED> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::PrivacyPolicy::JoinRestrictionPolicy::JoinCondition::JOIN_BLOCKED> => C<4>
 
 =back
 

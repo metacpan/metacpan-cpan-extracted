@@ -708,6 +708,49 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Confidentialcomputing::V1::Service::SigningAlgorithm ===
+{
+    package Google::Cloud::Confidentialcomputing::V1::Service::SigningAlgorithm;
+    use constant {
+        SIGNING_ALGORITHM_UNSPECIFIED => 0,
+        RSASSA_PSS_SHA256 => 1,
+        RSASSA_PKCS1V15_SHA256 => 2,
+        ECDSA_P256_SHA256 => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Confidentialcomputing::V1::Service::TokenType ===
+{
+    package Google::Cloud::Confidentialcomputing::V1::Service::TokenType;
+    use constant {
+        TOKEN_TYPE_UNSPECIFIED => 0,
+        TOKEN_TYPE_OIDC => 1,
+        TOKEN_TYPE_PKI => 2,
+        TOKEN_TYPE_LIMITED_AWS => 3,
+        TOKEN_TYPE_AWS_PRINCIPALTAGS => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Confidentialcomputing::V1::Service::SignatureType ===
+{
+    package Google::Cloud::Confidentialcomputing::V1::Service::SignatureType;
+    use constant {
+        SIGNATURE_TYPE_UNSPECIFIED => 0,
+        SIGNATURE_TYPE_OIDC => 1,
+        SIGNATURE_TYPE_PKI => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Confidentialcomputing::V1::Service::TokenProfile ===
+{
+    package Google::Cloud::Confidentialcomputing::V1::Service::TokenProfile;
+    use constant {
+        TOKEN_PROFILE_UNSPECIFIED => 0,
+        TOKEN_PROFILE_DEFAULT_EAT => 1,
+        TOKEN_PROFILE_AWS => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Confidentialcomputing::V1::Service::Challenge ===
@@ -742,7 +785,15 @@ EOF
     # Field: ppcie Type: 11 (.google.cloud.confidentialcomputing.v1.NvidiaAttestation.ProtectedPcieAttestation)
     # Field: mpt Type: 11 (.google.cloud.confidentialcomputing.v1.NvidiaAttestation.MultiGpuSecurePassthroughAttestation)
 
-# Enum: NvidiaAttestation::GpuArchitectureType
+# Enum: Google::Cloud::Confidentialcomputing::V1::Service::NvidiaAttestation::GpuArchitectureType
+{
+    package Google::Cloud::Confidentialcomputing::V1::Service::NvidiaAttestation::GpuArchitectureType;
+    use constant {
+        GPU_ARCHITECTURE_TYPE_UNSPECIFIED => 0,
+        GPU_ARCHITECTURE_TYPE_HOPPER => 8,
+        GPU_ARCHITECTURE_TYPE_BLACKWELL => 10,
+    };
+}
 our $NvidiaAttestation_GPU_ARCHITECTURE_TYPE_UNSPECIFIED = 0;
 our $NvidiaAttestation_GPU_ARCHITECTURE_TYPE_HOPPER = 8;
 our $NvidiaAttestation_GPU_ARCHITECTURE_TYPE_BLACKWELL = 10;
@@ -830,7 +881,15 @@ our $NvidiaAttestation_GPU_ARCHITECTURE_TYPE_BLACKWELL = 10;
     # Field: options Type: 11 (.google.cloud.confidentialcomputing.v1.VerifyConfidentialGkeRequest.ConfidentialGkeOptions)
     # Field: platform_type Type: 14 (.google.cloud.confidentialcomputing.v1.VerifyConfidentialGkeRequest.PlatformType)
 
-# Enum: VerifyConfidentialGkeRequest::PlatformType
+# Enum: Google::Cloud::Confidentialcomputing::V1::Service::VerifyConfidentialGkeRequest::PlatformType
+{
+    package Google::Cloud::Confidentialcomputing::V1::Service::VerifyConfidentialGkeRequest::PlatformType;
+    use constant {
+        PLATFORM_TYPE_UNSPECIFIED => 0,
+        VIRTUALIZED_CVM => 1,
+        BARE_METAL_VTPM => 2,
+    };
+}
 our $VerifyConfidentialGkeRequest_PLATFORM_TYPE_UNSPECIFIED = 0;
 our $VerifyConfidentialGkeRequest_VIRTUALIZED_CVM = 1;
 our $VerifyConfidentialGkeRequest_BARE_METAL_VTPM = 2;
@@ -841,22 +900,6 @@ our $VerifyConfidentialGkeRequest_BARE_METAL_VTPM = 2;
 
 # === Service Client: Google::Cloud::Confidentialcomputing::V1::Service::ConfidentialComputingClient ===
 package Google::Cloud::Confidentialcomputing::V1::Service::ConfidentialComputingClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Confidentialcomputing::V1::Service::ConfidentialComputingClient
-
-Client stub representing the remote C<ConfidentialComputing> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<confidentialcomputing.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -960,11 +1003,116 @@ Google::Cloud::Confidentialcomputing::V1::Service - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Confidentialcomputing::V1::Service::ConfidentialComputingClient->new();
+    my $resp   = $client->create_challenge($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/confidentialcomputing/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Confidentialcomputing::V1::Service::ConfidentialComputingClient
+
+gRPC client stub for C<google.cloud.confidentialcomputing.v1.ConfidentialComputing> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Confidentialcomputing::V1::Service::ConfidentialComputingClient->new(
+        target      => 'confidentialcomputing.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_challenge>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.confidentialcomputing.v1.ConfidentialComputing.CreateChallenge>.
+Accepts a C<Google::Cloud::Confidentialcomputing::V1::Service::CreateChallengeRequest> object (or hashref) and returns a C<Google::Cloud::Confidentialcomputing::V1::Service::Challenge> object.
+
+=item * B<verify_attestation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.confidentialcomputing.v1.ConfidentialComputing.VerifyAttestation>.
+Accepts a C<Google::Cloud::Confidentialcomputing::V1::Service::VerifyAttestationRequest> object (or hashref) and returns a C<Google::Cloud::Confidentialcomputing::V1::Service::VerifyAttestationResponse> object.
+
+=item * B<verify_confidential_space>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.confidentialcomputing.v1.ConfidentialComputing.VerifyConfidentialSpace>.
+Accepts a C<Google::Cloud::Confidentialcomputing::V1::Service::VerifyConfidentialSpaceRequest> object (or hashref) and returns a C<Google::Cloud::Confidentialcomputing::V1::Service::VerifyConfidentialSpaceResponse> object.
+
+=item * B<verify_confidential_gke>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.confidentialcomputing.v1.ConfidentialComputing.VerifyConfidentialGke>.
+Accepts a C<Google::Cloud::Confidentialcomputing::V1::Service::VerifyConfidentialGkeRequest> object (or hashref) and returns a C<Google::Cloud::Confidentialcomputing::V1::Service::VerifyConfidentialGkeResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Confidentialcomputing::V1::Service::SigningAlgorithm
+
+Enum values are exposed as constants in C<Google::Cloud::Confidentialcomputing::V1::Service::SigningAlgorithm> (e.g. C<Google::Cloud::Confidentialcomputing::V1::Service::SigningAlgorithm::SIGNING_ALGORITHM_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::SigningAlgorithm::SIGNING_ALGORITHM_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::SigningAlgorithm::RSASSA_PSS_SHA256> => C<1>
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::SigningAlgorithm::RSASSA_PKCS1V15_SHA256> => C<2>
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::SigningAlgorithm::ECDSA_P256_SHA256> => C<3>
+
+=back
+
+=head2 Google::Cloud::Confidentialcomputing::V1::Service::TokenType
+
+Enum values are exposed as constants in C<Google::Cloud::Confidentialcomputing::V1::Service::TokenType> (e.g. C<Google::Cloud::Confidentialcomputing::V1::Service::TokenType::TOKEN_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::TokenType::TOKEN_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::TokenType::TOKEN_TYPE_OIDC> => C<1>
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::TokenType::TOKEN_TYPE_PKI> => C<2>
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::TokenType::TOKEN_TYPE_LIMITED_AWS> => C<3>
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::TokenType::TOKEN_TYPE_AWS_PRINCIPALTAGS> => C<4>
+
+=back
+
+=head2 Google::Cloud::Confidentialcomputing::V1::Service::SignatureType
+
+Enum values are exposed as constants in C<Google::Cloud::Confidentialcomputing::V1::Service::SignatureType> (e.g. C<Google::Cloud::Confidentialcomputing::V1::Service::SignatureType::SIGNATURE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::SignatureType::SIGNATURE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::SignatureType::SIGNATURE_TYPE_OIDC> => C<1>
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::SignatureType::SIGNATURE_TYPE_PKI> => C<2>
+
+=back
+
+=head2 Google::Cloud::Confidentialcomputing::V1::Service::TokenProfile
+
+Enum values are exposed as constants in C<Google::Cloud::Confidentialcomputing::V1::Service::TokenProfile> (e.g. C<Google::Cloud::Confidentialcomputing::V1::Service::TokenProfile::TOKEN_PROFILE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::TokenProfile::TOKEN_PROFILE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::TokenProfile::TOKEN_PROFILE_DEFAULT_EAT> => C<1>
+
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::TokenProfile::TOKEN_PROFILE_AWS> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1151,15 +1299,17 @@ Multi-GPU Secure Passthrough (MPT) attestation.
 
 =back
 
-=head3 Enum: NvidiaAttestation::GpuArchitectureType
+=head3 Enum: Google::Cloud::Confidentialcomputing::V1::Service::NvidiaAttestation::GpuArchitectureType
+
+Enum values are exposed as constants in C<Google::Cloud::Confidentialcomputing::V1::Service::NvidiaAttestation::GpuArchitectureType> (e.g. C<Google::Cloud::Confidentialcomputing::V1::Service::NvidiaAttestation::GpuArchitectureType::GPU_ARCHITECTURE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GPU_ARCHITECTURE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::NvidiaAttestation::GpuArchitectureType::GPU_ARCHITECTURE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GPU_ARCHITECTURE_TYPE_HOPPER> => C<8>
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::NvidiaAttestation::GpuArchitectureType::GPU_ARCHITECTURE_TYPE_HOPPER> => C<8>
 
-=item * C<GPU_ARCHITECTURE_TYPE_BLACKWELL> => C<10>
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::NvidiaAttestation::GpuArchitectureType::GPU_ARCHITECTURE_TYPE_BLACKWELL> => C<10>
 
 =back
 
@@ -1639,15 +1789,17 @@ engine. Defaults to `VIRTUALIZED_CVM` behavior if unspecified.
 
 =back
 
-=head3 Enum: VerifyConfidentialGkeRequest::PlatformType
+=head3 Enum: Google::Cloud::Confidentialcomputing::V1::Service::VerifyConfidentialGkeRequest::PlatformType
+
+Enum values are exposed as constants in C<Google::Cloud::Confidentialcomputing::V1::Service::VerifyConfidentialGkeRequest::PlatformType> (e.g. C<Google::Cloud::Confidentialcomputing::V1::Service::VerifyConfidentialGkeRequest::PlatformType::PLATFORM_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PLATFORM_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::VerifyConfidentialGkeRequest::PlatformType::PLATFORM_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<VIRTUALIZED_CVM> => C<1>
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::VerifyConfidentialGkeRequest::PlatformType::VIRTUALIZED_CVM> => C<1>
 
-=item * C<BARE_METAL_VTPM> => C<2>
+=item * C<Google::Cloud::Confidentialcomputing::V1::Service::VerifyConfidentialGkeRequest::PlatformType::BARE_METAL_VTPM> => C<2>
 
 =back
 

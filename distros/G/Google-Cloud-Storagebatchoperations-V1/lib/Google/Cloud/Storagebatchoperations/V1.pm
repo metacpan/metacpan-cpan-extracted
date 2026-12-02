@@ -13,7 +13,7 @@ use Google::Api::Common;
 use Google::Cloud::Storagebatchoperations::V1::StorageBatchOperationsTypes;
 use Google::Cloud::Storagebatchoperations::V1::StorageBatchOperations;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

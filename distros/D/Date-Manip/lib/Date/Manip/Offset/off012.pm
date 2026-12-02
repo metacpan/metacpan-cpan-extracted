@@ -6,9 +6,9 @@ Date::Manip::Offset::off012;
 
 # This file was automatically generated.  Any changes to this file will
 # be lost the next time 'tzdata' is run.
-#    Generated on: Tue Sep  1 12:20:35 EDT 2026
-#    Data version: tzdata2026c
-#    Code version: tzcode2026c
+#    Generated on: Tue Dec  1 14:22:56 EST 2026
+#    Data version: tzdata2026f
+#    Code version: tzcode2026f
 
 # This module contains data from the zoneinfo time zone database.  The original
 # data was obtained from the URL:
@@ -19,7 +19,7 @@ use warnings;
 require 5.010000;
 
 our ($VERSION);
-$VERSION='7.00';
+$VERSION='7.01';
 END { undef $VERSION; }
 
 our ($Offset,%Offset);

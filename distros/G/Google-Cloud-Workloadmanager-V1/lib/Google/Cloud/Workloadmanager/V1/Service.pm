@@ -934,7 +934,16 @@ EOF
     # Field: big_query_destination Type: 11 (.google.cloud.workloadmanager.v1.BigQueryDestination)
     # Field: kms_key Type: 9 ()
 
-# Enum: Evaluation::EvaluationType
+# Enum: Google::Cloud::Workloadmanager::V1::Service::Evaluation::EvaluationType
+{
+    package Google::Cloud::Workloadmanager::V1::Service::Evaluation::EvaluationType;
+    use constant {
+        EVALUATION_TYPE_UNSPECIFIED => 0,
+        SAP => 1,
+        SQL_SERVER => 2,
+        OTHER => 3,
+    };
+}
 our $Evaluation_EVALUATION_TYPE_UNSPECIFIED = 0;
 our $Evaluation_SAP = 1;
 our $Evaluation_SQL_SERVER = 2;
@@ -955,7 +964,16 @@ our $Evaluation_OTHER = 3;
     # Fields for ResourceStatus
     # Field: state Type: 14 (.google.cloud.workloadmanager.v1.ResourceStatus.State)
 
-# Enum: ResourceStatus::State
+# Enum: Google::Cloud::Workloadmanager::V1::Service::ResourceStatus::State
+{
+    package Google::Cloud::Workloadmanager::V1::Service::ResourceStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+    };
+}
 our $ResourceStatus_STATE_UNSPECIFIED = 0;
 our $ResourceStatus_CREATING = 1;
 our $ResourceStatus_ACTIVE = 2;
@@ -1019,18 +1037,43 @@ our $ResourceStatus_DELETING = 3;
     # Field: engine Type: 14 (.google.cloud.workloadmanager.v1.Execution.Engine)
     # Field: result_summary Type: 11 (.google.cloud.workloadmanager.v1.Execution.Summary)
 
-# Enum: Execution::State
+# Enum: Google::Cloud::Workloadmanager::V1::Service::Execution::State
+{
+    package Google::Cloud::Workloadmanager::V1::Service::Execution::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+    };
+}
 our $Execution_STATE_UNSPECIFIED = 0;
 our $Execution_RUNNING = 1;
 our $Execution_SUCCEEDED = 2;
 our $Execution_FAILED = 3;
 
-# Enum: Execution::Type
+# Enum: Google::Cloud::Workloadmanager::V1::Service::Execution::Type
+{
+    package Google::Cloud::Workloadmanager::V1::Service::Execution::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        ONE_TIME => 1,
+        SCHEDULED => 2,
+    };
+}
 our $Execution_TYPE_UNSPECIFIED = 0;
 our $Execution_ONE_TIME = 1;
 our $Execution_SCHEDULED = 2;
 
-# Enum: Execution::Engine
+# Enum: Google::Cloud::Workloadmanager::V1::Service::Execution::Engine
+{
+    package Google::Cloud::Workloadmanager::V1::Service::Execution::Engine;
+    use constant {
+        ENGINE_UNSPECIFIED => 0,
+        ENGINE_SCANNER => 1,
+        V2 => 2,
+    };
+}
 our $Execution_ENGINE_UNSPECIFIED = 0;
 our $Execution_ENGINE_SCANNER = 1;
 our $Execution_V2 = 2;
@@ -1043,7 +1086,16 @@ our $Execution_V2 = 2;
     # Field: result_count Type: 3 ()
     # Field: scanned_resource_count Type: 3 ()
 
-# Enum: RuleExecutionResult::State
+# Enum: Google::Cloud::Workloadmanager::V1::Service::RuleExecutionResult::State
+{
+    package Google::Cloud::Workloadmanager::V1::Service::RuleExecutionResult::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STATE_SUCCESS => 1,
+        STATE_FAILURE => 2,
+        STATE_SKIPPED => 3,
+    };
+}
 our $RuleExecutionResult_STATE_UNSPECIFIED = 0;
 our $RuleExecutionResult_STATE_SUCCESS = 1;
 our $RuleExecutionResult_STATE_FAILURE = 2;
@@ -1102,7 +1154,15 @@ our $RuleExecutionResult_STATE_SKIPPED = 3;
     # Field: commands Type: 11 (.google.cloud.workloadmanager.v1.Command)
     # Field: type Type: 14 (.google.cloud.workloadmanager.v1.ExecutionResult.Type)
 
-# Enum: ExecutionResult::Type
+# Enum: Google::Cloud::Workloadmanager::V1::Service::ExecutionResult::Type
+{
+    package Google::Cloud::Workloadmanager::V1::Service::ExecutionResult::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TYPE_PASSED => 1,
+        TYPE_VIOLATED => 2,
+    };
+}
 our $ExecutionResult_TYPE_UNSPECIFIED = 0;
 our $ExecutionResult_TYPE_PASSED = 1;
 our $ExecutionResult_TYPE_VIOLATED = 2;
@@ -1167,7 +1227,15 @@ our $ExecutionResult_TYPE_VIOLATED = 2;
     # Field: rule_type Type: 14 (.google.cloud.workloadmanager.v1.Rule.RuleType)
     # Field: asset_type Type: 9 ()
 
-# Enum: Rule::RuleType
+# Enum: Google::Cloud::Workloadmanager::V1::Service::Rule::RuleType
+{
+    package Google::Cloud::Workloadmanager::V1::Service::Rule::RuleType;
+    use constant {
+        RULE_TYPE_UNSPECIFIED => 0,
+        BASELINE => 1,
+        CUSTOM => 2,
+    };
+}
 our $Rule_RULE_TYPE_UNSPECIFIED = 0;
 our $Rule_BASELINE = 1;
 our $Rule_CUSTOM = 2;
@@ -1206,22 +1274,6 @@ our $Rule_CUSTOM = 2;
 
 # === Service Client: Google::Cloud::Workloadmanager::V1::Service::WorkloadManagerClient ===
 package Google::Cloud::Workloadmanager::V1::Service::WorkloadManagerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Workloadmanager::V1::Service::WorkloadManagerClient
-
-Client stub representing the remote C<WorkloadManager> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<workloadmanager.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1429,11 +1481,92 @@ Google::Cloud::Workloadmanager::V1::Service - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Workloadmanager::V1::Service::WorkloadManagerClient->new();
+    my $resp   = $client->list_evaluations($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/workloadmanager/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Workloadmanager::V1::Service::WorkloadManagerClient
+
+gRPC client stub for C<google.cloud.workloadmanager.v1.WorkloadManager> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Workloadmanager::V1::Service::WorkloadManagerClient->new(
+        target      => 'workloadmanager.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_evaluations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadmanager.v1.WorkloadManager.ListEvaluations>.
+Accepts a C<Google::Cloud::Workloadmanager::V1::Service::ListEvaluationsRequest> object (or hashref) and returns a C<Google::Cloud::Workloadmanager::V1::Service::ListEvaluationsResponse> object.
+
+=item * B<get_evaluation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadmanager.v1.WorkloadManager.GetEvaluation>.
+Accepts a C<Google::Cloud::Workloadmanager::V1::Service::GetEvaluationRequest> object (or hashref) and returns a C<Google::Cloud::Workloadmanager::V1::Service::Evaluation> object.
+
+=item * B<create_evaluation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadmanager.v1.WorkloadManager.CreateEvaluation>.
+Accepts a C<Google::Cloud::Workloadmanager::V1::Service::CreateEvaluationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_evaluation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadmanager.v1.WorkloadManager.UpdateEvaluation>.
+Accepts a C<Google::Cloud::Workloadmanager::V1::Service::UpdateEvaluationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_evaluation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadmanager.v1.WorkloadManager.DeleteEvaluation>.
+Accepts a C<Google::Cloud::Workloadmanager::V1::Service::DeleteEvaluationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_executions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadmanager.v1.WorkloadManager.ListExecutions>.
+Accepts a C<Google::Cloud::Workloadmanager::V1::Service::ListExecutionsRequest> object (or hashref) and returns a C<Google::Cloud::Workloadmanager::V1::Service::ListExecutionsResponse> object.
+
+=item * B<get_execution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadmanager.v1.WorkloadManager.GetExecution>.
+Accepts a C<Google::Cloud::Workloadmanager::V1::Service::GetExecutionRequest> object (or hashref) and returns a C<Google::Cloud::Workloadmanager::V1::Service::Execution> object.
+
+=item * B<run_evaluation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadmanager.v1.WorkloadManager.RunEvaluation>.
+Accepts a C<Google::Cloud::Workloadmanager::V1::Service::RunEvaluationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_execution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadmanager.v1.WorkloadManager.DeleteExecution>.
+Accepts a C<Google::Cloud::Workloadmanager::V1::Service::DeleteExecutionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_execution_results>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadmanager.v1.WorkloadManager.ListExecutionResults>.
+Accepts a C<Google::Cloud::Workloadmanager::V1::Service::ListExecutionResultsRequest> object (or hashref) and returns a C<Google::Cloud::Workloadmanager::V1::Service::ListExecutionResultsResponse> object.
+
+=item * B<list_rules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadmanager.v1.WorkloadManager.ListRules>.
+Accepts a C<Google::Cloud::Workloadmanager::V1::Service::ListRulesRequest> object (or hashref) and returns a C<Google::Cloud::Workloadmanager::V1::Service::ListRulesResponse> object.
+
+=item * B<list_scanned_resources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadmanager.v1.WorkloadManager.ListScannedResources>.
+Accepts a C<Google::Cloud::Workloadmanager::V1::Service::ListScannedResourcesRequest> object (or hashref) and returns a C<Google::Cloud::Workloadmanager::V1::Service::ListScannedResourcesResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1544,17 +1677,19 @@ The key will be used for CMEK encryption of the evaluation resource.
 
 =back
 
-=head3 Enum: Evaluation::EvaluationType
+=head3 Enum: Google::Cloud::Workloadmanager::V1::Service::Evaluation::EvaluationType
+
+Enum values are exposed as constants in C<Google::Cloud::Workloadmanager::V1::Service::Evaluation::EvaluationType> (e.g. C<Google::Cloud::Workloadmanager::V1::Service::Evaluation::EvaluationType::EVALUATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVALUATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Evaluation::EvaluationType::EVALUATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SAP> => C<1>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Evaluation::EvaluationType::SAP> => C<1>
 
-=item * C<SQL_SERVER> => C<2>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Evaluation::EvaluationType::SQL_SERVER> => C<2>
 
-=item * C<OTHER> => C<3>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Evaluation::EvaluationType::OTHER> => C<3>
 
 =back
 
@@ -1641,17 +1776,19 @@ State of the Evaluation resource.
 
 =back
 
-=head3 Enum: ResourceStatus::State
+=head3 Enum: Google::Cloud::Workloadmanager::V1::Service::ResourceStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Workloadmanager::V1::Service::ResourceStatus::State> (e.g. C<Google::Cloud::Workloadmanager::V1::Service::ResourceStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::ResourceStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::ResourceStatus::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::ResourceStatus::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::ResourceStatus::State::DELETING> => C<3>
 
 =back
 
@@ -2000,41 +2137,47 @@ Output only. [Output only] Result summary for the execution.
 
 =back
 
-=head3 Enum: Execution::State
+=head3 Enum: Google::Cloud::Workloadmanager::V1::Service::Execution::State
+
+Enum values are exposed as constants in C<Google::Cloud::Workloadmanager::V1::Service::Execution::State> (e.g. C<Google::Cloud::Workloadmanager::V1::Service::Execution::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Execution::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Execution::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Execution::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Execution::State::FAILED> => C<3>
 
 =back
 
-=head3 Enum: Execution::Type
+=head3 Enum: Google::Cloud::Workloadmanager::V1::Service::Execution::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Workloadmanager::V1::Service::Execution::Type> (e.g. C<Google::Cloud::Workloadmanager::V1::Service::Execution::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Execution::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ONE_TIME> => C<1>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Execution::Type::ONE_TIME> => C<1>
 
-=item * C<SCHEDULED> => C<2>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Execution::Type::SCHEDULED> => C<2>
 
 =back
 
-=head3 Enum: Execution::Engine
+=head3 Enum: Google::Cloud::Workloadmanager::V1::Service::Execution::Engine
+
+Enum values are exposed as constants in C<Google::Cloud::Workloadmanager::V1::Service::Execution::Engine> (e.g. C<Google::Cloud::Workloadmanager::V1::Service::Execution::Engine::ENGINE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENGINE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Execution::Engine::ENGINE_UNSPECIFIED> => C<0>
 
-=item * C<ENGINE_SCANNER> => C<1>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Execution::Engine::ENGINE_SCANNER> => C<1>
 
-=item * C<V2> => C<2>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Execution::Engine::V2> => C<2>
 
 =back
 
@@ -2080,17 +2223,19 @@ Number of total scanned resources.
 
 =back
 
-=head3 Enum: RuleExecutionResult::State
+=head3 Enum: Google::Cloud::Workloadmanager::V1::Service::RuleExecutionResult::State
+
+Enum values are exposed as constants in C<Google::Cloud::Workloadmanager::V1::Service::RuleExecutionResult::State> (e.g. C<Google::Cloud::Workloadmanager::V1::Service::RuleExecutionResult::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::RuleExecutionResult::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STATE_SUCCESS> => C<1>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::RuleExecutionResult::State::STATE_SUCCESS> => C<1>
 
-=item * C<STATE_FAILURE> => C<2>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::RuleExecutionResult::State::STATE_FAILURE> => C<2>
 
-=item * C<STATE_SKIPPED> => C<3>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::RuleExecutionResult::State::STATE_SKIPPED> => C<3>
 
 =back
 
@@ -2394,15 +2539,17 @@ Execution result type of the scanned resource.
 
 =back
 
-=head3 Enum: ExecutionResult::Type
+=head3 Enum: Google::Cloud::Workloadmanager::V1::Service::ExecutionResult::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Workloadmanager::V1::Service::ExecutionResult::Type> (e.g. C<Google::Cloud::Workloadmanager::V1::Service::ExecutionResult::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::ExecutionResult::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TYPE_PASSED> => C<1>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::ExecutionResult::Type::TYPE_PASSED> => C<1>
 
-=item * C<TYPE_VIOLATED> => C<2>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::ExecutionResult::Type::TYPE_VIOLATED> => C<2>
 
 =back
 
@@ -2725,15 +2872,17 @@ will be the corresponding primary asset types.
 
 =back
 
-=head3 Enum: Rule::RuleType
+=head3 Enum: Google::Cloud::Workloadmanager::V1::Service::Rule::RuleType
+
+Enum values are exposed as constants in C<Google::Cloud::Workloadmanager::V1::Service::Rule::RuleType> (e.g. C<Google::Cloud::Workloadmanager::V1::Service::Rule::RuleType::RULE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RULE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Rule::RuleType::RULE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BASELINE> => C<1>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Rule::RuleType::BASELINE> => C<1>
 
-=item * C<CUSTOM> => C<2>
+=item * C<Google::Cloud::Workloadmanager::V1::Service::Rule::RuleType::CUSTOM> => C<2>
 
 =back
 

@@ -1743,7 +1743,17 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: service_config Type: 11 (.google.protobuf.Struct)
 
-# Enum: SecurityCenterService::EnablementState
+# Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterService::EnablementState
+{
+    package Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterService::EnablementState;
+    use constant {
+        ENABLEMENT_STATE_UNSPECIFIED => 0,
+        INHERITED => 1,
+        ENABLED => 2,
+        DISABLED => 3,
+        INGEST_ONLY => 4,
+    };
+}
 our $SecurityCenterService_ENABLEMENT_STATE_UNSPECIFIED = 0;
 our $SecurityCenterService_INHERITED = 1;
 our $SecurityCenterService_ENABLED = 2;
@@ -1757,7 +1767,15 @@ our $SecurityCenterService_INGEST_ONLY = 4;
     # Field: enablement_state Type: 14 (.google.cloud.securitycentermanagement.v1.EffectiveSecurityHealthAnalyticsCustomModule.EnablementState)
     # Field: display_name Type: 9 ()
 
-# Enum: EffectiveSecurityHealthAnalyticsCustomModule::EnablementState
+# Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState
+{
+    package Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState;
+    use constant {
+        ENABLEMENT_STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $EffectiveSecurityHealthAnalyticsCustomModule_ENABLEMENT_STATE_UNSPECIFIED = 0;
 our $EffectiveSecurityHealthAnalyticsCustomModule_ENABLED = 1;
 our $EffectiveSecurityHealthAnalyticsCustomModule_DISABLED = 2;
@@ -1787,7 +1805,16 @@ our $EffectiveSecurityHealthAnalyticsCustomModule_DISABLED = 2;
     # Field: ancestor_module Type: 9 ()
     # Field: custom_config Type: 11 (.google.cloud.securitycentermanagement.v1.CustomConfig)
 
-# Enum: SecurityHealthAnalyticsCustomModule::EnablementState
+# Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityHealthAnalyticsCustomModule::EnablementState
+{
+    package Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityHealthAnalyticsCustomModule::EnablementState;
+    use constant {
+        ENABLEMENT_STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+        INHERITED => 3,
+    };
+}
 our $SecurityHealthAnalyticsCustomModule_ENABLEMENT_STATE_UNSPECIFIED = 0;
 our $SecurityHealthAnalyticsCustomModule_ENABLED = 1;
 our $SecurityHealthAnalyticsCustomModule_DISABLED = 2;
@@ -1802,7 +1829,17 @@ our $SecurityHealthAnalyticsCustomModule_INHERITED = 3;
     # Field: description Type: 9 ()
     # Field: recommendation Type: 9 ()
 
-# Enum: CustomConfig::Severity
+# Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::CustomConfig::Severity
+{
+    package Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::CustomConfig::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        CRITICAL => 1,
+        HIGH => 2,
+        MEDIUM => 3,
+        LOW => 4,
+    };
+}
 our $CustomConfig_SEVERITY_UNSPECIFIED = 0;
 our $CustomConfig_CRITICAL = 1;
 our $CustomConfig_HIGH = 2;
@@ -1870,19 +1907,50 @@ our $CustomConfig_LOW = 4;
     # Field: severity Type: 14 (.google.cloud.securitycentermanagement.v1.SimulatedFinding.Severity)
     # Field: finding_class Type: 14 (.google.cloud.securitycentermanagement.v1.SimulatedFinding.FindingClass)
 
-# Enum: SimulatedFinding::State
+# Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::State
+{
+    package Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        INACTIVE => 2,
+    };
+}
 our $SimulatedFinding_STATE_UNSPECIFIED = 0;
 our $SimulatedFinding_ACTIVE = 1;
 our $SimulatedFinding_INACTIVE = 2;
 
-# Enum: SimulatedFinding::Severity
+# Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::Severity
+{
+    package Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        CRITICAL => 1,
+        HIGH => 2,
+        MEDIUM => 3,
+        LOW => 4,
+    };
+}
 our $SimulatedFinding_SEVERITY_UNSPECIFIED = 0;
 our $SimulatedFinding_CRITICAL = 1;
 our $SimulatedFinding_HIGH = 2;
 our $SimulatedFinding_MEDIUM = 3;
 our $SimulatedFinding_LOW = 4;
 
-# Enum: SimulatedFinding::FindingClass
+# Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass
+{
+    package Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass;
+    use constant {
+        FINDING_CLASS_UNSPECIFIED => 0,
+        THREAT => 1,
+        VULNERABILITY => 2,
+        MISCONFIGURATION => 3,
+        OBSERVATION => 4,
+        SCC_ERROR => 5,
+        POSTURE_VIOLATION => 6,
+        TOXIC_COMBINATION => 7,
+    };
+}
 our $SimulatedFinding_FINDING_CLASS_UNSPECIFIED = 0;
 our $SimulatedFinding_THREAT = 1;
 our $SimulatedFinding_VULNERABILITY = 2;
@@ -1905,7 +1973,15 @@ our $SimulatedFinding_TOXIC_COMBINATION = 7;
     # Field: display_name Type: 9 ()
     # Field: description Type: 9 ()
 
-# Enum: EffectiveEventThreatDetectionCustomModule::EnablementState
+# Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveEventThreatDetectionCustomModule::EnablementState
+{
+    package Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveEventThreatDetectionCustomModule::EnablementState;
+    use constant {
+        ENABLEMENT_STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $EffectiveEventThreatDetectionCustomModule_ENABLEMENT_STATE_UNSPECIFIED = 0;
 our $EffectiveEventThreatDetectionCustomModule_ENABLED = 1;
 our $EffectiveEventThreatDetectionCustomModule_DISABLED = 2;
@@ -1937,7 +2013,16 @@ our $EffectiveEventThreatDetectionCustomModule_DISABLED = 2;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: last_editor Type: 9 ()
 
-# Enum: EventThreatDetectionCustomModule::EnablementState
+# Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EventThreatDetectionCustomModule::EnablementState
+{
+    package Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EventThreatDetectionCustomModule::EnablementState;
+    use constant {
+        ENABLEMENT_STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+        INHERITED => 3,
+    };
+}
 our $EventThreatDetectionCustomModule_ENABLEMENT_STATE_UNSPECIFIED = 0;
 our $EventThreatDetectionCustomModule_ENABLED = 1;
 our $EventThreatDetectionCustomModule_DISABLED = 2;
@@ -2021,22 +2106,6 @@ our $EventThreatDetectionCustomModule_INHERITED = 3;
 
 # === Service Client: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterManagementClient ===
 package Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterManagementClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterManagementClient
-
-Client stub representing the remote C<SecurityCenterManagement> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<securitycentermanagement.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2361,11 +2430,137 @@ Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement - Compiled
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterManagementClient->new();
+    my $resp   = $client->list_effective_security_health_analytics_custom_modules($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/securitycentermanagement/v1/security_center_management.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterManagementClient
+
+gRPC client stub for C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterManagementClient->new(
+        target      => 'securitycentermanagement.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_effective_security_health_analytics_custom_modules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.ListEffectiveSecurityHealthAnalyticsCustomModules>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListEffectiveSecurityHealthAnalyticsCustomModulesRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListEffectiveSecurityHealthAnalyticsCustomModulesResponse> object.
+
+=item * B<get_effective_security_health_analytics_custom_module>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.GetEffectiveSecurityHealthAnalyticsCustomModule>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::GetEffectiveSecurityHealthAnalyticsCustomModuleRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveSecurityHealthAnalyticsCustomModule> object.
+
+=item * B<list_security_health_analytics_custom_modules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.ListSecurityHealthAnalyticsCustomModules>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListSecurityHealthAnalyticsCustomModulesRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListSecurityHealthAnalyticsCustomModulesResponse> object.
+
+=item * B<list_descendant_security_health_analytics_custom_modules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.ListDescendantSecurityHealthAnalyticsCustomModules>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListDescendantSecurityHealthAnalyticsCustomModulesRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListDescendantSecurityHealthAnalyticsCustomModulesResponse> object.
+
+=item * B<get_security_health_analytics_custom_module>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.GetSecurityHealthAnalyticsCustomModule>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::GetSecurityHealthAnalyticsCustomModuleRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityHealthAnalyticsCustomModule> object.
+
+=item * B<create_security_health_analytics_custom_module>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.CreateSecurityHealthAnalyticsCustomModule>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::CreateSecurityHealthAnalyticsCustomModuleRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityHealthAnalyticsCustomModule> object.
+
+=item * B<update_security_health_analytics_custom_module>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.UpdateSecurityHealthAnalyticsCustomModule>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::UpdateSecurityHealthAnalyticsCustomModuleRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityHealthAnalyticsCustomModule> object.
+
+=item * B<delete_security_health_analytics_custom_module>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.DeleteSecurityHealthAnalyticsCustomModule>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::DeleteSecurityHealthAnalyticsCustomModuleRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<simulate_security_health_analytics_custom_module>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.SimulateSecurityHealthAnalyticsCustomModule>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulateSecurityHealthAnalyticsCustomModuleRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulateSecurityHealthAnalyticsCustomModuleResponse> object.
+
+=item * B<list_effective_event_threat_detection_custom_modules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.ListEffectiveEventThreatDetectionCustomModules>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListEffectiveEventThreatDetectionCustomModulesRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListEffectiveEventThreatDetectionCustomModulesResponse> object.
+
+=item * B<get_effective_event_threat_detection_custom_module>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.GetEffectiveEventThreatDetectionCustomModule>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::GetEffectiveEventThreatDetectionCustomModuleRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveEventThreatDetectionCustomModule> object.
+
+=item * B<list_event_threat_detection_custom_modules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.ListEventThreatDetectionCustomModules>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListEventThreatDetectionCustomModulesRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListEventThreatDetectionCustomModulesResponse> object.
+
+=item * B<list_descendant_event_threat_detection_custom_modules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.ListDescendantEventThreatDetectionCustomModules>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListDescendantEventThreatDetectionCustomModulesRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListDescendantEventThreatDetectionCustomModulesResponse> object.
+
+=item * B<get_event_threat_detection_custom_module>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.GetEventThreatDetectionCustomModule>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::GetEventThreatDetectionCustomModuleRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EventThreatDetectionCustomModule> object.
+
+=item * B<create_event_threat_detection_custom_module>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.CreateEventThreatDetectionCustomModule>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::CreateEventThreatDetectionCustomModuleRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EventThreatDetectionCustomModule> object.
+
+=item * B<update_event_threat_detection_custom_module>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.UpdateEventThreatDetectionCustomModule>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::UpdateEventThreatDetectionCustomModuleRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EventThreatDetectionCustomModule> object.
+
+=item * B<delete_event_threat_detection_custom_module>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.DeleteEventThreatDetectionCustomModule>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::DeleteEventThreatDetectionCustomModuleRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<validate_event_threat_detection_custom_module>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.ValidateEventThreatDetectionCustomModule>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ValidateEventThreatDetectionCustomModuleRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ValidateEventThreatDetectionCustomModuleResponse> object.
+
+=item * B<get_security_center_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.GetSecurityCenterService>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::GetSecurityCenterServiceRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterService> object.
+
+=item * B<list_security_center_services>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.ListSecurityCenterServices>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListSecurityCenterServicesRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::ListSecurityCenterServicesResponse> object.
+
+=item * B<update_security_center_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycentermanagement.v1.SecurityCenterManagement.UpdateSecurityCenterService>.
+Accepts a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::UpdateSecurityCenterServiceRequest> object (or hashref) and returns a C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterService> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2444,19 +2639,21 @@ utilize this field.
 
 =back
 
-=head3 Enum: SecurityCenterService::EnablementState
+=head3 Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterService::EnablementState
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterService::EnablementState> (e.g. C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterService::EnablementState::ENABLEMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENABLEMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterService::EnablementState::ENABLEMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<INHERITED> => C<1>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterService::EnablementState::INHERITED> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterService::EnablementState::ENABLED> => C<2>
 
-=item * C<DISABLED> => C<3>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterService::EnablementState::DISABLED> => C<3>
 
-=item * C<INGEST_ONLY> => C<4>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityCenterService::EnablementState::INGEST_ONLY> => C<4>
 
 =back
 
@@ -2510,15 +2707,17 @@ alphanumeric characters or underscores only.
 
 =back
 
-=head3 Enum: EffectiveSecurityHealthAnalyticsCustomModule::EnablementState
+=head3 Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState> (e.g. C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENABLEMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveSecurityHealthAnalyticsCustomModule::EnablementState::DISABLED> => C<2>
 
 =back
 
@@ -2683,17 +2882,19 @@ Optional. The user-specified custom configuration for the module.
 
 =back
 
-=head3 Enum: SecurityHealthAnalyticsCustomModule::EnablementState
+=head3 Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityHealthAnalyticsCustomModule::EnablementState
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityHealthAnalyticsCustomModule::EnablementState> (e.g. C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityHealthAnalyticsCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENABLEMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityHealthAnalyticsCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityHealthAnalyticsCustomModule::EnablementState::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityHealthAnalyticsCustomModule::EnablementState::DISABLED> => C<2>
 
-=item * C<INHERITED> => C<3>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SecurityHealthAnalyticsCustomModule::EnablementState::INHERITED> => C<3>
 
 =back
 
@@ -2757,19 +2958,21 @@ finding generated by this module.
 
 =back
 
-=head3 Enum: CustomConfig::Severity
+=head3 Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::CustomConfig::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::CustomConfig::Severity> (e.g. C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::CustomConfig::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::CustomConfig::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<CRITICAL> => C<1>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::CustomConfig::Severity::CRITICAL> => C<1>
 
-=item * C<HIGH> => C<2>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::CustomConfig::Severity::HIGH> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::CustomConfig::Severity::MEDIUM> => C<3>
 
-=item * C<LOW> => C<4>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::CustomConfig::Severity::LOW> => C<4>
 
 =back
 
@@ -3195,53 +3398,59 @@ The class of the finding.
 
 =back
 
-=head3 Enum: SimulatedFinding::State
+=head3 Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::State
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::State> (e.g. C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::State::ACTIVE> => C<1>
 
-=item * C<INACTIVE> => C<2>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::State::INACTIVE> => C<2>
 
 =back
 
-=head3 Enum: SimulatedFinding::Severity
+=head3 Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::Severity> (e.g. C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<CRITICAL> => C<1>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::Severity::CRITICAL> => C<1>
 
-=item * C<HIGH> => C<2>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::Severity::HIGH> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::Severity::MEDIUM> => C<3>
 
-=item * C<LOW> => C<4>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::Severity::LOW> => C<4>
 
 =back
 
-=head3 Enum: SimulatedFinding::FindingClass
+=head3 Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass> (e.g. C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass::FINDING_CLASS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FINDING_CLASS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass::FINDING_CLASS_UNSPECIFIED> => C<0>
 
-=item * C<THREAT> => C<1>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass::THREAT> => C<1>
 
-=item * C<VULNERABILITY> => C<2>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass::VULNERABILITY> => C<2>
 
-=item * C<MISCONFIGURATION> => C<3>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass::MISCONFIGURATION> => C<3>
 
-=item * C<OBSERVATION> => C<4>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass::OBSERVATION> => C<4>
 
-=item * C<SCC_ERROR> => C<5>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass::SCC_ERROR> => C<5>
 
-=item * C<POSTURE_VIOLATION> => C<6>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass::POSTURE_VIOLATION> => C<6>
 
-=item * C<TOXIC_COMBINATION> => C<7>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::SimulatedFinding::FindingClass::TOXIC_COMBINATION> => C<7>
 
 =back
 
@@ -3324,15 +3533,17 @@ Output only. A description of the module.
 
 =back
 
-=head3 Enum: EffectiveEventThreatDetectionCustomModule::EnablementState
+=head3 Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveEventThreatDetectionCustomModule::EnablementState
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveEventThreatDetectionCustomModule::EnablementState> (e.g. C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveEventThreatDetectionCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENABLEMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveEventThreatDetectionCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveEventThreatDetectionCustomModule::EnablementState::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EffectiveEventThreatDetectionCustomModule::EnablementState::DISABLED> => C<2>
 
 =back
 
@@ -3506,17 +3717,19 @@ Output only. The editor the module was last updated by.
 
 =back
 
-=head3 Enum: EventThreatDetectionCustomModule::EnablementState
+=head3 Enum: Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EventThreatDetectionCustomModule::EnablementState
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EventThreatDetectionCustomModule::EnablementState> (e.g. C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EventThreatDetectionCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENABLEMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EventThreatDetectionCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EventThreatDetectionCustomModule::EnablementState::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EventThreatDetectionCustomModule::EnablementState::DISABLED> => C<2>
 
-=item * C<INHERITED> => C<3>
+=item * C<Google::Cloud::Securitycentermanagement::V1::SecurityCenterManagement::EventThreatDetectionCustomModule::EnablementState::INHERITED> => C<3>
 
 =back
 

@@ -487,22 +487,6 @@ EOF
 # === Service Client: Google::Cloud::Networksecurity::V1::NetworkSecurity::NetworkSecurityClient ===
 package Google::Cloud::Networksecurity::V1::NetworkSecurity::NetworkSecurityClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Networksecurity::V1::NetworkSecurity::NetworkSecurityClient
-
-Client stub representing the remote C<NetworkSecurity> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networksecurity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1122,6 +1106,248 @@ Google::Cloud::Networksecurity::V1::NetworkSecurity - Compiled Protocol Buffers 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networksecurity/v1/network_security.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networksecurity::V1::NetworkSecurity::NetworkSecurityClient
+
+gRPC client stub for C<google.cloud.networksecurity.v1.NetworkSecurity> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networksecurity::V1::NetworkSecurity::NetworkSecurityClient->new(
+        target      => 'networksecurity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_authorization_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.ListAuthorizationPolicies>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AuthorizationPolicy::ListAuthorizationPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::AuthorizationPolicy::ListAuthorizationPoliciesResponse> object.
+
+=item * B<get_authorization_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.GetAuthorizationPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AuthorizationPolicy::GetAuthorizationPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::AuthorizationPolicy::AuthorizationPolicy> object.
+
+=item * B<create_authorization_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.CreateAuthorizationPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AuthorizationPolicy::CreateAuthorizationPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_authorization_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.UpdateAuthorizationPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AuthorizationPolicy::UpdateAuthorizationPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_authorization_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.DeleteAuthorizationPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AuthorizationPolicy::DeleteAuthorizationPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backend_authentication_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.ListBackendAuthenticationConfigs>.
+Accepts a C<Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::ListBackendAuthenticationConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::ListBackendAuthenticationConfigsResponse> object.
+
+=item * B<get_backend_authentication_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.GetBackendAuthenticationConfig>.
+Accepts a C<Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::GetBackendAuthenticationConfigRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::BackendAuthenticationConfig> object.
+
+=item * B<create_backend_authentication_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.CreateBackendAuthenticationConfig>.
+Accepts a C<Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::CreateBackendAuthenticationConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_backend_authentication_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.UpdateBackendAuthenticationConfig>.
+Accepts a C<Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::UpdateBackendAuthenticationConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backend_authentication_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.DeleteBackendAuthenticationConfig>.
+Accepts a C<Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::DeleteBackendAuthenticationConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_server_tls_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.ListServerTlsPolicies>.
+Accepts a C<Google::Cloud::Networksecurity::V1::ServerTlsPolicy::ListServerTlsPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::ServerTlsPolicy::ListServerTlsPoliciesResponse> object.
+
+=item * B<get_server_tls_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.GetServerTlsPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::ServerTlsPolicy::GetServerTlsPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::ServerTlsPolicy::ServerTlsPolicy> object.
+
+=item * B<create_server_tls_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.CreateServerTlsPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::ServerTlsPolicy::CreateServerTlsPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_server_tls_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.UpdateServerTlsPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::ServerTlsPolicy::UpdateServerTlsPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_server_tls_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.DeleteServerTlsPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::ServerTlsPolicy::DeleteServerTlsPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_client_tls_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.ListClientTlsPolicies>.
+Accepts a C<Google::Cloud::Networksecurity::V1::ClientTlsPolicy::ListClientTlsPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::ClientTlsPolicy::ListClientTlsPoliciesResponse> object.
+
+=item * B<get_client_tls_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.GetClientTlsPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::ClientTlsPolicy::GetClientTlsPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::ClientTlsPolicy::ClientTlsPolicy> object.
+
+=item * B<create_client_tls_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.CreateClientTlsPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::ClientTlsPolicy::CreateClientTlsPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_client_tls_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.UpdateClientTlsPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::ClientTlsPolicy::UpdateClientTlsPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_client_tls_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.DeleteClientTlsPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::ClientTlsPolicy::DeleteClientTlsPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_gateway_security_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.ListGatewaySecurityPolicies>.
+Accepts a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicy::ListGatewaySecurityPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicy::ListGatewaySecurityPoliciesResponse> object.
+
+=item * B<get_gateway_security_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.GetGatewaySecurityPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicy::GetGatewaySecurityPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicy::GatewaySecurityPolicy> object.
+
+=item * B<create_gateway_security_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.CreateGatewaySecurityPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicy::CreateGatewaySecurityPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_gateway_security_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.UpdateGatewaySecurityPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicy::UpdateGatewaySecurityPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_gateway_security_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.DeleteGatewaySecurityPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicy::DeleteGatewaySecurityPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_gateway_security_policy_rules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.ListGatewaySecurityPolicyRules>.
+Accepts a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::ListGatewaySecurityPolicyRulesRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::ListGatewaySecurityPolicyRulesResponse> object.
+
+=item * B<get_gateway_security_policy_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.GetGatewaySecurityPolicyRule>.
+Accepts a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::GetGatewaySecurityPolicyRuleRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::GatewaySecurityPolicyRule> object.
+
+=item * B<create_gateway_security_policy_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.CreateGatewaySecurityPolicyRule>.
+Accepts a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::CreateGatewaySecurityPolicyRuleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_gateway_security_policy_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.UpdateGatewaySecurityPolicyRule>.
+Accepts a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::UpdateGatewaySecurityPolicyRuleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_gateway_security_policy_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.DeleteGatewaySecurityPolicyRule>.
+Accepts a C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::DeleteGatewaySecurityPolicyRuleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_url_lists>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.ListUrlLists>.
+Accepts a C<Google::Cloud::Networksecurity::V1::UrlList::ListUrlListsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::UrlList::ListUrlListsResponse> object.
+
+=item * B<get_url_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.GetUrlList>.
+Accepts a C<Google::Cloud::Networksecurity::V1::UrlList::GetUrlListRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::UrlList::UrlList> object.
+
+=item * B<create_url_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.CreateUrlList>.
+Accepts a C<Google::Cloud::Networksecurity::V1::UrlList::CreateUrlListRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_url_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.UpdateUrlList>.
+Accepts a C<Google::Cloud::Networksecurity::V1::UrlList::UpdateUrlListRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_url_list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.DeleteUrlList>.
+Accepts a C<Google::Cloud::Networksecurity::V1::UrlList::DeleteUrlListRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_tls_inspection_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.ListTlsInspectionPolicies>.
+Accepts a C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::ListTlsInspectionPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::ListTlsInspectionPoliciesResponse> object.
+
+=item * B<get_tls_inspection_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.GetTlsInspectionPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::GetTlsInspectionPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::TlsInspectionPolicy> object.
+
+=item * B<create_tls_inspection_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.CreateTlsInspectionPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::CreateTlsInspectionPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_tls_inspection_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.UpdateTlsInspectionPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::UpdateTlsInspectionPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_tls_inspection_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.DeleteTlsInspectionPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::TlsInspectionPolicy::DeleteTlsInspectionPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_authz_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.ListAuthzPolicies>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AuthzPolicy::ListAuthzPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::AuthzPolicy::ListAuthzPoliciesResponse> object.
+
+=item * B<get_authz_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.GetAuthzPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AuthzPolicy::GetAuthzPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy> object.
+
+=item * B<create_authz_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.CreateAuthzPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AuthzPolicy::CreateAuthzPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_authz_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.UpdateAuthzPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AuthzPolicy::UpdateAuthzPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_authz_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.NetworkSecurity.DeleteAuthzPolicy>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AuthzPolicy::DeleteAuthzPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 SEE ALSO
 

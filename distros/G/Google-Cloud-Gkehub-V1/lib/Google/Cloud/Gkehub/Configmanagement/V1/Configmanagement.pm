@@ -486,6 +486,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::DeploymentState ===
+{
+    package Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::DeploymentState;
+    use constant {
+        DEPLOYMENT_STATE_UNSPECIFIED => 0,
+        NOT_INSTALLED => 1,
+        INSTALLED => 2,
+        ERROR => 3,
+        PENDING => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::MembershipState ===
@@ -506,7 +518,15 @@ EOF
     # Field: cluster Type: 9 ()
     # Field: management Type: 14 (.google.cloud.gkehub.configmanagement.v1.MembershipSpec.Management)
 
-# Enum: MembershipSpec::Management
+# Enum: Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::MembershipSpec::Management
+{
+    package Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::MembershipSpec::Management;
+    use constant {
+        MANAGEMENT_UNSPECIFIED => 0,
+        MANAGEMENT_AUTOMATIC => 1,
+        MANAGEMENT_MANUAL => 2,
+    };
+}
 our $MembershipSpec_MANAGEMENT_UNSPECIFIED = 0;
 our $MembershipSpec_MANAGEMENT_AUTOMATIC = 1;
 our $MembershipSpec_MANAGEMENT_MANUAL = 2;
@@ -589,14 +609,34 @@ our $MembershipSpec_MANAGEMENT_MANUAL = 2;
     # Field: reposync_crd Type: 14 (.google.cloud.gkehub.configmanagement.v1.ConfigSyncState.CRDState)
     # Field: state Type: 14 (.google.cloud.gkehub.configmanagement.v1.ConfigSyncState.State)
 
-# Enum: ConfigSyncState::CRDState
+# Enum: Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::CRDState
+{
+    package Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::CRDState;
+    use constant {
+        CRD_STATE_UNSPECIFIED => 0,
+        NOT_INSTALLED => 1,
+        INSTALLED => 2,
+        TERMINATING => 3,
+        INSTALLING => 4,
+    };
+}
 our $ConfigSyncState_CRD_STATE_UNSPECIFIED = 0;
 our $ConfigSyncState_NOT_INSTALLED = 1;
 our $ConfigSyncState_INSTALLED = 2;
 our $ConfigSyncState_TERMINATING = 3;
 our $ConfigSyncState_INSTALLING = 4;
 
-# Enum: ConfigSyncState::State
+# Enum: Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::State
+{
+    package Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CONFIG_SYNC_NOT_INSTALLED => 1,
+        CONFIG_SYNC_INSTALLED => 2,
+        CONFIG_SYNC_ERROR => 3,
+        CONFIG_SYNC_PENDING => 4,
+    };
+}
 our $ConfigSyncState_STATE_UNSPECIFIED = 0;
 our $ConfigSyncState_CONFIG_SYNC_NOT_INSTALLED = 1;
 our $ConfigSyncState_CONFIG_SYNC_INSTALLED = 2;
@@ -637,7 +677,20 @@ our $ConfigSyncState_CONFIG_SYNC_PENDING = 4;
     # Field: code Type: 14 (.google.cloud.gkehub.configmanagement.v1.SyncState.SyncCode)
     # Field: errors Type: 11 (.google.cloud.gkehub.configmanagement.v1.SyncError)
 
-# Enum: SyncState::SyncCode
+# Enum: Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode
+{
+    package Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode;
+    use constant {
+        SYNC_CODE_UNSPECIFIED => 0,
+        SYNCED => 1,
+        PENDING => 2,
+        ERROR => 3,
+        NOT_CONFIGURED => 4,
+        NOT_INSTALLED => 5,
+        UNAUTHORIZED => 6,
+        UNREACHABLE => 7,
+    };
+}
 our $SyncState_SYNC_CODE_UNSPECIFIED = 0;
 our $SyncState_SYNCED = 1;
 our $SyncState_PENDING = 2;
@@ -716,6 +769,26 @@ Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement - Compiled Protoco
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/gkehub/v1/configmanagement/configmanagement.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::DeploymentState
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::DeploymentState> (e.g. C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::DeploymentState::DEPLOYMENT_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::DeploymentState::DEPLOYMENT_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::DeploymentState::NOT_INSTALLED> => C<1>
+
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::DeploymentState::INSTALLED> => C<2>
+
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::DeploymentState::ERROR> => C<3>
+
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::DeploymentState::PENDING> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -825,15 +898,17 @@ Enables automatic Feature management.
 
 =back
 
-=head3 Enum: MembershipSpec::Management
+=head3 Enum: Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::MembershipSpec::Management
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::MembershipSpec::Management> (e.g. C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::MembershipSpec::Management::MANAGEMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MANAGEMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::MembershipSpec::Management::MANAGEMENT_UNSPECIFIED> => C<0>
 
-=item * C<MANAGEMENT_AUTOMATIC> => C<1>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::MembershipSpec::Management::MANAGEMENT_AUTOMATIC> => C<1>
 
-=item * C<MANAGEMENT_MANUAL> => C<2>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::MembershipSpec::Management::MANAGEMENT_MANUAL> => C<2>
 
 =back
 
@@ -1267,35 +1342,39 @@ This field summarizes the other fields in this message.
 
 =back
 
-=head3 Enum: ConfigSyncState::CRDState
+=head3 Enum: Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::CRDState
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::CRDState> (e.g. C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::CRDState::CRD_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CRD_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::CRDState::CRD_STATE_UNSPECIFIED> => C<0>
 
-=item * C<NOT_INSTALLED> => C<1>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::CRDState::NOT_INSTALLED> => C<1>
 
-=item * C<INSTALLED> => C<2>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::CRDState::INSTALLED> => C<2>
 
-=item * C<TERMINATING> => C<3>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::CRDState::TERMINATING> => C<3>
 
-=item * C<INSTALLING> => C<4>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::CRDState::INSTALLING> => C<4>
 
 =back
 
-=head3 Enum: ConfigSyncState::State
+=head3 Enum: Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::State> (e.g. C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CONFIG_SYNC_NOT_INSTALLED> => C<1>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::State::CONFIG_SYNC_NOT_INSTALLED> => C<1>
 
-=item * C<CONFIG_SYNC_INSTALLED> => C<2>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::State::CONFIG_SYNC_INSTALLED> => C<2>
 
-=item * C<CONFIG_SYNC_ERROR> => C<3>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::State::CONFIG_SYNC_ERROR> => C<3>
 
-=item * C<CONFIG_SYNC_PENDING> => C<4>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::ConfigSyncState::State::CONFIG_SYNC_PENDING> => C<4>
 
 =back
 
@@ -1483,25 +1562,27 @@ unlikely for that many errors to simultaneously exist.
 
 =back
 
-=head3 Enum: SyncState::SyncCode
+=head3 Enum: Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode> (e.g. C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode::SYNC_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SYNC_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode::SYNC_CODE_UNSPECIFIED> => C<0>
 
-=item * C<SYNCED> => C<1>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode::SYNCED> => C<1>
 
-=item * C<PENDING> => C<2>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode::PENDING> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode::ERROR> => C<3>
 
-=item * C<NOT_CONFIGURED> => C<4>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode::NOT_CONFIGURED> => C<4>
 
-=item * C<NOT_INSTALLED> => C<5>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode::NOT_INSTALLED> => C<5>
 
-=item * C<UNAUTHORIZED> => C<6>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode::UNAUTHORIZED> => C<6>
 
-=item * C<UNREACHABLE> => C<7>
+=item * C<Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement::SyncState::SyncCode::UNREACHABLE> => C<7>
 
 =back
 

@@ -226,7 +226,15 @@ EOF
     # Field: named_target Type: 14 (.google.cloud.pubsublite.v1.SeekRequest.NamedTarget)
     # Field: cursor Type: 11 (.google.cloud.pubsublite.v1.Cursor)
 
-# Enum: SeekRequest::NamedTarget
+# Enum: Google::Cloud::Pubsublite::V1::Subscriber::SeekRequest::NamedTarget
+{
+    package Google::Cloud::Pubsublite::V1::Subscriber::SeekRequest::NamedTarget;
+    use constant {
+        NAMED_TARGET_UNSPECIFIED => 0,
+        HEAD => 1,
+        COMMITTED_CURSOR => 2,
+    };
+}
 our $SeekRequest_NAMED_TARGET_UNSPECIFIED = 0;
 our $SeekRequest_HEAD = 1;
 our $SeekRequest_COMMITTED_CURSOR = 2;
@@ -276,22 +284,6 @@ our $SeekRequest_COMMITTED_CURSOR = 2;
 # === Service Client: Google::Cloud::Pubsublite::V1::Subscriber::SubscriberServiceClient ===
 package Google::Cloud::Pubsublite::V1::Subscriber::SubscriberServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Pubsublite::V1::Subscriber::SubscriberServiceClient
-
-Client stub representing the remote C<SubscriberService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<pubsublite.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -326,22 +318,6 @@ sub subscribe {
 
 # === Service Client: Google::Cloud::Pubsublite::V1::Subscriber::PartitionAssignmentServiceClient ===
 package Google::Cloud::Pubsublite::V1::Subscriber::PartitionAssignmentServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Pubsublite::V1::Subscriber::PartitionAssignmentServiceClient
-
-Client stub representing the remote C<PartitionAssignmentService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<pubsublite.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -405,11 +381,57 @@ Google::Cloud::Pubsublite::V1::Subscriber - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Pubsublite::V1::Subscriber::SubscriberServiceClient->new();
+    my $resp   = $client->subscribe($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/pubsublite/v1/subscriber.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Pubsublite::V1::Subscriber::SubscriberServiceClient
+
+gRPC client stub for C<google.cloud.pubsublite.v1.SubscriberService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Pubsublite::V1::Subscriber::SubscriberServiceClient->new(
+        target      => 'pubsublite.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<subscribe>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.SubscriberService.Subscribe>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Subscriber::SubscribeRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Subscriber::SubscribeResponse> object.
+
+=back
+
+=head2 Google::Cloud::Pubsublite::V1::Subscriber::PartitionAssignmentServiceClient
+
+gRPC client stub for C<google.cloud.pubsublite.v1.PartitionAssignmentService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Pubsublite::V1::Subscriber::PartitionAssignmentServiceClient->new(
+        target      => 'pubsublite.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<assign_partitions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.PartitionAssignmentService.AssignPartitions>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Subscriber::PartitionAssignmentRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Subscriber::PartitionAssignment> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -496,15 +518,17 @@ topic partition.
 
 =back
 
-=head3 Enum: SeekRequest::NamedTarget
+=head3 Enum: Google::Cloud::Pubsublite::V1::Subscriber::SeekRequest::NamedTarget
+
+Enum values are exposed as constants in C<Google::Cloud::Pubsublite::V1::Subscriber::SeekRequest::NamedTarget> (e.g. C<Google::Cloud::Pubsublite::V1::Subscriber::SeekRequest::NamedTarget::NAMED_TARGET_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NAMED_TARGET_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Pubsublite::V1::Subscriber::SeekRequest::NamedTarget::NAMED_TARGET_UNSPECIFIED> => C<0>
 
-=item * C<HEAD> => C<1>
+=item * C<Google::Cloud::Pubsublite::V1::Subscriber::SeekRequest::NamedTarget::HEAD> => C<1>
 
-=item * C<COMMITTED_CURSOR> => C<2>
+=item * C<Google::Cloud::Pubsublite::V1::Subscriber::SeekRequest::NamedTarget::COMMITTED_CURSOR> => C<2>
 
 =back
 

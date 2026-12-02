@@ -2191,22 +2191,6 @@ EOF
 # === Service Client: Google::Cloud::Apihub::V1::ApihubService::ApiHubClient ===
 package Google::Cloud::Apihub::V1::ApihubService::ApiHubClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Apihub::V1::ApihubService::ApiHubClient
-
-Client stub representing the remote C<ApiHub> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<apihub.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -2723,22 +2707,6 @@ sub list_external_apis {
 # === Service Client: Google::Cloud::Apihub::V1::ApihubService::ApiHubDependenciesClient ===
 package Google::Cloud::Apihub::V1::ApihubService::ApiHubDependenciesClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Apihub::V1::ApihubService::ApiHubDependenciesClient
-
-Client stub representing the remote C<ApiHubDependencies> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<apihub.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -2853,11 +2821,262 @@ Google::Cloud::Apihub::V1::ApihubService - Compiled Protocol Buffers messages fo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Apihub::V1::ApihubService::ApiHubClient->new();
+    my $resp   = $client->create_api($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apihub/v1/apihub_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Apihub::V1::ApihubService::ApiHubClient
+
+gRPC client stub for C<google.cloud.apihub.v1.ApiHub> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Apihub::V1::ApihubService::ApiHubClient->new(
+        target      => 'apihub.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_api>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.CreateApi>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::CreateApiRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Api> object.
+
+=item * B<get_api>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.GetApi>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::GetApiRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Api> object.
+
+=item * B<list_apis>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.ListApis>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::ListApisRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::ApihubService::ListApisResponse> object.
+
+=item * B<update_api>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.UpdateApi>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::UpdateApiRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Api> object.
+
+=item * B<delete_api>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.DeleteApi>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::DeleteApiRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.CreateVersion>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::CreateVersionRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Version> object.
+
+=item * B<get_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.GetVersion>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::GetVersionRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Version> object.
+
+=item * B<list_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.ListVersions>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::ListVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::ApihubService::ListVersionsResponse> object.
+
+=item * B<update_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.UpdateVersion>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::UpdateVersionRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Version> object.
+
+=item * B<delete_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.DeleteVersion>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::DeleteVersionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_spec>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.CreateSpec>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::CreateSpecRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Spec> object.
+
+=item * B<get_spec>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.GetSpec>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::GetSpecRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Spec> object.
+
+=item * B<get_spec_contents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.GetSpecContents>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::GetSpecContentsRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::SpecContents> object.
+
+=item * B<list_specs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.ListSpecs>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::ListSpecsRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::ApihubService::ListSpecsResponse> object.
+
+=item * B<update_spec>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.UpdateSpec>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::UpdateSpecRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Spec> object.
+
+=item * B<delete_spec>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.DeleteSpec>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::DeleteSpecRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_api_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.CreateApiOperation>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::CreateApiOperationRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::ApiOperation> object.
+
+=item * B<get_api_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.GetApiOperation>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::GetApiOperationRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::ApiOperation> object.
+
+=item * B<list_api_operations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.ListApiOperations>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::ListApiOperationsRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::ApihubService::ListApiOperationsResponse> object.
+
+=item * B<update_api_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.UpdateApiOperation>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::UpdateApiOperationRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::ApiOperation> object.
+
+=item * B<delete_api_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.DeleteApiOperation>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::DeleteApiOperationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_definition>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.GetDefinition>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::GetDefinitionRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Definition> object.
+
+=item * B<create_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.CreateDeployment>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::CreateDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Deployment> object.
+
+=item * B<get_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.GetDeployment>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::GetDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Deployment> object.
+
+=item * B<list_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.ListDeployments>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::ListDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::ApihubService::ListDeploymentsResponse> object.
+
+=item * B<update_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.UpdateDeployment>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::UpdateDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Deployment> object.
+
+=item * B<delete_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.DeleteDeployment>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::DeleteDeploymentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_attribute>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.CreateAttribute>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::CreateAttributeRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Attribute> object.
+
+=item * B<get_attribute>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.GetAttribute>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::GetAttributeRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Attribute> object.
+
+=item * B<update_attribute>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.UpdateAttribute>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::UpdateAttributeRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Attribute> object.
+
+=item * B<delete_attribute>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.DeleteAttribute>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::DeleteAttributeRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_attributes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.ListAttributes>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::ListAttributesRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::ApihubService::ListAttributesResponse> object.
+
+=item * B<search_resources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.SearchResources>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::SearchResourcesRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::ApihubService::SearchResourcesResponse> object.
+
+=item * B<create_external_api>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.CreateExternalApi>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::CreateExternalApiRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::ExternalApi> object.
+
+=item * B<get_external_api>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.GetExternalApi>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::GetExternalApiRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::ExternalApi> object.
+
+=item * B<update_external_api>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.UpdateExternalApi>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::UpdateExternalApiRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::ExternalApi> object.
+
+=item * B<delete_external_api>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.DeleteExternalApi>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::DeleteExternalApiRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_external_apis>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHub.ListExternalApis>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::ListExternalApisRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::ApihubService::ListExternalApisResponse> object.
+
+=back
+
+=head2 Google::Cloud::Apihub::V1::ApihubService::ApiHubDependenciesClient
+
+gRPC client stub for C<google.cloud.apihub.v1.ApiHubDependencies> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Apihub::V1::ApihubService::ApiHubDependenciesClient->new(
+        target      => 'apihub.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_dependency>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubDependencies.CreateDependency>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::CreateDependencyRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Dependency> object.
+
+=item * B<get_dependency>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubDependencies.GetDependency>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::GetDependencyRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Dependency> object.
+
+=item * B<update_dependency>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubDependencies.UpdateDependency>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::UpdateDependencyRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CommonFields::Dependency> object.
+
+=item * B<delete_dependency>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubDependencies.DeleteDependency>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::DeleteDependencyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_dependencies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubDependencies.ListDependencies>.
+Accepts a C<Google::Cloud::Apihub::V1::ApihubService::ListDependenciesRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::ApihubService::ListDependenciesResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -27,7 +27,8 @@ sub capture_usage {
   open my $stdout, '>', \$output
     or die "Could not open scalar filehandle: $OS_ERROR";
 
-  $cli->set__program( $INC{$module} );
+  $cli->set__program( $INC{$module} )
+    if defined $module;
 
   {
     local *STDOUT = $stdout;
@@ -43,6 +44,28 @@ sub capture_usage {
 
   return $output;
 }
+
+########################################################################
+subtest 'usage_input selects module POD rather than executable POD' => sub {
+########################################################################
+  local @ARGV;
+
+  my $cli = CLISimpleHelpUsage->new(
+    commands     => { foo => \&CLISimpleHelpUsage::cmd_foo },
+    option_specs => [],
+    usage_input  => $INC{'CLISimpleHelpUsage.pm'},
+  );
+
+  # The executable would have supplied this different POD source.
+  $cli->set__program( $INC{'CLISimpleHelpSynopsis.pm'} );
+
+  my $output = capture_usage( $cli, undef );
+
+  like( $output, qr/LEGACY USAGE TEXT/sm, 'configured module POD displayed' );
+  unlike( $output, qr/SYNOPSIS TEXT/sm, 'executable POD not displayed' );
+
+  return;
+};
 
 ########################################################################
 subtest 'USAGE is used for default help' => sub {

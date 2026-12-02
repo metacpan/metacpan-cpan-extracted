@@ -685,6 +685,26 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Servicehealth::V1::EventResources::EventView ===
+{
+    package Google::Cloud::Servicehealth::V1::EventResources::EventView;
+    use constant {
+        EVENT_VIEW_UNSPECIFIED => 0,
+        EVENT_VIEW_BASIC => 1,
+        EVENT_VIEW_FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Servicehealth::V1::EventResources::OrganizationEventView ===
+{
+    package Google::Cloud::Servicehealth::V1::EventResources::OrganizationEventView;
+    use constant {
+        ORGANIZATION_EVENT_VIEW_UNSPECIFIED => 0,
+        ORGANIZATION_EVENT_VIEW_BASIC => 1,
+        ORGANIZATION_EVENT_VIEW_FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Servicehealth::V1::EventResources::Event ===
@@ -705,21 +725,56 @@ EOF
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
     # Field: next_update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Event::EventCategory
+# Enum: Google::Cloud::Servicehealth::V1::EventResources::Event::EventCategory
+{
+    package Google::Cloud::Servicehealth::V1::EventResources::Event::EventCategory;
+    use constant {
+        EVENT_CATEGORY_UNSPECIFIED => 0,
+        INCIDENT => 2,
+    };
+}
 our $Event_EVENT_CATEGORY_UNSPECIFIED = 0;
 our $Event_INCIDENT = 2;
 
-# Enum: Event::DetailedCategory
+# Enum: Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedCategory
+{
+    package Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedCategory;
+    use constant {
+        DETAILED_CATEGORY_UNSPECIFIED => 0,
+        CONFIRMED_INCIDENT => 1,
+        EMERGING_INCIDENT => 2,
+    };
+}
 our $Event_DETAILED_CATEGORY_UNSPECIFIED = 0;
 our $Event_CONFIRMED_INCIDENT = 1;
 our $Event_EMERGING_INCIDENT = 2;
 
-# Enum: Event::State
+# Enum: Google::Cloud::Servicehealth::V1::EventResources::Event::State
+{
+    package Google::Cloud::Servicehealth::V1::EventResources::Event::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CLOSED => 2,
+    };
+}
 our $Event_STATE_UNSPECIFIED = 0;
 our $Event_ACTIVE = 1;
 our $Event_CLOSED = 2;
 
-# Enum: Event::DetailedState
+# Enum: Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedState
+{
+    package Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedState;
+    use constant {
+        DETAILED_STATE_UNSPECIFIED => 0,
+        EMERGING => 1,
+        CONFIRMED => 2,
+        RESOLVED => 3,
+        MERGED => 4,
+        AUTO_CLOSED => 9,
+        FALSE_POSITIVE => 10,
+    };
+}
 our $Event_DETAILED_STATE_UNSPECIFIED = 0;
 our $Event_EMERGING = 1;
 our $Event_CONFIRMED = 2;
@@ -728,7 +783,18 @@ our $Event_MERGED = 4;
 our $Event_AUTO_CLOSED = 9;
 our $Event_FALSE_POSITIVE = 10;
 
-# Enum: Event::Relevance
+# Enum: Google::Cloud::Servicehealth::V1::EventResources::Event::Relevance
+{
+    package Google::Cloud::Servicehealth::V1::EventResources::Event::Relevance;
+    use constant {
+        RELEVANCE_UNSPECIFIED => 0,
+        UNKNOWN => 2,
+        NOT_IMPACTED => 6,
+        PARTIALLY_RELATED => 7,
+        RELATED => 8,
+        IMPACTED => 9,
+    };
+}
 our $Event_RELEVANCE_UNSPECIFIED = 0;
 our $Event_UNKNOWN = 2;
 our $Event_NOT_IMPACTED = 6;
@@ -753,21 +819,56 @@ our $Event_IMPACTED = 9;
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
     # Field: next_update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: OrganizationEvent::EventCategory
+# Enum: Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::EventCategory
+{
+    package Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::EventCategory;
+    use constant {
+        EVENT_CATEGORY_UNSPECIFIED => 0,
+        INCIDENT => 2,
+    };
+}
 our $OrganizationEvent_EVENT_CATEGORY_UNSPECIFIED = 0;
 our $OrganizationEvent_INCIDENT = 2;
 
-# Enum: OrganizationEvent::DetailedCategory
+# Enum: Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedCategory
+{
+    package Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedCategory;
+    use constant {
+        DETAILED_CATEGORY_UNSPECIFIED => 0,
+        CONFIRMED_INCIDENT => 1,
+        EMERGING_INCIDENT => 2,
+    };
+}
 our $OrganizationEvent_DETAILED_CATEGORY_UNSPECIFIED = 0;
 our $OrganizationEvent_CONFIRMED_INCIDENT = 1;
 our $OrganizationEvent_EMERGING_INCIDENT = 2;
 
-# Enum: OrganizationEvent::State
+# Enum: Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::State
+{
+    package Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CLOSED => 2,
+    };
+}
 our $OrganizationEvent_STATE_UNSPECIFIED = 0;
 our $OrganizationEvent_ACTIVE = 1;
 our $OrganizationEvent_CLOSED = 2;
 
-# Enum: OrganizationEvent::DetailedState
+# Enum: Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedState
+{
+    package Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedState;
+    use constant {
+        DETAILED_STATE_UNSPECIFIED => 0,
+        EMERGING => 1,
+        CONFIRMED => 2,
+        RESOLVED => 3,
+        MERGED => 4,
+        AUTO_CLOSED => 9,
+        FALSE_POSITIVE => 10,
+    };
+}
 our $OrganizationEvent_DETAILED_STATE_UNSPECIFIED = 0;
 our $OrganizationEvent_EMERGING = 1;
 our $OrganizationEvent_CONFIRMED = 2;
@@ -900,6 +1001,36 @@ Auto-generated L<Protobuf> message classes compiled from C<google/cloud/serviceh
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Cloud::Servicehealth::V1::EventResources::EventView
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::V1::EventResources::EventView> (e.g. C<Google::Cloud::Servicehealth::V1::EventResources::EventView::EVENT_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::EventView::EVENT_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::EventView::EVENT_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::EventView::EVENT_VIEW_FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Servicehealth::V1::EventResources::OrganizationEventView
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEventView> (e.g. C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEventView::ORGANIZATION_EVENT_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEventView::ORGANIZATION_EVENT_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEventView::ORGANIZATION_EVENT_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEventView::ORGANIZATION_EVENT_VIEW_FULL> => C<2>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Cloud::Servicehealth::V1::EventResources::Event
@@ -1011,75 +1142,85 @@ Output only. The time when the next update can be expected.
 
 =back
 
-=head3 Enum: Event::EventCategory
+=head3 Enum: Google::Cloud::Servicehealth::V1::EventResources::Event::EventCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::V1::EventResources::Event::EventCategory> (e.g. C<Google::Cloud::Servicehealth::V1::EventResources::Event::EventCategory::EVENT_CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::EventCategory::EVENT_CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<INCIDENT> => C<2>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::EventCategory::INCIDENT> => C<2>
 
 =back
 
-=head3 Enum: Event::DetailedCategory
+=head3 Enum: Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedCategory> (e.g. C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedCategory::DETAILED_CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DETAILED_CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedCategory::DETAILED_CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<CONFIRMED_INCIDENT> => C<1>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedCategory::CONFIRMED_INCIDENT> => C<1>
 
-=item * C<EMERGING_INCIDENT> => C<2>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedCategory::EMERGING_INCIDENT> => C<2>
 
 =back
 
-=head3 Enum: Event::State
+=head3 Enum: Google::Cloud::Servicehealth::V1::EventResources::Event::State
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::V1::EventResources::Event::State> (e.g. C<Google::Cloud::Servicehealth::V1::EventResources::Event::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::State::ACTIVE> => C<1>
 
-=item * C<CLOSED> => C<2>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::State::CLOSED> => C<2>
 
 =back
 
-=head3 Enum: Event::DetailedState
+=head3 Enum: Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedState
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedState> (e.g. C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedState::DETAILED_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DETAILED_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedState::DETAILED_STATE_UNSPECIFIED> => C<0>
 
-=item * C<EMERGING> => C<1>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedState::EMERGING> => C<1>
 
-=item * C<CONFIRMED> => C<2>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedState::CONFIRMED> => C<2>
 
-=item * C<RESOLVED> => C<3>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedState::RESOLVED> => C<3>
 
-=item * C<MERGED> => C<4>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedState::MERGED> => C<4>
 
-=item * C<AUTO_CLOSED> => C<9>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedState::AUTO_CLOSED> => C<9>
 
-=item * C<FALSE_POSITIVE> => C<10>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::DetailedState::FALSE_POSITIVE> => C<10>
 
 =back
 
-=head3 Enum: Event::Relevance
+=head3 Enum: Google::Cloud::Servicehealth::V1::EventResources::Event::Relevance
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::V1::EventResources::Event::Relevance> (e.g. C<Google::Cloud::Servicehealth::V1::EventResources::Event::Relevance::RELEVANCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RELEVANCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::Relevance::RELEVANCE_UNSPECIFIED> => C<0>
 
-=item * C<UNKNOWN> => C<2>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::Relevance::UNKNOWN> => C<2>
 
-=item * C<NOT_IMPACTED> => C<6>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::Relevance::NOT_IMPACTED> => C<6>
 
-=item * C<PARTIALLY_RELATED> => C<7>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::Relevance::PARTIALLY_RELATED> => C<7>
 
-=item * C<RELATED> => C<8>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::Relevance::RELATED> => C<8>
 
-=item * C<IMPACTED> => C<9>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::Event::Relevance::IMPACTED> => C<9>
 
 =back
 
@@ -1193,57 +1334,65 @@ expected.
 
 =back
 
-=head3 Enum: OrganizationEvent::EventCategory
+=head3 Enum: Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::EventCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::EventCategory> (e.g. C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::EventCategory::EVENT_CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::EventCategory::EVENT_CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<INCIDENT> => C<2>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::EventCategory::INCIDENT> => C<2>
 
 =back
 
-=head3 Enum: OrganizationEvent::DetailedCategory
+=head3 Enum: Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedCategory> (e.g. C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedCategory::DETAILED_CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DETAILED_CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedCategory::DETAILED_CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<CONFIRMED_INCIDENT> => C<1>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedCategory::CONFIRMED_INCIDENT> => C<1>
 
-=item * C<EMERGING_INCIDENT> => C<2>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedCategory::EMERGING_INCIDENT> => C<2>
 
 =back
 
-=head3 Enum: OrganizationEvent::State
+=head3 Enum: Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::State
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::State> (e.g. C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::State::ACTIVE> => C<1>
 
-=item * C<CLOSED> => C<2>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::State::CLOSED> => C<2>
 
 =back
 
-=head3 Enum: OrganizationEvent::DetailedState
+=head3 Enum: Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedState
+
+Enum values are exposed as constants in C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedState> (e.g. C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedState::DETAILED_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DETAILED_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedState::DETAILED_STATE_UNSPECIFIED> => C<0>
 
-=item * C<EMERGING> => C<1>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedState::EMERGING> => C<1>
 
-=item * C<CONFIRMED> => C<2>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedState::CONFIRMED> => C<2>
 
-=item * C<RESOLVED> => C<3>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedState::RESOLVED> => C<3>
 
-=item * C<MERGED> => C<4>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedState::MERGED> => C<4>
 
-=item * C<AUTO_CLOSED> => C<9>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedState::AUTO_CLOSED> => C<9>
 
-=item * C<FALSE_POSITIVE> => C<10>
+=item * C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent::DetailedState::FALSE_POSITIVE> => C<10>
 
 =back
 

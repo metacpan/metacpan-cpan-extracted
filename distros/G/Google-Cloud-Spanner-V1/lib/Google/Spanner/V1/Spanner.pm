@@ -1456,7 +1456,16 @@ EOF
     # Field: transaction_tag Type: 9 ()
     # Field: client_context Type: 11 (.google.spanner.v1.RequestOptions.ClientContext)
 
-# Enum: RequestOptions::Priority
+# Enum: Google::Spanner::V1::Spanner::RequestOptions::Priority
+{
+    package Google::Spanner::V1::Spanner::RequestOptions::Priority;
+    use constant {
+        PRIORITY_UNSPECIFIED => 0,
+        PRIORITY_LOW => 1,
+        PRIORITY_MEDIUM => 2,
+        PRIORITY_HIGH => 3,
+    };
+}
 our $RequestOptions_PRIORITY_UNSPECIFIED = 0;
 our $RequestOptions_PRIORITY_LOW = 1;
 our $RequestOptions_PRIORITY_MEDIUM = 2;
@@ -1485,7 +1494,17 @@ our $RequestOptions_PRIORITY_HIGH = 3;
     # Field: last_statement Type: 8 ()
     # Field: routing_hint Type: 11 (.google.spanner.v1.RoutingHint)
 
-# Enum: ExecuteSqlRequest::QueryMode
+# Enum: Google::Spanner::V1::Spanner::ExecuteSqlRequest::QueryMode
+{
+    package Google::Spanner::V1::Spanner::ExecuteSqlRequest::QueryMode;
+    use constant {
+        NORMAL => 0,
+        PLAN => 1,
+        PROFILE => 2,
+        WITH_STATS => 3,
+        WITH_PLAN_AND_STATS => 4,
+    };
+}
 our $ExecuteSqlRequest_NORMAL = 0;
 our $ExecuteSqlRequest_PLAN = 1;
 our $ExecuteSqlRequest_PROFILE = 2;
@@ -1558,12 +1577,28 @@ our $ExecuteSqlRequest_WITH_PLAN_AND_STATS = 4;
     # Field: lock_hint Type: 14 (.google.spanner.v1.ReadRequest.LockHint)
     # Field: routing_hint Type: 11 (.google.spanner.v1.RoutingHint)
 
-# Enum: ReadRequest::OrderBy
+# Enum: Google::Spanner::V1::Spanner::ReadRequest::OrderBy
+{
+    package Google::Spanner::V1::Spanner::ReadRequest::OrderBy;
+    use constant {
+        ORDER_BY_UNSPECIFIED => 0,
+        ORDER_BY_PRIMARY_KEY => 1,
+        ORDER_BY_NO_ORDER => 2,
+    };
+}
 our $ReadRequest_ORDER_BY_UNSPECIFIED = 0;
 our $ReadRequest_ORDER_BY_PRIMARY_KEY = 1;
 our $ReadRequest_ORDER_BY_NO_ORDER = 2;
 
-# Enum: ReadRequest::LockHint
+# Enum: Google::Spanner::V1::Spanner::ReadRequest::LockHint
+{
+    package Google::Spanner::V1::Spanner::ReadRequest::LockHint;
+    use constant {
+        LOCK_HINT_UNSPECIFIED => 0,
+        LOCK_HINT_SHARED => 1,
+        LOCK_HINT_EXCLUSIVE => 2,
+    };
+}
 our $ReadRequest_LOCK_HINT_UNSPECIFIED = 0;
 our $ReadRequest_LOCK_HINT_SHARED = 1;
 our $ReadRequest_LOCK_HINT_EXCLUSIVE = 2;
@@ -1614,22 +1649,6 @@ our $ReadRequest_LOCK_HINT_EXCLUSIVE = 2;
 
 # === Service Client: Google::Spanner::V1::Spanner::SpannerClient ===
 package Google::Spanner::V1::Spanner::SpannerClient;
-
-=pod
-
-=head2 Service Client: Google::Spanner::V1::Spanner::SpannerClient
-
-Client stub representing the remote C<Spanner> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<spanner.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1900,11 +1919,117 @@ Google::Spanner::V1::Spanner - Compiled Protocol Buffers messages for google/spa
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Spanner::V1::Spanner::SpannerClient->new();
+    my $resp   = $client->create_session($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/spanner/v1/spanner.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Spanner::V1::Spanner::SpannerClient
+
+gRPC client stub for C<google.spanner.v1.Spanner> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Spanner::V1::Spanner::SpannerClient->new(
+        target      => 'spanner.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.CreateSession>.
+Accepts a C<Google::Spanner::V1::Spanner::CreateSessionRequest> object (or hashref) and returns a C<Google::Spanner::V1::Spanner::Session> object.
+
+=item * B<batch_create_sessions>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.BatchCreateSessions>.
+Accepts a C<Google::Spanner::V1::Spanner::BatchCreateSessionsRequest> object (or hashref) and returns a C<Google::Spanner::V1::Spanner::BatchCreateSessionsResponse> object.
+
+=item * B<get_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.GetSession>.
+Accepts a C<Google::Spanner::V1::Spanner::GetSessionRequest> object (or hashref) and returns a C<Google::Spanner::V1::Spanner::Session> object.
+
+=item * B<list_sessions>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.ListSessions>.
+Accepts a C<Google::Spanner::V1::Spanner::ListSessionsRequest> object (or hashref) and returns a C<Google::Spanner::V1::Spanner::ListSessionsResponse> object.
+
+=item * B<delete_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.DeleteSession>.
+Accepts a C<Google::Spanner::V1::Spanner::DeleteSessionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<execute_sql>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.ExecuteSql>.
+Accepts a C<Google::Spanner::V1::Spanner::ExecuteSqlRequest> object (or hashref) and returns a C<Google::Spanner::V1::ResultSet::ResultSet> object.
+
+=item * B<execute_streaming_sql>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.ExecuteStreamingSql>.
+Accepts a C<Google::Spanner::V1::Spanner::ExecuteSqlRequest> object (or hashref) and returns a C<Google::Spanner::V1::ResultSet::PartialResultSet> object.
+
+=item * B<execute_batch_dml>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.ExecuteBatchDml>.
+Accepts a C<Google::Spanner::V1::Spanner::ExecuteBatchDmlRequest> object (or hashref) and returns a C<Google::Spanner::V1::Spanner::ExecuteBatchDmlResponse> object.
+
+=item * B<read>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.Read>.
+Accepts a C<Google::Spanner::V1::Spanner::ReadRequest> object (or hashref) and returns a C<Google::Spanner::V1::ResultSet::ResultSet> object.
+
+=item * B<streaming_read>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.StreamingRead>.
+Accepts a C<Google::Spanner::V1::Spanner::ReadRequest> object (or hashref) and returns a C<Google::Spanner::V1::ResultSet::PartialResultSet> object.
+
+=item * B<begin_transaction>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.BeginTransaction>.
+Accepts a C<Google::Spanner::V1::Spanner::BeginTransactionRequest> object (or hashref) and returns a C<Google::Spanner::V1::Transaction::Transaction> object.
+
+=item * B<commit>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.Commit>.
+Accepts a C<Google::Spanner::V1::Spanner::CommitRequest> object (or hashref) and returns a C<Google::Spanner::V1::CommitResponse::CommitResponse> object.
+
+=item * B<rollback>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.Rollback>.
+Accepts a C<Google::Spanner::V1::Spanner::RollbackRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<partition_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.PartitionQuery>.
+Accepts a C<Google::Spanner::V1::Spanner::PartitionQueryRequest> object (or hashref) and returns a C<Google::Spanner::V1::Spanner::PartitionResponse> object.
+
+=item * B<partition_read>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.PartitionRead>.
+Accepts a C<Google::Spanner::V1::Spanner::PartitionReadRequest> object (or hashref) and returns a C<Google::Spanner::V1::Spanner::PartitionResponse> object.
+
+=item * B<batch_write>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.BatchWrite>.
+Accepts a C<Google::Spanner::V1::Spanner::BatchWriteRequest> object (or hashref) and returns a C<Google::Spanner::V1::Spanner::BatchWriteResponse> object.
+
+=item * B<fetch_cache_update>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.v1.Spanner.FetchCacheUpdate>.
+Accepts a C<Google::Spanner::V1::Spanner::FetchCacheUpdateRequest> object (or hashref) and returns a C<Google::Spanner::V1::Location::CacheUpdate> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2218,17 +2343,19 @@ Optional. Optional context that may be needed for some requests.
 
 =back
 
-=head3 Enum: RequestOptions::Priority
+=head3 Enum: Google::Spanner::V1::Spanner::RequestOptions::Priority
+
+Enum values are exposed as constants in C<Google::Spanner::V1::Spanner::RequestOptions::Priority> (e.g. C<Google::Spanner::V1::Spanner::RequestOptions::Priority::PRIORITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PRIORITY_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::V1::Spanner::RequestOptions::Priority::PRIORITY_UNSPECIFIED> => C<0>
 
-=item * C<PRIORITY_LOW> => C<1>
+=item * C<Google::Spanner::V1::Spanner::RequestOptions::Priority::PRIORITY_LOW> => C<1>
 
-=item * C<PRIORITY_MEDIUM> => C<2>
+=item * C<Google::Spanner::V1::Spanner::RequestOptions::Priority::PRIORITY_MEDIUM> => C<2>
 
-=item * C<PRIORITY_HIGH> => C<3>
+=item * C<Google::Spanner::V1::Spanner::RequestOptions::Priority::PRIORITY_HIGH> => C<3>
 
 =back
 
@@ -2437,19 +2564,21 @@ filled in with accurate values.
 
 =back
 
-=head3 Enum: ExecuteSqlRequest::QueryMode
+=head3 Enum: Google::Spanner::V1::Spanner::ExecuteSqlRequest::QueryMode
+
+Enum values are exposed as constants in C<Google::Spanner::V1::Spanner::ExecuteSqlRequest::QueryMode> (e.g. C<Google::Spanner::V1::Spanner::ExecuteSqlRequest::QueryMode::NORMAL>).
 
 =over 4
 
-=item * C<NORMAL> => C<0>
+=item * C<Google::Spanner::V1::Spanner::ExecuteSqlRequest::QueryMode::NORMAL> => C<0>
 
-=item * C<PLAN> => C<1>
+=item * C<Google::Spanner::V1::Spanner::ExecuteSqlRequest::QueryMode::PLAN> => C<1>
 
-=item * C<PROFILE> => C<2>
+=item * C<Google::Spanner::V1::Spanner::ExecuteSqlRequest::QueryMode::PROFILE> => C<2>
 
-=item * C<WITH_STATS> => C<3>
+=item * C<Google::Spanner::V1::Spanner::ExecuteSqlRequest::QueryMode::WITH_STATS> => C<3>
 
-=item * C<WITH_PLAN_AND_STATS> => C<4>
+=item * C<Google::Spanner::V1::Spanner::ExecuteSqlRequest::QueryMode::WITH_PLAN_AND_STATS> => C<4>
 
 =back
 
@@ -2982,27 +3111,31 @@ filled in with accurate values.
 
 =back
 
-=head3 Enum: ReadRequest::OrderBy
+=head3 Enum: Google::Spanner::V1::Spanner::ReadRequest::OrderBy
+
+Enum values are exposed as constants in C<Google::Spanner::V1::Spanner::ReadRequest::OrderBy> (e.g. C<Google::Spanner::V1::Spanner::ReadRequest::OrderBy::ORDER_BY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ORDER_BY_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::V1::Spanner::ReadRequest::OrderBy::ORDER_BY_UNSPECIFIED> => C<0>
 
-=item * C<ORDER_BY_PRIMARY_KEY> => C<1>
+=item * C<Google::Spanner::V1::Spanner::ReadRequest::OrderBy::ORDER_BY_PRIMARY_KEY> => C<1>
 
-=item * C<ORDER_BY_NO_ORDER> => C<2>
+=item * C<Google::Spanner::V1::Spanner::ReadRequest::OrderBy::ORDER_BY_NO_ORDER> => C<2>
 
 =back
 
-=head3 Enum: ReadRequest::LockHint
+=head3 Enum: Google::Spanner::V1::Spanner::ReadRequest::LockHint
+
+Enum values are exposed as constants in C<Google::Spanner::V1::Spanner::ReadRequest::LockHint> (e.g. C<Google::Spanner::V1::Spanner::ReadRequest::LockHint::LOCK_HINT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOCK_HINT_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::V1::Spanner::ReadRequest::LockHint::LOCK_HINT_UNSPECIFIED> => C<0>
 
-=item * C<LOCK_HINT_SHARED> => C<1>
+=item * C<Google::Spanner::V1::Spanner::ReadRequest::LockHint::LOCK_HINT_SHARED> => C<1>
 
-=item * C<LOCK_HINT_EXCLUSIVE> => C<2>
+=item * C<Google::Spanner::V1::Spanner::ReadRequest::LockHint::LOCK_HINT_EXCLUSIVE> => C<2>
 
 =back
 

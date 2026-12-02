@@ -8,7 +8,7 @@ use Google::Api::Common;
 use Google::Cloud::Kms::Inventory::V1::KeyDashboardService;
 use Google::Cloud::Kms::Inventory::V1::KeyTrackingService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Kms::Inventory::V1::agentClient
 
 __END__

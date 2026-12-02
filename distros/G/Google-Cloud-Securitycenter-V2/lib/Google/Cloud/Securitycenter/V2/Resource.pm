@@ -266,6 +266,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Securitycenter::V2::Resource::CloudProvider ===
+{
+    package Google::Cloud::Securitycenter::V2::Resource::CloudProvider;
+    use constant {
+        CLOUD_PROVIDER_UNSPECIFIED => 0,
+        GOOGLE_CLOUD_PLATFORM => 1,
+        AMAZON_WEB_SERVICES => 2,
+        MICROSOFT_AZURE => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Securitycenter::V2::Resource::Resource ===
@@ -308,7 +319,22 @@ EOF
     # Fields for ResourcePath
     # Field: nodes Type: 11 (.google.cloud.securitycenter.v2.ResourcePath.ResourcePathNode)
 
-# Enum: ResourcePath::ResourcePathNodeType
+# Enum: Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType
+{
+    package Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType;
+    use constant {
+        RESOURCE_PATH_NODE_TYPE_UNSPECIFIED => 0,
+        GCP_ORGANIZATION => 1,
+        GCP_FOLDER => 2,
+        GCP_PROJECT => 3,
+        AWS_ORGANIZATION => 4,
+        AWS_ORGANIZATIONAL_UNIT => 5,
+        AWS_ACCOUNT => 6,
+        AZURE_MANAGEMENT_GROUP => 7,
+        AZURE_SUBSCRIPTION => 8,
+        AZURE_RESOURCE_GROUP => 9,
+    };
+}
 our $ResourcePath_RESOURCE_PATH_NODE_TYPE_UNSPECIFIED = 0;
 our $ResourcePath_GCP_ORGANIZATION = 1;
 our $ResourcePath_GCP_FOLDER = 2;
@@ -356,6 +382,24 @@ Google::Cloud::Securitycenter::V2::Resource - Compiled Protocol Buffers messages
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/securitycenter/v2/resource.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Securitycenter::V2::Resource::CloudProvider
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::Resource::CloudProvider> (e.g. C<Google::Cloud::Securitycenter::V2::Resource::CloudProvider::CLOUD_PROVIDER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Securitycenter::V2::Resource::CloudProvider::CLOUD_PROVIDER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Securitycenter::V2::Resource::CloudProvider::GOOGLE_CLOUD_PLATFORM> => C<1>
+
+=item * C<Google::Cloud::Securitycenter::V2::Resource::CloudProvider::AMAZON_WEB_SERVICES> => C<2>
+
+=item * C<Google::Cloud::Securitycenter::V2::Resource::CloudProvider::MICROSOFT_AZURE> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -588,29 +632,31 @@ level to highest level.
 
 =back
 
-=head3 Enum: ResourcePath::ResourcePathNodeType
+=head3 Enum: Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType> (e.g. C<Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType::RESOURCE_PATH_NODE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESOURCE_PATH_NODE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType::RESOURCE_PATH_NODE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GCP_ORGANIZATION> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType::GCP_ORGANIZATION> => C<1>
 
-=item * C<GCP_FOLDER> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType::GCP_FOLDER> => C<2>
 
-=item * C<GCP_PROJECT> => C<3>
+=item * C<Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType::GCP_PROJECT> => C<3>
 
-=item * C<AWS_ORGANIZATION> => C<4>
+=item * C<Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType::AWS_ORGANIZATION> => C<4>
 
-=item * C<AWS_ORGANIZATIONAL_UNIT> => C<5>
+=item * C<Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType::AWS_ORGANIZATIONAL_UNIT> => C<5>
 
-=item * C<AWS_ACCOUNT> => C<6>
+=item * C<Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType::AWS_ACCOUNT> => C<6>
 
-=item * C<AZURE_MANAGEMENT_GROUP> => C<7>
+=item * C<Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType::AZURE_MANAGEMENT_GROUP> => C<7>
 
-=item * C<AZURE_SUBSCRIPTION> => C<8>
+=item * C<Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType::AZURE_SUBSCRIPTION> => C<8>
 
-=item * C<AZURE_RESOURCE_GROUP> => C<9>
+=item * C<Google::Cloud::Securitycenter::V2::Resource::ResourcePath::ResourcePathNodeType::AZURE_RESOURCE_GROUP> => C<9>
 
 =back
 

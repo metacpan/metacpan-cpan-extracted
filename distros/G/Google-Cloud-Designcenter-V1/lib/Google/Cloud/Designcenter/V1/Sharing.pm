@@ -243,7 +243,15 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: state Type: 14 (.google.cloud.designcenter.v1.Share.State)
 
-# Enum: Share::State
+# Enum: Google::Cloud::Designcenter::V1::Sharing::Share::State
+{
+    package Google::Cloud::Designcenter::V1::Sharing::Share::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        IN_SYNC => 1,
+        OUT_OF_SYNC => 2,
+    };
+}
 our $Share_STATE_UNSPECIFIED = 0;
 our $Share_IN_SYNC = 1;
 our $Share_OUT_OF_SYNC = 2;
@@ -360,15 +368,17 @@ Output only. The state of the share.
 
 =back
 
-=head3 Enum: Share::State
+=head3 Enum: Google::Cloud::Designcenter::V1::Sharing::Share::State
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Sharing::Share::State> (e.g. C<Google::Cloud::Designcenter::V1::Sharing::Share::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Sharing::Share::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_SYNC> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Sharing::Share::State::IN_SYNC> => C<1>
 
-=item * C<OUT_OF_SYNC> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Sharing::Share::State::OUT_OF_SYNC> => C<2>
 
 =back
 

@@ -370,7 +370,16 @@ EOF
     # Field: description Type: 9 ()
     # Field: skill_configs Type: 11 (.google.cloud.dialogflow.v2.CompanionAgent.SkillConfig)
 
-# Enum: CompanionAgent::TriggerEvent
+# Enum: Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgent::TriggerEvent
+{
+    package Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgent::TriggerEvent;
+    use constant {
+        TRIGGER_EVENT_UNSPECIFIED => 0,
+        END_OF_UTTERANCE => 1,
+        CUSTOMER_MESSAGE => 2,
+        AGENT_MESSAGE => 3,
+    };
+}
 our $CompanionAgent_TRIGGER_EVENT_UNSPECIFIED = 0;
 our $CompanionAgent_END_OF_UTTERANCE = 1;
 our $CompanionAgent_CUSTOMER_MESSAGE = 2;
@@ -378,22 +387,6 @@ our $CompanionAgent_AGENT_MESSAGE = 3;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgentsClient ===
 package Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgentsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgentsClient
-
-Client stub representing the remote C<CompanionAgents> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -509,11 +502,57 @@ Google::Cloud::Dialogflow::V2::CompanionAgent - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgentsClient->new();
+    my $resp   = $client->create_companion_agent($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/companion_agent.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgentsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.CompanionAgents> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgentsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_companion_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.CompanionAgents.CreateCompanionAgent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::CompanionAgent::CreateCompanionAgentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgent> object.
+
+=item * B<get_companion_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.CompanionAgents.GetCompanionAgent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::CompanionAgent::GetCompanionAgentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgent> object.
+
+=item * B<update_companion_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.CompanionAgents.UpdateCompanionAgent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::CompanionAgent::UpdateCompanionAgentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgent> object.
+
+=item * B<delete_companion_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.CompanionAgents.DeleteCompanionAgent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::CompanionAgent::DeleteCompanionAgentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_companion_agents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.CompanionAgents.ListCompanionAgents>.
+Accepts a C<Google::Cloud::Dialogflow::V2::CompanionAgent::ListCompanionAgentsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::CompanionAgent::ListCompanionAgentsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -794,17 +833,19 @@ Allows at most one instance of each
 
 =back
 
-=head3 Enum: CompanionAgent::TriggerEvent
+=head3 Enum: Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgent::TriggerEvent
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgent::TriggerEvent> (e.g. C<Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgent::TriggerEvent::TRIGGER_EVENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRIGGER_EVENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgent::TriggerEvent::TRIGGER_EVENT_UNSPECIFIED> => C<0>
 
-=item * C<END_OF_UTTERANCE> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgent::TriggerEvent::END_OF_UTTERANCE> => C<1>
 
-=item * C<CUSTOMER_MESSAGE> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgent::TriggerEvent::CUSTOMER_MESSAGE> => C<2>
 
-=item * C<AGENT_MESSAGE> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::CompanionAgent::CompanionAgent::TriggerEvent::AGENT_MESSAGE> => C<3>
 
 =back
 

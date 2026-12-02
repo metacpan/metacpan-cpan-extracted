@@ -165,22 +165,6 @@ EOF
 # === Service Client: Google::Iam::V1::IamPolicy::IAMPolicyClient ===
 package Google::Iam::V1::IamPolicy::IAMPolicyClient;
 
-=pod
-
-=head2 Service Client: Google::Iam::V1::IamPolicy::IAMPolicyClient
-
-Client stub representing the remote C<IAMPolicy> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<iam.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -269,11 +253,47 @@ Google::Iam::V1::IamPolicy - Compiled Protocol Buffers messages for google/iam/v
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Iam::V1::IamPolicy::IAMPolicyClient->new();
+    my $resp   = $client->set_iam_policy($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/iam/v1/iam_policy.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Iam::V1::IamPolicy::IAMPolicyClient
+
+gRPC client stub for C<google.iam.v1.IAMPolicy> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Iam::V1::IamPolicy::IAMPolicyClient->new(
+        target      => 'iam.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v1.IAMPolicy.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v1.IAMPolicy.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v1.IAMPolicy.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

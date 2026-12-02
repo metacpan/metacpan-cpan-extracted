@@ -397,7 +397,21 @@ EOF
     # Field: database_roles Type: 9 ()
     # Field: server_roles Type: 9 ()
 
-# Enum: User::SqlUserType
+# Enum: Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType
+{
+    package Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType;
+    use constant {
+        BUILT_IN => 0,
+        CLOUD_IAM_USER => 1,
+        CLOUD_IAM_SERVICE_ACCOUNT => 2,
+        CLOUD_IAM_GROUP => 3,
+        CLOUD_IAM_GROUP_USER => 4,
+        CLOUD_IAM_GROUP_SERVICE_ACCOUNT => 5,
+        CLOUD_IAM_WORKFORCE_IDENTITY => 6,
+        ENTRAID_USER => 7,
+        ACTIVE_DIRECTORY_USER => 8,
+    };
+}
 our $User_BUILT_IN = 0;
 our $User_CLOUD_IAM_USER = 1;
 our $User_CLOUD_IAM_SERVICE_ACCOUNT = 2;
@@ -408,13 +422,30 @@ our $User_CLOUD_IAM_WORKFORCE_IDENTITY = 6;
 our $User_ENTRAID_USER = 7;
 our $User_ACTIVE_DIRECTORY_USER = 8;
 
-# Enum: User::DualPasswordType
+# Enum: Google::Cloud::Sql::V1::CloudSqlUsers::User::DualPasswordType
+{
+    package Google::Cloud::Sql::V1::CloudSqlUsers::User::DualPasswordType;
+    use constant {
+        DUAL_PASSWORD_TYPE_UNSPECIFIED => 0,
+        NO_MODIFY_DUAL_PASSWORD => 1,
+        NO_DUAL_PASSWORD => 2,
+        DUAL_PASSWORD => 3,
+    };
+}
 our $User_DUAL_PASSWORD_TYPE_UNSPECIFIED = 0;
 our $User_NO_MODIFY_DUAL_PASSWORD = 1;
 our $User_NO_DUAL_PASSWORD = 2;
 our $User_DUAL_PASSWORD = 3;
 
-# Enum: User::IamStatus
+# Enum: Google::Cloud::Sql::V1::CloudSqlUsers::User::IamStatus
+{
+    package Google::Cloud::Sql::V1::CloudSqlUsers::User::IamStatus;
+    use constant {
+        IAM_STATUS_UNSPECIFIED => 0,
+        INACTIVE => 1,
+        ACTIVE => 2,
+    };
+}
 our $User_IAM_STATUS_UNSPECIFIED = 0;
 our $User_INACTIVE = 1;
 our $User_ACTIVE = 2;
@@ -432,22 +463,6 @@ our $User_ACTIVE = 2;
 
 # === Service Client: Google::Cloud::Sql::V1::CloudSqlUsers::SqlUsersServiceClient ===
 package Google::Cloud::Sql::V1::CloudSqlUsers::SqlUsersServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Sql::V1::CloudSqlUsers::SqlUsersServiceClient
-
-Client stub representing the remote C<SqlUsersService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<sql.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -564,11 +579,57 @@ Google::Cloud::Sql::V1::CloudSqlUsers - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Sql::V1::CloudSqlUsers::SqlUsersServiceClient->new();
+    my $resp   = $client->delete($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/sql/v1/cloud_sql_users.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Sql::V1::CloudSqlUsers::SqlUsersServiceClient
+
+gRPC client stub for C<google.cloud.sql.v1.SqlUsersService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Sql::V1::CloudSqlUsers::SqlUsersServiceClient->new(
+        target      => 'sql.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<delete>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlUsersService.Delete>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlUsers::SqlUsersDeleteRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<get>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlUsersService.Get>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlUsers::SqlUsersGetRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlUsers::User> object.
+
+=item * B<insert>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlUsersService.Insert>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlUsers::SqlUsersInsertRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<list>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlUsersService.List>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlUsers::SqlUsersListRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlUsers::UsersListResponse> object.
+
+=item * B<update>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.SqlUsersService.Update>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlUsers::SqlUsersUpdateRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -968,53 +1029,59 @@ Optional. The server roles for the SQL Server login.
 
 =back
 
-=head3 Enum: User::SqlUserType
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType::BUILT_IN>).
 
 =over 4
 
-=item * C<BUILT_IN> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType::BUILT_IN> => C<0>
 
-=item * C<CLOUD_IAM_USER> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType::CLOUD_IAM_USER> => C<1>
 
-=item * C<CLOUD_IAM_SERVICE_ACCOUNT> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType::CLOUD_IAM_SERVICE_ACCOUNT> => C<2>
 
-=item * C<CLOUD_IAM_GROUP> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType::CLOUD_IAM_GROUP> => C<3>
 
-=item * C<CLOUD_IAM_GROUP_USER> => C<4>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType::CLOUD_IAM_GROUP_USER> => C<4>
 
-=item * C<CLOUD_IAM_GROUP_SERVICE_ACCOUNT> => C<5>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType::CLOUD_IAM_GROUP_SERVICE_ACCOUNT> => C<5>
 
-=item * C<CLOUD_IAM_WORKFORCE_IDENTITY> => C<6>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType::CLOUD_IAM_WORKFORCE_IDENTITY> => C<6>
 
-=item * C<ENTRAID_USER> => C<7>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType::ENTRAID_USER> => C<7>
 
-=item * C<ACTIVE_DIRECTORY_USER> => C<8>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::SqlUserType::ACTIVE_DIRECTORY_USER> => C<8>
 
 =back
 
-=head3 Enum: User::DualPasswordType
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlUsers::User::DualPasswordType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlUsers::User::DualPasswordType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlUsers::User::DualPasswordType::DUAL_PASSWORD_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DUAL_PASSWORD_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::DualPasswordType::DUAL_PASSWORD_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NO_MODIFY_DUAL_PASSWORD> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::DualPasswordType::NO_MODIFY_DUAL_PASSWORD> => C<1>
 
-=item * C<NO_DUAL_PASSWORD> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::DualPasswordType::NO_DUAL_PASSWORD> => C<2>
 
-=item * C<DUAL_PASSWORD> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::DualPasswordType::DUAL_PASSWORD> => C<3>
 
 =back
 
-=head3 Enum: User::IamStatus
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlUsers::User::IamStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlUsers::User::IamStatus> (e.g. C<Google::Cloud::Sql::V1::CloudSqlUsers::User::IamStatus::IAM_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IAM_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::IamStatus::IAM_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<INACTIVE> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::IamStatus::INACTIVE> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlUsers::User::IamStatus::ACTIVE> => C<2>
 
 =back
 

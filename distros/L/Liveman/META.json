@@ -99,7 +99,7 @@
    "provides" : {
       "Liveman" : {
          "file" : "lib/Liveman.pm",
-         "version" : "4.2"
+         "version" : "4.3"
       },
       "Liveman::App::liveman" : {
          "file" : "lib/Liveman/App/liveman.pm"
@@ -118,6 +118,9 @@
       },
       "Liveman::Project" : {
          "file" : "lib/Liveman/Project.pm"
+      },
+      "Liveman::RC" : {
+         "file" : "lib/Liveman/RC.pm"
       }
    },
    "release_status" : "stable",
@@ -132,7 +135,7 @@
          "web" : "https://github.com/darviarush/perl-liveman"
       }
    },
-   "version" : "4.2",
+   "version" : "4.3",
    "x_authority" : "cpan:DART",
    "x_contributors" : [
       "Yaroslav O. Kosmina <dart@cpan.org>",

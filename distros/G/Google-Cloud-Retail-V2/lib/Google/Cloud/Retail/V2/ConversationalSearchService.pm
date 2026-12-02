@@ -393,29 +393,21 @@ EOF
     # Field: conversational_filtering_result Type: 11 (.google.cloud.retail.v2.ConversationalSearchResponse.ConversationalFilteringResult)
     # Field: state Type: 14 (.google.cloud.retail.v2.ConversationalSearchResponse.State)
 
-# Enum: ConversationalSearchResponse::State
+# Enum: Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchResponse::State
+{
+    package Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchResponse::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STREAMING => 1,
+        SUCCEEDED => 2,
+    };
+}
 our $ConversationalSearchResponse_STATE_UNSPECIFIED = 0;
 our $ConversationalSearchResponse_STREAMING = 1;
 our $ConversationalSearchResponse_SUCCEEDED = 2;
 
 # === Service Client: Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchServiceClient ===
 package Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchServiceClient
-
-Client stub representing the remote C<ConversationalSearchService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<retail.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -480,11 +472,37 @@ Google::Cloud::Retail::V2::ConversationalSearchService - Compiled Protocol Buffe
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchServiceClient->new();
+    my $resp   = $client->conversational_search($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/retail/v2/conversational_search_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchServiceClient
+
+gRPC client stub for C<google.cloud.retail.v2.ConversationalSearchService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchServiceClient->new(
+        target      => 'retail.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<conversational_search>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ConversationalSearchService.ConversationalSearch>.
+Accepts a C<Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -699,15 +717,17 @@ Output only. The state of the response generation.
 
 =back
 
-=head3 Enum: ConversationalSearchResponse::State
+=head3 Enum: Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchResponse::State
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchResponse::State> (e.g. C<Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchResponse::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchResponse::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STREAMING> => C<1>
+=item * C<Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchResponse::State::STREAMING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Retail::V2::ConversationalSearchService::ConversationalSearchResponse::State::SUCCEEDED> => C<2>
 
 =back
 

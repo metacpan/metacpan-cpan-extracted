@@ -327,6 +327,21 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Firestore::Admin::V1::Operation::OperationState ===
+{
+    package Google::Firestore::Admin::V1::Operation::OperationState;
+    use constant {
+        OPERATION_STATE_UNSPECIFIED => 0,
+        INITIALIZING => 1,
+        PROCESSING => 2,
+        CANCELLING => 3,
+        FINALIZING => 4,
+        SUCCESSFUL => 5,
+        FAILED => 6,
+        CANCELLED => 7,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Firestore::Admin::V1::Operation::IndexOperationMetadata ===
@@ -446,6 +461,32 @@ Google::Firestore::Admin::V1::Operation - Compiled Protocol Buffers messages for
 Auto-generated L<Protobuf> message classes compiled from C<google/firestore/admin/v1/operation.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Firestore::Admin::V1::Operation::OperationState
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::Operation::OperationState> (e.g. C<Google::Firestore::Admin::V1::Operation::OperationState::OPERATION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Firestore::Admin::V1::Operation::OperationState::OPERATION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Firestore::Admin::V1::Operation::OperationState::INITIALIZING> => C<1>
+
+=item * C<Google::Firestore::Admin::V1::Operation::OperationState::PROCESSING> => C<2>
+
+=item * C<Google::Firestore::Admin::V1::Operation::OperationState::CANCELLING> => C<3>
+
+=item * C<Google::Firestore::Admin::V1::Operation::OperationState::FINALIZING> => C<4>
+
+=item * C<Google::Firestore::Admin::V1::Operation::OperationState::SUCCESSFUL> => C<5>
+
+=item * C<Google::Firestore::Admin::V1::Operation::OperationState::FAILED> => C<6>
+
+=item * C<Google::Firestore::Admin::V1::Operation::OperationState::CANCELLED> => C<7>
+
+=back
 
 =head1 MESSAGES
 

@@ -90,7 +90,16 @@ EOF
     # Field: state Type: 14 (.google.cloud.video.stitcher.v1.VodConfig.State)
     # Field: source_fetch_options Type: 11 (.google.cloud.video.stitcher.v1.FetchOptions)
 
-# Enum: VodConfig::State
+# Enum: Google::Cloud::Video::Stitcher::V1::VodConfigs::VodConfig::State
+{
+    package Google::Cloud::Video::Stitcher::V1::VodConfigs::VodConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+    };
+}
 our $VodConfig_STATE_UNSPECIFIED = 0;
 our $VodConfig_CREATING = 1;
 our $VodConfig_READY = 2;
@@ -188,17 +197,19 @@ Options for fetching source manifests and segments.
 
 =back
 
-=head3 Enum: VodConfig::State
+=head3 Enum: Google::Cloud::Video::Stitcher::V1::VodConfigs::VodConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Stitcher::V1::VodConfigs::VodConfig::State> (e.g. C<Google::Cloud::Video::Stitcher::V1::VodConfigs::VodConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Stitcher::V1::VodConfigs::VodConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Video::Stitcher::V1::VodConfigs::VodConfig::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Video::Stitcher::V1::VodConfigs::VodConfig::State::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Video::Stitcher::V1::VodConfigs::VodConfig::State::DELETING> => C<3>
 
 =back
 

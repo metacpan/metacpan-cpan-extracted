@@ -129,6 +129,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Spanner::Admin::Database::V1::Common::DatabaseDialect ===
+{
+    package Google::Spanner::Admin::Database::V1::Common::DatabaseDialect;
+    use constant {
+        DATABASE_DIALECT_UNSPECIFIED => 0,
+        GOOGLE_STANDARD_SQL => 1,
+        POSTGRESQL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Spanner::Admin::Database::V1::Common::OperationProgress ===
@@ -148,7 +158,15 @@ EOF
     # Field: encryption_status Type: 11 (.google.rpc.Status)
     # Field: kms_key_version Type: 9 ()
 
-# Enum: EncryptionInfo::Type
+# Enum: Google::Spanner::Admin::Database::V1::Common::EncryptionInfo::Type
+{
+    package Google::Spanner::Admin::Database::V1::Common::EncryptionInfo::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        GOOGLE_DEFAULT_ENCRYPTION => 1,
+        CUSTOMER_MANAGED_ENCRYPTION => 2,
+    };
+}
 our $EncryptionInfo_TYPE_UNSPECIFIED = 0;
 our $EncryptionInfo_GOOGLE_DEFAULT_ENCRYPTION = 1;
 our $EncryptionInfo_CUSTOMER_MANAGED_ENCRYPTION = 2;
@@ -188,6 +206,22 @@ Google::Spanner::Admin::Database::V1::Common - Compiled Protocol Buffers message
 Auto-generated L<Protobuf> message classes compiled from C<google/spanner/admin/database/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Spanner::Admin::Database::V1::Common::DatabaseDialect
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Database::V1::Common::DatabaseDialect> (e.g. C<Google::Spanner::Admin::Database::V1::Common::DatabaseDialect::DATABASE_DIALECT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Spanner::Admin::Database::V1::Common::DatabaseDialect::DATABASE_DIALECT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Spanner::Admin::Database::V1::Common::DatabaseDialect::GOOGLE_STANDARD_SQL> => C<1>
+
+=item * C<Google::Spanner::Admin::Database::V1::Common::DatabaseDialect::POSTGRESQL> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -297,15 +331,17 @@ database or backup.
 
 =back
 
-=head3 Enum: EncryptionInfo::Type
+=head3 Enum: Google::Spanner::Admin::Database::V1::Common::EncryptionInfo::Type
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Database::V1::Common::EncryptionInfo::Type> (e.g. C<Google::Spanner::Admin::Database::V1::Common::EncryptionInfo::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Database::V1::Common::EncryptionInfo::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_DEFAULT_ENCRYPTION> => C<1>
+=item * C<Google::Spanner::Admin::Database::V1::Common::EncryptionInfo::Type::GOOGLE_DEFAULT_ENCRYPTION> => C<1>
 
-=item * C<CUSTOMER_MANAGED_ENCRYPTION> => C<2>
+=item * C<Google::Spanner::Admin::Database::V1::Common::EncryptionInfo::Type::CUSTOMER_MANAGED_ENCRYPTION> => C<2>
 
 =back
 

@@ -86,6 +86,22 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType ===
+{
+    package Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType;
+    use constant {
+        EMBEDDING_TASK_TYPE_UNSPECIFIED => 0,
+        RETRIEVAL_QUERY => 1,
+        RETRIEVAL_DOCUMENT => 2,
+        SEMANTIC_SIMILARITY => 3,
+        CLASSIFICATION => 4,
+        CLUSTERING => 5,
+        QUESTION_ANSWERING => 6,
+        FACT_VERIFICATION => 7,
+        CODE_RETRIEVAL_QUERY => 8,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Vectorsearch::V1::EmbeddingConfig::VertexEmbeddingConfig ===
@@ -129,6 +145,34 @@ Google::Cloud::Vectorsearch::V1::EmbeddingConfig - Compiled Protocol Buffers mes
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/vectorsearch/v1/embedding_config.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType
+
+Enum values are exposed as constants in C<Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType> (e.g. C<Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType::EMBEDDING_TASK_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType::EMBEDDING_TASK_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType::RETRIEVAL_QUERY> => C<1>
+
+=item * C<Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType::RETRIEVAL_DOCUMENT> => C<2>
+
+=item * C<Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType::SEMANTIC_SIMILARITY> => C<3>
+
+=item * C<Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType::CLASSIFICATION> => C<4>
+
+=item * C<Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType::CLUSTERING> => C<5>
+
+=item * C<Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType::QUESTION_ANSWERING> => C<6>
+
+=item * C<Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType::FACT_VERIFICATION> => C<7>
+
+=item * C<Google::Cloud::Vectorsearch::V1::EmbeddingConfig::EmbeddingTaskType::CODE_RETRIEVAL_QUERY> => C<8>
+
+=back
 
 =head1 MESSAGES
 

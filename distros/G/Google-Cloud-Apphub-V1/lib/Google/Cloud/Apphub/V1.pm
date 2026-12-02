@@ -10,17 +10,17 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
+use Google::Cloud::Apphub::V1::Boundary;
+use Google::Cloud::Apphub::V1::Attributes;
+use Google::Cloud::Apphub::V1::ExtendedMetadataSchema;
 use Google::Cloud::Apphub::V1::ServiceProjectAttachment;
 use Google::Cloud::Apphub::V1::Properties;
-use Google::Cloud::Apphub::V1::Boundary;
-use Google::Cloud::Apphub::V1::ExtendedMetadataSchema;
-use Google::Cloud::Apphub::V1::Attributes;
 use Google::Cloud::Apphub::V1::Service;
-use Google::Cloud::Apphub::V1::Application;
 use Google::Cloud::Apphub::V1::Workload;
+use Google::Cloud::Apphub::V1::Application;
 use Google::Cloud::Apphub::V1::ApphubService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

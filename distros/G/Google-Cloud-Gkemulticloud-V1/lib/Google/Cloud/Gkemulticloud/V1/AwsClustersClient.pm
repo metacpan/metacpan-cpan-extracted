@@ -11,14 +11,14 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Gkemulticloud::V1::CommonResources;
+use Google::Cloud::Gkemulticloud::V1::AzureResources;
 use Google::Cloud::Gkemulticloud::V1::AttachedResources;
 use Google::Cloud::Gkemulticloud::V1::AwsResources;
-use Google::Cloud::Gkemulticloud::V1::AzureResources;
+use Google::Cloud::Gkemulticloud::V1::AzureService;
 use Google::Cloud::Gkemulticloud::V1::AttachedService;
 use Google::Cloud::Gkemulticloud::V1::AwsService;
-use Google::Cloud::Gkemulticloud::V1::AzureService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

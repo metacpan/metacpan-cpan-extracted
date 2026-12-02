@@ -205,7 +205,15 @@ EOF
     # Field: alignment_clock Type: 14 (.google.cloud.visionai.v1.Event.Clock)
     # Field: grace_period Type: 11 (.google.protobuf.Duration)
 
-# Enum: Event::Clock
+# Enum: Google::Cloud::Visionai::V1::StreamsResources::Event::Clock
+{
+    package Google::Cloud::Visionai::V1::StreamsResources::Event::Clock;
+    use constant {
+        CLOCK_UNSPECIFIED => 0,
+        CAPTURE => 1,
+        INGEST => 2,
+    };
+}
 our $Event_CLOCK_UNSPECIFIED = 0;
 our $Event_CAPTURE = 1;
 our $Event_INGEST = 2;
@@ -390,15 +398,17 @@ will be ignored.
 
 =back
 
-=head3 Enum: Event::Clock
+=head3 Enum: Google::Cloud::Visionai::V1::StreamsResources::Event::Clock
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::StreamsResources::Event::Clock> (e.g. C<Google::Cloud::Visionai::V1::StreamsResources::Event::Clock::CLOCK_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLOCK_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::StreamsResources::Event::Clock::CLOCK_UNSPECIFIED> => C<0>
 
-=item * C<CAPTURE> => C<1>
+=item * C<Google::Cloud::Visionai::V1::StreamsResources::Event::Clock::CAPTURE> => C<1>
 
-=item * C<INGEST> => C<2>
+=item * C<Google::Cloud::Visionai::V1::StreamsResources::Event::Clock::INGEST> => C<2>
 
 =back
 

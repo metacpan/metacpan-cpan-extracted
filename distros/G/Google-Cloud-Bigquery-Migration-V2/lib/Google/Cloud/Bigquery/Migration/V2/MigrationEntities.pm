@@ -459,7 +459,17 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: last_update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: MigrationWorkflow::State
+# Enum: Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationWorkflow::State
+{
+    package Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationWorkflow::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        DRAFT => 1,
+        RUNNING => 2,
+        PAUSED => 3,
+        COMPLETED => 4,
+    };
+}
 our $MigrationWorkflow_STATE_UNSPECIFIED = 0;
 our $MigrationWorkflow_DRAFT = 1;
 our $MigrationWorkflow_RUNNING = 2;
@@ -484,7 +494,19 @@ our $MigrationWorkflow_COMPLETED = 4;
     # Field: total_processing_error_count Type: 5 ()
     # Field: total_resource_error_count Type: 5 ()
 
-# Enum: MigrationTask::State
+# Enum: Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationTask::State
+{
+    package Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationTask::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        ORCHESTRATING => 2,
+        RUNNING => 3,
+        PAUSED => 4,
+        SUCCEEDED => 5,
+        FAILED => 6,
+    };
+}
 our $MigrationTask_STATE_UNSPECIFIED = 0;
 our $MigrationTask_PENDING = 1;
 our $MigrationTask_ORCHESTRATING = 2;
@@ -506,7 +528,19 @@ our $MigrationTask_FAILED = 6;
     # Field: last_update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: metrics Type: 11 (.google.cloud.bigquery.migration.v2.TimeSeries)
 
-# Enum: MigrationSubtask::State
+# Enum: Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask::State
+{
+    package Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        RUNNING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        PAUSED => 5,
+        PENDING_DEPENDENCY => 6,
+    };
+}
 our $MigrationSubtask_STATE_UNSPECIFIED = 0;
 our $MigrationSubtask_ACTIVE = 1;
 our $MigrationSubtask_RUNNING = 2;
@@ -532,7 +566,16 @@ our $MigrationSubtask_PENDING_DEPENDENCY = 6;
     # Field: state Type: 14 (.google.cloud.bigquery.migration.v2.TaskOutput.State)
     # Field: processing_error Type: 11 (.google.rpc.ErrorInfo)
 
-# Enum: TaskOutput::State
+# Enum: Google::Cloud::Bigquery::Migration::V2::MigrationEntities::TaskOutput::State
+{
+    package Google::Cloud::Bigquery::Migration::V2::MigrationEntities::TaskOutput::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+    };
+}
 our $TaskOutput_STATE_UNSPECIFIED = 0;
 our $TaskOutput_PENDING = 1;
 our $TaskOutput_SUCCEEDED = 2;
@@ -638,19 +681,21 @@ Output only. Time when the workflow was last updated.
 
 =back
 
-=head3 Enum: MigrationWorkflow::State
+=head3 Enum: Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationWorkflow::State
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationWorkflow::State> (e.g. C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationWorkflow::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationWorkflow::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<DRAFT> => C<1>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationWorkflow::State::DRAFT> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationWorkflow::State::RUNNING> => C<2>
 
-=item * C<PAUSED> => C<3>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationWorkflow::State::PAUSED> => C<3>
 
-=item * C<COMPLETED> => C<4>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationWorkflow::State::COMPLETED> => C<4>
 
 =back
 
@@ -781,23 +826,25 @@ subtasks.
 
 =back
 
-=head3 Enum: MigrationTask::State
+=head3 Enum: Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationTask::State
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationTask::State> (e.g. C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationTask::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationTask::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationTask::State::PENDING> => C<1>
 
-=item * C<ORCHESTRATING> => C<2>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationTask::State::ORCHESTRATING> => C<2>
 
-=item * C<RUNNING> => C<3>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationTask::State::RUNNING> => C<3>
 
-=item * C<PAUSED> => C<4>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationTask::State::PAUSED> => C<4>
 
-=item * C<SUCCEEDED> => C<5>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationTask::State::SUCCEEDED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationTask::State::FAILED> => C<6>
 
 =back
 
@@ -887,23 +934,25 @@ Output only. The metrics for the subtask.
 
 =back
 
-=head3 Enum: MigrationSubtask::State
+=head3 Enum: Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask::State
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask::State> (e.g. C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask::State::ACTIVE> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask::State::RUNNING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask::State::FAILED> => C<4>
 
-=item * C<PAUSED> => C<5>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask::State::PAUSED> => C<5>
 
-=item * C<PENDING_DEPENDENCY> => C<6>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::MigrationSubtask::State::PENDING_DEPENDENCY> => C<6>
 
 =back
 
@@ -992,17 +1041,19 @@ state.
 
 =back
 
-=head3 Enum: TaskOutput::State
+=head3 Enum: Google::Cloud::Bigquery::Migration::V2::MigrationEntities::TaskOutput::State
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::TaskOutput::State> (e.g. C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::TaskOutput::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::TaskOutput::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::TaskOutput::State::PENDING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::TaskOutput::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Bigquery::Migration::V2::MigrationEntities::TaskOutput::State::FAILED> => C<3>
 
 =back
 

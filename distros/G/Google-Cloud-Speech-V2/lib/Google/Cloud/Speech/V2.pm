@@ -13,7 +13,7 @@ use Google::Api::Common;
 use Google::Cloud::Speech::V2::LocationsMetadata;
 use Google::Cloud::Speech::V2::CloudSpeech;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

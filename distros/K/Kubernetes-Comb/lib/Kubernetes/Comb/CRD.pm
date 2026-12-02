@@ -1,6 +1,6 @@
 package Kubernetes::Comb::CRD;
 # ABSTRACT: IO::K8s resource map provider for the Comb custom resource
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 use Moo;
 with 'IO::K8s::Role::ResourceMap';
@@ -43,7 +43,7 @@ Kubernetes::Comb::CRD - IO::K8s resource map provider for the Comb custom resour
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

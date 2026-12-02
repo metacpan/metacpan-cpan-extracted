@@ -18,7 +18,6 @@ my $api = SPVM::api();
 
 my $start_memory_blocks_count = $api->get_memory_blocks_count;
 
-ok(SPVM::TestCase::UV->test);
 ok(SPVM::TestCase::UV->poll);
 ok(SPVM::TestCase::UV->timer);
 ok(SPVM::TestCase::UV->idle);
@@ -27,6 +26,8 @@ ok(SPVM::TestCase::UV->pipe);
 ok(SPVM::TestCase::UV->spawn);
 ok(SPVM::TestCase::UV->signal);
 ok(SPVM::TestCase::UV->tcp);
+
+ok(SPVM::TestCase::UV->close);
 
 {
     my $tmp_dir = File::Temp->newdir;

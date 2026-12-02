@@ -1905,7 +1905,17 @@ EOF
     # Field: source_workstation Type: 9 ()
     # Field: runtime_host Type: 11 (.google.cloud.workstations.v1.Workstation.RuntimeHost)
 
-# Enum: Workstation::State
+# Enum: Google::Cloud::Workstations::V1::Workstations::Workstation::State
+{
+    package Google::Cloud::Workstations::V1::Workstations::Workstation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STATE_STARTING => 1,
+        STATE_RUNNING => 2,
+        STATE_STOPPING => 3,
+        STATE_STOPPED => 4,
+    };
+}
 our $Workstation_STATE_UNSPECIFIED = 0;
 our $Workstation_STATE_STARTING = 1;
 our $Workstation_STATE_RUNNING = 2;
@@ -2086,22 +2096,6 @@ our $Workstation_STATE_STOPPED = 4;
 
 # === Service Client: Google::Cloud::Workstations::V1::Workstations::WorkstationsClient ===
 package Google::Cloud::Workstations::V1::Workstations::WorkstationsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Workstations::V1::Workstations::WorkstationsClient
-
-Client stub representing the remote C<Workstations> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<workstations.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2413,11 +2407,132 @@ Google::Cloud::Workstations::V1::Workstations - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Workstations::V1::Workstations::WorkstationsClient->new();
+    my $resp   = $client->get_workstation_cluster($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/workstations/v1/workstations.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Workstations::V1::Workstations::WorkstationsClient
+
+gRPC client stub for C<google.cloud.workstations.v1.Workstations> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Workstations::V1::Workstations::WorkstationsClient->new(
+        target      => 'workstations.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_workstation_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.GetWorkstationCluster>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::GetWorkstationClusterRequest> object (or hashref) and returns a C<Google::Cloud::Workstations::V1::Workstations::WorkstationCluster> object.
+
+=item * B<list_workstation_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.ListWorkstationClusters>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::ListWorkstationClustersRequest> object (or hashref) and returns a C<Google::Cloud::Workstations::V1::Workstations::ListWorkstationClustersResponse> object.
+
+=item * B<create_workstation_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.CreateWorkstationCluster>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::CreateWorkstationClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_workstation_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.UpdateWorkstationCluster>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::UpdateWorkstationClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_workstation_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.DeleteWorkstationCluster>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::DeleteWorkstationClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_workstation_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.GetWorkstationConfig>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::GetWorkstationConfigRequest> object (or hashref) and returns a C<Google::Cloud::Workstations::V1::Workstations::WorkstationConfig> object.
+
+=item * B<list_workstation_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.ListWorkstationConfigs>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::ListWorkstationConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Workstations::V1::Workstations::ListWorkstationConfigsResponse> object.
+
+=item * B<list_usable_workstation_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.ListUsableWorkstationConfigs>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::ListUsableWorkstationConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Workstations::V1::Workstations::ListUsableWorkstationConfigsResponse> object.
+
+=item * B<create_workstation_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.CreateWorkstationConfig>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::CreateWorkstationConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_workstation_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.UpdateWorkstationConfig>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::UpdateWorkstationConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_workstation_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.DeleteWorkstationConfig>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::DeleteWorkstationConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_workstation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.GetWorkstation>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::GetWorkstationRequest> object (or hashref) and returns a C<Google::Cloud::Workstations::V1::Workstations::Workstation> object.
+
+=item * B<list_workstations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.ListWorkstations>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::ListWorkstationsRequest> object (or hashref) and returns a C<Google::Cloud::Workstations::V1::Workstations::ListWorkstationsResponse> object.
+
+=item * B<list_usable_workstations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.ListUsableWorkstations>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::ListUsableWorkstationsRequest> object (or hashref) and returns a C<Google::Cloud::Workstations::V1::Workstations::ListUsableWorkstationsResponse> object.
+
+=item * B<create_workstation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.CreateWorkstation>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::CreateWorkstationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_workstation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.UpdateWorkstation>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::UpdateWorkstationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_workstation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.DeleteWorkstation>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::DeleteWorkstationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_workstation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.StartWorkstation>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::StartWorkstationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<stop_workstation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.StopWorkstation>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::StopWorkstationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_access_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workstations.v1.Workstations.GenerateAccessToken>.
+Accepts a C<Google::Cloud::Workstations::V1::Workstations::GenerateAccessTokenRequest> object (or hashref) and returns a C<Google::Cloud::Workstations::V1::Workstations::GenerateAccessTokenResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -3014,19 +3129,21 @@ STATE_RUNNING.
 
 =back
 
-=head3 Enum: Workstation::State
+=head3 Enum: Google::Cloud::Workstations::V1::Workstations::Workstation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Workstations::V1::Workstations::Workstation::State> (e.g. C<Google::Cloud::Workstations::V1::Workstations::Workstation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workstations::V1::Workstations::Workstation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STATE_STARTING> => C<1>
+=item * C<Google::Cloud::Workstations::V1::Workstations::Workstation::State::STATE_STARTING> => C<1>
 
-=item * C<STATE_RUNNING> => C<2>
+=item * C<Google::Cloud::Workstations::V1::Workstations::Workstation::State::STATE_RUNNING> => C<2>
 
-=item * C<STATE_STOPPING> => C<3>
+=item * C<Google::Cloud::Workstations::V1::Workstations::Workstation::State::STATE_STOPPING> => C<3>
 
-=item * C<STATE_STOPPED> => C<4>
+=item * C<Google::Cloud::Workstations::V1::Workstations::Workstation::State::STATE_STOPPED> => C<4>
 
 =back
 

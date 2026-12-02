@@ -724,22 +724,6 @@ EOF
 # === Service Client: Google::Cloud::Dataplex::V1::DataProducts::DataProductServiceClient ===
 package Google::Cloud::Dataplex::V1::DataProducts::DataProductServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Dataplex::V1::DataProducts::DataProductServiceClient
-
-Client stub representing the remote C<DataProductService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataplex.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -933,11 +917,87 @@ Google::Cloud::Dataplex::V1::DataProducts - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataplex::V1::DataProducts::DataProductServiceClient->new();
+    my $resp   = $client->create_data_product($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataplex/v1/data_products.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataplex::V1::DataProducts::DataProductServiceClient
+
+gRPC client stub for C<google.cloud.dataplex.v1.DataProductService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataplex::V1::DataProducts::DataProductServiceClient->new(
+        target      => 'dataplex.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_data_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataProductService.CreateDataProduct>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataProducts::CreateDataProductRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_data_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataProductService.DeleteDataProduct>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataProducts::DeleteDataProductRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_data_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataProductService.GetDataProduct>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataProducts::GetDataProductRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::DataProducts::DataProduct> object.
+
+=item * B<list_data_products>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataProductService.ListDataProducts>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataProducts::ListDataProductsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::DataProducts::ListDataProductsResponse> object.
+
+=item * B<update_data_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataProductService.UpdateDataProduct>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataProducts::UpdateDataProductRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<request_data_product_access>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataProductService.RequestDataProductAccess>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataProducts::RequestDataProductAccessRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::DataProducts::RequestDataProductAccessResponse> object.
+
+=item * B<create_data_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataProductService.CreateDataAsset>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataProducts::CreateDataAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_data_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataProductService.UpdateDataAsset>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataProducts::UpdateDataAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_data_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataProductService.DeleteDataAsset>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataProducts::DeleteDataAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_data_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataProductService.GetDataAsset>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataProducts::GetDataAssetRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::DataProducts::DataAsset> object.
+
+=item * B<list_data_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataProductService.ListDataAssets>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataProducts::ListDataAssetsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::DataProducts::ListDataAssetsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

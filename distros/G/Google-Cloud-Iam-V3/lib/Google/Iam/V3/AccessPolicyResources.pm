@@ -236,7 +236,15 @@ EOF
     # Field: operation Type: 11 (.google.iam.v3.AccessPolicyRule.Operation)
     # Field: conditions Type: 11 (.google.iam.v3.AccessPolicyRule.ConditionsEntry)
 
-# Enum: AccessPolicyRule::Effect
+# Enum: Google::Iam::V3::AccessPolicyResources::AccessPolicyRule::Effect
+{
+    package Google::Iam::V3::AccessPolicyResources::AccessPolicyRule::Effect;
+    use constant {
+        EFFECT_UNSPECIFIED => 0,
+        DENY => 1,
+        ALLOW => 2,
+    };
+}
 our $AccessPolicyRule_EFFECT_UNSPECIFIED = 0;
 our $AccessPolicyRule_DENY = 1;
 our $AccessPolicyRule_ALLOW = 2;
@@ -488,15 +496,17 @@ Currently supported keys are as follows:
 
 =back
 
-=head3 Enum: AccessPolicyRule::Effect
+=head3 Enum: Google::Iam::V3::AccessPolicyResources::AccessPolicyRule::Effect
+
+Enum values are exposed as constants in C<Google::Iam::V3::AccessPolicyResources::AccessPolicyRule::Effect> (e.g. C<Google::Iam::V3::AccessPolicyResources::AccessPolicyRule::Effect::EFFECT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EFFECT_UNSPECIFIED> => C<0>
+=item * C<Google::Iam::V3::AccessPolicyResources::AccessPolicyRule::Effect::EFFECT_UNSPECIFIED> => C<0>
 
-=item * C<DENY> => C<1>
+=item * C<Google::Iam::V3::AccessPolicyResources::AccessPolicyRule::Effect::DENY> => C<1>
 
-=item * C<ALLOW> => C<2>
+=item * C<Google::Iam::V3::AccessPolicyResources::AccessPolicyRule::Effect::ALLOW> => C<2>
 
 =back
 

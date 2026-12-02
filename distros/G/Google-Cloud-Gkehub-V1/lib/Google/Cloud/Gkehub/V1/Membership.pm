@@ -436,7 +436,18 @@ EOF
     # Fields for MembershipState
     # Field: code Type: 14 (.google.cloud.gkehub.v1.MembershipState.Code)
 
-# Enum: MembershipState::Code
+# Enum: Google::Cloud::Gkehub::V1::Membership::MembershipState::Code
+{
+    package Google::Cloud::Gkehub::V1::Membership::MembershipState::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+        UPDATING => 4,
+        SERVICE_UPDATING => 5,
+    };
+}
 our $MembershipState_CODE_UNSPECIFIED = 0;
 our $MembershipState_CREATING = 1;
 our $MembershipState_READY = 2;
@@ -941,21 +952,23 @@ Output only. The current state of the Membership resource.
 
 =back
 
-=head3 Enum: MembershipState::Code
+=head3 Enum: Google::Cloud::Gkehub::V1::Membership::MembershipState::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::V1::Membership::MembershipState::Code> (e.g. C<Google::Cloud::Gkehub::V1::Membership::MembershipState::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::V1::Membership::MembershipState::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Gkehub::V1::Membership::MembershipState::Code::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Gkehub::V1::Membership::MembershipState::Code::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Gkehub::V1::Membership::MembershipState::Code::DELETING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Gkehub::V1::Membership::MembershipState::Code::UPDATING> => C<4>
 
-=item * C<SERVICE_UPDATING> => C<5>
+=item * C<Google::Cloud::Gkehub::V1::Membership::MembershipState::Code::SERVICE_UPDATING> => C<5>
 
 =back
 

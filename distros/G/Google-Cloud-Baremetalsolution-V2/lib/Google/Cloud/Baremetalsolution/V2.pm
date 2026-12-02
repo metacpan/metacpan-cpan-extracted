@@ -11,18 +11,18 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Baremetalsolution::V2::Common;
-use Google::Cloud::Baremetalsolution::V2::VolumeSnapshot;
-use Google::Cloud::Baremetalsolution::V2::Volume;
-use Google::Cloud::Baremetalsolution::V2::Network;
 use Google::Cloud::Baremetalsolution::V2::NfsShare;
-use Google::Cloud::Baremetalsolution::V2::SshKey;
 use Google::Cloud::Baremetalsolution::V2::Osimage;
+use Google::Cloud::Baremetalsolution::V2::SshKey;
+use Google::Cloud::Baremetalsolution::V2::Network;
+use Google::Cloud::Baremetalsolution::V2::VolumeSnapshot;
 use Google::Cloud::Baremetalsolution::V2::Lun;
+use Google::Cloud::Baremetalsolution::V2::Volume;
 use Google::Cloud::Baremetalsolution::V2::Provisioning;
 use Google::Cloud::Baremetalsolution::V2::Instance;
 use Google::Cloud::Baremetalsolution::V2::Baremetalsolution;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

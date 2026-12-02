@@ -623,7 +623,15 @@ EOF
     # Field: named_target Type: 14 (.google.cloud.pubsublite.v1.SeekSubscriptionRequest.NamedTarget)
     # Field: time_target Type: 11 (.google.cloud.pubsublite.v1.TimeTarget)
 
-# Enum: SeekSubscriptionRequest::NamedTarget
+# Enum: Google::Cloud::Pubsublite::V1::Admin::SeekSubscriptionRequest::NamedTarget
+{
+    package Google::Cloud::Pubsublite::V1::Admin::SeekSubscriptionRequest::NamedTarget;
+    use constant {
+        NAMED_TARGET_UNSPECIFIED => 0,
+        TAIL => 1,
+        HEAD => 2,
+    };
+}
 our $SeekSubscriptionRequest_NAMED_TARGET_UNSPECIFIED = 0;
 our $SeekSubscriptionRequest_TAIL = 1;
 our $SeekSubscriptionRequest_HEAD = 2;
@@ -681,22 +689,6 @@ our $SeekSubscriptionRequest_HEAD = 2;
 
 # === Service Client: Google::Cloud::Pubsublite::V1::Admin::AdminServiceClient ===
 package Google::Cloud::Pubsublite::V1::Admin::AdminServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Pubsublite::V1::Admin::AdminServiceClient
-
-Client stub representing the remote C<AdminService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<pubsublite.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -994,11 +986,127 @@ Google::Cloud::Pubsublite::V1::Admin - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Pubsublite::V1::Admin::AdminServiceClient->new();
+    my $resp   = $client->create_topic($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/pubsublite/v1/admin.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Pubsublite::V1::Admin::AdminServiceClient
+
+gRPC client stub for C<google.cloud.pubsublite.v1.AdminService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Pubsublite::V1::Admin::AdminServiceClient->new(
+        target      => 'pubsublite.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_topic>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.CreateTopic>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::CreateTopicRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Common::Topic> object.
+
+=item * B<get_topic>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.GetTopic>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::GetTopicRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Common::Topic> object.
+
+=item * B<get_topic_partitions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.GetTopicPartitions>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::GetTopicPartitionsRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Admin::TopicPartitions> object.
+
+=item * B<list_topics>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.ListTopics>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::ListTopicsRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Admin::ListTopicsResponse> object.
+
+=item * B<update_topic>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.UpdateTopic>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::UpdateTopicRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Common::Topic> object.
+
+=item * B<delete_topic>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.DeleteTopic>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::DeleteTopicRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_topic_subscriptions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.ListTopicSubscriptions>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::ListTopicSubscriptionsRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Admin::ListTopicSubscriptionsResponse> object.
+
+=item * B<create_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.CreateSubscription>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::CreateSubscriptionRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Common::Subscription> object.
+
+=item * B<get_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.GetSubscription>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::GetSubscriptionRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Common::Subscription> object.
+
+=item * B<list_subscriptions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.ListSubscriptions>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::ListSubscriptionsRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Admin::ListSubscriptionsResponse> object.
+
+=item * B<update_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.UpdateSubscription>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::UpdateSubscriptionRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Common::Subscription> object.
+
+=item * B<delete_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.DeleteSubscription>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::DeleteSubscriptionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<seek_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.SeekSubscription>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::SeekSubscriptionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_reservation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.CreateReservation>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::CreateReservationRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Common::Reservation> object.
+
+=item * B<get_reservation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.GetReservation>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::GetReservationRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Common::Reservation> object.
+
+=item * B<list_reservations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.ListReservations>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::ListReservationsRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Admin::ListReservationsResponse> object.
+
+=item * B<update_reservation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.UpdateReservation>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::UpdateReservationRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Common::Reservation> object.
+
+=item * B<delete_reservation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.DeleteReservation>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::DeleteReservationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_reservation_topics>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.AdminService.ListReservationTopics>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Admin::ListReservationTopicsRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Admin::ListReservationTopicsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1457,15 +1565,17 @@ will seek to the end of the message backlog.
 
 =back
 
-=head3 Enum: SeekSubscriptionRequest::NamedTarget
+=head3 Enum: Google::Cloud::Pubsublite::V1::Admin::SeekSubscriptionRequest::NamedTarget
+
+Enum values are exposed as constants in C<Google::Cloud::Pubsublite::V1::Admin::SeekSubscriptionRequest::NamedTarget> (e.g. C<Google::Cloud::Pubsublite::V1::Admin::SeekSubscriptionRequest::NamedTarget::NAMED_TARGET_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NAMED_TARGET_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Pubsublite::V1::Admin::SeekSubscriptionRequest::NamedTarget::NAMED_TARGET_UNSPECIFIED> => C<0>
 
-=item * C<TAIL> => C<1>
+=item * C<Google::Cloud::Pubsublite::V1::Admin::SeekSubscriptionRequest::NamedTarget::TAIL> => C<1>
 
-=item * C<HEAD> => C<2>
+=item * C<Google::Cloud::Pubsublite::V1::Admin::SeekSubscriptionRequest::NamedTarget::HEAD> => C<2>
 
 =back
 

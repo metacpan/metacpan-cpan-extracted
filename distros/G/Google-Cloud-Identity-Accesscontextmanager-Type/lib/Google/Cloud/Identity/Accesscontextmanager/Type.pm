@@ -7,7 +7,7 @@ use Protobuf;
 use Google::Api::Common;
 use Google::Identity::Accesscontextmanager::Type::DeviceResources;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Identity::Accesscontextmanager::Type
 
 __END__

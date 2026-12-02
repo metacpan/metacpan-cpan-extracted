@@ -960,7 +960,17 @@ EOF
     # Field: submit_time Type: 11 (.google.protobuf.Timestamp)
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: BatchOperationMetadata::State
+# Enum: Google::Cloud::Vision::V1::ProductSearchService::BatchOperationMetadata::State
+{
+    package Google::Cloud::Vision::V1::ProductSearchService::BatchOperationMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROCESSING => 1,
+        SUCCESSFUL => 2,
+        FAILED => 3,
+        CANCELLED => 4,
+    };
+}
 our $BatchOperationMetadata_STATE_UNSPECIFIED = 0;
 our $BatchOperationMetadata_PROCESSING = 1;
 our $BatchOperationMetadata_SUCCESSFUL = 2;
@@ -980,22 +990,6 @@ our $BatchOperationMetadata_CANCELLED = 4;
 
 # === Service Client: Google::Cloud::Vision::V1::ProductSearchService::ProductSearchClient ===
 package Google::Cloud::Vision::V1::ProductSearchService::ProductSearchClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Vision::V1::ProductSearchService::ProductSearchClient
-
-Client stub representing the remote C<ProductSearch> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<vision.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1294,11 +1288,127 @@ Google::Cloud::Vision::V1::ProductSearchService - Compiled Protocol Buffers mess
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Vision::V1::ProductSearchService::ProductSearchClient->new();
+    my $resp   = $client->create_product_set($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/vision/v1/product_search_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Vision::V1::ProductSearchService::ProductSearchClient
+
+gRPC client stub for C<google.cloud.vision.v1.ProductSearch> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Vision::V1::ProductSearchService::ProductSearchClient->new(
+        target      => 'vision.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_product_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.CreateProductSet>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::CreateProductSetRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ProductSearchService::ProductSet> object.
+
+=item * B<list_product_sets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.ListProductSets>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::ListProductSetsRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ProductSearchService::ListProductSetsResponse> object.
+
+=item * B<get_product_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.GetProductSet>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::GetProductSetRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ProductSearchService::ProductSet> object.
+
+=item * B<update_product_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.UpdateProductSet>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::UpdateProductSetRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ProductSearchService::ProductSet> object.
+
+=item * B<delete_product_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.DeleteProductSet>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::DeleteProductSetRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.CreateProduct>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::CreateProductRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ProductSearchService::Product> object.
+
+=item * B<list_products>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.ListProducts>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::ListProductsRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ProductSearchService::ListProductsResponse> object.
+
+=item * B<get_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.GetProduct>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::GetProductRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ProductSearchService::Product> object.
+
+=item * B<update_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.UpdateProduct>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::UpdateProductRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ProductSearchService::Product> object.
+
+=item * B<delete_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.DeleteProduct>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::DeleteProductRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_reference_image>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.CreateReferenceImage>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::CreateReferenceImageRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ProductSearchService::ReferenceImage> object.
+
+=item * B<delete_reference_image>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.DeleteReferenceImage>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::DeleteReferenceImageRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_reference_images>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.ListReferenceImages>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::ListReferenceImagesRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ProductSearchService::ListReferenceImagesResponse> object.
+
+=item * B<get_reference_image>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.GetReferenceImage>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::GetReferenceImageRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ProductSearchService::ReferenceImage> object.
+
+=item * B<add_product_to_product_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.AddProductToProductSet>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::AddProductToProductSetRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<remove_product_from_product_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.RemoveProductFromProductSet>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::RemoveProductFromProductSetRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_products_in_product_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.ListProductsInProductSet>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::ListProductsInProductSetRequest> object (or hashref) and returns a C<Google::Cloud::Vision::V1::ProductSearchService::ListProductsInProductSetResponse> object.
+
+=item * B<import_product_sets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.ImportProductSets>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::ImportProductSetsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<purge_products>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.vision.v1.ProductSearch.PurgeProducts>.
+Accepts a C<Google::Cloud::Vision::V1::ProductSearchService::PurgeProductsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2251,19 +2361,21 @@ set to true.
 
 =back
 
-=head3 Enum: BatchOperationMetadata::State
+=head3 Enum: Google::Cloud::Vision::V1::ProductSearchService::BatchOperationMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vision::V1::ProductSearchService::BatchOperationMetadata::State> (e.g. C<Google::Cloud::Vision::V1::ProductSearchService::BatchOperationMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vision::V1::ProductSearchService::BatchOperationMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROCESSING> => C<1>
+=item * C<Google::Cloud::Vision::V1::ProductSearchService::BatchOperationMetadata::State::PROCESSING> => C<1>
 
-=item * C<SUCCESSFUL> => C<2>
+=item * C<Google::Cloud::Vision::V1::ProductSearchService::BatchOperationMetadata::State::SUCCESSFUL> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Vision::V1::ProductSearchService::BatchOperationMetadata::State::FAILED> => C<3>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Cloud::Vision::V1::ProductSearchService::BatchOperationMetadata::State::CANCELLED> => C<4>
 
 =back
 

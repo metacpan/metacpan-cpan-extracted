@@ -281,22 +281,6 @@ EOF
 # === Service Client: Google::Cloud::Discoveryengine::V1::UserLicenseService::UserLicenseServiceClient ===
 package Google::Cloud::Discoveryengine::V1::UserLicenseService::UserLicenseServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::UserLicenseService::UserLicenseServiceClient
-
-Client stub representing the remote C<UserLicenseService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -386,11 +370,47 @@ Google::Cloud::Discoveryengine::V1::UserLicenseService - Compiled Protocol Buffe
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::UserLicenseService::UserLicenseServiceClient->new();
+    my $resp   = $client->list_user_licenses($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/user_license_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::UserLicenseService::UserLicenseServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.UserLicenseService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::UserLicenseService::UserLicenseServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_user_licenses>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.UserLicenseService.ListUserLicenses>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::UserLicenseService::ListUserLicensesRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::UserLicenseService::ListUserLicensesResponse> object.
+
+=item * B<list_license_configs_usage_stats>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.UserLicenseService.ListLicenseConfigsUsageStats>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::UserLicenseService::ListLicenseConfigsUsageStatsRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::UserLicenseService::ListLicenseConfigsUsageStatsResponse> object.
+
+=item * B<batch_update_user_licenses>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.UserLicenseService.BatchUpdateUserLicenses>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::UserLicenseService::BatchUpdateUserLicensesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

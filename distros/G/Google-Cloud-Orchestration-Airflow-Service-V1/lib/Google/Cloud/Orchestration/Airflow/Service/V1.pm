@@ -10,11 +10,11 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Cloud::Orchestration::Airflow::Service::V1::Operations;
 use Google::Cloud::Orchestration::Airflow::Service::V1::ImageVersions;
+use Google::Cloud::Orchestration::Airflow::Service::V1::Operations;
 use Google::Cloud::Orchestration::Airflow::Service::V1::Environments;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

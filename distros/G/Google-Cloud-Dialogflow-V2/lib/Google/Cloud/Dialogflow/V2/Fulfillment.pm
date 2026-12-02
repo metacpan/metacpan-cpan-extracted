@@ -190,22 +190,6 @@ EOF
 # === Service Client: Google::Cloud::Dialogflow::V2::Fulfillment::FulfillmentsClient ===
 package Google::Cloud::Dialogflow::V2::Fulfillment::FulfillmentsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::Fulfillment::FulfillmentsClient
-
-Client stub representing the remote C<Fulfillments> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -282,11 +266,42 @@ Google::Cloud::Dialogflow::V2::Fulfillment - Compiled Protocol Buffers messages 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::Fulfillment::FulfillmentsClient->new();
+    my $resp   = $client->get_fulfillment($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/fulfillment.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::Fulfillment::FulfillmentsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.Fulfillments> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::Fulfillment::FulfillmentsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_fulfillment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Fulfillments.GetFulfillment>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Fulfillment::GetFulfillmentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Fulfillment::Fulfillment> object.
+
+=item * B<update_fulfillment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Fulfillments.UpdateFulfillment>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Fulfillment::UpdateFulfillmentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Fulfillment::Fulfillment> object.
+
+=back
 
 =head1 MESSAGES
 

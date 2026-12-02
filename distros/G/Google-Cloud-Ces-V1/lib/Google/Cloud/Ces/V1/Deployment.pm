@@ -180,7 +180,17 @@ EOF
     # Fields for ExperimentConfig
     # Field: version_release Type: 11 (.google.cloud.ces.v1.ExperimentConfig.VersionRelease)
 
-# Enum: ExperimentConfig::State
+# Enum: Google::Cloud::Ces::V1::Deployment::ExperimentConfig::State
+{
+    package Google::Cloud::Ces::V1::Deployment::ExperimentConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        DONE => 3,
+        EXPIRED => 4,
+    };
+}
 our $ExperimentConfig_STATE_UNSPECIFIED = 0;
 our $ExperimentConfig_PENDING = 1;
 our $ExperimentConfig_RUNNING = 2;
@@ -268,19 +278,21 @@ Optional. Version release for the experiment.
 
 =back
 
-=head3 Enum: ExperimentConfig::State
+=head3 Enum: Google::Cloud::Ces::V1::Deployment::ExperimentConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::Deployment::ExperimentConfig::State> (e.g. C<Google::Cloud::Ces::V1::Deployment::ExperimentConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::Deployment::ExperimentConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Ces::V1::Deployment::ExperimentConfig::State::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Ces::V1::Deployment::ExperimentConfig::State::RUNNING> => C<2>
 
-=item * C<DONE> => C<3>
+=item * C<Google::Cloud::Ces::V1::Deployment::ExperimentConfig::State::DONE> => C<3>
 
-=item * C<EXPIRED> => C<4>
+=item * C<Google::Cloud::Ces::V1::Deployment::ExperimentConfig::State::EXPIRED> => C<4>
 
 =back
 

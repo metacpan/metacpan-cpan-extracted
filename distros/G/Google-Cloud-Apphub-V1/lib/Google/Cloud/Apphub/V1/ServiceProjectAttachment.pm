@@ -101,7 +101,16 @@ EOF
     # Field: uid Type: 9 ()
     # Field: state Type: 14 (.google.cloud.apphub.v1.ServiceProjectAttachment.State)
 
-# Enum: ServiceProjectAttachment::State
+# Enum: Google::Cloud::Apphub::V1::ServiceProjectAttachment::ServiceProjectAttachment::State
+{
+    package Google::Cloud::Apphub::V1::ServiceProjectAttachment::ServiceProjectAttachment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+    };
+}
 our $ServiceProjectAttachment_STATE_UNSPECIFIED = 0;
 our $ServiceProjectAttachment_CREATING = 1;
 our $ServiceProjectAttachment_ACTIVE = 2;
@@ -196,17 +205,19 @@ Output only. ServiceProjectAttachment state.
 
 =back
 
-=head3 Enum: ServiceProjectAttachment::State
+=head3 Enum: Google::Cloud::Apphub::V1::ServiceProjectAttachment::ServiceProjectAttachment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apphub::V1::ServiceProjectAttachment::ServiceProjectAttachment::State> (e.g. C<Google::Cloud::Apphub::V1::ServiceProjectAttachment::ServiceProjectAttachment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apphub::V1::ServiceProjectAttachment::ServiceProjectAttachment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Apphub::V1::ServiceProjectAttachment::ServiceProjectAttachment::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Apphub::V1::ServiceProjectAttachment::ServiceProjectAttachment::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Apphub::V1::ServiceProjectAttachment::ServiceProjectAttachment::State::DELETING> => C<3>
 
 =back
 

@@ -1658,7 +1658,19 @@ EOF
     # Field: uid Type: 9 ()
     # Field: type Type: 14 (.google.cloud.vmwareengine.v1.PrivateCloud.Type)
 
-# Enum: PrivateCloud::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        UPDATING => 3,
+        FAILED => 5,
+        DELETED => 6,
+        PURGING => 7,
+    };
+}
 our $PrivateCloud_STATE_UNSPECIFIED = 0;
 our $PrivateCloud_ACTIVE = 1;
 our $PrivateCloud_CREATING = 2;
@@ -1667,7 +1679,15 @@ our $PrivateCloud_FAILED = 5;
 our $PrivateCloud_DELETED = 6;
 our $PrivateCloud_PURGING = 7;
 
-# Enum: PrivateCloud::Type
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::Type
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::Type;
+    use constant {
+        STANDARD => 0,
+        TIME_LIMITED => 1,
+        STRETCHED => 2,
+    };
+}
 our $PrivateCloud_STANDARD = 0;
 our $PrivateCloud_TIME_LIMITED = 1;
 our $PrivateCloud_STRETCHED = 2;
@@ -1684,7 +1704,18 @@ our $PrivateCloud_STRETCHED = 2;
     # Field: node_type_configs Type: 11 (.google.cloud.vmwareengine.v1.Cluster.NodeTypeConfigsEntry)
     # Field: stretched_cluster_config Type: 11 (.google.cloud.vmwareengine.v1.StretchedClusterConfig)
 
-# Enum: Cluster::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::Cluster::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::Cluster::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        REPAIRING => 5,
+    };
+}
 our $Cluster_STATE_UNSPECIFIED = 0;
 our $Cluster_ACTIVE = 1;
 our $Cluster_CREATING = 2;
@@ -1702,7 +1733,17 @@ our $Cluster_REPAIRING = 5;
     # Field: custom_core_count Type: 3 ()
     # Field: state Type: 14 (.google.cloud.vmwareengine.v1.Node.State)
 
-# Enum: Node::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::Node::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::Node::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        FAILED => 3,
+        UPGRADING => 4,
+    };
+}
 our $Node_STATE_UNSPECIFIED = 0;
 our $Node_ACTIVE = 1;
 our $Node_CREATING = 2;
@@ -1720,7 +1761,17 @@ our $Node_UPGRADING = 4;
     # Field: uid Type: 9 ()
     # Field: description Type: 9 ()
 
-# Enum: ExternalAddress::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAddress::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAddress::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $ExternalAddress_STATE_UNSPECIFIED = 0;
 our $ExternalAddress_ACTIVE = 1;
 our $ExternalAddress_CREATING = 2;
@@ -1736,7 +1787,19 @@ our $ExternalAddress_DELETING = 4;
     # Field: state Type: 14 (.google.cloud.vmwareengine.v1.Subnet.State)
     # Field: vlan_id Type: 5 ()
 
-# Enum: Subnet::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        RECONCILING => 5,
+        FAILED => 6,
+    };
+}
 our $Subnet_STATE_UNSPECIFIED = 0;
 our $Subnet_ACTIVE = 1;
 our $Subnet_CREATING = 2;
@@ -1761,12 +1824,30 @@ our $Subnet_FAILED = 6;
     # Field: state Type: 14 (.google.cloud.vmwareengine.v1.ExternalAccessRule.State)
     # Field: uid Type: 9 ()
 
-# Enum: ExternalAccessRule::Action
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::Action
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        ALLOW => 1,
+        DENY => 2,
+    };
+}
 our $ExternalAccessRule_ACTION_UNSPECIFIED = 0;
 our $ExternalAccessRule_ALLOW = 1;
 our $ExternalAccessRule_DENY = 2;
 
-# Enum: ExternalAccessRule::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $ExternalAccessRule_STATE_UNSPECIFIED = 0;
 our $ExternalAccessRule_ACTIVE = 1;
 our $ExternalAccessRule_CREATING = 2;
@@ -1784,7 +1865,18 @@ our $ExternalAccessRule_DELETING = 4;
     # Field: source_type Type: 14 (.google.cloud.vmwareengine.v1.LoggingServer.SourceType)
     # Field: uid Type: 9 ()
 
-# Enum: LoggingServer::Protocol
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::Protocol
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::Protocol;
+    use constant {
+        PROTOCOL_UNSPECIFIED => 0,
+        UDP => 1,
+        TCP => 2,
+        TLS => 3,
+        SSL => 4,
+        RELP => 5,
+    };
+}
 our $LoggingServer_PROTOCOL_UNSPECIFIED = 0;
 our $LoggingServer_UDP = 1;
 our $LoggingServer_TCP = 2;
@@ -1792,7 +1884,15 @@ our $LoggingServer_TLS = 3;
 our $LoggingServer_SSL = 4;
 our $LoggingServer_RELP = 5;
 
-# Enum: LoggingServer::SourceType
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::SourceType
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::SourceType;
+    use constant {
+        SOURCE_TYPE_UNSPECIFIED => 0,
+        ESXI => 1,
+        VCSA => 2,
+    };
+}
 our $LoggingServer_SOURCE_TYPE_UNSPECIFIED = 0;
 our $LoggingServer_ESXI = 1;
 our $LoggingServer_VCSA = 2;
@@ -1811,12 +1911,27 @@ our $LoggingServer_VCSA = 2;
     # Field: families Type: 9 ()
     # Field: capabilities Type: 14 (.google.cloud.vmwareengine.v1.NodeType.Capability)
 
-# Enum: NodeType::Kind
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Kind
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Kind;
+    use constant {
+        KIND_UNSPECIFIED => 0,
+        STANDARD => 1,
+        STORAGE_ONLY => 2,
+    };
+}
 our $NodeType_KIND_UNSPECIFIED = 0;
 our $NodeType_STANDARD = 1;
 our $NodeType_STORAGE_ONLY = 2;
 
-# Enum: NodeType::Capability
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Capability
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Capability;
+    use constant {
+        CAPABILITY_UNSPECIFIED => 0,
+        STRETCHED_CLUSTERS => 1,
+    };
+}
 our $NodeType_CAPABILITY_UNSPECIFIED = 0;
 our $NodeType_STRETCHED_CLUSTERS = 1;
 
@@ -1833,7 +1948,16 @@ our $NodeType_STRETCHED_CLUSTERS = 1;
     # Field: activation_key Type: 9 ()
     # Field: uid Type: 9 ()
 
-# Enum: HcxActivationKey::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::HcxActivationKey::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::HcxActivationKey::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        AVAILABLE => 1,
+        CONSUMED => 2,
+        CREATING => 3,
+    };
+}
 our $HcxActivationKey_STATE_UNSPECIFIED = 0;
 our $HcxActivationKey_AVAILABLE = 1;
 our $HcxActivationKey_CONSUMED = 2;
@@ -1846,7 +1970,16 @@ our $HcxActivationKey_CREATING = 3;
     # Field: state Type: 14 (.google.cloud.vmwareengine.v1.Hcx.State)
     # Field: fqdn Type: 9 ()
 
-# Enum: Hcx::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::Hcx::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::Hcx::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        ACTIVATING => 3,
+    };
+}
 our $Hcx_STATE_UNSPECIFIED = 0;
 our $Hcx_ACTIVE = 1;
 our $Hcx_CREATING = 2;
@@ -1859,7 +1992,15 @@ our $Hcx_ACTIVATING = 3;
     # Field: state Type: 14 (.google.cloud.vmwareengine.v1.Nsx.State)
     # Field: fqdn Type: 9 ()
 
-# Enum: Nsx::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::Nsx::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::Nsx::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+    };
+}
 our $Nsx_STATE_UNSPECIFIED = 0;
 our $Nsx_ACTIVE = 1;
 our $Nsx_CREATING = 2;
@@ -1871,7 +2012,15 @@ our $Nsx_CREATING = 2;
     # Field: state Type: 14 (.google.cloud.vmwareengine.v1.Vcenter.State)
     # Field: fqdn Type: 9 ()
 
-# Enum: Vcenter::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::Vcenter::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::Vcenter::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+    };
+}
 our $Vcenter_STATE_UNSPECIFIED = 0;
 our $Vcenter_ACTIVE = 1;
 our $Vcenter_CREATING = 2;
@@ -1909,14 +2058,37 @@ our $Vcenter_CREATING = 2;
     # Field: vmware_engine_network Type: 9 ()
     # Field: description Type: 9 ()
 
-# Enum: NetworkPeering::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        INACTIVE => 1,
+        ACTIVE => 2,
+        CREATING => 3,
+        DELETING => 4,
+    };
+}
 our $NetworkPeering_STATE_UNSPECIFIED = 0;
 our $NetworkPeering_INACTIVE = 1;
 our $NetworkPeering_ACTIVE = 2;
 our $NetworkPeering_CREATING = 3;
 our $NetworkPeering_DELETING = 4;
 
-# Enum: NetworkPeering::PeerNetworkType
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType;
+    use constant {
+        PEER_NETWORK_TYPE_UNSPECIFIED => 0,
+        STANDARD => 1,
+        VMWARE_ENGINE_NETWORK => 2,
+        PRIVATE_SERVICES_ACCESS => 3,
+        NETAPP_CLOUD_VOLUMES => 4,
+        THIRD_PARTY_SERVICE => 5,
+        DELL_POWERSCALE => 6,
+        GOOGLE_CLOUD_NETAPP_VOLUMES => 7,
+    };
+}
 our $NetworkPeering_PEER_NETWORK_TYPE_UNSPECIFIED = 0;
 our $NetworkPeering_STANDARD = 1;
 our $NetworkPeering_VMWARE_ENGINE_NETWORK = 2;
@@ -1935,13 +2107,30 @@ our $NetworkPeering_GOOGLE_CLOUD_NETAPP_VOLUMES = 7;
     # Field: imported Type: 8 ()
     # Field: direction Type: 14 (.google.cloud.vmwareengine.v1.PeeringRoute.Direction)
 
-# Enum: PeeringRoute::Type
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Type
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        DYNAMIC_PEERING_ROUTE => 1,
+        STATIC_PEERING_ROUTE => 2,
+        SUBNET_PEERING_ROUTE => 3,
+    };
+}
 our $PeeringRoute_TYPE_UNSPECIFIED = 0;
 our $PeeringRoute_DYNAMIC_PEERING_ROUTE = 1;
 our $PeeringRoute_STATIC_PEERING_ROUTE = 2;
 our $PeeringRoute_SUBNET_PEERING_ROUTE = 3;
 
-# Enum: PeeringRoute::Direction
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Direction
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Direction;
+    use constant {
+        DIRECTION_UNSPECIFIED => 0,
+        INCOMING => 1,
+        OUTGOING => 2,
+    };
+}
 our $PeeringRoute_DIRECTION_UNSPECIFIED = 0;
 our $PeeringRoute_INCOMING = 1;
 our $PeeringRoute_OUTGOING = 2;
@@ -1970,7 +2159,18 @@ our $PeeringRoute_OUTGOING = 2;
     # Field: vmware_engine_network Type: 9 ()
     # Field: uid Type: 9 ()
 
-# Enum: ManagementDnsZoneBinding::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::ManagementDnsZoneBinding::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::ManagementDnsZoneBinding::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        FAILED => 5,
+    };
+}
 our $ManagementDnsZoneBinding_STATE_UNSPECIFIED = 0;
 our $ManagementDnsZoneBinding_ACTIVE = 1;
 our $ManagementDnsZoneBinding_CREATING = 2;
@@ -1990,14 +2190,32 @@ our $ManagementDnsZoneBinding_FAILED = 5;
     # Field: uid Type: 9 ()
     # Field: etag Type: 9 ()
 
-# Enum: VmwareEngineNetwork::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $VmwareEngineNetwork_STATE_UNSPECIFIED = 0;
 our $VmwareEngineNetwork_CREATING = 1;
 our $VmwareEngineNetwork_ACTIVE = 2;
 our $VmwareEngineNetwork_UPDATING = 3;
 our $VmwareEngineNetwork_DELETING = 4;
 
-# Enum: VmwareEngineNetwork::Type
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::Type
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        LEGACY => 1,
+        STANDARD => 2,
+    };
+}
 our $VmwareEngineNetwork_TYPE_UNSPECIFIED = 0;
 our $VmwareEngineNetwork_LEGACY = 1;
 our $VmwareEngineNetwork_STANDARD = 2;
@@ -2018,7 +2236,19 @@ our $VmwareEngineNetwork_STANDARD = 2;
     # Field: service_network Type: 9 ()
     # Field: peering_state Type: 14 (.google.cloud.vmwareengine.v1.PrivateConnection.PeeringState)
 
-# Enum: PrivateConnection::State
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::State
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        UNPROVISIONED => 5,
+        FAILED => 6,
+    };
+}
 our $PrivateConnection_STATE_UNSPECIFIED = 0;
 our $PrivateConnection_CREATING = 1;
 our $PrivateConnection_ACTIVE = 2;
@@ -2027,19 +2257,45 @@ our $PrivateConnection_DELETING = 4;
 our $PrivateConnection_UNPROVISIONED = 5;
 our $PrivateConnection_FAILED = 6;
 
-# Enum: PrivateConnection::Type
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::Type
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        PRIVATE_SERVICE_ACCESS => 1,
+        NETAPP_CLOUD_VOLUMES => 2,
+        DELL_POWERSCALE => 3,
+        THIRD_PARTY_SERVICE => 4,
+    };
+}
 our $PrivateConnection_TYPE_UNSPECIFIED = 0;
 our $PrivateConnection_PRIVATE_SERVICE_ACCESS = 1;
 our $PrivateConnection_NETAPP_CLOUD_VOLUMES = 2;
 our $PrivateConnection_DELL_POWERSCALE = 3;
 our $PrivateConnection_THIRD_PARTY_SERVICE = 4;
 
-# Enum: PrivateConnection::RoutingMode
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::RoutingMode
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::RoutingMode;
+    use constant {
+        ROUTING_MODE_UNSPECIFIED => 0,
+        GLOBAL => 1,
+        REGIONAL => 2,
+    };
+}
 our $PrivateConnection_ROUTING_MODE_UNSPECIFIED = 0;
 our $PrivateConnection_GLOBAL = 1;
 our $PrivateConnection_REGIONAL = 2;
 
-# Enum: PrivateConnection::PeeringState
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::PeeringState
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::PeeringState;
+    use constant {
+        PEERING_STATE_UNSPECIFIED => 0,
+        PEERING_ACTIVE => 1,
+        PEERING_INACTIVE => 2,
+    };
+}
 our $PrivateConnection_PEERING_STATE_UNSPECIFIED = 0;
 our $PrivateConnection_PEERING_ACTIVE = 1;
 our $PrivateConnection_PEERING_INACTIVE = 2;
@@ -2048,7 +2304,14 @@ our $PrivateConnection_PEERING_INACTIVE = 2;
     # Fields for LocationMetadata
     # Field: capabilities Type: 14 (.google.cloud.vmwareengine.v1.LocationMetadata.Capability)
 
-# Enum: LocationMetadata::Capability
+# Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::LocationMetadata::Capability
+{
+    package Google::Cloud::Vmwareengine::V1::VmwareengineResources::LocationMetadata::Capability;
+    use constant {
+        CAPABILITY_UNSPECIFIED => 0,
+        STRETCHED_CLUSTERS => 1,
+    };
+}
 our $LocationMetadata_CAPABILITY_UNSPECIFIED = 0;
 our $LocationMetadata_STRETCHED_CLUSTERS = 1;
 
@@ -2325,35 +2588,39 @@ Optional. Type of the private cloud. Defaults to STANDARD.
 
 =back
 
-=head3 Enum: PrivateCloud::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::State::CREATING> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::State::UPDATING> => C<3>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::State::FAILED> => C<5>
 
-=item * C<DELETED> => C<6>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::State::DELETED> => C<6>
 
-=item * C<PURGING> => C<7>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::State::PURGING> => C<7>
 
 =back
 
-=head3 Enum: PrivateCloud::Type
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::Type> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::Type::STANDARD>).
 
 =over 4
 
-=item * C<STANDARD> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::Type::STANDARD> => C<0>
 
-=item * C<TIME_LIMITED> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::Type::TIME_LIMITED> => C<1>
 
-=item * C<STRETCHED> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateCloud::Type::STRETCHED> => C<2>
 
 =back
 
@@ -2431,21 +2698,23 @@ belong to a STRETCHED private cloud.
 
 =back
 
-=head3 Enum: Cluster::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::Cluster::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Cluster::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Cluster::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Cluster::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Cluster::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Cluster::State::CREATING> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Cluster::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Cluster::State::DELETING> => C<4>
 
-=item * C<REPAIRING> => C<5>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Cluster::State::REPAIRING> => C<5>
 
 =back
 
@@ -2510,19 +2779,21 @@ Output only. The state of the appliance.
 
 =back
 
-=head3 Enum: Node::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::Node::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Node::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Node::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Node::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Node::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Node::State::CREATING> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Node::State::FAILED> => C<3>
 
-=item * C<UPGRADING> => C<4>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Node::State::UPGRADING> => C<4>
 
 =back
 
@@ -2591,19 +2862,21 @@ User-provided description for this resource.
 
 =back
 
-=head3 Enum: ExternalAddress::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAddress::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAddress::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAddress::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAddress::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAddress::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAddress::State::CREATING> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAddress::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAddress::State::DELETING> => C<4>
 
 =back
 
@@ -2662,23 +2935,25 @@ Output only. VLAN ID of the VLAN on which the subnet is configured
 
 =back
 
-=head3 Enum: Subnet::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet::State::CREATING> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet::State::DELETING> => C<4>
 
-=item * C<RECONCILING> => C<5>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet::State::RECONCILING> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Subnet::State::FAILED> => C<6>
 
 =back
 
@@ -2804,31 +3079,35 @@ Output only. System-generated unique identifier for the resource.
 
 =back
 
-=head3 Enum: ExternalAccessRule::Action
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::Action
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::Action> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::Action::ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::Action::ACTION_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::Action::ALLOW> => C<1>
 
-=item * C<DENY> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::Action::DENY> => C<2>
 
 =back
 
-=head3 Enum: ExternalAccessRule::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::State::CREATING> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ExternalAccessRule::State::DELETING> => C<4>
 
 =back
 
@@ -2898,33 +3177,37 @@ Output only. System-generated unique identifier for the resource.
 
 =back
 
-=head3 Enum: LoggingServer::Protocol
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::Protocol
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::Protocol> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::Protocol::PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::Protocol::PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<UDP> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::Protocol::UDP> => C<1>
 
-=item * C<TCP> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::Protocol::TCP> => C<2>
 
-=item * C<TLS> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::Protocol::TLS> => C<3>
 
-=item * C<SSL> => C<4>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::Protocol::SSL> => C<4>
 
-=item * C<RELP> => C<5>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::Protocol::RELP> => C<5>
 
 =back
 
-=head3 Enum: LoggingServer::SourceType
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::SourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::SourceType> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::SourceType::SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::SourceType::SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ESXI> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::SourceType::ESXI> => C<1>
 
-=item * C<VCSA> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LoggingServer::SourceType::VCSA> => C<2>
 
 =back
 
@@ -3014,25 +3297,29 @@ Output only. Capabilities of this node type.
 
 =back
 
-=head3 Enum: NodeType::Kind
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Kind
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Kind> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Kind::KIND_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KIND_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Kind::KIND_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Kind::STANDARD> => C<1>
 
-=item * C<STORAGE_ONLY> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Kind::STORAGE_ONLY> => C<2>
 
 =back
 
-=head3 Enum: NodeType::Capability
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Capability
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Capability> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Capability::CAPABILITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CAPABILITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Capability::CAPABILITY_UNSPECIFIED> => C<0>
 
-=item * C<STRETCHED_CLUSTERS> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NodeType::Capability::STRETCHED_CLUSTERS> => C<1>
 
 =back
 
@@ -3113,17 +3400,19 @@ Output only. System-generated unique identifier for the resource.
 
 =back
 
-=head3 Enum: HcxActivationKey::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::HcxActivationKey::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::HcxActivationKey::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::HcxActivationKey::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::HcxActivationKey::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<AVAILABLE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::HcxActivationKey::State::AVAILABLE> => C<1>
 
-=item * C<CONSUMED> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::HcxActivationKey::State::CONSUMED> => C<2>
 
-=item * C<CREATING> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::HcxActivationKey::State::CREATING> => C<3>
 
 =back
 
@@ -3163,17 +3452,19 @@ Fully qualified domain name of the appliance.
 
 =back
 
-=head3 Enum: Hcx::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::Hcx::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Hcx::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Hcx::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Hcx::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Hcx::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Hcx::State::CREATING> => C<2>
 
-=item * C<ACTIVATING> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Hcx::State::ACTIVATING> => C<3>
 
 =back
 
@@ -3213,15 +3504,17 @@ Fully qualified domain name of the appliance.
 
 =back
 
-=head3 Enum: Nsx::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::Nsx::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Nsx::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Nsx::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Nsx::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Nsx::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Nsx::State::CREATING> => C<2>
 
 =back
 
@@ -3261,15 +3554,17 @@ Fully qualified domain name of the appliance.
 
 =back
 
-=head3 Enum: Vcenter::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::Vcenter::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Vcenter::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Vcenter::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Vcenter::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Vcenter::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::Vcenter::State::CREATING> => C<2>
 
 =back
 
@@ -3509,41 +3804,45 @@ Optional. User-provided description for this network peering.
 
 =back
 
-=head3 Enum: NetworkPeering::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<INACTIVE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::State::INACTIVE> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::State::ACTIVE> => C<2>
 
-=item * C<CREATING> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::State::CREATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::State::DELETING> => C<4>
 
 =back
 
-=head3 Enum: NetworkPeering::PeerNetworkType
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType::PEER_NETWORK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PEER_NETWORK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType::PEER_NETWORK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType::STANDARD> => C<1>
 
-=item * C<VMWARE_ENGINE_NETWORK> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType::VMWARE_ENGINE_NETWORK> => C<2>
 
-=item * C<PRIVATE_SERVICES_ACCESS> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType::PRIVATE_SERVICES_ACCESS> => C<3>
 
-=item * C<NETAPP_CLOUD_VOLUMES> => C<4>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType::NETAPP_CLOUD_VOLUMES> => C<4>
 
-=item * C<THIRD_PARTY_SERVICE> => C<5>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType::THIRD_PARTY_SERVICE> => C<5>
 
-=item * C<DELL_POWERSCALE> => C<6>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType::DELL_POWERSCALE> => C<6>
 
-=item * C<GOOGLE_CLOUD_NETAPP_VOLUMES> => C<7>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::NetworkPeering::PeerNetworkType::GOOGLE_CLOUD_NETAPP_VOLUMES> => C<7>
 
 =back
 
@@ -3605,29 +3904,33 @@ of the VMware Engine network.
 
 =back
 
-=head3 Enum: PeeringRoute::Type
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Type> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DYNAMIC_PEERING_ROUTE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Type::DYNAMIC_PEERING_ROUTE> => C<1>
 
-=item * C<STATIC_PEERING_ROUTE> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Type::STATIC_PEERING_ROUTE> => C<2>
 
-=item * C<SUBNET_PEERING_ROUTE> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Type::SUBNET_PEERING_ROUTE> => C<3>
 
 =back
 
-=head3 Enum: PeeringRoute::Direction
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Direction
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Direction> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Direction::DIRECTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIRECTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Direction::DIRECTION_UNSPECIFIED> => C<0>
 
-=item * C<INCOMING> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Direction::INCOMING> => C<1>
 
-=item * C<OUTGOING> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PeeringRoute::Direction::OUTGOING> => C<2>
 
 =back
 
@@ -3795,21 +4098,23 @@ Output only. System-generated unique identifier for the resource.
 
 =back
 
-=head3 Enum: ManagementDnsZoneBinding::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::ManagementDnsZoneBinding::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ManagementDnsZoneBinding::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ManagementDnsZoneBinding::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ManagementDnsZoneBinding::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ManagementDnsZoneBinding::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ManagementDnsZoneBinding::State::CREATING> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ManagementDnsZoneBinding::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ManagementDnsZoneBinding::State::DELETING> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::ManagementDnsZoneBinding::State::FAILED> => C<5>
 
 =back
 
@@ -3889,31 +4194,35 @@ request.
 
 =back
 
-=head3 Enum: VmwareEngineNetwork::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::State::DELETING> => C<4>
 
 =back
 
-=head3 Enum: VmwareEngineNetwork::Type
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::Type> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<LEGACY> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::Type::LEGACY> => C<1>
 
-=item * C<STANDARD> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::VmwareEngineNetwork::Type::STANDARD> => C<2>
 
 =back
 
@@ -4035,63 +4344,71 @@ network.
 
 =back
 
-=head3 Enum: PrivateConnection::State
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::State
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::State> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::State::DELETING> => C<4>
 
-=item * C<UNPROVISIONED> => C<5>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::State::UNPROVISIONED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::State::FAILED> => C<6>
 
 =back
 
-=head3 Enum: PrivateConnection::Type
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::Type> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PRIVATE_SERVICE_ACCESS> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::Type::PRIVATE_SERVICE_ACCESS> => C<1>
 
-=item * C<NETAPP_CLOUD_VOLUMES> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::Type::NETAPP_CLOUD_VOLUMES> => C<2>
 
-=item * C<DELL_POWERSCALE> => C<3>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::Type::DELL_POWERSCALE> => C<3>
 
-=item * C<THIRD_PARTY_SERVICE> => C<4>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::Type::THIRD_PARTY_SERVICE> => C<4>
 
 =back
 
-=head3 Enum: PrivateConnection::RoutingMode
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::RoutingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::RoutingMode> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::RoutingMode::ROUTING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROUTING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::RoutingMode::ROUTING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<GLOBAL> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::RoutingMode::GLOBAL> => C<1>
 
-=item * C<REGIONAL> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::RoutingMode::REGIONAL> => C<2>
 
 =back
 
-=head3 Enum: PrivateConnection::PeeringState
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::PeeringState
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::PeeringState> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::PeeringState::PEERING_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PEERING_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::PeeringState::PEERING_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PEERING_ACTIVE> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::PeeringState::PEERING_ACTIVE> => C<1>
 
-=item * C<PEERING_INACTIVE> => C<2>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::PrivateConnection::PeeringState::PEERING_INACTIVE> => C<2>
 
 =back
 
@@ -4115,13 +4432,15 @@ Output only. Capabilities of this location.
 
 =back
 
-=head3 Enum: LocationMetadata::Capability
+=head3 Enum: Google::Cloud::Vmwareengine::V1::VmwareengineResources::LocationMetadata::Capability
+
+Enum values are exposed as constants in C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LocationMetadata::Capability> (e.g. C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LocationMetadata::Capability::CAPABILITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CAPABILITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LocationMetadata::Capability::CAPABILITY_UNSPECIFIED> => C<0>
 
-=item * C<STRETCHED_CLUSTERS> => C<1>
+=item * C<Google::Cloud::Vmwareengine::V1::VmwareengineResources::LocationMetadata::Capability::STRETCHED_CLUSTERS> => C<1>
 
 =back
 

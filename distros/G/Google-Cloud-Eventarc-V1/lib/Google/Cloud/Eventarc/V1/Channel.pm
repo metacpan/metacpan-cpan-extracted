@@ -142,7 +142,16 @@ EOF
     # Field: satisfies_pzs Type: 8 ()
     # Field: labels Type: 11 (.google.cloud.eventarc.v1.Channel.LabelsEntry)
 
-# Enum: Channel::State
+# Enum: Google::Cloud::Eventarc::V1::Channel::Channel::State
+{
+    package Google::Cloud::Eventarc::V1::Channel::Channel::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        ACTIVE => 2,
+        INACTIVE => 3,
+    };
+}
 our $Channel_STATE_UNSPECIFIED = 0;
 our $Channel_PENDING = 1;
 our $Channel_ACTIVE = 2;
@@ -283,17 +292,19 @@ Optional. Resource labels.
 
 =back
 
-=head3 Enum: Channel::State
+=head3 Enum: Google::Cloud::Eventarc::V1::Channel::Channel::State
+
+Enum values are exposed as constants in C<Google::Cloud::Eventarc::V1::Channel::Channel::State> (e.g. C<Google::Cloud::Eventarc::V1::Channel::Channel::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Eventarc::V1::Channel::Channel::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Eventarc::V1::Channel::Channel::State::PENDING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Eventarc::V1::Channel::Channel::State::ACTIVE> => C<2>
 
-=item * C<INACTIVE> => C<3>
+=item * C<Google::Cloud::Eventarc::V1::Channel::Channel::State::INACTIVE> => C<3>
 
 =back
 

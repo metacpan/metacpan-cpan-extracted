@@ -195,6 +195,41 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Spanner::V1::Type::TypeCode ===
+{
+    package Google::Spanner::V1::Type::TypeCode;
+    use constant {
+        TYPE_CODE_UNSPECIFIED => 0,
+        BOOL => 1,
+        INT64 => 2,
+        FLOAT64 => 3,
+        FLOAT32 => 15,
+        TIMESTAMP => 4,
+        DATE => 5,
+        STRING => 6,
+        BYTES => 7,
+        ARRAY => 8,
+        STRUCT => 9,
+        NUMERIC => 10,
+        JSON => 11,
+        PROTO => 13,
+        ENUM => 14,
+        INTERVAL => 16,
+        UUID => 17,
+    };
+}
+
+# === Enum: Google::Spanner::V1::Type::TypeAnnotationCode ===
+{
+    package Google::Spanner::V1::Type::TypeAnnotationCode;
+    use constant {
+        TYPE_ANNOTATION_CODE_UNSPECIFIED => 0,
+        PG_NUMERIC => 2,
+        PG_JSONB => 3,
+        PG_OID => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Spanner::V1::Type::Type ===
@@ -245,6 +280,66 @@ Google::Spanner::V1::Type - Compiled Protocol Buffers messages for google/spanne
 Auto-generated L<Protobuf> message classes compiled from C<google/spanner/v1/type.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Spanner::V1::Type::TypeCode
+
+Enum values are exposed as constants in C<Google::Spanner::V1::Type::TypeCode> (e.g. C<Google::Spanner::V1::Type::TypeCode::TYPE_CODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Spanner::V1::Type::TypeCode::TYPE_CODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::BOOL> => C<1>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::INT64> => C<2>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::FLOAT64> => C<3>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::FLOAT32> => C<15>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::TIMESTAMP> => C<4>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::DATE> => C<5>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::STRING> => C<6>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::BYTES> => C<7>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::ARRAY> => C<8>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::STRUCT> => C<9>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::NUMERIC> => C<10>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::JSON> => C<11>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::PROTO> => C<13>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::ENUM> => C<14>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::INTERVAL> => C<16>
+
+=item * C<Google::Spanner::V1::Type::TypeCode::UUID> => C<17>
+
+=back
+
+=head2 Google::Spanner::V1::Type::TypeAnnotationCode
+
+Enum values are exposed as constants in C<Google::Spanner::V1::Type::TypeAnnotationCode> (e.g. C<Google::Spanner::V1::Type::TypeAnnotationCode::TYPE_ANNOTATION_CODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Spanner::V1::Type::TypeAnnotationCode::TYPE_ANNOTATION_CODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Spanner::V1::Type::TypeAnnotationCode::PG_NUMERIC> => C<2>
+
+=item * C<Google::Spanner::V1::Type::TypeAnnotationCode::PG_JSONB> => C<3>
+
+=item * C<Google::Spanner::V1::Type::TypeAnnotationCode::PG_OID> => C<4>
+
+=back
 
 =head1 MESSAGES
 

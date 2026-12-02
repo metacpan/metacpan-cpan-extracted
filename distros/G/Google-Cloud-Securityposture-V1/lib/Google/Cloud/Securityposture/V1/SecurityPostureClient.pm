@@ -16,7 +16,7 @@ use Google::Cloud::Securityposture::V1::OrgPolicyConstraints;
 use Google::Cloud::Securityposture::V1::ShaConstraints;
 use Google::Cloud::Securityposture::V1::Securityposture;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

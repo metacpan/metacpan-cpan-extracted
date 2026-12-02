@@ -57,6 +57,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Bigtable::Admin::V2::Common::StorageType ===
+{
+    package Google::Bigtable::Admin::V2::Common::StorageType;
+    use constant {
+        STORAGE_TYPE_UNSPECIFIED => 0,
+        SSD => 1,
+        HDD => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Bigtable::Admin::V2::Common::OperationProgress ===
@@ -100,6 +110,22 @@ Google::Bigtable::Admin::V2::Common - Compiled Protocol Buffers messages for goo
 Auto-generated L<Protobuf> message classes compiled from C<google/bigtable/admin/v2/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Bigtable::Admin::V2::Common::StorageType
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Common::StorageType> (e.g. C<Google::Bigtable::Admin::V2::Common::StorageType::STORAGE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Bigtable::Admin::V2::Common::StorageType::STORAGE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Bigtable::Admin::V2::Common::StorageType::SSD> => C<1>
+
+=item * C<Google::Bigtable::Admin::V2::Common::StorageType::HDD> => C<2>
+
+=back
 
 =head1 MESSAGES
 

@@ -227,22 +227,6 @@ EOF
 # === Service Client: Google::Cloud::Apihub::V1::HostProjectRegistrationService::HostProjectRegistrationServiceClient ===
 package Google::Cloud::Apihub::V1::HostProjectRegistrationService::HostProjectRegistrationServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Apihub::V1::HostProjectRegistrationService::HostProjectRegistrationServiceClient
-
-Client stub representing the remote C<HostProjectRegistrationService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<apihub.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -331,11 +315,47 @@ Google::Cloud::Apihub::V1::HostProjectRegistrationService - Compiled Protocol Bu
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Apihub::V1::HostProjectRegistrationService::HostProjectRegistrationServiceClient->new();
+    my $resp   = $client->create_host_project_registration($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apihub/v1/host_project_registration_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Apihub::V1::HostProjectRegistrationService::HostProjectRegistrationServiceClient
+
+gRPC client stub for C<google.cloud.apihub.v1.HostProjectRegistrationService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Apihub::V1::HostProjectRegistrationService::HostProjectRegistrationServiceClient->new(
+        target      => 'apihub.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_host_project_registration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.HostProjectRegistrationService.CreateHostProjectRegistration>.
+Accepts a C<Google::Cloud::Apihub::V1::HostProjectRegistrationService::CreateHostProjectRegistrationRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::HostProjectRegistrationService::HostProjectRegistration> object.
+
+=item * B<get_host_project_registration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.HostProjectRegistrationService.GetHostProjectRegistration>.
+Accepts a C<Google::Cloud::Apihub::V1::HostProjectRegistrationService::GetHostProjectRegistrationRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::HostProjectRegistrationService::HostProjectRegistration> object.
+
+=item * B<list_host_project_registrations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.HostProjectRegistrationService.ListHostProjectRegistrations>.
+Accepts a C<Google::Cloud::Apihub::V1::HostProjectRegistrationService::ListHostProjectRegistrationsRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::HostProjectRegistrationService::ListHostProjectRegistrationsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

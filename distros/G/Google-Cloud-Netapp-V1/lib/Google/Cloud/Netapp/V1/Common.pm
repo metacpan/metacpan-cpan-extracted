@@ -145,6 +145,99 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Netapp::V1::Common::ServiceLevel ===
+{
+    package Google::Cloud::Netapp::V1::Common::ServiceLevel;
+    use constant {
+        SERVICE_LEVEL_UNSPECIFIED => 0,
+        PREMIUM => 1,
+        EXTREME => 2,
+        STANDARD => 3,
+        FLEX => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Common::FlexPerformance ===
+{
+    package Google::Cloud::Netapp::V1::Common::FlexPerformance;
+    use constant {
+        FLEX_PERFORMANCE_UNSPECIFIED => 0,
+        FLEX_PERFORMANCE_DEFAULT => 1,
+        FLEX_PERFORMANCE_CUSTOM => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Common::EncryptionType ===
+{
+    package Google::Cloud::Netapp::V1::Common::EncryptionType;
+    use constant {
+        ENCRYPTION_TYPE_UNSPECIFIED => 0,
+        SERVICE_MANAGED => 1,
+        CLOUD_KMS => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Common::DirectoryServiceType ===
+{
+    package Google::Cloud::Netapp::V1::Common::DirectoryServiceType;
+    use constant {
+        DIRECTORY_SERVICE_TYPE_UNSPECIFIED => 0,
+        ACTIVE_DIRECTORY => 1,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Common::StoragePoolType ===
+{
+    package Google::Cloud::Netapp::V1::Common::StoragePoolType;
+    use constant {
+        STORAGE_POOL_TYPE_UNSPECIFIED => 0,
+        FILE => 1,
+        UNIFIED => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Common::ScaleType ===
+{
+    package Google::Cloud::Netapp::V1::Common::ScaleType;
+    use constant {
+        SCALE_TYPE_UNSPECIFIED => 0,
+        SCALE_TYPE_DEFAULT => 1,
+        SCALE_TYPE_SCALEOUT => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Common::HybridReplicationSchedule ===
+{
+    package Google::Cloud::Netapp::V1::Common::HybridReplicationSchedule;
+    use constant {
+        HYBRID_REPLICATION_SCHEDULE_UNSPECIFIED => 0,
+        EVERY_10_MINUTES => 1,
+        HOURLY => 2,
+        DAILY => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Common::QosType ===
+{
+    package Google::Cloud::Netapp::V1::Common::QosType;
+    use constant {
+        QOS_TYPE_UNSPECIFIED => 0,
+        AUTO => 1,
+        MANUAL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Netapp::V1::Common::OsType ===
+{
+    package Google::Cloud::Netapp::V1::Common::OsType;
+    use constant {
+        OS_TYPE_UNSPECIFIED => 0,
+        LINUX => 1,
+        WINDOWS => 2,
+        ESXI => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Netapp::V1::Common::LocationMetadata ===
@@ -155,7 +248,14 @@ EOF
     # Field: has_ontap_proxy Type: 8 ()
     # Field: flex_performance_tier Type: 14 (.google.cloud.netapp.v1.LocationMetadata.FlexPerformanceTier)
 
-# Enum: LocationMetadata::FlexPerformanceTier
+# Enum: Google::Cloud::Netapp::V1::Common::LocationMetadata::FlexPerformanceTier
+{
+    package Google::Cloud::Netapp::V1::Common::LocationMetadata::FlexPerformanceTier;
+    use constant {
+        FLEX_PERFORMANCE_TIER_UNSPECIFIED => 0,
+        LIMITED => 1,
+    };
+}
 our $LocationMetadata_FLEX_PERFORMANCE_TIER_UNSPECIFIED = 0;
 our $LocationMetadata_LIMITED = 1;
 
@@ -199,6 +299,140 @@ Google::Cloud::Netapp::V1::Common - Compiled Protocol Buffers messages for googl
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/netapp/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Netapp::V1::Common::ServiceLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Common::ServiceLevel> (e.g. C<Google::Cloud::Netapp::V1::Common::ServiceLevel::SERVICE_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Common::ServiceLevel::SERVICE_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Common::ServiceLevel::PREMIUM> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Common::ServiceLevel::EXTREME> => C<2>
+
+=item * C<Google::Cloud::Netapp::V1::Common::ServiceLevel::STANDARD> => C<3>
+
+=item * C<Google::Cloud::Netapp::V1::Common::ServiceLevel::FLEX> => C<4>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Common::FlexPerformance
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Common::FlexPerformance> (e.g. C<Google::Cloud::Netapp::V1::Common::FlexPerformance::FLEX_PERFORMANCE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Common::FlexPerformance::FLEX_PERFORMANCE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Common::FlexPerformance::FLEX_PERFORMANCE_DEFAULT> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Common::FlexPerformance::FLEX_PERFORMANCE_CUSTOM> => C<2>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Common::EncryptionType
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Common::EncryptionType> (e.g. C<Google::Cloud::Netapp::V1::Common::EncryptionType::ENCRYPTION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Common::EncryptionType::ENCRYPTION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Common::EncryptionType::SERVICE_MANAGED> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Common::EncryptionType::CLOUD_KMS> => C<2>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Common::DirectoryServiceType
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Common::DirectoryServiceType> (e.g. C<Google::Cloud::Netapp::V1::Common::DirectoryServiceType::DIRECTORY_SERVICE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Common::DirectoryServiceType::DIRECTORY_SERVICE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Common::DirectoryServiceType::ACTIVE_DIRECTORY> => C<1>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Common::StoragePoolType
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Common::StoragePoolType> (e.g. C<Google::Cloud::Netapp::V1::Common::StoragePoolType::STORAGE_POOL_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Common::StoragePoolType::STORAGE_POOL_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Common::StoragePoolType::FILE> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Common::StoragePoolType::UNIFIED> => C<2>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Common::ScaleType
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Common::ScaleType> (e.g. C<Google::Cloud::Netapp::V1::Common::ScaleType::SCALE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Common::ScaleType::SCALE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Common::ScaleType::SCALE_TYPE_DEFAULT> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Common::ScaleType::SCALE_TYPE_SCALEOUT> => C<2>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Common::HybridReplicationSchedule
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Common::HybridReplicationSchedule> (e.g. C<Google::Cloud::Netapp::V1::Common::HybridReplicationSchedule::HYBRID_REPLICATION_SCHEDULE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Common::HybridReplicationSchedule::HYBRID_REPLICATION_SCHEDULE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Common::HybridReplicationSchedule::EVERY_10_MINUTES> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Common::HybridReplicationSchedule::HOURLY> => C<2>
+
+=item * C<Google::Cloud::Netapp::V1::Common::HybridReplicationSchedule::DAILY> => C<3>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Common::QosType
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Common::QosType> (e.g. C<Google::Cloud::Netapp::V1::Common::QosType::QOS_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Common::QosType::QOS_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Common::QosType::AUTO> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Common::QosType::MANUAL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Netapp::V1::Common::OsType
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Common::OsType> (e.g. C<Google::Cloud::Netapp::V1::Common::OsType::OS_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Netapp::V1::Common::OsType::OS_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Netapp::V1::Common::OsType::LINUX> => C<1>
+
+=item * C<Google::Cloud::Netapp::V1::Common::OsType::WINDOWS> => C<2>
+
+=item * C<Google::Cloud::Netapp::V1::Common::OsType::ESXI> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -245,13 +479,15 @@ Output only. Indicates the flex performance tier of this location.
 
 =back
 
-=head3 Enum: LocationMetadata::FlexPerformanceTier
+=head3 Enum: Google::Cloud::Netapp::V1::Common::LocationMetadata::FlexPerformanceTier
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Common::LocationMetadata::FlexPerformanceTier> (e.g. C<Google::Cloud::Netapp::V1::Common::LocationMetadata::FlexPerformanceTier::FLEX_PERFORMANCE_TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FLEX_PERFORMANCE_TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Common::LocationMetadata::FlexPerformanceTier::FLEX_PERFORMANCE_TIER_UNSPECIFIED> => C<0>
 
-=item * C<LIMITED> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Common::LocationMetadata::FlexPerformanceTier::LIMITED> => C<1>
 
 =back
 

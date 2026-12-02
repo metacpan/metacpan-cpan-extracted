@@ -103,22 +103,6 @@ EOF
 # === Service Client: Google::Cloud::Discoveryengine::V1::UserStoreService::UserStoreServiceClient ===
 package Google::Cloud::Discoveryengine::V1::UserStoreService::UserStoreServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::UserStoreService::UserStoreServiceClient
-
-Client stub representing the remote C<UserStoreService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -192,11 +176,42 @@ Google::Cloud::Discoveryengine::V1::UserStoreService - Compiled Protocol Buffers
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::UserStoreService::UserStoreServiceClient->new();
+    my $resp   = $client->get_user_store($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/user_store_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::UserStoreService::UserStoreServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.UserStoreService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::UserStoreService::UserStoreServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_user_store>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.UserStoreService.GetUserStore>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::UserStoreService::GetUserStoreRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::UserStore::UserStore> object.
+
+=item * B<update_user_store>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.UserStoreService.UpdateUserStore>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::UserStoreService::UpdateUserStoreRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::UserStore::UserStore> object.
+
+=back
 
 =head1 MESSAGES
 

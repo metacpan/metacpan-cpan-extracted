@@ -89,7 +89,18 @@ EOF
     # Field: state Type: 14 (.google.cloud.gkebackup.logging.v1.LoggedBackup.State)
     # Field: state_reason Type: 9 ()
 
-# Enum: LoggedBackup::State
+# Enum: Google::Cloud::Gkebackup::Logging::V1::LoggedBackup::LoggedBackup::State
+{
+    package Google::Cloud::Gkebackup::Logging::V1::LoggedBackup::LoggedBackup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        IN_PROGRESS => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        DELETING => 5,
+    };
+}
 our $LoggedBackup_STATE_UNSPECIFIED = 0;
 our $LoggedBackup_CREATING = 1;
 our $LoggedBackup_IN_PROGRESS = 2;
@@ -188,21 +199,23 @@ Human-readable description of why the backup is in the current `state`.
 
 =back
 
-=head3 Enum: LoggedBackup::State
+=head3 Enum: Google::Cloud::Gkebackup::Logging::V1::LoggedBackup::LoggedBackup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::Logging::V1::LoggedBackup::LoggedBackup::State> (e.g. C<Google::Cloud::Gkebackup::Logging::V1::LoggedBackup::LoggedBackup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedBackup::LoggedBackup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedBackup::LoggedBackup::State::CREATING> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedBackup::LoggedBackup::State::IN_PROGRESS> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedBackup::LoggedBackup::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedBackup::LoggedBackup::State::FAILED> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Gkebackup::Logging::V1::LoggedBackup::LoggedBackup::State::DELETING> => C<5>
 
 =back
 

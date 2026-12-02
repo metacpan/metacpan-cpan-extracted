@@ -853,7 +853,16 @@ EOF
     # Field: eligibility_criteria Type: 14 (.google.cloud.networkconnectivity.v1.ServiceConfig.EligibilityCriteria)
     # Field: support_end_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: ServiceConfig::EligibilityCriteria
+# Enum: Google::Cloud::Networkconnectivity::V1::DataTransfer::ServiceConfig::EligibilityCriteria
+{
+    package Google::Cloud::Networkconnectivity::V1::DataTransfer::ServiceConfig::EligibilityCriteria;
+    use constant {
+        ELIGIBILITY_CRITERIA_UNSPECIFIED => 0,
+        NETWORK_SERVICE_TIER_PREMIUM_ONLY => 1,
+        NETWORK_SERVICE_TIER_STANDARD_ONLY => 2,
+        REQUEST_ENDPOINT_REGIONAL_ENDPOINT_ONLY => 3,
+    };
+}
 our $ServiceConfig_ELIGIBILITY_CRITERIA_UNSPECIFIED = 0;
 our $ServiceConfig_NETWORK_SERVICE_TIER_PREMIUM_ONLY = 1;
 our $ServiceConfig_NETWORK_SERVICE_TIER_STANDARD_ONLY = 2;
@@ -876,22 +885,6 @@ our $ServiceConfig_REQUEST_ENDPOINT_REGIONAL_ENDPOINT_ONLY = 3;
 
 # === Service Client: Google::Cloud::Networkconnectivity::V1::DataTransfer::DataTransferServiceClient ===
 package Google::Cloud::Networkconnectivity::V1::DataTransfer::DataTransferServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networkconnectivity::V1::DataTransfer::DataTransferServiceClient
-
-Client stub representing the remote C<DataTransferService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networkconnectivity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1099,11 +1092,92 @@ Google::Cloud::Networkconnectivity::V1::DataTransfer - Compiled Protocol Buffers
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networkconnectivity::V1::DataTransfer::DataTransferServiceClient->new();
+    my $resp   = $client->list_multicloud_data_transfer_configs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networkconnectivity/v1/data_transfer.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networkconnectivity::V1::DataTransfer::DataTransferServiceClient
+
+gRPC client stub for C<google.cloud.networkconnectivity.v1.DataTransferService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networkconnectivity::V1::DataTransfer::DataTransferServiceClient->new(
+        target      => 'networkconnectivity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_multicloud_data_transfer_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.DataTransferService.ListMulticloudDataTransferConfigs>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::ListMulticloudDataTransferConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::ListMulticloudDataTransferConfigsResponse> object.
+
+=item * B<get_multicloud_data_transfer_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.DataTransferService.GetMulticloudDataTransferConfig>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::GetMulticloudDataTransferConfigRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::MulticloudDataTransferConfig> object.
+
+=item * B<create_multicloud_data_transfer_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.DataTransferService.CreateMulticloudDataTransferConfig>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::CreateMulticloudDataTransferConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_multicloud_data_transfer_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.DataTransferService.UpdateMulticloudDataTransferConfig>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::UpdateMulticloudDataTransferConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_multicloud_data_transfer_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.DataTransferService.DeleteMulticloudDataTransferConfig>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::DeleteMulticloudDataTransferConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_destinations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.DataTransferService.ListDestinations>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::ListDestinationsRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::ListDestinationsResponse> object.
+
+=item * B<get_destination>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.DataTransferService.GetDestination>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::GetDestinationRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::Destination> object.
+
+=item * B<create_destination>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.DataTransferService.CreateDestination>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::CreateDestinationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_destination>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.DataTransferService.UpdateDestination>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::UpdateDestinationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_destination>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.DataTransferService.DeleteDestination>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::DeleteDestinationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_multicloud_data_transfer_supported_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.DataTransferService.GetMulticloudDataTransferSupportedService>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::GetMulticloudDataTransferSupportedServiceRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::MulticloudDataTransferSupportedService> object.
+
+=item * B<list_multicloud_data_transfer_supported_services>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.DataTransferService.ListMulticloudDataTransferSupportedServices>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::ListMulticloudDataTransferSupportedServicesRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::DataTransfer::ListMulticloudDataTransferSupportedServicesResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1861,17 +1935,19 @@ specified, no planned end time is set.
 
 =back
 
-=head3 Enum: ServiceConfig::EligibilityCriteria
+=head3 Enum: Google::Cloud::Networkconnectivity::V1::DataTransfer::ServiceConfig::EligibilityCriteria
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::DataTransfer::ServiceConfig::EligibilityCriteria> (e.g. C<Google::Cloud::Networkconnectivity::V1::DataTransfer::ServiceConfig::EligibilityCriteria::ELIGIBILITY_CRITERIA_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ELIGIBILITY_CRITERIA_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkconnectivity::V1::DataTransfer::ServiceConfig::EligibilityCriteria::ELIGIBILITY_CRITERIA_UNSPECIFIED> => C<0>
 
-=item * C<NETWORK_SERVICE_TIER_PREMIUM_ONLY> => C<1>
+=item * C<Google::Cloud::Networkconnectivity::V1::DataTransfer::ServiceConfig::EligibilityCriteria::NETWORK_SERVICE_TIER_PREMIUM_ONLY> => C<1>
 
-=item * C<NETWORK_SERVICE_TIER_STANDARD_ONLY> => C<2>
+=item * C<Google::Cloud::Networkconnectivity::V1::DataTransfer::ServiceConfig::EligibilityCriteria::NETWORK_SERVICE_TIER_STANDARD_ONLY> => C<2>
 
-=item * C<REQUEST_ENDPOINT_REGIONAL_ENDPOINT_ONLY> => C<3>
+=item * C<Google::Cloud::Networkconnectivity::V1::DataTransfer::ServiceConfig::EligibilityCriteria::REQUEST_ENDPOINT_REGIONAL_ENDPOINT_ONLY> => C<3>
 
 =back
 

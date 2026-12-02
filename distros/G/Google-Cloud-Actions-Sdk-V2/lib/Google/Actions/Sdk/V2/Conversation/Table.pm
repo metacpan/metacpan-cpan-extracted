@@ -110,7 +110,16 @@ EOF
     # Field: header Type: 9 ()
     # Field: align Type: 14 (.google.actions.sdk.v2.conversation.TableColumn.HorizontalAlignment)
 
-# Enum: TableColumn::HorizontalAlignment
+# Enum: Google::Actions::Sdk::V2::Conversation::Table::TableColumn::HorizontalAlignment
+{
+    package Google::Actions::Sdk::V2::Conversation::Table::TableColumn::HorizontalAlignment;
+    use constant {
+        UNSPECIFIED => 0,
+        LEADING => 1,
+        CENTER => 2,
+        TRAILING => 3,
+    };
+}
 our $TableColumn_UNSPECIFIED = 0;
 our $TableColumn_LEADING = 1;
 our $TableColumn_CENTER = 2;
@@ -241,17 +250,19 @@ will be aligned to the leading edge.
 
 =back
 
-=head3 Enum: TableColumn::HorizontalAlignment
+=head3 Enum: Google::Actions::Sdk::V2::Conversation::Table::TableColumn::HorizontalAlignment
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Conversation::Table::TableColumn::HorizontalAlignment> (e.g. C<Google::Actions::Sdk::V2::Conversation::Table::TableColumn::HorizontalAlignment::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Conversation::Table::TableColumn::HorizontalAlignment::UNSPECIFIED> => C<0>
 
-=item * C<LEADING> => C<1>
+=item * C<Google::Actions::Sdk::V2::Conversation::Table::TableColumn::HorizontalAlignment::LEADING> => C<1>
 
-=item * C<CENTER> => C<2>
+=item * C<Google::Actions::Sdk::V2::Conversation::Table::TableColumn::HorizontalAlignment::CENTER> => C<2>
 
-=item * C<TRAILING> => C<3>
+=item * C<Google::Actions::Sdk::V2::Conversation::Table::TableColumn::HorizontalAlignment::TRAILING> => C<3>
 
 =back
 

@@ -1695,6 +1695,49 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Security::Privateca::V1::Resources::AttributeType ===
+{
+    package Google::Cloud::Security::Privateca::V1::Resources::AttributeType;
+    use constant {
+        ATTRIBUTE_TYPE_UNSPECIFIED => 0,
+        COMMON_NAME => 1,
+        COUNTRY_CODE => 2,
+        ORGANIZATION => 3,
+        ORGANIZATIONAL_UNIT => 4,
+        LOCALITY => 5,
+        PROVINCE => 6,
+        STREET_ADDRESS => 7,
+        POSTAL_CODE => 8,
+    };
+}
+
+# === Enum: Google::Cloud::Security::Privateca::V1::Resources::RevocationReason ===
+{
+    package Google::Cloud::Security::Privateca::V1::Resources::RevocationReason;
+    use constant {
+        REVOCATION_REASON_UNSPECIFIED => 0,
+        KEY_COMPROMISE => 1,
+        CERTIFICATE_AUTHORITY_COMPROMISE => 2,
+        AFFILIATION_CHANGED => 3,
+        SUPERSEDED => 4,
+        CESSATION_OF_OPERATION => 5,
+        CERTIFICATE_HOLD => 6,
+        PRIVILEGE_WITHDRAWN => 7,
+        ATTRIBUTE_AUTHORITY_COMPROMISE => 8,
+    };
+}
+
+# === Enum: Google::Cloud::Security::Privateca::V1::Resources::SubjectRequestMode ===
+{
+    package Google::Cloud::Security::Privateca::V1::Resources::SubjectRequestMode;
+    use constant {
+        SUBJECT_REQUEST_MODE_UNSPECIFIED => 0,
+        DEFAULT => 1,
+        RDN_SEQUENCE => 3,
+        REFLECTED_SPIFFE => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority ===
@@ -1720,12 +1763,31 @@ EOF
     # Field: satisfies_pzs Type: 8 ()
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: CertificateAuthority::Type
+# Enum: Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::Type
+{
+    package Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        SELF_SIGNED => 1,
+        SUBORDINATE => 2,
+    };
+}
 our $CertificateAuthority_TYPE_UNSPECIFIED = 0;
 our $CertificateAuthority_SELF_SIGNED = 1;
 our $CertificateAuthority_SUBORDINATE = 2;
 
-# Enum: CertificateAuthority::State
+# Enum: Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::State
+{
+    package Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+        STAGED => 3,
+        AWAITING_USER_ACTIVATION => 4,
+        DELETED => 5,
+    };
+}
 our $CertificateAuthority_STATE_UNSPECIFIED = 0;
 our $CertificateAuthority_ENABLED = 1;
 our $CertificateAuthority_DISABLED = 2;
@@ -1733,7 +1795,21 @@ our $CertificateAuthority_STAGED = 3;
 our $CertificateAuthority_AWAITING_USER_ACTIVATION = 4;
 our $CertificateAuthority_DELETED = 5;
 
-# Enum: CertificateAuthority::SignHashAlgorithm
+# Enum: Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm
+{
+    package Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm;
+    use constant {
+        SIGN_HASH_ALGORITHM_UNSPECIFIED => 0,
+        RSA_PSS_2048_SHA256 => 1,
+        RSA_PSS_3072_SHA256 => 2,
+        RSA_PSS_4096_SHA256 => 3,
+        RSA_PKCS1_2048_SHA256 => 6,
+        RSA_PKCS1_3072_SHA256 => 7,
+        RSA_PKCS1_4096_SHA256 => 8,
+        EC_P256_SHA256 => 4,
+        EC_P384_SHA384 => 5,
+    };
+}
 our $CertificateAuthority_SIGN_HASH_ALGORITHM_UNSPECIFIED = 0;
 our $CertificateAuthority_RSA_PSS_2048_SHA256 = 1;
 our $CertificateAuthority_RSA_PSS_3072_SHA256 = 2;
@@ -1753,7 +1829,15 @@ our $CertificateAuthority_EC_P384_SHA384 = 5;
     # Field: encryption_spec Type: 11 (.google.cloud.security.privateca.v1.EncryptionSpec)
     # Field: labels Type: 11 (.google.cloud.security.privateca.v1.CaPool.LabelsEntry)
 
-# Enum: CaPool::Tier
+# Enum: Google::Cloud::Security::Privateca::V1::Resources::CaPool::Tier
+{
+    package Google::Cloud::Security::Privateca::V1::Resources::CaPool::Tier;
+    use constant {
+        TIER_UNSPECIFIED => 0,
+        ENTERPRISE => 1,
+        DEVOPS => 2,
+    };
+}
 our $CaPool_TIER_UNSPECIFIED = 0;
 our $CaPool_ENTERPRISE = 1;
 our $CaPool_DEVOPS = 2;
@@ -1775,7 +1859,15 @@ our $CaPool_DEVOPS = 2;
     # Field: revision_id Type: 9 ()
     # Field: labels Type: 11 (.google.cloud.security.privateca.v1.CertificateRevocationList.LabelsEntry)
 
-# Enum: CertificateRevocationList::State
+# Enum: Google::Cloud::Security::Privateca::V1::Resources::CertificateRevocationList::State
+{
+    package Google::Cloud::Security::Privateca::V1::Resources::CertificateRevocationList::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        SUPERSEDED => 2,
+    };
+}
 our $CertificateRevocationList_STATE_UNSPECIFIED = 0;
 our $CertificateRevocationList_ACTIVE = 1;
 our $CertificateRevocationList_SUPERSEDED = 2;
@@ -1829,7 +1921,14 @@ our $CertificateRevocationList_SUPERSEDED = 2;
     # Field: key Type: 12 ()
     # Field: format Type: 14 (.google.cloud.security.privateca.v1.PublicKey.KeyFormat)
 
-# Enum: PublicKey::KeyFormat
+# Enum: Google::Cloud::Security::Privateca::V1::Resources::PublicKey::KeyFormat
+{
+    package Google::Cloud::Security::Privateca::V1::Resources::PublicKey::KeyFormat;
+    use constant {
+        KEY_FORMAT_UNSPECIFIED => 0,
+        PEM => 1,
+    };
+}
 our $PublicKey_KEY_FORMAT_UNSPECIFIED = 0;
 our $PublicKey_PEM = 1;
 
@@ -1909,7 +2008,19 @@ our $PublicKey_PEM = 1;
     # Field: known_extensions Type: 14 (.google.cloud.security.privateca.v1.CertificateExtensionConstraints.KnownCertificateExtension)
     # Field: additional_extensions Type: 11 (.google.cloud.security.privateca.v1.ObjectId)
 
-# Enum: CertificateExtensionConstraints::KnownCertificateExtension
+# Enum: Google::Cloud::Security::Privateca::V1::Resources::CertificateExtensionConstraints::KnownCertificateExtension
+{
+    package Google::Cloud::Security::Privateca::V1::Resources::CertificateExtensionConstraints::KnownCertificateExtension;
+    use constant {
+        KNOWN_CERTIFICATE_EXTENSION_UNSPECIFIED => 0,
+        BASE_KEY_USAGE => 1,
+        EXTENDED_KEY_USAGE => 2,
+        CA_OPTIONS => 3,
+        POLICY_IDS => 4,
+        AIA_OCSP_SERVERS => 5,
+        NAME_CONSTRAINTS => 6,
+    };
+}
 our $CertificateExtensionConstraints_KNOWN_CERTIFICATE_EXTENSION_UNSPECIFIED = 0;
 our $CertificateExtensionConstraints_BASE_KEY_USAGE = 1;
 our $CertificateExtensionConstraints_EXTENDED_KEY_USAGE = 2;
@@ -1954,6 +2065,76 @@ Google::Cloud::Security::Privateca::V1::Resources - Compiled Protocol Buffers me
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/security/privateca/v1/resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Security::Privateca::V1::Resources::AttributeType
+
+Enum values are exposed as constants in C<Google::Cloud::Security::Privateca::V1::Resources::AttributeType> (e.g. C<Google::Cloud::Security::Privateca::V1::Resources::AttributeType::ATTRIBUTE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::AttributeType::ATTRIBUTE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::AttributeType::COMMON_NAME> => C<1>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::AttributeType::COUNTRY_CODE> => C<2>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::AttributeType::ORGANIZATION> => C<3>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::AttributeType::ORGANIZATIONAL_UNIT> => C<4>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::AttributeType::LOCALITY> => C<5>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::AttributeType::PROVINCE> => C<6>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::AttributeType::STREET_ADDRESS> => C<7>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::AttributeType::POSTAL_CODE> => C<8>
+
+=back
+
+=head2 Google::Cloud::Security::Privateca::V1::Resources::RevocationReason
+
+Enum values are exposed as constants in C<Google::Cloud::Security::Privateca::V1::Resources::RevocationReason> (e.g. C<Google::Cloud::Security::Privateca::V1::Resources::RevocationReason::REVOCATION_REASON_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::RevocationReason::REVOCATION_REASON_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::RevocationReason::KEY_COMPROMISE> => C<1>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::RevocationReason::CERTIFICATE_AUTHORITY_COMPROMISE> => C<2>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::RevocationReason::AFFILIATION_CHANGED> => C<3>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::RevocationReason::SUPERSEDED> => C<4>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::RevocationReason::CESSATION_OF_OPERATION> => C<5>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::RevocationReason::CERTIFICATE_HOLD> => C<6>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::RevocationReason::PRIVILEGE_WITHDRAWN> => C<7>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::RevocationReason::ATTRIBUTE_AUTHORITY_COMPROMISE> => C<8>
+
+=back
+
+=head2 Google::Cloud::Security::Privateca::V1::Resources::SubjectRequestMode
+
+Enum values are exposed as constants in C<Google::Cloud::Security::Privateca::V1::Resources::SubjectRequestMode> (e.g. C<Google::Cloud::Security::Privateca::V1::Resources::SubjectRequestMode::SUBJECT_REQUEST_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::SubjectRequestMode::SUBJECT_REQUEST_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::SubjectRequestMode::DEFAULT> => C<1>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::SubjectRequestMode::RDN_SEQUENCE> => C<3>
+
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::SubjectRequestMode::REFLECTED_SPIFFE> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -2149,57 +2330,63 @@ Output only. Reserved for future use.
 
 =back
 
-=head3 Enum: CertificateAuthority::Type
+=head3 Enum: Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::Type> (e.g. C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SELF_SIGNED> => C<1>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::Type::SELF_SIGNED> => C<1>
 
-=item * C<SUBORDINATE> => C<2>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::Type::SUBORDINATE> => C<2>
 
 =back
 
-=head3 Enum: CertificateAuthority::State
+=head3 Enum: Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::State
+
+Enum values are exposed as constants in C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::State> (e.g. C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::State::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::State::DISABLED> => C<2>
 
-=item * C<STAGED> => C<3>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::State::STAGED> => C<3>
 
-=item * C<AWAITING_USER_ACTIVATION> => C<4>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::State::AWAITING_USER_ACTIVATION> => C<4>
 
-=item * C<DELETED> => C<5>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::State::DELETED> => C<5>
 
 =back
 
-=head3 Enum: CertificateAuthority::SignHashAlgorithm
+=head3 Enum: Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm
+
+Enum values are exposed as constants in C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm> (e.g. C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm::SIGN_HASH_ALGORITHM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SIGN_HASH_ALGORITHM_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm::SIGN_HASH_ALGORITHM_UNSPECIFIED> => C<0>
 
-=item * C<RSA_PSS_2048_SHA256> => C<1>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm::RSA_PSS_2048_SHA256> => C<1>
 
-=item * C<RSA_PSS_3072_SHA256> => C<2>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm::RSA_PSS_3072_SHA256> => C<2>
 
-=item * C<RSA_PSS_4096_SHA256> => C<3>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm::RSA_PSS_4096_SHA256> => C<3>
 
-=item * C<RSA_PKCS1_2048_SHA256> => C<6>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm::RSA_PKCS1_2048_SHA256> => C<6>
 
-=item * C<RSA_PKCS1_3072_SHA256> => C<7>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm::RSA_PKCS1_3072_SHA256> => C<7>
 
-=item * C<RSA_PKCS1_4096_SHA256> => C<8>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm::RSA_PKCS1_4096_SHA256> => C<8>
 
-=item * C<EC_P256_SHA256> => C<4>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm::EC_P256_SHA256> => C<4>
 
-=item * C<EC_P384_SHA384> => C<5>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateAuthority::SignHashAlgorithm::EC_P384_SHA384> => C<5>
 
 =back
 
@@ -2274,15 +2461,17 @@ Optional. Labels with user-defined metadata.
 
 =back
 
-=head3 Enum: CaPool::Tier
+=head3 Enum: Google::Cloud::Security::Privateca::V1::Resources::CaPool::Tier
+
+Enum values are exposed as constants in C<Google::Cloud::Security::Privateca::V1::Resources::CaPool::Tier> (e.g. C<Google::Cloud::Security::Privateca::V1::Resources::CaPool::Tier::TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CaPool::Tier::TIER_UNSPECIFIED> => C<0>
 
-=item * C<ENTERPRISE> => C<1>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CaPool::Tier::ENTERPRISE> => C<1>
 
-=item * C<DEVOPS> => C<2>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CaPool::Tier::DEVOPS> => C<2>
 
 =back
 
@@ -2393,15 +2582,17 @@ Optional. Labels with user-defined metadata.
 
 =back
 
-=head3 Enum: CertificateRevocationList::State
+=head3 Enum: Google::Cloud::Security::Privateca::V1::Resources::CertificateRevocationList::State
+
+Enum values are exposed as constants in C<Google::Cloud::Security::Privateca::V1::Resources::CertificateRevocationList::State> (e.g. C<Google::Cloud::Security::Privateca::V1::Resources::CertificateRevocationList::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateRevocationList::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateRevocationList::State::ACTIVE> => C<1>
 
-=item * C<SUPERSEDED> => C<2>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateRevocationList::State::SUPERSEDED> => C<2>
 
 =back
 
@@ -2782,13 +2973,15 @@ Required. The format of the public key.
 
 =back
 
-=head3 Enum: PublicKey::KeyFormat
+=head3 Enum: Google::Cloud::Security::Privateca::V1::Resources::PublicKey::KeyFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Security::Privateca::V1::Resources::PublicKey::KeyFormat> (e.g. C<Google::Cloud::Security::Privateca::V1::Resources::PublicKey::KeyFormat::KEY_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KEY_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::PublicKey::KeyFormat::KEY_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<PEM> => C<1>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::PublicKey::KeyFormat::PEM> => C<1>
 
 =back
 
@@ -3249,23 +3442,25 @@ to determine the full set of X.509 extensions.
 
 =back
 
-=head3 Enum: CertificateExtensionConstraints::KnownCertificateExtension
+=head3 Enum: Google::Cloud::Security::Privateca::V1::Resources::CertificateExtensionConstraints::KnownCertificateExtension
+
+Enum values are exposed as constants in C<Google::Cloud::Security::Privateca::V1::Resources::CertificateExtensionConstraints::KnownCertificateExtension> (e.g. C<Google::Cloud::Security::Privateca::V1::Resources::CertificateExtensionConstraints::KnownCertificateExtension::KNOWN_CERTIFICATE_EXTENSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KNOWN_CERTIFICATE_EXTENSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateExtensionConstraints::KnownCertificateExtension::KNOWN_CERTIFICATE_EXTENSION_UNSPECIFIED> => C<0>
 
-=item * C<BASE_KEY_USAGE> => C<1>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateExtensionConstraints::KnownCertificateExtension::BASE_KEY_USAGE> => C<1>
 
-=item * C<EXTENDED_KEY_USAGE> => C<2>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateExtensionConstraints::KnownCertificateExtension::EXTENDED_KEY_USAGE> => C<2>
 
-=item * C<CA_OPTIONS> => C<3>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateExtensionConstraints::KnownCertificateExtension::CA_OPTIONS> => C<3>
 
-=item * C<POLICY_IDS> => C<4>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateExtensionConstraints::KnownCertificateExtension::POLICY_IDS> => C<4>
 
-=item * C<AIA_OCSP_SERVERS> => C<5>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateExtensionConstraints::KnownCertificateExtension::AIA_OCSP_SERVERS> => C<5>
 
-=item * C<NAME_CONSTRAINTS> => C<6>
+=item * C<Google::Cloud::Security::Privateca::V1::Resources::CertificateExtensionConstraints::KnownCertificateExtension::NAME_CONSTRAINTS> => C<6>
 
 =back
 

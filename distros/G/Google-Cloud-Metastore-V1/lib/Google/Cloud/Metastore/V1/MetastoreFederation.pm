@@ -358,7 +358,18 @@ EOF
     # Field: state_message Type: 9 ()
     # Field: uid Type: 9 ()
 
-# Enum: Federation::State
+# Enum: Google::Cloud::Metastore::V1::MetastoreFederation::Federation::State
+{
+    package Google::Cloud::Metastore::V1::MetastoreFederation::Federation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        ERROR => 5,
+    };
+}
 our $Federation_STATE_UNSPECIFIED = 0;
 our $Federation_CREATING = 1;
 our $Federation_ACTIVE = 2;
@@ -371,7 +382,15 @@ our $Federation_ERROR = 5;
     # Field: name Type: 9 ()
     # Field: metastore_type Type: 14 (.google.cloud.metastore.v1.BackendMetastore.MetastoreType)
 
-# Enum: BackendMetastore::MetastoreType
+# Enum: Google::Cloud::Metastore::V1::MetastoreFederation::BackendMetastore::MetastoreType
+{
+    package Google::Cloud::Metastore::V1::MetastoreFederation::BackendMetastore::MetastoreType;
+    use constant {
+        METASTORE_TYPE_UNSPECIFIED => 0,
+        BIGQUERY => 2,
+        DATAPROC_METASTORE => 3,
+    };
+}
 our $BackendMetastore_METASTORE_TYPE_UNSPECIFIED = 0;
 our $BackendMetastore_BIGQUERY = 2;
 our $BackendMetastore_DATAPROC_METASTORE = 3;
@@ -414,22 +433,6 @@ our $BackendMetastore_DATAPROC_METASTORE = 3;
 
 # === Service Client: Google::Cloud::Metastore::V1::MetastoreFederation::DataprocMetastoreFederationClient ===
 package Google::Cloud::Metastore::V1::MetastoreFederation::DataprocMetastoreFederationClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Metastore::V1::MetastoreFederation::DataprocMetastoreFederationClient
-
-Client stub representing the remote C<DataprocMetastoreFederation> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<metastore.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -546,11 +549,57 @@ Google::Cloud::Metastore::V1::MetastoreFederation - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Metastore::V1::MetastoreFederation::DataprocMetastoreFederationClient->new();
+    my $resp   = $client->list_federations($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/metastore/v1/metastore_federation.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Metastore::V1::MetastoreFederation::DataprocMetastoreFederationClient
+
+gRPC client stub for C<google.cloud.metastore.v1.DataprocMetastoreFederation> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Metastore::V1::MetastoreFederation::DataprocMetastoreFederationClient->new(
+        target      => 'metastore.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_federations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastoreFederation.ListFederations>.
+Accepts a C<Google::Cloud::Metastore::V1::MetastoreFederation::ListFederationsRequest> object (or hashref) and returns a C<Google::Cloud::Metastore::V1::MetastoreFederation::ListFederationsResponse> object.
+
+=item * B<get_federation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastoreFederation.GetFederation>.
+Accepts a C<Google::Cloud::Metastore::V1::MetastoreFederation::GetFederationRequest> object (or hashref) and returns a C<Google::Cloud::Metastore::V1::MetastoreFederation::Federation> object.
+
+=item * B<create_federation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastoreFederation.CreateFederation>.
+Accepts a C<Google::Cloud::Metastore::V1::MetastoreFederation::CreateFederationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_federation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastoreFederation.UpdateFederation>.
+Accepts a C<Google::Cloud::Metastore::V1::MetastoreFederation::UpdateFederationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_federation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.metastore.v1.DataprocMetastoreFederation.DeleteFederation>.
+Accepts a C<Google::Cloud::Metastore::V1::MetastoreFederation::DeleteFederationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -636,21 +685,23 @@ federation.
 
 =back
 
-=head3 Enum: Federation::State
+=head3 Enum: Google::Cloud::Metastore::V1::MetastoreFederation::Federation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::MetastoreFederation::Federation::State> (e.g. C<Google::Cloud::Metastore::V1::MetastoreFederation::Federation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::MetastoreFederation::Federation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Metastore::V1::MetastoreFederation::Federation::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Metastore::V1::MetastoreFederation::Federation::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Metastore::V1::MetastoreFederation::Federation::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Metastore::V1::MetastoreFederation::Federation::State::DELETING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Metastore::V1::MetastoreFederation::Federation::State::ERROR> => C<5>
 
 =back
 
@@ -685,15 +736,17 @@ The type of the backend metastore.
 
 =back
 
-=head3 Enum: BackendMetastore::MetastoreType
+=head3 Enum: Google::Cloud::Metastore::V1::MetastoreFederation::BackendMetastore::MetastoreType
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::V1::MetastoreFederation::BackendMetastore::MetastoreType> (e.g. C<Google::Cloud::Metastore::V1::MetastoreFederation::BackendMetastore::MetastoreType::METASTORE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<METASTORE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::V1::MetastoreFederation::BackendMetastore::MetastoreType::METASTORE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BIGQUERY> => C<2>
+=item * C<Google::Cloud::Metastore::V1::MetastoreFederation::BackendMetastore::MetastoreType::BIGQUERY> => C<2>
 
-=item * C<DATAPROC_METASTORE> => C<3>
+=item * C<Google::Cloud::Metastore::V1::MetastoreFederation::BackendMetastore::MetastoreType::DATAPROC_METASTORE> => C<3>
 
 =back
 

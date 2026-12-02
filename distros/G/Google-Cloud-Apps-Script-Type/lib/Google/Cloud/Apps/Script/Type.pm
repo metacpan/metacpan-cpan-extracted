@@ -9,7 +9,7 @@ use Google::Apps::Script::Type::AddonWidgetSet;
 use Google::Apps::Script::Type::ExtensionPoint;
 use Google::Apps::Script::Type::ScriptManifest;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Apps::Script::Type
 
 __END__

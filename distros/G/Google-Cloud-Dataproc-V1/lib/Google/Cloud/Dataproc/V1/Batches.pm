@@ -493,7 +493,19 @@ EOF
     # Field: operation Type: 9 ()
     # Field: state_history Type: 11 (.google.cloud.dataproc.v1.Batch.StateHistory)
 
-# Enum: Batch::State
+# Enum: Google::Cloud::Dataproc::V1::Batches::Batch::State
+{
+    package Google::Cloud::Dataproc::V1::Batches::Batch::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        CANCELLING => 3,
+        CANCELLED => 4,
+        SUCCEEDED => 5,
+        FAILED => 6,
+    };
+}
 our $Batch_STATE_UNSPECIFIED = 0;
 our $Batch_PENDING = 1;
 our $Batch_RUNNING = 2;
@@ -544,22 +556,6 @@ our $Batch_FAILED = 6;
 
 # === Service Client: Google::Cloud::Dataproc::V1::Batches::BatchControllerClient ===
 package Google::Cloud::Dataproc::V1::Batches::BatchControllerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dataproc::V1::Batches::BatchControllerClient
-
-Client stub representing the remote C<BatchController> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataproc.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -663,11 +659,52 @@ Google::Cloud::Dataproc::V1::Batches - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataproc::V1::Batches::BatchControllerClient->new();
+    my $resp   = $client->create_batch($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataproc/v1/batches.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataproc::V1::Batches::BatchControllerClient
+
+gRPC client stub for C<google.cloud.dataproc.v1.BatchController> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataproc::V1::Batches::BatchControllerClient->new(
+        target      => 'dataproc.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_batch>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.BatchController.CreateBatch>.
+Accepts a C<Google::Cloud::Dataproc::V1::Batches::CreateBatchRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_batch>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.BatchController.GetBatch>.
+Accepts a C<Google::Cloud::Dataproc::V1::Batches::GetBatchRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::Batches::Batch> object.
+
+=item * B<list_batches>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.BatchController.ListBatches>.
+Accepts a C<Google::Cloud::Dataproc::V1::Batches::ListBatchesRequest> object (or hashref) and returns a C<Google::Cloud::Dataproc::V1::Batches::ListBatchesResponse> object.
+
+=item * B<delete_batch>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataproc.v1.BatchController.DeleteBatch>.
+Accepts a C<Google::Cloud::Dataproc::V1::Batches::DeleteBatchRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -985,23 +1022,25 @@ Output only. Historical state information for the batch.
 
 =back
 
-=head3 Enum: Batch::State
+=head3 Enum: Google::Cloud::Dataproc::V1::Batches::Batch::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Batches::Batch::State> (e.g. C<Google::Cloud::Dataproc::V1::Batches::Batch::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Batches::Batch::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Batches::Batch::State::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Batches::Batch::State::RUNNING> => C<2>
 
-=item * C<CANCELLING> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Batches::Batch::State::CANCELLING> => C<3>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Cloud::Dataproc::V1::Batches::Batch::State::CANCELLED> => C<4>
 
-=item * C<SUCCEEDED> => C<5>
+=item * C<Google::Cloud::Dataproc::V1::Batches::Batch::State::SUCCEEDED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Dataproc::V1::Batches::Batch::State::FAILED> => C<6>
 
 =back
 

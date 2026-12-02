@@ -177,7 +177,15 @@ EOF
     # Field: metadata Type: 11 (.google.protobuf.Struct)
     # Field: execution_stats Type: 11 (.google.protobuf.Struct)
 
-# Enum: PlanNode::Kind
+# Enum: Google::Spanner::V1::QueryPlan::PlanNode::Kind
+{
+    package Google::Spanner::V1::QueryPlan::PlanNode::Kind;
+    use constant {
+        KIND_UNSPECIFIED => 0,
+        RELATIONAL => 1,
+        SCALAR => 2,
+    };
+}
 our $PlanNode_KIND_UNSPECIFIED = 0;
 our $PlanNode_RELATIONAL = 1;
 our $PlanNode_SCALAR = 2;
@@ -301,15 +309,17 @@ execution etc.
 
 =back
 
-=head3 Enum: PlanNode::Kind
+=head3 Enum: Google::Spanner::V1::QueryPlan::PlanNode::Kind
+
+Enum values are exposed as constants in C<Google::Spanner::V1::QueryPlan::PlanNode::Kind> (e.g. C<Google::Spanner::V1::QueryPlan::PlanNode::Kind::KIND_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KIND_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::V1::QueryPlan::PlanNode::Kind::KIND_UNSPECIFIED> => C<0>
 
-=item * C<RELATIONAL> => C<1>
+=item * C<Google::Spanner::V1::QueryPlan::PlanNode::Kind::RELATIONAL> => C<1>
 
-=item * C<SCALAR> => C<2>
+=item * C<Google::Spanner::V1::QueryPlan::PlanNode::Kind::SCALAR> => C<2>
 
 =back
 

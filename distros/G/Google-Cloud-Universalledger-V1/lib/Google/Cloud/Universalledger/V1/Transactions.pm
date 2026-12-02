@@ -678,6 +678,26 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Universalledger::V1::Transactions::SettlementMode ===
+{
+    package Google::Cloud::Universalledger::V1::Transactions::SettlementMode;
+    use constant {
+        SETTLEMENT_MODE_UNSPECIFIED => 0,
+        SETTLEMENT_MODE_DEFERRED => 1,
+        SETTLEMENT_MODE_INSTANT => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Universalledger::V1::Transactions::KeyFormat ===
+{
+    package Google::Cloud::Universalledger::V1::Transactions::KeyFormat;
+    use constant {
+        KEY_FORMAT_UNSPECIFIED => 0,
+        KEY_FORMAT_TINK_WIRE_FORMAT => 1,
+        KEY_FORMAT_PEM_EC_P256_SHA256 => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Universalledger::V1::Transactions::SettlementRequest ===
@@ -864,6 +884,36 @@ Google::Cloud::Universalledger::V1::Transactions - Compiled Protocol Buffers mes
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/universalledger/v1/transactions.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Universalledger::V1::Transactions::SettlementMode
+
+Enum values are exposed as constants in C<Google::Cloud::Universalledger::V1::Transactions::SettlementMode> (e.g. C<Google::Cloud::Universalledger::V1::Transactions::SettlementMode::SETTLEMENT_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Universalledger::V1::Transactions::SettlementMode::SETTLEMENT_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Universalledger::V1::Transactions::SettlementMode::SETTLEMENT_MODE_DEFERRED> => C<1>
+
+=item * C<Google::Cloud::Universalledger::V1::Transactions::SettlementMode::SETTLEMENT_MODE_INSTANT> => C<2>
+
+=back
+
+=head2 Google::Cloud::Universalledger::V1::Transactions::KeyFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Universalledger::V1::Transactions::KeyFormat> (e.g. C<Google::Cloud::Universalledger::V1::Transactions::KeyFormat::KEY_FORMAT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Universalledger::V1::Transactions::KeyFormat::KEY_FORMAT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Universalledger::V1::Transactions::KeyFormat::KEY_FORMAT_TINK_WIRE_FORMAT> => C<1>
+
+=item * C<Google::Cloud::Universalledger::V1::Transactions::KeyFormat::KEY_FORMAT_PEM_EC_P256_SHA256> => C<2>
+
+=back
 
 =head1 MESSAGES
 

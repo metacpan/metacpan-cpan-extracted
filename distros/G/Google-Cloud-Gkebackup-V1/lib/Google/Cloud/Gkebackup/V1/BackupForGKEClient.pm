@@ -10,19 +10,19 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
+use Google::Cloud::Gkebackup::V1::BackupChannel;
 use Google::Cloud::Gkebackup::V1::RestorePlanBinding;
 use Google::Cloud::Gkebackup::V1::Common;
 use Google::Cloud::Gkebackup::V1::RestoreChannel;
-use Google::Cloud::Gkebackup::V1::BackupChannel;
 use Google::Cloud::Gkebackup::V1::BackupPlan;
-use Google::Cloud::Gkebackup::V1::BackupPlanBinding;
-use Google::Cloud::Gkebackup::V1::Backup;
 use Google::Cloud::Gkebackup::V1::Volume;
 use Google::Cloud::Gkebackup::V1::Restore;
+use Google::Cloud::Gkebackup::V1::Backup;
+use Google::Cloud::Gkebackup::V1::BackupPlanBinding;
 use Google::Cloud::Gkebackup::V1::RestorePlan;
 use Google::Cloud::Gkebackup::V1::Gkebackup;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

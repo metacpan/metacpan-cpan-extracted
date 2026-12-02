@@ -197,7 +197,18 @@ EOF
     # Field: labels Type: 11 (.google.cloud.netapp.v1.BackupPolicy.LabelsEntry)
     # Field: state Type: 14 (.google.cloud.netapp.v1.BackupPolicy.State)
 
-# Enum: BackupPolicy::State
+# Enum: Google::Cloud::Netapp::V1::BackupPolicy::BackupPolicy::State
+{
+    package Google::Cloud::Netapp::V1::BackupPolicy::BackupPolicy::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+        ERROR => 4,
+        UPDATING => 5,
+    };
+}
 our $BackupPolicy_STATE_UNSPECIFIED = 0;
 our $BackupPolicy_CREATING = 1;
 our $BackupPolicy_READY = 2;
@@ -356,21 +367,23 @@ Output only. The backup policy state.
 
 =back
 
-=head3 Enum: BackupPolicy::State
+=head3 Enum: Google::Cloud::Netapp::V1::BackupPolicy::BackupPolicy::State
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::BackupPolicy::BackupPolicy::State> (e.g. C<Google::Cloud::Netapp::V1::BackupPolicy::BackupPolicy::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::BackupPolicy::BackupPolicy::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Netapp::V1::BackupPolicy::BackupPolicy::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Netapp::V1::BackupPolicy::BackupPolicy::State::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Netapp::V1::BackupPolicy::BackupPolicy::State::DELETING> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Netapp::V1::BackupPolicy::BackupPolicy::State::ERROR> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Netapp::V1::BackupPolicy::BackupPolicy::State::UPDATING> => C<5>
 
 =back
 

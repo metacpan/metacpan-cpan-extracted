@@ -680,10 +680,11 @@ sub greet {
 
 package main;
 print MyGreeter->new->greet;
-# report every module loaded from outside the bundle
+# report every module loaded from outside the bundle (classes defined in
+# the program itself point at the bundle)
 # only .pm entries are modules: old perls also put AutoLoader files
 # (auto/**/*.ix, *.al) and Config data (Config_git.pl) into %INC
-END { print "INC $_ $INC{$_}\n" for grep { defined $INC{$_} && !ref $INC{$_} && $INC{$_} !~ m{^(?:/loader/|\(eval )} && m{\.pm\z} } sort keys %INC }
+END { print "INC $_ $INC{$_}\n" for grep { defined $INC{$_} && !ref $INC{$_} && $INC{$_} !~ m{^(?:/loader/|\(eval )} && $INC{$_} ne $0 && m{\.pm\z} } sort keys %INC }
 EOF
     my $is_core = sub {
         (my $mod = shift) =~ s{/}{::}g;
@@ -765,6 +766,177 @@ EOF
         '--exclude drops the module and what is gated on it';
     is $bundled->('moose.pl', '--exclude', 'Moo*'), 'Lazy',
         '--exclude with a wildcard';
+}
+
+# ── sub names shared with code outside the bundle.  A bundled module defining
+#    croak or canonpath must not drag Carp::croak, File::Spec->canonpath or a
+#    qw() import from a non-bundled module through the rename.
+{
+    my $tdc = tempdir(CLEANUP => 1);
+    mkpath(["$tdc/lib/App", "$tdc/fatlib"]);
+    write_fixture("$tdc/lib/App/Collide.pm", <<'COLLIDE');
+package App::Collide;
+use strict; use warnings;
+use Carp ();
+use Carp qw(confess);
+# the same names as Carp::croak and File::Spec->canonpath
+sub croak     { return "local-croak" }
+sub canonpath { return "local-canon" }
+sub via_carp   { Carp::croak("kaboom") }
+sub via_spec   { require File::Spec; return File::Spec->canonpath("a//b") }
+sub via_import { confess "pow" }
+1;
+COLLIDE
+    write_fixture("$tdc/boot.pl", <<'BOOT');
+use lib 'lib';
+use App::Collide;
+print App::Collide::croak(), " ", App::Collide::canonpath(), "\n";
+eval { App::Collide::via_carp() };   print(($@ =~ /kaboom/ ? "carp-ok" : "carp-bad: $@"), "\n");
+print App::Collide::via_spec(), "\n";
+eval { App::Collide::via_import() }; print(($@ =~ /pow/ ? "confess-ok" : "confess-bad: $@"), "\n");
+BOOT
+    my ($out, $rc) = run_cli('--rename-modules', '--no-compress',
+        '-o', "$tdc/packed",
+        '--lib', "$tdc/lib", '--fatlib', "$tdc/fatlib", "$tdc/boot.pl");
+    is $rc, 0, 'collision bundle builds' or diag $out;
+    my $c = file_content("$tdc/packed");
+    like $c, qr/Carp::croak/,           'Carp::croak call kept verbatim';
+    like $c, qr/File::Spec->canonpath/, 'File::Spec->canonpath kept verbatim';
+    unlike $c, qr/sub via_carp\{/,      'locally resolved sub still renamed';
+    require File::Spec;
+    my $canon = File::Spec->canonpath('a//b');
+    my $run = join ' ', shq($^X), shq("$tdc/packed");
+    is join('', `$run 2>&1`),
+        "local-croak local-canon\ncarp-ok\n$canon\nconfess-ok\n",
+        'names shared with non-bundled code keep working';
+
+    # --no-rename-subs really turns the sub rename off when bundling
+    ($out, $rc) = run_cli('--rename-modules', '--no-rename-subs',
+        '--no-compress', '-o', "$tdc/nrs",
+        '--lib', "$tdc/lib", '--fatlib', "$tdc/fatlib", "$tdc/boot.pl");
+    is $rc, 0, 'no-rename-subs bundle builds' or diag $out;
+    like file_content("$tdc/nrs"), qr/sub via_carp\{/,
+        '--no-rename-subs keeps every sub name';
+    $run = join ' ', shq($^X), shq("$tdc/nrs");
+    is join('', `$run 2>&1`),
+        "local-croak local-canon\ncarp-ok\n$canon\nconfess-ok\n",
+        'no-rename-subs bundle runs';
+}
+
+# ── --include bundles a module even when the building perl counts it as core
+#    (an older target perl may lack it).
+{
+    my $tdi = tempdir(CLEANUP => 1);
+    mkpath(["$tdi/lib", "$tdi/fatlib"]);
+    write_fixture("$tdi/boot.pl", <<'BOOT');
+use Text::Wrap ();
+print Text::Wrap::wrap("", "", "hello world"), "\n";
+BOOT
+    my ($out, $rc) = run_cli('--no-compress', '--include', 'Text::Wrap',
+        '-o', "$tdi/packed",
+        '--lib', "$tdi/lib", '--fatlib', "$tdi/fatlib", "$tdi/boot.pl");
+    is $rc, 0, '--include core bundle builds' or diag $out;
+    like file_content("$tdi/packed"), qr/"Text\/Wrap\.pm"=>/,
+        '--include bundles a core module';
+    my $run = join ' ', shq($^X), shq("$tdi/packed");
+    is join('', `$run 2>&1`), "hello world\n", '--include core bundle runs';
+}
+
+# ── a package global read through regex interpolation, in its own module and
+#    qualified from the boot program.  Fatlib modules are verbatim by default,
+#    which used to rename the `our` declaration but skip the interpolated
+#    reads (Module::Runtime's $module_name_rx made every Moo bundle fail).
+{
+    my $tdr = tempdir(CLEANUP => 1);
+    mkpath(["$tdr/lib", "$tdr/fatlib/App"]);
+    write_fixture("$tdr/fatlib/App/RxC.pm", <<'RXC');
+package App::RxC;
+use strict; use warnings;
+our $name_rx = qr/[A-Z_a-z]\w*/;
+sub check { return $_[0] =~ /\A$name_rx\z/ ? "yes" : "no" }
+1;
+RXC
+    write_fixture("$tdr/boot.pl", <<'BOOT');
+use App::RxC;
+my $anchored = qr/\A$App::RxC::name_rx\z/;
+print App::RxC::check("Hello"), " ", App::RxC::check("9x"), " ",
+      ("World" =~ $anchored ? "qual-ok" : "qual-bad"), "\n";
+BOOT
+    for my $rename ('--rename-modules', '--no-rename-modules') {
+        my ($out, $rc) = run_cli($rename, '--no-compress', '-o', "$tdr/packed",
+            '--lib', "$tdr/lib", '--fatlib', "$tdr/fatlib", "$tdr/boot.pl");
+        is $rc, 0, "rx bundle builds ($rename)" or diag $out;
+        my $run = join ' ', shq($^X), shq("$tdr/packed");
+        is join('', `$run 2>&1`), "yes no qual-ok\n",
+            "regex reads follow the global rename ($rename)";
+    }
+
+    # --no-rename-vars really leaves package variables alone
+    my ($out, $rc) = run_cli('--no-rename-modules', '--no-rename-vars',
+        '--no-compress', '-o', "$tdr/nrv",
+        '--lib', "$tdr/lib", '--fatlib', "$tdr/fatlib", "$tdr/boot.pl");
+    is $rc, 0, 'no-rename-vars rx bundle builds' or diag $out;
+    like file_content("$tdr/nrv"), qr/our\$name_rx=/,
+        '--no-rename-vars keeps the our declaration';
+    my $run = join ' ', shq($^X), shq("$tdr/nrv");
+    is join('', `$run 2>&1`), "yes no qual-ok\n", 'no-rename-vars rx bundle runs';
+}
+
+# ── each module's __FILE__ is its original path next to the bundle, so a
+#    module that reads files beside itself (like Mojo::Util's
+#    resources/html_entities.txt) finds them there, and errors name it.
+{
+    my $tdf = tempdir(CLEANUP => 1);
+    mkpath(["$tdf/lib", "$tdf/fatlib/App/Res", "$tdf/out/App/Res/resources"]);
+    write_fixture("$tdf/fatlib/App/Res/Reader.pm", <<'RES');
+package App::Res::Reader;
+use strict; use warnings;
+use File::Basename qw(dirname);
+sub read_it {
+    my $path = dirname(__FILE__) . '/resources/data.txt';
+    open my $fh, '<', $path or return "missing $path";
+    my $line = <$fh>;
+    chomp $line;
+    return $line;
+}
+sub file { return __FILE__ }
+1;
+RES
+    write_fixture("$tdf/out/App/Res/resources/data.txt", "from beside\n");
+    write_fixture("$tdf/boot.pl", <<'BOOT');
+use App::Res::Reader;
+print App::Res::Reader::read_it(), "\n";
+print App::Res::Reader::file(), "\n";
+print __FILE__, "\n";
+BOOT
+    for my $opts (['--rename-modules'], ['--no-rename-modules'],
+                  ['--rename-modules', '--no-compress']) {
+        my ($out, $rc) = run_cli(@$opts, '-o', "$tdf/out/packed",
+            '--lib', "$tdf/lib", '--fatlib', "$tdf/fatlib", "$tdf/boot.pl");
+        is $rc, 0, "resource bundle builds (@$opts)" or diag $out;
+        my $run = join ' ', shq($^X), shq("$tdf/out/packed");
+        is join('', `$run 2>&1`), "from beside\n$tdf/out/App/Res/Reader.pm\n$tdf/out/packed\n",
+            "__FILE__ is the original path next to the bundle, and the bundle in the boot program (@$opts)";
+    }
+}
+
+# ── --progress prints each step and the sizes; -q turns it off
+{
+    my $tdp = tempdir(CLEANUP => 1);
+    mkpath(["$tdp/lib/App", "$tdp/fatlib"]);
+    write_fixture("$tdp/lib/App/P.pm", "package App::P;\n# comment\nsub hi { 'hi' }\n1;\n");
+    write_fixture("$tdp/boot.pl", "use App::P;\nprint App::P::hi(), \"\\n\";\n");
+    my @args = ('-o', "$tdp/packed", '--lib', "$tdp/lib", '--fatlib', "$tdp/fatlib", "$tdp/boot.pl");
+    my ($out, $rc) = run_cli('--progress', @args);
+    is $rc, 0, '--progress bundle builds' or diag $out;
+    like $out, qr/^slimpack: found 1 module to bundle$/m, '--progress: module count';
+    like $out, qr/^slimpack: 1 module and the script: \d+ bytes of source$/m, '--progress: source size';
+    like $out, qr/^slimpack: minified: \d+ bytes$/m, '--progress: minified size';
+    like $out, qr/^slimpack: compressed: \d+ bytes$/m, '--progress: compressed size';
+    like $out, qr/^slimpack: wrote \Q$tdp\E\/packed \(\d+ bytes\)$/m, '--progress: output size';
+    unlike $out, qr/\e\[K/, 'no terminal codes when STDERR is not a terminal';
+    ($out, $rc) = run_cli('--progress', '-q', @args);
+    is $out, '', '-q silences --progress';
 }
 
 done_testing;

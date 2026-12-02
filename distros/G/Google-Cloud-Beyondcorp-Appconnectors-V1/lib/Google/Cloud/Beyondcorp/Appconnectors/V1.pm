@@ -14,7 +14,7 @@ use Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorInstanceConfig;
 use Google::Cloud::Beyondcorp::Appconnectors::V1::ResourceInfo;
 use Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

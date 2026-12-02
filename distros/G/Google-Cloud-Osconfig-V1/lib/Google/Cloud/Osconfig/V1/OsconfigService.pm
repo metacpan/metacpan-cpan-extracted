@@ -144,22 +144,6 @@ EOF
 # === Service Client: Google::Cloud::Osconfig::V1::OsconfigService::OsConfigServiceClient ===
 package Google::Cloud::Osconfig::V1::OsconfigService::OsConfigServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Osconfig::V1::OsconfigService::OsConfigServiceClient
-
-Client stub representing the remote C<OsConfigService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<osconfig.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -350,6 +334,83 @@ Google::Cloud::Osconfig::V1::OsconfigService - Compiled Protocol Buffers message
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/osconfig/v1/osconfig_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Osconfig::V1::OsconfigService::OsConfigServiceClient
+
+gRPC client stub for C<google.cloud.osconfig.v1.OsConfigService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Osconfig::V1::OsconfigService::OsConfigServiceClient->new(
+        target      => 'osconfig.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<execute_patch_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigService.ExecutePatchJob>.
+Accepts a C<Google::Cloud::Osconfig::V1::PatchJobs::ExecutePatchJobRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob> object.
+
+=item * B<get_patch_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigService.GetPatchJob>.
+Accepts a C<Google::Cloud::Osconfig::V1::PatchJobs::GetPatchJobRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob> object.
+
+=item * B<cancel_patch_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigService.CancelPatchJob>.
+Accepts a C<Google::Cloud::Osconfig::V1::PatchJobs::CancelPatchJobRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::PatchJobs::PatchJob> object.
+
+=item * B<list_patch_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigService.ListPatchJobs>.
+Accepts a C<Google::Cloud::Osconfig::V1::PatchJobs::ListPatchJobsRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::PatchJobs::ListPatchJobsResponse> object.
+
+=item * B<list_patch_job_instance_details>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigService.ListPatchJobInstanceDetails>.
+Accepts a C<Google::Cloud::Osconfig::V1::PatchJobs::ListPatchJobInstanceDetailsRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::PatchJobs::ListPatchJobInstanceDetailsResponse> object.
+
+=item * B<create_patch_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigService.CreatePatchDeployment>.
+Accepts a C<Google::Cloud::Osconfig::V1::PatchDeployments::CreatePatchDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment> object.
+
+=item * B<get_patch_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigService.GetPatchDeployment>.
+Accepts a C<Google::Cloud::Osconfig::V1::PatchDeployments::GetPatchDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment> object.
+
+=item * B<list_patch_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigService.ListPatchDeployments>.
+Accepts a C<Google::Cloud::Osconfig::V1::PatchDeployments::ListPatchDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::PatchDeployments::ListPatchDeploymentsResponse> object.
+
+=item * B<delete_patch_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigService.DeletePatchDeployment>.
+Accepts a C<Google::Cloud::Osconfig::V1::PatchDeployments::DeletePatchDeploymentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_patch_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigService.UpdatePatchDeployment>.
+Accepts a C<Google::Cloud::Osconfig::V1::PatchDeployments::UpdatePatchDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment> object.
+
+=item * B<pause_patch_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigService.PausePatchDeployment>.
+Accepts a C<Google::Cloud::Osconfig::V1::PatchDeployments::PausePatchDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment> object.
+
+=item * B<resume_patch_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.osconfig.v1.OsConfigService.ResumePatchDeployment>.
+Accepts a C<Google::Cloud::Osconfig::V1::PatchDeployments::ResumePatchDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment> object.
+
+=back
 
 =head1 SEE ALSO
 

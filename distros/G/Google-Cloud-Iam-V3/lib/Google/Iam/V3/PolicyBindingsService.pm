@@ -362,22 +362,6 @@ EOF
 # === Service Client: Google::Iam::V3::PolicyBindingsService::PolicyBindingsClient ===
 package Google::Iam::V3::PolicyBindingsService::PolicyBindingsClient;
 
-=pod
-
-=head2 Service Client: Google::Iam::V3::PolicyBindingsService::PolicyBindingsClient
-
-Client stub representing the remote C<PolicyBindings> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<iam.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -506,11 +490,62 @@ Google::Iam::V3::PolicyBindingsService - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Iam::V3::PolicyBindingsService::PolicyBindingsClient->new();
+    my $resp   = $client->create_policy_binding($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/iam/v3/policy_bindings_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Iam::V3::PolicyBindingsService::PolicyBindingsClient
+
+gRPC client stub for C<google.iam.v3.PolicyBindings> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Iam::V3::PolicyBindingsService::PolicyBindingsClient->new(
+        target      => 'iam.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_policy_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.PolicyBindings.CreatePolicyBinding>.
+Accepts a C<Google::Iam::V3::PolicyBindingsService::CreatePolicyBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_policy_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.PolicyBindings.GetPolicyBinding>.
+Accepts a C<Google::Iam::V3::PolicyBindingsService::GetPolicyBindingRequest> object (or hashref) and returns a C<Google::Iam::V3::PolicyBindingResources::PolicyBinding> object.
+
+=item * B<update_policy_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.PolicyBindings.UpdatePolicyBinding>.
+Accepts a C<Google::Iam::V3::PolicyBindingsService::UpdatePolicyBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_policy_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.PolicyBindings.DeletePolicyBinding>.
+Accepts a C<Google::Iam::V3::PolicyBindingsService::DeletePolicyBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_policy_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.PolicyBindings.ListPolicyBindings>.
+Accepts a C<Google::Iam::V3::PolicyBindingsService::ListPolicyBindingsRequest> object (or hashref) and returns a C<Google::Iam::V3::PolicyBindingsService::ListPolicyBindingsResponse> object.
+
+=item * B<search_target_policy_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.v3.PolicyBindings.SearchTargetPolicyBindings>.
+Accepts a C<Google::Iam::V3::PolicyBindingsService::SearchTargetPolicyBindingsRequest> object (or hashref) and returns a C<Google::Iam::V3::PolicyBindingsService::SearchTargetPolicyBindingsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

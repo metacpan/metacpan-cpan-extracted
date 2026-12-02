@@ -1,6 +1,6 @@
 package Kubernetes::Comb;
 # ABSTRACT: A self-contained micro collection of Kubernetes parts as a live Perl instance
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 use Moo;
 
@@ -2091,7 +2091,7 @@ Kubernetes::Comb - A self-contained micro collection of Kubernetes parts as a li
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

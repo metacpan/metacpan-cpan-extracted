@@ -99,7 +99,18 @@ EOF
     # Field: legacy_redirection_state Type: 14 (.google.devtools.artifactregistry.v1.ProjectSettings.RedirectionState)
     # Field: pull_percent Type: 5 ()
 
-# Enum: ProjectSettings::RedirectionState
+# Enum: Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings::RedirectionState
+{
+    package Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings::RedirectionState;
+    use constant {
+        REDIRECTION_STATE_UNSPECIFIED => 0,
+        REDIRECTION_FROM_GCR_IO_DISABLED => 1,
+        REDIRECTION_FROM_GCR_IO_ENABLED => 2,
+        REDIRECTION_FROM_GCR_IO_FINALIZED => 3,
+        REDIRECTION_FROM_GCR_IO_ENABLED_AND_COPYING => 5,
+        REDIRECTION_FROM_GCR_IO_PARTIAL_AND_COPYING => 6,
+    };
+}
 our $ProjectSettings_REDIRECTION_STATE_UNSPECIFIED = 0;
 our $ProjectSettings_REDIRECTION_FROM_GCR_IO_DISABLED = 1;
 our $ProjectSettings_REDIRECTION_FROM_GCR_IO_ENABLED = 2;
@@ -191,21 +202,23 @@ partial redirection.
 
 =back
 
-=head3 Enum: ProjectSettings::RedirectionState
+=head3 Enum: Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings::RedirectionState
+
+Enum values are exposed as constants in C<Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings::RedirectionState> (e.g. C<Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings::RedirectionState::REDIRECTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REDIRECTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings::RedirectionState::REDIRECTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<REDIRECTION_FROM_GCR_IO_DISABLED> => C<1>
+=item * C<Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings::RedirectionState::REDIRECTION_FROM_GCR_IO_DISABLED> => C<1>
 
-=item * C<REDIRECTION_FROM_GCR_IO_ENABLED> => C<2>
+=item * C<Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings::RedirectionState::REDIRECTION_FROM_GCR_IO_ENABLED> => C<2>
 
-=item * C<REDIRECTION_FROM_GCR_IO_FINALIZED> => C<3>
+=item * C<Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings::RedirectionState::REDIRECTION_FROM_GCR_IO_FINALIZED> => C<3>
 
-=item * C<REDIRECTION_FROM_GCR_IO_ENABLED_AND_COPYING> => C<5>
+=item * C<Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings::RedirectionState::REDIRECTION_FROM_GCR_IO_ENABLED_AND_COPYING> => C<5>
 
-=item * C<REDIRECTION_FROM_GCR_IO_PARTIAL_AND_COPYING> => C<6>
+=item * C<Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings::RedirectionState::REDIRECTION_FROM_GCR_IO_PARTIAL_AND_COPYING> => C<6>
 
 =back
 

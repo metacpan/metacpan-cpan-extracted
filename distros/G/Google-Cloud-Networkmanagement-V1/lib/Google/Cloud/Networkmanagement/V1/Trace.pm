@@ -2408,6 +2408,24 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType ===
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType;
+    use constant {
+        LOAD_BALANCER_TYPE_UNSPECIFIED => 0,
+        HTTPS_ADVANCED_LOAD_BALANCER => 1,
+        HTTPS_LOAD_BALANCER => 2,
+        REGIONAL_HTTPS_LOAD_BALANCER => 3,
+        INTERNAL_HTTPS_LOAD_BALANCER => 4,
+        SSL_PROXY_LOAD_BALANCER => 5,
+        TCP_PROXY_LOAD_BALANCER => 6,
+        INTERNAL_TCP_PROXY_LOAD_BALANCER => 7,
+        NETWORK_LOAD_BALANCER => 8,
+        LEGACY_NETWORK_LOAD_BALANCER => 9,
+        TCP_UDP_INTERNAL_LOAD_BALANCER => 10,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Networkmanagement::V1::Trace::Trace ===
@@ -2462,7 +2480,61 @@ EOF
     # Field: dms_private_connection Type: 11 (.google.cloud.networkmanagement.v1.PrivateConnectionInfo)
     # Field: datastream_private_connection Type: 11 (.google.cloud.networkmanagement.v1.PrivateConnectionInfo)
 
-# Enum: Step::State
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::Step::State
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::Step::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        START_FROM_INSTANCE => 1,
+        START_FROM_INTERNET => 2,
+        START_FROM_GOOGLE_SERVICE => 27,
+        START_FROM_PRIVATE_NETWORK => 3,
+        START_FROM_GKE_MASTER => 21,
+        START_FROM_CLOUD_SQL_INSTANCE => 22,
+        START_FROM_GKE_POD => 39,
+        START_FROM_REDIS_INSTANCE => 32,
+        START_FROM_REDIS_CLUSTER => 33,
+        START_FROM_CLOUD_FUNCTION => 23,
+        START_FROM_APP_ENGINE_VERSION => 25,
+        START_FROM_CLOUD_RUN_REVISION => 26,
+        START_FROM_CLOUD_RUN_JOB => 50,
+        START_FROM_STORAGE_BUCKET => 29,
+        START_FROM_PSC_PUBLISHED_SERVICE => 30,
+        START_FROM_SERVERLESS_NEG => 31,
+        START_FROM_DMS_PRIVATE_CONNECTION => 48,
+        START_FROM_DATASTREAM_PRIVATE_CONNECTION => 49,
+        APPLY_INGRESS_FIREWALL_RULE => 4,
+        APPLY_EGRESS_FIREWALL_RULE => 5,
+        APPLY_ROUTE => 6,
+        APPLY_FORWARDING_RULE => 7,
+        ANALYZE_LOAD_BALANCER_BACKEND => 28,
+        SPOOFING_APPROVED => 8,
+        ARRIVE_AT_INSTANCE => 9,
+        ARRIVE_AT_INTERNAL_LOAD_BALANCER => 10,
+        ARRIVE_AT_EXTERNAL_LOAD_BALANCER => 11,
+        ARRIVE_AT_HYBRID_SUBNET => 38,
+        ARRIVE_AT_VPN_GATEWAY => 12,
+        ARRIVE_AT_VPN_TUNNEL => 13,
+        ARRIVE_AT_INTERCONNECT_ATTACHMENT => 37,
+        ARRIVE_AT_VPC_CONNECTOR => 24,
+        ARRIVE_AT_GKE_POD => 44,
+        DIRECT_VPC_EGRESS_CONNECTION => 35,
+        SERVERLESS_EXTERNAL_CONNECTION => 36,
+        NGFW_PACKET_INSPECTION => 47,
+        NAT => 14,
+        SKIP_GKE_POD_IP_MASQUERADING => 40,
+        SKIP_GKE_INGRESS_NETWORK_POLICY => 41,
+        SKIP_GKE_EGRESS_NETWORK_POLICY => 42,
+        APPLY_INGRESS_GKE_NETWORK_POLICY => 45,
+        APPLY_EGRESS_GKE_NETWORK_POLICY => 46,
+        PROXY_CONNECTION => 15,
+        DELIVER => 16,
+        DROP => 17,
+        FORWARD => 18,
+        ABORT => 19,
+        VIEWER_PERMISSION_MISSING => 20,
+    };
+}
 our $Step_STATE_UNSPECIFIED = 0;
 our $Step_START_FROM_INSTANCE = 1;
 our $Step_START_FROM_INTERNET = 2;
@@ -2527,7 +2599,15 @@ our $Step_VIEWER_PERMISSION_MISSING = 20;
     # Field: running Type: 8 ()
     # Field: status Type: 14 (.google.cloud.networkmanagement.v1.InstanceInfo.Status)
 
-# Enum: InstanceInfo::Status
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::InstanceInfo::Status
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::InstanceInfo::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        RUNNING => 1,
+        NOT_RUNNING => 2,
+    };
+}
 our $InstanceInfo_STATUS_UNSPECIFIED = 0;
 our $InstanceInfo_RUNNING = 1;
 our $InstanceInfo_NOT_RUNNING = 2;
@@ -2556,7 +2636,24 @@ our $InstanceInfo_NOT_RUNNING = 2;
     # Field: policy_priority Type: 5 ()
     # Field: target_type Type: 14 (.google.cloud.networkmanagement.v1.FirewallInfo.TargetType)
 
-# Enum: FirewallInfo::FirewallRuleType
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType;
+    use constant {
+        FIREWALL_RULE_TYPE_UNSPECIFIED => 0,
+        HIERARCHICAL_FIREWALL_POLICY_RULE => 1,
+        VPC_FIREWALL_RULE => 2,
+        IMPLIED_VPC_FIREWALL_RULE => 3,
+        SERVERLESS_VPC_ACCESS_MANAGED_FIREWALL_RULE => 4,
+        NETWORK_FIREWALL_POLICY_RULE => 5,
+        NETWORK_REGIONAL_FIREWALL_POLICY_RULE => 6,
+        SYSTEM_NETWORK_FIREWALL_POLICY_RULE => 7,
+        SYSTEM_REGIONAL_NETWORK_FIREWALL_POLICY_RULE => 8,
+        UNSUPPORTED_FIREWALL_POLICY_RULE => 100,
+        TRACKING_STATE => 101,
+        ANALYSIS_SKIPPED => 102,
+    };
+}
 our $FirewallInfo_FIREWALL_RULE_TYPE_UNSPECIFIED = 0;
 our $FirewallInfo_HIERARCHICAL_FIREWALL_POLICY_RULE = 1;
 our $FirewallInfo_VPC_FIREWALL_RULE = 2;
@@ -2570,7 +2667,15 @@ our $FirewallInfo_UNSUPPORTED_FIREWALL_POLICY_RULE = 100;
 our $FirewallInfo_TRACKING_STATE = 101;
 our $FirewallInfo_ANALYSIS_SKIPPED = 102;
 
-# Enum: FirewallInfo::TargetType
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::TargetType
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::TargetType;
+    use constant {
+        TARGET_TYPE_UNSPECIFIED => 0,
+        INSTANCES => 1,
+        INTERNAL_MANAGED_LB => 2,
+    };
+}
 our $FirewallInfo_TARGET_TYPE_UNSPECIFIED = 0;
 our $FirewallInfo_INSTANCES = 1;
 our $FirewallInfo_INTERNAL_MANAGED_LB = 2;
@@ -2602,7 +2707,21 @@ our $FirewallInfo_INTERNAL_MANAGED_LB = 2;
     # Field: originating_route_display_name Type: 9 ()
     # Field: ncc_hub_route_uri Type: 9 ()
 
-# Enum: RouteInfo::RouteType
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType;
+    use constant {
+        ROUTE_TYPE_UNSPECIFIED => 0,
+        SUBNET => 1,
+        STATIC => 2,
+        DYNAMIC => 3,
+        PEERING_SUBNET => 4,
+        PEERING_STATIC => 5,
+        PEERING_DYNAMIC => 6,
+        POLICY_BASED => 7,
+        ADVERTISED => 101,
+    };
+}
 our $RouteInfo_ROUTE_TYPE_UNSPECIFIED = 0;
 our $RouteInfo_SUBNET = 1;
 our $RouteInfo_STATIC = 2;
@@ -2613,7 +2732,26 @@ our $RouteInfo_PEERING_DYNAMIC = 6;
 our $RouteInfo_POLICY_BASED = 7;
 our $RouteInfo_ADVERTISED = 101;
 
-# Enum: RouteInfo::NextHopType
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType;
+    use constant {
+        NEXT_HOP_TYPE_UNSPECIFIED => 0,
+        NEXT_HOP_IP => 1,
+        NEXT_HOP_INSTANCE => 2,
+        NEXT_HOP_NETWORK => 3,
+        NEXT_HOP_PEERING => 4,
+        NEXT_HOP_INTERCONNECT => 5,
+        NEXT_HOP_VPN_TUNNEL => 6,
+        NEXT_HOP_VPN_GATEWAY => 7,
+        NEXT_HOP_INTERNET_GATEWAY => 8,
+        NEXT_HOP_BLACKHOLE => 9,
+        NEXT_HOP_ILB => 10,
+        NEXT_HOP_ROUTER_APPLIANCE => 11,
+        NEXT_HOP_NCC_HUB => 12,
+        SECURE_WEB_PROXY_GATEWAY => 13,
+    };
+}
 our $RouteInfo_NEXT_HOP_TYPE_UNSPECIFIED = 0;
 our $RouteInfo_NEXT_HOP_IP = 1;
 our $RouteInfo_NEXT_HOP_INSTANCE = 2;
@@ -2629,7 +2767,15 @@ our $RouteInfo_NEXT_HOP_ROUTER_APPLIANCE = 11;
 our $RouteInfo_NEXT_HOP_NCC_HUB = 12;
 our $RouteInfo_SECURE_WEB_PROXY_GATEWAY = 13;
 
-# Enum: RouteInfo::RouteScope
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteScope
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteScope;
+    use constant {
+        ROUTE_SCOPE_UNSPECIFIED => 0,
+        NETWORK => 1,
+        NCC_HUB => 2,
+    };
+}
 our $RouteInfo_ROUTE_SCOPE_UNSPECIFIED = 0;
 our $RouteInfo_NETWORK = 1;
 our $RouteInfo_NCC_HUB = 2;
@@ -2639,7 +2785,20 @@ our $RouteInfo_NCC_HUB = 2;
     # Field: source_ip Type: 9 ()
     # Field: google_service_type Type: 14 (.google.cloud.networkmanagement.v1.GoogleServiceInfo.GoogleServiceType)
 
-# Enum: GoogleServiceInfo::GoogleServiceType
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType;
+    use constant {
+        GOOGLE_SERVICE_TYPE_UNSPECIFIED => 0,
+        IAP => 1,
+        GFE_PROXY_OR_HEALTH_CHECK_PROBER => 2,
+        CLOUD_DNS => 3,
+        GOOGLE_API => 4,
+        GOOGLE_API_PSC => 5,
+        GOOGLE_API_VPC_SC => 6,
+        SERVERLESS_VPC_ACCESS => 7,
+    };
+}
 our $GoogleServiceInfo_GOOGLE_SERVICE_TYPE_UNSPECIFIED = 0;
 our $GoogleServiceInfo_IAP = 1;
 our $GoogleServiceInfo_GFE_PROXY_OR_HEALTH_CHECK_PROBER = 2;
@@ -2671,7 +2830,18 @@ our $GoogleServiceInfo_SERVERLESS_VPC_ACCESS = 7;
     # Field: backend_type Type: 14 (.google.cloud.networkmanagement.v1.LoadBalancerInfo.BackendType)
     # Field: backend_uri Type: 9 ()
 
-# Enum: LoadBalancerInfo::LoadBalancerType
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::LoadBalancerType
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::LoadBalancerType;
+    use constant {
+        LOAD_BALANCER_TYPE_UNSPECIFIED => 0,
+        INTERNAL_TCP_UDP => 1,
+        NETWORK_TCP_UDP => 2,
+        HTTP_PROXY => 3,
+        TCP_PROXY => 4,
+        SSL_PROXY => 5,
+    };
+}
 our $LoadBalancerInfo_LOAD_BALANCER_TYPE_UNSPECIFIED = 0;
 our $LoadBalancerInfo_INTERNAL_TCP_UDP = 1;
 our $LoadBalancerInfo_NETWORK_TCP_UDP = 2;
@@ -2679,7 +2849,16 @@ our $LoadBalancerInfo_HTTP_PROXY = 3;
 our $LoadBalancerInfo_TCP_PROXY = 4;
 our $LoadBalancerInfo_SSL_PROXY = 5;
 
-# Enum: LoadBalancerInfo::BackendType
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::BackendType
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::BackendType;
+    use constant {
+        BACKEND_TYPE_UNSPECIFIED => 0,
+        BACKEND_SERVICE => 1,
+        TARGET_POOL => 2,
+        TARGET_INSTANCE => 3,
+    };
+}
 our $LoadBalancerInfo_BACKEND_TYPE_UNSPECIFIED = 0;
 our $LoadBalancerInfo_BACKEND_SERVICE = 1;
 our $LoadBalancerInfo_TARGET_POOL = 2;
@@ -2693,7 +2872,15 @@ our $LoadBalancerInfo_TARGET_INSTANCE = 3;
     # Field: health_check_allowing_firewall_rules Type: 9 ()
     # Field: health_check_blocking_firewall_rules Type: 9 ()
 
-# Enum: LoadBalancerBackend::HealthCheckFirewallState
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackend::HealthCheckFirewallState
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackend::HealthCheckFirewallState;
+    use constant {
+        HEALTH_CHECK_FIREWALL_STATE_UNSPECIFIED => 0,
+        CONFIGURED => 1,
+        MISCONFIGURED => 2,
+    };
+}
 our $LoadBalancerBackend_HEALTH_CHECK_FIREWALL_STATE_UNSPECIFIED = 0;
 our $LoadBalancerBackend_CONFIGURED = 1;
 our $LoadBalancerBackend_MISCONFIGURED = 2;
@@ -2725,7 +2912,16 @@ our $LoadBalancerBackend_MISCONFIGURED = 2;
     # Field: region Type: 9 ()
     # Field: routing_type Type: 14 (.google.cloud.networkmanagement.v1.VpnTunnelInfo.RoutingType)
 
-# Enum: VpnTunnelInfo::RoutingType
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::VpnTunnelInfo::RoutingType
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::VpnTunnelInfo::RoutingType;
+    use constant {
+        ROUTING_TYPE_UNSPECIFIED => 0,
+        ROUTE_BASED => 1,
+        POLICY_BASED => 2,
+        DYNAMIC => 3,
+    };
+}
 our $VpnTunnelInfo_ROUTING_TYPE_UNSPECIFIED = 0;
 our $VpnTunnelInfo_ROUTE_BASED = 1;
 our $VpnTunnelInfo_POLICY_BASED = 2;
@@ -2741,7 +2937,17 @@ our $VpnTunnelInfo_DYNAMIC = 3;
     # Field: type Type: 14 (.google.cloud.networkmanagement.v1.InterconnectAttachmentInfo.Type)
     # Field: l2_attachment_matched_ip_address Type: 9 ()
 
-# Enum: InterconnectAttachmentInfo::Type
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::InterconnectAttachmentInfo::Type
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::InterconnectAttachmentInfo::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        DEDICATED => 1,
+        PARTNER => 2,
+        PARTNER_PROVIDER => 3,
+        L2_DEDICATED => 4,
+    };
+}
 our $InterconnectAttachmentInfo_TYPE_UNSPECIFIED = 0;
 our $InterconnectAttachmentInfo_DEDICATED = 1;
 our $InterconnectAttachmentInfo_PARTNER = 2;
@@ -2768,7 +2974,34 @@ our $InterconnectAttachmentInfo_L2_DEDICATED = 4;
     # Field: psc_google_api_target Type: 9 ()
     # Field: google_service_type Type: 14 (.google.cloud.networkmanagement.v1.DeliverInfo.GoogleServiceType)
 
-# Enum: DeliverInfo::Target
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target;
+    use constant {
+        TARGET_UNSPECIFIED => 0,
+        INSTANCE => 1,
+        INTERNET => 2,
+        GOOGLE_API => 3,
+        GKE_MASTER => 4,
+        CLOUD_SQL_INSTANCE => 5,
+        PSC_PUBLISHED_SERVICE => 6,
+        PSC_GOOGLE_API => 7,
+        PSC_VPC_SC => 8,
+        SERVERLESS_NEG => 9,
+        STORAGE_BUCKET => 10,
+        PRIVATE_NETWORK => 11,
+        CLOUD_FUNCTION => 12,
+        APP_ENGINE_VERSION => 13,
+        CLOUD_RUN_REVISION => 14,
+        GOOGLE_MANAGED_SERVICE => 15,
+        REDIS_INSTANCE => 16,
+        REDIS_CLUSTER => 17,
+        GKE_POD => 19,
+        CLOUD_RUN_JOB => 20,
+        DMS_PRIVATE_CONNECTION => 21,
+        DATASTREAM_PRIVATE_CONNECTION => 22,
+    };
+}
 our $DeliverInfo_TARGET_UNSPECIFIED = 0;
 our $DeliverInfo_INSTANCE = 1;
 our $DeliverInfo_INTERNET = 2;
@@ -2792,7 +3025,18 @@ our $DeliverInfo_CLOUD_RUN_JOB = 20;
 our $DeliverInfo_DMS_PRIVATE_CONNECTION = 21;
 our $DeliverInfo_DATASTREAM_PRIVATE_CONNECTION = 22;
 
-# Enum: DeliverInfo::GoogleServiceType
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::GoogleServiceType
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::GoogleServiceType;
+    use constant {
+        GOOGLE_SERVICE_TYPE_UNSPECIFIED => 0,
+        IAP => 1,
+        GFE_PROXY_OR_HEALTH_CHECK_PROBER => 2,
+        CLOUD_DNS => 3,
+        PRIVATE_GOOGLE_ACCESS => 4,
+        SERVERLESS_VPC_ACCESS => 5,
+    };
+}
 our $DeliverInfo_GOOGLE_SERVICE_TYPE_UNSPECIFIED = 0;
 our $DeliverInfo_IAP = 1;
 our $DeliverInfo_GFE_PROXY_OR_HEALTH_CHECK_PROBER = 2;
@@ -2806,7 +3050,23 @@ our $DeliverInfo_SERVERLESS_VPC_ACCESS = 5;
     # Field: resource_uri Type: 9 ()
     # Field: ip_address Type: 9 ()
 
-# Enum: ForwardInfo::Target
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target;
+    use constant {
+        TARGET_UNSPECIFIED => 0,
+        PEERING_VPC => 1,
+        VPN_GATEWAY => 2,
+        INTERCONNECT => 3,
+        GKE_MASTER => 4,
+        IMPORTED_CUSTOM_ROUTE_NEXT_HOP => 5,
+        CLOUD_SQL_INSTANCE => 6,
+        ANOTHER_PROJECT => 7,
+        NCC_HUB => 8,
+        ROUTER_APPLIANCE => 9,
+        SECURE_WEB_PROXY_GATEWAY => 10,
+    };
+}
 our $ForwardInfo_TARGET_UNSPECIFIED = 0;
 our $ForwardInfo_PEERING_VPC = 1;
 our $ForwardInfo_VPN_GATEWAY = 2;
@@ -2826,7 +3086,56 @@ our $ForwardInfo_SECURE_WEB_PROXY_GATEWAY = 10;
     # Field: ip_address Type: 9 ()
     # Field: projects_missing_permission Type: 9 ()
 
-# Enum: AbortInfo::Cause
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause;
+    use constant {
+        CAUSE_UNSPECIFIED => 0,
+        UNKNOWN_NETWORK => 1,
+        UNKNOWN_PROJECT => 3,
+        NO_EXTERNAL_IP => 7,
+        UNINTENDED_DESTINATION => 8,
+        SOURCE_ENDPOINT_NOT_FOUND => 11,
+        MISMATCHED_SOURCE_NETWORK => 12,
+        DESTINATION_ENDPOINT_NOT_FOUND => 13,
+        MISMATCHED_DESTINATION_NETWORK => 14,
+        UNKNOWN_IP => 2,
+        GOOGLE_MANAGED_SERVICE_UNKNOWN_IP => 32,
+        SOURCE_IP_ADDRESS_NOT_IN_SOURCE_NETWORK => 23,
+        PERMISSION_DENIED => 4,
+        PERMISSION_DENIED_NO_CLOUD_NAT_CONFIGS => 28,
+        PERMISSION_DENIED_NO_NEG_ENDPOINT_CONFIGS => 29,
+        PERMISSION_DENIED_NO_CLOUD_ROUTER_CONFIGS => 36,
+        NO_SOURCE_LOCATION => 5,
+        NO_SOURCE_GCP_NETWORK_LOCATION => 42,
+        NO_SOURCE_NON_GCP_NETWORK_LOCATION => 43,
+        NO_SOURCE_INTERNET_LOCATION => 44,
+        INVALID_ARGUMENT => 6,
+        TRACE_TOO_LONG => 9,
+        INTERNAL_ERROR => 10,
+        UNSUPPORTED => 15,
+        MISMATCHED_IP_VERSION => 16,
+        GKE_KONNECTIVITY_PROXY_UNSUPPORTED => 17,
+        RESOURCE_CONFIG_NOT_FOUND => 18,
+        VM_INSTANCE_CONFIG_NOT_FOUND => 24,
+        NETWORK_CONFIG_NOT_FOUND => 25,
+        FIREWALL_CONFIG_NOT_FOUND => 26,
+        ROUTE_CONFIG_NOT_FOUND => 27,
+        GOOGLE_MANAGED_SERVICE_AMBIGUOUS_PSC_ENDPOINT => 19,
+        GOOGLE_MANAGED_SERVICE_AMBIGUOUS_ENDPOINT => 39,
+        SOURCE_PSC_CLOUD_SQL_UNSUPPORTED => 20,
+        SOURCE_EXTERNAL_CLOUD_SQL_UNSUPPORTED => 45,
+        SOURCE_REDIS_CLUSTER_UNSUPPORTED => 34,
+        SOURCE_REDIS_INSTANCE_UNSUPPORTED => 35,
+        SOURCE_FORWARDING_RULE_UNSUPPORTED => 21,
+        NON_ROUTABLE_IP_ADDRESS => 22,
+        UNKNOWN_ISSUE_IN_GOOGLE_MANAGED_PROJECT => 30,
+        UNSUPPORTED_GOOGLE_MANAGED_PROJECT_CONFIG => 31,
+        NO_SERVERLESS_IP_RANGES => 37,
+        IP_VERSION_PROTOCOL_MISMATCH => 40,
+        GKE_POD_UNKNOWN_ENDPOINT_LOCATION => 41,
+    };
+}
 our $AbortInfo_CAUSE_UNSPECIFIED = 0;
 our $AbortInfo_UNKNOWN_NETWORK = 1;
 our $AbortInfo_UNKNOWN_PROJECT = 3;
@@ -2882,7 +3191,121 @@ our $AbortInfo_GKE_POD_UNKNOWN_ENDPOINT_LOCATION = 41;
     # Field: source_geolocation_code Type: 9 ()
     # Field: destination_geolocation_code Type: 9 ()
 
-# Enum: DropInfo::Cause
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause;
+    use constant {
+        CAUSE_UNSPECIFIED => 0,
+        UNKNOWN_EXTERNAL_ADDRESS => 1,
+        FOREIGN_IP_DISALLOWED => 2,
+        FIREWALL_RULE => 3,
+        NO_ROUTE => 4,
+        ROUTE_BLACKHOLE => 5,
+        ROUTE_WRONG_NETWORK => 6,
+        ROUTE_NEXT_HOP_IP_ADDRESS_NOT_RESOLVED => 42,
+        ROUTE_NEXT_HOP_RESOURCE_NOT_FOUND => 43,
+        ROUTE_NEXT_HOP_INSTANCE_WRONG_NETWORK => 49,
+        ROUTE_NEXT_HOP_INSTANCE_NON_PRIMARY_IP => 50,
+        ROUTE_NEXT_HOP_FORWARDING_RULE_IP_MISMATCH => 51,
+        ROUTE_NEXT_HOP_VPN_TUNNEL_NOT_ESTABLISHED => 52,
+        ROUTE_NEXT_HOP_FORWARDING_RULE_TYPE_INVALID => 53,
+        NO_ROUTE_FROM_INTERNET_TO_PRIVATE_IPV6_ADDRESS => 44,
+        NO_ROUTE_FROM_INTERNET_TO_PRIVATE_IPV4_ADDRESS => 109,
+        NO_ROUTE_FROM_EXTERNAL_IPV6_SOURCE_TO_PRIVATE_IPV6_ADDRESS => 98,
+        VPN_TUNNEL_LOCAL_SELECTOR_MISMATCH => 45,
+        VPN_TUNNEL_REMOTE_SELECTOR_MISMATCH => 46,
+        PRIVATE_TRAFFIC_TO_INTERNET => 7,
+        PRIVATE_GOOGLE_ACCESS_DISALLOWED => 8,
+        PRIVATE_GOOGLE_ACCESS_VIA_VPN_TUNNEL_UNSUPPORTED => 47,
+        NO_EXTERNAL_ADDRESS => 9,
+        UNKNOWN_INTERNAL_ADDRESS => 10,
+        FORWARDING_RULE_MISMATCH => 11,
+        FORWARDING_RULE_NO_INSTANCES => 12,
+        FIREWALL_BLOCKING_LOAD_BALANCER_BACKEND_HEALTH_CHECK => 13,
+        INGRESS_FIREWALL_TAGS_UNSUPPORTED_BY_DIRECT_VPC_EGRESS => 85,
+        INSTANCE_NOT_RUNNING => 14,
+        GKE_CLUSTER_NOT_RUNNING => 27,
+        GKE_POD_NOT_RUNNING => 103,
+        CLOUD_SQL_INSTANCE_NOT_RUNNING => 28,
+        REDIS_INSTANCE_NOT_RUNNING => 68,
+        REDIS_CLUSTER_NOT_RUNNING => 69,
+        TRAFFIC_TYPE_BLOCKED => 15,
+        GKE_MASTER_UNAUTHORIZED_ACCESS => 16,
+        CLOUD_SQL_INSTANCE_UNAUTHORIZED_ACCESS => 17,
+        DROPPED_INSIDE_GKE_SERVICE => 18,
+        DROPPED_INSIDE_CLOUD_SQL_SERVICE => 19,
+        DROPPED_INSIDE_DMS_PRIVATE_CONNECTION => 114,
+        DROPPED_INSIDE_DATASTREAM_PRIVATE_CONNECTION => 115,
+        GOOGLE_MANAGED_SERVICE_NO_PEERING => 20,
+        GOOGLE_MANAGED_SERVICE_NO_PSC_ENDPOINT => 38,
+        GKE_PSC_ENDPOINT_MISSING => 36,
+        CLOUD_SQL_INSTANCE_NO_IP_ADDRESS => 21,
+        GKE_CONTROL_PLANE_REGION_MISMATCH => 30,
+        PUBLIC_GKE_CONTROL_PLANE_TO_PRIVATE_DESTINATION => 31,
+        GKE_CONTROL_PLANE_NO_ROUTE => 32,
+        CLOUD_SQL_INSTANCE_NOT_CONFIGURED_FOR_EXTERNAL_TRAFFIC => 33,
+        PUBLIC_CLOUD_SQL_INSTANCE_TO_PRIVATE_DESTINATION => 34,
+        CLOUD_SQL_INSTANCE_NO_ROUTE => 35,
+        CLOUD_SQL_CONNECTOR_REQUIRED => 63,
+        CLOUD_FUNCTION_NOT_ACTIVE => 22,
+        VPC_CONNECTOR_NOT_SET => 23,
+        VPC_CONNECTOR_NOT_RUNNING => 24,
+        VPC_CONNECTOR_SERVERLESS_TRAFFIC_BLOCKED => 60,
+        VPC_CONNECTOR_HEALTH_CHECK_TRAFFIC_BLOCKED => 61,
+        FORWARDING_RULE_REGION_MISMATCH => 25,
+        PSC_CONNECTION_NOT_ACCEPTED => 26,
+        PSC_ENDPOINT_ACCESSED_FROM_PEERED_NETWORK => 41,
+        PSC_NEG_PRODUCER_ENDPOINT_NO_GLOBAL_ACCESS => 48,
+        PSC_NEG_PRODUCER_FORWARDING_RULE_MULTIPLE_PORTS => 54,
+        CLOUD_SQL_PSC_NEG_UNSUPPORTED => 58,
+        NO_NAT_SUBNETS_FOR_PSC_SERVICE_ATTACHMENT => 57,
+        PSC_TRANSITIVITY_NOT_PROPAGATED => 64,
+        HYBRID_NEG_NON_DYNAMIC_ROUTE_MATCHED => 55,
+        HYBRID_NEG_NON_LOCAL_DYNAMIC_ROUTE_MATCHED => 56,
+        CLOUD_RUN_REVISION_NOT_READY => 29,
+        CLOUD_RUN_JOB_NOT_READY => 113,
+        DROPPED_INSIDE_PSC_SERVICE_PRODUCER => 37,
+        LOAD_BALANCER_HAS_NO_PROXY_SUBNET => 39,
+        CLOUD_NAT_NO_ADDRESSES => 40,
+        ROUTING_LOOP => 59,
+        DROPPED_INSIDE_GOOGLE_MANAGED_SERVICE => 62,
+        LOAD_BALANCER_BACKEND_INVALID_NETWORK => 65,
+        BACKEND_SERVICE_NAMED_PORT_NOT_DEFINED => 66,
+        DESTINATION_IS_PRIVATE_NAT_IP_RANGE => 67,
+        DROPPED_INSIDE_REDIS_INSTANCE_SERVICE => 70,
+        REDIS_INSTANCE_UNSUPPORTED_PORT => 71,
+        REDIS_INSTANCE_CONNECTING_FROM_PUPI_ADDRESS => 72,
+        REDIS_INSTANCE_NO_ROUTE_TO_DESTINATION_NETWORK => 73,
+        REDIS_INSTANCE_NO_EXTERNAL_IP => 74,
+        REDIS_INSTANCE_UNSUPPORTED_PROTOCOL => 78,
+        DROPPED_INSIDE_REDIS_CLUSTER_SERVICE => 75,
+        REDIS_CLUSTER_UNSUPPORTED_PORT => 76,
+        REDIS_CLUSTER_NO_EXTERNAL_IP => 77,
+        REDIS_CLUSTER_UNSUPPORTED_PROTOCOL => 79,
+        NO_ADVERTISED_ROUTE_TO_GCP_DESTINATION => 80,
+        NO_TRAFFIC_SELECTOR_TO_GCP_DESTINATION => 81,
+        NO_KNOWN_ROUTE_FROM_PEERED_NETWORK_TO_DESTINATION => 82,
+        PRIVATE_NAT_TO_PSC_ENDPOINT_UNSUPPORTED => 83,
+        PSC_PORT_MAPPING_PORT_MISMATCH => 86,
+        PSC_PORT_MAPPING_WITHOUT_PSC_CONNECTION_UNSUPPORTED => 87,
+        UNSUPPORTED_ROUTE_MATCHED_FOR_NAT64_DESTINATION => 88,
+        TRAFFIC_FROM_HYBRID_ENDPOINT_TO_INTERNET_DISALLOWED => 89,
+        NO_MATCHING_NAT64_GATEWAY => 90,
+        NO_CONFIGURED_PRIVATE_NAT64_RULE => 107,
+        LOAD_BALANCER_BACKEND_IP_VERSION_MISMATCH => 96,
+        NO_KNOWN_ROUTE_FROM_NCC_NETWORK_TO_DESTINATION => 97,
+        CLOUD_NAT_PROTOCOL_UNSUPPORTED => 99,
+        L2_INTERCONNECT_UNSUPPORTED_PROTOCOL => 100,
+        L2_INTERCONNECT_UNSUPPORTED_PORT => 101,
+        L2_INTERCONNECT_DESTINATION_IP_MISMATCH => 102,
+        NCC_ROUTE_WITHIN_HYBRID_SUBNET_UNSUPPORTED => 104,
+        HYBRID_SUBNET_REGION_MISMATCH => 105,
+        HYBRID_SUBNET_NO_ROUTE => 106,
+        GKE_NETWORK_POLICY => 108,
+        NO_VALID_ROUTE_FROM_GOOGLE_MANAGED_NETWORK_TO_DESTINATION => 110,
+        PRIVATE_CONNECTION_NO_RUNNING_INSTANCE => 111,
+    };
+}
 our $DropInfo_CAUSE_UNSPECIFIED = 0;
 our $DropInfo_UNKNOWN_EXTERNAL_ADDRESS = 1;
 our $DropInfo_FOREIGN_IP_DISALLOWED = 2;
@@ -3012,7 +3435,20 @@ our $DropInfo_PRIVATE_CONNECTION_NO_RUNNING_INSTANCE = 111;
     # Field: reason Type: 14 (.google.cloud.networkmanagement.v1.IpMasqueradingSkippedInfo.Reason)
     # Field: non_masquerade_range Type: 9 ()
 
-# Enum: IpMasqueradingSkippedInfo::Reason
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason;
+    use constant {
+        REASON_UNSPECIFIED => 0,
+        DESTINATION_IP_IN_CONFIGURED_NON_MASQUERADE_RANGE => 1,
+        DESTINATION_IP_IN_DEFAULT_NON_MASQUERADE_RANGE => 2,
+        DESTINATION_ON_SAME_NODE => 3,
+        DEFAULT_SNAT_DISABLED => 4,
+        NO_MASQUERADING_FOR_IPV6 => 5,
+        POD_USES_NODE_NETWORK_NAMESPACE => 6,
+        NO_MASQUERADING_FOR_RETURN_PACKET => 7,
+    };
+}
 our $IpMasqueradingSkippedInfo_REASON_UNSPECIFIED = 0;
 our $IpMasqueradingSkippedInfo_DESTINATION_IP_IN_CONFIGURED_NON_MASQUERADE_RANGE = 1;
 our $IpMasqueradingSkippedInfo_DESTINATION_IP_IN_DEFAULT_NON_MASQUERADE_RANGE = 2;
@@ -3033,7 +3469,18 @@ our $IpMasqueradingSkippedInfo_NO_MASQUERADING_FOR_RETURN_PACKET = 7;
     # Fields for GkeNetworkPolicySkippedInfo
     # Field: reason Type: 14 (.google.cloud.networkmanagement.v1.GkeNetworkPolicySkippedInfo.Reason)
 
-# Enum: GkeNetworkPolicySkippedInfo::Reason
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::GkeNetworkPolicySkippedInfo::Reason
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::GkeNetworkPolicySkippedInfo::Reason;
+    use constant {
+        REASON_UNSPECIFIED => 0,
+        NETWORK_POLICY_DISABLED => 1,
+        INGRESS_SOURCE_ON_SAME_NODE => 2,
+        EGRESS_FROM_NODE_NETWORK_NAMESPACE_POD => 3,
+        NETWORK_POLICY_NOT_APPLIED_TO_RESPONSE_TRAFFIC => 4,
+        NETWORK_POLICY_ANALYSIS_UNSUPPORTED => 100,
+    };
+}
 our $GkeNetworkPolicySkippedInfo_REASON_UNSPECIFIED = 0;
 our $GkeNetworkPolicySkippedInfo_NETWORK_POLICY_DISABLED = 1;
 our $GkeNetworkPolicySkippedInfo_INGRESS_SOURCE_ON_SAME_NODE = 2;
@@ -3130,7 +3577,18 @@ our $GkeNetworkPolicySkippedInfo_NETWORK_POLICY_ANALYSIS_UNSUPPORTED = 100;
     # Field: nat_gateway_name Type: 9 ()
     # Field: cloud_nat_gateway_type Type: 14 (.google.cloud.networkmanagement.v1.NatInfo.CloudNatGatewayType)
 
-# Enum: NatInfo::Type
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::NatInfo::Type
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::NatInfo::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        INTERNAL_TO_EXTERNAL => 1,
+        EXTERNAL_TO_INTERNAL => 2,
+        CLOUD_NAT => 3,
+        PRIVATE_SERVICE_CONNECT => 4,
+        GKE_POD_IP_MASQUERADING => 5,
+    };
+}
 our $NatInfo_TYPE_UNSPECIFIED = 0;
 our $NatInfo_INTERNAL_TO_EXTERNAL = 1;
 our $NatInfo_EXTERNAL_TO_INTERNAL = 2;
@@ -3138,7 +3596,18 @@ our $NatInfo_CLOUD_NAT = 3;
 our $NatInfo_PRIVATE_SERVICE_CONNECT = 4;
 our $NatInfo_GKE_POD_IP_MASQUERADING = 5;
 
-# Enum: NatInfo::CloudNatGatewayType
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::NatInfo::CloudNatGatewayType
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::NatInfo::CloudNatGatewayType;
+    use constant {
+        CLOUD_NAT_GATEWAY_TYPE_UNSPECIFIED => 0,
+        PUBLIC_NAT44 => 1,
+        PUBLIC_NAT64 => 2,
+        PRIVATE_NAT_NCC => 3,
+        PRIVATE_NAT_HYBRID => 4,
+        PRIVATE_NAT64 => 5,
+    };
+}
 our $NatInfo_CLOUD_NAT_GATEWAY_TYPE_UNSPECIFIED = 0;
 our $NatInfo_PUBLIC_NAT44 = 1;
 our $NatInfo_PUBLIC_NAT64 = 2;
@@ -3173,7 +3642,17 @@ our $NatInfo_PRIVATE_NAT64 = 5;
     # Field: health_check_uri Type: 9 ()
     # Field: health_check_firewalls_config_state Type: 14 (.google.cloud.networkmanagement.v1.LoadBalancerBackendInfo.HealthCheckFirewallsConfigState)
 
-# Enum: LoadBalancerBackendInfo::HealthCheckFirewallsConfigState
+# Enum: Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackendInfo::HealthCheckFirewallsConfigState
+{
+    package Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackendInfo::HealthCheckFirewallsConfigState;
+    use constant {
+        HEALTH_CHECK_FIREWALLS_CONFIG_STATE_UNSPECIFIED => 0,
+        FIREWALLS_CONFIGURED => 1,
+        FIREWALLS_PARTIALLY_CONFIGURED => 2,
+        FIREWALLS_NOT_CONFIGURED => 3,
+        FIREWALLS_UNSUPPORTED => 4,
+    };
+}
 our $LoadBalancerBackendInfo_HEALTH_CHECK_FIREWALLS_CONFIG_STATE_UNSPECIFIED = 0;
 our $LoadBalancerBackendInfo_FIREWALLS_CONFIGURED = 1;
 our $LoadBalancerBackendInfo_FIREWALLS_PARTIALLY_CONFIGURED = 2;
@@ -3231,6 +3710,38 @@ Google::Cloud::Networkmanagement::V1::Trace - Compiled Protocol Buffers messages
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networkmanagement/v1/trace.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType::LOAD_BALANCER_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType::LOAD_BALANCER_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType::HTTPS_ADVANCED_LOAD_BALANCER> => C<1>
+
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType::HTTPS_LOAD_BALANCER> => C<2>
+
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType::REGIONAL_HTTPS_LOAD_BALANCER> => C<3>
+
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType::INTERNAL_HTTPS_LOAD_BALANCER> => C<4>
+
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType::SSL_PROXY_LOAD_BALANCER> => C<5>
+
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType::TCP_PROXY_LOAD_BALANCER> => C<6>
+
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType::INTERNAL_TCP_PROXY_LOAD_BALANCER> => C<7>
+
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType::NETWORK_LOAD_BALANCER> => C<8>
+
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType::LEGACY_NETWORK_LOAD_BALANCER> => C<9>
+
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerType::TCP_UDP_INTERNAL_LOAD_BALANCER> => C<10>
+
+=back
 
 =head1 MESSAGES
 
@@ -3562,107 +4073,109 @@ Display information of a Datastream Private Connection.
 
 =back
 
-=head3 Enum: Step::State
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::Step::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::Step::State> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<START_FROM_INSTANCE> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_INSTANCE> => C<1>
 
-=item * C<START_FROM_INTERNET> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_INTERNET> => C<2>
 
-=item * C<START_FROM_GOOGLE_SERVICE> => C<27>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_GOOGLE_SERVICE> => C<27>
 
-=item * C<START_FROM_PRIVATE_NETWORK> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_PRIVATE_NETWORK> => C<3>
 
-=item * C<START_FROM_GKE_MASTER> => C<21>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_GKE_MASTER> => C<21>
 
-=item * C<START_FROM_CLOUD_SQL_INSTANCE> => C<22>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_CLOUD_SQL_INSTANCE> => C<22>
 
-=item * C<START_FROM_GKE_POD> => C<39>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_GKE_POD> => C<39>
 
-=item * C<START_FROM_REDIS_INSTANCE> => C<32>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_REDIS_INSTANCE> => C<32>
 
-=item * C<START_FROM_REDIS_CLUSTER> => C<33>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_REDIS_CLUSTER> => C<33>
 
-=item * C<START_FROM_CLOUD_FUNCTION> => C<23>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_CLOUD_FUNCTION> => C<23>
 
-=item * C<START_FROM_APP_ENGINE_VERSION> => C<25>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_APP_ENGINE_VERSION> => C<25>
 
-=item * C<START_FROM_CLOUD_RUN_REVISION> => C<26>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_CLOUD_RUN_REVISION> => C<26>
 
-=item * C<START_FROM_CLOUD_RUN_JOB> => C<50>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_CLOUD_RUN_JOB> => C<50>
 
-=item * C<START_FROM_STORAGE_BUCKET> => C<29>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_STORAGE_BUCKET> => C<29>
 
-=item * C<START_FROM_PSC_PUBLISHED_SERVICE> => C<30>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_PSC_PUBLISHED_SERVICE> => C<30>
 
-=item * C<START_FROM_SERVERLESS_NEG> => C<31>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_SERVERLESS_NEG> => C<31>
 
-=item * C<START_FROM_DMS_PRIVATE_CONNECTION> => C<48>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_DMS_PRIVATE_CONNECTION> => C<48>
 
-=item * C<START_FROM_DATASTREAM_PRIVATE_CONNECTION> => C<49>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::START_FROM_DATASTREAM_PRIVATE_CONNECTION> => C<49>
 
-=item * C<APPLY_INGRESS_FIREWALL_RULE> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::APPLY_INGRESS_FIREWALL_RULE> => C<4>
 
-=item * C<APPLY_EGRESS_FIREWALL_RULE> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::APPLY_EGRESS_FIREWALL_RULE> => C<5>
 
-=item * C<APPLY_ROUTE> => C<6>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::APPLY_ROUTE> => C<6>
 
-=item * C<APPLY_FORWARDING_RULE> => C<7>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::APPLY_FORWARDING_RULE> => C<7>
 
-=item * C<ANALYZE_LOAD_BALANCER_BACKEND> => C<28>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::ANALYZE_LOAD_BALANCER_BACKEND> => C<28>
 
-=item * C<SPOOFING_APPROVED> => C<8>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::SPOOFING_APPROVED> => C<8>
 
-=item * C<ARRIVE_AT_INSTANCE> => C<9>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::ARRIVE_AT_INSTANCE> => C<9>
 
-=item * C<ARRIVE_AT_INTERNAL_LOAD_BALANCER> => C<10>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::ARRIVE_AT_INTERNAL_LOAD_BALANCER> => C<10>
 
-=item * C<ARRIVE_AT_EXTERNAL_LOAD_BALANCER> => C<11>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::ARRIVE_AT_EXTERNAL_LOAD_BALANCER> => C<11>
 
-=item * C<ARRIVE_AT_HYBRID_SUBNET> => C<38>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::ARRIVE_AT_HYBRID_SUBNET> => C<38>
 
-=item * C<ARRIVE_AT_VPN_GATEWAY> => C<12>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::ARRIVE_AT_VPN_GATEWAY> => C<12>
 
-=item * C<ARRIVE_AT_VPN_TUNNEL> => C<13>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::ARRIVE_AT_VPN_TUNNEL> => C<13>
 
-=item * C<ARRIVE_AT_INTERCONNECT_ATTACHMENT> => C<37>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::ARRIVE_AT_INTERCONNECT_ATTACHMENT> => C<37>
 
-=item * C<ARRIVE_AT_VPC_CONNECTOR> => C<24>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::ARRIVE_AT_VPC_CONNECTOR> => C<24>
 
-=item * C<ARRIVE_AT_GKE_POD> => C<44>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::ARRIVE_AT_GKE_POD> => C<44>
 
-=item * C<DIRECT_VPC_EGRESS_CONNECTION> => C<35>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::DIRECT_VPC_EGRESS_CONNECTION> => C<35>
 
-=item * C<SERVERLESS_EXTERNAL_CONNECTION> => C<36>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::SERVERLESS_EXTERNAL_CONNECTION> => C<36>
 
-=item * C<NGFW_PACKET_INSPECTION> => C<47>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::NGFW_PACKET_INSPECTION> => C<47>
 
-=item * C<NAT> => C<14>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::NAT> => C<14>
 
-=item * C<SKIP_GKE_POD_IP_MASQUERADING> => C<40>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::SKIP_GKE_POD_IP_MASQUERADING> => C<40>
 
-=item * C<SKIP_GKE_INGRESS_NETWORK_POLICY> => C<41>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::SKIP_GKE_INGRESS_NETWORK_POLICY> => C<41>
 
-=item * C<SKIP_GKE_EGRESS_NETWORK_POLICY> => C<42>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::SKIP_GKE_EGRESS_NETWORK_POLICY> => C<42>
 
-=item * C<APPLY_INGRESS_GKE_NETWORK_POLICY> => C<45>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::APPLY_INGRESS_GKE_NETWORK_POLICY> => C<45>
 
-=item * C<APPLY_EGRESS_GKE_NETWORK_POLICY> => C<46>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::APPLY_EGRESS_GKE_NETWORK_POLICY> => C<46>
 
-=item * C<PROXY_CONNECTION> => C<15>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::PROXY_CONNECTION> => C<15>
 
-=item * C<DELIVER> => C<16>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::DELIVER> => C<16>
 
-=item * C<DROP> => C<17>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::DROP> => C<17>
 
-=item * C<FORWARD> => C<18>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::FORWARD> => C<18>
 
-=item * C<ABORT> => C<19>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::ABORT> => C<19>
 
-=item * C<VIEWER_PERMISSION_MISSING> => C<20>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::Step::State::VIEWER_PERMISSION_MISSING> => C<20>
 
 =back
 
@@ -3749,15 +4262,17 @@ The status of the instance.
 
 =back
 
-=head3 Enum: InstanceInfo::Status
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::InstanceInfo::Status
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::InstanceInfo::Status> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::InstanceInfo::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::InstanceInfo::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::InstanceInfo::Status::RUNNING> => C<1>
 
-=item * C<NOT_RUNNING> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::InstanceInfo::Status::NOT_RUNNING> => C<2>
 
 =back
 
@@ -3914,45 +4429,49 @@ Target type of the firewall rule.
 
 =back
 
-=head3 Enum: FirewallInfo::FirewallRuleType
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::FIREWALL_RULE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FIREWALL_RULE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::FIREWALL_RULE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<HIERARCHICAL_FIREWALL_POLICY_RULE> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::HIERARCHICAL_FIREWALL_POLICY_RULE> => C<1>
 
-=item * C<VPC_FIREWALL_RULE> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::VPC_FIREWALL_RULE> => C<2>
 
-=item * C<IMPLIED_VPC_FIREWALL_RULE> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::IMPLIED_VPC_FIREWALL_RULE> => C<3>
 
-=item * C<SERVERLESS_VPC_ACCESS_MANAGED_FIREWALL_RULE> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::SERVERLESS_VPC_ACCESS_MANAGED_FIREWALL_RULE> => C<4>
 
-=item * C<NETWORK_FIREWALL_POLICY_RULE> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::NETWORK_FIREWALL_POLICY_RULE> => C<5>
 
-=item * C<NETWORK_REGIONAL_FIREWALL_POLICY_RULE> => C<6>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::NETWORK_REGIONAL_FIREWALL_POLICY_RULE> => C<6>
 
-=item * C<SYSTEM_NETWORK_FIREWALL_POLICY_RULE> => C<7>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::SYSTEM_NETWORK_FIREWALL_POLICY_RULE> => C<7>
 
-=item * C<SYSTEM_REGIONAL_NETWORK_FIREWALL_POLICY_RULE> => C<8>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::SYSTEM_REGIONAL_NETWORK_FIREWALL_POLICY_RULE> => C<8>
 
-=item * C<UNSUPPORTED_FIREWALL_POLICY_RULE> => C<100>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::UNSUPPORTED_FIREWALL_POLICY_RULE> => C<100>
 
-=item * C<TRACKING_STATE> => C<101>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::TRACKING_STATE> => C<101>
 
-=item * C<ANALYSIS_SKIPPED> => C<102>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::FirewallRuleType::ANALYSIS_SKIPPED> => C<102>
 
 =back
 
-=head3 Enum: FirewallInfo::TargetType
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::TargetType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::TargetType> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::TargetType::TARGET_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TARGET_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::TargetType::TARGET_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INSTANCES> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::TargetType::INSTANCES> => C<1>
 
-=item * C<INTERNAL_MANAGED_LB> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::FirewallInfo::TargetType::INTERNAL_MANAGED_LB> => C<2>
 
 =back
 
@@ -4141,73 +4660,79 @@ Format:
 
 =back
 
-=head3 Enum: RouteInfo::RouteType
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType::ROUTE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROUTE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType::ROUTE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SUBNET> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType::SUBNET> => C<1>
 
-=item * C<STATIC> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType::STATIC> => C<2>
 
-=item * C<DYNAMIC> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType::DYNAMIC> => C<3>
 
-=item * C<PEERING_SUBNET> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType::PEERING_SUBNET> => C<4>
 
-=item * C<PEERING_STATIC> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType::PEERING_STATIC> => C<5>
 
-=item * C<PEERING_DYNAMIC> => C<6>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType::PEERING_DYNAMIC> => C<6>
 
-=item * C<POLICY_BASED> => C<7>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType::POLICY_BASED> => C<7>
 
-=item * C<ADVERTISED> => C<101>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteType::ADVERTISED> => C<101>
 
 =back
 
-=head3 Enum: RouteInfo::NextHopType
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NEXT_HOP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NEXT_HOP_IP> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_IP> => C<1>
 
-=item * C<NEXT_HOP_INSTANCE> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_INSTANCE> => C<2>
 
-=item * C<NEXT_HOP_NETWORK> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_NETWORK> => C<3>
 
-=item * C<NEXT_HOP_PEERING> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_PEERING> => C<4>
 
-=item * C<NEXT_HOP_INTERCONNECT> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_INTERCONNECT> => C<5>
 
-=item * C<NEXT_HOP_VPN_TUNNEL> => C<6>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_VPN_TUNNEL> => C<6>
 
-=item * C<NEXT_HOP_VPN_GATEWAY> => C<7>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_VPN_GATEWAY> => C<7>
 
-=item * C<NEXT_HOP_INTERNET_GATEWAY> => C<8>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_INTERNET_GATEWAY> => C<8>
 
-=item * C<NEXT_HOP_BLACKHOLE> => C<9>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_BLACKHOLE> => C<9>
 
-=item * C<NEXT_HOP_ILB> => C<10>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_ILB> => C<10>
 
-=item * C<NEXT_HOP_ROUTER_APPLIANCE> => C<11>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_ROUTER_APPLIANCE> => C<11>
 
-=item * C<NEXT_HOP_NCC_HUB> => C<12>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::NEXT_HOP_NCC_HUB> => C<12>
 
-=item * C<SECURE_WEB_PROXY_GATEWAY> => C<13>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::NextHopType::SECURE_WEB_PROXY_GATEWAY> => C<13>
 
 =back
 
-=head3 Enum: RouteInfo::RouteScope
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteScope
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteScope> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteScope::ROUTE_SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROUTE_SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteScope::ROUTE_SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<NETWORK> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteScope::NETWORK> => C<1>
 
-=item * C<NCC_HUB> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::RouteInfo::RouteScope::NCC_HUB> => C<2>
 
 =back
 
@@ -4239,25 +4764,27 @@ Recognized type of a Google Service.
 
 =back
 
-=head3 Enum: GoogleServiceInfo::GoogleServiceType
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType::GOOGLE_SERVICE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GOOGLE_SERVICE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType::GOOGLE_SERVICE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IAP> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType::IAP> => C<1>
 
-=item * C<GFE_PROXY_OR_HEALTH_CHECK_PROBER> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType::GFE_PROXY_OR_HEALTH_CHECK_PROBER> => C<2>
 
-=item * C<CLOUD_DNS> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType::CLOUD_DNS> => C<3>
 
-=item * C<GOOGLE_API> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType::GOOGLE_API> => C<4>
 
-=item * C<GOOGLE_API_PSC> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType::GOOGLE_API_PSC> => C<5>
 
-=item * C<GOOGLE_API_VPC_SC> => C<6>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType::GOOGLE_API_VPC_SC> => C<6>
 
-=item * C<SERVERLESS_VPC_ACCESS> => C<7>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GoogleServiceInfo::GoogleServiceType::SERVERLESS_VPC_ACCESS> => C<7>
 
 =back
 
@@ -4395,35 +4922,39 @@ Format:
 
 =back
 
-=head3 Enum: LoadBalancerInfo::LoadBalancerType
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::LoadBalancerType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::LoadBalancerType> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::LoadBalancerType::LOAD_BALANCER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOAD_BALANCER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::LoadBalancerType::LOAD_BALANCER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INTERNAL_TCP_UDP> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::LoadBalancerType::INTERNAL_TCP_UDP> => C<1>
 
-=item * C<NETWORK_TCP_UDP> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::LoadBalancerType::NETWORK_TCP_UDP> => C<2>
 
-=item * C<HTTP_PROXY> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::LoadBalancerType::HTTP_PROXY> => C<3>
 
-=item * C<TCP_PROXY> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::LoadBalancerType::TCP_PROXY> => C<4>
 
-=item * C<SSL_PROXY> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::LoadBalancerType::SSL_PROXY> => C<5>
 
 =back
 
-=head3 Enum: LoadBalancerInfo::BackendType
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::BackendType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::BackendType> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::BackendType::BACKEND_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKEND_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::BackendType::BACKEND_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BACKEND_SERVICE> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::BackendType::BACKEND_SERVICE> => C<1>
 
-=item * C<TARGET_POOL> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::BackendType::TARGET_POOL> => C<2>
 
-=item * C<TARGET_INSTANCE> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerInfo::BackendType::TARGET_INSTANCE> => C<3>
 
 =back
 
@@ -4477,15 +5008,17 @@ A list of firewall rule URIs blocking probes from health check IP ranges.
 
 =back
 
-=head3 Enum: LoadBalancerBackend::HealthCheckFirewallState
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackend::HealthCheckFirewallState
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackend::HealthCheckFirewallState> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackend::HealthCheckFirewallState::HEALTH_CHECK_FIREWALL_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HEALTH_CHECK_FIREWALL_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackend::HealthCheckFirewallState::HEALTH_CHECK_FIREWALL_STATE_UNSPECIFIED> => C<0>
 
-=item * C<CONFIGURED> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackend::HealthCheckFirewallState::CONFIGURED> => C<1>
 
-=item * C<MISCONFIGURED> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackend::HealthCheckFirewallState::MISCONFIGURED> => C<2>
 
 =back
 
@@ -4654,17 +5187,19 @@ Type of the routing policy.
 
 =back
 
-=head3 Enum: VpnTunnelInfo::RoutingType
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::VpnTunnelInfo::RoutingType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::VpnTunnelInfo::RoutingType> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::VpnTunnelInfo::RoutingType::ROUTING_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROUTING_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::VpnTunnelInfo::RoutingType::ROUTING_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ROUTE_BASED> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::VpnTunnelInfo::RoutingType::ROUTE_BASED> => C<1>
 
-=item * C<POLICY_BASED> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::VpnTunnelInfo::RoutingType::POLICY_BASED> => C<2>
 
-=item * C<DYNAMIC> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::VpnTunnelInfo::RoutingType::DYNAMIC> => C<3>
 
 =back
 
@@ -4727,19 +5262,21 @@ Appliance IP address that was matched for L2_DEDICATED attachments.
 
 =back
 
-=head3 Enum: InterconnectAttachmentInfo::Type
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::InterconnectAttachmentInfo::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::InterconnectAttachmentInfo::Type> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::InterconnectAttachmentInfo::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::InterconnectAttachmentInfo::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DEDICATED> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::InterconnectAttachmentInfo::Type::DEDICATED> => C<1>
 
-=item * C<PARTNER> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::InterconnectAttachmentInfo::Type::PARTNER> => C<2>
 
-=item * C<PARTNER_PROVIDER> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::InterconnectAttachmentInfo::Type::PARTNER_PROVIDER> => C<3>
 
-=item * C<L2_DEDICATED> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::InterconnectAttachmentInfo::Type::L2_DEDICATED> => C<4>
 
 =back
 
@@ -4860,71 +5397,75 @@ applicable).
 
 =back
 
-=head3 Enum: DeliverInfo::Target
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::TARGET_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TARGET_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::TARGET_UNSPECIFIED> => C<0>
 
-=item * C<INSTANCE> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::INSTANCE> => C<1>
 
-=item * C<INTERNET> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::INTERNET> => C<2>
 
-=item * C<GOOGLE_API> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::GOOGLE_API> => C<3>
 
-=item * C<GKE_MASTER> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::GKE_MASTER> => C<4>
 
-=item * C<CLOUD_SQL_INSTANCE> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::CLOUD_SQL_INSTANCE> => C<5>
 
-=item * C<PSC_PUBLISHED_SERVICE> => C<6>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::PSC_PUBLISHED_SERVICE> => C<6>
 
-=item * C<PSC_GOOGLE_API> => C<7>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::PSC_GOOGLE_API> => C<7>
 
-=item * C<PSC_VPC_SC> => C<8>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::PSC_VPC_SC> => C<8>
 
-=item * C<SERVERLESS_NEG> => C<9>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::SERVERLESS_NEG> => C<9>
 
-=item * C<STORAGE_BUCKET> => C<10>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::STORAGE_BUCKET> => C<10>
 
-=item * C<PRIVATE_NETWORK> => C<11>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::PRIVATE_NETWORK> => C<11>
 
-=item * C<CLOUD_FUNCTION> => C<12>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::CLOUD_FUNCTION> => C<12>
 
-=item * C<APP_ENGINE_VERSION> => C<13>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::APP_ENGINE_VERSION> => C<13>
 
-=item * C<CLOUD_RUN_REVISION> => C<14>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::CLOUD_RUN_REVISION> => C<14>
 
-=item * C<GOOGLE_MANAGED_SERVICE> => C<15>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::GOOGLE_MANAGED_SERVICE> => C<15>
 
-=item * C<REDIS_INSTANCE> => C<16>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::REDIS_INSTANCE> => C<16>
 
-=item * C<REDIS_CLUSTER> => C<17>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::REDIS_CLUSTER> => C<17>
 
-=item * C<GKE_POD> => C<19>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::GKE_POD> => C<19>
 
-=item * C<CLOUD_RUN_JOB> => C<20>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::CLOUD_RUN_JOB> => C<20>
 
-=item * C<DMS_PRIVATE_CONNECTION> => C<21>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::DMS_PRIVATE_CONNECTION> => C<21>
 
-=item * C<DATASTREAM_PRIVATE_CONNECTION> => C<22>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::Target::DATASTREAM_PRIVATE_CONNECTION> => C<22>
 
 =back
 
-=head3 Enum: DeliverInfo::GoogleServiceType
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::GoogleServiceType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::GoogleServiceType> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::GoogleServiceType::GOOGLE_SERVICE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GOOGLE_SERVICE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::GoogleServiceType::GOOGLE_SERVICE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IAP> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::GoogleServiceType::IAP> => C<1>
 
-=item * C<GFE_PROXY_OR_HEALTH_CHECK_PROBER> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::GoogleServiceType::GFE_PROXY_OR_HEALTH_CHECK_PROBER> => C<2>
 
-=item * C<CLOUD_DNS> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::GoogleServiceType::CLOUD_DNS> => C<3>
 
-=item * C<PRIVATE_GOOGLE_ACCESS> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::GoogleServiceType::PRIVATE_GOOGLE_ACCESS> => C<4>
 
-=item * C<SERVERLESS_VPC_ACCESS> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DeliverInfo::GoogleServiceType::SERVERLESS_VPC_ACCESS> => C<5>
 
 =back
 
@@ -4963,31 +5504,33 @@ IP address of the target (if applicable).
 
 =back
 
-=head3 Enum: ForwardInfo::Target
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target::TARGET_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TARGET_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target::TARGET_UNSPECIFIED> => C<0>
 
-=item * C<PEERING_VPC> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target::PEERING_VPC> => C<1>
 
-=item * C<VPN_GATEWAY> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target::VPN_GATEWAY> => C<2>
 
-=item * C<INTERCONNECT> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target::INTERCONNECT> => C<3>
 
-=item * C<GKE_MASTER> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target::GKE_MASTER> => C<4>
 
-=item * C<IMPORTED_CUSTOM_ROUTE_NEXT_HOP> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target::IMPORTED_CUSTOM_ROUTE_NEXT_HOP> => C<5>
 
-=item * C<CLOUD_SQL_INSTANCE> => C<6>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target::CLOUD_SQL_INSTANCE> => C<6>
 
-=item * C<ANOTHER_PROJECT> => C<7>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target::ANOTHER_PROJECT> => C<7>
 
-=item * C<NCC_HUB> => C<8>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target::NCC_HUB> => C<8>
 
-=item * C<ROUTER_APPLIANCE> => C<9>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target::ROUTER_APPLIANCE> => C<9>
 
-=item * C<SECURE_WEB_PROXY_GATEWAY> => C<10>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::ForwardInfo::Target::SECURE_WEB_PROXY_GATEWAY> => C<10>
 
 =back
 
@@ -5032,97 +5575,99 @@ In this case, analysis is aborted with the PERMISSION_DENIED cause.
 
 =back
 
-=head3 Enum: AbortInfo::Cause
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::CAUSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CAUSE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::CAUSE_UNSPECIFIED> => C<0>
 
-=item * C<UNKNOWN_NETWORK> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::UNKNOWN_NETWORK> => C<1>
 
-=item * C<UNKNOWN_PROJECT> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::UNKNOWN_PROJECT> => C<3>
 
-=item * C<NO_EXTERNAL_IP> => C<7>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::NO_EXTERNAL_IP> => C<7>
 
-=item * C<UNINTENDED_DESTINATION> => C<8>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::UNINTENDED_DESTINATION> => C<8>
 
-=item * C<SOURCE_ENDPOINT_NOT_FOUND> => C<11>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::SOURCE_ENDPOINT_NOT_FOUND> => C<11>
 
-=item * C<MISMATCHED_SOURCE_NETWORK> => C<12>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::MISMATCHED_SOURCE_NETWORK> => C<12>
 
-=item * C<DESTINATION_ENDPOINT_NOT_FOUND> => C<13>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::DESTINATION_ENDPOINT_NOT_FOUND> => C<13>
 
-=item * C<MISMATCHED_DESTINATION_NETWORK> => C<14>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::MISMATCHED_DESTINATION_NETWORK> => C<14>
 
-=item * C<UNKNOWN_IP> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::UNKNOWN_IP> => C<2>
 
-=item * C<GOOGLE_MANAGED_SERVICE_UNKNOWN_IP> => C<32>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::GOOGLE_MANAGED_SERVICE_UNKNOWN_IP> => C<32>
 
-=item * C<SOURCE_IP_ADDRESS_NOT_IN_SOURCE_NETWORK> => C<23>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::SOURCE_IP_ADDRESS_NOT_IN_SOURCE_NETWORK> => C<23>
 
-=item * C<PERMISSION_DENIED> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::PERMISSION_DENIED> => C<4>
 
-=item * C<PERMISSION_DENIED_NO_CLOUD_NAT_CONFIGS> => C<28>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::PERMISSION_DENIED_NO_CLOUD_NAT_CONFIGS> => C<28>
 
-=item * C<PERMISSION_DENIED_NO_NEG_ENDPOINT_CONFIGS> => C<29>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::PERMISSION_DENIED_NO_NEG_ENDPOINT_CONFIGS> => C<29>
 
-=item * C<PERMISSION_DENIED_NO_CLOUD_ROUTER_CONFIGS> => C<36>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::PERMISSION_DENIED_NO_CLOUD_ROUTER_CONFIGS> => C<36>
 
-=item * C<NO_SOURCE_LOCATION> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::NO_SOURCE_LOCATION> => C<5>
 
-=item * C<NO_SOURCE_GCP_NETWORK_LOCATION> => C<42>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::NO_SOURCE_GCP_NETWORK_LOCATION> => C<42>
 
-=item * C<NO_SOURCE_NON_GCP_NETWORK_LOCATION> => C<43>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::NO_SOURCE_NON_GCP_NETWORK_LOCATION> => C<43>
 
-=item * C<NO_SOURCE_INTERNET_LOCATION> => C<44>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::NO_SOURCE_INTERNET_LOCATION> => C<44>
 
-=item * C<INVALID_ARGUMENT> => C<6>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::INVALID_ARGUMENT> => C<6>
 
-=item * C<TRACE_TOO_LONG> => C<9>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::TRACE_TOO_LONG> => C<9>
 
-=item * C<INTERNAL_ERROR> => C<10>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::INTERNAL_ERROR> => C<10>
 
-=item * C<UNSUPPORTED> => C<15>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::UNSUPPORTED> => C<15>
 
-=item * C<MISMATCHED_IP_VERSION> => C<16>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::MISMATCHED_IP_VERSION> => C<16>
 
-=item * C<GKE_KONNECTIVITY_PROXY_UNSUPPORTED> => C<17>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::GKE_KONNECTIVITY_PROXY_UNSUPPORTED> => C<17>
 
-=item * C<RESOURCE_CONFIG_NOT_FOUND> => C<18>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::RESOURCE_CONFIG_NOT_FOUND> => C<18>
 
-=item * C<VM_INSTANCE_CONFIG_NOT_FOUND> => C<24>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::VM_INSTANCE_CONFIG_NOT_FOUND> => C<24>
 
-=item * C<NETWORK_CONFIG_NOT_FOUND> => C<25>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::NETWORK_CONFIG_NOT_FOUND> => C<25>
 
-=item * C<FIREWALL_CONFIG_NOT_FOUND> => C<26>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::FIREWALL_CONFIG_NOT_FOUND> => C<26>
 
-=item * C<ROUTE_CONFIG_NOT_FOUND> => C<27>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::ROUTE_CONFIG_NOT_FOUND> => C<27>
 
-=item * C<GOOGLE_MANAGED_SERVICE_AMBIGUOUS_PSC_ENDPOINT> => C<19>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::GOOGLE_MANAGED_SERVICE_AMBIGUOUS_PSC_ENDPOINT> => C<19>
 
-=item * C<GOOGLE_MANAGED_SERVICE_AMBIGUOUS_ENDPOINT> => C<39>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::GOOGLE_MANAGED_SERVICE_AMBIGUOUS_ENDPOINT> => C<39>
 
-=item * C<SOURCE_PSC_CLOUD_SQL_UNSUPPORTED> => C<20>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::SOURCE_PSC_CLOUD_SQL_UNSUPPORTED> => C<20>
 
-=item * C<SOURCE_EXTERNAL_CLOUD_SQL_UNSUPPORTED> => C<45>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::SOURCE_EXTERNAL_CLOUD_SQL_UNSUPPORTED> => C<45>
 
-=item * C<SOURCE_REDIS_CLUSTER_UNSUPPORTED> => C<34>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::SOURCE_REDIS_CLUSTER_UNSUPPORTED> => C<34>
 
-=item * C<SOURCE_REDIS_INSTANCE_UNSUPPORTED> => C<35>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::SOURCE_REDIS_INSTANCE_UNSUPPORTED> => C<35>
 
-=item * C<SOURCE_FORWARDING_RULE_UNSUPPORTED> => C<21>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::SOURCE_FORWARDING_RULE_UNSUPPORTED> => C<21>
 
-=item * C<NON_ROUTABLE_IP_ADDRESS> => C<22>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::NON_ROUTABLE_IP_ADDRESS> => C<22>
 
-=item * C<UNKNOWN_ISSUE_IN_GOOGLE_MANAGED_PROJECT> => C<30>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::UNKNOWN_ISSUE_IN_GOOGLE_MANAGED_PROJECT> => C<30>
 
-=item * C<UNSUPPORTED_GOOGLE_MANAGED_PROJECT_CONFIG> => C<31>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::UNSUPPORTED_GOOGLE_MANAGED_PROJECT_CONFIG> => C<31>
 
-=item * C<NO_SERVERLESS_IP_RANGES> => C<37>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::NO_SERVERLESS_IP_RANGES> => C<37>
 
-=item * C<IP_VERSION_PROTOCOL_MISMATCH> => C<40>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::IP_VERSION_PROTOCOL_MISMATCH> => C<40>
 
-=item * C<GKE_POD_UNKNOWN_ENDPOINT_LOCATION> => C<41>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::AbortInfo::Cause::GKE_POD_UNKNOWN_ENDPOINT_LOCATION> => C<41>
 
 =back
 
@@ -5183,227 +5728,229 @@ Geolocation (region code) of the destination IP address (if relevant).
 
 =back
 
-=head3 Enum: DropInfo::Cause
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CAUSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CAUSE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CAUSE_UNSPECIFIED> => C<0>
 
-=item * C<UNKNOWN_EXTERNAL_ADDRESS> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::UNKNOWN_EXTERNAL_ADDRESS> => C<1>
 
-=item * C<FOREIGN_IP_DISALLOWED> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::FOREIGN_IP_DISALLOWED> => C<2>
 
-=item * C<FIREWALL_RULE> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::FIREWALL_RULE> => C<3>
 
-=item * C<NO_ROUTE> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_ROUTE> => C<4>
 
-=item * C<ROUTE_BLACKHOLE> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::ROUTE_BLACKHOLE> => C<5>
 
-=item * C<ROUTE_WRONG_NETWORK> => C<6>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::ROUTE_WRONG_NETWORK> => C<6>
 
-=item * C<ROUTE_NEXT_HOP_IP_ADDRESS_NOT_RESOLVED> => C<42>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::ROUTE_NEXT_HOP_IP_ADDRESS_NOT_RESOLVED> => C<42>
 
-=item * C<ROUTE_NEXT_HOP_RESOURCE_NOT_FOUND> => C<43>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::ROUTE_NEXT_HOP_RESOURCE_NOT_FOUND> => C<43>
 
-=item * C<ROUTE_NEXT_HOP_INSTANCE_WRONG_NETWORK> => C<49>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::ROUTE_NEXT_HOP_INSTANCE_WRONG_NETWORK> => C<49>
 
-=item * C<ROUTE_NEXT_HOP_INSTANCE_NON_PRIMARY_IP> => C<50>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::ROUTE_NEXT_HOP_INSTANCE_NON_PRIMARY_IP> => C<50>
 
-=item * C<ROUTE_NEXT_HOP_FORWARDING_RULE_IP_MISMATCH> => C<51>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::ROUTE_NEXT_HOP_FORWARDING_RULE_IP_MISMATCH> => C<51>
 
-=item * C<ROUTE_NEXT_HOP_VPN_TUNNEL_NOT_ESTABLISHED> => C<52>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::ROUTE_NEXT_HOP_VPN_TUNNEL_NOT_ESTABLISHED> => C<52>
 
-=item * C<ROUTE_NEXT_HOP_FORWARDING_RULE_TYPE_INVALID> => C<53>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::ROUTE_NEXT_HOP_FORWARDING_RULE_TYPE_INVALID> => C<53>
 
-=item * C<NO_ROUTE_FROM_INTERNET_TO_PRIVATE_IPV6_ADDRESS> => C<44>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_ROUTE_FROM_INTERNET_TO_PRIVATE_IPV6_ADDRESS> => C<44>
 
-=item * C<NO_ROUTE_FROM_INTERNET_TO_PRIVATE_IPV4_ADDRESS> => C<109>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_ROUTE_FROM_INTERNET_TO_PRIVATE_IPV4_ADDRESS> => C<109>
 
-=item * C<NO_ROUTE_FROM_EXTERNAL_IPV6_SOURCE_TO_PRIVATE_IPV6_ADDRESS> => C<98>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_ROUTE_FROM_EXTERNAL_IPV6_SOURCE_TO_PRIVATE_IPV6_ADDRESS> => C<98>
 
-=item * C<VPN_TUNNEL_LOCAL_SELECTOR_MISMATCH> => C<45>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::VPN_TUNNEL_LOCAL_SELECTOR_MISMATCH> => C<45>
 
-=item * C<VPN_TUNNEL_REMOTE_SELECTOR_MISMATCH> => C<46>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::VPN_TUNNEL_REMOTE_SELECTOR_MISMATCH> => C<46>
 
-=item * C<PRIVATE_TRAFFIC_TO_INTERNET> => C<7>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PRIVATE_TRAFFIC_TO_INTERNET> => C<7>
 
-=item * C<PRIVATE_GOOGLE_ACCESS_DISALLOWED> => C<8>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PRIVATE_GOOGLE_ACCESS_DISALLOWED> => C<8>
 
-=item * C<PRIVATE_GOOGLE_ACCESS_VIA_VPN_TUNNEL_UNSUPPORTED> => C<47>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PRIVATE_GOOGLE_ACCESS_VIA_VPN_TUNNEL_UNSUPPORTED> => C<47>
 
-=item * C<NO_EXTERNAL_ADDRESS> => C<9>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_EXTERNAL_ADDRESS> => C<9>
 
-=item * C<UNKNOWN_INTERNAL_ADDRESS> => C<10>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::UNKNOWN_INTERNAL_ADDRESS> => C<10>
 
-=item * C<FORWARDING_RULE_MISMATCH> => C<11>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::FORWARDING_RULE_MISMATCH> => C<11>
 
-=item * C<FORWARDING_RULE_NO_INSTANCES> => C<12>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::FORWARDING_RULE_NO_INSTANCES> => C<12>
 
-=item * C<FIREWALL_BLOCKING_LOAD_BALANCER_BACKEND_HEALTH_CHECK> => C<13>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::FIREWALL_BLOCKING_LOAD_BALANCER_BACKEND_HEALTH_CHECK> => C<13>
 
-=item * C<INGRESS_FIREWALL_TAGS_UNSUPPORTED_BY_DIRECT_VPC_EGRESS> => C<85>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::INGRESS_FIREWALL_TAGS_UNSUPPORTED_BY_DIRECT_VPC_EGRESS> => C<85>
 
-=item * C<INSTANCE_NOT_RUNNING> => C<14>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::INSTANCE_NOT_RUNNING> => C<14>
 
-=item * C<GKE_CLUSTER_NOT_RUNNING> => C<27>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::GKE_CLUSTER_NOT_RUNNING> => C<27>
 
-=item * C<GKE_POD_NOT_RUNNING> => C<103>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::GKE_POD_NOT_RUNNING> => C<103>
 
-=item * C<CLOUD_SQL_INSTANCE_NOT_RUNNING> => C<28>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CLOUD_SQL_INSTANCE_NOT_RUNNING> => C<28>
 
-=item * C<REDIS_INSTANCE_NOT_RUNNING> => C<68>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::REDIS_INSTANCE_NOT_RUNNING> => C<68>
 
-=item * C<REDIS_CLUSTER_NOT_RUNNING> => C<69>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::REDIS_CLUSTER_NOT_RUNNING> => C<69>
 
-=item * C<TRAFFIC_TYPE_BLOCKED> => C<15>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::TRAFFIC_TYPE_BLOCKED> => C<15>
 
-=item * C<GKE_MASTER_UNAUTHORIZED_ACCESS> => C<16>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::GKE_MASTER_UNAUTHORIZED_ACCESS> => C<16>
 
-=item * C<CLOUD_SQL_INSTANCE_UNAUTHORIZED_ACCESS> => C<17>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CLOUD_SQL_INSTANCE_UNAUTHORIZED_ACCESS> => C<17>
 
-=item * C<DROPPED_INSIDE_GKE_SERVICE> => C<18>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::DROPPED_INSIDE_GKE_SERVICE> => C<18>
 
-=item * C<DROPPED_INSIDE_CLOUD_SQL_SERVICE> => C<19>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::DROPPED_INSIDE_CLOUD_SQL_SERVICE> => C<19>
 
-=item * C<DROPPED_INSIDE_DMS_PRIVATE_CONNECTION> => C<114>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::DROPPED_INSIDE_DMS_PRIVATE_CONNECTION> => C<114>
 
-=item * C<DROPPED_INSIDE_DATASTREAM_PRIVATE_CONNECTION> => C<115>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::DROPPED_INSIDE_DATASTREAM_PRIVATE_CONNECTION> => C<115>
 
-=item * C<GOOGLE_MANAGED_SERVICE_NO_PEERING> => C<20>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::GOOGLE_MANAGED_SERVICE_NO_PEERING> => C<20>
 
-=item * C<GOOGLE_MANAGED_SERVICE_NO_PSC_ENDPOINT> => C<38>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::GOOGLE_MANAGED_SERVICE_NO_PSC_ENDPOINT> => C<38>
 
-=item * C<GKE_PSC_ENDPOINT_MISSING> => C<36>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::GKE_PSC_ENDPOINT_MISSING> => C<36>
 
-=item * C<CLOUD_SQL_INSTANCE_NO_IP_ADDRESS> => C<21>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CLOUD_SQL_INSTANCE_NO_IP_ADDRESS> => C<21>
 
-=item * C<GKE_CONTROL_PLANE_REGION_MISMATCH> => C<30>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::GKE_CONTROL_PLANE_REGION_MISMATCH> => C<30>
 
-=item * C<PUBLIC_GKE_CONTROL_PLANE_TO_PRIVATE_DESTINATION> => C<31>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PUBLIC_GKE_CONTROL_PLANE_TO_PRIVATE_DESTINATION> => C<31>
 
-=item * C<GKE_CONTROL_PLANE_NO_ROUTE> => C<32>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::GKE_CONTROL_PLANE_NO_ROUTE> => C<32>
 
-=item * C<CLOUD_SQL_INSTANCE_NOT_CONFIGURED_FOR_EXTERNAL_TRAFFIC> => C<33>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CLOUD_SQL_INSTANCE_NOT_CONFIGURED_FOR_EXTERNAL_TRAFFIC> => C<33>
 
-=item * C<PUBLIC_CLOUD_SQL_INSTANCE_TO_PRIVATE_DESTINATION> => C<34>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PUBLIC_CLOUD_SQL_INSTANCE_TO_PRIVATE_DESTINATION> => C<34>
 
-=item * C<CLOUD_SQL_INSTANCE_NO_ROUTE> => C<35>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CLOUD_SQL_INSTANCE_NO_ROUTE> => C<35>
 
-=item * C<CLOUD_SQL_CONNECTOR_REQUIRED> => C<63>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CLOUD_SQL_CONNECTOR_REQUIRED> => C<63>
 
-=item * C<CLOUD_FUNCTION_NOT_ACTIVE> => C<22>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CLOUD_FUNCTION_NOT_ACTIVE> => C<22>
 
-=item * C<VPC_CONNECTOR_NOT_SET> => C<23>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::VPC_CONNECTOR_NOT_SET> => C<23>
 
-=item * C<VPC_CONNECTOR_NOT_RUNNING> => C<24>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::VPC_CONNECTOR_NOT_RUNNING> => C<24>
 
-=item * C<VPC_CONNECTOR_SERVERLESS_TRAFFIC_BLOCKED> => C<60>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::VPC_CONNECTOR_SERVERLESS_TRAFFIC_BLOCKED> => C<60>
 
-=item * C<VPC_CONNECTOR_HEALTH_CHECK_TRAFFIC_BLOCKED> => C<61>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::VPC_CONNECTOR_HEALTH_CHECK_TRAFFIC_BLOCKED> => C<61>
 
-=item * C<FORWARDING_RULE_REGION_MISMATCH> => C<25>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::FORWARDING_RULE_REGION_MISMATCH> => C<25>
 
-=item * C<PSC_CONNECTION_NOT_ACCEPTED> => C<26>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PSC_CONNECTION_NOT_ACCEPTED> => C<26>
 
-=item * C<PSC_ENDPOINT_ACCESSED_FROM_PEERED_NETWORK> => C<41>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PSC_ENDPOINT_ACCESSED_FROM_PEERED_NETWORK> => C<41>
 
-=item * C<PSC_NEG_PRODUCER_ENDPOINT_NO_GLOBAL_ACCESS> => C<48>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PSC_NEG_PRODUCER_ENDPOINT_NO_GLOBAL_ACCESS> => C<48>
 
-=item * C<PSC_NEG_PRODUCER_FORWARDING_RULE_MULTIPLE_PORTS> => C<54>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PSC_NEG_PRODUCER_FORWARDING_RULE_MULTIPLE_PORTS> => C<54>
 
-=item * C<CLOUD_SQL_PSC_NEG_UNSUPPORTED> => C<58>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CLOUD_SQL_PSC_NEG_UNSUPPORTED> => C<58>
 
-=item * C<NO_NAT_SUBNETS_FOR_PSC_SERVICE_ATTACHMENT> => C<57>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_NAT_SUBNETS_FOR_PSC_SERVICE_ATTACHMENT> => C<57>
 
-=item * C<PSC_TRANSITIVITY_NOT_PROPAGATED> => C<64>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PSC_TRANSITIVITY_NOT_PROPAGATED> => C<64>
 
-=item * C<HYBRID_NEG_NON_DYNAMIC_ROUTE_MATCHED> => C<55>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::HYBRID_NEG_NON_DYNAMIC_ROUTE_MATCHED> => C<55>
 
-=item * C<HYBRID_NEG_NON_LOCAL_DYNAMIC_ROUTE_MATCHED> => C<56>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::HYBRID_NEG_NON_LOCAL_DYNAMIC_ROUTE_MATCHED> => C<56>
 
-=item * C<CLOUD_RUN_REVISION_NOT_READY> => C<29>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CLOUD_RUN_REVISION_NOT_READY> => C<29>
 
-=item * C<CLOUD_RUN_JOB_NOT_READY> => C<113>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CLOUD_RUN_JOB_NOT_READY> => C<113>
 
-=item * C<DROPPED_INSIDE_PSC_SERVICE_PRODUCER> => C<37>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::DROPPED_INSIDE_PSC_SERVICE_PRODUCER> => C<37>
 
-=item * C<LOAD_BALANCER_HAS_NO_PROXY_SUBNET> => C<39>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::LOAD_BALANCER_HAS_NO_PROXY_SUBNET> => C<39>
 
-=item * C<CLOUD_NAT_NO_ADDRESSES> => C<40>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CLOUD_NAT_NO_ADDRESSES> => C<40>
 
-=item * C<ROUTING_LOOP> => C<59>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::ROUTING_LOOP> => C<59>
 
-=item * C<DROPPED_INSIDE_GOOGLE_MANAGED_SERVICE> => C<62>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::DROPPED_INSIDE_GOOGLE_MANAGED_SERVICE> => C<62>
 
-=item * C<LOAD_BALANCER_BACKEND_INVALID_NETWORK> => C<65>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::LOAD_BALANCER_BACKEND_INVALID_NETWORK> => C<65>
 
-=item * C<BACKEND_SERVICE_NAMED_PORT_NOT_DEFINED> => C<66>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::BACKEND_SERVICE_NAMED_PORT_NOT_DEFINED> => C<66>
 
-=item * C<DESTINATION_IS_PRIVATE_NAT_IP_RANGE> => C<67>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::DESTINATION_IS_PRIVATE_NAT_IP_RANGE> => C<67>
 
-=item * C<DROPPED_INSIDE_REDIS_INSTANCE_SERVICE> => C<70>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::DROPPED_INSIDE_REDIS_INSTANCE_SERVICE> => C<70>
 
-=item * C<REDIS_INSTANCE_UNSUPPORTED_PORT> => C<71>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::REDIS_INSTANCE_UNSUPPORTED_PORT> => C<71>
 
-=item * C<REDIS_INSTANCE_CONNECTING_FROM_PUPI_ADDRESS> => C<72>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::REDIS_INSTANCE_CONNECTING_FROM_PUPI_ADDRESS> => C<72>
 
-=item * C<REDIS_INSTANCE_NO_ROUTE_TO_DESTINATION_NETWORK> => C<73>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::REDIS_INSTANCE_NO_ROUTE_TO_DESTINATION_NETWORK> => C<73>
 
-=item * C<REDIS_INSTANCE_NO_EXTERNAL_IP> => C<74>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::REDIS_INSTANCE_NO_EXTERNAL_IP> => C<74>
 
-=item * C<REDIS_INSTANCE_UNSUPPORTED_PROTOCOL> => C<78>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::REDIS_INSTANCE_UNSUPPORTED_PROTOCOL> => C<78>
 
-=item * C<DROPPED_INSIDE_REDIS_CLUSTER_SERVICE> => C<75>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::DROPPED_INSIDE_REDIS_CLUSTER_SERVICE> => C<75>
 
-=item * C<REDIS_CLUSTER_UNSUPPORTED_PORT> => C<76>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::REDIS_CLUSTER_UNSUPPORTED_PORT> => C<76>
 
-=item * C<REDIS_CLUSTER_NO_EXTERNAL_IP> => C<77>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::REDIS_CLUSTER_NO_EXTERNAL_IP> => C<77>
 
-=item * C<REDIS_CLUSTER_UNSUPPORTED_PROTOCOL> => C<79>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::REDIS_CLUSTER_UNSUPPORTED_PROTOCOL> => C<79>
 
-=item * C<NO_ADVERTISED_ROUTE_TO_GCP_DESTINATION> => C<80>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_ADVERTISED_ROUTE_TO_GCP_DESTINATION> => C<80>
 
-=item * C<NO_TRAFFIC_SELECTOR_TO_GCP_DESTINATION> => C<81>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_TRAFFIC_SELECTOR_TO_GCP_DESTINATION> => C<81>
 
-=item * C<NO_KNOWN_ROUTE_FROM_PEERED_NETWORK_TO_DESTINATION> => C<82>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_KNOWN_ROUTE_FROM_PEERED_NETWORK_TO_DESTINATION> => C<82>
 
-=item * C<PRIVATE_NAT_TO_PSC_ENDPOINT_UNSUPPORTED> => C<83>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PRIVATE_NAT_TO_PSC_ENDPOINT_UNSUPPORTED> => C<83>
 
-=item * C<PSC_PORT_MAPPING_PORT_MISMATCH> => C<86>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PSC_PORT_MAPPING_PORT_MISMATCH> => C<86>
 
-=item * C<PSC_PORT_MAPPING_WITHOUT_PSC_CONNECTION_UNSUPPORTED> => C<87>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PSC_PORT_MAPPING_WITHOUT_PSC_CONNECTION_UNSUPPORTED> => C<87>
 
-=item * C<UNSUPPORTED_ROUTE_MATCHED_FOR_NAT64_DESTINATION> => C<88>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::UNSUPPORTED_ROUTE_MATCHED_FOR_NAT64_DESTINATION> => C<88>
 
-=item * C<TRAFFIC_FROM_HYBRID_ENDPOINT_TO_INTERNET_DISALLOWED> => C<89>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::TRAFFIC_FROM_HYBRID_ENDPOINT_TO_INTERNET_DISALLOWED> => C<89>
 
-=item * C<NO_MATCHING_NAT64_GATEWAY> => C<90>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_MATCHING_NAT64_GATEWAY> => C<90>
 
-=item * C<NO_CONFIGURED_PRIVATE_NAT64_RULE> => C<107>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_CONFIGURED_PRIVATE_NAT64_RULE> => C<107>
 
-=item * C<LOAD_BALANCER_BACKEND_IP_VERSION_MISMATCH> => C<96>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::LOAD_BALANCER_BACKEND_IP_VERSION_MISMATCH> => C<96>
 
-=item * C<NO_KNOWN_ROUTE_FROM_NCC_NETWORK_TO_DESTINATION> => C<97>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_KNOWN_ROUTE_FROM_NCC_NETWORK_TO_DESTINATION> => C<97>
 
-=item * C<CLOUD_NAT_PROTOCOL_UNSUPPORTED> => C<99>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::CLOUD_NAT_PROTOCOL_UNSUPPORTED> => C<99>
 
-=item * C<L2_INTERCONNECT_UNSUPPORTED_PROTOCOL> => C<100>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::L2_INTERCONNECT_UNSUPPORTED_PROTOCOL> => C<100>
 
-=item * C<L2_INTERCONNECT_UNSUPPORTED_PORT> => C<101>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::L2_INTERCONNECT_UNSUPPORTED_PORT> => C<101>
 
-=item * C<L2_INTERCONNECT_DESTINATION_IP_MISMATCH> => C<102>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::L2_INTERCONNECT_DESTINATION_IP_MISMATCH> => C<102>
 
-=item * C<NCC_ROUTE_WITHIN_HYBRID_SUBNET_UNSUPPORTED> => C<104>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NCC_ROUTE_WITHIN_HYBRID_SUBNET_UNSUPPORTED> => C<104>
 
-=item * C<HYBRID_SUBNET_REGION_MISMATCH> => C<105>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::HYBRID_SUBNET_REGION_MISMATCH> => C<105>
 
-=item * C<HYBRID_SUBNET_NO_ROUTE> => C<106>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::HYBRID_SUBNET_NO_ROUTE> => C<106>
 
-=item * C<GKE_NETWORK_POLICY> => C<108>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::GKE_NETWORK_POLICY> => C<108>
 
-=item * C<NO_VALID_ROUTE_FROM_GOOGLE_MANAGED_NETWORK_TO_DESTINATION> => C<110>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::NO_VALID_ROUTE_FROM_GOOGLE_MANAGED_NETWORK_TO_DESTINATION> => C<110>
 
-=item * C<PRIVATE_CONNECTION_NO_RUNNING_INSTANCE> => C<111>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::DropInfo::Cause::PRIVATE_CONNECTION_NO_RUNNING_INSTANCE> => C<111>
 
 =back
 
@@ -5520,25 +6067,27 @@ DESTINATION_IP_IN_DEFAULT_NON_MASQUERADE_RANGE.
 
 =back
 
-=head3 Enum: IpMasqueradingSkippedInfo::Reason
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason::REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason::REASON_UNSPECIFIED> => C<0>
 
-=item * C<DESTINATION_IP_IN_CONFIGURED_NON_MASQUERADE_RANGE> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason::DESTINATION_IP_IN_CONFIGURED_NON_MASQUERADE_RANGE> => C<1>
 
-=item * C<DESTINATION_IP_IN_DEFAULT_NON_MASQUERADE_RANGE> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason::DESTINATION_IP_IN_DEFAULT_NON_MASQUERADE_RANGE> => C<2>
 
-=item * C<DESTINATION_ON_SAME_NODE> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason::DESTINATION_ON_SAME_NODE> => C<3>
 
-=item * C<DEFAULT_SNAT_DISABLED> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason::DEFAULT_SNAT_DISABLED> => C<4>
 
-=item * C<NO_MASQUERADING_FOR_IPV6> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason::NO_MASQUERADING_FOR_IPV6> => C<5>
 
-=item * C<POD_USES_NODE_NETWORK_NAMESPACE> => C<6>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason::POD_USES_NODE_NETWORK_NAMESPACE> => C<6>
 
-=item * C<NO_MASQUERADING_FOR_RETURN_PACKET> => C<7>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::IpMasqueradingSkippedInfo::Reason::NO_MASQUERADING_FOR_RETURN_PACKET> => C<7>
 
 =back
 
@@ -5601,21 +6150,23 @@ Reason why Network Policy evaluation was skipped.
 
 =back
 
-=head3 Enum: GkeNetworkPolicySkippedInfo::Reason
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::GkeNetworkPolicySkippedInfo::Reason
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::GkeNetworkPolicySkippedInfo::Reason> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::GkeNetworkPolicySkippedInfo::Reason::REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GkeNetworkPolicySkippedInfo::Reason::REASON_UNSPECIFIED> => C<0>
 
-=item * C<NETWORK_POLICY_DISABLED> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GkeNetworkPolicySkippedInfo::Reason::NETWORK_POLICY_DISABLED> => C<1>
 
-=item * C<INGRESS_SOURCE_ON_SAME_NODE> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GkeNetworkPolicySkippedInfo::Reason::INGRESS_SOURCE_ON_SAME_NODE> => C<2>
 
-=item * C<EGRESS_FROM_NODE_NETWORK_NAMESPACE_POD> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GkeNetworkPolicySkippedInfo::Reason::EGRESS_FROM_NODE_NETWORK_NAMESPACE_POD> => C<3>
 
-=item * C<NETWORK_POLICY_NOT_APPLIED_TO_RESPONSE_TRAFFIC> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GkeNetworkPolicySkippedInfo::Reason::NETWORK_POLICY_NOT_APPLIED_TO_RESPONSE_TRAFFIC> => C<4>
 
-=item * C<NETWORK_POLICY_ANALYSIS_UNSUPPORTED> => C<100>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::GkeNetworkPolicySkippedInfo::Reason::NETWORK_POLICY_ANALYSIS_UNSUPPORTED> => C<100>
 
 =back
 
@@ -6112,39 +6663,43 @@ Type of Cloud NAT gateway. Only valid when `type` is CLOUD_NAT.
 
 =back
 
-=head3 Enum: NatInfo::Type
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::NatInfo::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::Type> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INTERNAL_TO_EXTERNAL> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::Type::INTERNAL_TO_EXTERNAL> => C<1>
 
-=item * C<EXTERNAL_TO_INTERNAL> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::Type::EXTERNAL_TO_INTERNAL> => C<2>
 
-=item * C<CLOUD_NAT> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::Type::CLOUD_NAT> => C<3>
 
-=item * C<PRIVATE_SERVICE_CONNECT> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::Type::PRIVATE_SERVICE_CONNECT> => C<4>
 
-=item * C<GKE_POD_IP_MASQUERADING> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::Type::GKE_POD_IP_MASQUERADING> => C<5>
 
 =back
 
-=head3 Enum: NatInfo::CloudNatGatewayType
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::NatInfo::CloudNatGatewayType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::CloudNatGatewayType> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::CloudNatGatewayType::CLOUD_NAT_GATEWAY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLOUD_NAT_GATEWAY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::CloudNatGatewayType::CLOUD_NAT_GATEWAY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PUBLIC_NAT44> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::CloudNatGatewayType::PUBLIC_NAT44> => C<1>
 
-=item * C<PUBLIC_NAT64> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::CloudNatGatewayType::PUBLIC_NAT64> => C<2>
 
-=item * C<PRIVATE_NAT_NCC> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::CloudNatGatewayType::PRIVATE_NAT_NCC> => C<3>
 
-=item * C<PRIVATE_NAT_HYBRID> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::CloudNatGatewayType::PRIVATE_NAT_HYBRID> => C<4>
 
-=item * C<PRIVATE_NAT64> => C<5>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::NatInfo::CloudNatGatewayType::PRIVATE_NAT64> => C<5>
 
 =back
 
@@ -6333,19 +6888,21 @@ https://cloud.google.com/load-balancing/docs/firewall-rules
 
 =back
 
-=head3 Enum: LoadBalancerBackendInfo::HealthCheckFirewallsConfigState
+=head3 Enum: Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackendInfo::HealthCheckFirewallsConfigState
+
+Enum values are exposed as constants in C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackendInfo::HealthCheckFirewallsConfigState> (e.g. C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackendInfo::HealthCheckFirewallsConfigState::HEALTH_CHECK_FIREWALLS_CONFIG_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HEALTH_CHECK_FIREWALLS_CONFIG_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackendInfo::HealthCheckFirewallsConfigState::HEALTH_CHECK_FIREWALLS_CONFIG_STATE_UNSPECIFIED> => C<0>
 
-=item * C<FIREWALLS_CONFIGURED> => C<1>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackendInfo::HealthCheckFirewallsConfigState::FIREWALLS_CONFIGURED> => C<1>
 
-=item * C<FIREWALLS_PARTIALLY_CONFIGURED> => C<2>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackendInfo::HealthCheckFirewallsConfigState::FIREWALLS_PARTIALLY_CONFIGURED> => C<2>
 
-=item * C<FIREWALLS_NOT_CONFIGURED> => C<3>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackendInfo::HealthCheckFirewallsConfigState::FIREWALLS_NOT_CONFIGURED> => C<3>
 
-=item * C<FIREWALLS_UNSUPPORTED> => C<4>
+=item * C<Google::Cloud::Networkmanagement::V1::Trace::LoadBalancerBackendInfo::HealthCheckFirewallsConfigState::FIREWALLS_UNSUPPORTED> => C<4>
 
 =back
 

@@ -287,7 +287,16 @@ EOF
     # Field: resume_marker Type: 12 ()
     # Field: continued Type: 8 ()
 
-# Enum: Change::State
+# Enum: Google::Watcher::V1::Watch::Change::State
+{
+    package Google::Watcher::V1::Watch::Change::State;
+    use constant {
+        EXISTS => 0,
+        DOES_NOT_EXIST => 1,
+        INITIAL_STATE_SKIPPED => 2,
+        ERROR => 3,
+    };
+}
 our $Change_EXISTS = 0;
 our $Change_DOES_NOT_EXIST = 1;
 our $Change_INITIAL_STATE_SKIPPED = 2;
@@ -295,22 +304,6 @@ our $Change_ERROR = 3;
 
 # === Service Client: Google::Watcher::V1::Watch::WatcherClient ===
 package Google::Watcher::V1::Watch::WatcherClient;
-
-=pod
-
-=head2 Service Client: Google::Watcher::V1::Watch::WatcherClient
-
-Client stub representing the remote C<Watcher> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<watcher.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -373,11 +366,37 @@ Google::Watcher::V1::Watch - Compiled Protocol Buffers messages for google/watch
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Watcher::V1::Watch::WatcherClient->new();
+    my $resp   = $client->watch($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/watcher/v1/watch.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Watcher::V1::Watch::WatcherClient
+
+gRPC client stub for C<google.watcher.v1.Watcher> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Watcher::V1::Watch::WatcherClient->new(
+        target      => 'watcher.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<watch>( $request | \%args )
+
+Invokes gRPC RPC C<google.watcher.v1.Watcher.Watch>.
+Accepts a C<Google::Watcher::V1::Watch::Request> object (or hashref) and returns a C<Google::Watcher::V1::Watch::ChangeBatch> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -525,17 +544,19 @@ as this Change.
 
 =back
 
-=head3 Enum: Change::State
+=head3 Enum: Google::Watcher::V1::Watch::Change::State
+
+Enum values are exposed as constants in C<Google::Watcher::V1::Watch::Change::State> (e.g. C<Google::Watcher::V1::Watch::Change::State::EXISTS>).
 
 =over 4
 
-=item * C<EXISTS> => C<0>
+=item * C<Google::Watcher::V1::Watch::Change::State::EXISTS> => C<0>
 
-=item * C<DOES_NOT_EXIST> => C<1>
+=item * C<Google::Watcher::V1::Watch::Change::State::DOES_NOT_EXIST> => C<1>
 
-=item * C<INITIAL_STATE_SKIPPED> => C<2>
+=item * C<Google::Watcher::V1::Watch::Change::State::INITIAL_STATE_SKIPPED> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Watcher::V1::Watch::Change::State::ERROR> => C<3>
 
 =back
 

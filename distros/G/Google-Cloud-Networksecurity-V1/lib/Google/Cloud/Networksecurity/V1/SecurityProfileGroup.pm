@@ -219,7 +219,17 @@ EOF
     # Field: labels Type: 11 (.google.cloud.networksecurity.v1.SecurityProfile.LabelsEntry)
     # Field: type Type: 14 (.google.cloud.networksecurity.v1.SecurityProfile.ProfileType)
 
-# Enum: SecurityProfile::ProfileType
+# Enum: Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfile::ProfileType
+{
+    package Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfile::ProfileType;
+    use constant {
+        PROFILE_TYPE_UNSPECIFIED => 0,
+        THREAT_PREVENTION => 1,
+        CUSTOM_MIRRORING => 2,
+        CUSTOM_INTERCEPT => 3,
+        URL_FILTERING => 5,
+    };
+}
 our $SecurityProfile_PROFILE_TYPE_UNSPECIFIED = 0;
 our $SecurityProfile_THREAT_PREVENTION = 1;
 our $SecurityProfile_CUSTOM_MIRRORING = 2;
@@ -439,19 +449,21 @@ configures.
 
 =back
 
-=head3 Enum: SecurityProfile::ProfileType
+=head3 Enum: Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfile::ProfileType
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfile::ProfileType> (e.g. C<Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfile::ProfileType::PROFILE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROFILE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfile::ProfileType::PROFILE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<THREAT_PREVENTION> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfile::ProfileType::THREAT_PREVENTION> => C<1>
 
-=item * C<CUSTOM_MIRRORING> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfile::ProfileType::CUSTOM_MIRRORING> => C<2>
 
-=item * C<CUSTOM_INTERCEPT> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfile::ProfileType::CUSTOM_INTERCEPT> => C<3>
 
-=item * C<URL_FILTERING> => C<5>
+=item * C<Google::Cloud::Networksecurity::V1::SecurityProfileGroup::SecurityProfile::ProfileType::URL_FILTERING> => C<5>
 
 =back
 

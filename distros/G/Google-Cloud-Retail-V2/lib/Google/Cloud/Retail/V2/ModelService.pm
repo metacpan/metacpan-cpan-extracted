@@ -281,22 +281,6 @@ EOF
 # === Service Client: Google::Cloud::Retail::V2::ModelService::ModelServiceClient ===
 package Google::Cloud::Retail::V2::ModelService::ModelServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Retail::V2::ModelService::ModelServiceClient
-
-Client stub representing the remote C<ModelService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<retail.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -450,11 +434,72 @@ Google::Cloud::Retail::V2::ModelService - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Retail::V2::ModelService::ModelServiceClient->new();
+    my $resp   = $client->create_model($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/retail/v2/model_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Retail::V2::ModelService::ModelServiceClient
+
+gRPC client stub for C<google.cloud.retail.v2.ModelService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Retail::V2::ModelService::ModelServiceClient->new(
+        target      => 'retail.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ModelService.CreateModel>.
+Accepts a C<Google::Cloud::Retail::V2::ModelService::CreateModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ModelService.GetModel>.
+Accepts a C<Google::Cloud::Retail::V2::ModelService::GetModelRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Model::Model> object.
+
+=item * B<pause_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ModelService.PauseModel>.
+Accepts a C<Google::Cloud::Retail::V2::ModelService::PauseModelRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Model::Model> object.
+
+=item * B<resume_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ModelService.ResumeModel>.
+Accepts a C<Google::Cloud::Retail::V2::ModelService::ResumeModelRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Model::Model> object.
+
+=item * B<delete_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ModelService.DeleteModel>.
+Accepts a C<Google::Cloud::Retail::V2::ModelService::DeleteModelRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_models>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ModelService.ListModels>.
+Accepts a C<Google::Cloud::Retail::V2::ModelService::ListModelsRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::ModelService::ListModelsResponse> object.
+
+=item * B<update_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ModelService.UpdateModel>.
+Accepts a C<Google::Cloud::Retail::V2::ModelService::UpdateModelRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::Model::Model> object.
+
+=item * B<tune_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.ModelService.TuneModel>.
+Accepts a C<Google::Cloud::Retail::V2::ModelService::TuneModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

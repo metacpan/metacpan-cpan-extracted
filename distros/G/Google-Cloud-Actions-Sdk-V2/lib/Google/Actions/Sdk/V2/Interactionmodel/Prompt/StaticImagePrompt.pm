@@ -81,7 +81,16 @@ EOF
     # Field: height Type: 5 ()
     # Field: width Type: 5 ()
 
-# Enum: StaticImagePrompt::ImageFill
+# Enum: Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticImagePrompt::StaticImagePrompt::ImageFill
+{
+    package Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticImagePrompt::StaticImagePrompt::ImageFill;
+    use constant {
+        UNSPECIFIED => 0,
+        GRAY => 1,
+        WHITE => 2,
+        CROPPED => 3,
+    };
+}
 our $StaticImagePrompt_UNSPECIFIED = 0;
 our $StaticImagePrompt_GRAY = 1;
 our $StaticImagePrompt_WHITE = 2;
@@ -164,17 +173,19 @@ Optional. The width of the image in pixels.
 
 =back
 
-=head3 Enum: StaticImagePrompt::ImageFill
+=head3 Enum: Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticImagePrompt::StaticImagePrompt::ImageFill
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticImagePrompt::StaticImagePrompt::ImageFill> (e.g. C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticImagePrompt::StaticImagePrompt::ImageFill::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticImagePrompt::StaticImagePrompt::ImageFill::UNSPECIFIED> => C<0>
 
-=item * C<GRAY> => C<1>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticImagePrompt::StaticImagePrompt::ImageFill::GRAY> => C<1>
 
-=item * C<WHITE> => C<2>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticImagePrompt::StaticImagePrompt::ImageFill::WHITE> => C<2>
 
-=item * C<CROPPED> => C<3>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::StaticImagePrompt::StaticImagePrompt::ImageFill::CROPPED> => C<3>
 
 =back
 

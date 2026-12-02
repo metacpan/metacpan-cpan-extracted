@@ -55,6 +55,19 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dialogflow::Cx::V3::ImportStrategy::ImportStrategy ===
+{
+    package Google::Cloud::Dialogflow::Cx::V3::ImportStrategy::ImportStrategy;
+    use constant {
+        IMPORT_STRATEGY_UNSPECIFIED => 0,
+        IMPORT_STRATEGY_CREATE_NEW => 1,
+        IMPORT_STRATEGY_REPLACE => 2,
+        IMPORT_STRATEGY_KEEP => 3,
+        IMPORT_STRATEGY_MERGE => 4,
+        IMPORT_STRATEGY_THROW_ERROR => 5,
+    };
+}
+
 # Message definitions
 
 1;
@@ -72,6 +85,28 @@ Google::Cloud::Dialogflow::Cx::V3::ImportStrategy - Compiled Protocol Buffers me
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/import_strategy.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::ImportStrategy::ImportStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::ImportStrategy::ImportStrategy> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::ImportStrategy::ImportStrategy::IMPORT_STRATEGY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ImportStrategy::ImportStrategy::IMPORT_STRATEGY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ImportStrategy::ImportStrategy::IMPORT_STRATEGY_CREATE_NEW> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ImportStrategy::ImportStrategy::IMPORT_STRATEGY_REPLACE> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ImportStrategy::ImportStrategy::IMPORT_STRATEGY_KEEP> => C<3>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ImportStrategy::ImportStrategy::IMPORT_STRATEGY_MERGE> => C<4>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ImportStrategy::ImportStrategy::IMPORT_STRATEGY_THROW_ERROR> => C<5>
+
+=back
 
 =head1 SEE ALSO
 

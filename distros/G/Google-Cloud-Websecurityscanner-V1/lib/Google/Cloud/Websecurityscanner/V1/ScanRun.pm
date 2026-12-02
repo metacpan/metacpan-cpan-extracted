@@ -135,13 +135,31 @@ EOF
     # Field: error_trace Type: 11 (.google.cloud.websecurityscanner.v1.ScanRunErrorTrace)
     # Field: warning_traces Type: 11 (.google.cloud.websecurityscanner.v1.ScanRunWarningTrace)
 
-# Enum: ScanRun::ExecutionState
+# Enum: Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ExecutionState
+{
+    package Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ExecutionState;
+    use constant {
+        EXECUTION_STATE_UNSPECIFIED => 0,
+        QUEUED => 1,
+        SCANNING => 2,
+        FINISHED => 3,
+    };
+}
 our $ScanRun_EXECUTION_STATE_UNSPECIFIED = 0;
 our $ScanRun_QUEUED = 1;
 our $ScanRun_SCANNING = 2;
 our $ScanRun_FINISHED = 3;
 
-# Enum: ScanRun::ResultState
+# Enum: Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ResultState
+{
+    package Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ResultState;
+    use constant {
+        RESULT_STATE_UNSPECIFIED => 0,
+        SUCCESS => 1,
+        ERROR => 2,
+        KILLED => 3,
+    };
+}
 our $ScanRun_RESULT_STATE_UNSPECIFIED = 0;
 our $ScanRun_SUCCESS = 1;
 our $ScanRun_ERROR = 2;
@@ -277,31 +295,35 @@ Output only. A list of warnings, if such are encountered during this scan run.
 
 =back
 
-=head3 Enum: ScanRun::ExecutionState
+=head3 Enum: Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ExecutionState
+
+Enum values are exposed as constants in C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ExecutionState> (e.g. C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ExecutionState::EXECUTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXECUTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ExecutionState::EXECUTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<QUEUED> => C<1>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ExecutionState::QUEUED> => C<1>
 
-=item * C<SCANNING> => C<2>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ExecutionState::SCANNING> => C<2>
 
-=item * C<FINISHED> => C<3>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ExecutionState::FINISHED> => C<3>
 
 =back
 
-=head3 Enum: ScanRun::ResultState
+=head3 Enum: Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ResultState
+
+Enum values are exposed as constants in C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ResultState> (e.g. C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ResultState::RESULT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESULT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ResultState::RESULT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCESS> => C<1>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ResultState::SUCCESS> => C<1>
 
-=item * C<ERROR> => C<2>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ResultState::ERROR> => C<2>
 
-=item * C<KILLED> => C<3>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRun::ScanRun::ResultState::KILLED> => C<3>
 
 =back
 

@@ -2699,6 +2699,212 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::SqlFileType ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::SqlFileType;
+    use constant {
+        SQL_FILE_TYPE_UNSPECIFIED => 0,
+        SQL => 1,
+        CSV => 2,
+        BAK => 4,
+        TDE => 8,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::BakType ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::BakType;
+    use constant {
+        BAK_TYPE_UNSPECIFIED => 0,
+        FULL => 1,
+        DIFF => 2,
+        TLOG => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::SqlMaintenanceType ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::SqlMaintenanceType;
+    use constant {
+        SQL_MAINTENANCE_TYPE_UNSPECIFIED => 0,
+        INSTANCE_MAINTENANCE => 1,
+        REPLICA_INCLUDED_MAINTENANCE => 2,
+        INSTANCE_SELF_SERVICE_MAINTENANCE => 3,
+        REPLICA_INCLUDED_SELF_SERVICE_MAINTENANCE => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::CertificateType ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::CertificateType;
+    use constant {
+        CERTIFICATE_TYPE_UNSPECIFIED => 0,
+        CERTIFICATE_TYPE_PEER_SERVER_CA => 1,
+        CERTIFICATE_TYPE_PEER_CLIENT_KEY => 2,
+        CERTIFICATE_TYPE_PEER_CLIENT_CERTIFICATE => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::Intent ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::Intent;
+    use constant {
+        INTENT_UNSPECIFIED => 0,
+        PG_LOGICAL => 1,
+        NATIVE_REPLICATION => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::SqlBackendType ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::SqlBackendType;
+    use constant {
+        SQL_BACKEND_TYPE_UNSPECIFIED => 0,
+        FIRST_GEN => 1,
+        SECOND_GEN => 2,
+        EXTERNAL => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::SqlIpAddressType ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::SqlIpAddressType;
+    use constant {
+        SQL_IP_ADDRESS_TYPE_UNSPECIFIED => 0,
+        PRIMARY => 1,
+        OUTGOING => 2,
+        PRIVATE => 3,
+        MIGRATED_1ST_GEN => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion;
+    use constant {
+        SQL_DATABASE_VERSION_UNSPECIFIED => 0,
+        MYSQL_5_1 => 2,
+        MYSQL_5_5 => 3,
+        MYSQL_5_6 => 5,
+        MYSQL_5_7 => 6,
+        MYSQL_8_0 => 20,
+        MYSQL_8_0_18 => 41,
+        MYSQL_8_0_26 => 85,
+        MYSQL_8_0_27 => 111,
+        MYSQL_8_0_28 => 132,
+        MYSQL_8_0_29 => 148,
+        MYSQL_8_0_30 => 174,
+        MYSQL_8_0_31 => 197,
+        MYSQL_8_0_32 => 213,
+        MYSQL_8_0_33 => 238,
+        MYSQL_8_0_34 => 239,
+        MYSQL_8_0_35 => 240,
+        MYSQL_8_0_36 => 241,
+        MYSQL_8_0_37 => 355,
+        MYSQL_8_0_39 => 357,
+        MYSQL_8_0_40 => 358,
+        MYSQL_8_0_41 => 488,
+        MYSQL_8_0_42 => 489,
+        MYSQL_8_0_43 => 553,
+        MYSQL_8_0_44 => 554,
+        MYSQL_8_0_45 => 555,
+        MYSQL_8_0_46 => 556,
+        MYSQL_8_4 => 398,
+        MYSQL_9_7 => 654,
+        SQLSERVER_2017_STANDARD => 11,
+        SQLSERVER_2017_ENTERPRISE => 14,
+        SQLSERVER_2017_EXPRESS => 15,
+        SQLSERVER_2017_WEB => 16,
+        POSTGRES_9_6 => 9,
+        POSTGRES_10 => 18,
+        POSTGRES_11 => 10,
+        POSTGRES_12 => 19,
+        POSTGRES_13 => 23,
+        POSTGRES_14 => 110,
+        POSTGRES_15 => 172,
+        POSTGRES_16 => 272,
+        POSTGRES_17 => 408,
+        POSTGRES_18 => 557,
+        POSTGRES_19 => 684,
+        POSTGRES_20 => 781,
+        SQLSERVER_2019_STANDARD => 26,
+        SQLSERVER_2019_ENTERPRISE => 27,
+        SQLSERVER_2019_EXPRESS => 28,
+        SQLSERVER_2019_WEB => 29,
+        SQLSERVER_2022_STANDARD => 199,
+        SQLSERVER_2022_ENTERPRISE => 200,
+        SQLSERVER_2022_EXPRESS => 201,
+        SQLSERVER_2022_WEB => 202,
+        SQLSERVER_2025_STANDARD => 549,
+        SQLSERVER_2025_ENTERPRISE => 550,
+        SQLSERVER_2025_EXPRESS => 551,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::SqlPricingPlan ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::SqlPricingPlan;
+    use constant {
+        SQL_PRICING_PLAN_UNSPECIFIED => 0,
+        PACKAGE => 1,
+        PER_USE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::SqlReplicationType ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::SqlReplicationType;
+    use constant {
+        SQL_REPLICATION_TYPE_UNSPECIFIED => 0,
+        SYNCHRONOUS => 1,
+        ASYNCHRONOUS => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::SqlDataDiskType ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::SqlDataDiskType;
+    use constant {
+        SQL_DATA_DISK_TYPE_UNSPECIFIED => 0,
+        PD_SSD => 1,
+        PD_HDD => 2,
+        OBSOLETE_LOCAL_SSD => 3,
+        HYPERDISK_BALANCED => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::SqlAvailabilityType ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::SqlAvailabilityType;
+    use constant {
+        SQL_AVAILABILITY_TYPE_UNSPECIFIED => 0,
+        ZONAL => 1,
+        REGIONAL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::SqlUpdateTrack ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::SqlUpdateTrack;
+    use constant {
+        SQL_UPDATE_TRACK_UNSPECIFIED => 0,
+        canary => 1,
+        stable => 2,
+        week5 => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Sql::V1::CloudSqlResources::AutoDnsStatus ===
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::AutoDnsStatus;
+    use constant {
+        AUTO_DNS_STATUS_UNSPECIFIED => 0,
+        AUTO_DNS_OK => 1,
+        AUTO_DNS_FAILED => 2,
+        AUTO_DNS_UNKNOWN => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Sql::V1::CloudSqlResources::AclEntry ===
@@ -2714,7 +2920,17 @@ EOF
     # Field: message Type: 9 ()
     # Field: region Type: 9 ()
 
-# Enum: ApiWarning::SqlApiWarningCode
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::ApiWarning::SqlApiWarningCode
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::ApiWarning::SqlApiWarningCode;
+    use constant {
+        SQL_API_WARNING_CODE_UNSPECIFIED => 0,
+        REGION_UNREACHABLE => 1,
+        MAX_RESULTS_EXCEEDS_LIMIT => 2,
+        COMPROMISED_CREDENTIALS => 3,
+        INTERNAL_STATE_FAILURE => 4,
+    };
+}
 our $ApiWarning_SQL_API_WARNING_CODE_UNSPECIFIED = 0;
 our $ApiWarning_REGION_UNREACHABLE = 1;
 our $ApiWarning_MAX_RESULTS_EXCEEDS_LIMIT = 2;
@@ -2726,7 +2942,14 @@ our $ApiWarning_INTERNAL_STATE_FAILURE = 4;
     # Field: retention_unit Type: 14 (.google.cloud.sql.v1.BackupRetentionSettings.RetentionUnit)
     # Field: retained_backups Type: 11 (.google.protobuf.Int32Value)
 
-# Enum: BackupRetentionSettings::RetentionUnit
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::BackupRetentionSettings::RetentionUnit
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::BackupRetentionSettings::RetentionUnit;
+    use constant {
+        RETENTION_UNIT_UNSPECIFIED => 0,
+        COUNT => 1,
+    };
+}
 our $BackupRetentionSettings_RETENTION_UNIT_UNSPECIFIED = 0;
 our $BackupRetentionSettings_COUNT = 1;
 
@@ -2744,14 +2967,33 @@ our $BackupRetentionSettings_COUNT = 1;
     # Field: transactional_log_storage_state Type: 14 (.google.cloud.sql.v1.BackupConfiguration.TransactionalLogStorageState)
     # Field: backup_tier Type: 14 (.google.cloud.sql.v1.BackupConfiguration.BackupTier)
 
-# Enum: BackupConfiguration::TransactionalLogStorageState
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::TransactionalLogStorageState
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::TransactionalLogStorageState;
+    use constant {
+        TRANSACTIONAL_LOG_STORAGE_STATE_UNSPECIFIED => 0,
+        DISK => 1,
+        SWITCHING_TO_CLOUD_STORAGE => 2,
+        SWITCHED_TO_CLOUD_STORAGE => 3,
+        CLOUD_STORAGE => 4,
+    };
+}
 our $BackupConfiguration_TRANSACTIONAL_LOG_STORAGE_STATE_UNSPECIFIED = 0;
 our $BackupConfiguration_DISK = 1;
 our $BackupConfiguration_SWITCHING_TO_CLOUD_STORAGE = 2;
 our $BackupConfiguration_SWITCHED_TO_CLOUD_STORAGE = 3;
 our $BackupConfiguration_CLOUD_STORAGE = 4;
 
-# Enum: BackupConfiguration::BackupTier
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::BackupTier
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::BackupTier;
+    use constant {
+        BACKUP_TIER_UNSPECIFIED => 0,
+        STANDARD => 1,
+        ADVANCED => 2,
+        ENHANCED => 3,
+    };
+}
 our $BackupConfiguration_BACKUP_TIER_UNSPECIFIED = 0;
 our $BackupConfiguration_STANDARD = 1;
 our $BackupConfiguration_ADVANCED = 2;
@@ -2767,7 +3009,16 @@ our $BackupConfiguration_ENHANCED = 3;
     # Field: message_type Type: 14 (.google.cloud.sql.v1.PreCheckResponse.MessageType)
     # Field: actions_required Type: 9 ()
 
-# Enum: PreCheckResponse::MessageType
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::PreCheckResponse::MessageType
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::PreCheckResponse::MessageType;
+    use constant {
+        MESSAGE_TYPE_UNSPECIFIED => 0,
+        INFO => 1,
+        WARNING => 2,
+        ERROR => 3,
+    };
+}
 our $PreCheckResponse_MESSAGE_TYPE_UNSPECIFIED = 0;
 our $PreCheckResponse_INFO = 1;
 our $PreCheckResponse_WARNING = 2;
@@ -2876,19 +3127,45 @@ our $PreCheckResponse_ERROR = 3;
     # Field: server_ca_pool Type: 9 ()
     # Field: server_certificate_rotation_mode Type: 14 (.google.cloud.sql.v1.IpConfiguration.ServerCertificateRotationMode)
 
-# Enum: IpConfiguration::SslMode
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::SslMode
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::SslMode;
+    use constant {
+        SSL_MODE_UNSPECIFIED => 0,
+        ALLOW_UNENCRYPTED_AND_ENCRYPTED => 1,
+        ENCRYPTED_ONLY => 2,
+        TRUSTED_CLIENT_CERTIFICATE_REQUIRED => 3,
+    };
+}
 our $IpConfiguration_SSL_MODE_UNSPECIFIED = 0;
 our $IpConfiguration_ALLOW_UNENCRYPTED_AND_ENCRYPTED = 1;
 our $IpConfiguration_ENCRYPTED_ONLY = 2;
 our $IpConfiguration_TRUSTED_CLIENT_CERTIFICATE_REQUIRED = 3;
 
-# Enum: IpConfiguration::CaMode
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::CaMode
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::CaMode;
+    use constant {
+        CA_MODE_UNSPECIFIED => 0,
+        GOOGLE_MANAGED_INTERNAL_CA => 1,
+        GOOGLE_MANAGED_CAS_CA => 2,
+        CUSTOMER_MANAGED_CAS_CA => 3,
+    };
+}
 our $IpConfiguration_CA_MODE_UNSPECIFIED = 0;
 our $IpConfiguration_GOOGLE_MANAGED_INTERNAL_CA = 1;
 our $IpConfiguration_GOOGLE_MANAGED_CAS_CA = 2;
 our $IpConfiguration_CUSTOMER_MANAGED_CAS_CA = 3;
 
-# Enum: IpConfiguration::ServerCertificateRotationMode
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::ServerCertificateRotationMode
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::ServerCertificateRotationMode;
+    use constant {
+        SERVER_CERTIFICATE_ROTATION_MODE_UNSPECIFIED => 0,
+        NO_AUTOMATIC_ROTATION => 1,
+        AUTOMATIC_ROTATION_DURING_MAINTENANCE => 2,
+    };
+}
 our $IpConfiguration_SERVER_CERTIFICATE_ROTATION_MODE_UNSPECIFIED = 0;
 our $IpConfiguration_NO_AUTOMATIC_ROTATION = 1;
 our $IpConfiguration_AUTOMATIC_ROTATION_DURING_MAINTENANCE = 2;
@@ -3007,7 +3284,70 @@ our $IpConfiguration_AUTOMATIC_ROTATION_DURING_MAINTENANCE = 2;
     # Field: acquire_ssrs_lease_context Type: 11 (.google.cloud.sql.v1.AcquireSsrsLeaseContext)
     # Field: sub_operation_type Type: 11 (.google.cloud.sql.v1.SqlSubOperationType)
 
-# Enum: Operation::SqlOperationType
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType;
+    use constant {
+        SQL_OPERATION_TYPE_UNSPECIFIED => 0,
+        IMPORT => 1,
+        EXPORT => 2,
+        CREATE => 3,
+        UPDATE => 4,
+        DELETE => 5,
+        RESTART => 6,
+        BACKUP => 7,
+        SNAPSHOT => 8,
+        BACKUP_VOLUME => 9,
+        DELETE_VOLUME => 10,
+        RESTORE_VOLUME => 11,
+        INJECT_USER => 12,
+        CLONE => 14,
+        STOP_REPLICA => 15,
+        START_REPLICA => 16,
+        PROMOTE_REPLICA => 17,
+        CREATE_REPLICA => 18,
+        CREATE_USER => 19,
+        DELETE_USER => 20,
+        UPDATE_USER => 21,
+        CREATE_DATABASE => 22,
+        DELETE_DATABASE => 23,
+        UPDATE_DATABASE => 24,
+        FAILOVER => 25,
+        DELETE_BACKUP => 26,
+        RECREATE_REPLICA => 27,
+        TRUNCATE_LOG => 28,
+        DEMOTE_MASTER => 29,
+        MAINTENANCE => 30,
+        ENABLE_PRIVATE_IP => 31,
+        DEFER_MAINTENANCE => 32,
+        CREATE_CLONE => 33,
+        RESCHEDULE_MAINTENANCE => 34,
+        START_EXTERNAL_SYNC => 35,
+        LOG_CLEANUP => 36,
+        AUTO_RESTART => 37,
+        REENCRYPT => 38,
+        SWITCHOVER => 39,
+        UPDATE_BACKUP => 40,
+        ACQUIRE_SSRS_LEASE => 42,
+        RELEASE_SSRS_LEASE => 43,
+        RECONFIGURE_OLD_PRIMARY => 44,
+        CLUSTER_MAINTENANCE => 45,
+        SELF_SERVICE_MAINTENANCE => 46,
+        SWITCHOVER_TO_REPLICA => 47,
+        MAJOR_VERSION_UPGRADE => 48,
+        ADVANCED_BACKUP => 49,
+        MANAGE_BACKUP => 50,
+        ENHANCED_BACKUP => 51,
+        REPAIR_READ_POOL => 52,
+        CREATE_READ_POOL => 53,
+        PRE_CHECK_MAJOR_VERSION_UPGRADE => 54,
+        SETUP_MIGRATION => 55,
+        CREATE_BLUE_GREEN_DEPLOYMENT => 56,
+        SWITCHOVER_BLUE_GREEN_DEPLOYMENT => 57,
+        DELETE_BLUE_GREEN_DEPLOYMENT => 58,
+        RECONCILE_NETWORKING => 64,
+    };
+}
 our $Operation_SQL_OPERATION_TYPE_UNSPECIFIED = 0;
 our $Operation_IMPORT = 1;
 our $Operation_EXPORT = 2;
@@ -3067,7 +3407,16 @@ our $Operation_SWITCHOVER_BLUE_GREEN_DEPLOYMENT = 57;
 our $Operation_DELETE_BLUE_GREEN_DEPLOYMENT = 58;
 our $Operation_RECONCILE_NETWORKING = 64;
 
-# Enum: Operation::SqlOperationStatus
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationStatus
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationStatus;
+    use constant {
+        SQL_OPERATION_STATUS_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        DONE => 3,
+    };
+}
 our $Operation_SQL_OPERATION_STATUS_UNSPECIFIED = 0;
 our $Operation_PENDING = 1;
 our $Operation_RUNNING = 2;
@@ -3094,7 +3443,14 @@ our $Operation_DONE = 3;
     # Field: enable_password_policy Type: 11 (.google.protobuf.BoolValue)
     # Field: disallow_compromised_credentials Type: 11 (.google.protobuf.BoolValue)
 
-# Enum: PasswordValidationPolicy::Complexity
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::PasswordValidationPolicy::Complexity
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::PasswordValidationPolicy::Complexity;
+    use constant {
+        COMPLEXITY_UNSPECIFIED => 0,
+        COMPLEXITY_DEFAULT => 1,
+    };
+}
 our $PasswordValidationPolicy_COMPLEXITY_UNSPECIFIED = 0;
 our $PasswordValidationPolicy_COMPLEXITY_DEFAULT = 1;
 
@@ -3159,30 +3515,73 @@ our $PasswordValidationPolicy_COMPLEXITY_DEFAULT = 1;
     # Field: performance_capture_config Type: 11 (.google.cloud.sql.v1.PerformanceCaptureConfig)
     # Field: initial_users_config Type: 11 (.google.cloud.sql.v1.InitialUsersConfig)
 
-# Enum: Settings::SqlActivationPolicy
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::Settings::SqlActivationPolicy
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::Settings::SqlActivationPolicy;
+    use constant {
+        SQL_ACTIVATION_POLICY_UNSPECIFIED => 0,
+        ALWAYS => 1,
+        NEVER => 2,
+        ON_DEMAND => 3,
+    };
+}
 our $Settings_SQL_ACTIVATION_POLICY_UNSPECIFIED = 0;
 our $Settings_ALWAYS = 1;
 our $Settings_NEVER = 2;
 our $Settings_ON_DEMAND = 3;
 
-# Enum: Settings::MsdtcRpcAuthMode
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::Settings::MsdtcRpcAuthMode
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::Settings::MsdtcRpcAuthMode;
+    use constant {
+        MSDTC_RPC_AUTH_MODE_UNSPECIFIED => 0,
+        ALLOW_ONLY_SECURE_RPC_CALLS => 1,
+        FALLBACK_TO_UNSECURE_RPC_IF_NECESSARY => 2,
+        TURN_OFF_RPC_SECURITY => 3,
+    };
+}
 our $Settings_MSDTC_RPC_AUTH_MODE_UNSPECIFIED = 0;
 our $Settings_ALLOW_ONLY_SECURE_RPC_CALLS = 1;
 our $Settings_FALLBACK_TO_UNSECURE_RPC_IF_NECESSARY = 2;
 our $Settings_TURN_OFF_RPC_SECURITY = 3;
 
-# Enum: Settings::Edition
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::Settings::Edition
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::Settings::Edition;
+    use constant {
+        EDITION_UNSPECIFIED => 0,
+        ENTERPRISE => 2,
+        ENTERPRISE_PLUS => 3,
+        DEVELOPER => 5,
+    };
+}
 our $Settings_EDITION_UNSPECIFIED = 0;
 our $Settings_ENTERPRISE = 2;
 our $Settings_ENTERPRISE_PLUS = 3;
 our $Settings_DEVELOPER = 5;
 
-# Enum: Settings::ConnectorEnforcement
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::Settings::ConnectorEnforcement
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::Settings::ConnectorEnforcement;
+    use constant {
+        CONNECTOR_ENFORCEMENT_UNSPECIFIED => 0,
+        NOT_REQUIRED => 1,
+        REQUIRED => 2,
+    };
+}
 our $Settings_CONNECTOR_ENFORCEMENT_UNSPECIFIED = 0;
 our $Settings_NOT_REQUIRED = 1;
 our $Settings_REQUIRED = 2;
 
-# Enum: Settings::DataApiAccess
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::Settings::DataApiAccess
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::Settings::DataApiAccess;
+    use constant {
+        DATA_API_ACCESS_UNSPECIFIED => 0,
+        DISALLOW_DATA_API => 1,
+        ALLOW_DATA_API => 2,
+    };
+}
 our $Settings_DATA_API_ACCESS_UNSPECIFIED = 0;
 our $Settings_DISALLOW_DATA_API = 1;
 our $Settings_ALLOW_DATA_API = 2;
@@ -3204,7 +3603,15 @@ our $Settings_ALLOW_DATA_API = 2;
     # Field: transaction_kill_excluded_user_hosts Type: 9 ()
     # Field: transaction_kill_type Type: 14 (.google.cloud.sql.v1.PerformanceCaptureConfig.TransactionKillType)
 
-# Enum: PerformanceCaptureConfig::TransactionKillType
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::PerformanceCaptureConfig::TransactionKillType
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::PerformanceCaptureConfig::TransactionKillType;
+    use constant {
+        TRANSACTION_KILL_TYPE_UNSPECIFIED => 0,
+        READ_ONLY_TRANSACTIONS => 1,
+        ALL_TRANSACTIONS => 2,
+    };
+}
 our $PerformanceCaptureConfig_TRANSACTION_KILL_TYPE_UNSPECIFIED = 0;
 our $PerformanceCaptureConfig_READ_ONLY_TRANSACTIONS = 1;
 our $PerformanceCaptureConfig_ALL_TRANSACTIONS = 2;
@@ -3278,7 +3685,16 @@ our $PerformanceCaptureConfig_ALL_TRANSACTIONS = 2;
     # Field: admin_credential_secret_name Type: 9 ()
     # Field: organizational_unit Type: 9 ()
 
-# Enum: SqlActiveDirectoryConfig::ActiveDirectoryMode
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::SqlActiveDirectoryConfig::ActiveDirectoryMode
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::SqlActiveDirectoryConfig::ActiveDirectoryMode;
+    use constant {
+        ACTIVE_DIRECTORY_MODE_UNSPECIFIED => 0,
+        MANAGED_ACTIVE_DIRECTORY => 1,
+        SELF_MANAGED_ACTIVE_DIRECTORY => 2,
+        CUSTOMER_MANAGED_ACTIVE_DIRECTORY => 3,
+    };
+}
 our $SqlActiveDirectoryConfig_ACTIVE_DIRECTORY_MODE_UNSPECIFIED = 0;
 our $SqlActiveDirectoryConfig_MANAGED_ACTIVE_DIRECTORY = 1;
 our $SqlActiveDirectoryConfig_SELF_MANAGED_ACTIVE_DIRECTORY = 2;
@@ -3315,18 +3731,43 @@ our $SqlActiveDirectoryConfig_CUSTOMER_MANAGED_ACTIVE_DIRECTORY = 3;
     # Field: dns_scope Type: 14 (.google.cloud.sql.v1.DnsNameMapping.DnsScope)
     # Field: record_manager Type: 14 (.google.cloud.sql.v1.DnsNameMapping.RecordManager)
 
-# Enum: DnsNameMapping::ConnectionType
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::ConnectionType
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::ConnectionType;
+    use constant {
+        CONNECTION_TYPE_UNSPECIFIED => 0,
+        PUBLIC => 1,
+        PRIVATE_SERVICES_ACCESS => 2,
+        PRIVATE_SERVICE_CONNECT => 3,
+    };
+}
 our $DnsNameMapping_CONNECTION_TYPE_UNSPECIFIED = 0;
 our $DnsNameMapping_PUBLIC = 1;
 our $DnsNameMapping_PRIVATE_SERVICES_ACCESS = 2;
 our $DnsNameMapping_PRIVATE_SERVICE_CONNECT = 3;
 
-# Enum: DnsNameMapping::DnsScope
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::DnsScope
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::DnsScope;
+    use constant {
+        DNS_SCOPE_UNSPECIFIED => 0,
+        INSTANCE => 1,
+        CLUSTER => 2,
+    };
+}
 our $DnsNameMapping_DNS_SCOPE_UNSPECIFIED = 0;
 our $DnsNameMapping_INSTANCE = 1;
 our $DnsNameMapping_CLUSTER = 2;
 
-# Enum: DnsNameMapping::RecordManager
+# Enum: Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::RecordManager
+{
+    package Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::RecordManager;
+    use constant {
+        RECORD_MANAGER_UNSPECIFIED => 0,
+        CUSTOMER => 1,
+        CLOUD_SQL_AUTOMATION => 2,
+    };
+}
 our $DnsNameMapping_RECORD_MANAGER_UNSPECIFIED = 0;
 our $DnsNameMapping_CUSTOMER = 1;
 our $DnsNameMapping_CLOUD_SQL_AUTOMATION = 2;
@@ -3385,6 +3826,336 @@ Google::Cloud::Sql::V1::CloudSqlResources - Compiled Protocol Buffers messages f
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/sql/v1/cloud_sql_resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::SqlFileType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::SqlFileType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::SqlFileType::SQL_FILE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlFileType::SQL_FILE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlFileType::SQL> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlFileType::CSV> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlFileType::BAK> => C<4>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlFileType::TDE> => C<8>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::BakType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::BakType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::BakType::BAK_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BakType::BAK_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BakType::FULL> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BakType::DIFF> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BakType::TLOG> => C<3>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::SqlMaintenanceType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::SqlMaintenanceType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::SqlMaintenanceType::SQL_MAINTENANCE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlMaintenanceType::SQL_MAINTENANCE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlMaintenanceType::INSTANCE_MAINTENANCE> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlMaintenanceType::REPLICA_INCLUDED_MAINTENANCE> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlMaintenanceType::INSTANCE_SELF_SERVICE_MAINTENANCE> => C<3>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlMaintenanceType::REPLICA_INCLUDED_SELF_SERVICE_MAINTENANCE> => C<4>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::CertificateType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::CertificateType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::CertificateType::CERTIFICATE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::CertificateType::CERTIFICATE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::CertificateType::CERTIFICATE_TYPE_PEER_SERVER_CA> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::CertificateType::CERTIFICATE_TYPE_PEER_CLIENT_KEY> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::CertificateType::CERTIFICATE_TYPE_PEER_CLIENT_CERTIFICATE> => C<3>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::Intent
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::Intent> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::Intent::INTENT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Intent::INTENT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Intent::PG_LOGICAL> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Intent::NATIVE_REPLICATION> => C<2>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::SqlBackendType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::SqlBackendType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::SqlBackendType::SQL_BACKEND_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlBackendType::SQL_BACKEND_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlBackendType::FIRST_GEN> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlBackendType::SECOND_GEN> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlBackendType::EXTERNAL> => C<3>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::SqlIpAddressType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::SqlIpAddressType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::SqlIpAddressType::SQL_IP_ADDRESS_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlIpAddressType::SQL_IP_ADDRESS_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlIpAddressType::PRIMARY> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlIpAddressType::OUTGOING> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlIpAddressType::PRIVATE> => C<3>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlIpAddressType::MIGRATED_1ST_GEN> => C<4>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQL_DATABASE_VERSION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQL_DATABASE_VERSION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_5_1> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_5_5> => C<3>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_5_6> => C<5>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_5_7> => C<6>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0> => C<20>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_18> => C<41>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_26> => C<85>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_27> => C<111>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_28> => C<132>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_29> => C<148>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_30> => C<174>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_31> => C<197>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_32> => C<213>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_33> => C<238>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_34> => C<239>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_35> => C<240>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_36> => C<241>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_37> => C<355>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_39> => C<357>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_40> => C<358>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_41> => C<488>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_42> => C<489>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_43> => C<553>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_44> => C<554>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_45> => C<555>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_0_46> => C<556>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_8_4> => C<398>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::MYSQL_9_7> => C<654>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2017_STANDARD> => C<11>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2017_ENTERPRISE> => C<14>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2017_EXPRESS> => C<15>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2017_WEB> => C<16>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::POSTGRES_9_6> => C<9>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::POSTGRES_10> => C<18>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::POSTGRES_11> => C<10>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::POSTGRES_12> => C<19>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::POSTGRES_13> => C<23>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::POSTGRES_14> => C<110>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::POSTGRES_15> => C<172>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::POSTGRES_16> => C<272>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::POSTGRES_17> => C<408>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::POSTGRES_18> => C<557>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::POSTGRES_19> => C<684>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::POSTGRES_20> => C<781>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2019_STANDARD> => C<26>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2019_ENTERPRISE> => C<27>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2019_EXPRESS> => C<28>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2019_WEB> => C<29>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2022_STANDARD> => C<199>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2022_ENTERPRISE> => C<200>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2022_EXPRESS> => C<201>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2022_WEB> => C<202>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2025_STANDARD> => C<549>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2025_ENTERPRISE> => C<550>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDatabaseVersion::SQLSERVER_2025_EXPRESS> => C<551>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::SqlPricingPlan
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::SqlPricingPlan> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::SqlPricingPlan::SQL_PRICING_PLAN_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlPricingPlan::SQL_PRICING_PLAN_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlPricingPlan::PACKAGE> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlPricingPlan::PER_USE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::SqlReplicationType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::SqlReplicationType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::SqlReplicationType::SQL_REPLICATION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlReplicationType::SQL_REPLICATION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlReplicationType::SYNCHRONOUS> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlReplicationType::ASYNCHRONOUS> => C<2>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::SqlDataDiskType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDataDiskType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDataDiskType::SQL_DATA_DISK_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDataDiskType::SQL_DATA_DISK_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDataDiskType::PD_SSD> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDataDiskType::PD_HDD> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDataDiskType::OBSOLETE_LOCAL_SSD> => C<3>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlDataDiskType::HYPERDISK_BALANCED> => C<4>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::SqlAvailabilityType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::SqlAvailabilityType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::SqlAvailabilityType::SQL_AVAILABILITY_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlAvailabilityType::SQL_AVAILABILITY_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlAvailabilityType::ZONAL> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlAvailabilityType::REGIONAL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::SqlUpdateTrack
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::SqlUpdateTrack> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::SqlUpdateTrack::SQL_UPDATE_TRACK_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlUpdateTrack::SQL_UPDATE_TRACK_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlUpdateTrack::canary> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlUpdateTrack::stable> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlUpdateTrack::week5> => C<3>
+
+=back
+
+=head2 Google::Cloud::Sql::V1::CloudSqlResources::AutoDnsStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::AutoDnsStatus> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::AutoDnsStatus::AUTO_DNS_STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::AutoDnsStatus::AUTO_DNS_STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::AutoDnsStatus::AUTO_DNS_OK> => C<1>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::AutoDnsStatus::AUTO_DNS_FAILED> => C<2>
+
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::AutoDnsStatus::AUTO_DNS_UNKNOWN> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -3456,19 +4227,21 @@ The region name for REGION_UNREACHABLE warning.
 
 =back
 
-=head3 Enum: ApiWarning::SqlApiWarningCode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::ApiWarning::SqlApiWarningCode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::ApiWarning::SqlApiWarningCode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::ApiWarning::SqlApiWarningCode::SQL_API_WARNING_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_API_WARNING_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::ApiWarning::SqlApiWarningCode::SQL_API_WARNING_CODE_UNSPECIFIED> => C<0>
 
-=item * C<REGION_UNREACHABLE> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::ApiWarning::SqlApiWarningCode::REGION_UNREACHABLE> => C<1>
 
-=item * C<MAX_RESULTS_EXCEEDS_LIMIT> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::ApiWarning::SqlApiWarningCode::MAX_RESULTS_EXCEEDS_LIMIT> => C<2>
 
-=item * C<COMPROMISED_CREDENTIALS> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::ApiWarning::SqlApiWarningCode::COMPROMISED_CREDENTIALS> => C<3>
 
-=item * C<INTERNAL_STATE_FAILURE> => C<4>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::ApiWarning::SqlApiWarningCode::INTERNAL_STATE_FAILURE> => C<4>
 
 =back
 
@@ -3499,13 +4272,15 @@ retain this many backups.
 
 =back
 
-=head3 Enum: BackupRetentionSettings::RetentionUnit
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::BackupRetentionSettings::RetentionUnit
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::BackupRetentionSettings::RetentionUnit> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::BackupRetentionSettings::RetentionUnit::RETENTION_UNIT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RETENTION_UNIT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BackupRetentionSettings::RetentionUnit::RETENTION_UNIT_UNSPECIFIED> => C<0>
 
-=item * C<COUNT> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BackupRetentionSettings::RetentionUnit::COUNT> => C<1>
 
 =back
 
@@ -3594,33 +4369,37 @@ Output only. Backup tier that manages the backups for the instance.
 
 =back
 
-=head3 Enum: BackupConfiguration::TransactionalLogStorageState
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::TransactionalLogStorageState
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::TransactionalLogStorageState> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::TransactionalLogStorageState::TRANSACTIONAL_LOG_STORAGE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRANSACTIONAL_LOG_STORAGE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::TransactionalLogStorageState::TRANSACTIONAL_LOG_STORAGE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<DISK> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::TransactionalLogStorageState::DISK> => C<1>
 
-=item * C<SWITCHING_TO_CLOUD_STORAGE> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::TransactionalLogStorageState::SWITCHING_TO_CLOUD_STORAGE> => C<2>
 
-=item * C<SWITCHED_TO_CLOUD_STORAGE> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::TransactionalLogStorageState::SWITCHED_TO_CLOUD_STORAGE> => C<3>
 
-=item * C<CLOUD_STORAGE> => C<4>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::TransactionalLogStorageState::CLOUD_STORAGE> => C<4>
 
 =back
 
-=head3 Enum: BackupConfiguration::BackupTier
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::BackupTier
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::BackupTier> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::BackupTier::BACKUP_TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKUP_TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::BackupTier::BACKUP_TIER_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::BackupTier::STANDARD> => C<1>
 
-=item * C<ADVANCED> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::BackupTier::ADVANCED> => C<2>
 
-=item * C<ENHANCED> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::BackupConfiguration::BackupTier::ENHANCED> => C<3>
 
 =back
 
@@ -3674,17 +4453,19 @@ actions.
 
 =back
 
-=head3 Enum: PreCheckResponse::MessageType
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::PreCheckResponse::MessageType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::PreCheckResponse::MessageType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::PreCheckResponse::MessageType::MESSAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MESSAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::PreCheckResponse::MessageType::MESSAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INFO> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::PreCheckResponse::MessageType::INFO> => C<1>
 
-=item * C<WARNING> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::PreCheckResponse::MessageType::WARNING> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::PreCheckResponse::MessageType::ERROR> => C<3>
 
 =back
 
@@ -4323,43 +5104,49 @@ or CUSTOMER_MANAGED_CAS_CA.
 
 =back
 
-=head3 Enum: IpConfiguration::SslMode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::SslMode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::SslMode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::SslMode::SSL_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SSL_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::SslMode::SSL_MODE_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW_UNENCRYPTED_AND_ENCRYPTED> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::SslMode::ALLOW_UNENCRYPTED_AND_ENCRYPTED> => C<1>
 
-=item * C<ENCRYPTED_ONLY> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::SslMode::ENCRYPTED_ONLY> => C<2>
 
-=item * C<TRUSTED_CLIENT_CERTIFICATE_REQUIRED> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::SslMode::TRUSTED_CLIENT_CERTIFICATE_REQUIRED> => C<3>
 
 =back
 
-=head3 Enum: IpConfiguration::CaMode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::CaMode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::CaMode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::CaMode::CA_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CA_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::CaMode::CA_MODE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_MANAGED_INTERNAL_CA> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::CaMode::GOOGLE_MANAGED_INTERNAL_CA> => C<1>
 
-=item * C<GOOGLE_MANAGED_CAS_CA> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::CaMode::GOOGLE_MANAGED_CAS_CA> => C<2>
 
-=item * C<CUSTOMER_MANAGED_CAS_CA> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::CaMode::CUSTOMER_MANAGED_CAS_CA> => C<3>
 
 =back
 
-=head3 Enum: IpConfiguration::ServerCertificateRotationMode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::ServerCertificateRotationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::ServerCertificateRotationMode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::ServerCertificateRotationMode::SERVER_CERTIFICATE_ROTATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SERVER_CERTIFICATE_ROTATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::ServerCertificateRotationMode::SERVER_CERTIFICATE_ROTATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<NO_AUTOMATIC_ROTATION> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::ServerCertificateRotationMode::NO_AUTOMATIC_ROTATION> => C<1>
 
-=item * C<AUTOMATIC_ROTATION_DURING_MAINTENANCE> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::IpConfiguration::ServerCertificateRotationMode::AUTOMATIC_ROTATION_DURING_MAINTENANCE> => C<2>
 
 =back
 
@@ -5087,139 +5874,143 @@ Optional. The sub operation based on the operation type.
 
 =back
 
-=head3 Enum: Operation::SqlOperationType
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::SQL_OPERATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_OPERATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::SQL_OPERATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IMPORT> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::IMPORT> => C<1>
 
-=item * C<EXPORT> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::EXPORT> => C<2>
 
-=item * C<CREATE> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::CREATE> => C<3>
 
-=item * C<UPDATE> => C<4>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::UPDATE> => C<4>
 
-=item * C<DELETE> => C<5>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::DELETE> => C<5>
 
-=item * C<RESTART> => C<6>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::RESTART> => C<6>
 
-=item * C<BACKUP> => C<7>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::BACKUP> => C<7>
 
-=item * C<SNAPSHOT> => C<8>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::SNAPSHOT> => C<8>
 
-=item * C<BACKUP_VOLUME> => C<9>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::BACKUP_VOLUME> => C<9>
 
-=item * C<DELETE_VOLUME> => C<10>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::DELETE_VOLUME> => C<10>
 
-=item * C<RESTORE_VOLUME> => C<11>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::RESTORE_VOLUME> => C<11>
 
-=item * C<INJECT_USER> => C<12>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::INJECT_USER> => C<12>
 
-=item * C<CLONE> => C<14>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::CLONE> => C<14>
 
-=item * C<STOP_REPLICA> => C<15>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::STOP_REPLICA> => C<15>
 
-=item * C<START_REPLICA> => C<16>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::START_REPLICA> => C<16>
 
-=item * C<PROMOTE_REPLICA> => C<17>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::PROMOTE_REPLICA> => C<17>
 
-=item * C<CREATE_REPLICA> => C<18>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::CREATE_REPLICA> => C<18>
 
-=item * C<CREATE_USER> => C<19>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::CREATE_USER> => C<19>
 
-=item * C<DELETE_USER> => C<20>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::DELETE_USER> => C<20>
 
-=item * C<UPDATE_USER> => C<21>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::UPDATE_USER> => C<21>
 
-=item * C<CREATE_DATABASE> => C<22>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::CREATE_DATABASE> => C<22>
 
-=item * C<DELETE_DATABASE> => C<23>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::DELETE_DATABASE> => C<23>
 
-=item * C<UPDATE_DATABASE> => C<24>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::UPDATE_DATABASE> => C<24>
 
-=item * C<FAILOVER> => C<25>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::FAILOVER> => C<25>
 
-=item * C<DELETE_BACKUP> => C<26>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::DELETE_BACKUP> => C<26>
 
-=item * C<RECREATE_REPLICA> => C<27>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::RECREATE_REPLICA> => C<27>
 
-=item * C<TRUNCATE_LOG> => C<28>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::TRUNCATE_LOG> => C<28>
 
-=item * C<DEMOTE_MASTER> => C<29>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::DEMOTE_MASTER> => C<29>
 
-=item * C<MAINTENANCE> => C<30>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::MAINTENANCE> => C<30>
 
-=item * C<ENABLE_PRIVATE_IP> => C<31>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::ENABLE_PRIVATE_IP> => C<31>
 
-=item * C<DEFER_MAINTENANCE> => C<32>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::DEFER_MAINTENANCE> => C<32>
 
-=item * C<CREATE_CLONE> => C<33>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::CREATE_CLONE> => C<33>
 
-=item * C<RESCHEDULE_MAINTENANCE> => C<34>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::RESCHEDULE_MAINTENANCE> => C<34>
 
-=item * C<START_EXTERNAL_SYNC> => C<35>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::START_EXTERNAL_SYNC> => C<35>
 
-=item * C<LOG_CLEANUP> => C<36>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::LOG_CLEANUP> => C<36>
 
-=item * C<AUTO_RESTART> => C<37>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::AUTO_RESTART> => C<37>
 
-=item * C<REENCRYPT> => C<38>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::REENCRYPT> => C<38>
 
-=item * C<SWITCHOVER> => C<39>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::SWITCHOVER> => C<39>
 
-=item * C<UPDATE_BACKUP> => C<40>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::UPDATE_BACKUP> => C<40>
 
-=item * C<ACQUIRE_SSRS_LEASE> => C<42>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::ACQUIRE_SSRS_LEASE> => C<42>
 
-=item * C<RELEASE_SSRS_LEASE> => C<43>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::RELEASE_SSRS_LEASE> => C<43>
 
-=item * C<RECONFIGURE_OLD_PRIMARY> => C<44>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::RECONFIGURE_OLD_PRIMARY> => C<44>
 
-=item * C<CLUSTER_MAINTENANCE> => C<45>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::CLUSTER_MAINTENANCE> => C<45>
 
-=item * C<SELF_SERVICE_MAINTENANCE> => C<46>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::SELF_SERVICE_MAINTENANCE> => C<46>
 
-=item * C<SWITCHOVER_TO_REPLICA> => C<47>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::SWITCHOVER_TO_REPLICA> => C<47>
 
-=item * C<MAJOR_VERSION_UPGRADE> => C<48>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::MAJOR_VERSION_UPGRADE> => C<48>
 
-=item * C<ADVANCED_BACKUP> => C<49>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::ADVANCED_BACKUP> => C<49>
 
-=item * C<MANAGE_BACKUP> => C<50>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::MANAGE_BACKUP> => C<50>
 
-=item * C<ENHANCED_BACKUP> => C<51>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::ENHANCED_BACKUP> => C<51>
 
-=item * C<REPAIR_READ_POOL> => C<52>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::REPAIR_READ_POOL> => C<52>
 
-=item * C<CREATE_READ_POOL> => C<53>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::CREATE_READ_POOL> => C<53>
 
-=item * C<PRE_CHECK_MAJOR_VERSION_UPGRADE> => C<54>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::PRE_CHECK_MAJOR_VERSION_UPGRADE> => C<54>
 
-=item * C<SETUP_MIGRATION> => C<55>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::SETUP_MIGRATION> => C<55>
 
-=item * C<CREATE_BLUE_GREEN_DEPLOYMENT> => C<56>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::CREATE_BLUE_GREEN_DEPLOYMENT> => C<56>
 
-=item * C<SWITCHOVER_BLUE_GREEN_DEPLOYMENT> => C<57>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::SWITCHOVER_BLUE_GREEN_DEPLOYMENT> => C<57>
 
-=item * C<DELETE_BLUE_GREEN_DEPLOYMENT> => C<58>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::DELETE_BLUE_GREEN_DEPLOYMENT> => C<58>
 
-=item * C<RECONCILE_NETWORKING> => C<64>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationType::RECONCILE_NETWORKING> => C<64>
 
 =back
 
-=head3 Enum: Operation::SqlOperationStatus
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationStatus> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationStatus::SQL_OPERATION_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_OPERATION_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationStatus::SQL_OPERATION_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationStatus::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationStatus::RUNNING> => C<2>
 
-=item * C<DONE> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Operation::SqlOperationStatus::DONE> => C<3>
 
 =back
 
@@ -5338,13 +6129,15 @@ API.
 
 =back
 
-=head3 Enum: PasswordValidationPolicy::Complexity
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::PasswordValidationPolicy::Complexity
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::PasswordValidationPolicy::Complexity> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::PasswordValidationPolicy::Complexity::COMPLEXITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPLEXITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::PasswordValidationPolicy::Complexity::COMPLEXITY_UNSPECIFIED> => C<0>
 
-=item * C<COMPLEXITY_DEFAULT> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::PasswordValidationPolicy::Complexity::COMPLEXITY_DEFAULT> => C<1>
 
 =back
 
@@ -5762,69 +6555,79 @@ creation.
 
 =back
 
-=head3 Enum: Settings::SqlActivationPolicy
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::Settings::SqlActivationPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::SqlActivationPolicy> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::SqlActivationPolicy::SQL_ACTIVATION_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQL_ACTIVATION_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::SqlActivationPolicy::SQL_ACTIVATION_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<ALWAYS> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::SqlActivationPolicy::ALWAYS> => C<1>
 
-=item * C<NEVER> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::SqlActivationPolicy::NEVER> => C<2>
 
-=item * C<ON_DEMAND> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::SqlActivationPolicy::ON_DEMAND> => C<3>
 
 =back
 
-=head3 Enum: Settings::MsdtcRpcAuthMode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::Settings::MsdtcRpcAuthMode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::MsdtcRpcAuthMode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::MsdtcRpcAuthMode::MSDTC_RPC_AUTH_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MSDTC_RPC_AUTH_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::MsdtcRpcAuthMode::MSDTC_RPC_AUTH_MODE_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW_ONLY_SECURE_RPC_CALLS> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::MsdtcRpcAuthMode::ALLOW_ONLY_SECURE_RPC_CALLS> => C<1>
 
-=item * C<FALLBACK_TO_UNSECURE_RPC_IF_NECESSARY> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::MsdtcRpcAuthMode::FALLBACK_TO_UNSECURE_RPC_IF_NECESSARY> => C<2>
 
-=item * C<TURN_OFF_RPC_SECURITY> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::MsdtcRpcAuthMode::TURN_OFF_RPC_SECURITY> => C<3>
 
 =back
 
-=head3 Enum: Settings::Edition
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::Settings::Edition
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::Edition> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::Edition::EDITION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EDITION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::Edition::EDITION_UNSPECIFIED> => C<0>
 
-=item * C<ENTERPRISE> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::Edition::ENTERPRISE> => C<2>
 
-=item * C<ENTERPRISE_PLUS> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::Edition::ENTERPRISE_PLUS> => C<3>
 
-=item * C<DEVELOPER> => C<5>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::Edition::DEVELOPER> => C<5>
 
 =back
 
-=head3 Enum: Settings::ConnectorEnforcement
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::Settings::ConnectorEnforcement
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::ConnectorEnforcement> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::ConnectorEnforcement::CONNECTOR_ENFORCEMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTOR_ENFORCEMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::ConnectorEnforcement::CONNECTOR_ENFORCEMENT_UNSPECIFIED> => C<0>
 
-=item * C<NOT_REQUIRED> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::ConnectorEnforcement::NOT_REQUIRED> => C<1>
 
-=item * C<REQUIRED> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::ConnectorEnforcement::REQUIRED> => C<2>
 
 =back
 
-=head3 Enum: Settings::DataApiAccess
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::Settings::DataApiAccess
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::DataApiAccess> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::DataApiAccess::DATA_API_ACCESS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_API_ACCESS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::DataApiAccess::DATA_API_ACCESS_UNSPECIFIED> => C<0>
 
-=item * C<DISALLOW_DATA_API> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::DataApiAccess::DISALLOW_DATA_API> => C<1>
 
-=item * C<ALLOW_DATA_API> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::Settings::DataApiAccess::ALLOW_DATA_API> => C<2>
 
 =back
 
@@ -5952,15 +6755,17 @@ write-heavy transactions from auto-termination if desired. Defaults to
 
 =back
 
-=head3 Enum: PerformanceCaptureConfig::TransactionKillType
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::PerformanceCaptureConfig::TransactionKillType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::PerformanceCaptureConfig::TransactionKillType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::PerformanceCaptureConfig::TransactionKillType::TRANSACTION_KILL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRANSACTION_KILL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::PerformanceCaptureConfig::TransactionKillType::TRANSACTION_KILL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<READ_ONLY_TRANSACTIONS> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::PerformanceCaptureConfig::TransactionKillType::READ_ONLY_TRANSACTIONS> => C<1>
 
-=item * C<ALL_TRANSACTIONS> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::PerformanceCaptureConfig::TransactionKillType::ALL_TRANSACTIONS> => C<2>
 
 =back
 
@@ -6338,17 +7143,19 @@ hierarchical path to the organizational unit.
 
 =back
 
-=head3 Enum: SqlActiveDirectoryConfig::ActiveDirectoryMode
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::SqlActiveDirectoryConfig::ActiveDirectoryMode
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::SqlActiveDirectoryConfig::ActiveDirectoryMode> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::SqlActiveDirectoryConfig::ActiveDirectoryMode::ACTIVE_DIRECTORY_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTIVE_DIRECTORY_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlActiveDirectoryConfig::ActiveDirectoryMode::ACTIVE_DIRECTORY_MODE_UNSPECIFIED> => C<0>
 
-=item * C<MANAGED_ACTIVE_DIRECTORY> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlActiveDirectoryConfig::ActiveDirectoryMode::MANAGED_ACTIVE_DIRECTORY> => C<1>
 
-=item * C<SELF_MANAGED_ACTIVE_DIRECTORY> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlActiveDirectoryConfig::ActiveDirectoryMode::SELF_MANAGED_ACTIVE_DIRECTORY> => C<2>
 
-=item * C<CUSTOMER_MANAGED_ACTIVE_DIRECTORY> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::SqlActiveDirectoryConfig::ActiveDirectoryMode::CUSTOMER_MANAGED_ACTIVE_DIRECTORY> => C<3>
 
 =back
 
@@ -6511,41 +7318,47 @@ Output only. The manager for this DNS record.
 
 =back
 
-=head3 Enum: DnsNameMapping::ConnectionType
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::ConnectionType
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::ConnectionType> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::ConnectionType::CONNECTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::ConnectionType::CONNECTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PUBLIC> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::ConnectionType::PUBLIC> => C<1>
 
-=item * C<PRIVATE_SERVICES_ACCESS> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::ConnectionType::PRIVATE_SERVICES_ACCESS> => C<2>
 
-=item * C<PRIVATE_SERVICE_CONNECT> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::ConnectionType::PRIVATE_SERVICE_CONNECT> => C<3>
 
 =back
 
-=head3 Enum: DnsNameMapping::DnsScope
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::DnsScope
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::DnsScope> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::DnsScope::DNS_SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DNS_SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::DnsScope::DNS_SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<INSTANCE> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::DnsScope::INSTANCE> => C<1>
 
-=item * C<CLUSTER> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::DnsScope::CLUSTER> => C<2>
 
 =back
 
-=head3 Enum: DnsNameMapping::RecordManager
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::RecordManager
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::RecordManager> (e.g. C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::RecordManager::RECORD_MANAGER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RECORD_MANAGER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::RecordManager::RECORD_MANAGER_UNSPECIFIED> => C<0>
 
-=item * C<CUSTOMER> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::RecordManager::CUSTOMER> => C<1>
 
-=item * C<CLOUD_SQL_AUTOMATION> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlResources::DnsNameMapping::RecordManager::CLOUD_SQL_AUTOMATION> => C<2>
 
 =back
 

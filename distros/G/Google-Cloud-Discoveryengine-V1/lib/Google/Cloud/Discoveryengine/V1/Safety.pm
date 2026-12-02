@@ -99,6 +99,19 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Discoveryengine::V1::Safety::HarmCategory ===
+{
+    package Google::Cloud::Discoveryengine::V1::Safety::HarmCategory;
+    use constant {
+        HARM_CATEGORY_UNSPECIFIED => 0,
+        HARM_CATEGORY_HATE_SPEECH => 1,
+        HARM_CATEGORY_DANGEROUS_CONTENT => 2,
+        HARM_CATEGORY_HARASSMENT => 3,
+        HARM_CATEGORY_SEXUALLY_EXPLICIT => 4,
+        HARM_CATEGORY_CIVIC_INTEGRITY => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Discoveryengine::V1::Safety::SafetyRating ===
@@ -110,14 +123,34 @@ EOF
     # Field: severity_score Type: 2 ()
     # Field: blocked Type: 8 ()
 
-# Enum: SafetyRating::HarmProbability
+# Enum: Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmProbability
+{
+    package Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmProbability;
+    use constant {
+        HARM_PROBABILITY_UNSPECIFIED => 0,
+        NEGLIGIBLE => 1,
+        LOW => 2,
+        MEDIUM => 3,
+        HIGH => 4,
+    };
+}
 our $SafetyRating_HARM_PROBABILITY_UNSPECIFIED = 0;
 our $SafetyRating_NEGLIGIBLE = 1;
 our $SafetyRating_LOW = 2;
 our $SafetyRating_MEDIUM = 3;
 our $SafetyRating_HIGH = 4;
 
-# Enum: SafetyRating::HarmSeverity
+# Enum: Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmSeverity
+{
+    package Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmSeverity;
+    use constant {
+        HARM_SEVERITY_UNSPECIFIED => 0,
+        HARM_SEVERITY_NEGLIGIBLE => 1,
+        HARM_SEVERITY_LOW => 2,
+        HARM_SEVERITY_MEDIUM => 3,
+        HARM_SEVERITY_HIGH => 4,
+    };
+}
 our $SafetyRating_HARM_SEVERITY_UNSPECIFIED = 0;
 our $SafetyRating_HARM_SEVERITY_NEGLIGIBLE = 1;
 our $SafetyRating_HARM_SEVERITY_LOW = 2;
@@ -160,6 +193,28 @@ Google::Cloud::Discoveryengine::V1::Safety - Compiled Protocol Buffers messages 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/safety.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Discoveryengine::V1::Safety::HarmCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Safety::HarmCategory> (e.g. C<Google::Cloud::Discoveryengine::V1::Safety::HarmCategory::HARM_CATEGORY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::HarmCategory::HARM_CATEGORY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::HarmCategory::HARM_CATEGORY_HATE_SPEECH> => C<1>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::HarmCategory::HARM_CATEGORY_DANGEROUS_CONTENT> => C<2>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::HarmCategory::HARM_CATEGORY_HARASSMENT> => C<3>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::HarmCategory::HARM_CATEGORY_SEXUALLY_EXPLICIT> => C<4>
+
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::HarmCategory::HARM_CATEGORY_CIVIC_INTEGRITY> => C<5>
+
+=back
 
 =head1 MESSAGES
 
@@ -212,35 +267,39 @@ rating.
 
 =back
 
-=head3 Enum: SafetyRating::HarmProbability
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmProbability
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmProbability> (e.g. C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmProbability::HARM_PROBABILITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HARM_PROBABILITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmProbability::HARM_PROBABILITY_UNSPECIFIED> => C<0>
 
-=item * C<NEGLIGIBLE> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmProbability::NEGLIGIBLE> => C<1>
 
-=item * C<LOW> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmProbability::LOW> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmProbability::MEDIUM> => C<3>
 
-=item * C<HIGH> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmProbability::HIGH> => C<4>
 
 =back
 
-=head3 Enum: SafetyRating::HarmSeverity
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmSeverity
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmSeverity> (e.g. C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmSeverity::HARM_SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HARM_SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmSeverity::HARM_SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<HARM_SEVERITY_NEGLIGIBLE> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmSeverity::HARM_SEVERITY_NEGLIGIBLE> => C<1>
 
-=item * C<HARM_SEVERITY_LOW> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmSeverity::HARM_SEVERITY_LOW> => C<2>
 
-=item * C<HARM_SEVERITY_MEDIUM> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmSeverity::HARM_SEVERITY_MEDIUM> => C<3>
 
-=item * C<HARM_SEVERITY_HIGH> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::Safety::SafetyRating::HarmSeverity::HARM_SEVERITY_HIGH> => C<4>
 
 =back
 

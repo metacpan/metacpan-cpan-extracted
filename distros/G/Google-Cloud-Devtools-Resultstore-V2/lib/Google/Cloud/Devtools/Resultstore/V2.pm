@@ -10,25 +10,25 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Devtools::Resultstore::V2::Coverage;
 use Google::Devtools::Resultstore::V2::FileProcessingError;
-use Google::Devtools::Resultstore::V2::File;
+use Google::Devtools::Resultstore::V2::Coverage;
 use Google::Devtools::Resultstore::V2::UploadMetadata;
 use Google::Devtools::Resultstore::V2::ResultstoreFileDownload;
+use Google::Devtools::Resultstore::V2::File;
 use Google::Devtools::Resultstore::V2::Common;
 use Google::Devtools::Resultstore::V2::FileSet;
-use Google::Devtools::Resultstore::V2::ConfiguredTarget;
-use Google::Devtools::Resultstore::V2::DownloadMetadata;
-use Google::Devtools::Resultstore::V2::CoverageSummary;
-use Google::Devtools::Resultstore::V2::TestSuite;
 use Google::Devtools::Resultstore::V2::Configuration;
+use Google::Devtools::Resultstore::V2::DownloadMetadata;
 use Google::Devtools::Resultstore::V2::Target;
-use Google::Devtools::Resultstore::V2::Invocation;
+use Google::Devtools::Resultstore::V2::TestSuite;
+use Google::Devtools::Resultstore::V2::ConfiguredTarget;
+use Google::Devtools::Resultstore::V2::CoverageSummary;
 use Google::Devtools::Resultstore::V2::Action;
-use Google::Devtools::Resultstore::V2::ResultstoreUpload;
+use Google::Devtools::Resultstore::V2::Invocation;
 use Google::Devtools::Resultstore::V2::ResultstoreDownload;
+use Google::Devtools::Resultstore::V2::ResultstoreUpload;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

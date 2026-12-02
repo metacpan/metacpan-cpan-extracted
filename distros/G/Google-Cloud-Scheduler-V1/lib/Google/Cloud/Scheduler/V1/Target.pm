@@ -335,6 +335,21 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Scheduler::V1::Target::HttpMethod ===
+{
+    package Google::Cloud::Scheduler::V1::Target::HttpMethod;
+    use constant {
+        HTTP_METHOD_UNSPECIFIED => 0,
+        POST => 1,
+        GET => 2,
+        HEAD => 3,
+        PUT => 4,
+        DELETE => 5,
+        PATCH => 6,
+        OPTIONS => 7,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Scheduler::V1::Target::HttpTarget ===
@@ -413,6 +428,32 @@ Google::Cloud::Scheduler::V1::Target - Compiled Protocol Buffers messages for go
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/scheduler/v1/target.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Scheduler::V1::Target::HttpMethod
+
+Enum values are exposed as constants in C<Google::Cloud::Scheduler::V1::Target::HttpMethod> (e.g. C<Google::Cloud::Scheduler::V1::Target::HttpMethod::HTTP_METHOD_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Scheduler::V1::Target::HttpMethod::HTTP_METHOD_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Scheduler::V1::Target::HttpMethod::POST> => C<1>
+
+=item * C<Google::Cloud::Scheduler::V1::Target::HttpMethod::GET> => C<2>
+
+=item * C<Google::Cloud::Scheduler::V1::Target::HttpMethod::HEAD> => C<3>
+
+=item * C<Google::Cloud::Scheduler::V1::Target::HttpMethod::PUT> => C<4>
+
+=item * C<Google::Cloud::Scheduler::V1::Target::HttpMethod::DELETE> => C<5>
+
+=item * C<Google::Cloud::Scheduler::V1::Target::HttpMethod::PATCH> => C<6>
+
+=item * C<Google::Cloud::Scheduler::V1::Target::HttpMethod::OPTIONS> => C<7>
+
+=back
 
 =head1 MESSAGES
 

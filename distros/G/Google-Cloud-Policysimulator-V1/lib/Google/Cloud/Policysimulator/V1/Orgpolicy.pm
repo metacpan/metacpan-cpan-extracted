@@ -466,6 +466,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Policysimulator::V1::Orgpolicy::PreviewState ===
+{
+    package Google::Cloud::Policysimulator::V1::Orgpolicy::PreviewState;
+    use constant {
+        PREVIEW_STATE_UNSPECIFIED => 0,
+        PREVIEW_PENDING => 1,
+        PREVIEW_RUNNING => 2,
+        PREVIEW_SUCCEEDED => 3,
+        PREVIEW_FAILED => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Policysimulator::V1::Orgpolicy::OrgPolicyViolationsPreview ===
@@ -539,22 +551,6 @@ EOF
 
 # === Service Client: Google::Cloud::Policysimulator::V1::Orgpolicy::OrgPolicyViolationsPreviewServiceClient ===
 package Google::Cloud::Policysimulator::V1::Orgpolicy::OrgPolicyViolationsPreviewServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Policysimulator::V1::Orgpolicy::OrgPolicyViolationsPreviewServiceClient
-
-Client stub representing the remote C<OrgPolicyViolationsPreviewService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<policysimulator.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -658,11 +654,72 @@ Google::Cloud::Policysimulator::V1::Orgpolicy - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Policysimulator::V1::Orgpolicy::OrgPolicyViolationsPreviewServiceClient->new();
+    my $resp   = $client->list_org_policy_violations_previews($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/policysimulator/v1/orgpolicy.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Policysimulator::V1::Orgpolicy::OrgPolicyViolationsPreviewServiceClient
+
+gRPC client stub for C<google.cloud.policysimulator.v1.OrgPolicyViolationsPreviewService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Policysimulator::V1::Orgpolicy::OrgPolicyViolationsPreviewServiceClient->new(
+        target      => 'policysimulator.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_org_policy_violations_previews>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.policysimulator.v1.OrgPolicyViolationsPreviewService.ListOrgPolicyViolationsPreviews>.
+Accepts a C<Google::Cloud::Policysimulator::V1::Orgpolicy::ListOrgPolicyViolationsPreviewsRequest> object (or hashref) and returns a C<Google::Cloud::Policysimulator::V1::Orgpolicy::ListOrgPolicyViolationsPreviewsResponse> object.
+
+=item * B<get_org_policy_violations_preview>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.policysimulator.v1.OrgPolicyViolationsPreviewService.GetOrgPolicyViolationsPreview>.
+Accepts a C<Google::Cloud::Policysimulator::V1::Orgpolicy::GetOrgPolicyViolationsPreviewRequest> object (or hashref) and returns a C<Google::Cloud::Policysimulator::V1::Orgpolicy::OrgPolicyViolationsPreview> object.
+
+=item * B<create_org_policy_violations_preview>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.policysimulator.v1.OrgPolicyViolationsPreviewService.CreateOrgPolicyViolationsPreview>.
+Accepts a C<Google::Cloud::Policysimulator::V1::Orgpolicy::CreateOrgPolicyViolationsPreviewRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_org_policy_violations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.policysimulator.v1.OrgPolicyViolationsPreviewService.ListOrgPolicyViolations>.
+Accepts a C<Google::Cloud::Policysimulator::V1::Orgpolicy::ListOrgPolicyViolationsRequest> object (or hashref) and returns a C<Google::Cloud::Policysimulator::V1::Orgpolicy::ListOrgPolicyViolationsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Policysimulator::V1::Orgpolicy::PreviewState
+
+Enum values are exposed as constants in C<Google::Cloud::Policysimulator::V1::Orgpolicy::PreviewState> (e.g. C<Google::Cloud::Policysimulator::V1::Orgpolicy::PreviewState::PREVIEW_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Policysimulator::V1::Orgpolicy::PreviewState::PREVIEW_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Policysimulator::V1::Orgpolicy::PreviewState::PREVIEW_PENDING> => C<1>
+
+=item * C<Google::Cloud::Policysimulator::V1::Orgpolicy::PreviewState::PREVIEW_RUNNING> => C<2>
+
+=item * C<Google::Cloud::Policysimulator::V1::Orgpolicy::PreviewState::PREVIEW_SUCCEEDED> => C<3>
+
+=item * C<Google::Cloud::Policysimulator::V1::Orgpolicy::PreviewState::PREVIEW_FAILED> => C<4>
+
+=back
 
 =head1 MESSAGES
 

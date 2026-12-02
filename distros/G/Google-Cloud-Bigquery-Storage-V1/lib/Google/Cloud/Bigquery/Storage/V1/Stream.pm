@@ -320,6 +320,26 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Bigquery::Storage::V1::Stream::DataFormat ===
+{
+    package Google::Cloud::Bigquery::Storage::V1::Stream::DataFormat;
+    use constant {
+        DATA_FORMAT_UNSPECIFIED => 0,
+        AVRO => 1,
+        ARROW => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Bigquery::Storage::V1::Stream::WriteStreamView ===
+{
+    package Google::Cloud::Bigquery::Storage::V1::Stream::WriteStreamView;
+    use constant {
+        WRITE_STREAM_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Bigquery::Storage::V1::Stream::ReadSession ===
@@ -352,13 +372,29 @@ EOF
     # Field: write_mode Type: 14 (.google.cloud.bigquery.storage.v1.WriteStream.WriteMode)
     # Field: location Type: 9 ()
 
-# Enum: WriteStream::Type
+# Enum: Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::Type
+{
+    package Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        COMMITTED => 1,
+        PENDING => 2,
+        BUFFERED => 3,
+    };
+}
 our $WriteStream_TYPE_UNSPECIFIED = 0;
 our $WriteStream_COMMITTED = 1;
 our $WriteStream_PENDING = 2;
 our $WriteStream_BUFFERED = 3;
 
-# Enum: WriteStream::WriteMode
+# Enum: Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::WriteMode
+{
+    package Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::WriteMode;
+    use constant {
+        WRITE_MODE_UNSPECIFIED => 0,
+        INSERT => 1,
+    };
+}
 our $WriteStream_WRITE_MODE_UNSPECIFIED = 0;
 our $WriteStream_INSERT = 1;
 
@@ -398,6 +434,36 @@ Google::Cloud::Bigquery::Storage::V1::Stream - Compiled Protocol Buffers message
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/storage/v1/stream.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Bigquery::Storage::V1::Stream::DataFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Storage::V1::Stream::DataFormat> (e.g. C<Google::Cloud::Bigquery::Storage::V1::Stream::DataFormat::DATA_FORMAT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::Storage::V1::Stream::DataFormat::DATA_FORMAT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Bigquery::Storage::V1::Stream::DataFormat::AVRO> => C<1>
+
+=item * C<Google::Cloud::Bigquery::Storage::V1::Stream::DataFormat::ARROW> => C<2>
+
+=back
+
+=head2 Google::Cloud::Bigquery::Storage::V1::Stream::WriteStreamView
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStreamView> (e.g. C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStreamView::WRITE_STREAM_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStreamView::WRITE_STREAM_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStreamView::BASIC> => C<1>
+
+=item * C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStreamView::FULL> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -601,27 +667,31 @@ locations.
 
 =back
 
-=head3 Enum: WriteStream::Type
+=head3 Enum: Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::Type> (e.g. C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<COMMITTED> => C<1>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::Type::COMMITTED> => C<1>
 
-=item * C<PENDING> => C<2>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::Type::PENDING> => C<2>
 
-=item * C<BUFFERED> => C<3>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::Type::BUFFERED> => C<3>
 
 =back
 
-=head3 Enum: WriteStream::WriteMode
+=head3 Enum: Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::WriteMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::WriteMode> (e.g. C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::WriteMode::WRITE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WRITE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::WriteMode::WRITE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<INSERT> => C<1>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Stream::WriteStream::WriteMode::INSERT> => C<1>
 
 =back
 

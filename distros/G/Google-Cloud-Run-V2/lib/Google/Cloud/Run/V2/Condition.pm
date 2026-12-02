@@ -221,20 +221,60 @@ EOF
     # Field: execution_reason Type: 14 (.google.cloud.run.v2.Condition.ExecutionReason)
     # Field: instance_reason Type: 14 (.google.cloud.run.v2.Condition.InstanceReason)
 
-# Enum: Condition::State
+# Enum: Google::Cloud::Run::V2::Condition::Condition::State
+{
+    package Google::Cloud::Run::V2::Condition::Condition::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CONDITION_PENDING => 1,
+        CONDITION_RECONCILING => 2,
+        CONDITION_FAILED => 3,
+        CONDITION_SUCCEEDED => 4,
+    };
+}
 our $Condition_STATE_UNSPECIFIED = 0;
 our $Condition_CONDITION_PENDING = 1;
 our $Condition_CONDITION_RECONCILING = 2;
 our $Condition_CONDITION_FAILED = 3;
 our $Condition_CONDITION_SUCCEEDED = 4;
 
-# Enum: Condition::Severity
+# Enum: Google::Cloud::Run::V2::Condition::Condition::Severity
+{
+    package Google::Cloud::Run::V2::Condition::Condition::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        ERROR => 1,
+        WARNING => 2,
+        INFO => 3,
+    };
+}
 our $Condition_SEVERITY_UNSPECIFIED = 0;
 our $Condition_ERROR = 1;
 our $Condition_WARNING = 2;
 our $Condition_INFO = 3;
 
-# Enum: Condition::CommonReason
+# Enum: Google::Cloud::Run::V2::Condition::Condition::CommonReason
+{
+    package Google::Cloud::Run::V2::Condition::Condition::CommonReason;
+    use constant {
+        COMMON_REASON_UNDEFINED => 0,
+        UNKNOWN => 1,
+        REVISION_FAILED => 3,
+        PROGRESS_DEADLINE_EXCEEDED => 4,
+        CONTAINER_MISSING => 6,
+        CONTAINER_PERMISSION_DENIED => 7,
+        CONTAINER_IMAGE_UNAUTHORIZED => 8,
+        CONTAINER_IMAGE_AUTHORIZATION_CHECK_FAILED => 9,
+        ENCRYPTION_KEY_PERMISSION_DENIED => 10,
+        ENCRYPTION_KEY_CHECK_FAILED => 11,
+        SECRETS_ACCESS_CHECK_FAILED => 12,
+        WAITING_FOR_OPERATION => 13,
+        IMMEDIATE_RETRY => 14,
+        POSTPONED_RETRY => 15,
+        INTERNAL => 16,
+        VPC_NETWORK_NOT_FOUND => 17,
+    };
+}
 our $Condition_COMMON_REASON_UNDEFINED = 0;
 our $Condition_UNKNOWN = 1;
 our $Condition_REVISION_FAILED = 3;
@@ -252,7 +292,25 @@ our $Condition_POSTPONED_RETRY = 15;
 our $Condition_INTERNAL = 16;
 our $Condition_VPC_NETWORK_NOT_FOUND = 17;
 
-# Enum: Condition::RevisionReason
+# Enum: Google::Cloud::Run::V2::Condition::Condition::RevisionReason
+{
+    package Google::Cloud::Run::V2::Condition::Condition::RevisionReason;
+    use constant {
+        REVISION_REASON_UNDEFINED => 0,
+        PENDING => 1,
+        RESERVE => 2,
+        RETIRED => 3,
+        RETIRING => 4,
+        RECREATING => 5,
+        HEALTH_CHECK_CONTAINER_ERROR => 6,
+        CUSTOMIZED_PATH_RESPONSE_PENDING => 7,
+        MIN_INSTANCES_NOT_PROVISIONED => 8,
+        ACTIVE_REVISION_LIMIT_REACHED => 9,
+        NO_DEPLOYMENT => 10,
+        HEALTH_CHECK_SKIPPED => 11,
+        MIN_INSTANCES_WARMING => 12,
+    };
+}
 our $Condition_REVISION_REASON_UNDEFINED = 0;
 our $Condition_PENDING = 1;
 our $Condition_RESERVE = 2;
@@ -267,7 +325,20 @@ our $Condition_NO_DEPLOYMENT = 10;
 our $Condition_HEALTH_CHECK_SKIPPED = 11;
 our $Condition_MIN_INSTANCES_WARMING = 12;
 
-# Enum: Condition::ExecutionReason
+# Enum: Google::Cloud::Run::V2::Condition::Condition::ExecutionReason
+{
+    package Google::Cloud::Run::V2::Condition::Condition::ExecutionReason;
+    use constant {
+        EXECUTION_REASON_UNDEFINED => 0,
+        JOB_STATUS_SERVICE_POLLING_ERROR => 1,
+        NON_ZERO_EXIT_CODE => 2,
+        CANCELLED => 3,
+        CANCELLING => 4,
+        DELETED => 5,
+        DELAYED_START_PENDING => 6,
+        DELAYED_EXECUTION_EXCEEDING_DURATION_LIMIT => 7,
+    };
+}
 our $Condition_EXECUTION_REASON_UNDEFINED = 0;
 our $Condition_JOB_STATUS_SERVICE_POLLING_ERROR = 1;
 our $Condition_NON_ZERO_EXIT_CODE = 2;
@@ -277,7 +348,17 @@ our $Condition_DELETED = 5;
 our $Condition_DELAYED_START_PENDING = 6;
 our $Condition_DELAYED_EXECUTION_EXCEEDING_DURATION_LIMIT = 7;
 
-# Enum: Condition::InstanceReason
+# Enum: Google::Cloud::Run::V2::Condition::Condition::InstanceReason
+{
+    package Google::Cloud::Run::V2::Condition::Condition::InstanceReason;
+    use constant {
+        INSTANCE_REASON_UNSPECIFIED => 0,
+        INSTANCE_DELETED => 1,
+        INSTANCE_STOPPED => 2,
+        INSTANCE_STOPPING => 3,
+        INSTANCE_NON_ZERO_EXIT_CODE => 4,
+    };
+}
 our $Condition_INSTANCE_REASON_UNSPECIFIED = 0;
 our $Condition_INSTANCE_DELETED = 1;
 our $Condition_INSTANCE_STOPPED = 2;
@@ -393,141 +474,153 @@ Output only. A reason for the instance condition.
 
 =back
 
-=head3 Enum: Condition::State
+=head3 Enum: Google::Cloud::Run::V2::Condition::Condition::State
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::Condition::Condition::State> (e.g. C<Google::Cloud::Run::V2::Condition::Condition::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CONDITION_PENDING> => C<1>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::State::CONDITION_PENDING> => C<1>
 
-=item * C<CONDITION_RECONCILING> => C<2>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::State::CONDITION_RECONCILING> => C<2>
 
-=item * C<CONDITION_FAILED> => C<3>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::State::CONDITION_FAILED> => C<3>
 
-=item * C<CONDITION_SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::State::CONDITION_SUCCEEDED> => C<4>
 
 =back
 
-=head3 Enum: Condition::Severity
+=head3 Enum: Google::Cloud::Run::V2::Condition::Condition::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::Condition::Condition::Severity> (e.g. C<Google::Cloud::Run::V2::Condition::Condition::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<ERROR> => C<1>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::Severity::ERROR> => C<1>
 
-=item * C<WARNING> => C<2>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::Severity::WARNING> => C<2>
 
-=item * C<INFO> => C<3>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::Severity::INFO> => C<3>
 
 =back
 
-=head3 Enum: Condition::CommonReason
+=head3 Enum: Google::Cloud::Run::V2::Condition::Condition::CommonReason
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::Condition::Condition::CommonReason> (e.g. C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::COMMON_REASON_UNDEFINED>).
 
 =over 4
 
-=item * C<COMMON_REASON_UNDEFINED> => C<0>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::COMMON_REASON_UNDEFINED> => C<0>
 
-=item * C<UNKNOWN> => C<1>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::UNKNOWN> => C<1>
 
-=item * C<REVISION_FAILED> => C<3>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::REVISION_FAILED> => C<3>
 
-=item * C<PROGRESS_DEADLINE_EXCEEDED> => C<4>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::PROGRESS_DEADLINE_EXCEEDED> => C<4>
 
-=item * C<CONTAINER_MISSING> => C<6>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::CONTAINER_MISSING> => C<6>
 
-=item * C<CONTAINER_PERMISSION_DENIED> => C<7>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::CONTAINER_PERMISSION_DENIED> => C<7>
 
-=item * C<CONTAINER_IMAGE_UNAUTHORIZED> => C<8>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::CONTAINER_IMAGE_UNAUTHORIZED> => C<8>
 
-=item * C<CONTAINER_IMAGE_AUTHORIZATION_CHECK_FAILED> => C<9>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::CONTAINER_IMAGE_AUTHORIZATION_CHECK_FAILED> => C<9>
 
-=item * C<ENCRYPTION_KEY_PERMISSION_DENIED> => C<10>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::ENCRYPTION_KEY_PERMISSION_DENIED> => C<10>
 
-=item * C<ENCRYPTION_KEY_CHECK_FAILED> => C<11>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::ENCRYPTION_KEY_CHECK_FAILED> => C<11>
 
-=item * C<SECRETS_ACCESS_CHECK_FAILED> => C<12>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::SECRETS_ACCESS_CHECK_FAILED> => C<12>
 
-=item * C<WAITING_FOR_OPERATION> => C<13>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::WAITING_FOR_OPERATION> => C<13>
 
-=item * C<IMMEDIATE_RETRY> => C<14>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::IMMEDIATE_RETRY> => C<14>
 
-=item * C<POSTPONED_RETRY> => C<15>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::POSTPONED_RETRY> => C<15>
 
-=item * C<INTERNAL> => C<16>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::INTERNAL> => C<16>
 
-=item * C<VPC_NETWORK_NOT_FOUND> => C<17>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::CommonReason::VPC_NETWORK_NOT_FOUND> => C<17>
 
 =back
 
-=head3 Enum: Condition::RevisionReason
+=head3 Enum: Google::Cloud::Run::V2::Condition::Condition::RevisionReason
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason> (e.g. C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::REVISION_REASON_UNDEFINED>).
 
 =over 4
 
-=item * C<REVISION_REASON_UNDEFINED> => C<0>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::REVISION_REASON_UNDEFINED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::PENDING> => C<1>
 
-=item * C<RESERVE> => C<2>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::RESERVE> => C<2>
 
-=item * C<RETIRED> => C<3>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::RETIRED> => C<3>
 
-=item * C<RETIRING> => C<4>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::RETIRING> => C<4>
 
-=item * C<RECREATING> => C<5>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::RECREATING> => C<5>
 
-=item * C<HEALTH_CHECK_CONTAINER_ERROR> => C<6>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::HEALTH_CHECK_CONTAINER_ERROR> => C<6>
 
-=item * C<CUSTOMIZED_PATH_RESPONSE_PENDING> => C<7>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::CUSTOMIZED_PATH_RESPONSE_PENDING> => C<7>
 
-=item * C<MIN_INSTANCES_NOT_PROVISIONED> => C<8>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::MIN_INSTANCES_NOT_PROVISIONED> => C<8>
 
-=item * C<ACTIVE_REVISION_LIMIT_REACHED> => C<9>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::ACTIVE_REVISION_LIMIT_REACHED> => C<9>
 
-=item * C<NO_DEPLOYMENT> => C<10>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::NO_DEPLOYMENT> => C<10>
 
-=item * C<HEALTH_CHECK_SKIPPED> => C<11>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::HEALTH_CHECK_SKIPPED> => C<11>
 
-=item * C<MIN_INSTANCES_WARMING> => C<12>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::RevisionReason::MIN_INSTANCES_WARMING> => C<12>
 
 =back
 
-=head3 Enum: Condition::ExecutionReason
+=head3 Enum: Google::Cloud::Run::V2::Condition::Condition::ExecutionReason
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::Condition::Condition::ExecutionReason> (e.g. C<Google::Cloud::Run::V2::Condition::Condition::ExecutionReason::EXECUTION_REASON_UNDEFINED>).
 
 =over 4
 
-=item * C<EXECUTION_REASON_UNDEFINED> => C<0>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::ExecutionReason::EXECUTION_REASON_UNDEFINED> => C<0>
 
-=item * C<JOB_STATUS_SERVICE_POLLING_ERROR> => C<1>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::ExecutionReason::JOB_STATUS_SERVICE_POLLING_ERROR> => C<1>
 
-=item * C<NON_ZERO_EXIT_CODE> => C<2>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::ExecutionReason::NON_ZERO_EXIT_CODE> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::ExecutionReason::CANCELLED> => C<3>
 
-=item * C<CANCELLING> => C<4>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::ExecutionReason::CANCELLING> => C<4>
 
-=item * C<DELETED> => C<5>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::ExecutionReason::DELETED> => C<5>
 
-=item * C<DELAYED_START_PENDING> => C<6>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::ExecutionReason::DELAYED_START_PENDING> => C<6>
 
-=item * C<DELAYED_EXECUTION_EXCEEDING_DURATION_LIMIT> => C<7>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::ExecutionReason::DELAYED_EXECUTION_EXCEEDING_DURATION_LIMIT> => C<7>
 
 =back
 
-=head3 Enum: Condition::InstanceReason
+=head3 Enum: Google::Cloud::Run::V2::Condition::Condition::InstanceReason
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::Condition::Condition::InstanceReason> (e.g. C<Google::Cloud::Run::V2::Condition::Condition::InstanceReason::INSTANCE_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INSTANCE_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::InstanceReason::INSTANCE_REASON_UNSPECIFIED> => C<0>
 
-=item * C<INSTANCE_DELETED> => C<1>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::InstanceReason::INSTANCE_DELETED> => C<1>
 
-=item * C<INSTANCE_STOPPED> => C<2>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::InstanceReason::INSTANCE_STOPPED> => C<2>
 
-=item * C<INSTANCE_STOPPING> => C<3>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::InstanceReason::INSTANCE_STOPPING> => C<3>
 
-=item * C<INSTANCE_NON_ZERO_EXIT_CODE> => C<4>
+=item * C<Google::Cloud::Run::V2::Condition::Condition::InstanceReason::INSTANCE_NON_ZERO_EXIT_CODE> => C<4>
 
 =back
 

@@ -13,19 +13,19 @@ my %WriteMakefileArgs = (
   "ABSTRACT" => "Perl binding for libssh - SSH without SFTP dependency",
   "AUTHOR" => "Torsten Raudssus <getty\@cpan.org>",
   "CONFIGURE_REQUIRES" => {
-    "Alien::libssh" => "0.003",
+    "Alien::libssh" => "0.004",
     "ExtUtils::MakeMaker" => 0
   },
   "DISTNAME" => "Net-LibSSH",
   "LICENSE" => "perl",
   "NAME" => "Net::LibSSH",
   "PREREQ_PM" => {
-    "Alien::libssh" => "0.003"
+    "Alien::libssh" => "0.004"
   },
   "TEST_REQUIRES" => {
     "Test::More" => "0.98"
   },
-  "VERSION" => "0.005",
+  "VERSION" => "0.006",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -39,7 +39,7 @@ my %WriteMakefileArgs = (
 );
 
 my %FallbackPrereqs = (
-  "Alien::libssh" => "0.003",
+  "Alien::libssh" => "0.004",
   "Test::More" => "0.98"
 );
 

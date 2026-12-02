@@ -13,7 +13,7 @@ use Google::Api::Common;
 use Google::Iam::V2::Deny;
 use Google::Iam::V2::Policy;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

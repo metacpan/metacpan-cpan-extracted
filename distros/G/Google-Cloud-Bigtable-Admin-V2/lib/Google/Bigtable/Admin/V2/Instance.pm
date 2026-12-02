@@ -610,17 +610,41 @@ EOF
     # Field: satisfies_pzi Type: 8 ()
     # Field: tags Type: 11 (.google.bigtable.admin.v2.Instance.TagsEntry)
 
-# Enum: Instance::State
+# Enum: Google::Bigtable::Admin::V2::Instance::Instance::State
+{
+    package Google::Bigtable::Admin::V2::Instance::Instance::State;
+    use constant {
+        STATE_NOT_KNOWN => 0,
+        READY => 1,
+        CREATING => 2,
+    };
+}
 our $Instance_STATE_NOT_KNOWN = 0;
 our $Instance_READY = 1;
 our $Instance_CREATING = 2;
 
-# Enum: Instance::Type
+# Enum: Google::Bigtable::Admin::V2::Instance::Instance::Type
+{
+    package Google::Bigtable::Admin::V2::Instance::Instance::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        PRODUCTION => 1,
+        DEVELOPMENT => 2,
+    };
+}
 our $Instance_TYPE_UNSPECIFIED = 0;
 our $Instance_PRODUCTION = 1;
 our $Instance_DEVELOPMENT = 2;
 
-# Enum: Instance::Edition
+# Enum: Google::Bigtable::Admin::V2::Instance::Instance::Edition
+{
+    package Google::Bigtable::Admin::V2::Instance::Instance::Edition;
+    use constant {
+        EDITION_UNSPECIFIED => 0,
+        ENTERPRISE => 1,
+        ENTERPRISE_PLUS => 2,
+    };
+}
 our $Instance_EDITION_UNSPECIFIED = 0;
 our $Instance_ENTERPRISE = 1;
 our $Instance_ENTERPRISE_PLUS = 2;
@@ -646,14 +670,32 @@ our $Instance_ENTERPRISE_PLUS = 2;
     # Field: default_storage_type Type: 14 (.google.bigtable.admin.v2.StorageType)
     # Field: encryption_config Type: 11 (.google.bigtable.admin.v2.Cluster.EncryptionConfig)
 
-# Enum: Cluster::State
+# Enum: Google::Bigtable::Admin::V2::Instance::Cluster::State
+{
+    package Google::Bigtable::Admin::V2::Instance::Cluster::State;
+    use constant {
+        STATE_NOT_KNOWN => 0,
+        READY => 1,
+        CREATING => 2,
+        RESIZING => 3,
+        DISABLED => 4,
+    };
+}
 our $Cluster_STATE_NOT_KNOWN = 0;
 our $Cluster_READY = 1;
 our $Cluster_CREATING = 2;
 our $Cluster_RESIZING = 3;
 our $Cluster_DISABLED = 4;
 
-# Enum: Cluster::NodeScalingFactor
+# Enum: Google::Bigtable::Admin::V2::Instance::Cluster::NodeScalingFactor
+{
+    package Google::Bigtable::Admin::V2::Instance::Cluster::NodeScalingFactor;
+    use constant {
+        NODE_SCALING_FACTOR_UNSPECIFIED => 0,
+        NODE_SCALING_FACTOR_1X => 1,
+        NODE_SCALING_FACTOR_2X => 2,
+    };
+}
 our $Cluster_NODE_SCALING_FACTOR_UNSPECIFIED = 0;
 our $Cluster_NODE_SCALING_FACTOR_1X = 1;
 our $Cluster_NODE_SCALING_FACTOR_2X = 2;
@@ -665,7 +707,17 @@ our $Cluster_NODE_SCALING_FACTOR_2X = 2;
     # Field: etag Type: 9 ()
     # Field: state Type: 14 (.google.bigtable.admin.v2.MemoryLayer.State)
 
-# Enum: MemoryLayer::State
+# Enum: Google::Bigtable::Admin::V2::Instance::MemoryLayer::State
+{
+    package Google::Bigtable::Admin::V2::Instance::MemoryLayer::State;
+    use constant {
+        STATE_NOT_KNOWN => 0,
+        READY => 1,
+        ENABLING => 2,
+        RESIZING => 3,
+        DISABLED => 4,
+    };
+}
 our $MemoryLayer_STATE_NOT_KNOWN = 0;
 our $MemoryLayer_READY = 1;
 our $MemoryLayer_ENABLING = 2;
@@ -683,7 +735,16 @@ our $MemoryLayer_DISABLED = 4;
     # Field: standard_isolation Type: 11 (.google.bigtable.admin.v2.AppProfile.StandardIsolation)
     # Field: data_boost_isolation_read_only Type: 11 (.google.bigtable.admin.v2.AppProfile.DataBoostIsolationReadOnly)
 
-# Enum: AppProfile::Priority
+# Enum: Google::Bigtable::Admin::V2::Instance::AppProfile::Priority
+{
+    package Google::Bigtable::Admin::V2::Instance::AppProfile::Priority;
+    use constant {
+        PRIORITY_UNSPECIFIED => 0,
+        PRIORITY_LOW => 1,
+        PRIORITY_MEDIUM => 2,
+        PRIORITY_HIGH => 3,
+    };
+}
 our $AppProfile_PRIORITY_UNSPECIFIED = 0;
 our $AppProfile_PRIORITY_LOW = 1;
 our $AppProfile_PRIORITY_MEDIUM = 2;
@@ -851,39 +912,45 @@ in-depth overview on the difference between tags and labels.
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Bigtable::Admin::V2::Instance::Instance::State
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Instance::Instance::State> (e.g. C<Google::Bigtable::Admin::V2::Instance::Instance::State::STATE_NOT_KNOWN>).
 
 =over 4
 
-=item * C<STATE_NOT_KNOWN> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Instance::Instance::State::STATE_NOT_KNOWN> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Instance::Instance::State::READY> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Instance::Instance::State::CREATING> => C<2>
 
 =back
 
-=head3 Enum: Instance::Type
+=head3 Enum: Google::Bigtable::Admin::V2::Instance::Instance::Type
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Instance::Instance::Type> (e.g. C<Google::Bigtable::Admin::V2::Instance::Instance::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Instance::Instance::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PRODUCTION> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Instance::Instance::Type::PRODUCTION> => C<1>
 
-=item * C<DEVELOPMENT> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Instance::Instance::Type::DEVELOPMENT> => C<2>
 
 =back
 
-=head3 Enum: Instance::Edition
+=head3 Enum: Google::Bigtable::Admin::V2::Instance::Instance::Edition
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Instance::Instance::Edition> (e.g. C<Google::Bigtable::Admin::V2::Instance::Instance::Edition::EDITION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EDITION_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Instance::Instance::Edition::EDITION_UNSPECIFIED> => C<0>
 
-=item * C<ENTERPRISE> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Instance::Instance::Edition::ENTERPRISE> => C<1>
 
-=item * C<ENTERPRISE_PLUS> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Instance::Instance::Edition::ENTERPRISE_PLUS> => C<2>
 
 =back
 
@@ -1012,31 +1079,35 @@ Immutable. The encryption configuration for CMEK-protected clusters.
 
 =back
 
-=head3 Enum: Cluster::State
+=head3 Enum: Google::Bigtable::Admin::V2::Instance::Cluster::State
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Instance::Cluster::State> (e.g. C<Google::Bigtable::Admin::V2::Instance::Cluster::State::STATE_NOT_KNOWN>).
 
 =over 4
 
-=item * C<STATE_NOT_KNOWN> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Instance::Cluster::State::STATE_NOT_KNOWN> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Instance::Cluster::State::READY> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Instance::Cluster::State::CREATING> => C<2>
 
-=item * C<RESIZING> => C<3>
+=item * C<Google::Bigtable::Admin::V2::Instance::Cluster::State::RESIZING> => C<3>
 
-=item * C<DISABLED> => C<4>
+=item * C<Google::Bigtable::Admin::V2::Instance::Cluster::State::DISABLED> => C<4>
 
 =back
 
-=head3 Enum: Cluster::NodeScalingFactor
+=head3 Enum: Google::Bigtable::Admin::V2::Instance::Cluster::NodeScalingFactor
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Instance::Cluster::NodeScalingFactor> (e.g. C<Google::Bigtable::Admin::V2::Instance::Cluster::NodeScalingFactor::NODE_SCALING_FACTOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NODE_SCALING_FACTOR_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Instance::Cluster::NodeScalingFactor::NODE_SCALING_FACTOR_UNSPECIFIED> => C<0>
 
-=item * C<NODE_SCALING_FACTOR_1X> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Instance::Cluster::NodeScalingFactor::NODE_SCALING_FACTOR_1X> => C<1>
 
-=item * C<NODE_SCALING_FACTOR_2X> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Instance::Cluster::NodeScalingFactor::NODE_SCALING_FACTOR_2X> => C<2>
 
 =back
 
@@ -1082,19 +1153,21 @@ Output only. The current state of the memory layer.
 
 =back
 
-=head3 Enum: MemoryLayer::State
+=head3 Enum: Google::Bigtable::Admin::V2::Instance::MemoryLayer::State
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Instance::MemoryLayer::State> (e.g. C<Google::Bigtable::Admin::V2::Instance::MemoryLayer::State::STATE_NOT_KNOWN>).
 
 =over 4
 
-=item * C<STATE_NOT_KNOWN> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Instance::MemoryLayer::State::STATE_NOT_KNOWN> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Instance::MemoryLayer::State::READY> => C<1>
 
-=item * C<ENABLING> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Instance::MemoryLayer::State::ENABLING> => C<2>
 
-=item * C<RESIZING> => C<3>
+=item * C<Google::Bigtable::Admin::V2::Instance::MemoryLayer::State::RESIZING> => C<3>
 
-=item * C<DISABLED> => C<4>
+=item * C<Google::Bigtable::Admin::V2::Instance::MemoryLayer::State::DISABLED> => C<4>
 
 =back
 
@@ -1172,17 +1245,19 @@ Data Boost feature.
 
 =back
 
-=head3 Enum: AppProfile::Priority
+=head3 Enum: Google::Bigtable::Admin::V2::Instance::AppProfile::Priority
+
+Enum values are exposed as constants in C<Google::Bigtable::Admin::V2::Instance::AppProfile::Priority> (e.g. C<Google::Bigtable::Admin::V2::Instance::AppProfile::Priority::PRIORITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PRIORITY_UNSPECIFIED> => C<0>
+=item * C<Google::Bigtable::Admin::V2::Instance::AppProfile::Priority::PRIORITY_UNSPECIFIED> => C<0>
 
-=item * C<PRIORITY_LOW> => C<1>
+=item * C<Google::Bigtable::Admin::V2::Instance::AppProfile::Priority::PRIORITY_LOW> => C<1>
 
-=item * C<PRIORITY_MEDIUM> => C<2>
+=item * C<Google::Bigtable::Admin::V2::Instance::AppProfile::Priority::PRIORITY_MEDIUM> => C<2>
 
-=item * C<PRIORITY_HIGH> => C<3>
+=item * C<Google::Bigtable::Admin::V2::Instance::AppProfile::Priority::PRIORITY_HIGH> => C<3>
 
 =back
 

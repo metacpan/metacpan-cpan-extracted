@@ -2,13 +2,13 @@
 
 package Arithmetic::PaperAndPencil::Label;
 
-use 5.38.0;
+use 5.42.0;
 use utf8;
 use strict;
 use warnings;
 use open ':encoding(UTF-8)';
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 my %label = ('fr' => {
                  'TIT01' => 'Addition (base #1#)'
@@ -30,6 +30,8 @@ my %label = ('fr' => {
                , 'TIT17' => 'PGCD de #1# et #2#, base #3#'
                , 'TIT18' => 'PGCD de #1# et #2#, base #3#, avec triche'
                , 'TIT19' => 'Multiplication de #1# et #2#, procédé "du paysan russe", base #3#'
+               , 'TIT20' => 'Division de #1# par #2#, procédé "division de fer", base #3#'
+               , 'TIT21' => 'Conversion de #1#, base #2# vers base #3#, multiplications en cascade (présentation allégée)'
                , 'NXP01' => 'Changement de page'
                , 'ADD01' => '#1# et #2#, #3#'
                , 'ADD02' => 'et #1#, #2#'
@@ -38,6 +40,7 @@ my %label = ('fr' => {
                , 'WRI03' => "Je pose #1# et je ne retiens rien"
                , 'WRI04' => "Je pose #1#"
                , 'WRI05' => "Je recopie la ligne #1#"
+               , 'WRI06' => "Je recopie #1#"
                , 'MUL01' => '#1# fois #2#, #3#'
                , 'MUL02' => 'Fastoche, #1# fois #2#, #3#'
                , 'MUL03' => '#1# est pair, je barre #2#'
@@ -55,6 +58,8 @@ my %label = ('fr' => {
                , 'DIV05' => 'Fastoche, #1# divisé par 1 donne #1#, reste 0'
                , 'DIV06' => 'Fastoche, #1# divisé par #2# donne 0, reste #1#'
                , 'DIV07' => 'En #1# combien de fois 2, il y va #2# fois, reste #3#'
+               , 'DIV08' => 'Le diviseur arrondi par excès est #1#'
+               , 'DIV09' => "Soit #1# après mise à l'échelle"
                , 'SQR01' => 'Racine carrée de #1# égale #2#'
                , 'SHF01' => 'Je décale #1#, ce qui donne #2#'
                }
@@ -78,6 +83,7 @@ my %label = ('fr' => {
                , 'TIT17' => 'GCD of #1# and #2#, radix #3#'
                , 'TIT18' => 'GCD of #1# and #2#, radix #3#, cheating'
                , 'TIT19' => 'Multiplication of #1# and #2#, "Russian peasant" processus, radix #3#'
+               , 'TIT20' => 'Division of #1# by #2#, "iron division" processus, radix #3#'
                , 'MUL01' => '#1# times #2#, #3#'    # guesswork
                }
                )
@@ -105,7 +111,7 @@ Arithmetic::PaperAndPencil::Label -- Used internally by Arithmetic::PaperAndPenc
 
 =head1 VERSION
 
-Version 0.01
+Version 0.02
 
 =head1 SYNOPSIS
 
@@ -173,7 +179,7 @@ L<https://metacpan.org/release/Arithmetic-PaperAndPencil>
 
 =head1 LICENSE AND COPYRIGHT
 
-This software is Copyright (c) 2024 by jforget.
+This software is Copyright (c) 2024, 2026 by Jean Forget.
 
 This is free software, licensed under:
 

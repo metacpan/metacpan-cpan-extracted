@@ -579,11 +579,29 @@ EOF
     # Field: satisfies_pzs Type: 8 ()
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: AppConnection::Type
+# Enum: Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::Type
+{
+    package Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TCP_PROXY => 1,
+    };
+}
 our $AppConnection_TYPE_UNSPECIFIED = 0;
 our $AppConnection_TCP_PROXY = 1;
 
-# Enum: AppConnection::State
+# Enum: Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::State
+{
+    package Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        CREATED => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        DOWN => 5,
+    };
+}
 our $AppConnection_STATE_UNSPECIFIED = 0;
 our $AppConnection_CREATING = 1;
 our $AppConnection_CREATED = 2;
@@ -603,22 +621,6 @@ our $AppConnection_DOWN = 5;
 
 # === Service Client: Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnectionsServiceClient ===
 package Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnectionsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnectionsServiceClient
-
-Client stub representing the remote C<AppConnectionsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<beyondcorp.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -748,11 +750,62 @@ Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService - Compiled 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnectionsServiceClient->new();
+    my $resp   = $client->list_app_connections($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/beyondcorp/appconnections/v1/app_connections_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnectionsServiceClient
+
+gRPC client stub for C<google.cloud.beyondcorp.appconnections.v1.AppConnectionsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnectionsServiceClient->new(
+        target      => 'beyondcorp.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_app_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnections.v1.AppConnectionsService.ListAppConnections>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::ListAppConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::ListAppConnectionsResponse> object.
+
+=item * B<get_app_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnections.v1.AppConnectionsService.GetAppConnection>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::GetAppConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection> object.
+
+=item * B<create_app_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnections.v1.AppConnectionsService.CreateAppConnection>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::CreateAppConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_app_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnections.v1.AppConnectionsService.UpdateAppConnection>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::UpdateAppConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_app_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnections.v1.AppConnectionsService.DeleteAppConnection>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::DeleteAppConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<resolve_app_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnections.v1.AppConnectionsService.ResolveAppConnections>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::ResolveAppConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::ResolveAppConnectionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1197,31 +1250,35 @@ Output only. Reserved for future use.
 
 =back
 
-=head3 Enum: AppConnection::Type
+=head3 Enum: Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::Type> (e.g. C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TCP_PROXY> => C<1>
+=item * C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::Type::TCP_PROXY> => C<1>
 
 =back
 
-=head3 Enum: AppConnection::State
+=head3 Enum: Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::State
+
+Enum values are exposed as constants in C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::State> (e.g. C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::State::CREATING> => C<1>
 
-=item * C<CREATED> => C<2>
+=item * C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::State::CREATED> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::State::DELETING> => C<4>
 
-=item * C<DOWN> => C<5>
+=item * C<Google::Cloud::Beyondcorp::Appconnections::V1::AppConnectionsService::AppConnection::State::DOWN> => C<5>
 
 =back
 

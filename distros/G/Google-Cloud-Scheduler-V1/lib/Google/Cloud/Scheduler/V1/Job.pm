@@ -271,7 +271,17 @@ EOF
     # Field: retry_config Type: 11 (.google.cloud.scheduler.v1.RetryConfig)
     # Field: attempt_deadline Type: 11 (.google.protobuf.Duration)
 
-# Enum: Job::State
+# Enum: Google::Cloud::Scheduler::V1::Job::Job::State
+{
+    package Google::Cloud::Scheduler::V1::Job::Job::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        PAUSED => 2,
+        DISABLED => 3,
+        UPDATE_FAILED => 4,
+    };
+}
 our $Job_STATE_UNSPECIFIED = 0;
 our $Job_ENABLED = 1;
 our $Job_PAUSED = 2;
@@ -503,19 +513,21 @@ field is ignored.
 
 =back
 
-=head3 Enum: Job::State
+=head3 Enum: Google::Cloud::Scheduler::V1::Job::Job::State
+
+Enum values are exposed as constants in C<Google::Cloud::Scheduler::V1::Job::Job::State> (e.g. C<Google::Cloud::Scheduler::V1::Job::Job::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Scheduler::V1::Job::Job::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Scheduler::V1::Job::Job::State::ENABLED> => C<1>
 
-=item * C<PAUSED> => C<2>
+=item * C<Google::Cloud::Scheduler::V1::Job::Job::State::PAUSED> => C<2>
 
-=item * C<DISABLED> => C<3>
+=item * C<Google::Cloud::Scheduler::V1::Job::Job::State::DISABLED> => C<3>
 
-=item * C<UPDATE_FAILED> => C<4>
+=item * C<Google::Cloud::Scheduler::V1::Job::Job::State::UPDATE_FAILED> => C<4>
 
 =back
 

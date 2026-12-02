@@ -146,6 +146,16 @@ either: the week's finding is what the status is for.
 C<dmarc-report.pl>, which does the summarising; C<mail-dkim>, which signs the
 alert; and C<dmarc-check-mail.pl>, which tests a host's mail from outside.
 
+=head1 AUTHOR
+
+Nigel Horne, C<< <njh at nigelhorne.com> >>
+
+=head1 LICENCE
+
+Copyright 2026 Nigel Horne.
+
+GNU General Public License, version 2, as in the F<LICENSE> file.
+
 =cut
 
 POD

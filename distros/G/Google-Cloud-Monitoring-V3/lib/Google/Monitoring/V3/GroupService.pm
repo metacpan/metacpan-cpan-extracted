@@ -301,22 +301,6 @@ EOF
 # === Service Client: Google::Monitoring::V3::GroupService::GroupServiceClient ===
 package Google::Monitoring::V3::GroupService::GroupServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Monitoring::V3::GroupService::GroupServiceClient
-
-Client stub representing the remote C<GroupService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<monitoring.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -445,11 +429,62 @@ Google::Monitoring::V3::GroupService - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Monitoring::V3::GroupService::GroupServiceClient->new();
+    my $resp   = $client->list_groups($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/monitoring/v3/group_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Monitoring::V3::GroupService::GroupServiceClient
+
+gRPC client stub for C<google.monitoring.v3.GroupService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Monitoring::V3::GroupService::GroupServiceClient->new(
+        target      => 'monitoring.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.GroupService.ListGroups>.
+Accepts a C<Google::Monitoring::V3::GroupService::ListGroupsRequest> object (or hashref) and returns a C<Google::Monitoring::V3::GroupService::ListGroupsResponse> object.
+
+=item * B<get_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.GroupService.GetGroup>.
+Accepts a C<Google::Monitoring::V3::GroupService::GetGroupRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Group::Group> object.
+
+=item * B<create_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.GroupService.CreateGroup>.
+Accepts a C<Google::Monitoring::V3::GroupService::CreateGroupRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Group::Group> object.
+
+=item * B<update_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.GroupService.UpdateGroup>.
+Accepts a C<Google::Monitoring::V3::GroupService::UpdateGroupRequest> object (or hashref) and returns a C<Google::Monitoring::V3::Group::Group> object.
+
+=item * B<delete_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.GroupService.DeleteGroup>.
+Accepts a C<Google::Monitoring::V3::GroupService::DeleteGroupRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_group_members>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.GroupService.ListGroupMembers>.
+Accepts a C<Google::Monitoring::V3::GroupService::ListGroupMembersRequest> object (or hashref) and returns a C<Google::Monitoring::V3::GroupService::ListGroupMembersResponse> object.
+
+=back
 
 =head1 MESSAGES
 

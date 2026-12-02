@@ -538,7 +538,15 @@ EOF
     # Field: available_features Type: 9 ()
     # Field: type Type: 14 (.google.cloud.datafusion.v1.Version.Type)
 
-# Enum: Version::Type
+# Enum: Google::Cloud::Datafusion::V1::Datafusion::Version::Type
+{
+    package Google::Cloud::Datafusion::V1::Datafusion::Version::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TYPE_PREVIEW => 1,
+        TYPE_GENERAL_AVAILABILITY => 2,
+    };
+}
 our $Version_TYPE_UNSPECIFIED = 0;
 our $Version_TYPE_PREVIEW = 1;
 our $Version_TYPE_GENERAL_AVAILABILITY = 2;
@@ -548,13 +556,31 @@ our $Version_TYPE_GENERAL_AVAILABILITY = 2;
     # Field: accelerator_type Type: 14 (.google.cloud.datafusion.v1.Accelerator.AcceleratorType)
     # Field: state Type: 14 (.google.cloud.datafusion.v1.Accelerator.State)
 
-# Enum: Accelerator::AcceleratorType
+# Enum: Google::Cloud::Datafusion::V1::Datafusion::Accelerator::AcceleratorType
+{
+    package Google::Cloud::Datafusion::V1::Datafusion::Accelerator::AcceleratorType;
+    use constant {
+        ACCELERATOR_TYPE_UNSPECIFIED => 0,
+        CDC => 1,
+        HEALTHCARE => 2,
+        CCAI_INSIGHTS => 3,
+    };
+}
 our $Accelerator_ACCELERATOR_TYPE_UNSPECIFIED = 0;
 our $Accelerator_CDC = 1;
 our $Accelerator_HEALTHCARE = 2;
 our $Accelerator_CCAI_INSIGHTS = 3;
 
-# Enum: Accelerator::State
+# Enum: Google::Cloud::Datafusion::V1::Datafusion::Accelerator::State
+{
+    package Google::Cloud::Datafusion::V1::Datafusion::Accelerator::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+        UNKNOWN => 3,
+    };
+}
 our $Accelerator_STATE_UNSPECIFIED = 0;
 our $Accelerator_ENABLED = 1;
 our $Accelerator_DISABLED = 2;
@@ -595,13 +621,38 @@ our $Accelerator_UNKNOWN = 3;
     # Field: crypto_key_config Type: 11 (.google.cloud.datafusion.v1.CryptoKeyConfig)
     # Field: disabled_reason Type: 14 (.google.cloud.datafusion.v1.Instance.DisabledReason)
 
-# Enum: Instance::Type
+# Enum: Google::Cloud::Datafusion::V1::Datafusion::Instance::Type
+{
+    package Google::Cloud::Datafusion::V1::Datafusion::Instance::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        BASIC => 1,
+        ENTERPRISE => 2,
+        DEVELOPER => 3,
+    };
+}
 our $Instance_TYPE_UNSPECIFIED = 0;
 our $Instance_BASIC = 1;
 our $Instance_ENTERPRISE = 2;
 our $Instance_DEVELOPER = 3;
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Datafusion::V1::Datafusion::Instance::State
+{
+    package Google::Cloud::Datafusion::V1::Datafusion::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        FAILED => 3,
+        DELETING => 4,
+        UPGRADING => 5,
+        RESTARTING => 6,
+        UPDATING => 7,
+        AUTO_UPDATING => 8,
+        AUTO_UPGRADING => 9,
+        DISABLED => 10,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_CREATING = 1;
 our $Instance_ACTIVE = 2;
@@ -614,7 +665,14 @@ our $Instance_AUTO_UPDATING = 8;
 our $Instance_AUTO_UPGRADING = 9;
 our $Instance_DISABLED = 10;
 
-# Enum: Instance::DisabledReason
+# Enum: Google::Cloud::Datafusion::V1::Datafusion::Instance::DisabledReason
+{
+    package Google::Cloud::Datafusion::V1::Datafusion::Instance::DisabledReason;
+    use constant {
+        DISABLED_REASON_UNSPECIFIED => 0,
+        KMS_KEY_ISSUE => 1,
+    };
+}
 our $Instance_DISABLED_REASON_UNSPECIFIED = 0;
 our $Instance_KMS_KEY_ISSUE = 1;
 
@@ -680,22 +738,6 @@ our $Instance_KMS_KEY_ISSUE = 1;
 
 # === Service Client: Google::Cloud::Datafusion::V1::Datafusion::DataFusionClient ===
 package Google::Cloud::Datafusion::V1::Datafusion::DataFusionClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Datafusion::V1::Datafusion::DataFusionClient
-
-Client stub representing the remote C<DataFusion> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<datafusion.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -836,11 +878,67 @@ Google::Cloud::Datafusion::V1::Datafusion - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Datafusion::V1::Datafusion::DataFusionClient->new();
+    my $resp   = $client->list_available_versions($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/datafusion/v1/datafusion.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Datafusion::V1::Datafusion::DataFusionClient
+
+gRPC client stub for C<google.cloud.datafusion.v1.DataFusion> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Datafusion::V1::Datafusion::DataFusionClient->new(
+        target      => 'datafusion.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_available_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datafusion.v1.DataFusion.ListAvailableVersions>.
+Accepts a C<Google::Cloud::Datafusion::V1::Datafusion::ListAvailableVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Datafusion::V1::Datafusion::ListAvailableVersionsResponse> object.
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datafusion.v1.DataFusion.ListInstances>.
+Accepts a C<Google::Cloud::Datafusion::V1::Datafusion::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Datafusion::V1::Datafusion::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datafusion.v1.DataFusion.GetInstance>.
+Accepts a C<Google::Cloud::Datafusion::V1::Datafusion::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Datafusion::V1::Datafusion::Instance> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datafusion.v1.DataFusion.CreateInstance>.
+Accepts a C<Google::Cloud::Datafusion::V1::Datafusion::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datafusion.v1.DataFusion.DeleteInstance>.
+Accepts a C<Google::Cloud::Datafusion::V1::Datafusion::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datafusion.v1.DataFusion.UpdateInstance>.
+Accepts a C<Google::Cloud::Datafusion::V1::Datafusion::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restart_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datafusion.v1.DataFusion.RestartInstance>.
+Accepts a C<Google::Cloud::Datafusion::V1::Datafusion::RestartInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -915,15 +1013,17 @@ Type represents the release availability of the version
 
 =back
 
-=head3 Enum: Version::Type
+=head3 Enum: Google::Cloud::Datafusion::V1::Datafusion::Version::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Datafusion::V1::Datafusion::Version::Type> (e.g. C<Google::Cloud::Datafusion::V1::Datafusion::Version::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Version::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TYPE_PREVIEW> => C<1>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Version::Type::TYPE_PREVIEW> => C<1>
 
-=item * C<TYPE_GENERAL_AVAILABILITY> => C<2>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Version::Type::TYPE_GENERAL_AVAILABILITY> => C<2>
 
 =back
 
@@ -951,31 +1051,35 @@ The state of the accelerator
 
 =back
 
-=head3 Enum: Accelerator::AcceleratorType
+=head3 Enum: Google::Cloud::Datafusion::V1::Datafusion::Accelerator::AcceleratorType
+
+Enum values are exposed as constants in C<Google::Cloud::Datafusion::V1::Datafusion::Accelerator::AcceleratorType> (e.g. C<Google::Cloud::Datafusion::V1::Datafusion::Accelerator::AcceleratorType::ACCELERATOR_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCELERATOR_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Accelerator::AcceleratorType::ACCELERATOR_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CDC> => C<1>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Accelerator::AcceleratorType::CDC> => C<1>
 
-=item * C<HEALTHCARE> => C<2>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Accelerator::AcceleratorType::HEALTHCARE> => C<2>
 
-=item * C<CCAI_INSIGHTS> => C<3>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Accelerator::AcceleratorType::CCAI_INSIGHTS> => C<3>
 
 =back
 
-=head3 Enum: Accelerator::State
+=head3 Enum: Google::Cloud::Datafusion::V1::Datafusion::Accelerator::State
+
+Enum values are exposed as constants in C<Google::Cloud::Datafusion::V1::Datafusion::Accelerator::State> (e.g. C<Google::Cloud::Datafusion::V1::Datafusion::Accelerator::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Accelerator::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Accelerator::State::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Accelerator::State::DISABLED> => C<2>
 
-=item * C<UNKNOWN> => C<3>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Accelerator::State::UNKNOWN> => C<3>
 
 =back
 
@@ -1195,55 +1299,61 @@ Output only. If the instance state is DISABLED, the reason for disabling the ins
 
 =back
 
-=head3 Enum: Instance::Type
+=head3 Enum: Google::Cloud::Datafusion::V1::Datafusion::Instance::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Datafusion::V1::Datafusion::Instance::Type> (e.g. C<Google::Cloud::Datafusion::V1::Datafusion::Instance::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::Type::BASIC> => C<1>
 
-=item * C<ENTERPRISE> => C<2>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::Type::ENTERPRISE> => C<2>
 
-=item * C<DEVELOPER> => C<3>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::Type::DEVELOPER> => C<3>
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Datafusion::V1::Datafusion::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State> (e.g. C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State::ACTIVE> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State::DELETING> => C<4>
 
-=item * C<UPGRADING> => C<5>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State::UPGRADING> => C<5>
 
-=item * C<RESTARTING> => C<6>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State::RESTARTING> => C<6>
 
-=item * C<UPDATING> => C<7>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State::UPDATING> => C<7>
 
-=item * C<AUTO_UPDATING> => C<8>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State::AUTO_UPDATING> => C<8>
 
-=item * C<AUTO_UPGRADING> => C<9>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State::AUTO_UPGRADING> => C<9>
 
-=item * C<DISABLED> => C<10>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::State::DISABLED> => C<10>
 
 =back
 
-=head3 Enum: Instance::DisabledReason
+=head3 Enum: Google::Cloud::Datafusion::V1::Datafusion::Instance::DisabledReason
+
+Enum values are exposed as constants in C<Google::Cloud::Datafusion::V1::Datafusion::Instance::DisabledReason> (e.g. C<Google::Cloud::Datafusion::V1::Datafusion::Instance::DisabledReason::DISABLED_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISABLED_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::DisabledReason::DISABLED_REASON_UNSPECIFIED> => C<0>
 
-=item * C<KMS_KEY_ISSUE> => C<1>
+=item * C<Google::Cloud::Datafusion::V1::Datafusion::Instance::DisabledReason::KMS_KEY_ISSUE> => C<1>
 
 =back
 

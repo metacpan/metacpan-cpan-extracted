@@ -627,7 +627,15 @@ EOF
     # Field: calendar_period Type: 14 (.google.type.CalendarPeriod)
     # Field: user_labels Type: 11 (.google.monitoring.v3.ServiceLevelObjective.UserLabelsEntry)
 
-# Enum: ServiceLevelObjective::View
+# Enum: Google::Monitoring::V3::Service::ServiceLevelObjective::View
+{
+    package Google::Monitoring::V3::Service::ServiceLevelObjective::View;
+    use constant {
+        VIEW_UNSPECIFIED => 0,
+        FULL => 2,
+        EXPLICIT => 1,
+    };
+}
 our $ServiceLevelObjective_VIEW_UNSPECIFIED = 0;
 our $ServiceLevelObjective_FULL = 2;
 our $ServiceLevelObjective_EXPLICIT = 1;
@@ -904,15 +912,17 @@ semantic value, the empty string may be supplied for the label value.
 
 =back
 
-=head3 Enum: ServiceLevelObjective::View
+=head3 Enum: Google::Monitoring::V3::Service::ServiceLevelObjective::View
+
+Enum values are exposed as constants in C<Google::Monitoring::V3::Service::ServiceLevelObjective::View> (e.g. C<Google::Monitoring::V3::Service::ServiceLevelObjective::View::VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::V3::Service::ServiceLevelObjective::View::VIEW_UNSPECIFIED> => C<0>
 
-=item * C<FULL> => C<2>
+=item * C<Google::Monitoring::V3::Service::ServiceLevelObjective::View::FULL> => C<2>
 
-=item * C<EXPLICIT> => C<1>
+=item * C<Google::Monitoring::V3::Service::ServiceLevelObjective::View::EXPLICIT> => C<1>
 
 =back
 

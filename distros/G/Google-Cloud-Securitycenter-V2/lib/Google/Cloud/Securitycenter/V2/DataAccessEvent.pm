@@ -72,7 +72,16 @@ EOF
     # Field: operation Type: 14 (.google.cloud.securitycenter.v2.DataAccessEvent.Operation)
     # Field: event_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: DataAccessEvent::Operation
+# Enum: Google::Cloud::Securitycenter::V2::DataAccessEvent::DataAccessEvent::Operation
+{
+    package Google::Cloud::Securitycenter::V2::DataAccessEvent::DataAccessEvent::Operation;
+    use constant {
+        OPERATION_UNSPECIFIED => 0,
+        READ => 1,
+        MOVE => 2,
+        COPY => 3,
+    };
+}
 our $DataAccessEvent_OPERATION_UNSPECIFIED = 0;
 our $DataAccessEvent_READ = 1;
 our $DataAccessEvent_MOVE = 2;
@@ -155,17 +164,19 @@ Timestamp of data access event.
 
 =back
 
-=head3 Enum: DataAccessEvent::Operation
+=head3 Enum: Google::Cloud::Securitycenter::V2::DataAccessEvent::DataAccessEvent::Operation
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::DataAccessEvent::DataAccessEvent::Operation> (e.g. C<Google::Cloud::Securitycenter::V2::DataAccessEvent::DataAccessEvent::Operation::OPERATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::DataAccessEvent::DataAccessEvent::Operation::OPERATION_UNSPECIFIED> => C<0>
 
-=item * C<READ> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::DataAccessEvent::DataAccessEvent::Operation::READ> => C<1>
 
-=item * C<MOVE> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::DataAccessEvent::DataAccessEvent::Operation::MOVE> => C<2>
 
-=item * C<COPY> => C<3>
+=item * C<Google::Cloud::Securitycenter::V2::DataAccessEvent::DataAccessEvent::Operation::COPY> => C<3>
 
 =back
 

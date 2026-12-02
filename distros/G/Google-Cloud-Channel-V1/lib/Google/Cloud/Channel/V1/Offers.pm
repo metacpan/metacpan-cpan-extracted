@@ -320,6 +320,79 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Channel::V1::Offers::PromotionalOrderType ===
+{
+    package Google::Cloud::Channel::V1::Offers::PromotionalOrderType;
+    use constant {
+        PROMOTIONAL_TYPE_UNSPECIFIED => 0,
+        NEW_UPGRADE => 1,
+        TRANSFER => 2,
+        PROMOTION_SWITCH => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Channel::V1::Offers::PaymentPlan ===
+{
+    package Google::Cloud::Channel::V1::Offers::PaymentPlan;
+    use constant {
+        PAYMENT_PLAN_UNSPECIFIED => 0,
+        COMMITMENT => 1,
+        FLEXIBLE => 2,
+        FREE => 3,
+        TRIAL => 4,
+        OFFLINE => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Channel::V1::Offers::PaymentType ===
+{
+    package Google::Cloud::Channel::V1::Offers::PaymentType;
+    use constant {
+        PAYMENT_TYPE_UNSPECIFIED => 0,
+        PREPAY => 1,
+        POSTPAY => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Channel::V1::Offers::ResourceType ===
+{
+    package Google::Cloud::Channel::V1::Offers::ResourceType;
+    use constant {
+        RESOURCE_TYPE_UNSPECIFIED => 0,
+        SEAT => 1,
+        MAU => 2,
+        GB => 3,
+        LICENSED_USER => 4,
+        MINUTES => 5,
+        IAAS_USAGE => 6,
+        SUBSCRIPTION => 7,
+    };
+}
+
+# === Enum: Google::Cloud::Channel::V1::Offers::PeriodType ===
+{
+    package Google::Cloud::Channel::V1::Offers::PeriodType;
+    use constant {
+        PERIOD_TYPE_UNSPECIFIED => 0,
+        DAY => 1,
+        MONTH => 2,
+        YEAR => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Channel::V1::Offers::DiscountType ===
+{
+    package Google::Cloud::Channel::V1::Offers::DiscountType;
+    use constant {
+        DISCOUNT_TYPE_UNSPECIFIED => 0,
+        REGIONAL_DISCOUNT => 1,
+        PROMOTIONAL_DISCOUNT => 2,
+        SALES_DISCOUNT => 3,
+        RESELLER_MARGIN => 4,
+        DEAL_CODE => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Channel::V1::Offers::Offer ===
@@ -344,7 +417,17 @@ EOF
     # Field: allowed_values Type: 11 (.google.cloud.channel.v1.Value)
     # Field: optional Type: 8 ()
 
-# Enum: ParameterDefinition::ParameterType
+# Enum: Google::Cloud::Channel::V1::Offers::ParameterDefinition::ParameterType
+{
+    package Google::Cloud::Channel::V1::Offers::ParameterDefinition::ParameterType;
+    use constant {
+        PARAMETER_TYPE_UNSPECIFIED => 0,
+        INT64 => 1,
+        STRING => 2,
+        DOUBLE => 3,
+        BOOLEAN => 4,
+    };
+}
 our $ParameterDefinition_PARAMETER_TYPE_UNSPECIFIED = 0;
 our $ParameterDefinition_INT64 = 1;
 our $ParameterDefinition_STRING = 2;
@@ -445,6 +528,118 @@ Google::Cloud::Channel::V1::Offers - Compiled Protocol Buffers messages for goog
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/channel/v1/offers.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Channel::V1::Offers::PromotionalOrderType
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Offers::PromotionalOrderType> (e.g. C<Google::Cloud::Channel::V1::Offers::PromotionalOrderType::PROMOTIONAL_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Channel::V1::Offers::PromotionalOrderType::PROMOTIONAL_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PromotionalOrderType::NEW_UPGRADE> => C<1>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PromotionalOrderType::TRANSFER> => C<2>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PromotionalOrderType::PROMOTION_SWITCH> => C<3>
+
+=back
+
+=head2 Google::Cloud::Channel::V1::Offers::PaymentPlan
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Offers::PaymentPlan> (e.g. C<Google::Cloud::Channel::V1::Offers::PaymentPlan::PAYMENT_PLAN_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Channel::V1::Offers::PaymentPlan::PAYMENT_PLAN_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PaymentPlan::COMMITMENT> => C<1>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PaymentPlan::FLEXIBLE> => C<2>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PaymentPlan::FREE> => C<3>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PaymentPlan::TRIAL> => C<4>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PaymentPlan::OFFLINE> => C<5>
+
+=back
+
+=head2 Google::Cloud::Channel::V1::Offers::PaymentType
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Offers::PaymentType> (e.g. C<Google::Cloud::Channel::V1::Offers::PaymentType::PAYMENT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Channel::V1::Offers::PaymentType::PAYMENT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PaymentType::PREPAY> => C<1>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PaymentType::POSTPAY> => C<2>
+
+=back
+
+=head2 Google::Cloud::Channel::V1::Offers::ResourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Offers::ResourceType> (e.g. C<Google::Cloud::Channel::V1::Offers::ResourceType::RESOURCE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Channel::V1::Offers::ResourceType::RESOURCE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Channel::V1::Offers::ResourceType::SEAT> => C<1>
+
+=item * C<Google::Cloud::Channel::V1::Offers::ResourceType::MAU> => C<2>
+
+=item * C<Google::Cloud::Channel::V1::Offers::ResourceType::GB> => C<3>
+
+=item * C<Google::Cloud::Channel::V1::Offers::ResourceType::LICENSED_USER> => C<4>
+
+=item * C<Google::Cloud::Channel::V1::Offers::ResourceType::MINUTES> => C<5>
+
+=item * C<Google::Cloud::Channel::V1::Offers::ResourceType::IAAS_USAGE> => C<6>
+
+=item * C<Google::Cloud::Channel::V1::Offers::ResourceType::SUBSCRIPTION> => C<7>
+
+=back
+
+=head2 Google::Cloud::Channel::V1::Offers::PeriodType
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Offers::PeriodType> (e.g. C<Google::Cloud::Channel::V1::Offers::PeriodType::PERIOD_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Channel::V1::Offers::PeriodType::PERIOD_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PeriodType::DAY> => C<1>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PeriodType::MONTH> => C<2>
+
+=item * C<Google::Cloud::Channel::V1::Offers::PeriodType::YEAR> => C<3>
+
+=back
+
+=head2 Google::Cloud::Channel::V1::Offers::DiscountType
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Offers::DiscountType> (e.g. C<Google::Cloud::Channel::V1::Offers::DiscountType::DISCOUNT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Channel::V1::Offers::DiscountType::DISCOUNT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Channel::V1::Offers::DiscountType::REGIONAL_DISCOUNT> => C<1>
+
+=item * C<Google::Cloud::Channel::V1::Offers::DiscountType::PROMOTIONAL_DISCOUNT> => C<2>
+
+=item * C<Google::Cloud::Channel::V1::Offers::DiscountType::SALES_DISCOUNT> => C<3>
+
+=item * C<Google::Cloud::Channel::V1::Offers::DiscountType::RESELLER_MARGIN> => C<4>
+
+=item * C<Google::Cloud::Channel::V1::Offers::DiscountType::DEAL_CODE> => C<5>
+
+=back
 
 =head1 MESSAGES
 
@@ -579,19 +774,21 @@ If set to true, parameter is optional to purchase this Offer.
 
 =back
 
-=head3 Enum: ParameterDefinition::ParameterType
+=head3 Enum: Google::Cloud::Channel::V1::Offers::ParameterDefinition::ParameterType
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::Offers::ParameterDefinition::ParameterType> (e.g. C<Google::Cloud::Channel::V1::Offers::ParameterDefinition::ParameterType::PARAMETER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PARAMETER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Channel::V1::Offers::ParameterDefinition::ParameterType::PARAMETER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INT64> => C<1>
+=item * C<Google::Cloud::Channel::V1::Offers::ParameterDefinition::ParameterType::INT64> => C<1>
 
-=item * C<STRING> => C<2>
+=item * C<Google::Cloud::Channel::V1::Offers::ParameterDefinition::ParameterType::STRING> => C<2>
 
-=item * C<DOUBLE> => C<3>
+=item * C<Google::Cloud::Channel::V1::Offers::ParameterDefinition::ParameterType::DOUBLE> => C<3>
 
-=item * C<BOOLEAN> => C<4>
+=item * C<Google::Cloud::Channel::V1::Offers::ParameterDefinition::ParameterType::BOOLEAN> => C<4>
 
 =back
 

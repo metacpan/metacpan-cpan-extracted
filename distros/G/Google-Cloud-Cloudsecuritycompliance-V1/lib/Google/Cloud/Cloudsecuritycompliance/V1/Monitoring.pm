@@ -649,6 +649,44 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::EvaluationState ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::EvaluationState;
+    use constant {
+        EVALUATION_STATE_UNSPECIFIED => 0,
+        EVALUATION_STATE_PASSED => 1,
+        EVALUATION_STATE_FAILED => 2,
+        EVALUATION_STATE_NOT_ASSESSED => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass;
+    use constant {
+        FINDING_CLASS_UNSPECIFIED => 0,
+        THREAT => 1,
+        VULNERABILITY => 2,
+        MISCONFIGURATION => 3,
+        OBSERVATION => 4,
+        SCC_ERROR => 5,
+        POSTURE_VIOLATION => 6,
+        TOXIC_COMBINATION => 7,
+        SENSITIVE_DATA_RISK => 8,
+        CHOKEPOINT => 9,
+    };
+}
+
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FrameworkComplianceSummaryView ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FrameworkComplianceSummaryView;
+    use constant {
+        FRAMEWORK_COMPLIANCE_SUMMARY_VIEW_UNSPECIFIED => 0,
+        FRAMEWORK_COMPLIANCE_SUMMARY_VIEW_BASIC => 1,
+        FRAMEWORK_COMPLIANCE_SUMMARY_VIEW_FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::ListFrameworkComplianceSummariesRequest ===
@@ -823,22 +861,6 @@ EOF
 # === Service Client: Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::MonitoringClient ===
 package Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::MonitoringClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::MonitoringClient
-
-Client stub representing the remote C<Monitoring> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<cloudsecuritycompliance.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -954,11 +976,117 @@ Google::Cloud::Cloudsecuritycompliance::V1::Monitoring - Compiled Protocol Buffe
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::MonitoringClient->new();
+    my $resp   = $client->list_framework_compliance_summaries($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/cloudsecuritycompliance/v1/monitoring.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::MonitoringClient
+
+gRPC client stub for C<google.cloud.cloudsecuritycompliance.v1.Monitoring> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::MonitoringClient->new(
+        target      => 'cloudsecuritycompliance.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_framework_compliance_summaries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Monitoring.ListFrameworkComplianceSummaries>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::ListFrameworkComplianceSummariesRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::ListFrameworkComplianceSummariesResponse> object.
+
+=item * B<list_finding_summaries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Monitoring.ListFindingSummaries>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::ListFindingSummariesRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::ListFindingSummariesResponse> object.
+
+=item * B<fetch_framework_compliance_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Monitoring.FetchFrameworkComplianceReport>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FetchFrameworkComplianceReportRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FrameworkComplianceReport> object.
+
+=item * B<list_control_compliance_summaries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Monitoring.ListControlComplianceSummaries>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::ListControlComplianceSummariesRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::ListControlComplianceSummariesResponse> object.
+
+=item * B<aggregate_framework_compliance_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Monitoring.AggregateFrameworkComplianceReport>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::AggregateFrameworkComplianceReportRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::AggregateFrameworkComplianceReportResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::EvaluationState
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::EvaluationState> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::EvaluationState::EVALUATION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::EvaluationState::EVALUATION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::EvaluationState::EVALUATION_STATE_PASSED> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::EvaluationState::EVALUATION_STATE_FAILED> => C<2>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::EvaluationState::EVALUATION_STATE_NOT_ASSESSED> => C<3>
+
+=back
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass::FINDING_CLASS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass::FINDING_CLASS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass::THREAT> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass::VULNERABILITY> => C<2>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass::MISCONFIGURATION> => C<3>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass::OBSERVATION> => C<4>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass::SCC_ERROR> => C<5>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass::POSTURE_VIOLATION> => C<6>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass::TOXIC_COMBINATION> => C<7>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass::SENSITIVE_DATA_RISK> => C<8>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FindingClass::CHOKEPOINT> => C<9>
+
+=back
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FrameworkComplianceSummaryView
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FrameworkComplianceSummaryView> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FrameworkComplianceSummaryView::FRAMEWORK_COMPLIANCE_SUMMARY_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FrameworkComplianceSummaryView::FRAMEWORK_COMPLIANCE_SUMMARY_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FrameworkComplianceSummaryView::FRAMEWORK_COMPLIANCE_SUMMARY_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Monitoring::FrameworkComplianceSummaryView::FRAMEWORK_COMPLIANCE_SUMMARY_VIEW_FULL> => C<2>
+
+=back
 
 =head1 MESSAGES
 

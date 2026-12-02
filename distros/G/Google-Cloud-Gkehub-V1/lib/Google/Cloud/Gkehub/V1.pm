@@ -11,14 +11,14 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Gkehub::Multiclusteringress::V1::Multiclusteringress;
-use Google::Cloud::Gkehub::Rbacrolebindingactuation::V1::Rbacrolebindingactuation;
-use Google::Cloud::Gkehub::V1::Fleet;
-use Google::Cloud::Gkehub::V1::Membership;
 use Google::Cloud::Gkehub::Configmanagement::V1::Configmanagement;
+use Google::Cloud::Gkehub::V1::Fleet;
+use Google::Cloud::Gkehub::Rbacrolebindingactuation::V1::Rbacrolebindingactuation;
+use Google::Cloud::Gkehub::V1::Membership;
 use Google::Cloud::Gkehub::V1::Feature;
 use Google::Cloud::Gkehub::V1::Service;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

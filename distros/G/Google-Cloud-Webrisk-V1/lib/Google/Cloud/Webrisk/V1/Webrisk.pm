@@ -515,6 +515,28 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Webrisk::V1::Webrisk::ThreatType ===
+{
+    package Google::Cloud::Webrisk::V1::Webrisk::ThreatType;
+    use constant {
+        THREAT_TYPE_UNSPECIFIED => 0,
+        MALWARE => 1,
+        SOCIAL_ENGINEERING => 2,
+        UNWANTED_SOFTWARE => 3,
+        SOCIAL_ENGINEERING_EXTENDED_COVERAGE => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Webrisk::V1::Webrisk::CompressionType ===
+{
+    package Google::Cloud::Webrisk::V1::Webrisk::CompressionType;
+    use constant {
+        COMPRESSION_TYPE_UNSPECIFIED => 0,
+        RAW => 1,
+        RICE => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Webrisk::V1::Webrisk::ComputeThreatListDiffRequest ===
@@ -532,7 +554,15 @@ EOF
     # Field: checksum Type: 11 (.google.cloud.webrisk.v1.ComputeThreatListDiffResponse.Checksum)
     # Field: recommended_next_diff Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: ComputeThreatListDiffResponse::ResponseType
+# Enum: Google::Cloud::Webrisk::V1::Webrisk::ComputeThreatListDiffResponse::ResponseType
+{
+    package Google::Cloud::Webrisk::V1::Webrisk::ComputeThreatListDiffResponse::ResponseType;
+    use constant {
+        RESPONSE_TYPE_UNSPECIFIED => 0,
+        DIFF => 1,
+        RESET => 2,
+    };
+}
 our $ComputeThreatListDiffResponse_RESPONSE_TYPE_UNSPECIFIED = 0;
 our $ComputeThreatListDiffResponse_DIFF = 1;
 our $ComputeThreatListDiffResponse_RESET = 2;
@@ -593,7 +623,16 @@ our $ComputeThreatListDiffResponse_RESET = 2;
     # Field: threat_confidence Type: 11 (.google.cloud.webrisk.v1.ThreatInfo.Confidence)
     # Field: threat_justification Type: 11 (.google.cloud.webrisk.v1.ThreatInfo.ThreatJustification)
 
-# Enum: ThreatInfo::AbuseType
+# Enum: Google::Cloud::Webrisk::V1::Webrisk::ThreatInfo::AbuseType
+{
+    package Google::Cloud::Webrisk::V1::Webrisk::ThreatInfo::AbuseType;
+    use constant {
+        ABUSE_TYPE_UNSPECIFIED => 0,
+        MALWARE => 1,
+        SOCIAL_ENGINEERING => 2,
+        UNWANTED_SOFTWARE => 3,
+    };
+}
 our $ThreatInfo_ABUSE_TYPE_UNSPECIFIED = 0;
 our $ThreatInfo_MALWARE = 1;
 our $ThreatInfo_SOCIAL_ENGINEERING = 2;
@@ -604,7 +643,17 @@ our $ThreatInfo_UNWANTED_SOFTWARE = 3;
     # Field: platform Type: 14 (.google.cloud.webrisk.v1.ThreatDiscovery.Platform)
     # Field: region_codes Type: 9 ()
 
-# Enum: ThreatDiscovery::Platform
+# Enum: Google::Cloud::Webrisk::V1::Webrisk::ThreatDiscovery::Platform
+{
+    package Google::Cloud::Webrisk::V1::Webrisk::ThreatDiscovery::Platform;
+    use constant {
+        PLATFORM_UNSPECIFIED => 0,
+        ANDROID => 1,
+        IOS => 2,
+        MACOS => 3,
+        WINDOWS => 4,
+    };
+}
 our $ThreatDiscovery_PLATFORM_UNSPECIFIED = 0;
 our $ThreatDiscovery_ANDROID = 1;
 our $ThreatDiscovery_IOS = 2;
@@ -629,7 +678,18 @@ our $ThreatDiscovery_WINDOWS = 4;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: SubmitUriMetadata::State
+# Enum: Google::Cloud::Webrisk::V1::Webrisk::SubmitUriMetadata::State
+{
+    package Google::Cloud::Webrisk::V1::Webrisk::SubmitUriMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        CANCELLED => 3,
+        FAILED => 4,
+        CLOSED => 5,
+    };
+}
 our $SubmitUriMetadata_STATE_UNSPECIFIED = 0;
 our $SubmitUriMetadata_RUNNING = 1;
 our $SubmitUriMetadata_SUCCEEDED = 2;
@@ -639,22 +699,6 @@ our $SubmitUriMetadata_CLOSED = 5;
 
 # === Service Client: Google::Cloud::Webrisk::V1::Webrisk::WebRiskServiceClient ===
 package Google::Cloud::Webrisk::V1::Webrisk::WebRiskServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Webrisk::V1::Webrisk::WebRiskServiceClient
-
-Client stub representing the remote C<WebRiskService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<webrisk.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -770,11 +814,91 @@ Google::Cloud::Webrisk::V1::Webrisk - Compiled Protocol Buffers messages for goo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Webrisk::V1::Webrisk::WebRiskServiceClient->new();
+    my $resp   = $client->compute_threat_list_diff($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/webrisk/v1/webrisk.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Webrisk::V1::Webrisk::WebRiskServiceClient
+
+gRPC client stub for C<google.cloud.webrisk.v1.WebRiskService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Webrisk::V1::Webrisk::WebRiskServiceClient->new(
+        target      => 'webrisk.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<compute_threat_list_diff>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.webrisk.v1.WebRiskService.ComputeThreatListDiff>.
+Accepts a C<Google::Cloud::Webrisk::V1::Webrisk::ComputeThreatListDiffRequest> object (or hashref) and returns a C<Google::Cloud::Webrisk::V1::Webrisk::ComputeThreatListDiffResponse> object.
+
+=item * B<search_uris>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.webrisk.v1.WebRiskService.SearchUris>.
+Accepts a C<Google::Cloud::Webrisk::V1::Webrisk::SearchUrisRequest> object (or hashref) and returns a C<Google::Cloud::Webrisk::V1::Webrisk::SearchUrisResponse> object.
+
+=item * B<search_hashes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.webrisk.v1.WebRiskService.SearchHashes>.
+Accepts a C<Google::Cloud::Webrisk::V1::Webrisk::SearchHashesRequest> object (or hashref) and returns a C<Google::Cloud::Webrisk::V1::Webrisk::SearchHashesResponse> object.
+
+=item * B<create_submission>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.webrisk.v1.WebRiskService.CreateSubmission>.
+Accepts a C<Google::Cloud::Webrisk::V1::Webrisk::CreateSubmissionRequest> object (or hashref) and returns a C<Google::Cloud::Webrisk::V1::Webrisk::Submission> object.
+
+=item * B<submit_uri>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.webrisk.v1.WebRiskService.SubmitUri>.
+Accepts a C<Google::Cloud::Webrisk::V1::Webrisk::SubmitUriRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Webrisk::V1::Webrisk::ThreatType
+
+Enum values are exposed as constants in C<Google::Cloud::Webrisk::V1::Webrisk::ThreatType> (e.g. C<Google::Cloud::Webrisk::V1::Webrisk::ThreatType::THREAT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatType::THREAT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatType::MALWARE> => C<1>
+
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatType::SOCIAL_ENGINEERING> => C<2>
+
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatType::UNWANTED_SOFTWARE> => C<3>
+
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatType::SOCIAL_ENGINEERING_EXTENDED_COVERAGE> => C<4>
+
+=back
+
+=head2 Google::Cloud::Webrisk::V1::Webrisk::CompressionType
+
+Enum values are exposed as constants in C<Google::Cloud::Webrisk::V1::Webrisk::CompressionType> (e.g. C<Google::Cloud::Webrisk::V1::Webrisk::CompressionType::COMPRESSION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::CompressionType::COMPRESSION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::CompressionType::RAW> => C<1>
+
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::CompressionType::RICE> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -870,15 +994,17 @@ If this field is not set clients may update as soon as they want.
 
 =back
 
-=head3 Enum: ComputeThreatListDiffResponse::ResponseType
+=head3 Enum: Google::Cloud::Webrisk::V1::Webrisk::ComputeThreatListDiffResponse::ResponseType
+
+Enum values are exposed as constants in C<Google::Cloud::Webrisk::V1::Webrisk::ComputeThreatListDiffResponse::ResponseType> (e.g. C<Google::Cloud::Webrisk::V1::Webrisk::ComputeThreatListDiffResponse::ResponseType::RESPONSE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESPONSE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ComputeThreatListDiffResponse::ResponseType::RESPONSE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DIFF> => C<1>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ComputeThreatListDiffResponse::ResponseType::DIFF> => C<1>
 
-=item * C<RESET> => C<2>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ComputeThreatListDiffResponse::ResponseType::RESET> => C<2>
 
 =back
 
@@ -1183,17 +1309,19 @@ Context about why the URI is unsafe.
 
 =back
 
-=head3 Enum: ThreatInfo::AbuseType
+=head3 Enum: Google::Cloud::Webrisk::V1::Webrisk::ThreatInfo::AbuseType
+
+Enum values are exposed as constants in C<Google::Cloud::Webrisk::V1::Webrisk::ThreatInfo::AbuseType> (e.g. C<Google::Cloud::Webrisk::V1::Webrisk::ThreatInfo::AbuseType::ABUSE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ABUSE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatInfo::AbuseType::ABUSE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MALWARE> => C<1>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatInfo::AbuseType::MALWARE> => C<1>
 
-=item * C<SOCIAL_ENGINEERING> => C<2>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatInfo::AbuseType::SOCIAL_ENGINEERING> => C<2>
 
-=item * C<UNWANTED_SOFTWARE> => C<3>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatInfo::AbuseType::UNWANTED_SOFTWARE> => C<3>
 
 =back
 
@@ -1222,19 +1350,21 @@ from most impact to least impact. Example: "US" for United States.
 
 =back
 
-=head3 Enum: ThreatDiscovery::Platform
+=head3 Enum: Google::Cloud::Webrisk::V1::Webrisk::ThreatDiscovery::Platform
+
+Enum values are exposed as constants in C<Google::Cloud::Webrisk::V1::Webrisk::ThreatDiscovery::Platform> (e.g. C<Google::Cloud::Webrisk::V1::Webrisk::ThreatDiscovery::Platform::PLATFORM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PLATFORM_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatDiscovery::Platform::PLATFORM_UNSPECIFIED> => C<0>
 
-=item * C<ANDROID> => C<1>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatDiscovery::Platform::ANDROID> => C<1>
 
-=item * C<IOS> => C<2>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatDiscovery::Platform::IOS> => C<2>
 
-=item * C<MACOS> => C<3>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatDiscovery::Platform::MACOS> => C<3>
 
-=item * C<WINDOWS> => C<4>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::ThreatDiscovery::Platform::WINDOWS> => C<4>
 
 =back
 
@@ -1330,21 +1460,23 @@ Latest update time of the operation.
 
 =back
 
-=head3 Enum: SubmitUriMetadata::State
+=head3 Enum: Google::Cloud::Webrisk::V1::Webrisk::SubmitUriMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Webrisk::V1::Webrisk::SubmitUriMetadata::State> (e.g. C<Google::Cloud::Webrisk::V1::Webrisk::SubmitUriMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::SubmitUriMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::SubmitUriMetadata::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::SubmitUriMetadata::State::SUCCEEDED> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::SubmitUriMetadata::State::CANCELLED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::SubmitUriMetadata::State::FAILED> => C<4>
 
-=item * C<CLOSED> => C<5>
+=item * C<Google::Cloud::Webrisk::V1::Webrisk::SubmitUriMetadata::State::CLOSED> => C<5>
 
 =back
 

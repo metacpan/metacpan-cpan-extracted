@@ -554,6 +554,40 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceForm ===
+{
+    package Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceForm;
+    use constant {
+        DEVICE_FORM_UNSPECIFIED => 0,
+        VIRTUAL => 1,
+        PHYSICAL => 2,
+        EMULATOR => 3,
+    };
+}
+
+# === Enum: Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceFormFactor ===
+{
+    package Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceFormFactor;
+    use constant {
+        DEVICE_FORM_FACTOR_UNSPECIFIED => 0,
+        PHONE => 1,
+        TABLET => 2,
+        WEARABLE => 3,
+    };
+}
+
+# === Enum: Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceCapacity ===
+{
+    package Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceCapacity;
+    use constant {
+        DEVICE_CAPACITY_UNSPECIFIED => 0,
+        DEVICE_CAPACITY_HIGH => 1,
+        DEVICE_CAPACITY_MEDIUM => 2,
+        DEVICE_CAPACITY_LOW => 3,
+        DEVICE_CAPACITY_NONE => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceIpBlock ===
@@ -568,7 +602,18 @@ EOF
     # Field: project_id Type: 9 ()
     # Field: include_viewable_models Type: 8 ()
 
-# Enum: GetTestEnvironmentCatalogRequest::EnvironmentType
+# Enum: Google::Devtools::Testing::V1::TestEnvironmentDiscovery::GetTestEnvironmentCatalogRequest::EnvironmentType
+{
+    package Google::Devtools::Testing::V1::TestEnvironmentDiscovery::GetTestEnvironmentCatalogRequest::EnvironmentType;
+    use constant {
+        ENVIRONMENT_TYPE_UNSPECIFIED => 0,
+        ANDROID => 1,
+        IOS => 3,
+        NETWORK_CONFIGURATION => 4,
+        PROVIDED_SOFTWARE => 5,
+        DEVICE_IP_BLOCKS => 6,
+    };
+}
 our $GetTestEnvironmentCatalogRequest_ENVIRONMENT_TYPE_UNSPECIFIED = 0;
 our $GetTestEnvironmentCatalogRequest_ANDROID = 1;
 our $GetTestEnvironmentCatalogRequest_IOS = 3;
@@ -620,7 +665,14 @@ our $GetTestEnvironmentCatalogRequest_DEVICE_IP_BLOCKS = 6;
     # Field: lab_info Type: 11 (.google.devtools.testing.v1.LabInfo)
     # Field: access_denied_reasons Type: 14 (.google.devtools.testing.v1.AndroidModel.AccessDeniedReason)
 
-# Enum: AndroidModel::AccessDeniedReason
+# Enum: Google::Devtools::Testing::V1::TestEnvironmentDiscovery::AndroidModel::AccessDeniedReason
+{
+    package Google::Devtools::Testing::V1::TestEnvironmentDiscovery::AndroidModel::AccessDeniedReason;
+    use constant {
+        ACCESS_DENIED_REASON_UNSPECIFIED => 0,
+        EULA_NOT_ACCEPTED => 1,
+    };
+}
 our $AndroidModel_ACCESS_DENIED_REASON_UNSPECIFIED = 0;
 our $AndroidModel_EULA_NOT_ACCEPTED = 1;
 
@@ -738,22 +790,6 @@ our $AndroidModel_EULA_NOT_ACCEPTED = 1;
 # === Service Client: Google::Devtools::Testing::V1::TestEnvironmentDiscovery::TestEnvironmentDiscoveryServiceClient ===
 package Google::Devtools::Testing::V1::TestEnvironmentDiscovery::TestEnvironmentDiscoveryServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Devtools::Testing::V1::TestEnvironmentDiscovery::TestEnvironmentDiscoveryServiceClient
-
-Client stub representing the remote C<TestEnvironmentDiscoveryService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devtools.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -816,11 +852,89 @@ Google::Devtools::Testing::V1::TestEnvironmentDiscovery - Compiled Protocol Buff
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devtools::Testing::V1::TestEnvironmentDiscovery::TestEnvironmentDiscoveryServiceClient->new();
+    my $resp   = $client->get_test_environment_catalog($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/testing/v1/test_environment_discovery.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devtools::Testing::V1::TestEnvironmentDiscovery::TestEnvironmentDiscoveryServiceClient
+
+gRPC client stub for C<google.devtools.testing.v1.TestEnvironmentDiscoveryService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devtools::Testing::V1::TestEnvironmentDiscovery::TestEnvironmentDiscoveryServiceClient->new(
+        target      => 'devtools.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_test_environment_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.testing.v1.TestEnvironmentDiscoveryService.GetTestEnvironmentCatalog>.
+Accepts a C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::GetTestEnvironmentCatalogRequest> object (or hashref) and returns a C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::TestEnvironmentCatalog> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceForm
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceForm> (e.g. C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceForm::DEVICE_FORM_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceForm::DEVICE_FORM_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceForm::VIRTUAL> => C<1>
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceForm::PHYSICAL> => C<2>
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceForm::EMULATOR> => C<3>
+
+=back
+
+=head2 Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceFormFactor
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceFormFactor> (e.g. C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceFormFactor::DEVICE_FORM_FACTOR_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceFormFactor::DEVICE_FORM_FACTOR_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceFormFactor::PHONE> => C<1>
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceFormFactor::TABLET> => C<2>
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceFormFactor::WEARABLE> => C<3>
+
+=back
+
+=head2 Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceCapacity
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceCapacity> (e.g. C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceCapacity::DEVICE_CAPACITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceCapacity::DEVICE_CAPACITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceCapacity::DEVICE_CAPACITY_HIGH> => C<1>
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceCapacity::DEVICE_CAPACITY_MEDIUM> => C<2>
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceCapacity::DEVICE_CAPACITY_LOW> => C<3>
+
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::DeviceCapacity::DEVICE_CAPACITY_NONE> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -885,21 +999,23 @@ only applicable for Android models.
 
 =back
 
-=head3 Enum: GetTestEnvironmentCatalogRequest::EnvironmentType
+=head3 Enum: Google::Devtools::Testing::V1::TestEnvironmentDiscovery::GetTestEnvironmentCatalogRequest::EnvironmentType
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::GetTestEnvironmentCatalogRequest::EnvironmentType> (e.g. C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::GetTestEnvironmentCatalogRequest::EnvironmentType::ENVIRONMENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENVIRONMENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::GetTestEnvironmentCatalogRequest::EnvironmentType::ENVIRONMENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ANDROID> => C<1>
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::GetTestEnvironmentCatalogRequest::EnvironmentType::ANDROID> => C<1>
 
-=item * C<IOS> => C<3>
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::GetTestEnvironmentCatalogRequest::EnvironmentType::IOS> => C<3>
 
-=item * C<NETWORK_CONFIGURATION> => C<4>
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::GetTestEnvironmentCatalogRequest::EnvironmentType::NETWORK_CONFIGURATION> => C<4>
 
-=item * C<PROVIDED_SOFTWARE> => C<5>
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::GetTestEnvironmentCatalogRequest::EnvironmentType::PROVIDED_SOFTWARE> => C<5>
 
-=item * C<DEVICE_IP_BLOCKS> => C<6>
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::GetTestEnvironmentCatalogRequest::EnvironmentType::DEVICE_IP_BLOCKS> => C<6>
 
 =back
 
@@ -1152,13 +1268,15 @@ otherwise the model is viewable only.
 
 =back
 
-=head3 Enum: AndroidModel::AccessDeniedReason
+=head3 Enum: Google::Devtools::Testing::V1::TestEnvironmentDiscovery::AndroidModel::AccessDeniedReason
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::AndroidModel::AccessDeniedReason> (e.g. C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::AndroidModel::AccessDeniedReason::ACCESS_DENIED_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCESS_DENIED_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::AndroidModel::AccessDeniedReason::ACCESS_DENIED_REASON_UNSPECIFIED> => C<0>
 
-=item * C<EULA_NOT_ACCEPTED> => C<1>
+=item * C<Google::Devtools::Testing::V1::TestEnvironmentDiscovery::AndroidModel::AccessDeniedReason::EULA_NOT_ACCEPTED> => C<1>
 
 =back
 

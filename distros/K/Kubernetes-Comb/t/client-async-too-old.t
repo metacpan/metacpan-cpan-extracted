@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -35,6 +36,8 @@ sub load_with {
     '-e', 'require Kubernetes::Comb::Client::Async; print qq{loaded\n}'
   );
   close $in;
+  # The child writes text: CRLF line ends on Windows. Read it as text too.
+  binmode $out, ':crlf';
   my $output = do { local $/; <$out> };
   waitpid $pid, 0;
   return ( $? == 0, $output, $dir );

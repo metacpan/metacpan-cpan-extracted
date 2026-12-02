@@ -409,7 +409,18 @@ EOF
     # Field: assist_skipped_reasons Type: 14 (.google.cloud.discoveryengine.v1.AssistAnswer.AssistSkippedReason)
     # Field: customer_policy_enforcement_result Type: 11 (.google.cloud.discoveryengine.v1.AssistAnswer.CustomerPolicyEnforcementResult)
 
-# Enum: AssistAnswer::State
+# Enum: Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::State
+{
+    package Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        FAILED => 2,
+        SUCCEEDED => 3,
+        SKIPPED => 4,
+        CANCELLED => 5,
+    };
+}
 our $AssistAnswer_STATE_UNSPECIFIED = 0;
 our $AssistAnswer_IN_PROGRESS = 1;
 our $AssistAnswer_FAILED = 2;
@@ -417,7 +428,15 @@ our $AssistAnswer_SUCCEEDED = 3;
 our $AssistAnswer_SKIPPED = 4;
 our $AssistAnswer_CANCELLED = 5;
 
-# Enum: AssistAnswer::AssistSkippedReason
+# Enum: Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::AssistSkippedReason
+{
+    package Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::AssistSkippedReason;
+    use constant {
+        ASSIST_SKIPPED_REASON_UNSPECIFIED => 0,
+        NON_ASSIST_SEEKING_QUERY_IGNORED => 1,
+        CUSTOMER_POLICY_VIOLATION => 2,
+    };
+}
 our $AssistAnswer_ASSIST_SKIPPED_REASON_UNSPECIFIED = 0;
 our $AssistAnswer_NON_ASSIST_SEEKING_QUERY_IGNORED = 1;
 our $AssistAnswer_CUSTOMER_POLICY_VIOLATION = 2;
@@ -538,33 +557,37 @@ populated only if the assist call was skipped due to a policy violation.
 
 =back
 
-=head3 Enum: AssistAnswer::State
+=head3 Enum: Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::State
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::State> (e.g. C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::State::IN_PROGRESS> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::State::FAILED> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::State::SUCCEEDED> => C<3>
 
-=item * C<SKIPPED> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::State::SKIPPED> => C<4>
 
-=item * C<CANCELLED> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::State::CANCELLED> => C<5>
 
 =back
 
-=head3 Enum: AssistAnswer::AssistSkippedReason
+=head3 Enum: Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::AssistSkippedReason
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::AssistSkippedReason> (e.g. C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::AssistSkippedReason::ASSIST_SKIPPED_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ASSIST_SKIPPED_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::AssistSkippedReason::ASSIST_SKIPPED_REASON_UNSPECIFIED> => C<0>
 
-=item * C<NON_ASSIST_SEEKING_QUERY_IGNORED> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::AssistSkippedReason::NON_ASSIST_SEEKING_QUERY_IGNORED> => C<1>
 
-=item * C<CUSTOMER_POLICY_VIOLATION> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::AssistAnswer::AssistAnswer::AssistSkippedReason::CUSTOMER_POLICY_VIOLATION> => C<2>
 
 =back
 

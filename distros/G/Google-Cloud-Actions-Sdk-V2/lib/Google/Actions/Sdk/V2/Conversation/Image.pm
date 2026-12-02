@@ -75,7 +75,16 @@ EOF
     # Field: height Type: 5 ()
     # Field: width Type: 5 ()
 
-# Enum: Image::ImageFill
+# Enum: Google::Actions::Sdk::V2::Conversation::Image::Image::ImageFill
+{
+    package Google::Actions::Sdk::V2::Conversation::Image::Image::ImageFill;
+    use constant {
+        UNSPECIFIED => 0,
+        GRAY => 1,
+        WHITE => 2,
+        CROPPED => 3,
+    };
+}
 our $Image_UNSPECIFIED = 0;
 our $Image_GRAY = 1;
 our $Image_WHITE = 2;
@@ -161,17 +170,19 @@ Optional.
 
 =back
 
-=head3 Enum: Image::ImageFill
+=head3 Enum: Google::Actions::Sdk::V2::Conversation::Image::Image::ImageFill
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Conversation::Image::Image::ImageFill> (e.g. C<Google::Actions::Sdk::V2::Conversation::Image::Image::ImageFill::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Conversation::Image::Image::ImageFill::UNSPECIFIED> => C<0>
 
-=item * C<GRAY> => C<1>
+=item * C<Google::Actions::Sdk::V2::Conversation::Image::Image::ImageFill::GRAY> => C<1>
 
-=item * C<WHITE> => C<2>
+=item * C<Google::Actions::Sdk::V2::Conversation::Image::Image::ImageFill::WHITE> => C<2>
 
-=item * C<CROPPED> => C<3>
+=item * C<Google::Actions::Sdk::V2::Conversation::Image::Image::ImageFill::CROPPED> => C<3>
 
 =back
 

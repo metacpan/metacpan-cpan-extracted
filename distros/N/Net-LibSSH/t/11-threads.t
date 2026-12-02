@@ -3,6 +3,7 @@ use strict;
 use warnings;
 use Test::More;
 use Config;
+use File::Temp ();
 
 # Perl clones every live SV, ext magic included, when an ithread is
 # created. Without CLONE_SKIP the clone points at the same NLSS_Session
@@ -24,10 +25,18 @@ for my $class (qw( Net::LibSSH Net::LibSSH::Channel Net::LibSSH::SFTP )) {
   ok( $class->can('CLONE_SKIP'), $class.' defines CLONE_SKIP' );
 }
 
+# The code reaches the child as a script file, not with -e: on Windows perl
+# joins a list-form pipe open into one command line, and the double quotes
+# in the code break it up there. The child prints text, CRLF on Windows,
+# where the pipe itself is binary, so the parent reads it as text.
 sub run_perl {
   my ( $code ) = @_;
-  my @cmd = ( $^X, ( map { '-I'.$_ } @INC ), '-Mthreads', '-MNet::LibSSH', '-e', $code );
+  my $script = File::Temp->new( SUFFIX => '.pl' );
+  print {$script} $code;
+  close $script;
+  my @cmd = ( $^X, ( map { '-I'.$_ } @INC ), '-Mthreads', '-MNet::LibSSH', $script->filename );
   open my $fh, '-|', @cmd or die 'cannot run '.$^X.': '.$!;
+  binmode $fh, ':crlf';
   local $/;
   my $out = <$fh>;
   close $fh;

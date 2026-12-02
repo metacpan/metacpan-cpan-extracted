@@ -20,7 +20,7 @@ use warnings;
 use Carp;
 use Readonly;
 
-use version; our $VERSION = version->declare('0.004.2');
+use version; our $VERSION = version->declare('0.004.3');
 
 Readonly::Scalar my $DEFAULT_SENDMAIL => '/usr/sbin/sendmail';
 

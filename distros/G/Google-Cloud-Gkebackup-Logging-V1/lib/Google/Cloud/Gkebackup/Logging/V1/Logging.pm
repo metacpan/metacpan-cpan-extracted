@@ -201,6 +201,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Gkebackup::Logging::V1::Logging::ChangeType ===
+{
+    package Google::Cloud::Gkebackup::Logging::V1::Logging::ChangeType;
+    use constant {
+        CHANGE_TYPE_UNSPECIFIED => 0,
+        CREATION => 1,
+        UPDATE => 2,
+        DELETION => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Gkebackup::Logging::V1::Logging::BackupPlanChange ===
@@ -290,6 +301,24 @@ Google::Cloud::Gkebackup::Logging::V1::Logging - Compiled Protocol Buffers messa
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/gkebackup/logging/v1/logging.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Gkebackup::Logging::V1::Logging::ChangeType
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::Logging::V1::Logging::ChangeType> (e.g. C<Google::Cloud::Gkebackup::Logging::V1::Logging::ChangeType::CHANGE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Gkebackup::Logging::V1::Logging::ChangeType::CHANGE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Gkebackup::Logging::V1::Logging::ChangeType::CREATION> => C<1>
+
+=item * C<Google::Cloud::Gkebackup::Logging::V1::Logging::ChangeType::UPDATE> => C<2>
+
+=item * C<Google::Cloud::Gkebackup::Logging::V1::Logging::ChangeType::DELETION> => C<3>
+
+=back
 
 =head1 MESSAGES
 

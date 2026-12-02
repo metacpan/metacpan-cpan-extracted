@@ -498,22 +498,6 @@ EOF
 # === Service Client: Google::Cloud::Discoveryengine::V1::AssistantService::AssistantServiceClient ===
 package Google::Cloud::Discoveryengine::V1::AssistantService::AssistantServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::AssistantService::AssistantServiceClient
-
-Client stub representing the remote C<AssistantService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -640,11 +624,62 @@ Google::Cloud::Discoveryengine::V1::AssistantService - Compiled Protocol Buffers
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::AssistantService::AssistantServiceClient->new();
+    my $resp   = $client->stream_assist($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/assistant_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::AssistantService::AssistantServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.AssistantService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::AssistantService::AssistantServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<stream_assist>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.AssistantService.StreamAssist>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::AssistantService::StreamAssistRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::AssistantService::StreamAssistResponse> object.
+
+=item * B<create_assistant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.AssistantService.CreateAssistant>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::AssistantService::CreateAssistantRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Assistant::Assistant> object.
+
+=item * B<delete_assistant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.AssistantService.DeleteAssistant>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::AssistantService::DeleteAssistantRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_assistant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.AssistantService.UpdateAssistant>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::AssistantService::UpdateAssistantRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Assistant::Assistant> object.
+
+=item * B<get_assistant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.AssistantService.GetAssistant>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::AssistantService::GetAssistantRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Assistant::Assistant> object.
+
+=item * B<list_assistants>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.AssistantService.ListAssistants>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::AssistantService::ListAssistantsRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::AssistantService::ListAssistantsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

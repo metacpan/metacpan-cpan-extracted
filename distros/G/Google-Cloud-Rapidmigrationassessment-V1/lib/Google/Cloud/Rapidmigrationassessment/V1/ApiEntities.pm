@@ -189,7 +189,21 @@ EOF
     # Field: collection_days Type: 5 ()
     # Field: eula_uri Type: 9 ()
 
-# Enum: Collector::State
+# Enum: Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State
+{
+    package Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STATE_INITIALIZING => 1,
+        STATE_READY_TO_USE => 2,
+        STATE_REGISTERED => 3,
+        STATE_ACTIVE => 4,
+        STATE_PAUSED => 5,
+        STATE_DELETING => 6,
+        STATE_DECOMMISSIONED => 7,
+        STATE_ERROR => 8,
+    };
+}
 our $Collector_STATE_UNSPECIFIED = 0;
 our $Collector_STATE_INITIALIZING = 1;
 our $Collector_STATE_READY_TO_USE = 2;
@@ -208,7 +222,15 @@ our $Collector_STATE_ERROR = 8;
     # Field: labels Type: 11 (.google.cloud.rapidmigrationassessment.v1.Annotation.LabelsEntry)
     # Field: type Type: 14 (.google.cloud.rapidmigrationassessment.v1.Annotation.Type)
 
-# Enum: Annotation::Type
+# Enum: Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Annotation::Type
+{
+    package Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Annotation::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TYPE_LEGACY_EXPORT_CONSENT => 1,
+        TYPE_QWIKLAB => 2,
+    };
+}
 our $Annotation_TYPE_UNSPECIFIED = 0;
 our $Annotation_TYPE_LEGACY_EXPORT_CONSENT = 1;
 our $Annotation_TYPE_QWIKLAB = 2;
@@ -388,27 +410,29 @@ Uri for EULA (End User License Agreement) from customer.
 
 =back
 
-=head3 Enum: Collector::State
+=head3 Enum: Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State
+
+Enum values are exposed as constants in C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State> (e.g. C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STATE_INITIALIZING> => C<1>
+=item * C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State::STATE_INITIALIZING> => C<1>
 
-=item * C<STATE_READY_TO_USE> => C<2>
+=item * C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State::STATE_READY_TO_USE> => C<2>
 
-=item * C<STATE_REGISTERED> => C<3>
+=item * C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State::STATE_REGISTERED> => C<3>
 
-=item * C<STATE_ACTIVE> => C<4>
+=item * C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State::STATE_ACTIVE> => C<4>
 
-=item * C<STATE_PAUSED> => C<5>
+=item * C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State::STATE_PAUSED> => C<5>
 
-=item * C<STATE_DELETING> => C<6>
+=item * C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State::STATE_DELETING> => C<6>
 
-=item * C<STATE_DECOMMISSIONED> => C<7>
+=item * C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State::STATE_DECOMMISSIONED> => C<7>
 
-=item * C<STATE_ERROR> => C<8>
+=item * C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Collector::State::STATE_ERROR> => C<8>
 
 =back
 
@@ -454,15 +478,17 @@ Type of an annotation.
 
 =back
 
-=head3 Enum: Annotation::Type
+=head3 Enum: Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Annotation::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Annotation::Type> (e.g. C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Annotation::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Annotation::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TYPE_LEGACY_EXPORT_CONSENT> => C<1>
+=item * C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Annotation::Type::TYPE_LEGACY_EXPORT_CONSENT> => C<1>
 
-=item * C<TYPE_QWIKLAB> => C<2>
+=item * C<Google::Cloud::Rapidmigrationassessment::V1::ApiEntities::Annotation::Type::TYPE_QWIKLAB> => C<2>
 
 =back
 

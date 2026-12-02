@@ -1118,7 +1118,15 @@ EOF
     # Field: topic Type: 9 ()
     # Field: message_format Type: 14 (.google.cloud.dialogflow.v2.NotificationConfig.MessageFormat)
 
-# Enum: NotificationConfig::MessageFormat
+# Enum: Google::Cloud::Dialogflow::V2::ConversationProfile::NotificationConfig::MessageFormat
+{
+    package Google::Cloud::Dialogflow::V2::ConversationProfile::NotificationConfig::MessageFormat;
+    use constant {
+        MESSAGE_FORMAT_UNSPECIFIED => 0,
+        PROTO => 1,
+        JSON => 2,
+    };
+}
 our $NotificationConfig_MESSAGE_FORMAT_UNSPECIFIED = 0;
 our $NotificationConfig_PROTO = 1;
 our $NotificationConfig_JSON = 2;
@@ -1141,7 +1149,19 @@ our $NotificationConfig_JSON = 2;
     # Fields for SuggestionFeature
     # Field: type Type: 14 (.google.cloud.dialogflow.v2.SuggestionFeature.Type)
 
-# Enum: SuggestionFeature::Type
+# Enum: Google::Cloud::Dialogflow::V2::ConversationProfile::SuggestionFeature::Type
+{
+    package Google::Cloud::Dialogflow::V2::ConversationProfile::SuggestionFeature::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        ARTICLE_SUGGESTION => 1,
+        FAQ => 2,
+        SMART_REPLY => 3,
+        CONVERSATION_SUMMARIZATION => 8,
+        KNOWLEDGE_SEARCH => 14,
+        KNOWLEDGE_ASSIST => 15,
+    };
+}
 our $SuggestionFeature_TYPE_UNSPECIFIED = 0;
 our $SuggestionFeature_ARTICLE_SUGGESTION = 1;
 our $SuggestionFeature_FAQ = 2;
@@ -1178,22 +1198,6 @@ our $SuggestionFeature_KNOWLEDGE_ASSIST = 15;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::ConversationProfile::ConversationProfilesClient ===
 package Google::Cloud::Dialogflow::V2::ConversationProfile::ConversationProfilesClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::ConversationProfile::ConversationProfilesClient
-
-Client stub representing the remote C<ConversationProfiles> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1336,11 +1340,67 @@ Google::Cloud::Dialogflow::V2::ConversationProfile - Compiled Protocol Buffers m
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::ConversationProfile::ConversationProfilesClient->new();
+    my $resp   = $client->list_conversation_profiles($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/conversation_profile.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::ConversationProfile::ConversationProfilesClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.ConversationProfiles> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::ConversationProfile::ConversationProfilesClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_conversation_profiles>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationProfiles.ListConversationProfiles>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationProfile::ListConversationProfilesRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::ConversationProfile::ListConversationProfilesResponse> object.
+
+=item * B<get_conversation_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationProfiles.GetConversationProfile>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationProfile::GetConversationProfileRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::ConversationProfile::ConversationProfile> object.
+
+=item * B<create_conversation_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationProfiles.CreateConversationProfile>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationProfile::CreateConversationProfileRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::ConversationProfile::ConversationProfile> object.
+
+=item * B<update_conversation_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationProfiles.UpdateConversationProfile>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationProfile::UpdateConversationProfileRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::ConversationProfile::ConversationProfile> object.
+
+=item * B<delete_conversation_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationProfiles.DeleteConversationProfile>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationProfile::DeleteConversationProfileRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<set_suggestion_feature_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationProfiles.SetSuggestionFeatureConfig>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationProfile::SetSuggestionFeatureConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<clear_suggestion_feature_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationProfiles.ClearSuggestionFeatureConfig>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationProfile::ClearSuggestionFeatureConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1788,15 +1848,17 @@ Format of message.
 
 =back
 
-=head3 Enum: NotificationConfig::MessageFormat
+=head3 Enum: Google::Cloud::Dialogflow::V2::ConversationProfile::NotificationConfig::MessageFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::ConversationProfile::NotificationConfig::MessageFormat> (e.g. C<Google::Cloud::Dialogflow::V2::ConversationProfile::NotificationConfig::MessageFormat::MESSAGE_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MESSAGE_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationProfile::NotificationConfig::MessageFormat::MESSAGE_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<PROTO> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationProfile::NotificationConfig::MessageFormat::PROTO> => C<1>
 
-=item * C<JSON> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationProfile::NotificationConfig::MessageFormat::JSON> => C<2>
 
 =back
 
@@ -1901,23 +1963,25 @@ Type of Human Agent Assistant API feature to request.
 
 =back
 
-=head3 Enum: SuggestionFeature::Type
+=head3 Enum: Google::Cloud::Dialogflow::V2::ConversationProfile::SuggestionFeature::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::ConversationProfile::SuggestionFeature::Type> (e.g. C<Google::Cloud::Dialogflow::V2::ConversationProfile::SuggestionFeature::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationProfile::SuggestionFeature::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ARTICLE_SUGGESTION> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationProfile::SuggestionFeature::Type::ARTICLE_SUGGESTION> => C<1>
 
-=item * C<FAQ> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationProfile::SuggestionFeature::Type::FAQ> => C<2>
 
-=item * C<SMART_REPLY> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationProfile::SuggestionFeature::Type::SMART_REPLY> => C<3>
 
-=item * C<CONVERSATION_SUMMARIZATION> => C<8>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationProfile::SuggestionFeature::Type::CONVERSATION_SUMMARIZATION> => C<8>
 
-=item * C<KNOWLEDGE_SEARCH> => C<14>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationProfile::SuggestionFeature::Type::KNOWLEDGE_SEARCH> => C<14>
 
-=item * C<KNOWLEDGE_ASSIST> => C<15>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationProfile::SuggestionFeature::Type::KNOWLEDGE_ASSIST> => C<15>
 
 =back
 

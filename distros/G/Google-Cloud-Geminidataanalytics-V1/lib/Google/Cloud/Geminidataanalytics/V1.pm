@@ -19,7 +19,7 @@ use Google::Cloud::Geminidataanalytics::V1::DataChatService;
 use Google::Cloud::Geminidataanalytics::V1::DataAgent;
 use Google::Cloud::Geminidataanalytics::V1::DataAgentService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

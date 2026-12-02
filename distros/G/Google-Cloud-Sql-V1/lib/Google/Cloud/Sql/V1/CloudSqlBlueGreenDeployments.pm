@@ -452,7 +452,19 @@ EOF
     # Field: deployment_tasks Type: 11 (.google.cloud.sql.v1.BlueGreenDeployment.DeploymentTasks)
     # Field: requested_config Type: 11 (.google.cloud.sql.v1.BlueGreenDeployment.RequestedConfig)
 
-# Enum: BlueGreenDeployment::State
+# Enum: Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment::State
+{
+    package Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        SWITCHOVER_READY => 2,
+        SWITCHOVER_NOT_READY => 3,
+        SWITCHOVER_IN_PROGRESS => 4,
+        SWITCHOVER_COMPLETED => 5,
+        DELETING => 6,
+    };
+}
 our $BlueGreenDeployment_STATE_UNSPECIFIED = 0;
 our $BlueGreenDeployment_PROVISIONING = 1;
 our $BlueGreenDeployment_SWITCHOVER_READY = 2;
@@ -472,7 +484,15 @@ our $BlueGreenDeployment_DELETING = 6;
     # Field: name Type: 9 ()
     # Field: view Type: 14 (.google.cloud.sql.v1.GetBlueGreenDeploymentRequest.BlueGreenDeploymentView)
 
-# Enum: GetBlueGreenDeploymentRequest::BlueGreenDeploymentView
+# Enum: Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::GetBlueGreenDeploymentRequest::BlueGreenDeploymentView
+{
+    package Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::GetBlueGreenDeploymentRequest::BlueGreenDeploymentView;
+    use constant {
+        BLUE_GREEN_DEPLOYMENT_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        DETAILED => 2,
+    };
+}
 our $GetBlueGreenDeploymentRequest_BLUE_GREEN_DEPLOYMENT_VIEW_UNSPECIFIED = 0;
 our $GetBlueGreenDeploymentRequest_BASIC = 1;
 our $GetBlueGreenDeploymentRequest_DETAILED = 2;
@@ -501,22 +521,6 @@ our $GetBlueGreenDeploymentRequest_DETAILED = 2;
 
 # === Service Client: Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeploymentsServiceClient ===
 package Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeploymentsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeploymentsServiceClient
-
-Client stub representing the remote C<BlueGreenDeploymentsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<sql.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -633,11 +637,57 @@ Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments - Compiled Protocol Buffers
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeploymentsServiceClient->new();
+    my $resp   = $client->create_blue_green_deployment($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/sql/v1/cloud_sql_blue_green_deployments.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeploymentsServiceClient
+
+gRPC client stub for C<google.cloud.sql.v1.BlueGreenDeploymentsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeploymentsServiceClient->new(
+        target      => 'sql.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_blue_green_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.BlueGreenDeploymentsService.CreateBlueGreenDeployment>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::CreateBlueGreenDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<get_blue_green_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.BlueGreenDeploymentsService.GetBlueGreenDeployment>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::GetBlueGreenDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment> object.
+
+=item * B<switchover_blue_green_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.BlueGreenDeploymentsService.SwitchoverBlueGreenDeployment>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::SwitchoverBlueGreenDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=item * B<list_blue_green_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.BlueGreenDeploymentsService.ListBlueGreenDeployments>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::ListBlueGreenDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::ListBlueGreenDeploymentsResponse> object.
+
+=item * B<delete_blue_green_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.sql.v1.BlueGreenDeploymentsService.DeleteBlueGreenDeployment>.
+Accepts a C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::DeleteBlueGreenDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Sql::V1::CloudSqlResources::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -729,23 +779,25 @@ intended for the target instance(s) when the deployment was created.
 
 =back
 
-=head3 Enum: BlueGreenDeployment::State
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment::State> (e.g. C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment::State::PROVISIONING> => C<1>
 
-=item * C<SWITCHOVER_READY> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment::State::SWITCHOVER_READY> => C<2>
 
-=item * C<SWITCHOVER_NOT_READY> => C<3>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment::State::SWITCHOVER_NOT_READY> => C<3>
 
-=item * C<SWITCHOVER_IN_PROGRESS> => C<4>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment::State::SWITCHOVER_IN_PROGRESS> => C<4>
 
-=item * C<SWITCHOVER_COMPLETED> => C<5>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment::State::SWITCHOVER_COMPLETED> => C<5>
 
-=item * C<DELETING> => C<6>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::BlueGreenDeployment::State::DELETING> => C<6>
 
 =back
 
@@ -809,15 +861,17 @@ resource in the response.
 
 =back
 
-=head3 Enum: GetBlueGreenDeploymentRequest::BlueGreenDeploymentView
+=head3 Enum: Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::GetBlueGreenDeploymentRequest::BlueGreenDeploymentView
+
+Enum values are exposed as constants in C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::GetBlueGreenDeploymentRequest::BlueGreenDeploymentView> (e.g. C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::GetBlueGreenDeploymentRequest::BlueGreenDeploymentView::BLUE_GREEN_DEPLOYMENT_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BLUE_GREEN_DEPLOYMENT_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::GetBlueGreenDeploymentRequest::BlueGreenDeploymentView::BLUE_GREEN_DEPLOYMENT_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::GetBlueGreenDeploymentRequest::BlueGreenDeploymentView::BASIC> => C<1>
 
-=item * C<DETAILED> => C<2>
+=item * C<Google::Cloud::Sql::V1::CloudSqlBlueGreenDeployments::GetBlueGreenDeploymentRequest::BlueGreenDeploymentView::DETAILED> => C<2>
 
 =back
 

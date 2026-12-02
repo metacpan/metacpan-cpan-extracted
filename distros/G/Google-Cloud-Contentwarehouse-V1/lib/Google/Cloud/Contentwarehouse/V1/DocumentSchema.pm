@@ -223,7 +223,19 @@ EOF
     # Field: timestamp_type_options Type: 11 (.google.cloud.contentwarehouse.v1.TimestampTypeOptions)
     # Field: schema_sources Type: 11 (.google.cloud.contentwarehouse.v1.PropertyDefinition.SchemaSource)
 
-# Enum: PropertyDefinition::RetrievalImportance
+# Enum: Google::Cloud::Contentwarehouse::V1::DocumentSchema::PropertyDefinition::RetrievalImportance
+{
+    package Google::Cloud::Contentwarehouse::V1::DocumentSchema::PropertyDefinition::RetrievalImportance;
+    use constant {
+        RETRIEVAL_IMPORTANCE_UNSPECIFIED => 0,
+        HIGHEST => 1,
+        HIGHER => 2,
+        HIGH => 3,
+        MEDIUM => 4,
+        LOW => 5,
+        LOWEST => 6,
+    };
+}
 our $PropertyDefinition_RETRIEVAL_IMPORTANCE_UNSPECIFIED = 0;
 our $PropertyDefinition_HIGHEST = 1;
 our $PropertyDefinition_HIGHER = 2;
@@ -482,23 +494,25 @@ The mapping information between this property to another schema source.
 
 =back
 
-=head3 Enum: PropertyDefinition::RetrievalImportance
+=head3 Enum: Google::Cloud::Contentwarehouse::V1::DocumentSchema::PropertyDefinition::RetrievalImportance
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::DocumentSchema::PropertyDefinition::RetrievalImportance> (e.g. C<Google::Cloud::Contentwarehouse::V1::DocumentSchema::PropertyDefinition::RetrievalImportance::RETRIEVAL_IMPORTANCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RETRIEVAL_IMPORTANCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentSchema::PropertyDefinition::RetrievalImportance::RETRIEVAL_IMPORTANCE_UNSPECIFIED> => C<0>
 
-=item * C<HIGHEST> => C<1>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentSchema::PropertyDefinition::RetrievalImportance::HIGHEST> => C<1>
 
-=item * C<HIGHER> => C<2>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentSchema::PropertyDefinition::RetrievalImportance::HIGHER> => C<2>
 
-=item * C<HIGH> => C<3>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentSchema::PropertyDefinition::RetrievalImportance::HIGH> => C<3>
 
-=item * C<MEDIUM> => C<4>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentSchema::PropertyDefinition::RetrievalImportance::MEDIUM> => C<4>
 
-=item * C<LOW> => C<5>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentSchema::PropertyDefinition::RetrievalImportance::LOW> => C<5>
 
-=item * C<LOWEST> => C<6>
+=item * C<Google::Cloud::Contentwarehouse::V1::DocumentSchema::PropertyDefinition::RetrievalImportance::LOWEST> => C<6>
 
 =back
 

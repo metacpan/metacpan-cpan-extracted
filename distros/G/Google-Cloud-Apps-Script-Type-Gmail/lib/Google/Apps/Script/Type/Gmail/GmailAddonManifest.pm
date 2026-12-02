@@ -155,7 +155,15 @@ EOF
     # Field: actions Type: 11 (.google.apps.script.type.MenuItemExtensionPoint)
     # Field: draft_access Type: 14 (.google.apps.script.type.gmail.ComposeTrigger.DraftAccess)
 
-# Enum: ComposeTrigger::DraftAccess
+# Enum: Google::Apps::Script::Type::Gmail::GmailAddonManifest::ComposeTrigger::DraftAccess
+{
+    package Google::Apps::Script::Type::Gmail::GmailAddonManifest::ComposeTrigger::DraftAccess;
+    use constant {
+        UNSPECIFIED => 0,
+        NONE => 1,
+        METADATA => 2,
+    };
+}
 our $ComposeTrigger_UNSPECIFIED = 0;
 our $ComposeTrigger_NONE = 1;
 our $ComposeTrigger_METADATA = 2;
@@ -325,15 +333,17 @@ Define the level of data access when a compose time addon is triggered.
 
 =back
 
-=head3 Enum: ComposeTrigger::DraftAccess
+=head3 Enum: Google::Apps::Script::Type::Gmail::GmailAddonManifest::ComposeTrigger::DraftAccess
+
+Enum values are exposed as constants in C<Google::Apps::Script::Type::Gmail::GmailAddonManifest::ComposeTrigger::DraftAccess> (e.g. C<Google::Apps::Script::Type::Gmail::GmailAddonManifest::ComposeTrigger::DraftAccess::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Apps::Script::Type::Gmail::GmailAddonManifest::ComposeTrigger::DraftAccess::UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Apps::Script::Type::Gmail::GmailAddonManifest::ComposeTrigger::DraftAccess::NONE> => C<1>
 
-=item * C<METADATA> => C<2>
+=item * C<Google::Apps::Script::Type::Gmail::GmailAddonManifest::ComposeTrigger::DraftAccess::METADATA> => C<2>
 
 =back
 

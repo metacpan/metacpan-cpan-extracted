@@ -110,7 +110,15 @@ EOF
     # Field: display_name Type: 9 ()
     # Field: description Type: 9 ()
 
-# Enum: EffectiveEventThreatDetectionCustomModule::EnablementState
+# Enum: Google::Cloud::Securitycenter::V1::EffectiveEventThreatDetectionCustomModule::EffectiveEventThreatDetectionCustomModule::EnablementState
+{
+    package Google::Cloud::Securitycenter::V1::EffectiveEventThreatDetectionCustomModule::EffectiveEventThreatDetectionCustomModule::EnablementState;
+    use constant {
+        ENABLEMENT_STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $EffectiveEventThreatDetectionCustomModule_ENABLEMENT_STATE_UNSPECIFIED = 0;
 our $EffectiveEventThreatDetectionCustomModule_ENABLED = 1;
 our $EffectiveEventThreatDetectionCustomModule_DISABLED = 2;
@@ -217,15 +225,17 @@ Output only. The description for the module.
 
 =back
 
-=head3 Enum: EffectiveEventThreatDetectionCustomModule::EnablementState
+=head3 Enum: Google::Cloud::Securitycenter::V1::EffectiveEventThreatDetectionCustomModule::EffectiveEventThreatDetectionCustomModule::EnablementState
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V1::EffectiveEventThreatDetectionCustomModule::EffectiveEventThreatDetectionCustomModule::EnablementState> (e.g. C<Google::Cloud::Securitycenter::V1::EffectiveEventThreatDetectionCustomModule::EffectiveEventThreatDetectionCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENABLEMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V1::EffectiveEventThreatDetectionCustomModule::EffectiveEventThreatDetectionCustomModule::EnablementState::ENABLEMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Securitycenter::V1::EffectiveEventThreatDetectionCustomModule::EffectiveEventThreatDetectionCustomModule::EnablementState::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Securitycenter::V1::EffectiveEventThreatDetectionCustomModule::EffectiveEventThreatDetectionCustomModule::EnablementState::DISABLED> => C<2>
 
 =back
 

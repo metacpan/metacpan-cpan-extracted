@@ -281,29 +281,71 @@ EOF
     # Field: serving_config_lists Type: 11 (.google.cloud.retail.v2.Model.ServingConfigList)
     # Field: model_features_config Type: 11 (.google.cloud.retail.v2.Model.ModelFeaturesConfig)
 
-# Enum: Model::ServingState
+# Enum: Google::Cloud::Retail::V2::Model::Model::ServingState
+{
+    package Google::Cloud::Retail::V2::Model::Model::ServingState;
+    use constant {
+        SERVING_STATE_UNSPECIFIED => 0,
+        INACTIVE => 1,
+        ACTIVE => 2,
+        TUNED => 3,
+    };
+}
 our $Model_SERVING_STATE_UNSPECIFIED = 0;
 our $Model_INACTIVE = 1;
 our $Model_ACTIVE = 2;
 our $Model_TUNED = 3;
 
-# Enum: Model::TrainingState
+# Enum: Google::Cloud::Retail::V2::Model::Model::TrainingState
+{
+    package Google::Cloud::Retail::V2::Model::Model::TrainingState;
+    use constant {
+        TRAINING_STATE_UNSPECIFIED => 0,
+        PAUSED => 1,
+        TRAINING => 2,
+    };
+}
 our $Model_TRAINING_STATE_UNSPECIFIED = 0;
 our $Model_PAUSED = 1;
 our $Model_TRAINING = 2;
 
-# Enum: Model::PeriodicTuningState
+# Enum: Google::Cloud::Retail::V2::Model::Model::PeriodicTuningState
+{
+    package Google::Cloud::Retail::V2::Model::Model::PeriodicTuningState;
+    use constant {
+        PERIODIC_TUNING_STATE_UNSPECIFIED => 0,
+        PERIODIC_TUNING_DISABLED => 1,
+        ALL_TUNING_DISABLED => 3,
+        PERIODIC_TUNING_ENABLED => 2,
+    };
+}
 our $Model_PERIODIC_TUNING_STATE_UNSPECIFIED = 0;
 our $Model_PERIODIC_TUNING_DISABLED = 1;
 our $Model_ALL_TUNING_DISABLED = 3;
 our $Model_PERIODIC_TUNING_ENABLED = 2;
 
-# Enum: Model::DataState
+# Enum: Google::Cloud::Retail::V2::Model::Model::DataState
+{
+    package Google::Cloud::Retail::V2::Model::Model::DataState;
+    use constant {
+        DATA_STATE_UNSPECIFIED => 0,
+        DATA_OK => 1,
+        DATA_ERROR => 2,
+    };
+}
 our $Model_DATA_STATE_UNSPECIFIED = 0;
 our $Model_DATA_OK = 1;
 our $Model_DATA_ERROR = 2;
 
-# Enum: Model::ContextProductsType
+# Enum: Google::Cloud::Retail::V2::Model::Model::ContextProductsType
+{
+    package Google::Cloud::Retail::V2::Model::Model::ContextProductsType;
+    use constant {
+        CONTEXT_PRODUCTS_TYPE_UNSPECIFIED => 0,
+        SINGLE_CONTEXT_PRODUCT => 1,
+        MULTIPLE_CONTEXT_PRODUCTS => 2,
+    };
+}
 our $Model_CONTEXT_PRODUCTS_TYPE_UNSPECIFIED = 0;
 our $Model_SINGLE_CONTEXT_PRODUCT = 1;
 our $Model_MULTIPLE_CONTEXT_PRODUCTS = 2;
@@ -523,67 +565,77 @@ Optional. Additional model features config.
 
 =back
 
-=head3 Enum: Model::ServingState
+=head3 Enum: Google::Cloud::Retail::V2::Model::Model::ServingState
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Model::Model::ServingState> (e.g. C<Google::Cloud::Retail::V2::Model::Model::ServingState::SERVING_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SERVING_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Model::Model::ServingState::SERVING_STATE_UNSPECIFIED> => C<0>
 
-=item * C<INACTIVE> => C<1>
+=item * C<Google::Cloud::Retail::V2::Model::Model::ServingState::INACTIVE> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Retail::V2::Model::Model::ServingState::ACTIVE> => C<2>
 
-=item * C<TUNED> => C<3>
+=item * C<Google::Cloud::Retail::V2::Model::Model::ServingState::TUNED> => C<3>
 
 =back
 
-=head3 Enum: Model::TrainingState
+=head3 Enum: Google::Cloud::Retail::V2::Model::Model::TrainingState
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Model::Model::TrainingState> (e.g. C<Google::Cloud::Retail::V2::Model::Model::TrainingState::TRAINING_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRAINING_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Model::Model::TrainingState::TRAINING_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PAUSED> => C<1>
+=item * C<Google::Cloud::Retail::V2::Model::Model::TrainingState::PAUSED> => C<1>
 
-=item * C<TRAINING> => C<2>
+=item * C<Google::Cloud::Retail::V2::Model::Model::TrainingState::TRAINING> => C<2>
 
 =back
 
-=head3 Enum: Model::PeriodicTuningState
+=head3 Enum: Google::Cloud::Retail::V2::Model::Model::PeriodicTuningState
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Model::Model::PeriodicTuningState> (e.g. C<Google::Cloud::Retail::V2::Model::Model::PeriodicTuningState::PERIODIC_TUNING_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PERIODIC_TUNING_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Model::Model::PeriodicTuningState::PERIODIC_TUNING_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PERIODIC_TUNING_DISABLED> => C<1>
+=item * C<Google::Cloud::Retail::V2::Model::Model::PeriodicTuningState::PERIODIC_TUNING_DISABLED> => C<1>
 
-=item * C<ALL_TUNING_DISABLED> => C<3>
+=item * C<Google::Cloud::Retail::V2::Model::Model::PeriodicTuningState::ALL_TUNING_DISABLED> => C<3>
 
-=item * C<PERIODIC_TUNING_ENABLED> => C<2>
+=item * C<Google::Cloud::Retail::V2::Model::Model::PeriodicTuningState::PERIODIC_TUNING_ENABLED> => C<2>
 
 =back
 
-=head3 Enum: Model::DataState
+=head3 Enum: Google::Cloud::Retail::V2::Model::Model::DataState
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Model::Model::DataState> (e.g. C<Google::Cloud::Retail::V2::Model::Model::DataState::DATA_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Model::Model::DataState::DATA_STATE_UNSPECIFIED> => C<0>
 
-=item * C<DATA_OK> => C<1>
+=item * C<Google::Cloud::Retail::V2::Model::Model::DataState::DATA_OK> => C<1>
 
-=item * C<DATA_ERROR> => C<2>
+=item * C<Google::Cloud::Retail::V2::Model::Model::DataState::DATA_ERROR> => C<2>
 
 =back
 
-=head3 Enum: Model::ContextProductsType
+=head3 Enum: Google::Cloud::Retail::V2::Model::Model::ContextProductsType
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Model::Model::ContextProductsType> (e.g. C<Google::Cloud::Retail::V2::Model::Model::ContextProductsType::CONTEXT_PRODUCTS_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONTEXT_PRODUCTS_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Model::Model::ContextProductsType::CONTEXT_PRODUCTS_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SINGLE_CONTEXT_PRODUCT> => C<1>
+=item * C<Google::Cloud::Retail::V2::Model::Model::ContextProductsType::SINGLE_CONTEXT_PRODUCT> => C<1>
 
-=item * C<MULTIPLE_CONTEXT_PRODUCTS> => C<2>
+=item * C<Google::Cloud::Retail::V2::Model::Model::ContextProductsType::MULTIPLE_CONTEXT_PRODUCTS> => C<2>
 
 =back
 

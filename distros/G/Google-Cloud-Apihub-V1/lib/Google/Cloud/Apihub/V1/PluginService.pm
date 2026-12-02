@@ -949,6 +949,41 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Apihub::V1::PluginService::ActionType ===
+{
+    package Google::Cloud::Apihub::V1::PluginService::ActionType;
+    use constant {
+        ACTION_TYPE_UNSPECIFIED => 0,
+        SYNC_METADATA => 1,
+        SYNC_RUNTIME_DATA => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Apihub::V1::PluginService::GatewayType ===
+{
+    package Google::Cloud::Apihub::V1::PluginService::GatewayType;
+    use constant {
+        GATEWAY_TYPE_UNSPECIFIED => 0,
+        APIGEE_X_AND_HYBRID => 1,
+        APIGEE_EDGE_PUBLIC_CLOUD => 2,
+        APIGEE_EDGE_PRIVATE_CLOUD => 3,
+        CLOUD_API_GATEWAY => 4,
+        CLOUD_ENDPOINTS => 5,
+        API_DISCOVERY => 6,
+        OTHERS => 7,
+    };
+}
+
+# === Enum: Google::Cloud::Apihub::V1::PluginService::CurationType ===
+{
+    package Google::Cloud::Apihub::V1::PluginService::CurationType;
+    use constant {
+        CURATION_TYPE_UNSPECIFIED => 0,
+        DEFAULT_CURATION_FOR_API_METADATA => 1,
+        CUSTOM_CURATION_FOR_API_METADATA => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Apihub::V1::PluginService::Plugin ===
@@ -968,12 +1003,28 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: gateway_type Type: 14 (.google.cloud.apihub.v1.GatewayType)
 
-# Enum: Plugin::State
+# Enum: Google::Cloud::Apihub::V1::PluginService::Plugin::State
+{
+    package Google::Cloud::Apihub::V1::PluginService::Plugin::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $Plugin_STATE_UNSPECIFIED = 0;
 our $Plugin_ENABLED = 1;
 our $Plugin_DISABLED = 2;
 
-# Enum: Plugin::OwnershipType
+# Enum: Google::Cloud::Apihub::V1::PluginService::Plugin::OwnershipType
+{
+    package Google::Cloud::Apihub::V1::PluginService::Plugin::OwnershipType;
+    use constant {
+        OWNERSHIP_TYPE_UNSPECIFIED => 0,
+        SYSTEM_OWNED => 1,
+        USER_OWNED => 2,
+    };
+}
 our $Plugin_OWNERSHIP_TYPE_UNSPECIFIED = 0;
 our $Plugin_SYSTEM_OWNED = 1;
 our $Plugin_USER_OWNED = 2;
@@ -985,7 +1036,16 @@ our $Plugin_USER_OWNED = 2;
     # Field: description Type: 9 ()
     # Field: trigger_mode Type: 14 (.google.cloud.apihub.v1.PluginActionConfig.TriggerMode)
 
-# Enum: PluginActionConfig::TriggerMode
+# Enum: Google::Cloud::Apihub::V1::PluginService::PluginActionConfig::TriggerMode
+{
+    package Google::Cloud::Apihub::V1::PluginService::PluginActionConfig::TriggerMode;
+    use constant {
+        TRIGGER_MODE_UNSPECIFIED => 0,
+        API_HUB_ON_DEMAND_TRIGGER => 1,
+        API_HUB_SCHEDULE_TRIGGER => 2,
+        NON_API_HUB_MANAGED => 3,
+    };
+}
 our $PluginActionConfig_TRIGGER_MODE_UNSPECIFIED = 0;
 our $PluginActionConfig_API_HUB_ON_DEMAND_TRIGGER = 1;
 our $PluginActionConfig_API_HUB_SCHEDULE_TRIGGER = 2;
@@ -1014,7 +1074,18 @@ our $PluginActionConfig_NON_API_HUB_MANAGED = 3;
     # Field: service_account Type: 9 ()
     # Field: resource_config Type: 11 (.google.cloud.apihub.v1.PluginInstanceAction.ResourceConfig)
 
-# Enum: PluginInstanceAction::State
+# Enum: Google::Cloud::Apihub::V1::PluginService::PluginInstanceAction::State
+{
+    package Google::Cloud::Apihub::V1::PluginService::PluginInstanceAction::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+        ENABLING => 3,
+        DISABLING => 4,
+        ERROR => 5,
+    };
+}
 our $PluginInstanceAction_STATE_UNSPECIFIED = 0;
 our $PluginInstanceAction_ENABLED = 1;
 our $PluginInstanceAction_DISABLED = 2;
@@ -1035,7 +1106,19 @@ our $PluginInstanceAction_ERROR = 5;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: source_project_id Type: 9 ()
 
-# Enum: PluginInstance::State
+# Enum: Google::Cloud::Apihub::V1::PluginService::PluginInstance::State
+{
+    package Google::Cloud::Apihub::V1::PluginService::PluginInstance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        APPLYING_CONFIG => 3,
+        ERROR => 4,
+        FAILED => 5,
+        DELETING => 6,
+    };
+}
 our $PluginInstance_STATE_UNSPECIFIED = 0;
 our $PluginInstance_CREATING = 1;
 our $PluginInstance_ACTIVE = 2;
@@ -1054,7 +1137,15 @@ our $PluginInstance_DELETING = 6;
     # Field: current_execution_state Type: 14 (.google.cloud.apihub.v1.ExecutionStatus.CurrentExecutionState)
     # Field: last_execution Type: 11 (.google.cloud.apihub.v1.ExecutionStatus.LastExecution)
 
-# Enum: ExecutionStatus::CurrentExecutionState
+# Enum: Google::Cloud::Apihub::V1::PluginService::ExecutionStatus::CurrentExecutionState
+{
+    package Google::Cloud::Apihub::V1::PluginService::ExecutionStatus::CurrentExecutionState;
+    use constant {
+        CURRENT_EXECUTION_STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        NOT_RUNNING => 2,
+    };
+}
 our $ExecutionStatus_CURRENT_EXECUTION_STATE_UNSPECIFIED = 0;
 our $ExecutionStatus_RUNNING = 1;
 our $ExecutionStatus_NOT_RUNNING = 2;
@@ -1142,22 +1233,6 @@ our $ExecutionStatus_NOT_RUNNING = 2;
 
 # === Service Client: Google::Cloud::Apihub::V1::PluginService::ApiHubPluginClient ===
 package Google::Cloud::Apihub::V1::PluginService::ApiHubPluginClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Apihub::V1::PluginService::ApiHubPluginClient
-
-Client stub representing the remote C<ApiHubPlugin> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<apihub.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1391,11 +1466,156 @@ Google::Cloud::Apihub::V1::PluginService - Compiled Protocol Buffers messages fo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Apihub::V1::PluginService::ApiHubPluginClient->new();
+    my $resp   = $client->get_plugin($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apihub/v1/plugin_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Apihub::V1::PluginService::ApiHubPluginClient
+
+gRPC client stub for C<google.cloud.apihub.v1.ApiHubPlugin> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Apihub::V1::PluginService::ApiHubPluginClient->new(
+        target      => 'apihub.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_plugin>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.GetPlugin>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::GetPluginRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::PluginService::Plugin> object.
+
+=item * B<enable_plugin>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.EnablePlugin>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::EnablePluginRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::PluginService::Plugin> object.
+
+=item * B<disable_plugin>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.DisablePlugin>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::DisablePluginRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::PluginService::Plugin> object.
+
+=item * B<create_plugin>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.CreatePlugin>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::CreatePluginRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::PluginService::Plugin> object.
+
+=item * B<list_plugins>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.ListPlugins>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::ListPluginsRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::PluginService::ListPluginsResponse> object.
+
+=item * B<delete_plugin>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.DeletePlugin>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::DeletePluginRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_plugin_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.CreatePluginInstance>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::CreatePluginInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<execute_plugin_instance_action>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.ExecutePluginInstanceAction>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::ExecutePluginInstanceActionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_plugin_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.GetPluginInstance>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::GetPluginInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::PluginService::PluginInstance> object.
+
+=item * B<list_plugin_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.ListPluginInstances>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::ListPluginInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::PluginService::ListPluginInstancesResponse> object.
+
+=item * B<enable_plugin_instance_action>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.EnablePluginInstanceAction>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::EnablePluginInstanceActionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<disable_plugin_instance_action>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.DisablePluginInstanceAction>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::DisablePluginInstanceActionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_plugin_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.UpdatePluginInstance>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::UpdatePluginInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::PluginService::PluginInstance> object.
+
+=item * B<delete_plugin_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubPlugin.DeletePluginInstance>.
+Accepts a C<Google::Cloud::Apihub::V1::PluginService::DeletePluginInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Apihub::V1::PluginService::ActionType
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::PluginService::ActionType> (e.g. C<Google::Cloud::Apihub::V1::PluginService::ActionType::ACTION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::ActionType::ACTION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::ActionType::SYNC_METADATA> => C<1>
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::ActionType::SYNC_RUNTIME_DATA> => C<2>
+
+=back
+
+=head2 Google::Cloud::Apihub::V1::PluginService::GatewayType
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::PluginService::GatewayType> (e.g. C<Google::Cloud::Apihub::V1::PluginService::GatewayType::GATEWAY_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::GatewayType::GATEWAY_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::GatewayType::APIGEE_X_AND_HYBRID> => C<1>
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::GatewayType::APIGEE_EDGE_PUBLIC_CLOUD> => C<2>
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::GatewayType::APIGEE_EDGE_PRIVATE_CLOUD> => C<3>
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::GatewayType::CLOUD_API_GATEWAY> => C<4>
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::GatewayType::CLOUD_ENDPOINTS> => C<5>
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::GatewayType::API_DISCOVERY> => C<6>
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::GatewayType::OTHERS> => C<7>
+
+=back
+
+=head2 Google::Cloud::Apihub::V1::PluginService::CurationType
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::PluginService::CurationType> (e.g. C<Google::Cloud::Apihub::V1::PluginService::CurationType::CURATION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::CurationType::CURATION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::CurationType::DEFAULT_CURATION_FOR_API_METADATA> => C<1>
+
+=item * C<Google::Cloud::Apihub::V1::PluginService::CurationType::CUSTOM_CURATION_FOR_API_METADATA> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1526,27 +1746,31 @@ Optional. The type of the gateway.
 
 =back
 
-=head3 Enum: Plugin::State
+=head3 Enum: Google::Cloud::Apihub::V1::PluginService::Plugin::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::PluginService::Plugin::State> (e.g. C<Google::Cloud::Apihub::V1::PluginService::Plugin::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::PluginService::Plugin::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Apihub::V1::PluginService::Plugin::State::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Apihub::V1::PluginService::Plugin::State::DISABLED> => C<2>
 
 =back
 
-=head3 Enum: Plugin::OwnershipType
+=head3 Enum: Google::Cloud::Apihub::V1::PluginService::Plugin::OwnershipType
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::PluginService::Plugin::OwnershipType> (e.g. C<Google::Cloud::Apihub::V1::PluginService::Plugin::OwnershipType::OWNERSHIP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OWNERSHIP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::PluginService::Plugin::OwnershipType::OWNERSHIP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SYSTEM_OWNED> => C<1>
+=item * C<Google::Cloud::Apihub::V1::PluginService::Plugin::OwnershipType::SYSTEM_OWNED> => C<1>
 
-=item * C<USER_OWNED> => C<2>
+=item * C<Google::Cloud::Apihub::V1::PluginService::Plugin::OwnershipType::USER_OWNED> => C<2>
 
 =back
 
@@ -1587,17 +1811,19 @@ Required. The trigger mode supported by the action.
 
 =back
 
-=head3 Enum: PluginActionConfig::TriggerMode
+=head3 Enum: Google::Cloud::Apihub::V1::PluginService::PluginActionConfig::TriggerMode
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::PluginService::PluginActionConfig::TriggerMode> (e.g. C<Google::Cloud::Apihub::V1::PluginService::PluginActionConfig::TriggerMode::TRIGGER_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRIGGER_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginActionConfig::TriggerMode::TRIGGER_MODE_UNSPECIFIED> => C<0>
 
-=item * C<API_HUB_ON_DEMAND_TRIGGER> => C<1>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginActionConfig::TriggerMode::API_HUB_ON_DEMAND_TRIGGER> => C<1>
 
-=item * C<API_HUB_SCHEDULE_TRIGGER> => C<2>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginActionConfig::TriggerMode::API_HUB_SCHEDULE_TRIGGER> => C<2>
 
-=item * C<NON_API_HUB_MANAGED> => C<3>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginActionConfig::TriggerMode::NON_API_HUB_MANAGED> => C<3>
 
 =back
 
@@ -1732,21 +1958,23 @@ plugins like OPDK.
 
 =back
 
-=head3 Enum: PluginInstanceAction::State
+=head3 Enum: Google::Cloud::Apihub::V1::PluginService::PluginInstanceAction::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::PluginService::PluginInstanceAction::State> (e.g. C<Google::Cloud::Apihub::V1::PluginService::PluginInstanceAction::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstanceAction::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstanceAction::State::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstanceAction::State::DISABLED> => C<2>
 
-=item * C<ENABLING> => C<3>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstanceAction::State::ENABLING> => C<3>
 
-=item * C<DISABLING> => C<4>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstanceAction::State::DISABLING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstanceAction::State::ERROR> => C<5>
 
 =back
 
@@ -1839,23 +2067,25 @@ on-ramp plugins.
 
 =back
 
-=head3 Enum: PluginInstance::State
+=head3 Enum: Google::Cloud::Apihub::V1::PluginService::PluginInstance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::PluginService::PluginInstance::State> (e.g. C<Google::Cloud::Apihub::V1::PluginService::PluginInstance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstance::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstance::State::ACTIVE> => C<2>
 
-=item * C<APPLYING_CONFIG> => C<3>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstance::State::APPLYING_CONFIG> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstance::State::ERROR> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstance::State::FAILED> => C<5>
 
-=item * C<DELETING> => C<6>
+=item * C<Google::Cloud::Apihub::V1::PluginService::PluginInstance::State::DELETING> => C<6>
 
 =back
 
@@ -1907,15 +2137,17 @@ Output only. The last execution of the plugin instance.
 
 =back
 
-=head3 Enum: ExecutionStatus::CurrentExecutionState
+=head3 Enum: Google::Cloud::Apihub::V1::PluginService::ExecutionStatus::CurrentExecutionState
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::PluginService::ExecutionStatus::CurrentExecutionState> (e.g. C<Google::Cloud::Apihub::V1::PluginService::ExecutionStatus::CurrentExecutionState::CURRENT_EXECUTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CURRENT_EXECUTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::PluginService::ExecutionStatus::CurrentExecutionState::CURRENT_EXECUTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Apihub::V1::PluginService::ExecutionStatus::CurrentExecutionState::RUNNING> => C<1>
 
-=item * C<NOT_RUNNING> => C<2>
+=item * C<Google::Cloud::Apihub::V1::PluginService::ExecutionStatus::CurrentExecutionState::NOT_RUNNING> => C<2>
 
 =back
 

@@ -1,4 +1,5 @@
 use alienfile;
+use Config;
 use Path::Tiny;
 
 # Prefer the system libssh if pkg-config can find it.
@@ -10,6 +11,50 @@ use Path::Tiny;
 # gather covered just the first of those, so a share install finished with no
 # cflags, no libs and no version -- Alien::libssh->cflags came back empty and
 # anything compiling against it could not find libssh/libssh.h.
+
+# Strawberry Perl keeps zlib and OpenSSL in its toolchain tree (c\include,
+# c\lib). The cmake Alien::cmake3 builds searches only Program Files and its
+# own share dir there, so before Strawberry shipped a cmake of its own (5.40)
+# the configure stopped at "Could NOT find ZLIB". perl's library path names
+# the toolchain: each entry's parent that has an include dir is a prefix.
+my %seen;
+my @toolchain = $^O eq 'MSWin32'
+  ? grep { -d "$_/include" && !$seen{$_}++ }
+    map { path($_)->parent->stringify } split ' ', $Config{libpth}
+  : ();
+
+# The bundled libssh 0.12 builds only against OpenSSL 1.1.1 or newer. On a
+# system with an older one (Debian 8, Strawberry Perl up to 5.28) cmake stopped
+# the share build midway with "Found unsuitable version", and a smoker filed
+# UNKNOWN. A share install checks the OpenSSL headers the compiler sees first
+# and reports the system unsupported, which CPAN Testers grade NA. When the
+# compiler sees no OpenSSL headers at all, cmake keeps the say.
+my $openssl_before_111 = sub {
+  require Capture::Tiny;
+  require ExtUtils::CBuilder;
+  my $dir = Path::Tiny->tempdir;
+  my $cb  = ExtUtils::CBuilder->new( quiet => 1 );
+  # After the system dirs, so CPATH and the compiler's own view come first.
+  my @include = $Config{gccversion} ? map { ( '-idirafter', "$_/include" ) } @toolchain : ();
+  my $compiles = sub {
+    my ($check) = @_;
+    my $src = $dir->child('openssl.c');
+    $src->spew("#include <openssl/opensslv.h>\n${check}int alien_libssh_openssl_check;\n");
+    my $ok;
+    Capture::Tiny::capture_merged( sub {
+      $ok = eval { $cb->compile( source => "$src", extra_compiler_flags => \@include ); 1 };
+    } );
+    return $ok;
+  };
+  return 0 unless $compiles->('');
+  return !$compiles->("#if OPENSSL_VERSION_NUMBER < 0x10101000L\n#error OpenSSL before 1.1.1\n#endif\n");
+};
+my $unsupported_without_openssl_111 = sub {
+  return unless $openssl_before_111->();
+  print "OS unsupported: the bundled libssh needs OpenSSL 1.1.1 or newer,"
+    . " and the OpenSSL headers on this system are older\n";
+  exit 0;
+};
 
 # Author release only: force the bundled share build so the shipped offline
 # fallback is exercised on every `dzil release` (TestRelease), even on a host
@@ -24,10 +69,14 @@ use Path::Tiny;
 # fallback would go untested at release. Registering override replaces
 # Core::Override's default, so ALIEN_INSTALL_TYPE is re-checked here first to
 # keep the forced-path runs (share/system) and any user override working.
+#
+# A forced share install skips the probe hooks, so it runs the OpenSSL check
+# here.
 meta->register_hook( override => sub {
-  return $ENV{ALIEN_INSTALL_TYPE} if $ENV{ALIEN_INSTALL_TYPE};
-  return 'share' if $ENV{RELEASE_TESTING} && !$ENV{AUTOMATED_TESTING};
-  return '';
+  my $type = $ENV{ALIEN_INSTALL_TYPE}
+    || ( $ENV{RELEASE_TESTING} && !$ENV{AUTOMATED_TESTING} ? 'share' : '' );
+  $unsupported_without_openssl_111->() if $type eq 'share';
+  return $type;
 });
 
 # 0.9.0 is where ssh_session_is_known_server and ssh_session_update_known_hosts
@@ -38,6 +87,13 @@ plugin 'PkgConfig' => (
   pkg_name        => 'libssh',
   minimum_version => '0.9.0',
 );
+
+# Reached only when pkg-config found no usable system libssh: the install is
+# a share install, which needs OpenSSL 1.1.1.
+probe sub {
+  $unsupported_without_openssl_111->();
+  return 'share';
+};
 
 share {
   start_url 'file://' . Path::Tiny->cwd->child('share/libssh-0.12.2.tar.xz')->stringify;
@@ -74,6 +130,8 @@ share {
       '-DWITH_EXAMPLES=OFF',
       '-DWITH_PCAP=OFF',
       '-DWITH_GSSAPI=OFF',
+      # The Strawberry toolchain tree, see @toolchain at the top.
+      ( @toolchain ? '-DCMAKE_PREFIX_PATH=' . join( ';', @toolchain ) : () ),
       '%{.install.extract}',
     ],
     '%{make}',
@@ -88,12 +146,32 @@ share {
   # (WITH_ZLIB defaults on), so those are the two to declare. This hooks after
   # gather rather than being a plain gather, because PkgConfig registers its
   # own and would otherwise run last and put the bare .pc line back.
+  #
+  # The library is static, which libssh.h has to be told: on Windows and Cygwin
+  # it declares the API dllimport unless LIBSSH_STATIC is defined, and the
+  # __imp_ssh_* symbols that asks for come only from a DLL's import library.
+  # libssh's CMake sets LIBSSH_STATIC on the static target, but the .pc file
+  # does not carry it. Elsewhere libssh.h does not look at it.
+  #
+  # libssh calls pthread_create (proxy jumps in socket.c), which lives outside
+  # libc on FreeBSD, OpenBSD and glibc before 2.34, so the libs name the thread
+  # library everywhere; where libc has the threads, -lpthread adds nothing. XS modules got
+  # away without it because perl itself links the thread library there, a
+  # stand-alone program did not. On Windows libssh's CMake links the MinGW
+  # threads as well (Strawberry's gcc has the posix thread model), plus
+  # iphlpapi and ws2_32, with ws2_32 last.
   after 'gather' => sub {
     my ($build) = @_;
+    my @windows = $^O eq 'MSWin32' ? ( '-liphlpapi', '-lws2_32' ) : ();
     for my $key (qw( libs libs_static )) {
-      my $v = $build->runtime_prop->{$key} // '';
+      my $v = defined $build->runtime_prop->{$key} ? $build->runtime_prop->{$key} : '';
       next if $v =~ /-lcrypto\b/;
-      $build->runtime_prop->{$key} = join ' ', grep { length } $v, '-lcrypto', '-lz';
+      $build->runtime_prop->{$key} = join ' ', grep { length } $v, '-lcrypto', '-lz', '-lpthread', @windows;
+    }
+    for my $key (qw( cflags cflags_static )) {
+      my $v = defined $build->runtime_prop->{$key} ? $build->runtime_prop->{$key} : '';
+      next if $v =~ /-DLIBSSH_STATIC\b/;
+      $build->runtime_prop->{$key} = join ' ', grep { length } $v, '-DLIBSSH_STATIC';
     }
   };
 };

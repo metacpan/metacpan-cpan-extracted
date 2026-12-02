@@ -12,12 +12,12 @@ use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Cloudsecuritycompliance::V1::Common;
 use Google::Cloud::Cloudsecuritycompliance::V1::CmEnrollmentService;
-use Google::Cloud::Cloudsecuritycompliance::V1::Monitoring;
-use Google::Cloud::Cloudsecuritycompliance::V1::Audit;
 use Google::Cloud::Cloudsecuritycompliance::V1::Config;
 use Google::Cloud::Cloudsecuritycompliance::V1::Deployment;
+use Google::Cloud::Cloudsecuritycompliance::V1::Audit;
+use Google::Cloud::Cloudsecuritycompliance::V1::Monitoring;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

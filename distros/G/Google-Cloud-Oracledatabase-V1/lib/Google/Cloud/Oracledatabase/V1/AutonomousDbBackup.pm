@@ -220,7 +220,19 @@ EOF
     # Field: type Type: 14 (.google.cloud.oracledatabase.v1.AutonomousDatabaseBackupProperties.Type)
     # Field: vault_id Type: 9 ()
 
-# Enum: AutonomousDatabaseBackupProperties::State
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::State
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        DELETED => 4,
+        FAILED => 6,
+        UPDATING => 7,
+    };
+}
 our $AutonomousDatabaseBackupProperties_STATE_UNSPECIFIED = 0;
 our $AutonomousDatabaseBackupProperties_CREATING = 1;
 our $AutonomousDatabaseBackupProperties_ACTIVE = 2;
@@ -229,7 +241,16 @@ our $AutonomousDatabaseBackupProperties_DELETED = 4;
 our $AutonomousDatabaseBackupProperties_FAILED = 6;
 our $AutonomousDatabaseBackupProperties_UPDATING = 7;
 
-# Enum: AutonomousDatabaseBackupProperties::Type
+# Enum: Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::Type
+{
+    package Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        INCREMENTAL => 1,
+        FULL => 2,
+        LONG_TERM => 3,
+    };
+}
 our $AutonomousDatabaseBackupProperties_TYPE_UNSPECIFIED = 0;
 our $AutonomousDatabaseBackupProperties_INCREMENTAL = 1;
 our $AutonomousDatabaseBackupProperties_FULL = 2;
@@ -462,37 +483,41 @@ Optional. The OCID of the vault.
 
 =back
 
-=head3 Enum: AutonomousDatabaseBackupProperties::State
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::State> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::State::DELETING> => C<3>
 
-=item * C<DELETED> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::State::DELETED> => C<4>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::State::FAILED> => C<6>
 
-=item * C<UPDATING> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::State::UPDATING> => C<7>
 
 =back
 
-=head3 Enum: AutonomousDatabaseBackupProperties::Type
+=head3 Enum: Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::Type> (e.g. C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INCREMENTAL> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::Type::INCREMENTAL> => C<1>
 
-=item * C<FULL> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::Type::FULL> => C<2>
 
-=item * C<LONG_TERM> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::AutonomousDbBackup::AutonomousDatabaseBackupProperties::Type::LONG_TERM> => C<3>
 
 =back
 

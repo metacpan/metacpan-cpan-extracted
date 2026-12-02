@@ -163,7 +163,16 @@ EOF
     # Field: binding_evaluation_summary Type: 11 (.google.cloud.backupdr.v1.BindingEvaluationSummary)
     # Field: status Type: 14 (.google.cloud.backupdr.v1.AppliedAutoProtectionPolicy.State)
 
-# Enum: AppliedAutoProtectionPolicy::State
+# Enum: Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy::AppliedAutoProtectionPolicy::State
+{
+    package Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy::AppliedAutoProtectionPolicy::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETION_INITIATED => 3,
+    };
+}
 our $AppliedAutoProtectionPolicy_STATE_UNSPECIFIED = 0;
 our $AppliedAutoProtectionPolicy_CREATING = 1;
 our $AppliedAutoProtectionPolicy_ACTIVE = 2;
@@ -292,17 +301,19 @@ Output only. The status of the applied auto protection policy.
 
 =back
 
-=head3 Enum: AppliedAutoProtectionPolicy::State
+=head3 Enum: Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy::AppliedAutoProtectionPolicy::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy::AppliedAutoProtectionPolicy::State> (e.g. C<Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy::AppliedAutoProtectionPolicy::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy::AppliedAutoProtectionPolicy::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy::AppliedAutoProtectionPolicy::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy::AppliedAutoProtectionPolicy::State::ACTIVE> => C<2>
 
-=item * C<DELETION_INITIATED> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Appliedautoprotectionpolicy::AppliedAutoProtectionPolicy::State::DELETION_INITIATED> => C<3>
 
 =back
 

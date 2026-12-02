@@ -139,7 +139,30 @@ EOF
     # Field: struct_type Type: 11 (.google.cloud.bigquery.v2.StandardSqlStructType)
     # Field: range_element_type Type: 11 (.google.cloud.bigquery.v2.StandardSqlDataType)
 
-# Enum: StandardSqlDataType::TypeKind
+# Enum: Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind
+{
+    package Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind;
+    use constant {
+        TYPE_KIND_UNSPECIFIED => 0,
+        INT64 => 2,
+        BOOL => 5,
+        FLOAT64 => 7,
+        STRING => 8,
+        BYTES => 9,
+        TIMESTAMP => 19,
+        DATE => 10,
+        TIME => 20,
+        DATETIME => 21,
+        INTERVAL => 26,
+        GEOGRAPHY => 22,
+        NUMERIC => 23,
+        BIGNUMERIC => 24,
+        JSON => 25,
+        ARRAY => 16,
+        STRUCT => 17,
+        RANGE => 29,
+    };
+}
 our $StandardSqlDataType_TYPE_KIND_UNSPECIFIED = 0;
 our $StandardSqlDataType_INT64 = 2;
 our $StandardSqlDataType_BOOL = 5;
@@ -289,45 +312,47 @@ The type of the range's elements, if type_kind = "RANGE".
 
 =back
 
-=head3 Enum: StandardSqlDataType::TypeKind
+=head3 Enum: Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind> (e.g. C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::TYPE_KIND_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_KIND_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::TYPE_KIND_UNSPECIFIED> => C<0>
 
-=item * C<INT64> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::INT64> => C<2>
 
-=item * C<BOOL> => C<5>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::BOOL> => C<5>
 
-=item * C<FLOAT64> => C<7>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::FLOAT64> => C<7>
 
-=item * C<STRING> => C<8>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::STRING> => C<8>
 
-=item * C<BYTES> => C<9>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::BYTES> => C<9>
 
-=item * C<TIMESTAMP> => C<19>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::TIMESTAMP> => C<19>
 
-=item * C<DATE> => C<10>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::DATE> => C<10>
 
-=item * C<TIME> => C<20>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::TIME> => C<20>
 
-=item * C<DATETIME> => C<21>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::DATETIME> => C<21>
 
-=item * C<INTERVAL> => C<26>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::INTERVAL> => C<26>
 
-=item * C<GEOGRAPHY> => C<22>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::GEOGRAPHY> => C<22>
 
-=item * C<NUMERIC> => C<23>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::NUMERIC> => C<23>
 
-=item * C<BIGNUMERIC> => C<24>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::BIGNUMERIC> => C<24>
 
-=item * C<JSON> => C<25>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::JSON> => C<25>
 
-=item * C<ARRAY> => C<16>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::ARRAY> => C<16>
 
-=item * C<STRUCT> => C<17>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::STRUCT> => C<17>
 
-=item * C<RANGE> => C<29>
+=item * C<Google::Cloud::Bigquery::V2::StandardSql::StandardSqlDataType::TypeKind::RANGE> => C<29>
 
 =back
 

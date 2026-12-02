@@ -629,22 +629,6 @@ EOF
 # === Service Client: Google::Cloud::Licensemanager::V1::Licensemanager::LicenseManagerClient ===
 package Google::Cloud::Licensemanager::V1::Licensemanager::LicenseManagerClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Licensemanager::V1::Licensemanager::LicenseManagerClient
-
-Client stub representing the remote C<LicenseManager> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<licensemanager.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -864,11 +848,97 @@ Google::Cloud::Licensemanager::V1::Licensemanager - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Licensemanager::V1::Licensemanager::LicenseManagerClient->new();
+    my $resp   = $client->list_configurations($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/licensemanager/v1/licensemanager.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Licensemanager::V1::Licensemanager::LicenseManagerClient
+
+gRPC client stub for C<google.cloud.licensemanager.v1.LicenseManager> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Licensemanager::V1::Licensemanager::LicenseManagerClient->new(
+        target      => 'licensemanager.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_configurations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.ListConfigurations>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::ListConfigurationsRequest> object (or hashref) and returns a C<Google::Cloud::Licensemanager::V1::Licensemanager::ListConfigurationsResponse> object.
+
+=item * B<get_configuration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.GetConfiguration>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::GetConfigurationRequest> object (or hashref) and returns a C<Google::Cloud::Licensemanager::V1::ApiEntities::Configuration> object.
+
+=item * B<create_configuration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.CreateConfiguration>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::CreateConfigurationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_configuration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.UpdateConfiguration>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::UpdateConfigurationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_configuration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.DeleteConfiguration>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::DeleteConfigurationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.ListInstances>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Licensemanager::V1::Licensemanager::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.GetInstance>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Licensemanager::V1::ApiEntities::Instance> object.
+
+=item * B<deactivate_configuration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.DeactivateConfiguration>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::DeactivateConfigurationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reactivate_configuration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.ReactivateConfiguration>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::ReactivateConfigurationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<query_configuration_license_usage>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.QueryConfigurationLicenseUsage>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::QueryConfigurationLicenseUsageRequest> object (or hashref) and returns a C<Google::Cloud::Licensemanager::V1::Licensemanager::QueryConfigurationLicenseUsageResponse> object.
+
+=item * B<aggregate_usage>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.AggregateUsage>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::AggregateUsageRequest> object (or hashref) and returns a C<Google::Cloud::Licensemanager::V1::Licensemanager::AggregateUsageResponse> object.
+
+=item * B<list_products>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.ListProducts>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::ListProductsRequest> object (or hashref) and returns a C<Google::Cloud::Licensemanager::V1::Licensemanager::ListProductsResponse> object.
+
+=item * B<get_product>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.licensemanager.v1.LicenseManager.GetProduct>.
+Accepts a C<Google::Cloud::Licensemanager::V1::Licensemanager::GetProductRequest> object (or hashref) and returns a C<Google::Cloud::Licensemanager::V1::ApiEntities::Product> object.
+
+=back
 
 =head1 MESSAGES
 

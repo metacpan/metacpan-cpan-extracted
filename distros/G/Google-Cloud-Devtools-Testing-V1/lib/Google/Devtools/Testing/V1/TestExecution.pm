@@ -1278,6 +1278,113 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Devtools::Testing::V1::TestExecution::OrchestratorOption ===
+{
+    package Google::Devtools::Testing::V1::TestExecution::OrchestratorOption;
+    use constant {
+        ORCHESTRATOR_OPTION_UNSPECIFIED => 0,
+        USE_ORCHESTRATOR => 1,
+        DO_NOT_USE_ORCHESTRATOR => 2,
+    };
+}
+
+# === Enum: Google::Devtools::Testing::V1::TestExecution::RoboMode ===
+{
+    package Google::Devtools::Testing::V1::TestExecution::RoboMode;
+    use constant {
+        ROBO_MODE_UNSPECIFIED => 0,
+        ROBO_VERSION_1 => 1,
+        ROBO_VERSION_2 => 2,
+    };
+}
+
+# === Enum: Google::Devtools::Testing::V1::TestExecution::RoboActionType ===
+{
+    package Google::Devtools::Testing::V1::TestExecution::RoboActionType;
+    use constant {
+        ACTION_TYPE_UNSPECIFIED => 0,
+        SINGLE_CLICK => 1,
+        ENTER_TEXT => 2,
+        IGNORE => 3,
+    };
+}
+
+# === Enum: Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails ===
+{
+    package Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails;
+    use constant {
+        INVALID_MATRIX_DETAILS_UNSPECIFIED => 0,
+        DETAILS_UNAVAILABLE => 1,
+        MALFORMED_APK => 2,
+        MALFORMED_TEST_APK => 3,
+        NO_MANIFEST => 4,
+        NO_PACKAGE_NAME => 5,
+        INVALID_PACKAGE_NAME => 31,
+        TEST_SAME_AS_APP => 6,
+        NO_INSTRUMENTATION => 7,
+        NO_SIGNATURE => 20,
+        INSTRUMENTATION_ORCHESTRATOR_INCOMPATIBLE => 18,
+        NO_TEST_RUNNER_CLASS => 19,
+        NO_LAUNCHER_ACTIVITY => 8,
+        FORBIDDEN_PERMISSIONS => 9,
+        INVALID_ROBO_DIRECTIVES => 10,
+        INVALID_RESOURCE_NAME => 33,
+        INVALID_DIRECTIVE_ACTION => 34,
+        TEST_LOOP_INTENT_FILTER_NOT_FOUND => 12,
+        SCENARIO_LABEL_NOT_DECLARED => 13,
+        SCENARIO_LABEL_MALFORMED => 14,
+        SCENARIO_NOT_DECLARED => 15,
+        DEVICE_ADMIN_RECEIVER => 17,
+        MALFORMED_XC_TEST_ZIP => 11,
+        BUILT_FOR_IOS_SIMULATOR => 24,
+        NO_TESTS_IN_XC_TEST_ZIP => 25,
+        USE_DESTINATION_ARTIFACTS => 26,
+        TEST_NOT_APP_HOSTED => 28,
+        PLIST_CANNOT_BE_PARSED => 30,
+        TEST_ONLY_APK => 21,
+        MALFORMED_IPA => 22,
+        MISSING_URL_SCHEME => 35,
+        MALFORMED_APP_BUNDLE => 36,
+        NO_CODE_APK => 23,
+        INVALID_INPUT_APK => 27,
+        INVALID_APK_PREVIEW_SDK => 29,
+        MATRIX_TOO_LARGE => 37,
+        TEST_QUOTA_EXCEEDED => 39,
+        SERVICE_NOT_ACTIVATED => 40,
+        UNKNOWN_PERMISSION_ERROR => 41,
+    };
+}
+
+# === Enum: Google::Devtools::Testing::V1::TestExecution::TestState ===
+{
+    package Google::Devtools::Testing::V1::TestExecution::TestState;
+    use constant {
+        TEST_STATE_UNSPECIFIED => 0,
+        VALIDATING => 8,
+        PENDING => 1,
+        RUNNING => 2,
+        FINISHED => 3,
+        ERROR => 4,
+        UNSUPPORTED_ENVIRONMENT => 5,
+        INCOMPATIBLE_ENVIRONMENT => 9,
+        INCOMPATIBLE_ARCHITECTURE => 10,
+        CANCELLED => 6,
+        INVALID => 7,
+    };
+}
+
+# === Enum: Google::Devtools::Testing::V1::TestExecution::OutcomeSummary ===
+{
+    package Google::Devtools::Testing::V1::TestExecution::OutcomeSummary;
+    use constant {
+        OUTCOME_SUMMARY_UNSPECIFIED => 0,
+        SUCCESS => 1,
+        FAILURE => 2,
+        INCONCLUSIVE => 3,
+        SKIPPED => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Devtools::Testing::V1::TestExecution::TestMatrix ===
@@ -1564,7 +1671,19 @@ EOF
     # Fields for InvalidRequestDetail
     # Field: reason Type: 14 (.google.devtools.testing.v1.InvalidRequestDetail.Reason)
 
-# Enum: InvalidRequestDetail::Reason
+# Enum: Google::Devtools::Testing::V1::TestExecution::InvalidRequestDetail::Reason
+{
+    package Google::Devtools::Testing::V1::TestExecution::InvalidRequestDetail::Reason;
+    use constant {
+        REASON_UNSPECIFIED => 0,
+        REQUEST_INVALID => 1,
+        RESOURCE_TOO_BIG => 2,
+        RESOURCE_NOT_FOUND => 3,
+        UNSUPPORTED => 4,
+        NOT_IMPLEMENTED => 5,
+        RESULT_STORAGE_PERMISSION_DENIED => 6,
+    };
+}
 our $InvalidRequestDetail_REASON_UNSPECIFIED = 0;
 our $InvalidRequestDetail_REQUEST_INVALID = 1;
 our $InvalidRequestDetail_RESOURCE_TOO_BIG = 2;
@@ -1624,22 +1743,6 @@ our $InvalidRequestDetail_RESULT_STORAGE_PERMISSION_DENIED = 6;
 
 # === Service Client: Google::Devtools::Testing::V1::TestExecution::TestExecutionServiceClient ===
 package Google::Devtools::Testing::V1::TestExecution::TestExecutionServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Devtools::Testing::V1::TestExecution::TestExecutionServiceClient
-
-Client stub representing the remote C<TestExecutionService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devtools.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1730,11 +1833,227 @@ Google::Devtools::Testing::V1::TestExecution - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devtools::Testing::V1::TestExecution::TestExecutionServiceClient->new();
+    my $resp   = $client->create_test_matrix($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/testing/v1/test_execution.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devtools::Testing::V1::TestExecution::TestExecutionServiceClient
+
+gRPC client stub for C<google.devtools.testing.v1.TestExecutionService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devtools::Testing::V1::TestExecution::TestExecutionServiceClient->new(
+        target      => 'devtools.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_test_matrix>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.testing.v1.TestExecutionService.CreateTestMatrix>.
+Accepts a C<Google::Devtools::Testing::V1::TestExecution::CreateTestMatrixRequest> object (or hashref) and returns a C<Google::Devtools::Testing::V1::TestExecution::TestMatrix> object.
+
+=item * B<get_test_matrix>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.testing.v1.TestExecutionService.GetTestMatrix>.
+Accepts a C<Google::Devtools::Testing::V1::TestExecution::GetTestMatrixRequest> object (or hashref) and returns a C<Google::Devtools::Testing::V1::TestExecution::TestMatrix> object.
+
+=item * B<cancel_test_matrix>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.testing.v1.TestExecutionService.CancelTestMatrix>.
+Accepts a C<Google::Devtools::Testing::V1::TestExecution::CancelTestMatrixRequest> object (or hashref) and returns a C<Google::Devtools::Testing::V1::TestExecution::CancelTestMatrixResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Devtools::Testing::V1::TestExecution::OrchestratorOption
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::TestExecution::OrchestratorOption> (e.g. C<Google::Devtools::Testing::V1::TestExecution::OrchestratorOption::ORCHESTRATOR_OPTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::OrchestratorOption::ORCHESTRATOR_OPTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::OrchestratorOption::USE_ORCHESTRATOR> => C<1>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::OrchestratorOption::DO_NOT_USE_ORCHESTRATOR> => C<2>
+
+=back
+
+=head2 Google::Devtools::Testing::V1::TestExecution::RoboMode
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::TestExecution::RoboMode> (e.g. C<Google::Devtools::Testing::V1::TestExecution::RoboMode::ROBO_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::RoboMode::ROBO_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::RoboMode::ROBO_VERSION_1> => C<1>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::RoboMode::ROBO_VERSION_2> => C<2>
+
+=back
+
+=head2 Google::Devtools::Testing::V1::TestExecution::RoboActionType
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::TestExecution::RoboActionType> (e.g. C<Google::Devtools::Testing::V1::TestExecution::RoboActionType::ACTION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::RoboActionType::ACTION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::RoboActionType::SINGLE_CLICK> => C<1>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::RoboActionType::ENTER_TEXT> => C<2>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::RoboActionType::IGNORE> => C<3>
+
+=back
+
+=head2 Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails> (e.g. C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::INVALID_MATRIX_DETAILS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::INVALID_MATRIX_DETAILS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::DETAILS_UNAVAILABLE> => C<1>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::MALFORMED_APK> => C<2>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::MALFORMED_TEST_APK> => C<3>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::NO_MANIFEST> => C<4>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::NO_PACKAGE_NAME> => C<5>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::INVALID_PACKAGE_NAME> => C<31>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::TEST_SAME_AS_APP> => C<6>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::NO_INSTRUMENTATION> => C<7>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::NO_SIGNATURE> => C<20>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::INSTRUMENTATION_ORCHESTRATOR_INCOMPATIBLE> => C<18>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::NO_TEST_RUNNER_CLASS> => C<19>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::NO_LAUNCHER_ACTIVITY> => C<8>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::FORBIDDEN_PERMISSIONS> => C<9>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::INVALID_ROBO_DIRECTIVES> => C<10>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::INVALID_RESOURCE_NAME> => C<33>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::INVALID_DIRECTIVE_ACTION> => C<34>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::TEST_LOOP_INTENT_FILTER_NOT_FOUND> => C<12>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::SCENARIO_LABEL_NOT_DECLARED> => C<13>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::SCENARIO_LABEL_MALFORMED> => C<14>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::SCENARIO_NOT_DECLARED> => C<15>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::DEVICE_ADMIN_RECEIVER> => C<17>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::MALFORMED_XC_TEST_ZIP> => C<11>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::BUILT_FOR_IOS_SIMULATOR> => C<24>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::NO_TESTS_IN_XC_TEST_ZIP> => C<25>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::USE_DESTINATION_ARTIFACTS> => C<26>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::TEST_NOT_APP_HOSTED> => C<28>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::PLIST_CANNOT_BE_PARSED> => C<30>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::TEST_ONLY_APK> => C<21>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::MALFORMED_IPA> => C<22>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::MISSING_URL_SCHEME> => C<35>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::MALFORMED_APP_BUNDLE> => C<36>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::NO_CODE_APK> => C<23>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::INVALID_INPUT_APK> => C<27>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::INVALID_APK_PREVIEW_SDK> => C<29>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::MATRIX_TOO_LARGE> => C<37>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::TEST_QUOTA_EXCEEDED> => C<39>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::SERVICE_NOT_ACTIVATED> => C<40>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidMatrixDetails::UNKNOWN_PERMISSION_ERROR> => C<41>
+
+=back
+
+=head2 Google::Devtools::Testing::V1::TestExecution::TestState
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::TestExecution::TestState> (e.g. C<Google::Devtools::Testing::V1::TestExecution::TestState::TEST_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::TestState::TEST_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::TestState::VALIDATING> => C<8>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::TestState::PENDING> => C<1>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::TestState::RUNNING> => C<2>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::TestState::FINISHED> => C<3>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::TestState::ERROR> => C<4>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::TestState::UNSUPPORTED_ENVIRONMENT> => C<5>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::TestState::INCOMPATIBLE_ENVIRONMENT> => C<9>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::TestState::INCOMPATIBLE_ARCHITECTURE> => C<10>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::TestState::CANCELLED> => C<6>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::TestState::INVALID> => C<7>
+
+=back
+
+=head2 Google::Devtools::Testing::V1::TestExecution::OutcomeSummary
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::TestExecution::OutcomeSummary> (e.g. C<Google::Devtools::Testing::V1::TestExecution::OutcomeSummary::OUTCOME_SUMMARY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::OutcomeSummary::OUTCOME_SUMMARY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::OutcomeSummary::SUCCESS> => C<1>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::OutcomeSummary::FAILURE> => C<2>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::OutcomeSummary::INCONCLUSIVE> => C<3>
+
+=item * C<Google::Devtools::Testing::V1::TestExecution::OutcomeSummary::SKIPPED> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -3367,23 +3686,25 @@ The reason behind the error.
 
 =back
 
-=head3 Enum: InvalidRequestDetail::Reason
+=head3 Enum: Google::Devtools::Testing::V1::TestExecution::InvalidRequestDetail::Reason
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::TestExecution::InvalidRequestDetail::Reason> (e.g. C<Google::Devtools::Testing::V1::TestExecution::InvalidRequestDetail::Reason::REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidRequestDetail::Reason::REASON_UNSPECIFIED> => C<0>
 
-=item * C<REQUEST_INVALID> => C<1>
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidRequestDetail::Reason::REQUEST_INVALID> => C<1>
 
-=item * C<RESOURCE_TOO_BIG> => C<2>
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidRequestDetail::Reason::RESOURCE_TOO_BIG> => C<2>
 
-=item * C<RESOURCE_NOT_FOUND> => C<3>
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidRequestDetail::Reason::RESOURCE_NOT_FOUND> => C<3>
 
-=item * C<UNSUPPORTED> => C<4>
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidRequestDetail::Reason::UNSUPPORTED> => C<4>
 
-=item * C<NOT_IMPLEMENTED> => C<5>
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidRequestDetail::Reason::NOT_IMPLEMENTED> => C<5>
 
-=item * C<RESULT_STORAGE_PERMISSION_DENIED> => C<6>
+=item * C<Google::Devtools::Testing::V1::TestExecution::InvalidRequestDetail::Reason::RESULT_STORAGE_PERMISSION_DENIED> => C<6>
 
 =back
 

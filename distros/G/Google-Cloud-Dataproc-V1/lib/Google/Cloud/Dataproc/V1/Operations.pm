@@ -221,7 +221,14 @@ EOF
     # Field: labels Type: 11 (.google.cloud.dataproc.v1.BatchOperationMetadata.LabelsEntry)
     # Field: warnings Type: 9 ()
 
-# Enum: BatchOperationMetadata::BatchOperationType
+# Enum: Google::Cloud::Dataproc::V1::Operations::BatchOperationMetadata::BatchOperationType
+{
+    package Google::Cloud::Dataproc::V1::Operations::BatchOperationMetadata::BatchOperationType;
+    use constant {
+        BATCH_OPERATION_TYPE_UNSPECIFIED => 0,
+        BATCH => 1,
+    };
+}
 our $BatchOperationMetadata_BATCH_OPERATION_TYPE_UNSPECIFIED = 0;
 our $BatchOperationMetadata_BATCH = 1;
 
@@ -236,7 +243,16 @@ our $BatchOperationMetadata_BATCH = 1;
     # Field: labels Type: 11 (.google.cloud.dataproc.v1.SessionOperationMetadata.LabelsEntry)
     # Field: warnings Type: 9 ()
 
-# Enum: SessionOperationMetadata::SessionOperationType
+# Enum: Google::Cloud::Dataproc::V1::Operations::SessionOperationMetadata::SessionOperationType
+{
+    package Google::Cloud::Dataproc::V1::Operations::SessionOperationMetadata::SessionOperationType;
+    use constant {
+        SESSION_OPERATION_TYPE_UNSPECIFIED => 0,
+        CREATE => 1,
+        TERMINATE => 2,
+        DELETE => 3,
+    };
+}
 our $SessionOperationMetadata_SESSION_OPERATION_TYPE_UNSPECIFIED = 0;
 our $SessionOperationMetadata_CREATE = 1;
 our $SessionOperationMetadata_TERMINATE = 2;
@@ -249,7 +265,16 @@ our $SessionOperationMetadata_DELETE = 3;
     # Field: details Type: 9 ()
     # Field: state_start_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: ClusterOperationStatus::State
+# Enum: Google::Cloud::Dataproc::V1::Operations::ClusterOperationStatus::State
+{
+    package Google::Cloud::Dataproc::V1::Operations::ClusterOperationStatus::State;
+    use constant {
+        UNKNOWN => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        DONE => 3,
+    };
+}
 our $ClusterOperationStatus_UNKNOWN = 0;
 our $ClusterOperationStatus_PENDING = 1;
 our $ClusterOperationStatus_RUNNING = 2;
@@ -278,7 +303,17 @@ our $ClusterOperationStatus_DONE = 3;
     # Field: labels Type: 11 (.google.cloud.dataproc.v1.NodeGroupOperationMetadata.LabelsEntry)
     # Field: warnings Type: 9 ()
 
-# Enum: NodeGroupOperationMetadata::NodeGroupOperationType
+# Enum: Google::Cloud::Dataproc::V1::Operations::NodeGroupOperationMetadata::NodeGroupOperationType
+{
+    package Google::Cloud::Dataproc::V1::Operations::NodeGroupOperationMetadata::NodeGroupOperationType;
+    use constant {
+        NODE_GROUP_OPERATION_TYPE_UNSPECIFIED => 0,
+        CREATE => 1,
+        UPDATE => 2,
+        DELETE => 3,
+        RESIZE => 4,
+    };
+}
 our $NodeGroupOperationMetadata_NODE_GROUP_OPERATION_TYPE_UNSPECIFIED = 0;
 our $NodeGroupOperationMetadata_CREATE = 1;
 our $NodeGroupOperationMetadata_UPDATE = 2;
@@ -384,13 +419,15 @@ Warnings encountered during operation execution.
 
 =back
 
-=head3 Enum: BatchOperationMetadata::BatchOperationType
+=head3 Enum: Google::Cloud::Dataproc::V1::Operations::BatchOperationMetadata::BatchOperationType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Operations::BatchOperationMetadata::BatchOperationType> (e.g. C<Google::Cloud::Dataproc::V1::Operations::BatchOperationMetadata::BatchOperationType::BATCH_OPERATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BATCH_OPERATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Operations::BatchOperationMetadata::BatchOperationType::BATCH_OPERATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BATCH> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Operations::BatchOperationMetadata::BatchOperationType::BATCH> => C<1>
 
 =back
 
@@ -454,17 +491,19 @@ Warnings encountered during operation execution.
 
 =back
 
-=head3 Enum: SessionOperationMetadata::SessionOperationType
+=head3 Enum: Google::Cloud::Dataproc::V1::Operations::SessionOperationMetadata::SessionOperationType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Operations::SessionOperationMetadata::SessionOperationType> (e.g. C<Google::Cloud::Dataproc::V1::Operations::SessionOperationMetadata::SessionOperationType::SESSION_OPERATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SESSION_OPERATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Operations::SessionOperationMetadata::SessionOperationType::SESSION_OPERATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CREATE> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Operations::SessionOperationMetadata::SessionOperationType::CREATE> => C<1>
 
-=item * C<TERMINATE> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Operations::SessionOperationMetadata::SessionOperationType::TERMINATE> => C<2>
 
-=item * C<DELETE> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Operations::SessionOperationMetadata::SessionOperationType::DELETE> => C<3>
 
 =back
 
@@ -504,17 +543,19 @@ Output only. The time this state was entered.
 
 =back
 
-=head3 Enum: ClusterOperationStatus::State
+=head3 Enum: Google::Cloud::Dataproc::V1::Operations::ClusterOperationStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Operations::ClusterOperationStatus::State> (e.g. C<Google::Cloud::Dataproc::V1::Operations::ClusterOperationStatus::State::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Operations::ClusterOperationStatus::State::UNKNOWN> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Operations::ClusterOperationStatus::State::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Operations::ClusterOperationStatus::State::RUNNING> => C<2>
 
-=item * C<DONE> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Operations::ClusterOperationStatus::State::DONE> => C<3>
 
 =back
 
@@ -644,19 +685,21 @@ Output only. Errors encountered during operation execution.
 
 =back
 
-=head3 Enum: NodeGroupOperationMetadata::NodeGroupOperationType
+=head3 Enum: Google::Cloud::Dataproc::V1::Operations::NodeGroupOperationMetadata::NodeGroupOperationType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataproc::V1::Operations::NodeGroupOperationMetadata::NodeGroupOperationType> (e.g. C<Google::Cloud::Dataproc::V1::Operations::NodeGroupOperationMetadata::NodeGroupOperationType::NODE_GROUP_OPERATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NODE_GROUP_OPERATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataproc::V1::Operations::NodeGroupOperationMetadata::NodeGroupOperationType::NODE_GROUP_OPERATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CREATE> => C<1>
+=item * C<Google::Cloud::Dataproc::V1::Operations::NodeGroupOperationMetadata::NodeGroupOperationType::CREATE> => C<1>
 
-=item * C<UPDATE> => C<2>
+=item * C<Google::Cloud::Dataproc::V1::Operations::NodeGroupOperationMetadata::NodeGroupOperationType::UPDATE> => C<2>
 
-=item * C<DELETE> => C<3>
+=item * C<Google::Cloud::Dataproc::V1::Operations::NodeGroupOperationMetadata::NodeGroupOperationType::DELETE> => C<3>
 
-=item * C<RESIZE> => C<4>
+=item * C<Google::Cloud::Dataproc::V1::Operations::NodeGroupOperationMetadata::NodeGroupOperationType::RESIZE> => C<4>
 
 =back
 

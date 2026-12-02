@@ -447,22 +447,6 @@ EOF
 # === Service Client: Google::Cloud::Cloudsecuritycompliance::V1::Config::ConfigClient ===
 package Google::Cloud::Cloudsecuritycompliance::V1::Config::ConfigClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Cloudsecuritycompliance::V1::Config::ConfigClient
-
-Client stub representing the remote C<Config> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<cloudsecuritycompliance.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -642,11 +626,82 @@ Google::Cloud::Cloudsecuritycompliance::V1::Config - Compiled Protocol Buffers m
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Cloudsecuritycompliance::V1::Config::ConfigClient->new();
+    my $resp   = $client->list_frameworks($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/cloudsecuritycompliance/v1/config.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Config::ConfigClient
+
+gRPC client stub for C<google.cloud.cloudsecuritycompliance.v1.Config> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Cloudsecuritycompliance::V1::Config::ConfigClient->new(
+        target      => 'cloudsecuritycompliance.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_frameworks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Config.ListFrameworks>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Config::ListFrameworksRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Config::ListFrameworksResponse> object.
+
+=item * B<get_framework>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Config.GetFramework>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Config::GetFrameworkRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Framework> object.
+
+=item * B<create_framework>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Config.CreateFramework>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Config::CreateFrameworkRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Framework> object.
+
+=item * B<update_framework>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Config.UpdateFramework>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Config::UpdateFrameworkRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Common::Framework> object.
+
+=item * B<delete_framework>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Config.DeleteFramework>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Config::DeleteFrameworkRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_cloud_controls>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Config.ListCloudControls>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Config::ListCloudControlsRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Config::ListCloudControlsResponse> object.
+
+=item * B<get_cloud_control>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Config.GetCloudControl>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Config::GetCloudControlRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControl> object.
+
+=item * B<create_cloud_control>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Config.CreateCloudControl>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Config::CreateCloudControlRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControl> object.
+
+=item * B<update_cloud_control>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Config.UpdateCloudControl>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Config::UpdateCloudControlRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Common::CloudControl> object.
+
+=item * B<delete_cloud_control>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Config.DeleteCloudControl>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Config::DeleteCloudControlRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

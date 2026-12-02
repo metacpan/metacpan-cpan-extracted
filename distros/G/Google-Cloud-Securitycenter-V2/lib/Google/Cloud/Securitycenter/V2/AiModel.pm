@@ -81,7 +81,17 @@ EOF
     # Field: deployment_platform Type: 14 (.google.cloud.securitycenter.v2.AiModel.DeploymentPlatform)
     # Field: display_name Type: 9 ()
 
-# Enum: AiModel::DeploymentPlatform
+# Enum: Google::Cloud::Securitycenter::V2::AiModel::AiModel::DeploymentPlatform
+{
+    package Google::Cloud::Securitycenter::V2::AiModel::AiModel::DeploymentPlatform;
+    use constant {
+        DEPLOYMENT_PLATFORM_UNSPECIFIED => 0,
+        VERTEX_AI => 1,
+        GKE => 2,
+        GCE => 3,
+        FINE_TUNED_MODEL => 4,
+    };
+}
 our $AiModel_DEPLOYMENT_PLATFORM_UNSPECIFIED = 0;
 our $AiModel_VERTEX_AI = 1;
 our $AiModel_GKE = 2;
@@ -181,19 +191,21 @@ The user defined display name of model. Ex. baseline-classification-model
 
 =back
 
-=head3 Enum: AiModel::DeploymentPlatform
+=head3 Enum: Google::Cloud::Securitycenter::V2::AiModel::AiModel::DeploymentPlatform
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::AiModel::AiModel::DeploymentPlatform> (e.g. C<Google::Cloud::Securitycenter::V2::AiModel::AiModel::DeploymentPlatform::DEPLOYMENT_PLATFORM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_PLATFORM_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::AiModel::AiModel::DeploymentPlatform::DEPLOYMENT_PLATFORM_UNSPECIFIED> => C<0>
 
-=item * C<VERTEX_AI> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::AiModel::AiModel::DeploymentPlatform::VERTEX_AI> => C<1>
 
-=item * C<GKE> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::AiModel::AiModel::DeploymentPlatform::GKE> => C<2>
 
-=item * C<GCE> => C<3>
+=item * C<Google::Cloud::Securitycenter::V2::AiModel::AiModel::DeploymentPlatform::GCE> => C<3>
 
-=item * C<FINE_TUNED_MODEL> => C<4>
+=item * C<Google::Cloud::Securitycenter::V2::AiModel::AiModel::DeploymentPlatform::FINE_TUNED_MODEL> => C<4>
 
 =back
 

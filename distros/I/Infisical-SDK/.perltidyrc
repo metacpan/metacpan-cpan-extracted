@@ -1,0 +1,8 @@
+--maximum-line-length=120
+--indent-columns=4
+--continuation-indentation=4
+--paren-tightness=1
+--brace-tightness=1
+--square-bracket-tightness=1
+--no-outdent-long-quotes
+--converge

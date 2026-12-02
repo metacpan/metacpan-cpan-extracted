@@ -263,11 +263,31 @@ EOF
     # Field: satisfies_pzs Type: 8 ()
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: VolumeBackup::VolumeBackupFormat
+# Enum: Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::VolumeBackupFormat
+{
+    package Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::VolumeBackupFormat;
+    use constant {
+        VOLUME_BACKUP_FORMAT_UNSPECIFIED => 0,
+        GCE_PERSISTENT_DISK => 1,
+    };
+}
 our $VolumeBackup_VOLUME_BACKUP_FORMAT_UNSPECIFIED = 0;
 our $VolumeBackup_GCE_PERSISTENT_DISK = 1;
 
-# Enum: VolumeBackup::State
+# Enum: Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State
+{
+    package Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        SNAPSHOTTING => 2,
+        UPLOADING => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+        DELETING => 6,
+        CLEANED_UP => 7,
+    };
+}
 our $VolumeBackup_STATE_UNSPECIFIED = 0;
 our $VolumeBackup_CREATING = 1;
 our $VolumeBackup_SNAPSHOTTING = 2;
@@ -292,11 +312,29 @@ our $VolumeBackup_CLEANED_UP = 7;
     # Field: state_message Type: 9 ()
     # Field: etag Type: 9 ()
 
-# Enum: VolumeRestore::VolumeType
+# Enum: Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::VolumeType
+{
+    package Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::VolumeType;
+    use constant {
+        VOLUME_TYPE_UNSPECIFIED => 0,
+        GCE_PERSISTENT_DISK => 1,
+    };
+}
 our $VolumeRestore_VOLUME_TYPE_UNSPECIFIED = 0;
 our $VolumeRestore_GCE_PERSISTENT_DISK = 1;
 
-# Enum: VolumeRestore::State
+# Enum: Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::State
+{
+    package Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        RESTORING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        DELETING => 5,
+    };
+}
 our $VolumeRestore_STATE_UNSPECIFIED = 0;
 our $VolumeRestore_CREATING = 1;
 our $VolumeRestore_RESTORING = 2;
@@ -466,35 +504,39 @@ Output only. [Output Only] Reserved for future use.
 
 =back
 
-=head3 Enum: VolumeBackup::VolumeBackupFormat
+=head3 Enum: Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::VolumeBackupFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::VolumeBackupFormat> (e.g. C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::VolumeBackupFormat::VOLUME_BACKUP_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VOLUME_BACKUP_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::VolumeBackupFormat::VOLUME_BACKUP_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<GCE_PERSISTENT_DISK> => C<1>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::VolumeBackupFormat::GCE_PERSISTENT_DISK> => C<1>
 
 =back
 
-=head3 Enum: VolumeBackup::State
+=head3 Enum: Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State> (e.g. C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State::CREATING> => C<1>
 
-=item * C<SNAPSHOTTING> => C<2>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State::SNAPSHOTTING> => C<2>
 
-=item * C<UPLOADING> => C<3>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State::UPLOADING> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State::FAILED> => C<5>
 
-=item * C<DELETING> => C<6>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State::DELETING> => C<6>
 
-=item * C<CLEANED_UP> => C<7>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeBackup::State::CLEANED_UP> => C<7>
 
 =back
 
@@ -595,31 +637,35 @@ race conditions.
 
 =back
 
-=head3 Enum: VolumeRestore::VolumeType
+=head3 Enum: Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::VolumeType
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::VolumeType> (e.g. C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::VolumeType::VOLUME_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VOLUME_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::VolumeType::VOLUME_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GCE_PERSISTENT_DISK> => C<1>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::VolumeType::GCE_PERSISTENT_DISK> => C<1>
 
 =back
 
-=head3 Enum: VolumeRestore::State
+=head3 Enum: Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::State> (e.g. C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::State::CREATING> => C<1>
 
-=item * C<RESTORING> => C<2>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::State::RESTORING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::State::FAILED> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Gkebackup::V1::Volume::VolumeRestore::State::DELETING> => C<5>
 
 =back
 

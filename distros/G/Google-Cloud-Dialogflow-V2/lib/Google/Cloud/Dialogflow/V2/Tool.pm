@@ -592,12 +592,31 @@ EOF
     # Field: satisfies_pzs Type: 8 ()
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: Tool::ConfirmationRequirement
+# Enum: Google::Cloud::Dialogflow::V2::Tool::Tool::ConfirmationRequirement
+{
+    package Google::Cloud::Dialogflow::V2::Tool::Tool::ConfirmationRequirement;
+    use constant {
+        CONFIRMATION_REQUIREMENT_UNSPECIFIED => 0,
+        REQUIRED => 1,
+        NOT_REQUIRED => 2,
+    };
+}
 our $Tool_CONFIRMATION_REQUIREMENT_UNSPECIFIED = 0;
 our $Tool_REQUIRED = 1;
 our $Tool_NOT_REQUIRED = 2;
 
-# Enum: Tool::MethodType
+# Enum: Google::Cloud::Dialogflow::V2::Tool::Tool::MethodType
+{
+    package Google::Cloud::Dialogflow::V2::Tool::Tool::MethodType;
+    use constant {
+        METHOD_TYPE_UNSPECIFIED => 0,
+        GET => 1,
+        POST => 2,
+        PUT => 3,
+        DELETE => 4,
+        PATCH => 5,
+    };
+}
 our $Tool_METHOD_TYPE_UNSPECIFIED = 0;
 our $Tool_GET = 1;
 our $Tool_POST = 2;
@@ -607,22 +626,6 @@ our $Tool_PATCH = 5;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::Tool::ToolsClient ===
 package Google::Cloud::Dialogflow::V2::Tool::ToolsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::Tool::ToolsClient
-
-Client stub representing the remote C<Tools> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -738,11 +741,57 @@ Google::Cloud::Dialogflow::V2::Tool - Compiled Protocol Buffers messages for goo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::Tool::ToolsClient->new();
+    my $resp   = $client->create_tool($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/tool.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::Tool::ToolsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.Tools> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::Tool::ToolsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Tools.CreateTool>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Tool::CreateToolRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Tool::Tool> object.
+
+=item * B<get_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Tools.GetTool>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Tool::GetToolRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Tool::Tool> object.
+
+=item * B<list_tools>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Tools.ListTools>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Tool::ListToolsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Tool::ListToolsResponse> object.
+
+=item * B<delete_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Tools.DeleteTool>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Tool::DeleteToolRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Tools.UpdateTool>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Tool::UpdateToolRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Tool::Tool> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1007,33 +1056,37 @@ of the tool. If the field is absent, it means the status is unknown.
 
 =back
 
-=head3 Enum: Tool::ConfirmationRequirement
+=head3 Enum: Google::Cloud::Dialogflow::V2::Tool::Tool::ConfirmationRequirement
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Tool::Tool::ConfirmationRequirement> (e.g. C<Google::Cloud::Dialogflow::V2::Tool::Tool::ConfirmationRequirement::CONFIRMATION_REQUIREMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONFIRMATION_REQUIREMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Tool::Tool::ConfirmationRequirement::CONFIRMATION_REQUIREMENT_UNSPECIFIED> => C<0>
 
-=item * C<REQUIRED> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Tool::Tool::ConfirmationRequirement::REQUIRED> => C<1>
 
-=item * C<NOT_REQUIRED> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Tool::Tool::ConfirmationRequirement::NOT_REQUIRED> => C<2>
 
 =back
 
-=head3 Enum: Tool::MethodType
+=head3 Enum: Google::Cloud::Dialogflow::V2::Tool::Tool::MethodType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Tool::Tool::MethodType> (e.g. C<Google::Cloud::Dialogflow::V2::Tool::Tool::MethodType::METHOD_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<METHOD_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Tool::Tool::MethodType::METHOD_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GET> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Tool::Tool::MethodType::GET> => C<1>
 
-=item * C<POST> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Tool::Tool::MethodType::POST> => C<2>
 
-=item * C<PUT> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::Tool::Tool::MethodType::PUT> => C<3>
 
-=item * C<DELETE> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::Tool::Tool::MethodType::DELETE> => C<4>
 
-=item * C<PATCH> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::Tool::Tool::MethodType::PATCH> => C<5>
 
 =back
 

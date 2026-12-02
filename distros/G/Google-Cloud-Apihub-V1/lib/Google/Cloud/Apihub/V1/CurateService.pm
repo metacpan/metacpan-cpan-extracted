@@ -361,12 +361,28 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Curation::LastExecutionState
+# Enum: Google::Cloud::Apihub::V1::CurateService::Curation::LastExecutionState
+{
+    package Google::Cloud::Apihub::V1::CurateService::Curation::LastExecutionState;
+    use constant {
+        LAST_EXECUTION_STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+    };
+}
 our $Curation_LAST_EXECUTION_STATE_UNSPECIFIED = 0;
 our $Curation_SUCCEEDED = 1;
 our $Curation_FAILED = 2;
 
-# Enum: Curation::ErrorCode
+# Enum: Google::Cloud::Apihub::V1::CurateService::Curation::ErrorCode
+{
+    package Google::Cloud::Apihub::V1::CurateService::Curation::ErrorCode;
+    use constant {
+        ERROR_CODE_UNSPECIFIED => 0,
+        INTERNAL_ERROR => 1,
+        UNAUTHORIZED => 2,
+    };
+}
 our $Curation_ERROR_CODE_UNSPECIFIED = 0;
 our $Curation_INTERNAL_ERROR = 1;
 our $Curation_UNAUTHORIZED = 2;
@@ -382,22 +398,6 @@ our $Curation_UNAUTHORIZED = 2;
 
 # === Service Client: Google::Cloud::Apihub::V1::CurateService::ApiHubCurateClient ===
 package Google::Cloud::Apihub::V1::CurateService::ApiHubCurateClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Apihub::V1::CurateService::ApiHubCurateClient
-
-Client stub representing the remote C<ApiHubCurate> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<apihub.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -513,11 +513,57 @@ Google::Cloud::Apihub::V1::CurateService - Compiled Protocol Buffers messages fo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Apihub::V1::CurateService::ApiHubCurateClient->new();
+    my $resp   = $client->create_curation($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apihub/v1/curate_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Apihub::V1::CurateService::ApiHubCurateClient
+
+gRPC client stub for C<google.cloud.apihub.v1.ApiHubCurate> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Apihub::V1::CurateService::ApiHubCurateClient->new(
+        target      => 'apihub.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_curation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubCurate.CreateCuration>.
+Accepts a C<Google::Cloud::Apihub::V1::CurateService::CreateCurationRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CurateService::Curation> object.
+
+=item * B<get_curation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubCurate.GetCuration>.
+Accepts a C<Google::Cloud::Apihub::V1::CurateService::GetCurationRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CurateService::Curation> object.
+
+=item * B<list_curations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubCurate.ListCurations>.
+Accepts a C<Google::Cloud::Apihub::V1::CurateService::ListCurationsRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CurateService::ListCurationsResponse> object.
+
+=item * B<update_curation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubCurate.UpdateCuration>.
+Accepts a C<Google::Cloud::Apihub::V1::CurateService::UpdateCurationRequest> object (or hashref) and returns a C<Google::Cloud::Apihub::V1::CurateService::Curation> object.
+
+=item * B<delete_curation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apihub.v1.ApiHubCurate.DeleteCuration>.
+Accepts a C<Google::Cloud::Apihub::V1::CurateService::DeleteCurationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -803,27 +849,31 @@ Output only. The time at which the curation was last updated.
 
 =back
 
-=head3 Enum: Curation::LastExecutionState
+=head3 Enum: Google::Cloud::Apihub::V1::CurateService::Curation::LastExecutionState
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CurateService::Curation::LastExecutionState> (e.g. C<Google::Cloud::Apihub::V1::CurateService::Curation::LastExecutionState::LAST_EXECUTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LAST_EXECUTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CurateService::Curation::LastExecutionState::LAST_EXECUTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CurateService::Curation::LastExecutionState::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CurateService::Curation::LastExecutionState::FAILED> => C<2>
 
 =back
 
-=head3 Enum: Curation::ErrorCode
+=head3 Enum: Google::Cloud::Apihub::V1::CurateService::Curation::ErrorCode
+
+Enum values are exposed as constants in C<Google::Cloud::Apihub::V1::CurateService::Curation::ErrorCode> (e.g. C<Google::Cloud::Apihub::V1::CurateService::Curation::ErrorCode::ERROR_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apihub::V1::CurateService::Curation::ErrorCode::ERROR_CODE_UNSPECIFIED> => C<0>
 
-=item * C<INTERNAL_ERROR> => C<1>
+=item * C<Google::Cloud::Apihub::V1::CurateService::Curation::ErrorCode::INTERNAL_ERROR> => C<1>
 
-=item * C<UNAUTHORIZED> => C<2>
+=item * C<Google::Cloud::Apihub::V1::CurateService::Curation::ErrorCode::UNAUTHORIZED> => C<2>
 
 =back
 

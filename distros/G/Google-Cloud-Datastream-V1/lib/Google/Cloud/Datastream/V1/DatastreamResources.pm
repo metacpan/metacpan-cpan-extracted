@@ -2386,6 +2386,28 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Datastream::V1::DatastreamResources::MongodbJsonMode ===
+{
+    package Google::Cloud::Datastream::V1::DatastreamResources::MongodbJsonMode;
+    use constant {
+        MONGODB_JSON_MODE_UNSPECIFIED => 0,
+        STRICT => 1,
+        CANONICAL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Datastream::V1::DatastreamResources::PartitioningTimeGranularity ===
+{
+    package Google::Cloud::Datastream::V1::DatastreamResources::PartitioningTimeGranularity;
+    use constant {
+        PARTITIONING_TIME_GRANULARITY_UNSPECIFIED => 0,
+        PARTITIONING_TIME_GRANULARITY_HOUR => 1,
+        PARTITIONING_TIME_GRANULARITY_DAY => 2,
+        PARTITIONING_TIME_GRANULARITY_MONTH => 3,
+        PARTITIONING_TIME_GRANULARITY_YEAR => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Datastream::V1::DatastreamResources::OracleProfile ===
@@ -2555,7 +2577,18 @@ EOF
     # Field: vpc_peering_config Type: 11 (.google.cloud.datastream.v1.VpcPeeringConfig)
     # Field: psc_interface_config Type: 11 (.google.cloud.datastream.v1.PscInterfaceConfig)
 
-# Enum: PrivateConnection::State
+# Enum: Google::Cloud::Datastream::V1::DatastreamResources::PrivateConnection::State
+{
+    package Google::Cloud::Datastream::V1::DatastreamResources::PrivateConnection::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        CREATED => 2,
+        FAILED => 3,
+        DELETING => 4,
+        FAILED_TO_DELETE => 5,
+    };
+}
 our $PrivateConnection_STATE_UNSPECIFIED = 0;
 our $PrivateConnection_CREATING = 1;
 our $PrivateConnection_CREATED = 2;
@@ -2847,7 +2880,16 @@ our $PrivateConnection_FAILED_TO_DELETE = 5;
     # Field: exclude_objects Type: 11 (.google.cloud.datastream.v1.SpannerDatabase)
     # Field: backfill_data_boost_enabled Type: 8 ()
 
-# Enum: SpannerSourceConfig::SpannerRpcPriority
+# Enum: Google::Cloud::Datastream::V1::DatastreamResources::SpannerSourceConfig::SpannerRpcPriority
+{
+    package Google::Cloud::Datastream::V1::DatastreamResources::SpannerSourceConfig::SpannerRpcPriority;
+    use constant {
+        SPANNER_RPC_PRIORITY_UNSPECIFIED => 0,
+        LOW => 1,
+        MEDIUM => 2,
+        HIGH => 3,
+    };
+}
 our $SpannerSourceConfig_SPANNER_RPC_PRIORITY_UNSPECIFIED = 0;
 our $SpannerSourceConfig_LOW = 1;
 our $SpannerSourceConfig_MEDIUM = 2;
@@ -2937,12 +2979,28 @@ our $SpannerSourceConfig_HIGH = 3;
     # Field: schema_file_format Type: 14 (.google.cloud.datastream.v1.JsonFileFormat.SchemaFileFormat)
     # Field: compression Type: 14 (.google.cloud.datastream.v1.JsonFileFormat.JsonCompression)
 
-# Enum: JsonFileFormat::SchemaFileFormat
+# Enum: Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::SchemaFileFormat
+{
+    package Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::SchemaFileFormat;
+    use constant {
+        SCHEMA_FILE_FORMAT_UNSPECIFIED => 0,
+        NO_SCHEMA_FILE => 1,
+        AVRO_SCHEMA_FILE => 2,
+    };
+}
 our $JsonFileFormat_SCHEMA_FILE_FORMAT_UNSPECIFIED = 0;
 our $JsonFileFormat_NO_SCHEMA_FILE = 1;
 our $JsonFileFormat_AVRO_SCHEMA_FILE = 2;
 
-# Enum: JsonFileFormat::JsonCompression
+# Enum: Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::JsonCompression
+{
+    package Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::JsonCompression;
+    use constant {
+        JSON_COMPRESSION_UNSPECIFIED => 0,
+        NO_COMPRESSION => 1,
+        GZIP => 2,
+    };
+}
 our $JsonFileFormat_JSON_COMPRESSION_UNSPECIFIED = 0;
 our $JsonFileFormat_NO_COMPRESSION = 1;
 our $JsonFileFormat_GZIP = 2;
@@ -3016,7 +3074,21 @@ our $JsonFileFormat_GZIP = 2;
     # Field: satisfies_pzi Type: 8 ()
     # Field: rule_sets Type: 11 (.google.cloud.datastream.v1.Stream.RuleSet)
 
-# Enum: Stream::State
+# Enum: Google::Cloud::Datastream::V1::DatastreamResources::Stream::State
+{
+    package Google::Cloud::Datastream::V1::DatastreamResources::Stream::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        NOT_STARTED => 1,
+        RUNNING => 2,
+        PAUSED => 3,
+        MAINTENANCE => 4,
+        FAILED => 5,
+        FAILED_PERMANENTLY => 6,
+        STARTING => 7,
+        DRAINING => 8,
+    };
+}
 our $Stream_STATE_UNSPECIFIED = 0;
 our $Stream_NOT_STARTED = 1;
 our $Stream_RUNNING = 2;
@@ -3057,7 +3129,20 @@ our $Stream_DRAINING = 8;
     # Field: errors Type: 11 (.google.cloud.datastream.v1.Error)
     # Field: event_filter Type: 11 (.google.cloud.datastream.v1.EventFilter)
 
-# Enum: BackfillJob::State
+# Enum: Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State
+{
+    package Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        NOT_STARTED => 1,
+        PENDING => 2,
+        ACTIVE => 3,
+        STOPPED => 4,
+        FAILED => 5,
+        COMPLETED => 6,
+        UNSUPPORTED => 7,
+    };
+}
 our $BackfillJob_STATE_UNSPECIFIED = 0;
 our $BackfillJob_NOT_STARTED = 1;
 our $BackfillJob_PENDING = 2;
@@ -3067,7 +3152,15 @@ our $BackfillJob_FAILED = 5;
 our $BackfillJob_COMPLETED = 6;
 our $BackfillJob_UNSUPPORTED = 7;
 
-# Enum: BackfillJob::Trigger
+# Enum: Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::Trigger
+{
+    package Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::Trigger;
+    use constant {
+        TRIGGER_UNSPECIFIED => 0,
+        AUTOMATIC => 1,
+        MANUAL => 2,
+    };
+}
 our $BackfillJob_TRIGGER_UNSPECIFIED = 0;
 our $BackfillJob_AUTOMATIC = 1;
 our $BackfillJob_MANUAL = 2;
@@ -3095,7 +3188,17 @@ our $BackfillJob_MANUAL = 2;
     # Field: message Type: 11 (.google.cloud.datastream.v1.ValidationMessage)
     # Field: code Type: 9 ()
 
-# Enum: Validation::State
+# Enum: Google::Cloud::Datastream::V1::DatastreamResources::Validation::State
+{
+    package Google::Cloud::Datastream::V1::DatastreamResources::Validation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        NOT_EXECUTED => 1,
+        FAILED => 2,
+        PASSED => 3,
+        WARNING => 4,
+    };
+}
 our $Validation_STATE_UNSPECIFIED = 0;
 our $Validation_NOT_EXECUTED = 1;
 our $Validation_FAILED = 2;
@@ -3109,7 +3212,15 @@ our $Validation_WARNING = 4;
     # Field: metadata Type: 11 (.google.cloud.datastream.v1.ValidationMessage.MetadataEntry)
     # Field: code Type: 9 ()
 
-# Enum: ValidationMessage::Level
+# Enum: Google::Cloud::Datastream::V1::DatastreamResources::ValidationMessage::Level
+{
+    package Google::Cloud::Datastream::V1::DatastreamResources::ValidationMessage::Level;
+    use constant {
+        LEVEL_UNSPECIFIED => 0,
+        WARNING => 1,
+        ERROR => 2,
+    };
+}
 our $ValidationMessage_LEVEL_UNSPECIFIED = 0;
 our $ValidationMessage_WARNING = 1;
 our $ValidationMessage_ERROR = 2;
@@ -3181,6 +3292,40 @@ Google::Cloud::Datastream::V1::DatastreamResources - Compiled Protocol Buffers m
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/datastream/v1/datastream_resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Datastream::V1::DatastreamResources::MongodbJsonMode
+
+Enum values are exposed as constants in C<Google::Cloud::Datastream::V1::DatastreamResources::MongodbJsonMode> (e.g. C<Google::Cloud::Datastream::V1::DatastreamResources::MongodbJsonMode::MONGODB_JSON_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::MongodbJsonMode::MONGODB_JSON_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::MongodbJsonMode::STRICT> => C<1>
+
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::MongodbJsonMode::CANONICAL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Datastream::V1::DatastreamResources::PartitioningTimeGranularity
+
+Enum values are exposed as constants in C<Google::Cloud::Datastream::V1::DatastreamResources::PartitioningTimeGranularity> (e.g. C<Google::Cloud::Datastream::V1::DatastreamResources::PartitioningTimeGranularity::PARTITIONING_TIME_GRANULARITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::PartitioningTimeGranularity::PARTITIONING_TIME_GRANULARITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::PartitioningTimeGranularity::PARTITIONING_TIME_GRANULARITY_HOUR> => C<1>
+
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::PartitioningTimeGranularity::PARTITIONING_TIME_GRANULARITY_DAY> => C<2>
+
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::PartitioningTimeGranularity::PARTITIONING_TIME_GRANULARITY_MONTH> => C<3>
+
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::PartitioningTimeGranularity::PARTITIONING_TIME_GRANULARITY_YEAR> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -4081,21 +4226,23 @@ PSC Interface Config.
 
 =back
 
-=head3 Enum: PrivateConnection::State
+=head3 Enum: Google::Cloud::Datastream::V1::DatastreamResources::PrivateConnection::State
+
+Enum values are exposed as constants in C<Google::Cloud::Datastream::V1::DatastreamResources::PrivateConnection::State> (e.g. C<Google::Cloud::Datastream::V1::DatastreamResources::PrivateConnection::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::PrivateConnection::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::PrivateConnection::State::CREATING> => C<1>
 
-=item * C<CREATED> => C<2>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::PrivateConnection::State::CREATED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::PrivateConnection::State::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::PrivateConnection::State::DELETING> => C<4>
 
-=item * C<FAILED_TO_DELETE> => C<5>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::PrivateConnection::State::FAILED_TO_DELETE> => C<5>
 
 =back
 
@@ -5614,17 +5761,19 @@ false if not set.
 
 =back
 
-=head3 Enum: SpannerSourceConfig::SpannerRpcPriority
+=head3 Enum: Google::Cloud::Datastream::V1::DatastreamResources::SpannerSourceConfig::SpannerRpcPriority
+
+Enum values are exposed as constants in C<Google::Cloud::Datastream::V1::DatastreamResources::SpannerSourceConfig::SpannerRpcPriority> (e.g. C<Google::Cloud::Datastream::V1::DatastreamResources::SpannerSourceConfig::SpannerRpcPriority::SPANNER_RPC_PRIORITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SPANNER_RPC_PRIORITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::SpannerSourceConfig::SpannerRpcPriority::SPANNER_RPC_PRIORITY_UNSPECIFIED> => C<0>
 
-=item * C<LOW> => C<1>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::SpannerSourceConfig::SpannerRpcPriority::LOW> => C<1>
 
-=item * C<MEDIUM> => C<2>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::SpannerSourceConfig::SpannerRpcPriority::MEDIUM> => C<2>
 
-=item * C<HIGH> => C<3>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::SpannerSourceConfig::SpannerRpcPriority::HIGH> => C<3>
 
 =back
 
@@ -6058,27 +6207,31 @@ Compression of the loaded JSON file.
 
 =back
 
-=head3 Enum: JsonFileFormat::SchemaFileFormat
+=head3 Enum: Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::SchemaFileFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::SchemaFileFormat> (e.g. C<Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::SchemaFileFormat::SCHEMA_FILE_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCHEMA_FILE_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::SchemaFileFormat::SCHEMA_FILE_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<NO_SCHEMA_FILE> => C<1>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::SchemaFileFormat::NO_SCHEMA_FILE> => C<1>
 
-=item * C<AVRO_SCHEMA_FILE> => C<2>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::SchemaFileFormat::AVRO_SCHEMA_FILE> => C<2>
 
 =back
 
-=head3 Enum: JsonFileFormat::JsonCompression
+=head3 Enum: Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::JsonCompression
+
+Enum values are exposed as constants in C<Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::JsonCompression> (e.g. C<Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::JsonCompression::JSON_COMPRESSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<JSON_COMPRESSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::JsonCompression::JSON_COMPRESSION_UNSPECIFIED> => C<0>
 
-=item * C<NO_COMPRESSION> => C<1>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::JsonCompression::NO_COMPRESSION> => C<1>
 
-=item * C<GZIP> => C<2>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::JsonFileFormat::JsonCompression::GZIP> => C<2>
 
 =back
 
@@ -6456,27 +6609,29 @@ Optional. Rule sets to apply to the stream.
 
 =back
 
-=head3 Enum: Stream::State
+=head3 Enum: Google::Cloud::Datastream::V1::DatastreamResources::Stream::State
+
+Enum values are exposed as constants in C<Google::Cloud::Datastream::V1::DatastreamResources::Stream::State> (e.g. C<Google::Cloud::Datastream::V1::DatastreamResources::Stream::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Stream::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<NOT_STARTED> => C<1>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Stream::State::NOT_STARTED> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Stream::State::RUNNING> => C<2>
 
-=item * C<PAUSED> => C<3>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Stream::State::PAUSED> => C<3>
 
-=item * C<MAINTENANCE> => C<4>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Stream::State::MAINTENANCE> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Stream::State::FAILED> => C<5>
 
-=item * C<FAILED_PERMANENTLY> => C<6>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Stream::State::FAILED_PERMANENTLY> => C<6>
 
-=item * C<STARTING> => C<7>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Stream::State::STARTING> => C<7>
 
-=item * C<DRAINING> => C<8>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Stream::State::DRAINING> => C<8>
 
 =back
 
@@ -6644,37 +6799,41 @@ Output only. The filter for performing a partial backfill.
 
 =back
 
-=head3 Enum: BackfillJob::State
+=head3 Enum: Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State
+
+Enum values are exposed as constants in C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State> (e.g. C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<NOT_STARTED> => C<1>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State::NOT_STARTED> => C<1>
 
-=item * C<PENDING> => C<2>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State::PENDING> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State::ACTIVE> => C<3>
 
-=item * C<STOPPED> => C<4>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State::STOPPED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State::FAILED> => C<5>
 
-=item * C<COMPLETED> => C<6>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State::COMPLETED> => C<6>
 
-=item * C<UNSUPPORTED> => C<7>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::State::UNSUPPORTED> => C<7>
 
 =back
 
-=head3 Enum: BackfillJob::Trigger
+=head3 Enum: Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::Trigger
+
+Enum values are exposed as constants in C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::Trigger> (e.g. C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::Trigger::TRIGGER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRIGGER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::Trigger::TRIGGER_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATIC> => C<1>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::Trigger::AUTOMATIC> => C<1>
 
-=item * C<MANUAL> => C<2>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::BackfillJob::Trigger::MANUAL> => C<2>
 
 =back
 
@@ -6796,19 +6955,21 @@ A custom code identifying this validation.
 
 =back
 
-=head3 Enum: Validation::State
+=head3 Enum: Google::Cloud::Datastream::V1::DatastreamResources::Validation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Datastream::V1::DatastreamResources::Validation::State> (e.g. C<Google::Cloud::Datastream::V1::DatastreamResources::Validation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Validation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<NOT_EXECUTED> => C<1>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Validation::State::NOT_EXECUTED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Validation::State::FAILED> => C<2>
 
-=item * C<PASSED> => C<3>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Validation::State::PASSED> => C<3>
 
-=item * C<WARNING> => C<4>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::Validation::State::WARNING> => C<4>
 
 =back
 
@@ -6848,15 +7009,17 @@ A custom code identifying this specific message.
 
 =back
 
-=head3 Enum: ValidationMessage::Level
+=head3 Enum: Google::Cloud::Datastream::V1::DatastreamResources::ValidationMessage::Level
+
+Enum values are exposed as constants in C<Google::Cloud::Datastream::V1::DatastreamResources::ValidationMessage::Level> (e.g. C<Google::Cloud::Datastream::V1::DatastreamResources::ValidationMessage::Level::LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::ValidationMessage::Level::LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<WARNING> => C<1>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::ValidationMessage::Level::WARNING> => C<1>
 
-=item * C<ERROR> => C<2>
+=item * C<Google::Cloud::Datastream::V1::DatastreamResources::ValidationMessage::Level::ERROR> => C<2>
 
 =back
 

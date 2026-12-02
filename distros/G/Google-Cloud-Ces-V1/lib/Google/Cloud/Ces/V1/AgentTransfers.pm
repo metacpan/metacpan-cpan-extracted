@@ -119,7 +119,15 @@ EOF
     # Field: child_agent Type: 9 ()
     # Field: direction Type: 14 (.google.cloud.ces.v1.TransferRule.Direction)
 
-# Enum: TransferRule::Direction
+# Enum: Google::Cloud::Ces::V1::AgentTransfers::TransferRule::Direction
+{
+    package Google::Cloud::Ces::V1::AgentTransfers::TransferRule::Direction;
+    use constant {
+        DIRECTION_UNSPECIFIED => 0,
+        PARENT_TO_CHILD => 1,
+        CHILD_TO_PARENT => 2,
+    };
+}
 our $TransferRule_DIRECTION_UNSPECIFIED = 0;
 our $TransferRule_PARENT_TO_CHILD = 1;
 our $TransferRule_CHILD_TO_PARENT = 2;
@@ -236,15 +244,17 @@ Required. The direction of the transfer.
 
 =back
 
-=head3 Enum: TransferRule::Direction
+=head3 Enum: Google::Cloud::Ces::V1::AgentTransfers::TransferRule::Direction
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::AgentTransfers::TransferRule::Direction> (e.g. C<Google::Cloud::Ces::V1::AgentTransfers::TransferRule::Direction::DIRECTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIRECTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::AgentTransfers::TransferRule::Direction::DIRECTION_UNSPECIFIED> => C<0>
 
-=item * C<PARENT_TO_CHILD> => C<1>
+=item * C<Google::Cloud::Ces::V1::AgentTransfers::TransferRule::Direction::PARENT_TO_CHILD> => C<1>
 
-=item * C<CHILD_TO_PARENT> => C<2>
+=item * C<Google::Cloud::Ces::V1::AgentTransfers::TransferRule::Direction::CHILD_TO_PARENT> => C<2>
 
 =back
 

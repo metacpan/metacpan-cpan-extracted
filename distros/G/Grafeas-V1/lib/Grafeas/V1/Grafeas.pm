@@ -697,22 +697,6 @@ EOF
 # === Service Client: Grafeas::V1::Grafeas::GrafeasClient ===
 package Grafeas::V1::Grafeas::GrafeasClient;
 
-=pod
-
-=head2 Service Client: Grafeas::V1::Grafeas::GrafeasClient
-
-Client stub representing the remote C<Grafeas> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<localhost:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -945,11 +929,102 @@ Grafeas::V1::Grafeas - Compiled Protocol Buffers messages for grafeas/v1/grafeas
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Grafeas::V1::Grafeas::GrafeasClient->new();
+    my $resp   = $client->get_occurrence($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<grafeas/v1/grafeas.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Grafeas::V1::Grafeas::GrafeasClient
+
+gRPC client stub for C<grafeas.v1.Grafeas> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Grafeas::V1::Grafeas::GrafeasClient->new(
+        target      => 'localhost:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_occurrence>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.GetOccurrence>.
+Accepts a C<Grafeas::V1::Grafeas::GetOccurrenceRequest> object (or hashref) and returns a C<Grafeas::V1::Grafeas::Occurrence> object.
+
+=item * B<list_occurrences>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.ListOccurrences>.
+Accepts a C<Grafeas::V1::Grafeas::ListOccurrencesRequest> object (or hashref) and returns a C<Grafeas::V1::Grafeas::ListOccurrencesResponse> object.
+
+=item * B<delete_occurrence>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.DeleteOccurrence>.
+Accepts a C<Grafeas::V1::Grafeas::DeleteOccurrenceRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_occurrence>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.CreateOccurrence>.
+Accepts a C<Grafeas::V1::Grafeas::CreateOccurrenceRequest> object (or hashref) and returns a C<Grafeas::V1::Grafeas::Occurrence> object.
+
+=item * B<batch_create_occurrences>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.BatchCreateOccurrences>.
+Accepts a C<Grafeas::V1::Grafeas::BatchCreateOccurrencesRequest> object (or hashref) and returns a C<Grafeas::V1::Grafeas::BatchCreateOccurrencesResponse> object.
+
+=item * B<update_occurrence>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.UpdateOccurrence>.
+Accepts a C<Grafeas::V1::Grafeas::UpdateOccurrenceRequest> object (or hashref) and returns a C<Grafeas::V1::Grafeas::Occurrence> object.
+
+=item * B<get_occurrence_note>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.GetOccurrenceNote>.
+Accepts a C<Grafeas::V1::Grafeas::GetOccurrenceNoteRequest> object (or hashref) and returns a C<Grafeas::V1::Grafeas::Note> object.
+
+=item * B<get_note>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.GetNote>.
+Accepts a C<Grafeas::V1::Grafeas::GetNoteRequest> object (or hashref) and returns a C<Grafeas::V1::Grafeas::Note> object.
+
+=item * B<list_notes>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.ListNotes>.
+Accepts a C<Grafeas::V1::Grafeas::ListNotesRequest> object (or hashref) and returns a C<Grafeas::V1::Grafeas::ListNotesResponse> object.
+
+=item * B<delete_note>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.DeleteNote>.
+Accepts a C<Grafeas::V1::Grafeas::DeleteNoteRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_note>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.CreateNote>.
+Accepts a C<Grafeas::V1::Grafeas::CreateNoteRequest> object (or hashref) and returns a C<Grafeas::V1::Grafeas::Note> object.
+
+=item * B<batch_create_notes>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.BatchCreateNotes>.
+Accepts a C<Grafeas::V1::Grafeas::BatchCreateNotesRequest> object (or hashref) and returns a C<Grafeas::V1::Grafeas::BatchCreateNotesResponse> object.
+
+=item * B<update_note>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.UpdateNote>.
+Accepts a C<Grafeas::V1::Grafeas::UpdateNoteRequest> object (or hashref) and returns a C<Grafeas::V1::Grafeas::Note> object.
+
+=item * B<list_note_occurrences>( $request | \%args )
+
+Invokes gRPC RPC C<grafeas.v1.Grafeas.ListNoteOccurrences>.
+Accepts a C<Grafeas::V1::Grafeas::ListNoteOccurrencesRequest> object (or hashref) and returns a C<Grafeas::V1::Grafeas::ListNoteOccurrencesResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -231,22 +231,6 @@ EOF
 # === Service Client: Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard::FeaturedContentNativeDashboardServiceClient ===
 package Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard::FeaturedContentNativeDashboardServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard::FeaturedContentNativeDashboardServiceClient
-
-Client stub representing the remote C<FeaturedContentNativeDashboardService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -335,11 +319,47 @@ Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard - Compiled Protocol
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard::FeaturedContentNativeDashboardServiceClient->new();
+    my $resp   = $client->get_featured_content_native_dashboard($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/featured_content_native_dashboard.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard::FeaturedContentNativeDashboardServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.FeaturedContentNativeDashboardService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard::FeaturedContentNativeDashboardServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_featured_content_native_dashboard>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeaturedContentNativeDashboardService.GetFeaturedContentNativeDashboard>.
+Accepts a C<Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard::GetFeaturedContentNativeDashboardRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard::FeaturedContentNativeDashboard> object.
+
+=item * B<list_featured_content_native_dashboards>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeaturedContentNativeDashboardService.ListFeaturedContentNativeDashboards>.
+Accepts a C<Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard::ListFeaturedContentNativeDashboardsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard::ListFeaturedContentNativeDashboardsResponse> object.
+
+=item * B<install_featured_content_native_dashboard>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FeaturedContentNativeDashboardService.InstallFeaturedContentNativeDashboard>.
+Accepts a C<Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard::InstallFeaturedContentNativeDashboardRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::FeaturedContentNativeDashboard::InstallFeaturedContentNativeDashboardResponse> object.
+
+=back
 
 =head1 MESSAGES
 

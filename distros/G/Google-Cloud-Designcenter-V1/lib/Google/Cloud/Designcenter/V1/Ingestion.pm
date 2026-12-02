@@ -292,12 +292,37 @@ EOF
     # Field: type Type: 14 (.google.cloud.designcenter.v1.ImportIaCError.Type)
     # Field: error_code Type: 14 (.google.cloud.designcenter.v1.ImportIaCError.ErrorCode)
 
-# Enum: ImportIaCError::Type
+# Enum: Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::Type
+{
+    package Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        INVALID => 1,
+        NOT_SUPPORTED => 2,
+    };
+}
 our $ImportIaCError_TYPE_UNSPECIFIED = 0;
 our $ImportIaCError_INVALID = 1;
 our $ImportIaCError_NOT_SUPPORTED = 2;
 
-# Enum: ImportIaCError::ErrorCode
+# Enum: Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode
+{
+    package Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode;
+    use constant {
+        ERROR_CODE_UNSPECIFIED => 0,
+        ERROR_CODE_SYNTAX_ERROR => 1,
+        ERROR_CODE_UNSUPPORTED_BLOCK_TYPE => 2,
+        ERROR_CODE_TOP_LEVEL_ATTRIBUTE => 3,
+        ERROR_CODE_UNSUPPORTED_MODULE => 4,
+        ERROR_CODE_MODULE_UNSUPPORTED_ATTRIBUTE_ADDED => 5,
+        ERROR_CODE_MODULE_REQUIRED_ATTRIBUTE_REMOVED => 6,
+        ERROR_CODE_PARAMETER_VALUE_INVALID => 7,
+        ERROR_CODE_UNSUPPORTED_VARIABLE_CHANGE => 8,
+        ERROR_CODE_UNSUPPORTED_OUTPUT_CHANGE => 9,
+        ERROR_CODE_UNSUPPORTED_PROVIDER_CHANGE => 10,
+        ERROR_CODE_UNSUPPORTED_TFVAR_CHANGE => 11,
+    };
+}
 our $ImportIaCError_ERROR_CODE_UNSPECIFIED = 0;
 our $ImportIaCError_ERROR_CODE_SYNTAX_ERROR = 1;
 our $ImportIaCError_ERROR_CODE_UNSUPPORTED_BLOCK_TYPE = 2;
@@ -645,45 +670,49 @@ Output only. Specific error code for the import error.
 
 =back
 
-=head3 Enum: ImportIaCError::Type
+=head3 Enum: Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::Type> (e.g. C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INVALID> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::Type::INVALID> => C<1>
 
-=item * C<NOT_SUPPORTED> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::Type::NOT_SUPPORTED> => C<2>
 
 =back
 
-=head3 Enum: ImportIaCError::ErrorCode
+=head3 Enum: Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode> (e.g. C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_UNSPECIFIED> => C<0>
 
-=item * C<ERROR_CODE_SYNTAX_ERROR> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_SYNTAX_ERROR> => C<1>
 
-=item * C<ERROR_CODE_UNSUPPORTED_BLOCK_TYPE> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_UNSUPPORTED_BLOCK_TYPE> => C<2>
 
-=item * C<ERROR_CODE_TOP_LEVEL_ATTRIBUTE> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_TOP_LEVEL_ATTRIBUTE> => C<3>
 
-=item * C<ERROR_CODE_UNSUPPORTED_MODULE> => C<4>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_UNSUPPORTED_MODULE> => C<4>
 
-=item * C<ERROR_CODE_MODULE_UNSUPPORTED_ATTRIBUTE_ADDED> => C<5>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_MODULE_UNSUPPORTED_ATTRIBUTE_ADDED> => C<5>
 
-=item * C<ERROR_CODE_MODULE_REQUIRED_ATTRIBUTE_REMOVED> => C<6>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_MODULE_REQUIRED_ATTRIBUTE_REMOVED> => C<6>
 
-=item * C<ERROR_CODE_PARAMETER_VALUE_INVALID> => C<7>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_PARAMETER_VALUE_INVALID> => C<7>
 
-=item * C<ERROR_CODE_UNSUPPORTED_VARIABLE_CHANGE> => C<8>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_UNSUPPORTED_VARIABLE_CHANGE> => C<8>
 
-=item * C<ERROR_CODE_UNSUPPORTED_OUTPUT_CHANGE> => C<9>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_UNSUPPORTED_OUTPUT_CHANGE> => C<9>
 
-=item * C<ERROR_CODE_UNSUPPORTED_PROVIDER_CHANGE> => C<10>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_UNSUPPORTED_PROVIDER_CHANGE> => C<10>
 
-=item * C<ERROR_CODE_UNSUPPORTED_TFVAR_CHANGE> => C<11>
+=item * C<Google::Cloud::Designcenter::V1::Ingestion::ImportIaCError::ErrorCode::ERROR_CODE_UNSUPPORTED_TFVAR_CHANGE> => C<11>
 
 =back
 

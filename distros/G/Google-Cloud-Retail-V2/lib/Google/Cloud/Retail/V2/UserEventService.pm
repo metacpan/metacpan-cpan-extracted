@@ -228,7 +228,15 @@ EOF
     # Field: parent Type: 9 ()
     # Field: user_event_rejoin_scope Type: 14 (.google.cloud.retail.v2.RejoinUserEventsRequest.UserEventRejoinScope)
 
-# Enum: RejoinUserEventsRequest::UserEventRejoinScope
+# Enum: Google::Cloud::Retail::V2::UserEventService::RejoinUserEventsRequest::UserEventRejoinScope
+{
+    package Google::Cloud::Retail::V2::UserEventService::RejoinUserEventsRequest::UserEventRejoinScope;
+    use constant {
+        USER_EVENT_REJOIN_SCOPE_UNSPECIFIED => 0,
+        JOINED_EVENTS => 1,
+        UNJOINED_EVENTS => 2,
+    };
+}
 our $RejoinUserEventsRequest_USER_EVENT_REJOIN_SCOPE_UNSPECIFIED = 0;
 our $RejoinUserEventsRequest_JOINED_EVENTS = 1;
 our $RejoinUserEventsRequest_UNJOINED_EVENTS = 2;
@@ -242,22 +250,6 @@ our $RejoinUserEventsRequest_UNJOINED_EVENTS = 2;
 
 # === Service Client: Google::Cloud::Retail::V2::UserEventService::UserEventServiceClient ===
 package Google::Cloud::Retail::V2::UserEventService::UserEventServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Retail::V2::UserEventService::UserEventServiceClient
-
-Client stub representing the remote C<UserEventService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<retail.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -373,11 +365,57 @@ Google::Cloud::Retail::V2::UserEventService - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Retail::V2::UserEventService::UserEventServiceClient->new();
+    my $resp   = $client->write_user_event($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/retail/v2/user_event_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Retail::V2::UserEventService::UserEventServiceClient
+
+gRPC client stub for C<google.cloud.retail.v2.UserEventService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Retail::V2::UserEventService::UserEventServiceClient->new(
+        target      => 'retail.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<write_user_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.UserEventService.WriteUserEvent>.
+Accepts a C<Google::Cloud::Retail::V2::UserEventService::WriteUserEventRequest> object (or hashref) and returns a C<Google::Cloud::Retail::V2::UserEvent::UserEvent> object.
+
+=item * B<collect_user_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.UserEventService.CollectUserEvent>.
+Accepts a C<Google::Cloud::Retail::V2::UserEventService::CollectUserEventRequest> object (or hashref) and returns a C<Google::Api::Httpbody::HttpBody> object.
+
+=item * B<purge_user_events>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.UserEventService.PurgeUserEvents>.
+Accepts a C<Google::Cloud::Retail::V2::PurgeConfig::PurgeUserEventsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_user_events>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.UserEventService.ImportUserEvents>.
+Accepts a C<Google::Cloud::Retail::V2::ImportConfig::ImportUserEventsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<rejoin_user_events>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.retail.v2.UserEventService.RejoinUserEvents>.
+Accepts a C<Google::Cloud::Retail::V2::UserEventService::RejoinUserEventsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -502,15 +540,17 @@ an invalid integer value.
 
 =back
 
-=head3 Enum: RejoinUserEventsRequest::UserEventRejoinScope
+=head3 Enum: Google::Cloud::Retail::V2::UserEventService::RejoinUserEventsRequest::UserEventRejoinScope
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::UserEventService::RejoinUserEventsRequest::UserEventRejoinScope> (e.g. C<Google::Cloud::Retail::V2::UserEventService::RejoinUserEventsRequest::UserEventRejoinScope::USER_EVENT_REJOIN_SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<USER_EVENT_REJOIN_SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::UserEventService::RejoinUserEventsRequest::UserEventRejoinScope::USER_EVENT_REJOIN_SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<JOINED_EVENTS> => C<1>
+=item * C<Google::Cloud::Retail::V2::UserEventService::RejoinUserEventsRequest::UserEventRejoinScope::JOINED_EVENTS> => C<1>
 
-=item * C<UNJOINED_EVENTS> => C<2>
+=item * C<Google::Cloud::Retail::V2::UserEventService::RejoinUserEventsRequest::UserEventRejoinScope::UNJOINED_EVENTS> => C<2>
 
 =back
 

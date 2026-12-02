@@ -299,7 +299,17 @@ EOF
     # Field: performance_target Type: 11 (.google.cloud.financialservices.v1.BacktestResult.PerformanceTarget)
     # Field: line_of_business Type: 14 (.google.cloud.financialservices.v1.LineOfBusiness)
 
-# Enum: BacktestResult::State
+# Enum: Google::Cloud::Financialservices::V1::BacktestResult::BacktestResult::State
+{
+    package Google::Cloud::Financialservices::V1::BacktestResult::BacktestResult::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $BacktestResult_STATE_UNSPECIFIED = 0;
 our $BacktestResult_CREATING = 1;
 our $BacktestResult_ACTIVE = 2;
@@ -479,19 +489,21 @@ Determined by Model, cannot be set by user.
 
 =back
 
-=head3 Enum: BacktestResult::State
+=head3 Enum: Google::Cloud::Financialservices::V1::BacktestResult::BacktestResult::State
+
+Enum values are exposed as constants in C<Google::Cloud::Financialservices::V1::BacktestResult::BacktestResult::State> (e.g. C<Google::Cloud::Financialservices::V1::BacktestResult::BacktestResult::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Financialservices::V1::BacktestResult::BacktestResult::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Financialservices::V1::BacktestResult::BacktestResult::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Financialservices::V1::BacktestResult::BacktestResult::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Financialservices::V1::BacktestResult::BacktestResult::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Financialservices::V1::BacktestResult::BacktestResult::State::DELETING> => C<4>
 
 =back
 

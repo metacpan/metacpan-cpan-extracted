@@ -11,10 +11,10 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Identitytoolkit::V2::MfaInfo;
-use Google::Cloud::Identitytoolkit::V2::AccountManagementService;
 use Google::Cloud::Identitytoolkit::V2::AuthenticationService;
+use Google::Cloud::Identitytoolkit::V2::AccountManagementService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

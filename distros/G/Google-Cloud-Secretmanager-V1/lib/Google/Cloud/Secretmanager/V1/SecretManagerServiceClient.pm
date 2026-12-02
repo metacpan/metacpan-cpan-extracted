@@ -14,7 +14,7 @@ use Google::Cloud::Secretmanager::V1::Resources;
 use Google::Cloud::Secretmanager::V1::Service;
 use Google::Cloud::Secretmanager::V1::OperationsService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

@@ -18,7 +18,7 @@ use Google::Cloud::Universalledger::V1::Types;
 use Google::Cloud::Universalledger::V1::Query;
 use Google::Cloud::Universalledger::V1::Universalledger;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

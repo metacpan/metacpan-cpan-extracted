@@ -216,18 +216,43 @@ EOF
     # Field: static_ip_scan Type: 8 ()
     # Field: ignore_http_status_errors Type: 8 ()
 
-# Enum: ScanConfig::UserAgent
+# Enum: Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::UserAgent
+{
+    package Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::UserAgent;
+    use constant {
+        USER_AGENT_UNSPECIFIED => 0,
+        CHROME_LINUX => 1,
+        CHROME_ANDROID => 2,
+        SAFARI_IPHONE => 3,
+    };
+}
 our $ScanConfig_USER_AGENT_UNSPECIFIED = 0;
 our $ScanConfig_CHROME_LINUX = 1;
 our $ScanConfig_CHROME_ANDROID = 2;
 our $ScanConfig_SAFARI_IPHONE = 3;
 
-# Enum: ScanConfig::RiskLevel
+# Enum: Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::RiskLevel
+{
+    package Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::RiskLevel;
+    use constant {
+        RISK_LEVEL_UNSPECIFIED => 0,
+        NORMAL => 1,
+        LOW => 2,
+    };
+}
 our $ScanConfig_RISK_LEVEL_UNSPECIFIED = 0;
 our $ScanConfig_NORMAL = 1;
 our $ScanConfig_LOW = 2;
 
-# Enum: ScanConfig::ExportToSecurityCommandCenter
+# Enum: Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::ExportToSecurityCommandCenter
+{
+    package Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::ExportToSecurityCommandCenter;
+    use constant {
+        EXPORT_TO_SECURITY_COMMAND_CENTER_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $ScanConfig_EXPORT_TO_SECURITY_COMMAND_CENTER_UNSPECIFIED = 0;
 our $ScanConfig_ENABLED = 1;
 our $ScanConfig_DISABLED = 2;
@@ -371,41 +396,47 @@ Whether to keep scanning even if most requests return HTTP error codes.
 
 =back
 
-=head3 Enum: ScanConfig::UserAgent
+=head3 Enum: Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::UserAgent
+
+Enum values are exposed as constants in C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::UserAgent> (e.g. C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::UserAgent::USER_AGENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<USER_AGENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::UserAgent::USER_AGENT_UNSPECIFIED> => C<0>
 
-=item * C<CHROME_LINUX> => C<1>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::UserAgent::CHROME_LINUX> => C<1>
 
-=item * C<CHROME_ANDROID> => C<2>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::UserAgent::CHROME_ANDROID> => C<2>
 
-=item * C<SAFARI_IPHONE> => C<3>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::UserAgent::SAFARI_IPHONE> => C<3>
 
 =back
 
-=head3 Enum: ScanConfig::RiskLevel
+=head3 Enum: Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::RiskLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::RiskLevel> (e.g. C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::RiskLevel::RISK_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RISK_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::RiskLevel::RISK_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<NORMAL> => C<1>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::RiskLevel::NORMAL> => C<1>
 
-=item * C<LOW> => C<2>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::RiskLevel::LOW> => C<2>
 
 =back
 
-=head3 Enum: ScanConfig::ExportToSecurityCommandCenter
+=head3 Enum: Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::ExportToSecurityCommandCenter
+
+Enum values are exposed as constants in C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::ExportToSecurityCommandCenter> (e.g. C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::ExportToSecurityCommandCenter::EXPORT_TO_SECURITY_COMMAND_CENTER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXPORT_TO_SECURITY_COMMAND_CENTER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::ExportToSecurityCommandCenter::EXPORT_TO_SECURITY_COMMAND_CENTER_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::ExportToSecurityCommandCenter::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanConfig::ScanConfig::ExportToSecurityCommandCenter::DISABLED> => C<2>
 
 =back
 

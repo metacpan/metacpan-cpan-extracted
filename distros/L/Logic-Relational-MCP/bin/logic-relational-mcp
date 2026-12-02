@@ -1,0 +1,124 @@
+#!/usr/bin/env perl
+
+use v5.38;
+use Getopt::Long qw(GetOptions);
+
+my $module;
+my @inc_libs;
+my $stdio_mode = 0;
+my $http_port;
+my $host           = '127.0.0.1';
+my $path           = '/mcp';
+my $prefix         = 'kb_';
+my $include_stdlib = 0;
+my @expose;
+my @hide;
+my $default_limit  = 50;
+my $max_limit      = 200;
+my $max_steps      = 50_000;
+my $max_timeout_ms = 5_000;
+my $help           = 0;
+
+GetOptions(
+    'module|m=s'       => \$module,
+    'include-lib|I=s@' => \@inc_libs,
+    'stdio'            => \$stdio_mode,
+    'http:i'           => \$http_port,
+    'host=s'           => \$host,
+    'path=s'           => \$path,
+    'prefix=s'         => \$prefix,
+    'include-stdlib!'  => \$include_stdlib,
+    'expose=s@'        => \@expose,
+    'hide=s@'          => \@hide,
+    'default-limit=i'  => \$default_limit,
+    'max-limit=i'      => \$max_limit,
+    'max-steps=i'      => \$max_steps,
+    'max-timeout-ms=i' => \$max_timeout_ms,
+    'help|h|?'         => \$help,
+) or exit 1;
+
+if ($help) {
+    print <<"USAGE";
+Usage: logic-relational-mcp --module PACKAGE [OPTIONS]
+
+Serve a Logic::Relational knowledge base as a read-only Model Context Protocol
+(MCP) server over stdio or HTTP.
+
+Options:
+  -m, --module PACKAGE      Logic::Relational package name to serve (required)
+  -I, --include-lib DIR     Add DIR to \@INC (repeatable)
+      --stdio               Run in stdio transport mode (default)
+      --http [PORT]         Run in HTTP mode (default port: 3000)
+      --host HOST           HTTP bind address (default: 127.0.0.1)
+      --path PATH           HTTP MCP endpoint path (default: /mcp)
+      --prefix STR          Tool name prefix (default: kb_)
+      --include-stdlib      Include Logic::Relational::StdLib predicates
+      --expose PRED         Allowlist predicate name or name/arity (repeatable)
+      --hide PRED           Denylist predicate name or name/arity (repeatable)
+      --default-limit N     Default row limit (default: 50)
+      --max-limit N         Hard ceiling on query row limit (default: 200)
+      --max-steps N         Hard ceiling on resolution steps (default: 50000)
+      --max-timeout-ms N    Hard ceiling on timeout in ms (default: 5000)
+  -h, --help                Show this help message
+
+Examples:
+  # Stdio mode (Claude Desktop, Cursor, LM Studio):
+  logic-relational-mcp -I ./examples --module HospitalKB
+
+  # HTTP mode on port 3000:
+  logic-relational-mcp -I ./examples --module HospitalKB --http 3000
+USAGE
+    exit 0;
+}
+
+if (!defined $module || !length $module) {
+    print {*STDERR} "Error: --module PACKAGE is required. Use --help for usage.\n";
+    exit 2;
+}
+
+if (@inc_libs) {
+    unshift @INC, @inc_libs;
+}
+
+require Logic::Relational::MCP;
+
+my %opts = (
+    prefix         => $prefix,
+    include_stdlib => $include_stdlib ? 1 : 0,
+    default_limit  => $default_limit,
+    max_limit      => $max_limit,
+    max_steps      => $max_steps,
+    max_timeout_ms => $max_timeout_ms,
+);
+
+$opts{expose} = \@expose if @expose;
+$opts{hide}   = \@hide   if @hide;
+
+if (defined $http_port) {
+    $opts{transport} = 'http';
+    $opts{host}      = $host;
+    $opts{port}      = $http_port > 0 ? $http_port : 3000;
+    $opts{path}      = $path;
+} else {
+    $opts{transport} = 'stdio';
+}
+
+Logic::Relational::MCP->serve($module, %opts);
+
+__END__
+
+=head1 NAME
+
+logic-relational-mcp - Serve a Logic::Relational knowledge base as an MCP server
+
+=head1 SYNOPSIS
+
+    logic-relational-mcp -I ./examples --module HospitalKB
+    logic-relational-mcp -I ./examples --module HospitalKB --http 3000
+
+=head1 DESCRIPTION
+
+Command-line launcher for L<Logic::Relational::MCP>. Loads a declarative
+L<Logic::Relational> module and exposes it over MCP C<stdio> (default) or HTTP.
+
+=cut

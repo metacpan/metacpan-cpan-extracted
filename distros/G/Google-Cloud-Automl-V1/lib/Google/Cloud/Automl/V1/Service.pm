@@ -612,22 +612,6 @@ EOF
 # === Service Client: Google::Cloud::Automl::V1::Service::AutoMlClient ===
 package Google::Cloud::Automl::V1::Service::AutoMlClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Automl::V1::Service::AutoMlClient
-
-Client stub representing the remote C<AutoMl> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<automl.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -910,11 +894,122 @@ Google::Cloud::Automl::V1::Service - Compiled Protocol Buffers messages for goog
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Automl::V1::Service::AutoMlClient->new();
+    my $resp   = $client->create_dataset($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/automl/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Automl::V1::Service::AutoMlClient
+
+gRPC client stub for C<google.cloud.automl.v1.AutoMl> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Automl::V1::Service::AutoMlClient->new(
+        target      => 'automl.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.CreateDataset>.
+Accepts a C<Google::Cloud::Automl::V1::Service::CreateDatasetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.GetDataset>.
+Accepts a C<Google::Cloud::Automl::V1::Service::GetDatasetRequest> object (or hashref) and returns a C<Google::Cloud::Automl::V1::Dataset::Dataset> object.
+
+=item * B<list_datasets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.ListDatasets>.
+Accepts a C<Google::Cloud::Automl::V1::Service::ListDatasetsRequest> object (or hashref) and returns a C<Google::Cloud::Automl::V1::Service::ListDatasetsResponse> object.
+
+=item * B<update_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.UpdateDataset>.
+Accepts a C<Google::Cloud::Automl::V1::Service::UpdateDatasetRequest> object (or hashref) and returns a C<Google::Cloud::Automl::V1::Dataset::Dataset> object.
+
+=item * B<delete_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.DeleteDataset>.
+Accepts a C<Google::Cloud::Automl::V1::Service::DeleteDatasetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_data>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.ImportData>.
+Accepts a C<Google::Cloud::Automl::V1::Service::ImportDataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_data>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.ExportData>.
+Accepts a C<Google::Cloud::Automl::V1::Service::ExportDataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_annotation_spec>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.GetAnnotationSpec>.
+Accepts a C<Google::Cloud::Automl::V1::Service::GetAnnotationSpecRequest> object (or hashref) and returns a C<Google::Cloud::Automl::V1::AnnotationSpec::AnnotationSpec> object.
+
+=item * B<create_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.CreateModel>.
+Accepts a C<Google::Cloud::Automl::V1::Service::CreateModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.GetModel>.
+Accepts a C<Google::Cloud::Automl::V1::Service::GetModelRequest> object (or hashref) and returns a C<Google::Cloud::Automl::V1::Model::Model> object.
+
+=item * B<list_models>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.ListModels>.
+Accepts a C<Google::Cloud::Automl::V1::Service::ListModelsRequest> object (or hashref) and returns a C<Google::Cloud::Automl::V1::Service::ListModelsResponse> object.
+
+=item * B<delete_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.DeleteModel>.
+Accepts a C<Google::Cloud::Automl::V1::Service::DeleteModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.UpdateModel>.
+Accepts a C<Google::Cloud::Automl::V1::Service::UpdateModelRequest> object (or hashref) and returns a C<Google::Cloud::Automl::V1::Model::Model> object.
+
+=item * B<deploy_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.DeployModel>.
+Accepts a C<Google::Cloud::Automl::V1::Service::DeployModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<undeploy_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.UndeployModel>.
+Accepts a C<Google::Cloud::Automl::V1::Service::UndeployModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.ExportModel>.
+Accepts a C<Google::Cloud::Automl::V1::Service::ExportModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_model_evaluation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.GetModelEvaluation>.
+Accepts a C<Google::Cloud::Automl::V1::Service::GetModelEvaluationRequest> object (or hashref) and returns a C<Google::Cloud::Automl::V1::ModelEvaluation::ModelEvaluation> object.
+
+=item * B<list_model_evaluations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.automl.v1.AutoMl.ListModelEvaluations>.
+Accepts a C<Google::Cloud::Automl::V1::Service::ListModelEvaluationsRequest> object (or hashref) and returns a C<Google::Cloud::Automl::V1::Service::ListModelEvaluationsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

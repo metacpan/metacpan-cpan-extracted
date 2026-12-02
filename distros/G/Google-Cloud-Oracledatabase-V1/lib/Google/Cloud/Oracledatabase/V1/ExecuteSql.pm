@@ -188,7 +188,16 @@ EOF
     # Field: execution_duration Type: 11 (.google.protobuf.Duration)
     # Field: status Type: 14 (.google.cloud.oracledatabase.v1.ExecuteSqlMetadata.Status)
 
-# Enum: ExecuteSqlMetadata::Status
+# Enum: Google::Cloud::Oracledatabase::V1::ExecuteSql::ExecuteSqlMetadata::Status
+{
+    package Google::Cloud::Oracledatabase::V1::ExecuteSql::ExecuteSqlMetadata::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        OK => 1,
+        PARTIAL => 2,
+        ERROR => 3,
+    };
+}
 our $ExecuteSqlMetadata_STATUS_UNSPECIFIED = 0;
 our $ExecuteSqlMetadata_OK = 1;
 our $ExecuteSqlMetadata_PARTIAL = 2;
@@ -387,17 +396,19 @@ Output only. Status of SQL execution.
 
 =back
 
-=head3 Enum: ExecuteSqlMetadata::Status
+=head3 Enum: Google::Cloud::Oracledatabase::V1::ExecuteSql::ExecuteSqlMetadata::Status
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::ExecuteSql::ExecuteSqlMetadata::Status> (e.g. C<Google::Cloud::Oracledatabase::V1::ExecuteSql::ExecuteSqlMetadata::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::ExecuteSql::ExecuteSqlMetadata::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<OK> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::ExecuteSql::ExecuteSqlMetadata::Status::OK> => C<1>
 
-=item * C<PARTIAL> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::ExecuteSql::ExecuteSqlMetadata::Status::PARTIAL> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::ExecuteSql::ExecuteSqlMetadata::Status::ERROR> => C<3>
 
 =back
 

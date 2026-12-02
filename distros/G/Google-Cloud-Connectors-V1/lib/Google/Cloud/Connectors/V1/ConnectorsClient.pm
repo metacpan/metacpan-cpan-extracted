@@ -11,18 +11,18 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Connectors::V1::DestinationConfig;
-use Google::Cloud::Connectors::V1::Common;
 use Google::Cloud::Connectors::V1::Runtime;
 use Google::Cloud::Connectors::V1::Settings;
-use Google::Cloud::Connectors::V1::Provider;
-use Google::Cloud::Connectors::V1::SslConfig;
-use Google::Cloud::Connectors::V1::Connector;
+use Google::Cloud::Connectors::V1::Common;
 use Google::Cloud::Connectors::V1::Authconfig;
-use Google::Cloud::Connectors::V1::ConnectorVersion;
+use Google::Cloud::Connectors::V1::Provider;
+use Google::Cloud::Connectors::V1::Connector;
+use Google::Cloud::Connectors::V1::SslConfig;
 use Google::Cloud::Connectors::V1::Connection;
+use Google::Cloud::Connectors::V1::ConnectorVersion;
 use Google::Cloud::Connectors::V1::ConnectorsService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

@@ -74,7 +74,20 @@ EOF
     # Fields for CapabilityRequirement
     # Field: capability Type: 14 (.google.actions.sdk.v2.CapabilityRequirement.SurfaceCapability)
 
-# Enum: CapabilityRequirement::SurfaceCapability
+# Enum: Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability
+{
+    package Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability;
+    use constant {
+        SURFACE_CAPABILITY_UNSPECIFIED => 0,
+        AUDIO_OUTPUT => 1,
+        SCREEN_OUTPUT => 2,
+        MEDIA_RESPONSE_AUDIO => 3,
+        WEB_BROWSER => 4,
+        ACCOUNT_LINKING => 7,
+        INTERACTIVE_CANVAS => 8,
+        HOME_STORAGE => 9,
+    };
+}
 our $CapabilityRequirement_SURFACE_CAPABILITY_UNSPECIFIED = 0;
 our $CapabilityRequirement_AUDIO_OUTPUT = 1;
 our $CapabilityRequirement_SCREEN_OUTPUT = 2;
@@ -159,25 +172,27 @@ The type of capability.
 
 =back
 
-=head3 Enum: CapabilityRequirement::SurfaceCapability
+=head3 Enum: Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability> (e.g. C<Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability::SURFACE_CAPABILITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SURFACE_CAPABILITY_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability::SURFACE_CAPABILITY_UNSPECIFIED> => C<0>
 
-=item * C<AUDIO_OUTPUT> => C<1>
+=item * C<Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability::AUDIO_OUTPUT> => C<1>
 
-=item * C<SCREEN_OUTPUT> => C<2>
+=item * C<Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability::SCREEN_OUTPUT> => C<2>
 
-=item * C<MEDIA_RESPONSE_AUDIO> => C<3>
+=item * C<Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability::MEDIA_RESPONSE_AUDIO> => C<3>
 
-=item * C<WEB_BROWSER> => C<4>
+=item * C<Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability::WEB_BROWSER> => C<4>
 
-=item * C<ACCOUNT_LINKING> => C<7>
+=item * C<Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability::ACCOUNT_LINKING> => C<7>
 
-=item * C<INTERACTIVE_CANVAS> => C<8>
+=item * C<Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability::INTERACTIVE_CANVAS> => C<8>
 
-=item * C<HOME_STORAGE> => C<9>
+=item * C<Google::Actions::Sdk::V2::Surface::CapabilityRequirement::SurfaceCapability::HOME_STORAGE> => C<9>
 
 =back
 

@@ -31,6 +31,33 @@ use lib "$FindBin::Bin/../lib";
 
 my %O;   # shared bundler options
 
+# Progress on STDERR (--progress; on by default when STDERR is a terminal).
+# _step prints a line; _tick rewrites the current line, on a terminal only.
+sub _step {
+    return unless $O{progress};
+    print STDERR $O{tty} ? "\r\e[K" : '', 'slimpack: ', @_, "\n";
+}
+
+sub _tick {
+    return unless $O{progress} && $O{tty};
+    print STDERR "\r\e[Kslimpack: ", @_;
+}
+
+sub _size {
+    my ($n) = @_;
+    return $n < 1024    ? "$n bytes"
+         : $n < 1048576 ? sprintf('%.1f KB', $n / 1024)
+         :                sprintf('%.1f MB', $n / 1048576);
+}
+
+sub _plural { my ($n, $word) = @_; return "$n $word" . ($n == 1 ? '' : 's') }
+
+my $READ = 0;   # modules read so far, for the counter
+sub _reading {
+    my ($file) = @_;
+    _tick($O{no_minify} ? 'reading ' : 'minifying ', ++$READ, ' ', $file);
+}
+
 sub _load_fatpacker {
     eval { require App::FatPacker; 1 } or die
         "slimpack: this needs App::FatPacker; install it from CPAN\n";
@@ -137,15 +164,20 @@ sub cmd_pack {
     _load_slimpacker;
 
     # 1. trace (slurp from STDOUT)
+    _step("tracing $script");
     my $trace = _trace([$script, @args]);
     my @modules = grep { length } split /\r?\n/, $trace;
+    my $loaded = @modules;
 
-    # 2. drop core and --exclude modules (both match the "Foo::Bar" form)
+    # 2. drop core and --exclude modules (both match the "Foo::Bar" form);
+    # an --include pattern keeps a module that is core on the building perl
     require Module::CoreList;
     @modules = grep {
         my $name = _path_to_mod($_);
-        !Module::CoreList::is_core($name) && !_matches($name, $O{exclude});
+        (!Module::CoreList::is_core($name) || _matches($name, $O{include}))
+            && !_matches($name, $O{exclude});
     } @modules;
+    _step(_plural($loaded, 'module'), ' loaded, ', scalar @modules, ' not core');
 
     # 3+4. packlists -> tree, into a temp dir we throw away. Debian- and
     # hand-installed modules have no .packlist, so any noncore dep that fatpack
@@ -153,6 +185,7 @@ sub cmd_pack {
     my $tmp = tempdir(CLEANUP => 1);
     my $fatlib = "$tmp/fatlib";
     my @packlists = $fp->packlists_containing(\@modules);
+    _step('copying ', _plural(scalar @packlists, 'distribution'), ' to a temp fatlib');
     $fp->packlists_to_tree($fatlib, \@packlists);
     # The temp fatlib is a private per-run copy assembled for this script, so
     # its modules get variable-renamed like any other bundled source; only a
@@ -201,6 +234,7 @@ sub _bundle_unpacklisted {
         File::Copy::copy($file, $target)
             or warn "slimpack: cannot copy $file: $!\n";
         my $src = do { local $/; open my $fh, '<', $file or die "Cannot read $file: $!"; <$fh> };
+        _reading($path);
         # Resolve this module's dependencies and stash its minified body now;
         # the bundle step reuses both, so the source is parsed only once.
         my ($min, @deps);
@@ -217,7 +251,8 @@ sub _bundle_unpacklisted {
         $SLIMIFIED_DEPS{$target} = \@deps;
         for my $dep (@deps) {
             require Module::CoreList;
-            next if Module::CoreList::is_core($dep) || _held_back($dep);
+            next if Module::CoreList::is_core($dep) && !_matches($dep, $O{include});
+            next if _held_back($dep);
             local $SIG{__WARN__} = sub {};
             my ($dpath) = $fp->packlists_containing([$dep]);
             _bundle_unpacklisted($fp, $fatlib, $dep) unless $dpath;
@@ -389,6 +424,7 @@ sub cmd_bundle {
     # built on the ORIGINAL sources (see _reminify_bundle), then emit.
     my ($main, @paths_to_bundle) =
         _decide_bundle_set($boot_text, $lib, $fatlib, \@pm_files, $strip_re, $classes);
+    _step('found ', _plural(scalar @paths_to_bundle, 'module'), ' to bundle');
 
     # path -> meta for rename decision and %INC keys
     my %meta;
@@ -491,6 +527,8 @@ sub _decide_bundle_set {
         $stash_and_enqueue = sub {
             my ($path, $src) = @_;
             $RTEXT{$path} = $src;
+            (my $rel = $path) =~ s/$strip_re//;
+            _reading($rel);
             if ($O{no_minify}) {
                 $SLIMIFIED{$path} = $src;
                 $enqueue->($_) for module_deps($src);
@@ -510,7 +548,10 @@ sub _decide_bundle_set {
             return if $seen{$mod}++;
             return if $inlined_finder{$mod};
             require Module::CoreList;
-            return if Module::CoreList::is_core($mod);
+            # An --include pattern overrides the core cut: core on the building
+            # perl says nothing about the (possibly older) target perl.
+            return if Module::CoreList::is_core($mod)
+                   && !_matches($mod, $O{include});
             my $path = $lib_path{$mod};
             if (!defined $path) {
                 if ($fatlib_mod{$mod}) {
@@ -615,6 +656,11 @@ sub _reminify_bundle {
         push @srcs, $RTEXT{'--boot--'} if defined $RTEXT{'--boot--'};
         ($gmap, $glex, $gsubs, $gmods) = collect_bundle_globals(@srcs,
             { rename_exports => $O{rename_exports} });
+        # --no-rename-vars / --no-rename-subs mean OFF for the bundle maps too:
+        # applying them anyway renames declarations whose readers (interpolated,
+        # cross-package, export-protocol) keep the old name.
+        $gmap  = {} unless $O{rename_vars};
+        $gsubs = {} unless $O{rename_subs};
         $use_mods = $O{rename_modules} && $gmods && %$gmods ? $gmods : undef;
         # Module renames move package namespaces, so the global map keys follow.
         my $gmap_mod = $gmap;
@@ -626,7 +672,9 @@ sub _reminify_bundle {
             $gmap_mod = \%m;
         }
         if (%$gmap || %$gsubs || $use_mods) {
+            my $n = 0;
             for my $path (@$paths) {
+                _tick('minifying and renaming ', ++$n, '/', scalar @$paths);
                 my $src = $RTEXT{$path};
                 if (!defined $src) {
                     open my $fh, '<', $path or die "Cannot read $path: $!";
@@ -650,6 +698,7 @@ sub _reminify_bundle {
                 global_lexicals => $glex,
                 global_subs => $gsubs,
                 ($use_mods ? (global_modules => $use_mods) : ()));
+            _step('minified and renamed ', _plural(scalar @$paths, 'module'));
         }
     }
     return ($use_mods, $gmap, $glex, $gsubs);
@@ -677,6 +726,7 @@ sub _emit_bundle {
         # processing here.
         my $out = $SLIMIFIED{$path};
         if (!defined $out) {
+            _reading($meta->{$path}{inc_key});
             open my $fh, '<', $path or die "Cannot read $path: $!";
             my $src = do { local $/; <$fh> };
             close $fh;
@@ -714,8 +764,18 @@ sub _emit_bundle {
     }
 
     my @inc_entries = map { $meta->{$_}{inc_key} } @$paths;
+    # renamed loader key => original path, for the #line directive the
+    # loader gives each module (see _loader_line).  Only modules that use
+    # __FILE__ need it; the rest keep their short path, so the map costs
+    # less than renaming saves.
+    my %orig_path;
     if ($use_mods) {
-        @inc_entries = map { rename_module_path($_, $use_mods) } @inc_entries;
+        for my $i (0 .. $#inc_entries) {
+            my $new = rename_module_path($inc_entries[$i], $use_mods);
+            $orig_path{$new} = $inc_entries[$i]
+                if $new ne $inc_entries[$i] && $modules[$i] =~ /__FILE__/;
+            $inc_entries[$i] = $new;
+        }
     }
     my %code_by_file;
     @code_by_file{@inc_entries} = @modules;
@@ -724,15 +784,31 @@ sub _emit_bundle {
     my $literal = $O{binary}   ? \&_zlib_binary
                 : $O{compress} ? sub { pack_string(_zlib_base64($_[0])) }
                 :                \&pack_string;
-    my @entries = map { perlstring($_) . "=>" . $literal->($code_by_file{$_}) }
-        @inc_entries;
+    if ($O{progress}) {
+        my $src = length($RTEXT{'--boot--'} // $main);
+        for my $path (@$paths) {
+            $src += defined $RTEXT{$path} ? length $RTEXT{$path} : -s $path;
+        }
+        my $min = length $main;
+        $min += length for @modules;
+        _step(_plural(scalar @modules, 'module'), ' and the script: ', _size($src), ' of source');
+        _step('minified: ', _size($min)) unless $O{no_minify};
+    }
+    my $n = 0;
+    my @entries = map {
+        _tick('compressing ', ++$n, '/', scalar @inc_entries) if $O{compress};
+        perlstring($_) . "=>" . $literal->($code_by_file{$_})
+    } @inc_entries;
     push @entries, perlstring('__MAIN__') . '=>' . $literal->($main)
         if $main_compressed;
     push @entries, perlstring('__DATA__') . '=>' . $literal->($data_section)
         if defined $data_section;
     my $entries = join ',', @entries;
+    _step('compressed: ', _size(length $entries)) if $O{compress};
 
     my $loader = $O{compress} ? _loader_text_compressed() : _loader_text_plain();
+    my $line = _loader_line(\%orig_path);
+    $loader =~ s/__SLPACK_LINE__/$line/;
     my ($pre, $post) = split /__SLPACK_ENTRIES__/, $loader, 2;
     my $out = $shebang . "\n" . $pre . $entries . $post;
     $out .= $main unless $main_compressed;
@@ -745,6 +821,7 @@ sub _emit_bundle {
         close $fh;
         chmod 0755, $O{output};
     }
+    _step('wrote ', $O{output} eq '-' ? 'the bundle' : $O{output}, ' (', _size(length $out), ')');
 }
 
 # Loader for compressed bundles.  Only the head differs between base64
@@ -766,15 +843,33 @@ my$m;BEGIN{my%c=(__SLPACK_ENTRIES__);my$x=sub{my$i=Compress::Raw::Zlib::Inflate-
 HEAD_BASE64
     chomp $head;
     return $head . <<'TAIL';
-my$d='SlimPacked::'.(0+%c);no strict 'refs';*{($d).'::INC'}=sub{my($e,$f)=@_;return unless my$b=$c{$f};my$g=$x->($b);open my$h,'<',\$g or die"slimpack load $f: $!";return$h};unshift@INC,bless\%c,$d;if(defined(my$D=$c{'__DATA__'})){if(defined fileno*main::DATA){warn"slimpack: main::DATA already open; leaving it\n"}else{my$v=$x->($D);open my$h,'<',\$v or die"slimpack DATA: $!";*main::DATA=$h}}if(defined(my$j=delete$c{'__MAIN__'})){$m=$x->($j)}};if(defined$m){eval$m;die$@ if$@}
+__SLPACK_LINE__my$d='SlimPacked::'.(0+%c);no strict 'refs';*{($d).'::INC'}=sub{my($e,$f)=@_;return unless my$b=$c{$f};my$g=$l->($f).$x->($b);open my$h,'<',\$g or die"slimpack load $f: $!";return$h};unshift@INC,bless\%c,$d;if(defined(my$D=$c{'__DATA__'})){if(defined fileno*main::DATA){warn"slimpack: main::DATA already open; leaving it\n"}else{my$v=$x->($D);open my$h,'<',\$v or die"slimpack DATA: $!";*main::DATA=$h}}if(defined(my$j=delete$c{'__MAIN__'})){$m=$w->(__FILE__).$x->($j)}};if(defined$m){eval$m;die$@ if$@}
 TAIL
 }
 
 sub _loader_text_plain {
     return <<'LOADER';
-BEGIN{my%c=(__SLPACK_ENTRIES__);my$d='SlimPacked::'.(0+%c);no strict 'refs';*{($d).'::INC'}=sub{my($e,$f)=@_;return unless my$lit=$c{$f};my$g=eval$lit;die"slimpack decode $f: $@"if$@;open my$h,'<',\$g or die"slimpack load $f: $!";return$h};unshift@INC,bless\%c,$d;};
+BEGIN{my%c=(__SLPACK_ENTRIES__);my$d='SlimPacked::'.(0+%c);__SLPACK_LINE__no strict 'refs';*{($d).'::INC'}=sub{my($e,$f)=@_;return unless defined(my$g=$c{$f});$g=$l->($f).$g;open my$h,'<',\$g or die"slimpack load $f: $!";return$h};unshift@INC,bless\%c,$d;};
 LOADER
 }
+
+# Loader code that defines $w, which returns a #line directive for a path,
+# and $l, which returns one for a loader key.  $l makes each module's
+# __FILE__ a path next to the bundle (e.g. "bin/Mojo/Util.pm" for bin/app),
+# so modules that read files beside themselves look in a real place.
+# Renamed modules that use __FILE__ get their original path from %o.  A
+# bundle path with a quote or newline can't go in a #line directive, so it
+# gets none.  The compressed loader gives the boot program the bundle's own
+# path with $w, so its errors name the bundle instead of "(eval 6)".
+sub _loader_line {
+    my ($orig) = @_;
+    my $o = join ',', map { perlstring($_) . '=>' . perlstring($orig->{$_}) }
+        sort keys %$orig;
+    return 'my%o=(' . $o . ');my$q=__FILE__=~/["\n]/;(my$p=__FILE__)=~s{[^/\\\\]*\z}{};'
+         . 'my$w=sub{$q?"":"#line 1 \"$_[0]\"\n"};'
+         . 'my$l=sub{$w->($p.(exists$o{$_[0]}?$o{$_[0]}:$_[0]))};';
+}
+
 sub _boot_text {
     my ($script) = @_;
     if (@{$O{e}||[]} || @{$O{E}||[]}) {
@@ -838,6 +933,8 @@ Options (pack and bundle):
   --include MODULE     also bundle MODULE (repeatable; * and ? are wildcards)
   --exclude MODULE     never bundle MODULE (repeatable; * and ? are wildcards)
   -m/-M/-e/-E          build the boot program from perl-binary switches
+  --progress / --no-progress  show each step and the sizes on STDERR (on by
+                       default when STDERR is a terminal); -q, --quiet = off
 
 Options (minify):
 -o, --output FILE    write minified output to FILE (needs one script)
@@ -873,6 +970,7 @@ if (@ARGV && $ARGV[0] =~ /^(?:pack|trace|packlists-for|tree|bundle|minify)$/) {
        shebang => undef,  # default: the boot script's own, else env perl
        rename_modules => 1, rename_exports => 1,
        fatlib_verbatim => 1,
+       progress => undef, # default: on when STDERR is a terminal
        m => [], M => [], e => [], E => [], include => [], exclude => []);
 
 if ($subcmd eq 'pack' or $subcmd eq 'bundle') {
@@ -899,9 +997,13 @@ if ($subcmd eq 'pack' or $subcmd eq 'bundle') {
         'M=s@'              => $O{M},
         'e=s@'              => $O{e},
         'E=s@'              => $O{E},
+        'progress!'         => \$O{progress},
+        'q|quiet'           => sub { $O{progress} = 0 },
         'help'              => \my $help,
     ) or exit 2;
     if ($help) { print _usage(); exit 0; }
+    $O{tty} = -t STDERR;
+    $O{progress} //= $O{tty};
     die "slimpack: --binary needs compression; drop --no-compress\n"
         if $O{binary} && !$O{compress};
     $O{binary} //= $O{compress};
@@ -1011,7 +1113,11 @@ bundle shrinks further than variable renaming alone reaches.  Names are kept
 verbatim when Perl dispatches or reads them by name: keywords and builtins,
 magic methods (C<new>, C<DESTROY>, C<AUTOLOAD>, C<import>, C<can>, C<isa>,
 C<tie> methods, serialization hooks), string arguments to C<< ->can(...) >>
-and friends, hashed-deref keys and label/goto targets.
+and friends, hashed-deref keys and label/goto targets.  A name is also kept
+when any reference to it resolves outside the bundle: a qualified call or
+method on a non-bundled package (C<Carp::croak>, C<< File::Spec->canonpath >>),
+an import from a non-bundled module, or an unqualified call in a package that
+neither defines nor imports it from inside the bundle.
 Variable-method dispatch C<< $obj->$name >> is unchanged, but a method that is
 only invoked through C<$obj->can('method')> plus a string would stop matching
 after the rename; such modules should be packed with C<--no-rename-subs>.
@@ -1111,6 +1217,13 @@ shebang; a boot script without one (or a C<-e>/C<-E> program) gets
 C<#!/usr/bin/env perl>, which also works on systems without
 C</usr/bin/perl>, such as FreeBSD.  The leading C<#!> may be left out.
 
+=item --progress, --no-progress, -q, --quiet
+
+Print each step to STDERR, with the size of the sources, the minified
+code, the compressed code and the bundle.  On by default when STDERR is a
+terminal, where a counter also shows the module being worked on.
+C<-q> and C<--quiet> are the same as C<--no-progress>.
+
 =item --no-inline-plugins
 
 Keep Module::Pluggable as a runtime dependency instead of inlining plugins.
@@ -1125,7 +1238,8 @@ statically-reachable lib modules are bundled; fatlib is always fully included.
 Also bundle MODULE and what it loads, for modules the script loads in a way
 slimpack can't see, such as a plugin chosen at runtime.  Repeat it for more
 modules.  C<*> and C<?> work as wildcards, so C<--include 'DateTime::TimeZone::*'>
-takes all of them.
+takes all of them.  An included module is bundled even when the building perl
+ships it as core, for target perls that do not.
 
 =item --exclude MODULE
 
@@ -1153,6 +1267,17 @@ Code to bundle; may be repeated (like perl C<-e>).
 Same as C<-e>, but enables all features (like perl C<-E>).
 
 =back
+
+=head1 DATA FILES
+
+A bundled module that uses C<__FILE__> sees its original path below the
+bundle's directory: in F<bin/app>, Mojo::Util's C<__FILE__> is
+F<bin/Mojo/Util.pm>.  The script's own C<__FILE__> is the bundle, so its
+errors name F<bin/app>.
+
+slimpack does not bundle the data files a module reads from beside itself.
+Copy them next to the bundle in the same layout, for example
+F<bin/Mojo/resources/html_entities.txt> for Mojo::Util.
 
 =head1 AUTHOR
 

@@ -102,6 +102,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Optimization::V1::AsyncModel::DataFormat ===
+{
+    package Google::Cloud::Optimization::V1::AsyncModel::DataFormat;
+    use constant {
+        DATA_FORMAT_UNSPECIFIED => 0,
+        JSON => 1,
+        STRING => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Optimization::V1::AsyncModel::InputConfig ===
@@ -129,7 +139,17 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: AsyncModelMetadata::State
+# Enum: Google::Cloud::Optimization::V1::AsyncModel::AsyncModelMetadata::State
+{
+    package Google::Cloud::Optimization::V1::AsyncModel::AsyncModelMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        CANCELLED => 3,
+        FAILED => 4,
+    };
+}
 our $AsyncModelMetadata_STATE_UNSPECIFIED = 0;
 our $AsyncModelMetadata_RUNNING = 1;
 our $AsyncModelMetadata_SUCCEEDED = 2;
@@ -170,6 +190,22 @@ Google::Cloud::Optimization::V1::AsyncModel - Compiled Protocol Buffers messages
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/optimization/v1/async_model.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Optimization::V1::AsyncModel::DataFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Optimization::V1::AsyncModel::DataFormat> (e.g. C<Google::Cloud::Optimization::V1::AsyncModel::DataFormat::DATA_FORMAT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Optimization::V1::AsyncModel::DataFormat::DATA_FORMAT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Optimization::V1::AsyncModel::DataFormat::JSON> => C<1>
+
+=item * C<Google::Cloud::Optimization::V1::AsyncModel::DataFormat::STRING> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -295,19 +331,21 @@ The last update time of the operation.
 
 =back
 
-=head3 Enum: AsyncModelMetadata::State
+=head3 Enum: Google::Cloud::Optimization::V1::AsyncModel::AsyncModelMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Optimization::V1::AsyncModel::AsyncModelMetadata::State> (e.g. C<Google::Cloud::Optimization::V1::AsyncModel::AsyncModelMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Optimization::V1::AsyncModel::AsyncModelMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Optimization::V1::AsyncModel::AsyncModelMetadata::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Optimization::V1::AsyncModel::AsyncModelMetadata::State::SUCCEEDED> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Optimization::V1::AsyncModel::AsyncModelMetadata::State::CANCELLED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Optimization::V1::AsyncModel::AsyncModelMetadata::State::FAILED> => C<4>
 
 =back
 

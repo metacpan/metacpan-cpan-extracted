@@ -468,6 +468,72 @@ sub is_module_spec { $_[1] =~ /\A$sub_module_spec_rx\z/o }
     unlike $out, qr/module_name_rx|sub_module_spec_rx/, 'no original global name left';
 }
 
+# ── bundle sub map: a name whose references resolve outside the bundle is
+#    frozen.  Term::ReadKey defines its own croak and goto-es &Carp::croak;
+#    Path::Tiny defines canonpath and calls File::Spec->canonpath.
+{
+    my @src = (
+        q{package App::Keys; sub croak { die "mine\n" } sub canonpath { "mine" } 1;},
+        q{package App::User; sub a1 { Carp::croak("pow") } sub a2 { File::Spec->canonpath("x//y") } sub a3 { goto &Carp::croak } 1;},
+    );
+    my (undef, undef, $subs) = collect_bundle_globals(@src);
+    ok !exists $subs->{croak},     'qualified call into a non-bundled package freezes the name';
+    ok !exists $subs->{canonpath}, 'method on a non-bundled literal class freezes the name';
+}
+
+# ── bundle sub map: a qw() import freezes the name when the exporting module
+#    is outside the bundle, and stays renameable when it is inside.
+{
+    my @src = (
+        q{package App::Keys; sub croak { die "mine\n" } sub squeakish { 42 } our @EXPORT_OK = qw(squeakish); 1;},
+        q{package App::User; use Carp qw(croak); use App::Keys qw(squeakish); sub b1 { croak "pow" } sub b2 { squeakish() } 1;},
+    );
+    my (undef, undef, $subs) = collect_bundle_globals(@src, { rename_exports => 1 });
+    ok !exists $subs->{croak},    'qw() import from a non-bundled module freezes the name';
+    ok exists $subs->{squeakish}, 'qw() import from a bundled module stays renameable';
+}
+
+# ── a package global read through regex interpolation when only the bundle
+#    map renames this file (rename_vars => 0 is the fatlib_verbatim shape):
+#    the declaration follows the map, so the read must too.
+{
+    my $src = q{package App::Rx;
+our $name_rx = qr/[A-Z_a-z]\w*/;
+sub check { return $_[0] =~ /\A$name_rx\z/ ? "yes" : "no" }
+1;};
+    my ($gmap, $glex) = collect_bundle_globals($src);
+    my $short = $gmap->{'App::Rx'}{name_rx};
+    ok $short, 'bundle map renames the package global';
+    my $out = process($src, rename_vars => 0,
+        global_rename_vars => $gmap, global_lexicals => $glex);
+    like $out, qr/our\$\Q$short\E=qr/, 'declaration follows the bundle map';
+    like $out, qr/\\A\$\Q$short\E\\z/, 'regex read follows it in step';
+    eval $out;
+    is $@, '', 'rewritten module compiles' or diag $out;
+    is App::Rx::check('Hello'), 'yes', 'match still works';
+    is App::Rx::check('9x'),    'no',  'non-match still works';
+}
+
+# ── a qualified package-global read inside qr// in another module keeps its
+#    (possibly renamed) qualifier and follows the base rename.
+{
+    my @src = (
+        q{package App::Rx2; our $name_rx = qr/[A-Z_a-z]\w*/; 1;},
+        q{package App::User2; my $anch = qr/\A$App::Rx2::name_rx\z/; sub ok_name { return $_[0] =~ $anch ? "y" : "n" } 1;},
+    );
+    my ($gmap, $glex) = collect_bundle_globals(@src);
+    my $short = $gmap->{'App::Rx2'}{name_rx};
+    my $o1 = process($src[0], rename_vars => 1,
+        global_rename_vars => $gmap, global_lexicals => $glex);
+    my $o2 = process($src[1], rename_vars => 1,
+        global_rename_vars => $gmap, global_lexicals => $glex);
+    like $o2, qr/\$App::Rx2::\Q$short\E/, 'qualified read in qr// follows the rename';
+    eval "$o1\n$o2";
+    is $@, '', 'rewritten modules compile' or diag "$o1\n$o2";
+    is App::User2::ok_name('World'), 'y', 'cross-package match still works';
+    is App::User2::ok_name('9'),     'n', 'cross-package non-match still works';
+}
+
 # `$self` / `$class` / `$file` are ordinary my-lexicals in classic OO code and
 # rename like any other variable (`my $self = shift` etc.).  They are only
 # special under Perl's 5.38+ `class` feature, where `self` is an implicit (never

@@ -75,6 +75,7 @@ perl -I../lib date.parse.holidays.t 1
 perl -I../lib date.parse.invalid.t 1
 perl -I../lib date.parse.iso.t 1
 perl -I../lib date.parse.italian.t 1
+perl -I../lib date.parse.maxlen.t 1
 perl -I../lib date.parse.misc.0.t 1
 perl -I../lib date.parse.misc.1.t 1
 perl -I../lib date.parse.mmmyyyy.first.t 1

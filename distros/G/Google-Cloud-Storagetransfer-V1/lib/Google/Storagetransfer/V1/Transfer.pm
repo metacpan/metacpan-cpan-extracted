@@ -448,22 +448,6 @@ EOF
 # === Service Client: Google::Storagetransfer::V1::Transfer::StorageTransferServiceClient ===
 package Google::Storagetransfer::V1::Transfer::StorageTransferServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Storagetransfer::V1::Transfer::StorageTransferServiceClient
-
-Client stub representing the remote C<StorageTransferService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<storagetransfer.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -693,11 +677,102 @@ Google::Storagetransfer::V1::Transfer - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Storagetransfer::V1::Transfer::StorageTransferServiceClient->new();
+    my $resp   = $client->get_google_service_account($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/storagetransfer/v1/transfer.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Storagetransfer::V1::Transfer::StorageTransferServiceClient
+
+gRPC client stub for C<google.storagetransfer.v1.StorageTransferService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Storagetransfer::V1::Transfer::StorageTransferServiceClient->new(
+        target      => 'storagetransfer.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_google_service_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.GetGoogleServiceAccount>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::GetGoogleServiceAccountRequest> object (or hashref) and returns a C<Google::Storagetransfer::V1::TransferTypes::GoogleServiceAccount> object.
+
+=item * B<create_transfer_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.CreateTransferJob>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::CreateTransferJobRequest> object (or hashref) and returns a C<Google::Storagetransfer::V1::TransferTypes::TransferJob> object.
+
+=item * B<update_transfer_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.UpdateTransferJob>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::UpdateTransferJobRequest> object (or hashref) and returns a C<Google::Storagetransfer::V1::TransferTypes::TransferJob> object.
+
+=item * B<get_transfer_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.GetTransferJob>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::GetTransferJobRequest> object (or hashref) and returns a C<Google::Storagetransfer::V1::TransferTypes::TransferJob> object.
+
+=item * B<list_transfer_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.ListTransferJobs>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::ListTransferJobsRequest> object (or hashref) and returns a C<Google::Storagetransfer::V1::Transfer::ListTransferJobsResponse> object.
+
+=item * B<pause_transfer_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.PauseTransferOperation>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::PauseTransferOperationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<resume_transfer_operation>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.ResumeTransferOperation>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::ResumeTransferOperationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<run_transfer_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.RunTransferJob>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::RunTransferJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_transfer_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.DeleteTransferJob>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::DeleteTransferJobRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_agent_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.CreateAgentPool>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::CreateAgentPoolRequest> object (or hashref) and returns a C<Google::Storagetransfer::V1::TransferTypes::AgentPool> object.
+
+=item * B<update_agent_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.UpdateAgentPool>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::UpdateAgentPoolRequest> object (or hashref) and returns a C<Google::Storagetransfer::V1::TransferTypes::AgentPool> object.
+
+=item * B<get_agent_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.GetAgentPool>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::GetAgentPoolRequest> object (or hashref) and returns a C<Google::Storagetransfer::V1::TransferTypes::AgentPool> object.
+
+=item * B<list_agent_pools>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.ListAgentPools>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::ListAgentPoolsRequest> object (or hashref) and returns a C<Google::Storagetransfer::V1::Transfer::ListAgentPoolsResponse> object.
+
+=item * B<delete_agent_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.storagetransfer.v1.StorageTransferService.DeleteAgentPool>.
+Accepts a C<Google::Storagetransfer::V1::Transfer::DeleteAgentPoolRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

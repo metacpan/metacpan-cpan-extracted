@@ -2796,6 +2796,150 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Devicesandservices::Health::V4::DataModel::HeartRateZoneType ===
+{
+    package Google::Devicesandservices::Health::V4::DataModel::HeartRateZoneType;
+    use constant {
+        HEART_RATE_ZONE_TYPE_UNSPECIFIED => 0,
+        LIGHT => 1,
+        MODERATE => 2,
+        VIGOROUS => 3,
+        PEAK => 4,
+    };
+}
+
+# === Enum: Google::Devicesandservices::Health::V4::DataModel::FoodAccessLevel ===
+{
+    package Google::Devicesandservices::Health::V4::DataModel::FoodAccessLevel;
+    use constant {
+        FOOD_ACCESS_LEVEL_UNSPECIFIED => 0,
+        FOOD_ACCESS_LEVEL_PUBLIC => 1,
+        FOOD_ACCESS_LEVEL_PRIVATE => 2,
+    };
+}
+
+# === Enum: Google::Devicesandservices::Health::V4::DataModel::MealType ===
+{
+    package Google::Devicesandservices::Health::V4::DataModel::MealType;
+    use constant {
+        MEAL_TYPE_UNSPECIFIED => 0,
+        BEFORE_BREAKFAST => 1,
+        BREAKFAST => 2,
+        BEFORE_LUNCH => 3,
+        LUNCH => 4,
+        BEFORE_DINNER => 5,
+        DINNER => 6,
+        AFTER_DINNER => 7,
+        SNACK => 8,
+        ANYTIME => 9,
+    };
+}
+
+# === Enum: Google::Devicesandservices::Health::V4::DataModel::EnergyUnit ===
+{
+    package Google::Devicesandservices::Health::V4::DataModel::EnergyUnit;
+    use constant {
+        ENERGY_UNIT_UNSPECIFIED => 0,
+        JOULE => 1,
+        KILOJOULE => 2,
+        KILOCALORIE => 3,
+        SMALL_CALORIE => 4,
+        CALORIE => 5,
+    };
+}
+
+# === Enum: Google::Devicesandservices::Health::V4::DataModel::Nutrient ===
+{
+    package Google::Devicesandservices::Health::V4::DataModel::Nutrient;
+    use constant {
+        NUTRIENT_UNSPECIFIED => 0,
+        BIOTIN => 1,
+        CAFFEINE => 2,
+        CALCIUM => 3,
+        CHLORIDE => 4,
+        CARBOHYDRATES => 5,
+        CHOLESTEROL => 6,
+        CHROMIUM => 7,
+        COPPER => 8,
+        DIETARY_FIBER => 9,
+        FOLIC_ACID => 10,
+        IODINE => 11,
+        IRON => 12,
+        MAGNESIUM => 13,
+        MANGANESE => 14,
+        MOLYBDENUM => 15,
+        MONOUNSATURATED_FAT => 16,
+        NIACIN => 17,
+        PANTOTHENIC_ACID => 18,
+        PHOSPHORUS => 19,
+        POLYUNSATURATED_FAT => 20,
+        POTASSIUM => 21,
+        PROTEIN => 22,
+        RIBOFLAVIN => 23,
+        SATURATED_FAT => 24,
+        SELENIUM => 25,
+        SODIUM => 26,
+        SUGAR => 27,
+        THIAMIN => 28,
+        TRANS_FAT => 29,
+        UNSATURATED_FAT => 30,
+        VITAMIN_A => 31,
+        VITAMIN_B12 => 32,
+        VITAMIN_B6 => 33,
+        VITAMIN_C => 34,
+        VITAMIN_D => 35,
+        VITAMIN_E => 36,
+        VITAMIN_K => 37,
+        ZINC => 38,
+        FOLATE => 39,
+    };
+}
+
+# === Enum: Google::Devicesandservices::Health::V4::DataModel::WeightUnit ===
+{
+    package Google::Devicesandservices::Health::V4::DataModel::WeightUnit;
+    use constant {
+        WEIGHT_UNIT_UNSPECIFIED => 0,
+        GRAM => 1,
+        KILOGRAM => 2,
+        OUNCE => 3,
+        POUND => 4,
+        STONE => 5,
+        MILLIGRAM => 6,
+        MICROGRAM => 7,
+        NANOGRAM => 8,
+    };
+}
+
+# === Enum: Google::Devicesandservices::Health::V4::DataModel::VolumeUnit ===
+{
+    package Google::Devicesandservices::Health::V4::DataModel::VolumeUnit;
+    use constant {
+        VOLUME_UNIT_UNSPECIFIED => 0,
+        CUP_IMPERIAL => 1,
+        CUP_US => 2,
+        FLUID_OUNCE_IMPERIAL => 3,
+        FLUID_OUNCE_US => 4,
+        LITER => 5,
+        MILLILITER => 6,
+        PINT_IMPERIAL => 7,
+        PINT_US => 8,
+    };
+}
+
+# === Enum: Google::Devicesandservices::Health::V4::DataModel::OvulationTestResult ===
+{
+    package Google::Devicesandservices::Health::V4::DataModel::OvulationTestResult;
+    use constant {
+        OVULATION_TEST_RESULT_UNSPECIFIED => 0,
+        NEGATIVE => 1,
+        LUTEINIZING_HORMONE_SURGE => 2,
+        ESTROGEN_SURGE => 3,
+        POSITIVE => 4,
+        INDETERMINATE => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Devicesandservices::Health::V4::DataModel::ActiveZoneMinutes ===
@@ -2804,7 +2948,16 @@ EOF
     # Field: heart_rate_zone Type: 14 (.google.devicesandservices.health.v4.ActiveZoneMinutes.HeartRateZone)
     # Field: active_zone_minutes Type: 3 ()
 
-# Enum: ActiveZoneMinutes::HeartRateZone
+# Enum: Google::Devicesandservices::Health::V4::DataModel::ActiveZoneMinutes::HeartRateZone
+{
+    package Google::Devicesandservices::Health::V4::DataModel::ActiveZoneMinutes::HeartRateZone;
+    use constant {
+        HEART_RATE_ZONE_UNSPECIFIED => 0,
+        FAT_BURN => 1,
+        CARDIO => 2,
+        PEAK => 3,
+    };
+}
 our $ActiveZoneMinutes_HEART_RATE_ZONE_UNSPECIFIED = 0;
 our $ActiveZoneMinutes_FAT_BURN = 1;
 our $ActiveZoneMinutes_CARDIO = 2;
@@ -2821,7 +2974,16 @@ our $ActiveZoneMinutes_PEAK = 3;
     # Field: interval Type: 11 (.google.devicesandservices.health.v4.ObservationTimeInterval)
     # Field: active_minutes_by_activity_level Type: 11 (.google.devicesandservices.health.v4.ActiveMinutes.ActiveMinutesByActivityLevel)
 
-# Enum: ActiveMinutes::ActivityLevel
+# Enum: Google::Devicesandservices::Health::V4::DataModel::ActiveMinutes::ActivityLevel
+{
+    package Google::Devicesandservices::Health::V4::DataModel::ActiveMinutes::ActivityLevel;
+    use constant {
+        ACTIVITY_LEVEL_UNSPECIFIED => 0,
+        LIGHT => 1,
+        MODERATE => 2,
+        VIGOROUS => 3,
+    };
+}
 our $ActiveMinutes_ACTIVITY_LEVEL_UNSPECIFIED = 0;
 our $ActiveMinutes_LIGHT = 1;
 our $ActiveMinutes_MODERATE = 2;
@@ -2836,7 +2998,17 @@ our $ActiveMinutes_VIGOROUS = 3;
     # Field: interval Type: 11 (.google.devicesandservices.health.v4.ObservationTimeInterval)
     # Field: activity_level_type Type: 14 (.google.devicesandservices.health.v4.ActivityLevel.ActivityLevelType)
 
-# Enum: ActivityLevel::ActivityLevelType
+# Enum: Google::Devicesandservices::Health::V4::DataModel::ActivityLevel::ActivityLevelType
+{
+    package Google::Devicesandservices::Health::V4::DataModel::ActivityLevel::ActivityLevelType;
+    use constant {
+        ACTIVITY_LEVEL_TYPE_UNSPECIFIED => 0,
+        SEDENTARY => 1,
+        LIGHTLY_ACTIVE => 2,
+        MODERATELY_ACTIVE => 3,
+        VERY_ACTIVE => 4,
+    };
+}
 our $ActivityLevel_ACTIVITY_LEVEL_TYPE_UNSPECIFIED = 0;
 our $ActivityLevel_SEDENTARY = 1;
 our $ActivityLevel_LIGHTLY_ACTIVE = 2;
@@ -2873,7 +3045,30 @@ our $ActivityLevel_VERY_ACTIVE = 4;
     # Field: measurement_location Type: 14 (.google.devicesandservices.health.v4.CoreBodyTemperature.MeasurementLocation)
     # Field: id Type: 9 ()
 
-# Enum: CoreBodyTemperature::MeasurementLocation
+# Enum: Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation
+{
+    package Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation;
+    use constant {
+        MEASUREMENT_LOCATION_UNSPECIFIED => 0,
+        OTHER => 1,
+        ARMPIT => 2,
+        BODY => 3,
+        EAR => 4,
+        FINGER => 5,
+        GASTRO_INTESTINAL => 6,
+        MOUTH => 7,
+        RECTUM => 8,
+        TOE => 9,
+        EAR_DRUM => 10,
+        TEMPORAL_ARTERY => 11,
+        FOREHEAD => 12,
+        URINARY_BLADDER => 13,
+        NASAL => 14,
+        NASOPHARYNGEAL => 15,
+        WRIST => 16,
+        VAGINA => 17,
+    };
+}
 our $CoreBodyTemperature_MEASUREMENT_LOCATION_UNSPECIFIED = 0;
 our $CoreBodyTemperature_OTHER = 1;
 our $CoreBodyTemperature_ARMPIT = 2;
@@ -2950,7 +3145,19 @@ our $CoreBodyTemperature_VAGINA = 17;
     # Field: cardio_fitness_level Type: 14 (.google.devicesandservices.health.v4.DailyVO2Max.CardioFitnessLevel)
     # Field: vo2_max_covariance Type: 1 ()
 
-# Enum: DailyVO2Max::CardioFitnessLevel
+# Enum: Google::Devicesandservices::Health::V4::DataModel::DailyVO2Max::CardioFitnessLevel
+{
+    package Google::Devicesandservices::Health::V4::DataModel::DailyVO2Max::CardioFitnessLevel;
+    use constant {
+        CARDIO_FITNESS_LEVEL_UNSPECIFIED => 0,
+        POOR => 1,
+        FAIR => 2,
+        AVERAGE => 3,
+        GOOD => 4,
+        VERY_GOOD => 5,
+        EXCELLENT => 6,
+    };
+}
 our $DailyVO2Max_CARDIO_FITNESS_LEVEL_UNSPECIFIED = 0;
 our $DailyVO2Max_POOR = 1;
 our $DailyVO2Max_FAIR = 2;
@@ -2979,7 +3186,20 @@ our $DailyVO2Max_EXCELLENT = 6;
     # Field: lead_number Type: 5 ()
     # Field: medical_device_info Type: 11 (.google.devicesandservices.health.v4.MedicalDeviceInfo)
 
-# Enum: Electrocardiogram::ResultClassification
+# Enum: Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification
+{
+    package Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification;
+    use constant {
+        RESULT_CLASSIFICATION_UNSPECIFIED => 0,
+        NORMAL_SINUS_RHYTHM => 1,
+        ATRIAL_FIBRILLATION => 2,
+        INCONCLUSIVE => 3,
+        INCONCLUSIVE_HIGH_HEART_RATE => 4,
+        INCONCLUSIVE_LOW_HEART_RATE => 5,
+        UNREADABLE => 6,
+        NOT_ANALYZED => 7,
+    };
+}
 our $Electrocardiogram_RESULT_CLASSIFICATION_UNSPECIFIED = 0;
 our $Electrocardiogram_NORMAL_SINUS_RHYTHM = 1;
 our $Electrocardiogram_ATRIAL_FIBRILLATION = 2;
@@ -3004,7 +3224,194 @@ our $Electrocardiogram_NOT_ANALYZED = 7;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Exercise::ExerciseType
+# Enum: Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType
+{
+    package Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType;
+    use constant {
+        EXERCISE_TYPE_UNSPECIFIED => 0,
+        AEROBIC_WORKOUT => 13,
+        ARCHERY => 47,
+        ASSAULT_BIKE => 164,
+        BACKPACKING => 181,
+        BADMINTON => 48,
+        BALLET => 103,
+        BALLROOM_DANCE => 156,
+        BARRE_CLASS => 49,
+        BASEBALL => 50,
+        BASKETBALL => 51,
+        BIKING => 3,
+        BILLIARDS => 180,
+        BODY_WEIGHT => 149,
+        BOOTCAMP => 14,
+        BOWLING => 52,
+        BOXING => 53,
+        BREAKDANCING => 157,
+        CALISTHENICS => 54,
+        CANOEING => 15,
+        CARDIO_SCULPT => 129,
+        CARDIO_WORKOUT => 140,
+        CARPENTRY => 108,
+        CHEERLEADING => 165,
+        CIRCUIT_TRAINING => 16,
+        CLEANING => 105,
+        CLIMBING => 55,
+        CORE_TRAINING => 17,
+        CRICKET => 56,
+        CROQUET => 111,
+        CROSS_COUNTRY_SKI => 18,
+        CROSS_TRAINING => 57,
+        CROSSFIT => 19,
+        CURLING => 58,
+        DANCING => 20,
+        DIVING => 59,
+        ELECTRIC_BIKE => 152,
+        ELECTRIC_SCOOTER => 168,
+        ELLIPTICAL => 21,
+        EQUESTRIAN_SPORTS => 60,
+        EXERCISE_CLASS => 61,
+        FENCING => 62,
+        FIELD_HOCKEY => 113,
+        FISHING => 63,
+        FITNESS_GAMING => 64,
+        FOILING => 175,
+        FOOTBALL_AMERICAN => 65,
+        FOOTBALL_AUSTRALIAN => 66,
+        FREE_WEIGHTS => 148,
+        FRISBEE_PLAYING_GENERAL => 67,
+        FUNCTIONAL_STRENGTH_TRAINING => 68,
+        GARDENING => 107,
+        GOLF => 22,
+        GYMNASTICS => 69,
+        HANDBALL => 70,
+        HAND_CYCLING => 71,
+        HIIT => 9,
+        HIKING => 5,
+        HIP_HOP => 158,
+        HOCKEY => 72,
+        HOEING => 109,
+        HOUSEHOLD_CHORES => 137,
+        HUNTING => 73,
+        ICE_SKATING => 127,
+        INCLINE_RUN => 142,
+        INCLINE_WALK => 146,
+        INDOOR_CLIMBING => 23,
+        INTERVAL_WORKOUT => 24,
+        JAZZ_DANCE => 154,
+        JIU_JITSU => 160,
+        JUMPING_ROPE => 74,
+        KARATE => 159,
+        KAYAKING => 25,
+        KICKBOXING => 26,
+        KITESURFING => 172,
+        LACROSSE => 75,
+        MARTIAL_ARTS => 27,
+        MEDITATE => 28,
+        MODERN_DANCE => 153,
+        MOTOCROSS => 114,
+        MOTORCYCLE => 121,
+        MOUNTAIN_BIKE => 128,
+        MOWING_LAWN => 106,
+        MUAY_THAI => 162,
+        MULTISPORT => 76,
+        MUSICAL_PERFORMANCE => 163,
+        NORDIC_WALKING => 145,
+        ORIENTEERING => 115,
+        OTHER => 12,
+        OUTDOOR_BIKE => 29,
+        OUTDOOR_WORKOUT => 30,
+        PADDLEBOARDING => 31,
+        PADEL => 176,
+        PAINTING => 170,
+        PARAGLIDING => 78,
+        PARKOUR => 166,
+        PICKELBALL => 79,
+        PILATES => 7,
+        POLO => 116,
+        POWERLIFTING => 32,
+        POWER_WALKING => 143,
+        RACKET_SPORTS => 169,
+        RACQUETBALL => 80,
+        RESISTANCE_BANDS => 151,
+        ROCK_CLIMBING => 123,
+        ROLLERBLADING => 33,
+        ROLLER_SKATING => 118,
+        ROWING => 81,
+        ROWING_MACHINE => 34,
+        RUCKING => 144,
+        RUGBY => 82,
+        RUNNING => 1,
+        SAILING => 83,
+        SCOOTERING => 167,
+        SCUBA_DIVING => 84,
+        SHOOTING => 104,
+        SHOVELING => 171,
+        SKATEBOARDING => 117,
+        SKATING => 35,
+        SKIING => 36,
+        SKYDIVING => 182,
+        SNORKELING => 37,
+        SNOWBOARDING => 38,
+        SNOWMOBILING => 179,
+        SNOWSHOEING => 85,
+        SNOW_SPORT => 86,
+        SOCCER => 87,
+        SOFTBALL => 88,
+        SPEED_SKATING => 178,
+        SPINNING => 39,
+        SPORT => 40,
+        SQUASH => 89,
+        STAIRCLIMBER => 41,
+        STATIONARY_BIKE => 139,
+        STEP_TRAINING => 90,
+        STRENGTH_TRAINING => 11,
+        STRETCHING => 42,
+        STROLLER_WALK => 122,
+        SURFING => 43,
+        SWIMMING => 4,
+        SWIMMING_OPEN_WATER => 91,
+        SWIMMING_POOL => 101,
+        SYNCHRONIZED_SWIMMING => 177,
+        TABATA_WORKOUT => 130,
+        TABLE_TENNIS => 92,
+        TAEKWONDO => 161,
+        TAI_CHI => 93,
+        TANGO => 155,
+        TENNIS => 44,
+        TRACK_AND_FIELD => 94,
+        TRAIL_RUN => 141,
+        TRAMPOLINE => 119,
+        TREADMILL => 45,
+        TREADMILL_WALK => 138,
+        TRX => 131,
+        ULTIMATE_FRISBEE => 112,
+        UNICYCLING => 102,
+        VOLLEYBALL => 95,
+        VOLLEYBALL_BEACH => 120,
+        WAKEBOARDING => 173,
+        WALKING => 2,
+        WALK_WITH_WEIGHTS => 147,
+        WATER_AEROBICS => 96,
+        WATER_JOGGING => 126,
+        WATER_POLO => 97,
+        WATER_SKIING => 124,
+        WATER_SPORT => 98,
+        WATER_VOLLEYBALL => 125,
+        WEEDING => 110,
+        WEIGHTLIFTING => 10,
+        WEIGHT_MACHINES => 150,
+        WEIGHTS => 46,
+        WHEELCHAIR => 99,
+        WINDSURFING => 174,
+        WORKOUT => 8,
+        WRESTLING => 100,
+        YOGA => 6,
+        YOGA_BIKRAM => 132,
+        YOGA_HATHA => 133,
+        YOGA_POWER => 134,
+        YOGA_VINYASA => 135,
+        ZUMBA => 136,
+    };
+}
 our $Exercise_EXERCISE_TYPE_UNSPECIFIED = 0;
 our $Exercise_AEROBIC_WORKOUT = 13;
 our $Exercise_ARCHERY = 47;
@@ -3365,12 +3772,32 @@ our $Exercise_ZUMBA = 136;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: short_awakenings Type: 11 (.google.devicesandservices.health.v4.Sleep.SleepStage)
 
-# Enum: Sleep::SleepType
+# Enum: Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepType
+{
+    package Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepType;
+    use constant {
+        SLEEP_TYPE_UNSPECIFIED => 0,
+        CLASSIC => 1,
+        STAGES => 2,
+    };
+}
 our $Sleep_SLEEP_TYPE_UNSPECIFIED = 0;
 our $Sleep_CLASSIC = 1;
 our $Sleep_STAGES = 2;
 
-# Enum: Sleep::SleepStageType
+# Enum: Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepStageType
+{
+    package Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepStageType;
+    use constant {
+        SLEEP_STAGE_TYPE_UNSPECIFIED => 0,
+        AWAKE => 1,
+        LIGHT => 2,
+        DEEP => 3,
+        REM => 4,
+        ASLEEP => 5,
+        RESTLESS => 6,
+    };
+}
 our $Sleep_SLEEP_STAGE_TYPE_UNSPECIFIED = 0;
 our $Sleep_AWAKE = 1;
 our $Sleep_LIGHT = 2;
@@ -3394,7 +3821,17 @@ our $Sleep_RESTLESS = 6;
     # Field: swim_stroke_type Type: 14 (.google.devicesandservices.health.v4.SwimLengthsData.SwimStrokeType)
     # Field: stroke_count Type: 3 ()
 
-# Enum: SwimLengthsData::SwimStrokeType
+# Enum: Google::Devicesandservices::Health::V4::DataModel::SwimLengthsData::SwimStrokeType
+{
+    package Google::Devicesandservices::Health::V4::DataModel::SwimLengthsData::SwimStrokeType;
+    use constant {
+        SWIM_STROKE_TYPE_UNSPECIFIED => 0,
+        FREESTYLE => 1,
+        BACKSTROKE => 2,
+        BREASTSTROKE => 3,
+        BUTTERFLY => 4,
+    };
+}
 our $SwimLengthsData_SWIM_STROKE_TYPE_UNSPECIFIED = 0;
 our $SwimLengthsData_FREESTYLE = 1;
 our $SwimLengthsData_BACKSTROKE = 2;
@@ -3424,7 +3861,24 @@ our $SwimLengthsData_BUTTERFLY = 4;
     # Field: vo2_max Type: 1 ()
     # Field: measurement_method Type: 14 (.google.devicesandservices.health.v4.VO2Max.MeasurementMethod)
 
-# Enum: VO2Max::MeasurementMethod
+# Enum: Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod
+{
+    package Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod;
+    use constant {
+        MEASUREMENT_METHOD_UNSPECIFIED => 0,
+        FITBIT_RUN => 1,
+        GOOGLE_DEMOGRAPHIC => 2,
+        COOPER_TEST => 3,
+        HEART_RATE_RATIO => 4,
+        METABOLIC_CART => 5,
+        MULTISTAGE_FITNESS_TEST => 6,
+        ROCKPORT_FITNESS_TEST => 7,
+        MAX_EXERCISE => 8,
+        PREDICTION_SUB_MAX_EXERCISE => 9,
+        PREDICTION_NON_EXERCISE => 10,
+        OTHER => 11,
+    };
+}
 our $VO2Max_MEASUREMENT_METHOD_UNSPECIFIED = 0;
 our $VO2Max_FITBIT_RUN = 1;
 our $VO2Max_GOOGLE_DEMOGRAPHIC = 2;
@@ -3458,20 +3912,51 @@ our $VO2Max_OTHER = 11;
     # Field: specimen Type: 14 (.google.devicesandservices.health.v4.BloodGlucose.Specimen)
     # Field: notes Type: 9 ()
 
-# Enum: BloodGlucose::MeasurementSource
+# Enum: Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementSource
+{
+    package Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementSource;
+    use constant {
+        MEASUREMENT_SOURCE_UNSPECIFIED => 0,
+        SELF_MONITORING_BLOOD_GLUCOSE => 1,
+        CONTINUOUS_GLUCOSE_MONITORING => 2,
+        LAB_TEST => 3,
+    };
+}
 our $BloodGlucose_MEASUREMENT_SOURCE_UNSPECIFIED = 0;
 our $BloodGlucose_SELF_MONITORING_BLOOD_GLUCOSE = 1;
 our $BloodGlucose_CONTINUOUS_GLUCOSE_MONITORING = 2;
 our $BloodGlucose_LAB_TEST = 3;
 
-# Enum: BloodGlucose::MealType
+# Enum: Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MealType
+{
+    package Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MealType;
+    use constant {
+        MEAL_TYPE_UNSPECIFIED => 0,
+        BREAKFAST => 1,
+        LUNCH => 2,
+        DINNER => 3,
+        SNACK => 4,
+    };
+}
 our $BloodGlucose_MEAL_TYPE_UNSPECIFIED = 0;
 our $BloodGlucose_BREAKFAST = 1;
 our $BloodGlucose_LUNCH = 2;
 our $BloodGlucose_DINNER = 3;
 our $BloodGlucose_SNACK = 4;
 
-# Enum: BloodGlucose::MeasurementTiming
+# Enum: Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementTiming
+{
+    package Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementTiming;
+    use constant {
+        MEASUREMENT_TIMING_UNSPECIFIED => 0,
+        AFTER_MEAL => 1,
+        BEFORE_MEAL => 2,
+        FASTING => 3,
+        GENERAL => 4,
+        BEFORE_BED => 5,
+        OVER_NIGHT => 6,
+    };
+}
 our $BloodGlucose_MEASUREMENT_TIMING_UNSPECIFIED = 0;
 our $BloodGlucose_AFTER_MEAL = 1;
 our $BloodGlucose_BEFORE_MEAL = 2;
@@ -3480,7 +3965,19 @@ our $BloodGlucose_GENERAL = 4;
 our $BloodGlucose_BEFORE_BED = 5;
 our $BloodGlucose_OVER_NIGHT = 6;
 
-# Enum: BloodGlucose::Specimen
+# Enum: Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::Specimen
+{
+    package Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::Specimen;
+    use constant {
+        SPECIMEN_UNSPECIFIED => 0,
+        CAPILLARY_BLOOD => 1,
+        INTERSTITIAL_FLUID => 2,
+        PLASMA => 3,
+        SERUM => 4,
+        TEARS => 5,
+        WHOLE_BLOOD => 6,
+    };
+}
 our $BloodGlucose_SPECIMEN_UNSPECIFIED = 0;
 our $BloodGlucose_CAPILLARY_BLOOD = 1;
 our $BloodGlucose_INTERSTITIAL_FLUID = 2;
@@ -3525,7 +4022,78 @@ our $BloodGlucose_WHOLE_BLOOD = 6;
     # Field: sample_time Type: 11 (.google.devicesandservices.health.v4.ObservationSampleTime)
     # Field: symptoms Type: 14 (.google.devicesandservices.health.v4.Symptoms.SymptomValue)
 
-# Enum: Symptoms::SymptomValue
+# Enum: Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue
+{
+    package Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue;
+    use constant {
+        SYMPTOM_VALUE_UNSPECIFIED => 0,
+        CRAMPS => 1,
+        HEADACHE => 2,
+        TENDER_BREASTS => 3,
+        ACNE => 4,
+        SICK => 5,
+        BLOATED => 6,
+        HOT_FLASHES => 7,
+        PMS => 8,
+        COUGH => 9,
+        FEVER => 10,
+        DIFFICULTY_BREATHING => 11,
+        BACK_PAIN => 12,
+        SHAKINESS => 13,
+        HUNGER => 14,
+        SWEATING => 15,
+        ANXIETY => 16,
+        THIRST => 17,
+        FREQUENT_URINATION => 18,
+        BLURRED_VISION => 19,
+        OTHER => 20,
+        SEX_DRIVE_HIGH => 21,
+        SEX_DRIVE_MEDIUM => 22,
+        SEX_DRIVE_LOW => 23,
+        HEART_PALPITATIONS => 24,
+        FAINTING => 25,
+        CHEST_PAIN => 26,
+        FATIGUE => 27,
+        CONFUSION => 28,
+        DIZZINESS => 29,
+        ABDOMINAL_PAIN => 30,
+        BLADDER_LEAKS => 31,
+        BLEEDING_GUMS => 32,
+        BRAIN_FOG => 33,
+        BURNING_MOUTH => 34,
+        CONSTIPATION => 35,
+        CRAVINGS => 36,
+        DECREASED_APPETITE => 37,
+        DIARRHEA => 38,
+        DRAWING_PAIN => 39,
+        DRY_EYES => 40,
+        DRY_HAIR => 41,
+        DRY_SKIN => 42,
+        EXHAUSTION => 43,
+        FEEL_GOOD => 44,
+        FOOD_AVERSIONS => 45,
+        HAIR_LOSS => 46,
+        HEARTBURN => 47,
+        HYPERPIGMENTATION => 48,
+        INCREASED_APPETITE => 49,
+        INCREASED_APPETITE_V2 => 50,
+        INSOMNIA => 51,
+        JOINT_PAIN => 52,
+        LEG_CRAMPS => 53,
+        MILKY_NIPPLE_DISCHARGE => 54,
+        NAUSEA => 55,
+        NIGHT_SWEATS => 56,
+        NORMAL_DIGESTION => 57,
+        NORMAL_STOOL => 58,
+        PERINEUM_PAIN => 59,
+        SLEEPINESS => 60,
+        STRETCH_MARKS => 61,
+        SWELLING => 62,
+        VAGINAL_DRYNESS => 63,
+        VAGINAL_ITCHING => 64,
+        VOMITING => 65,
+    };
+}
 our $Symptoms_SYMPTOM_VALUE_UNSPECIFIED = 0;
 our $Symptoms_CRAMPS = 1;
 our $Symptoms_HEADACHE = 2;
@@ -3599,7 +4167,81 @@ our $Symptoms_VOMITING = 65;
     # Field: moods Type: 14 (.google.devicesandservices.health.v4.Moods.Mood)
     # Field: valences Type: 14 (.google.devicesandservices.health.v4.Moods.Valence)
 
-# Enum: Moods::Mood
+# Enum: Google::Devicesandservices::Health::V4::DataModel::Moods::Mood
+{
+    package Google::Devicesandservices::Health::V4::DataModel::Moods::Mood;
+    use constant {
+        MOOD_UNSPECIFIED => 0,
+        AMAZED => 1,
+        AMUSED => 2,
+        ANGRY => 3,
+        ANNOYED => 4,
+        ANXIOUS => 5,
+        HAPPY => 6,
+        CONTENT => 7,
+        SAD => 8,
+        WORRIED => 9,
+        FRUSTRATED => 10,
+        EXCITED => 11,
+        CALM => 12,
+        STRESSED => 13,
+        ASHAMED => 14,
+        BRAVE => 15,
+        CONFIDENT => 16,
+        DISAPPOINTED => 17,
+        DISCOURAGED => 18,
+        DISGUSTED => 19,
+        DRAINED => 20,
+        EMBARRASSED => 21,
+        GRATEFUL => 22,
+        GUILTY => 23,
+        HOPEFUL => 24,
+        HOPELESS => 25,
+        INDIFFERENT => 26,
+        IRRITATED => 27,
+        JEALOUS => 28,
+        JOYFUL => 29,
+        LONELY => 30,
+        OVERWHELMED => 31,
+        PASSIONATE => 32,
+        PEACEFUL => 33,
+        PROUD => 34,
+        RELIEVED => 35,
+        SATISFIED => 36,
+        SCARED => 37,
+        SURPRISED => 38,
+        ENERGIZED => 39,
+        FATIGUED => 40,
+        VERY_CALM => 41,
+        VERY_STRESSED => 42,
+        NEUTRAL => 43,
+        AFRAID => 44,
+        HURTING => 45,
+        BORED => 46,
+        BITTER => 47,
+        ENVIOUS => 48,
+        CONFUSED => 49,
+        CURIOUS => 50,
+        AWESTRUCK => 51,
+        INSPIRED => 52,
+        LONGING => 53,
+        ACCOMPLISHED => 54,
+        LOVING => 55,
+        COMPASSIONATE => 56,
+        DEPRESSED => 57,
+        GOOD => 58,
+        LOW_ENERGY => 59,
+        OBSESSIVE_THOUGHTS => 60,
+        PANIC => 61,
+        PLAYFUL => 62,
+        PLEASED => 63,
+        SENSITIVE => 64,
+        SLEEPY => 65,
+        SWINGS => 66,
+        UNHAPPY => 67,
+        VERY_SELF_CRITICAL => 68,
+    };
+}
 our $Moods_MOOD_UNSPECIFIED = 0;
 our $Moods_AMAZED = 1;
 our $Moods_AMUSED = 2;
@@ -3670,7 +4312,16 @@ our $Moods_SWINGS = 66;
 our $Moods_UNHAPPY = 67;
 our $Moods_VERY_SELF_CRITICAL = 68;
 
-# Enum: Moods::Valence
+# Enum: Google::Devicesandservices::Health::V4::DataModel::Moods::Valence
+{
+    package Google::Devicesandservices::Health::V4::DataModel::Moods::Valence;
+    use constant {
+        VALENCE_UNSPECIFIED => 0,
+        UNPLEASANT => 1,
+        BASELINE => 2,
+        PLEASANT => 3,
+    };
+}
 our $Moods_VALENCE_UNSPECIFIED = 0;
 our $Moods_UNPLEASANT = 1;
 our $Moods_BASELINE = 2;
@@ -3712,6 +4363,248 @@ Auto-generated L<Protobuf> message classes compiled from C<google/devicesandserv
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Devicesandservices::Health::V4::DataModel::HeartRateZoneType
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::HeartRateZoneType> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::HeartRateZoneType::HEART_RATE_ZONE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::HeartRateZoneType::HEART_RATE_ZONE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::HeartRateZoneType::LIGHT> => C<1>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::HeartRateZoneType::MODERATE> => C<2>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::HeartRateZoneType::VIGOROUS> => C<3>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::HeartRateZoneType::PEAK> => C<4>
+
+=back
+
+=head2 Google::Devicesandservices::Health::V4::DataModel::FoodAccessLevel
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::FoodAccessLevel> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::FoodAccessLevel::FOOD_ACCESS_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::FoodAccessLevel::FOOD_ACCESS_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::FoodAccessLevel::FOOD_ACCESS_LEVEL_PUBLIC> => C<1>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::FoodAccessLevel::FOOD_ACCESS_LEVEL_PRIVATE> => C<2>
+
+=back
+
+=head2 Google::Devicesandservices::Health::V4::DataModel::MealType
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::MealType> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::MealType::MEAL_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::MealType::MEAL_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::MealType::BEFORE_BREAKFAST> => C<1>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::MealType::BREAKFAST> => C<2>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::MealType::BEFORE_LUNCH> => C<3>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::MealType::LUNCH> => C<4>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::MealType::BEFORE_DINNER> => C<5>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::MealType::DINNER> => C<6>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::MealType::AFTER_DINNER> => C<7>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::MealType::SNACK> => C<8>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::MealType::ANYTIME> => C<9>
+
+=back
+
+=head2 Google::Devicesandservices::Health::V4::DataModel::EnergyUnit
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::EnergyUnit> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::EnergyUnit::ENERGY_UNIT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::EnergyUnit::ENERGY_UNIT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::EnergyUnit::JOULE> => C<1>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::EnergyUnit::KILOJOULE> => C<2>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::EnergyUnit::KILOCALORIE> => C<3>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::EnergyUnit::SMALL_CALORIE> => C<4>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::EnergyUnit::CALORIE> => C<5>
+
+=back
+
+=head2 Google::Devicesandservices::Health::V4::DataModel::Nutrient
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::Nutrient> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::NUTRIENT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::NUTRIENT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::BIOTIN> => C<1>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::CAFFEINE> => C<2>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::CALCIUM> => C<3>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::CHLORIDE> => C<4>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::CARBOHYDRATES> => C<5>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::CHOLESTEROL> => C<6>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::CHROMIUM> => C<7>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::COPPER> => C<8>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::DIETARY_FIBER> => C<9>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::FOLIC_ACID> => C<10>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::IODINE> => C<11>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::IRON> => C<12>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::MAGNESIUM> => C<13>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::MANGANESE> => C<14>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::MOLYBDENUM> => C<15>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::MONOUNSATURATED_FAT> => C<16>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::NIACIN> => C<17>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::PANTOTHENIC_ACID> => C<18>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::PHOSPHORUS> => C<19>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::POLYUNSATURATED_FAT> => C<20>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::POTASSIUM> => C<21>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::PROTEIN> => C<22>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::RIBOFLAVIN> => C<23>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::SATURATED_FAT> => C<24>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::SELENIUM> => C<25>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::SODIUM> => C<26>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::SUGAR> => C<27>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::THIAMIN> => C<28>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::TRANS_FAT> => C<29>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::UNSATURATED_FAT> => C<30>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::VITAMIN_A> => C<31>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::VITAMIN_B12> => C<32>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::VITAMIN_B6> => C<33>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::VITAMIN_C> => C<34>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::VITAMIN_D> => C<35>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::VITAMIN_E> => C<36>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::VITAMIN_K> => C<37>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::ZINC> => C<38>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Nutrient::FOLATE> => C<39>
+
+=back
+
+=head2 Google::Devicesandservices::Health::V4::DataModel::WeightUnit
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::WeightUnit> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::WeightUnit::WEIGHT_UNIT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::WeightUnit::WEIGHT_UNIT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::WeightUnit::GRAM> => C<1>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::WeightUnit::KILOGRAM> => C<2>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::WeightUnit::OUNCE> => C<3>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::WeightUnit::POUND> => C<4>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::WeightUnit::STONE> => C<5>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::WeightUnit::MILLIGRAM> => C<6>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::WeightUnit::MICROGRAM> => C<7>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::WeightUnit::NANOGRAM> => C<8>
+
+=back
+
+=head2 Google::Devicesandservices::Health::V4::DataModel::VolumeUnit
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::VolumeUnit> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::VolumeUnit::VOLUME_UNIT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VolumeUnit::VOLUME_UNIT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VolumeUnit::CUP_IMPERIAL> => C<1>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VolumeUnit::CUP_US> => C<2>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VolumeUnit::FLUID_OUNCE_IMPERIAL> => C<3>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VolumeUnit::FLUID_OUNCE_US> => C<4>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VolumeUnit::LITER> => C<5>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VolumeUnit::MILLILITER> => C<6>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VolumeUnit::PINT_IMPERIAL> => C<7>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VolumeUnit::PINT_US> => C<8>
+
+=back
+
+=head2 Google::Devicesandservices::Health::V4::DataModel::OvulationTestResult
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::OvulationTestResult> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::OvulationTestResult::OVULATION_TEST_RESULT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::OvulationTestResult::OVULATION_TEST_RESULT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::OvulationTestResult::NEGATIVE> => C<1>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::OvulationTestResult::LUTEINIZING_HORMONE_SURGE> => C<2>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::OvulationTestResult::ESTROGEN_SURGE> => C<3>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::OvulationTestResult::POSITIVE> => C<4>
+
+=item * C<Google::Devicesandservices::Health::V4::DataModel::OvulationTestResult::INDETERMINATE> => C<5>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Devicesandservices::Health::V4::DataModel::ActiveZoneMinutes
@@ -3747,17 +4640,19 @@ Note: active_zone_minutes equals to 1 for low intensity (fat burn) zones or
 
 =back
 
-=head3 Enum: ActiveZoneMinutes::HeartRateZone
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::ActiveZoneMinutes::HeartRateZone
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::ActiveZoneMinutes::HeartRateZone> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::ActiveZoneMinutes::HeartRateZone::HEART_RATE_ZONE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HEART_RATE_ZONE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActiveZoneMinutes::HeartRateZone::HEART_RATE_ZONE_UNSPECIFIED> => C<0>
 
-=item * C<FAT_BURN> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActiveZoneMinutes::HeartRateZone::FAT_BURN> => C<1>
 
-=item * C<CARDIO> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActiveZoneMinutes::HeartRateZone::CARDIO> => C<2>
 
-=item * C<PEAK> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActiveZoneMinutes::HeartRateZone::PEAK> => C<3>
 
 =back
 
@@ -3816,17 +4711,19 @@ level is allowed.
 
 =back
 
-=head3 Enum: ActiveMinutes::ActivityLevel
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::ActiveMinutes::ActivityLevel
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::ActiveMinutes::ActivityLevel> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::ActiveMinutes::ActivityLevel::ACTIVITY_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTIVITY_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActiveMinutes::ActivityLevel::ACTIVITY_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<LIGHT> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActiveMinutes::ActivityLevel::LIGHT> => C<1>
 
-=item * C<MODERATE> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActiveMinutes::ActivityLevel::MODERATE> => C<2>
 
-=item * C<VIGOROUS> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActiveMinutes::ActivityLevel::VIGOROUS> => C<3>
 
 =back
 
@@ -3873,19 +4770,21 @@ Required. Activity level type in the given time interval.
 
 =back
 
-=head3 Enum: ActivityLevel::ActivityLevelType
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::ActivityLevel::ActivityLevelType
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::ActivityLevel::ActivityLevelType> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::ActivityLevel::ActivityLevelType::ACTIVITY_LEVEL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTIVITY_LEVEL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActivityLevel::ActivityLevelType::ACTIVITY_LEVEL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SEDENTARY> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActivityLevel::ActivityLevelType::SEDENTARY> => C<1>
 
-=item * C<LIGHTLY_ACTIVE> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActivityLevel::ActivityLevelType::LIGHTLY_ACTIVE> => C<2>
 
-=item * C<MODERATELY_ACTIVE> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActivityLevel::ActivityLevelType::MODERATELY_ACTIVE> => C<3>
 
-=item * C<VERY_ACTIVE> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::ActivityLevel::ActivityLevelType::VERY_ACTIVE> => C<4>
 
 =back
 
@@ -4039,45 +4938,47 @@ Optional. The unique identifier of the core body temperature measurement.
 
 =back
 
-=head3 Enum: CoreBodyTemperature::MeasurementLocation
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::MEASUREMENT_LOCATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MEASUREMENT_LOCATION_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::MEASUREMENT_LOCATION_UNSPECIFIED> => C<0>
 
-=item * C<OTHER> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::OTHER> => C<1>
 
-=item * C<ARMPIT> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::ARMPIT> => C<2>
 
-=item * C<BODY> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::BODY> => C<3>
 
-=item * C<EAR> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::EAR> => C<4>
 
-=item * C<FINGER> => C<5>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::FINGER> => C<5>
 
-=item * C<GASTRO_INTESTINAL> => C<6>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::GASTRO_INTESTINAL> => C<6>
 
-=item * C<MOUTH> => C<7>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::MOUTH> => C<7>
 
-=item * C<RECTUM> => C<8>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::RECTUM> => C<8>
 
-=item * C<TOE> => C<9>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::TOE> => C<9>
 
-=item * C<EAR_DRUM> => C<10>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::EAR_DRUM> => C<10>
 
-=item * C<TEMPORAL_ARTERY> => C<11>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::TEMPORAL_ARTERY> => C<11>
 
-=item * C<FOREHEAD> => C<12>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::FOREHEAD> => C<12>
 
-=item * C<URINARY_BLADDER> => C<13>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::URINARY_BLADDER> => C<13>
 
-=item * C<NASAL> => C<14>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::NASAL> => C<14>
 
-=item * C<NASOPHARYNGEAL> => C<15>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::NASOPHARYNGEAL> => C<15>
 
-=item * C<WRIST> => C<16>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::WRIST> => C<16>
 
-=item * C<VAGINA> => C<17>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::CoreBodyTemperature::MeasurementLocation::VAGINA> => C<17>
 
 =back
 
@@ -4403,23 +5304,25 @@ Optional. The covariance of the VO2 max value.
 
 =back
 
-=head3 Enum: DailyVO2Max::CardioFitnessLevel
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::DailyVO2Max::CardioFitnessLevel
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::DailyVO2Max::CardioFitnessLevel> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::DailyVO2Max::CardioFitnessLevel::CARDIO_FITNESS_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CARDIO_FITNESS_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::DailyVO2Max::CardioFitnessLevel::CARDIO_FITNESS_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<POOR> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::DailyVO2Max::CardioFitnessLevel::POOR> => C<1>
 
-=item * C<FAIR> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::DailyVO2Max::CardioFitnessLevel::FAIR> => C<2>
 
-=item * C<AVERAGE> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::DailyVO2Max::CardioFitnessLevel::AVERAGE> => C<3>
 
-=item * C<GOOD> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::DailyVO2Max::CardioFitnessLevel::GOOD> => C<4>
 
-=item * C<VERY_GOOD> => C<5>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::DailyVO2Max::CardioFitnessLevel::VERY_GOOD> => C<5>
 
-=item * C<EXCELLENT> => C<6>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::DailyVO2Max::CardioFitnessLevel::EXCELLENT> => C<6>
 
 =back
 
@@ -4545,25 +5448,27 @@ and `device_model`.
 
 =back
 
-=head3 Enum: Electrocardiogram::ResultClassification
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification::RESULT_CLASSIFICATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESULT_CLASSIFICATION_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification::RESULT_CLASSIFICATION_UNSPECIFIED> => C<0>
 
-=item * C<NORMAL_SINUS_RHYTHM> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification::NORMAL_SINUS_RHYTHM> => C<1>
 
-=item * C<ATRIAL_FIBRILLATION> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification::ATRIAL_FIBRILLATION> => C<2>
 
-=item * C<INCONCLUSIVE> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification::INCONCLUSIVE> => C<3>
 
-=item * C<INCONCLUSIVE_HIGH_HEART_RATE> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification::INCONCLUSIVE_HIGH_HEART_RATE> => C<4>
 
-=item * C<INCONCLUSIVE_LOW_HEART_RATE> => C<5>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification::INCONCLUSIVE_LOW_HEART_RATE> => C<5>
 
-=item * C<UNREADABLE> => C<6>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification::UNREADABLE> => C<6>
 
-=item * C<NOT_ANALYZED> => C<7>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Electrocardiogram::ResultClassification::NOT_ANALYZED> => C<7>
 
 =back
 
@@ -4665,373 +5570,375 @@ Output only. Represents the timestamp of the creation of the exercise.
 
 =back
 
-=head3 Enum: Exercise::ExerciseType
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::EXERCISE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXERCISE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::EXERCISE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AEROBIC_WORKOUT> => C<13>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::AEROBIC_WORKOUT> => C<13>
 
-=item * C<ARCHERY> => C<47>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ARCHERY> => C<47>
 
-=item * C<ASSAULT_BIKE> => C<164>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ASSAULT_BIKE> => C<164>
 
-=item * C<BACKPACKING> => C<181>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BACKPACKING> => C<181>
 
-=item * C<BADMINTON> => C<48>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BADMINTON> => C<48>
 
-=item * C<BALLET> => C<103>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BALLET> => C<103>
 
-=item * C<BALLROOM_DANCE> => C<156>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BALLROOM_DANCE> => C<156>
 
-=item * C<BARRE_CLASS> => C<49>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BARRE_CLASS> => C<49>
 
-=item * C<BASEBALL> => C<50>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BASEBALL> => C<50>
 
-=item * C<BASKETBALL> => C<51>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BASKETBALL> => C<51>
 
-=item * C<BIKING> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BIKING> => C<3>
 
-=item * C<BILLIARDS> => C<180>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BILLIARDS> => C<180>
 
-=item * C<BODY_WEIGHT> => C<149>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BODY_WEIGHT> => C<149>
 
-=item * C<BOOTCAMP> => C<14>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BOOTCAMP> => C<14>
 
-=item * C<BOWLING> => C<52>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BOWLING> => C<52>
 
-=item * C<BOXING> => C<53>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BOXING> => C<53>
 
-=item * C<BREAKDANCING> => C<157>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::BREAKDANCING> => C<157>
 
-=item * C<CALISTHENICS> => C<54>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CALISTHENICS> => C<54>
 
-=item * C<CANOEING> => C<15>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CANOEING> => C<15>
 
-=item * C<CARDIO_SCULPT> => C<129>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CARDIO_SCULPT> => C<129>
 
-=item * C<CARDIO_WORKOUT> => C<140>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CARDIO_WORKOUT> => C<140>
 
-=item * C<CARPENTRY> => C<108>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CARPENTRY> => C<108>
 
-=item * C<CHEERLEADING> => C<165>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CHEERLEADING> => C<165>
 
-=item * C<CIRCUIT_TRAINING> => C<16>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CIRCUIT_TRAINING> => C<16>
 
-=item * C<CLEANING> => C<105>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CLEANING> => C<105>
 
-=item * C<CLIMBING> => C<55>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CLIMBING> => C<55>
 
-=item * C<CORE_TRAINING> => C<17>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CORE_TRAINING> => C<17>
 
-=item * C<CRICKET> => C<56>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CRICKET> => C<56>
 
-=item * C<CROQUET> => C<111>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CROQUET> => C<111>
 
-=item * C<CROSS_COUNTRY_SKI> => C<18>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CROSS_COUNTRY_SKI> => C<18>
 
-=item * C<CROSS_TRAINING> => C<57>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CROSS_TRAINING> => C<57>
 
-=item * C<CROSSFIT> => C<19>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CROSSFIT> => C<19>
 
-=item * C<CURLING> => C<58>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::CURLING> => C<58>
 
-=item * C<DANCING> => C<20>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::DANCING> => C<20>
 
-=item * C<DIVING> => C<59>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::DIVING> => C<59>
 
-=item * C<ELECTRIC_BIKE> => C<152>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ELECTRIC_BIKE> => C<152>
 
-=item * C<ELECTRIC_SCOOTER> => C<168>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ELECTRIC_SCOOTER> => C<168>
 
-=item * C<ELLIPTICAL> => C<21>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ELLIPTICAL> => C<21>
 
-=item * C<EQUESTRIAN_SPORTS> => C<60>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::EQUESTRIAN_SPORTS> => C<60>
 
-=item * C<EXERCISE_CLASS> => C<61>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::EXERCISE_CLASS> => C<61>
 
-=item * C<FENCING> => C<62>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::FENCING> => C<62>
 
-=item * C<FIELD_HOCKEY> => C<113>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::FIELD_HOCKEY> => C<113>
 
-=item * C<FISHING> => C<63>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::FISHING> => C<63>
 
-=item * C<FITNESS_GAMING> => C<64>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::FITNESS_GAMING> => C<64>
 
-=item * C<FOILING> => C<175>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::FOILING> => C<175>
 
-=item * C<FOOTBALL_AMERICAN> => C<65>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::FOOTBALL_AMERICAN> => C<65>
 
-=item * C<FOOTBALL_AUSTRALIAN> => C<66>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::FOOTBALL_AUSTRALIAN> => C<66>
 
-=item * C<FREE_WEIGHTS> => C<148>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::FREE_WEIGHTS> => C<148>
 
-=item * C<FRISBEE_PLAYING_GENERAL> => C<67>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::FRISBEE_PLAYING_GENERAL> => C<67>
 
-=item * C<FUNCTIONAL_STRENGTH_TRAINING> => C<68>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::FUNCTIONAL_STRENGTH_TRAINING> => C<68>
 
-=item * C<GARDENING> => C<107>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::GARDENING> => C<107>
 
-=item * C<GOLF> => C<22>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::GOLF> => C<22>
 
-=item * C<GYMNASTICS> => C<69>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::GYMNASTICS> => C<69>
 
-=item * C<HANDBALL> => C<70>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::HANDBALL> => C<70>
 
-=item * C<HAND_CYCLING> => C<71>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::HAND_CYCLING> => C<71>
 
-=item * C<HIIT> => C<9>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::HIIT> => C<9>
 
-=item * C<HIKING> => C<5>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::HIKING> => C<5>
 
-=item * C<HIP_HOP> => C<158>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::HIP_HOP> => C<158>
 
-=item * C<HOCKEY> => C<72>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::HOCKEY> => C<72>
 
-=item * C<HOEING> => C<109>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::HOEING> => C<109>
 
-=item * C<HOUSEHOLD_CHORES> => C<137>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::HOUSEHOLD_CHORES> => C<137>
 
-=item * C<HUNTING> => C<73>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::HUNTING> => C<73>
 
-=item * C<ICE_SKATING> => C<127>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ICE_SKATING> => C<127>
 
-=item * C<INCLINE_RUN> => C<142>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::INCLINE_RUN> => C<142>
 
-=item * C<INCLINE_WALK> => C<146>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::INCLINE_WALK> => C<146>
 
-=item * C<INDOOR_CLIMBING> => C<23>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::INDOOR_CLIMBING> => C<23>
 
-=item * C<INTERVAL_WORKOUT> => C<24>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::INTERVAL_WORKOUT> => C<24>
 
-=item * C<JAZZ_DANCE> => C<154>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::JAZZ_DANCE> => C<154>
 
-=item * C<JIU_JITSU> => C<160>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::JIU_JITSU> => C<160>
 
-=item * C<JUMPING_ROPE> => C<74>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::JUMPING_ROPE> => C<74>
 
-=item * C<KARATE> => C<159>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::KARATE> => C<159>
 
-=item * C<KAYAKING> => C<25>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::KAYAKING> => C<25>
 
-=item * C<KICKBOXING> => C<26>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::KICKBOXING> => C<26>
 
-=item * C<KITESURFING> => C<172>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::KITESURFING> => C<172>
 
-=item * C<LACROSSE> => C<75>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::LACROSSE> => C<75>
 
-=item * C<MARTIAL_ARTS> => C<27>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::MARTIAL_ARTS> => C<27>
 
-=item * C<MEDITATE> => C<28>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::MEDITATE> => C<28>
 
-=item * C<MODERN_DANCE> => C<153>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::MODERN_DANCE> => C<153>
 
-=item * C<MOTOCROSS> => C<114>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::MOTOCROSS> => C<114>
 
-=item * C<MOTORCYCLE> => C<121>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::MOTORCYCLE> => C<121>
 
-=item * C<MOUNTAIN_BIKE> => C<128>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::MOUNTAIN_BIKE> => C<128>
 
-=item * C<MOWING_LAWN> => C<106>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::MOWING_LAWN> => C<106>
 
-=item * C<MUAY_THAI> => C<162>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::MUAY_THAI> => C<162>
 
-=item * C<MULTISPORT> => C<76>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::MULTISPORT> => C<76>
 
-=item * C<MUSICAL_PERFORMANCE> => C<163>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::MUSICAL_PERFORMANCE> => C<163>
 
-=item * C<NORDIC_WALKING> => C<145>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::NORDIC_WALKING> => C<145>
 
-=item * C<ORIENTEERING> => C<115>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ORIENTEERING> => C<115>
 
-=item * C<OTHER> => C<12>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::OTHER> => C<12>
 
-=item * C<OUTDOOR_BIKE> => C<29>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::OUTDOOR_BIKE> => C<29>
 
-=item * C<OUTDOOR_WORKOUT> => C<30>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::OUTDOOR_WORKOUT> => C<30>
 
-=item * C<PADDLEBOARDING> => C<31>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::PADDLEBOARDING> => C<31>
 
-=item * C<PADEL> => C<176>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::PADEL> => C<176>
 
-=item * C<PAINTING> => C<170>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::PAINTING> => C<170>
 
-=item * C<PARAGLIDING> => C<78>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::PARAGLIDING> => C<78>
 
-=item * C<PARKOUR> => C<166>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::PARKOUR> => C<166>
 
-=item * C<PICKELBALL> => C<79>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::PICKELBALL> => C<79>
 
-=item * C<PILATES> => C<7>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::PILATES> => C<7>
 
-=item * C<POLO> => C<116>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::POLO> => C<116>
 
-=item * C<POWERLIFTING> => C<32>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::POWERLIFTING> => C<32>
 
-=item * C<POWER_WALKING> => C<143>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::POWER_WALKING> => C<143>
 
-=item * C<RACKET_SPORTS> => C<169>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::RACKET_SPORTS> => C<169>
 
-=item * C<RACQUETBALL> => C<80>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::RACQUETBALL> => C<80>
 
-=item * C<RESISTANCE_BANDS> => C<151>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::RESISTANCE_BANDS> => C<151>
 
-=item * C<ROCK_CLIMBING> => C<123>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ROCK_CLIMBING> => C<123>
 
-=item * C<ROLLERBLADING> => C<33>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ROLLERBLADING> => C<33>
 
-=item * C<ROLLER_SKATING> => C<118>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ROLLER_SKATING> => C<118>
 
-=item * C<ROWING> => C<81>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ROWING> => C<81>
 
-=item * C<ROWING_MACHINE> => C<34>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ROWING_MACHINE> => C<34>
 
-=item * C<RUCKING> => C<144>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::RUCKING> => C<144>
 
-=item * C<RUGBY> => C<82>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::RUGBY> => C<82>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::RUNNING> => C<1>
 
-=item * C<SAILING> => C<83>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SAILING> => C<83>
 
-=item * C<SCOOTERING> => C<167>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SCOOTERING> => C<167>
 
-=item * C<SCUBA_DIVING> => C<84>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SCUBA_DIVING> => C<84>
 
-=item * C<SHOOTING> => C<104>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SHOOTING> => C<104>
 
-=item * C<SHOVELING> => C<171>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SHOVELING> => C<171>
 
-=item * C<SKATEBOARDING> => C<117>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SKATEBOARDING> => C<117>
 
-=item * C<SKATING> => C<35>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SKATING> => C<35>
 
-=item * C<SKIING> => C<36>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SKIING> => C<36>
 
-=item * C<SKYDIVING> => C<182>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SKYDIVING> => C<182>
 
-=item * C<SNORKELING> => C<37>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SNORKELING> => C<37>
 
-=item * C<SNOWBOARDING> => C<38>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SNOWBOARDING> => C<38>
 
-=item * C<SNOWMOBILING> => C<179>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SNOWMOBILING> => C<179>
 
-=item * C<SNOWSHOEING> => C<85>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SNOWSHOEING> => C<85>
 
-=item * C<SNOW_SPORT> => C<86>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SNOW_SPORT> => C<86>
 
-=item * C<SOCCER> => C<87>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SOCCER> => C<87>
 
-=item * C<SOFTBALL> => C<88>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SOFTBALL> => C<88>
 
-=item * C<SPEED_SKATING> => C<178>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SPEED_SKATING> => C<178>
 
-=item * C<SPINNING> => C<39>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SPINNING> => C<39>
 
-=item * C<SPORT> => C<40>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SPORT> => C<40>
 
-=item * C<SQUASH> => C<89>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SQUASH> => C<89>
 
-=item * C<STAIRCLIMBER> => C<41>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::STAIRCLIMBER> => C<41>
 
-=item * C<STATIONARY_BIKE> => C<139>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::STATIONARY_BIKE> => C<139>
 
-=item * C<STEP_TRAINING> => C<90>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::STEP_TRAINING> => C<90>
 
-=item * C<STRENGTH_TRAINING> => C<11>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::STRENGTH_TRAINING> => C<11>
 
-=item * C<STRETCHING> => C<42>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::STRETCHING> => C<42>
 
-=item * C<STROLLER_WALK> => C<122>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::STROLLER_WALK> => C<122>
 
-=item * C<SURFING> => C<43>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SURFING> => C<43>
 
-=item * C<SWIMMING> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SWIMMING> => C<4>
 
-=item * C<SWIMMING_OPEN_WATER> => C<91>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SWIMMING_OPEN_WATER> => C<91>
 
-=item * C<SWIMMING_POOL> => C<101>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SWIMMING_POOL> => C<101>
 
-=item * C<SYNCHRONIZED_SWIMMING> => C<177>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::SYNCHRONIZED_SWIMMING> => C<177>
 
-=item * C<TABATA_WORKOUT> => C<130>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::TABATA_WORKOUT> => C<130>
 
-=item * C<TABLE_TENNIS> => C<92>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::TABLE_TENNIS> => C<92>
 
-=item * C<TAEKWONDO> => C<161>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::TAEKWONDO> => C<161>
 
-=item * C<TAI_CHI> => C<93>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::TAI_CHI> => C<93>
 
-=item * C<TANGO> => C<155>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::TANGO> => C<155>
 
-=item * C<TENNIS> => C<44>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::TENNIS> => C<44>
 
-=item * C<TRACK_AND_FIELD> => C<94>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::TRACK_AND_FIELD> => C<94>
 
-=item * C<TRAIL_RUN> => C<141>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::TRAIL_RUN> => C<141>
 
-=item * C<TRAMPOLINE> => C<119>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::TRAMPOLINE> => C<119>
 
-=item * C<TREADMILL> => C<45>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::TREADMILL> => C<45>
 
-=item * C<TREADMILL_WALK> => C<138>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::TREADMILL_WALK> => C<138>
 
-=item * C<TRX> => C<131>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::TRX> => C<131>
 
-=item * C<ULTIMATE_FRISBEE> => C<112>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ULTIMATE_FRISBEE> => C<112>
 
-=item * C<UNICYCLING> => C<102>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::UNICYCLING> => C<102>
 
-=item * C<VOLLEYBALL> => C<95>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::VOLLEYBALL> => C<95>
 
-=item * C<VOLLEYBALL_BEACH> => C<120>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::VOLLEYBALL_BEACH> => C<120>
 
-=item * C<WAKEBOARDING> => C<173>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WAKEBOARDING> => C<173>
 
-=item * C<WALKING> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WALKING> => C<2>
 
-=item * C<WALK_WITH_WEIGHTS> => C<147>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WALK_WITH_WEIGHTS> => C<147>
 
-=item * C<WATER_AEROBICS> => C<96>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WATER_AEROBICS> => C<96>
 
-=item * C<WATER_JOGGING> => C<126>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WATER_JOGGING> => C<126>
 
-=item * C<WATER_POLO> => C<97>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WATER_POLO> => C<97>
 
-=item * C<WATER_SKIING> => C<124>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WATER_SKIING> => C<124>
 
-=item * C<WATER_SPORT> => C<98>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WATER_SPORT> => C<98>
 
-=item * C<WATER_VOLLEYBALL> => C<125>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WATER_VOLLEYBALL> => C<125>
 
-=item * C<WEEDING> => C<110>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WEEDING> => C<110>
 
-=item * C<WEIGHTLIFTING> => C<10>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WEIGHTLIFTING> => C<10>
 
-=item * C<WEIGHT_MACHINES> => C<150>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WEIGHT_MACHINES> => C<150>
 
-=item * C<WEIGHTS> => C<46>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WEIGHTS> => C<46>
 
-=item * C<WHEELCHAIR> => C<99>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WHEELCHAIR> => C<99>
 
-=item * C<WINDSURFING> => C<174>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WINDSURFING> => C<174>
 
-=item * C<WORKOUT> => C<8>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WORKOUT> => C<8>
 
-=item * C<WRESTLING> => C<100>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::WRESTLING> => C<100>
 
-=item * C<YOGA> => C<6>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::YOGA> => C<6>
 
-=item * C<YOGA_BIKRAM> => C<132>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::YOGA_BIKRAM> => C<132>
 
-=item * C<YOGA_HATHA> => C<133>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::YOGA_HATHA> => C<133>
 
-=item * C<YOGA_POWER> => C<134>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::YOGA_POWER> => C<134>
 
-=item * C<YOGA_VINYASA> => C<135>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::YOGA_VINYASA> => C<135>
 
-=item * C<ZUMBA> => C<136>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Exercise::ExerciseType::ZUMBA> => C<136>
 
 =back
 
@@ -6007,35 +6914,39 @@ part of the sleep session. These can overlap with sleep stages.
 
 =back
 
-=head3 Enum: Sleep::SleepType
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepType
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepType> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepType::SLEEP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SLEEP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepType::SLEEP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLASSIC> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepType::CLASSIC> => C<1>
 
-=item * C<STAGES> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepType::STAGES> => C<2>
 
 =back
 
-=head3 Enum: Sleep::SleepStageType
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepStageType
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepStageType> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepStageType::SLEEP_STAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SLEEP_STAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepStageType::SLEEP_STAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AWAKE> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepStageType::AWAKE> => C<1>
 
-=item * C<LIGHT> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepStageType::LIGHT> => C<2>
 
-=item * C<DEEP> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepStageType::DEEP> => C<3>
 
-=item * C<REM> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepStageType::REM> => C<4>
 
-=item * C<ASLEEP> => C<5>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepStageType::ASLEEP> => C<5>
 
-=item * C<RESTLESS> => C<6>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Sleep::SleepStageType::RESTLESS> => C<6>
 
 =back
 
@@ -6112,19 +7023,21 @@ Required. Number of strokes in the lap.
 
 =back
 
-=head3 Enum: SwimLengthsData::SwimStrokeType
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::SwimLengthsData::SwimStrokeType
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::SwimLengthsData::SwimStrokeType> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::SwimLengthsData::SwimStrokeType::SWIM_STROKE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SWIM_STROKE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::SwimLengthsData::SwimStrokeType::SWIM_STROKE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FREESTYLE> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::SwimLengthsData::SwimStrokeType::FREESTYLE> => C<1>
 
-=item * C<BACKSTROKE> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::SwimLengthsData::SwimStrokeType::BACKSTROKE> => C<2>
 
-=item * C<BREASTSTROKE> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::SwimLengthsData::SwimStrokeType::BREASTSTROKE> => C<3>
 
-=item * C<BUTTERFLY> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::SwimLengthsData::SwimStrokeType::BUTTERFLY> => C<4>
 
 =back
 
@@ -6250,33 +7163,35 @@ Optional. The method used to measure the VO2 max value.
 
 =back
 
-=head3 Enum: VO2Max::MeasurementMethod
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::MEASUREMENT_METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MEASUREMENT_METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::MEASUREMENT_METHOD_UNSPECIFIED> => C<0>
 
-=item * C<FITBIT_RUN> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::FITBIT_RUN> => C<1>
 
-=item * C<GOOGLE_DEMOGRAPHIC> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::GOOGLE_DEMOGRAPHIC> => C<2>
 
-=item * C<COOPER_TEST> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::COOPER_TEST> => C<3>
 
-=item * C<HEART_RATE_RATIO> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::HEART_RATE_RATIO> => C<4>
 
-=item * C<METABOLIC_CART> => C<5>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::METABOLIC_CART> => C<5>
 
-=item * C<MULTISTAGE_FITNESS_TEST> => C<6>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::MULTISTAGE_FITNESS_TEST> => C<6>
 
-=item * C<ROCKPORT_FITNESS_TEST> => C<7>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::ROCKPORT_FITNESS_TEST> => C<7>
 
-=item * C<MAX_EXERCISE> => C<8>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::MAX_EXERCISE> => C<8>
 
-=item * C<PREDICTION_SUB_MAX_EXERCISE> => C<9>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::PREDICTION_SUB_MAX_EXERCISE> => C<9>
 
-=item * C<PREDICTION_NON_EXERCISE> => C<10>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::PREDICTION_NON_EXERCISE> => C<10>
 
-=item * C<OTHER> => C<11>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::VO2Max::MeasurementMethod::OTHER> => C<11>
 
 =back
 
@@ -6385,73 +7300,81 @@ Optional. Standard free-form notes captured at manual logging.
 
 =back
 
-=head3 Enum: BloodGlucose::MeasurementSource
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementSource
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementSource> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementSource::MEASUREMENT_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MEASUREMENT_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementSource::MEASUREMENT_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<SELF_MONITORING_BLOOD_GLUCOSE> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementSource::SELF_MONITORING_BLOOD_GLUCOSE> => C<1>
 
-=item * C<CONTINUOUS_GLUCOSE_MONITORING> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementSource::CONTINUOUS_GLUCOSE_MONITORING> => C<2>
 
-=item * C<LAB_TEST> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementSource::LAB_TEST> => C<3>
 
 =back
 
-=head3 Enum: BloodGlucose::MealType
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MealType
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MealType> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MealType::MEAL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MEAL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MealType::MEAL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BREAKFAST> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MealType::BREAKFAST> => C<1>
 
-=item * C<LUNCH> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MealType::LUNCH> => C<2>
 
-=item * C<DINNER> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MealType::DINNER> => C<3>
 
-=item * C<SNACK> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MealType::SNACK> => C<4>
 
 =back
 
-=head3 Enum: BloodGlucose::MeasurementTiming
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementTiming
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementTiming> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementTiming::MEASUREMENT_TIMING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MEASUREMENT_TIMING_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementTiming::MEASUREMENT_TIMING_UNSPECIFIED> => C<0>
 
-=item * C<AFTER_MEAL> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementTiming::AFTER_MEAL> => C<1>
 
-=item * C<BEFORE_MEAL> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementTiming::BEFORE_MEAL> => C<2>
 
-=item * C<FASTING> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementTiming::FASTING> => C<3>
 
-=item * C<GENERAL> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementTiming::GENERAL> => C<4>
 
-=item * C<BEFORE_BED> => C<5>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementTiming::BEFORE_BED> => C<5>
 
-=item * C<OVER_NIGHT> => C<6>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::MeasurementTiming::OVER_NIGHT> => C<6>
 
 =back
 
-=head3 Enum: BloodGlucose::Specimen
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::Specimen
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::Specimen> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::Specimen::SPECIMEN_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SPECIMEN_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::Specimen::SPECIMEN_UNSPECIFIED> => C<0>
 
-=item * C<CAPILLARY_BLOOD> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::Specimen::CAPILLARY_BLOOD> => C<1>
 
-=item * C<INTERSTITIAL_FLUID> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::Specimen::INTERSTITIAL_FLUID> => C<2>
 
-=item * C<PLASMA> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::Specimen::PLASMA> => C<3>
 
-=item * C<SERUM> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::Specimen::SERUM> => C<4>
 
-=item * C<TEARS> => C<5>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::Specimen::TEARS> => C<5>
 
-=item * C<WHOLE_BLOOD> => C<6>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::BloodGlucose::Specimen::WHOLE_BLOOD> => C<6>
 
 =back
 
@@ -6628,141 +7551,143 @@ Required. List of symptoms experienced.
 
 =back
 
-=head3 Enum: Symptoms::SymptomValue
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::SYMPTOM_VALUE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SYMPTOM_VALUE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::SYMPTOM_VALUE_UNSPECIFIED> => C<0>
 
-=item * C<CRAMPS> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::CRAMPS> => C<1>
 
-=item * C<HEADACHE> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::HEADACHE> => C<2>
 
-=item * C<TENDER_BREASTS> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::TENDER_BREASTS> => C<3>
 
-=item * C<ACNE> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::ACNE> => C<4>
 
-=item * C<SICK> => C<5>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::SICK> => C<5>
 
-=item * C<BLOATED> => C<6>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::BLOATED> => C<6>
 
-=item * C<HOT_FLASHES> => C<7>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::HOT_FLASHES> => C<7>
 
-=item * C<PMS> => C<8>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::PMS> => C<8>
 
-=item * C<COUGH> => C<9>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::COUGH> => C<9>
 
-=item * C<FEVER> => C<10>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::FEVER> => C<10>
 
-=item * C<DIFFICULTY_BREATHING> => C<11>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::DIFFICULTY_BREATHING> => C<11>
 
-=item * C<BACK_PAIN> => C<12>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::BACK_PAIN> => C<12>
 
-=item * C<SHAKINESS> => C<13>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::SHAKINESS> => C<13>
 
-=item * C<HUNGER> => C<14>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::HUNGER> => C<14>
 
-=item * C<SWEATING> => C<15>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::SWEATING> => C<15>
 
-=item * C<ANXIETY> => C<16>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::ANXIETY> => C<16>
 
-=item * C<THIRST> => C<17>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::THIRST> => C<17>
 
-=item * C<FREQUENT_URINATION> => C<18>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::FREQUENT_URINATION> => C<18>
 
-=item * C<BLURRED_VISION> => C<19>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::BLURRED_VISION> => C<19>
 
-=item * C<OTHER> => C<20>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::OTHER> => C<20>
 
-=item * C<SEX_DRIVE_HIGH> => C<21>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::SEX_DRIVE_HIGH> => C<21>
 
-=item * C<SEX_DRIVE_MEDIUM> => C<22>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::SEX_DRIVE_MEDIUM> => C<22>
 
-=item * C<SEX_DRIVE_LOW> => C<23>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::SEX_DRIVE_LOW> => C<23>
 
-=item * C<HEART_PALPITATIONS> => C<24>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::HEART_PALPITATIONS> => C<24>
 
-=item * C<FAINTING> => C<25>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::FAINTING> => C<25>
 
-=item * C<CHEST_PAIN> => C<26>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::CHEST_PAIN> => C<26>
 
-=item * C<FATIGUE> => C<27>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::FATIGUE> => C<27>
 
-=item * C<CONFUSION> => C<28>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::CONFUSION> => C<28>
 
-=item * C<DIZZINESS> => C<29>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::DIZZINESS> => C<29>
 
-=item * C<ABDOMINAL_PAIN> => C<30>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::ABDOMINAL_PAIN> => C<30>
 
-=item * C<BLADDER_LEAKS> => C<31>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::BLADDER_LEAKS> => C<31>
 
-=item * C<BLEEDING_GUMS> => C<32>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::BLEEDING_GUMS> => C<32>
 
-=item * C<BRAIN_FOG> => C<33>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::BRAIN_FOG> => C<33>
 
-=item * C<BURNING_MOUTH> => C<34>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::BURNING_MOUTH> => C<34>
 
-=item * C<CONSTIPATION> => C<35>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::CONSTIPATION> => C<35>
 
-=item * C<CRAVINGS> => C<36>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::CRAVINGS> => C<36>
 
-=item * C<DECREASED_APPETITE> => C<37>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::DECREASED_APPETITE> => C<37>
 
-=item * C<DIARRHEA> => C<38>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::DIARRHEA> => C<38>
 
-=item * C<DRAWING_PAIN> => C<39>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::DRAWING_PAIN> => C<39>
 
-=item * C<DRY_EYES> => C<40>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::DRY_EYES> => C<40>
 
-=item * C<DRY_HAIR> => C<41>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::DRY_HAIR> => C<41>
 
-=item * C<DRY_SKIN> => C<42>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::DRY_SKIN> => C<42>
 
-=item * C<EXHAUSTION> => C<43>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::EXHAUSTION> => C<43>
 
-=item * C<FEEL_GOOD> => C<44>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::FEEL_GOOD> => C<44>
 
-=item * C<FOOD_AVERSIONS> => C<45>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::FOOD_AVERSIONS> => C<45>
 
-=item * C<HAIR_LOSS> => C<46>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::HAIR_LOSS> => C<46>
 
-=item * C<HEARTBURN> => C<47>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::HEARTBURN> => C<47>
 
-=item * C<HYPERPIGMENTATION> => C<48>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::HYPERPIGMENTATION> => C<48>
 
-=item * C<INCREASED_APPETITE> => C<49>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::INCREASED_APPETITE> => C<49>
 
-=item * C<INCREASED_APPETITE_V2> => C<50>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::INCREASED_APPETITE_V2> => C<50>
 
-=item * C<INSOMNIA> => C<51>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::INSOMNIA> => C<51>
 
-=item * C<JOINT_PAIN> => C<52>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::JOINT_PAIN> => C<52>
 
-=item * C<LEG_CRAMPS> => C<53>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::LEG_CRAMPS> => C<53>
 
-=item * C<MILKY_NIPPLE_DISCHARGE> => C<54>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::MILKY_NIPPLE_DISCHARGE> => C<54>
 
-=item * C<NAUSEA> => C<55>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::NAUSEA> => C<55>
 
-=item * C<NIGHT_SWEATS> => C<56>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::NIGHT_SWEATS> => C<56>
 
-=item * C<NORMAL_DIGESTION> => C<57>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::NORMAL_DIGESTION> => C<57>
 
-=item * C<NORMAL_STOOL> => C<58>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::NORMAL_STOOL> => C<58>
 
-=item * C<PERINEUM_PAIN> => C<59>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::PERINEUM_PAIN> => C<59>
 
-=item * C<SLEEPINESS> => C<60>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::SLEEPINESS> => C<60>
 
-=item * C<STRETCH_MARKS> => C<61>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::STRETCH_MARKS> => C<61>
 
-=item * C<SWELLING> => C<62>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::SWELLING> => C<62>
 
-=item * C<VAGINAL_DRYNESS> => C<63>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::VAGINAL_DRYNESS> => C<63>
 
-=item * C<VAGINAL_ITCHING> => C<64>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::VAGINAL_ITCHING> => C<64>
 
-=item * C<VOMITING> => C<65>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Symptoms::SymptomValue::VOMITING> => C<65>
 
 =back
 
@@ -6796,161 +7721,165 @@ Optional. The valences.
 
 =back
 
-=head3 Enum: Moods::Mood
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::Moods::Mood
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::MOOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MOOD_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::MOOD_UNSPECIFIED> => C<0>
 
-=item * C<AMAZED> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::AMAZED> => C<1>
 
-=item * C<AMUSED> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::AMUSED> => C<2>
 
-=item * C<ANGRY> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::ANGRY> => C<3>
 
-=item * C<ANNOYED> => C<4>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::ANNOYED> => C<4>
 
-=item * C<ANXIOUS> => C<5>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::ANXIOUS> => C<5>
 
-=item * C<HAPPY> => C<6>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::HAPPY> => C<6>
 
-=item * C<CONTENT> => C<7>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::CONTENT> => C<7>
 
-=item * C<SAD> => C<8>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::SAD> => C<8>
 
-=item * C<WORRIED> => C<9>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::WORRIED> => C<9>
 
-=item * C<FRUSTRATED> => C<10>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::FRUSTRATED> => C<10>
 
-=item * C<EXCITED> => C<11>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::EXCITED> => C<11>
 
-=item * C<CALM> => C<12>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::CALM> => C<12>
 
-=item * C<STRESSED> => C<13>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::STRESSED> => C<13>
 
-=item * C<ASHAMED> => C<14>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::ASHAMED> => C<14>
 
-=item * C<BRAVE> => C<15>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::BRAVE> => C<15>
 
-=item * C<CONFIDENT> => C<16>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::CONFIDENT> => C<16>
 
-=item * C<DISAPPOINTED> => C<17>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::DISAPPOINTED> => C<17>
 
-=item * C<DISCOURAGED> => C<18>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::DISCOURAGED> => C<18>
 
-=item * C<DISGUSTED> => C<19>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::DISGUSTED> => C<19>
 
-=item * C<DRAINED> => C<20>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::DRAINED> => C<20>
 
-=item * C<EMBARRASSED> => C<21>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::EMBARRASSED> => C<21>
 
-=item * C<GRATEFUL> => C<22>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::GRATEFUL> => C<22>
 
-=item * C<GUILTY> => C<23>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::GUILTY> => C<23>
 
-=item * C<HOPEFUL> => C<24>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::HOPEFUL> => C<24>
 
-=item * C<HOPELESS> => C<25>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::HOPELESS> => C<25>
 
-=item * C<INDIFFERENT> => C<26>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::INDIFFERENT> => C<26>
 
-=item * C<IRRITATED> => C<27>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::IRRITATED> => C<27>
 
-=item * C<JEALOUS> => C<28>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::JEALOUS> => C<28>
 
-=item * C<JOYFUL> => C<29>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::JOYFUL> => C<29>
 
-=item * C<LONELY> => C<30>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::LONELY> => C<30>
 
-=item * C<OVERWHELMED> => C<31>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::OVERWHELMED> => C<31>
 
-=item * C<PASSIONATE> => C<32>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::PASSIONATE> => C<32>
 
-=item * C<PEACEFUL> => C<33>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::PEACEFUL> => C<33>
 
-=item * C<PROUD> => C<34>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::PROUD> => C<34>
 
-=item * C<RELIEVED> => C<35>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::RELIEVED> => C<35>
 
-=item * C<SATISFIED> => C<36>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::SATISFIED> => C<36>
 
-=item * C<SCARED> => C<37>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::SCARED> => C<37>
 
-=item * C<SURPRISED> => C<38>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::SURPRISED> => C<38>
 
-=item * C<ENERGIZED> => C<39>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::ENERGIZED> => C<39>
 
-=item * C<FATIGUED> => C<40>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::FATIGUED> => C<40>
 
-=item * C<VERY_CALM> => C<41>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::VERY_CALM> => C<41>
 
-=item * C<VERY_STRESSED> => C<42>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::VERY_STRESSED> => C<42>
 
-=item * C<NEUTRAL> => C<43>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::NEUTRAL> => C<43>
 
-=item * C<AFRAID> => C<44>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::AFRAID> => C<44>
 
-=item * C<HURTING> => C<45>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::HURTING> => C<45>
 
-=item * C<BORED> => C<46>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::BORED> => C<46>
 
-=item * C<BITTER> => C<47>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::BITTER> => C<47>
 
-=item * C<ENVIOUS> => C<48>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::ENVIOUS> => C<48>
 
-=item * C<CONFUSED> => C<49>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::CONFUSED> => C<49>
 
-=item * C<CURIOUS> => C<50>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::CURIOUS> => C<50>
 
-=item * C<AWESTRUCK> => C<51>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::AWESTRUCK> => C<51>
 
-=item * C<INSPIRED> => C<52>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::INSPIRED> => C<52>
 
-=item * C<LONGING> => C<53>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::LONGING> => C<53>
 
-=item * C<ACCOMPLISHED> => C<54>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::ACCOMPLISHED> => C<54>
 
-=item * C<LOVING> => C<55>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::LOVING> => C<55>
 
-=item * C<COMPASSIONATE> => C<56>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::COMPASSIONATE> => C<56>
 
-=item * C<DEPRESSED> => C<57>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::DEPRESSED> => C<57>
 
-=item * C<GOOD> => C<58>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::GOOD> => C<58>
 
-=item * C<LOW_ENERGY> => C<59>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::LOW_ENERGY> => C<59>
 
-=item * C<OBSESSIVE_THOUGHTS> => C<60>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::OBSESSIVE_THOUGHTS> => C<60>
 
-=item * C<PANIC> => C<61>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::PANIC> => C<61>
 
-=item * C<PLAYFUL> => C<62>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::PLAYFUL> => C<62>
 
-=item * C<PLEASED> => C<63>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::PLEASED> => C<63>
 
-=item * C<SENSITIVE> => C<64>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::SENSITIVE> => C<64>
 
-=item * C<SLEEPY> => C<65>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::SLEEPY> => C<65>
 
-=item * C<SWINGS> => C<66>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::SWINGS> => C<66>
 
-=item * C<UNHAPPY> => C<67>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::UNHAPPY> => C<67>
 
-=item * C<VERY_SELF_CRITICAL> => C<68>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Mood::VERY_SELF_CRITICAL> => C<68>
 
 =back
 
-=head3 Enum: Moods::Valence
+=head3 Enum: Google::Devicesandservices::Health::V4::DataModel::Moods::Valence
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::DataModel::Moods::Valence> (e.g. C<Google::Devicesandservices::Health::V4::DataModel::Moods::Valence::VALENCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VALENCE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Valence::VALENCE_UNSPECIFIED> => C<0>
 
-=item * C<UNPLEASANT> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Valence::UNPLEASANT> => C<1>
 
-=item * C<BASELINE> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Valence::BASELINE> => C<2>
 
-=item * C<PLEASANT> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::DataModel::Moods::Valence::PLEASANT> => C<3>
 
 =back
 

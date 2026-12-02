@@ -133,7 +133,15 @@ EOF
     # Field: ssl_management_type Type: 14 (.google.appengine.v1.SslSettings.SslManagementType)
     # Field: pending_managed_certificate_id Type: 9 ()
 
-# Enum: SslSettings::SslManagementType
+# Enum: Google::Appengine::V1::DomainMapping::SslSettings::SslManagementType
+{
+    package Google::Appengine::V1::DomainMapping::SslSettings::SslManagementType;
+    use constant {
+        SSL_MANAGEMENT_TYPE_UNSPECIFIED => 0,
+        AUTOMATIC => 1,
+        MANUAL => 2,
+    };
+}
 our $SslSettings_SSL_MANAGEMENT_TYPE_UNSPECIFIED = 0;
 our $SslSettings_AUTOMATIC = 1;
 our $SslSettings_MANUAL = 2;
@@ -144,7 +152,16 @@ our $SslSettings_MANUAL = 2;
     # Field: rrdata Type: 9 ()
     # Field: type Type: 14 (.google.appengine.v1.ResourceRecord.RecordType)
 
-# Enum: ResourceRecord::RecordType
+# Enum: Google::Appengine::V1::DomainMapping::ResourceRecord::RecordType
+{
+    package Google::Appengine::V1::DomainMapping::ResourceRecord::RecordType;
+    use constant {
+        RECORD_TYPE_UNSPECIFIED => 0,
+        A => 1,
+        AAAA => 2,
+        CNAME => 3,
+    };
+}
 our $ResourceRecord_RECORD_TYPE_UNSPECIFIED = 0;
 our $ResourceRecord_A = 1;
 our $ResourceRecord_AAAA = 2;
@@ -282,15 +299,17 @@ SSL support while there is still a pending managed certificate, clear the
 
 =back
 
-=head3 Enum: SslSettings::SslManagementType
+=head3 Enum: Google::Appengine::V1::DomainMapping::SslSettings::SslManagementType
+
+Enum values are exposed as constants in C<Google::Appengine::V1::DomainMapping::SslSettings::SslManagementType> (e.g. C<Google::Appengine::V1::DomainMapping::SslSettings::SslManagementType::SSL_MANAGEMENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SSL_MANAGEMENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Appengine::V1::DomainMapping::SslSettings::SslManagementType::SSL_MANAGEMENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATIC> => C<1>
+=item * C<Google::Appengine::V1::DomainMapping::SslSettings::SslManagementType::AUTOMATIC> => C<1>
 
-=item * C<MANUAL> => C<2>
+=item * C<Google::Appengine::V1::DomainMapping::SslSettings::SslManagementType::MANUAL> => C<2>
 
 =back
 
@@ -326,17 +345,19 @@ Resource record type. Example: `AAAA`.
 
 =back
 
-=head3 Enum: ResourceRecord::RecordType
+=head3 Enum: Google::Appengine::V1::DomainMapping::ResourceRecord::RecordType
+
+Enum values are exposed as constants in C<Google::Appengine::V1::DomainMapping::ResourceRecord::RecordType> (e.g. C<Google::Appengine::V1::DomainMapping::ResourceRecord::RecordType::RECORD_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RECORD_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Appengine::V1::DomainMapping::ResourceRecord::RecordType::RECORD_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<A> => C<1>
+=item * C<Google::Appengine::V1::DomainMapping::ResourceRecord::RecordType::A> => C<1>
 
-=item * C<AAAA> => C<2>
+=item * C<Google::Appengine::V1::DomainMapping::ResourceRecord::RecordType::AAAA> => C<2>
 
-=item * C<CNAME> => C<3>
+=item * C<Google::Appengine::V1::DomainMapping::ResourceRecord::RecordType::CNAME> => C<3>
 
 =back
 

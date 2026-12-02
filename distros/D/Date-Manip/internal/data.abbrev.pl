@@ -30,7 +30,7 @@
    'C'           => 'C',
    'CAST'        => 'Africa/Juba',
    'CAT'         => 'Africa/Maputo',
-   'CDT'         => [ 'America/Chicago' => 'America/Winnipeg' ],
+   'CDT'         => [ 'America/Chicago' => 'America/Chicago' ],
    'CEMT'        => 'Europe/Berlin',
    'CEST'        => [ 'Europe/Brussels' => 'Europe/Berlin' ],
    'CET'         => [ 'Europe/Brussels' => 'Europe/Belgrade' ],

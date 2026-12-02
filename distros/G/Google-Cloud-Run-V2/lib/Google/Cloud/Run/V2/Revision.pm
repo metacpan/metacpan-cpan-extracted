@@ -407,22 +407,6 @@ EOF
 # === Service Client: Google::Cloud::Run::V2::Revision::RevisionsClient ===
 package Google::Cloud::Run::V2::Revision::RevisionsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Run::V2::Revision::RevisionsClient
-
-Client stub representing the remote C<Revisions> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<run.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -509,11 +493,47 @@ Google::Cloud::Run::V2::Revision - Compiled Protocol Buffers messages for google
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Run::V2::Revision::RevisionsClient->new();
+    my $resp   = $client->get_revision($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/run/v2/revision.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Run::V2::Revision::RevisionsClient
+
+gRPC client stub for C<google.cloud.run.v2.Revisions> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Run::V2::Revision::RevisionsClient->new(
+        target      => 'run.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Revisions.GetRevision>.
+Accepts a C<Google::Cloud::Run::V2::Revision::GetRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Run::V2::Revision::Revision> object.
+
+=item * B<list_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Revisions.ListRevisions>.
+Accepts a C<Google::Cloud::Run::V2::Revision::ListRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Run::V2::Revision::ListRevisionsResponse> object.
+
+=item * B<delete_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.Revisions.DeleteRevision>.
+Accepts a C<Google::Cloud::Run::V2::Revision::DeleteRevisionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

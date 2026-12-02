@@ -587,6 +587,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Memcache::V1::CloudMemcache::MemcacheVersion ===
+{
+    package Google::Cloud::Memcache::V1::CloudMemcache::MemcacheVersion;
+    use constant {
+        MEMCACHE_VERSION_UNSPECIFIED => 0,
+        MEMCACHE_1_5 => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Memcache::V1::CloudMemcache::Instance ===
@@ -610,7 +619,18 @@ EOF
     # Field: maintenance_policy Type: 11 (.google.cloud.memcache.v1.MaintenancePolicy)
     # Field: maintenance_schedule Type: 11 (.google.cloud.memcache.v1.MaintenanceSchedule)
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Memcache::V1::CloudMemcache::Instance::State
+{
+    package Google::Cloud::Memcache::V1::CloudMemcache::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        PERFORMING_MAINTENANCE => 5,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_CREATING = 1;
 our $Instance_READY = 2;
@@ -643,7 +663,16 @@ our $Instance_PERFORMING_MAINTENANCE = 5;
     # Field: reschedule_type Type: 14 (.google.cloud.memcache.v1.RescheduleMaintenanceRequest.RescheduleType)
     # Field: schedule_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: RescheduleMaintenanceRequest::RescheduleType
+# Enum: Google::Cloud::Memcache::V1::CloudMemcache::RescheduleMaintenanceRequest::RescheduleType
+{
+    package Google::Cloud::Memcache::V1::CloudMemcache::RescheduleMaintenanceRequest::RescheduleType;
+    use constant {
+        RESCHEDULE_TYPE_UNSPECIFIED => 0,
+        IMMEDIATE => 1,
+        NEXT_AVAILABLE_WINDOW => 2,
+        SPECIFIC_TIME => 3,
+    };
+}
 our $RescheduleMaintenanceRequest_RESCHEDULE_TYPE_UNSPECIFIED = 0;
 our $RescheduleMaintenanceRequest_IMMEDIATE = 1;
 our $RescheduleMaintenanceRequest_NEXT_AVAILABLE_WINDOW = 2;
@@ -718,22 +747,6 @@ our $RescheduleMaintenanceRequest_SPECIFIC_TIME = 3;
 
 # === Service Client: Google::Cloud::Memcache::V1::CloudMemcache::CloudMemcacheClient ===
 package Google::Cloud::Memcache::V1::CloudMemcache::CloudMemcacheClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Memcache::V1::CloudMemcache::CloudMemcacheClient
-
-Client stub representing the remote C<CloudMemcache> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<memcache.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -889,11 +902,86 @@ Google::Cloud::Memcache::V1::CloudMemcache - Compiled Protocol Buffers messages 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Memcache::V1::CloudMemcache::CloudMemcacheClient->new();
+    my $resp   = $client->list_instances($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/memcache/v1/cloud_memcache.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Memcache::V1::CloudMemcache::CloudMemcacheClient
+
+gRPC client stub for C<google.cloud.memcache.v1.CloudMemcache> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Memcache::V1::CloudMemcache::CloudMemcacheClient->new(
+        target      => 'memcache.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memcache.v1.CloudMemcache.ListInstances>.
+Accepts a C<Google::Cloud::Memcache::V1::CloudMemcache::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Memcache::V1::CloudMemcache::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memcache.v1.CloudMemcache.GetInstance>.
+Accepts a C<Google::Cloud::Memcache::V1::CloudMemcache::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Memcache::V1::CloudMemcache::Instance> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memcache.v1.CloudMemcache.CreateInstance>.
+Accepts a C<Google::Cloud::Memcache::V1::CloudMemcache::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memcache.v1.CloudMemcache.UpdateInstance>.
+Accepts a C<Google::Cloud::Memcache::V1::CloudMemcache::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_parameters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memcache.v1.CloudMemcache.UpdateParameters>.
+Accepts a C<Google::Cloud::Memcache::V1::CloudMemcache::UpdateParametersRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memcache.v1.CloudMemcache.DeleteInstance>.
+Accepts a C<Google::Cloud::Memcache::V1::CloudMemcache::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<apply_parameters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memcache.v1.CloudMemcache.ApplyParameters>.
+Accepts a C<Google::Cloud::Memcache::V1::CloudMemcache::ApplyParametersRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reschedule_maintenance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memcache.v1.CloudMemcache.RescheduleMaintenance>.
+Accepts a C<Google::Cloud::Memcache::V1::CloudMemcache::RescheduleMaintenanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Memcache::V1::CloudMemcache::MemcacheVersion
+
+Enum values are exposed as constants in C<Google::Cloud::Memcache::V1::CloudMemcache::MemcacheVersion> (e.g. C<Google::Cloud::Memcache::V1::CloudMemcache::MemcacheVersion::MEMCACHE_VERSION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Memcache::V1::CloudMemcache::MemcacheVersion::MEMCACHE_VERSION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Memcache::V1::CloudMemcache::MemcacheVersion::MEMCACHE_1_5> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -1044,21 +1132,23 @@ Output only. Published maintenance schedule.
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Memcache::V1::CloudMemcache::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Memcache::V1::CloudMemcache::Instance::State> (e.g. C<Google::Cloud::Memcache::V1::CloudMemcache::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memcache::V1::CloudMemcache::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Memcache::V1::CloudMemcache::Instance::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Memcache::V1::CloudMemcache::Instance::State::READY> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Memcache::V1::CloudMemcache::Instance::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Memcache::V1::CloudMemcache::Instance::State::DELETING> => C<4>
 
-=item * C<PERFORMING_MAINTENANCE> => C<5>
+=item * C<Google::Cloud::Memcache::V1::CloudMemcache::Instance::State::PERFORMING_MAINTENANCE> => C<5>
 
 =back
 
@@ -1196,17 +1286,19 @@ example `2012-11-15T16:19:00.094Z`.
 
 =back
 
-=head3 Enum: RescheduleMaintenanceRequest::RescheduleType
+=head3 Enum: Google::Cloud::Memcache::V1::CloudMemcache::RescheduleMaintenanceRequest::RescheduleType
+
+Enum values are exposed as constants in C<Google::Cloud::Memcache::V1::CloudMemcache::RescheduleMaintenanceRequest::RescheduleType> (e.g. C<Google::Cloud::Memcache::V1::CloudMemcache::RescheduleMaintenanceRequest::RescheduleType::RESCHEDULE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESCHEDULE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memcache::V1::CloudMemcache::RescheduleMaintenanceRequest::RescheduleType::RESCHEDULE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IMMEDIATE> => C<1>
+=item * C<Google::Cloud::Memcache::V1::CloudMemcache::RescheduleMaintenanceRequest::RescheduleType::IMMEDIATE> => C<1>
 
-=item * C<NEXT_AVAILABLE_WINDOW> => C<2>
+=item * C<Google::Cloud::Memcache::V1::CloudMemcache::RescheduleMaintenanceRequest::RescheduleType::NEXT_AVAILABLE_WINDOW> => C<2>
 
-=item * C<SPECIFIC_TIME> => C<3>
+=item * C<Google::Cloud::Memcache::V1::CloudMemcache::RescheduleMaintenanceRequest::RescheduleType::SPECIFIC_TIME> => C<3>
 
 =back
 

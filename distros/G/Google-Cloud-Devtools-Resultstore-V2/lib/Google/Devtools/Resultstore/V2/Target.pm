@@ -139,6 +139,32 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Devtools::Resultstore::V2::Target::TargetType ===
+{
+    package Google::Devtools::Resultstore::V2::Target::TargetType;
+    use constant {
+        TARGET_TYPE_UNSPECIFIED => 0,
+        APPLICATION => 1,
+        BINARY => 2,
+        LIBRARY => 3,
+        PACKAGE => 4,
+        TEST => 5,
+    };
+}
+
+# === Enum: Google::Devtools::Resultstore::V2::Target::TestSize ===
+{
+    package Google::Devtools::Resultstore::V2::Target::TestSize;
+    use constant {
+        TEST_SIZE_UNSPECIFIED => 0,
+        SMALL => 1,
+        MEDIUM => 2,
+        LARGE => 3,
+        ENORMOUS => 4,
+        OTHER_SIZE => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Devtools::Resultstore::V2::Target::Target ===
@@ -199,6 +225,48 @@ Google::Devtools::Resultstore::V2::Target - Compiled Protocol Buffers messages f
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/resultstore/v2/target.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Devtools::Resultstore::V2::Target::TargetType
+
+Enum values are exposed as constants in C<Google::Devtools::Resultstore::V2::Target::TargetType> (e.g. C<Google::Devtools::Resultstore::V2::Target::TargetType::TARGET_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Resultstore::V2::Target::TargetType::TARGET_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Resultstore::V2::Target::TargetType::APPLICATION> => C<1>
+
+=item * C<Google::Devtools::Resultstore::V2::Target::TargetType::BINARY> => C<2>
+
+=item * C<Google::Devtools::Resultstore::V2::Target::TargetType::LIBRARY> => C<3>
+
+=item * C<Google::Devtools::Resultstore::V2::Target::TargetType::PACKAGE> => C<4>
+
+=item * C<Google::Devtools::Resultstore::V2::Target::TargetType::TEST> => C<5>
+
+=back
+
+=head2 Google::Devtools::Resultstore::V2::Target::TestSize
+
+Enum values are exposed as constants in C<Google::Devtools::Resultstore::V2::Target::TestSize> (e.g. C<Google::Devtools::Resultstore::V2::Target::TestSize::TEST_SIZE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Resultstore::V2::Target::TestSize::TEST_SIZE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Resultstore::V2::Target::TestSize::SMALL> => C<1>
+
+=item * C<Google::Devtools::Resultstore::V2::Target::TestSize::MEDIUM> => C<2>
+
+=item * C<Google::Devtools::Resultstore::V2::Target::TestSize::LARGE> => C<3>
+
+=item * C<Google::Devtools::Resultstore::V2::Target::TestSize::ENORMOUS> => C<4>
+
+=item * C<Google::Devtools::Resultstore::V2::Target::TestSize::OTHER_SIZE> => C<5>
+
+=back
 
 =head1 MESSAGES
 

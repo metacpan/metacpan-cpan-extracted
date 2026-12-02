@@ -621,7 +621,15 @@ EOF
     # Field: template_metadata Type: 11 (.google.cloud.designcenter.v1.TFBlueprintMetadata)
     # Field: inputs_as_root_module_variables Type: 8 ()
 
-# Enum: ApplicationTemplate::IACFormat
+# Enum: Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplate::IACFormat
+{
+    package Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplate::IACFormat;
+    use constant {
+        IAC_FORMAT_UNSPECIFIED => 0,
+        TERRAFORM => 1,
+        HELM => 2,
+    };
+}
 our $ApplicationTemplate_IAC_FORMAT_UNSPECIFIED = 0;
 our $ApplicationTemplate_TERRAFORM = 1;
 our $ApplicationTemplate_HELM = 2;
@@ -694,7 +702,14 @@ our $ApplicationTemplate_HELM = 2;
     # Field: apply_conditions Type: 11 (.google.cloud.designcenter.v1.ApplyCondition)
     # Field: cloud_control_configs Type: 11 (.google.cloud.designcenter.v1.CloudControlConfig)
 
-# Enum: SerializedPolicy::PolicyType
+# Enum: Google::Cloud::Designcenter::V1::Authoring::SerializedPolicy::PolicyType
+{
+    package Google::Cloud::Designcenter::V1::Authoring::SerializedPolicy::PolicyType;
+    use constant {
+        POLICY_TYPE_UNSPECIFIED => 0,
+        COMPLIANCE_FRAMEWORK => 1,
+    };
+}
 our $SerializedPolicy_POLICY_TYPE_UNSPECIFIED = 0;
 our $SerializedPolicy_COMPLIANCE_FRAMEWORK = 1;
 
@@ -914,15 +929,17 @@ This is only supported for STANDARD composition type templates.
 
 =back
 
-=head3 Enum: ApplicationTemplate::IACFormat
+=head3 Enum: Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplate::IACFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplate::IACFormat> (e.g. C<Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplate::IACFormat::IAC_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IAC_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplate::IACFormat::IAC_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<TERRAFORM> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplate::IACFormat::TERRAFORM> => C<1>
 
-=item * C<HELM> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplate::IACFormat::HELM> => C<2>
 
 =back
 
@@ -1318,13 +1335,15 @@ Optional. Stored parameter values grouped by cloud control.
 
 =back
 
-=head3 Enum: SerializedPolicy::PolicyType
+=head3 Enum: Google::Cloud::Designcenter::V1::Authoring::SerializedPolicy::PolicyType
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Authoring::SerializedPolicy::PolicyType> (e.g. C<Google::Cloud::Designcenter::V1::Authoring::SerializedPolicy::PolicyType::POLICY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POLICY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Authoring::SerializedPolicy::PolicyType::POLICY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<COMPLIANCE_FRAMEWORK> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Authoring::SerializedPolicy::PolicyType::COMPLIANCE_FRAMEWORK> => C<1>
 
 =back
 

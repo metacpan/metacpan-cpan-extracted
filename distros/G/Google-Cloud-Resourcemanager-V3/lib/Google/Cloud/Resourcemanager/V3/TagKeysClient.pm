@@ -10,15 +10,15 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Cloud::Resourcemanager::V3::TagBindings;
+use Google::Cloud::Resourcemanager::V3::Organizations;
 use Google::Cloud::Resourcemanager::V3::TagHolds;
 use Google::Cloud::Resourcemanager::V3::Projects;
-use Google::Cloud::Resourcemanager::V3::Folders;
-use Google::Cloud::Resourcemanager::V3::TagValues;
 use Google::Cloud::Resourcemanager::V3::TagKeys;
-use Google::Cloud::Resourcemanager::V3::Organizations;
+use Google::Cloud::Resourcemanager::V3::Folders;
+use Google::Cloud::Resourcemanager::V3::TagBindings;
+use Google::Cloud::Resourcemanager::V3::TagValues;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

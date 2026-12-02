@@ -3,8 +3,9 @@ use strict;
 use warnings;
 use base qw{Package::New};
 use Carp qw{croak};
+use RF::LTE::EARFCN::Entry;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 =head1 NAME
 
@@ -13,13 +14,13 @@ RF::LTE::EARFCN - LTE EARFCN Channel Converter to Band and Frequency
 =head1 SYNOPSIS
 
   use RF::LTE::EARFCN;
-  my $rf = RF::LTE::EARFCN->new(channel=>5110);
-  say for "Channel: "              . $rf->channel,
+  my $rf = RF::LTE::EARFCN->new(band24 => "fcc");
+  say for "Channel: "              . $rf->channel(5110),
           "Channel Type: "         . $rf->channel_type,
           "Band: "                 . $rf->band,
           "Frequency (dl): "       . $rf->fdl,
           "Frequency (ul): "       . $rf->ful,
-          "Frequency Separation: " .  $rf->fs;
+          "Frequency Separation: " . $rf->fs;
 
 =head1 DESCRIPTION
 
@@ -41,7 +42,39 @@ where FUL_low and NOffs_UL are given in Table 5.7.3-1 and NUL is the uplink EARF
 
 =head2 new
 
+=cut
+
+sub _cache_clear {
+  my $self = shift;
+  undef($self->{'_row'});           #clears _row
+  undef($self->{'channel_type'});   #clears channel_type
+  undef($self->{'channel_offset'}); #clears channel_offset
+}
+
 =head1 PROPERTIES
+
+=head2 band24
+
+Sets and returns the band24 option configuration.
+
+  my $option = $rf->band24("fcc");
+
+In the USA, the FCC mandates that Band 24 operate a low-power terrestrial network while protecting adjacent GPS frequencies (1559-1610 MHz). According to the L<order|https://docs.fcc.gov/public/attachments/fcc-20-48a1.pdf>, Ligado developed a standardization plan in 3GPP for the 30 megahertz of spectrum subject to this order, as part of 3GPP Band 24.
+
+Default: "global"
+
+=cut
+
+sub band24 {
+  my $self = shift;
+  if (@_) {
+    $self->{'band24'} = shift;
+    $self->_cache_clear;
+  }
+  $self->{'band24'} = 'global' unless $self->{'band24'};
+  die('Error: band24 must be either "global" or "fcc"') unless ($self->{'band24'} eq 'fcc' or $self->{'band24'} eq 'global');
+  return $self->{'band24'};
+}
 
 =head2 channel
 
@@ -57,9 +90,7 @@ sub channel {
   my $self = shift;
   if (@_) {
     $self->{'channel'} = shift;
-    undef($self->{'_row'});           #clears _row
-    undef($self->{'channel_type'});   #clears channel_type
-    undef($self->{'channel_offset'}); #clears channel_offset
+    $self->_cache_clear;
   }
   croak('Error: channel required')                unless defined $self->{'channel'};
   croak('Error: channel must be zero or greater') unless $self->{'channel'} >= 0;
@@ -106,15 +137,6 @@ sub channel_offset {
 # Section: 5.7.3 Carrier frequency and EARFCN
 # Table 5.7.3-1: E-UTRA channel numbers
 #   Columns
-our $BAND_TABLE_INDEX_band            = 0;
-our $BAND_TABLE_INDEX_fdl_low         = 1;
-our $BAND_TABLE_INDEX_noffs_dl        = 2;
-our $BAND_TABLE_INDEX_range_ndl_lower = 2; #same as $BAND_TABLE_INDEX_noffs_dl
-our $BAND_TABLE_INDEX_range_ndl_upper = 3;
-our $BAND_TABLE_INDEX_ful_low         = 4;
-our $BAND_TABLE_INDEX_noffs_ul        = 5;
-our $BAND_TABLE_INDEX_range_nul_lower = 5; #same as $BAND_TABLE_INDEX_noffs_ul
-our $BAND_TABLE_INDEX_range_nul_upper = 6;
 
 our $BAND_TABLE = [
                    [1  , 2110  ,     0,   599,  1920  ,  18000,  18599],
@@ -138,7 +160,7 @@ our $BAND_TABLE = [
                    [21 , 1495.9,  6450,  6599,  1447.9,  24450,  24599],
                    [22 , 3510  ,  6600,  7399,  3410  ,  24600,  25399],
                    [23 , 2180  ,  7500,  7699,  2000  ,  25500,  25699],
-                   [24 , 1525  ,  7700,  8039,  1626.5,  25700,  26039], #Band 24 has optional offset -120.5 MHz (see test case to support)
+                   [24 , 1525  ,  7700,  8039,  1626.5,  25700,  26039], #Band 24 has optional offset -120.5 MHz in FCC Region
                    [25 , 1930  ,  8040,  8689,  1850  ,  26040,  26689],
                    [26 ,  859  ,  8690,  9039,   814  ,  26690,  27039],
                    [27 ,  852  ,  9040,  9209,   807  ,  27040,  27209],
@@ -189,24 +211,22 @@ our $BAND_TABLE = [
 sub _row {
   my $self    = shift;
   my $channel = $self->channel;
-  if (@_) {
-    $self->{'_row'}           = undef;
-    $self->{'channel_type'}   = undef;
-    $self->{'channel_offset'} = undef;
-  }
   unless ($self->{'_row'}) {
     my $found;
-    foreach my $row (@$BAND_TABLE) {
-      if ($row->[$BAND_TABLE_INDEX_range_ndl_lower] <= $channel and $channel <= $row->[$BAND_TABLE_INDEX_range_ndl_upper]) {
+    foreach my $entry (@$BAND_TABLE) {
+      my $row = ($entry->[0] == 24 and $self->band24 eq 'fcc')
+              ? RF::LTE::EARFCN::Entry->new(entry => [24 , 1525  ,  7700,  8039,  1645.5,  25890,  26039])
+              : RF::LTE::EARFCN::Entry->new(entry => $entry                                              );
+      if ($row->range_ndl_lower <= $channel and $channel <= $row->range_ndl_upper) {
         $found                    = $row;
         $self->{'channel_type'}   = 'dl';
-        $self->{'channel_offset'} = $channel - $row->[$BAND_TABLE_INDEX_noffs_dl];
+        $self->{'channel_offset'} = $channel - $row->noffs_dl;
       }
       last if $found;
-      if (defined($row->[$BAND_TABLE_INDEX_noffs_ul]) and $row->[$BAND_TABLE_INDEX_range_nul_lower] <= $channel and $channel <= $row->[$BAND_TABLE_INDEX_range_nul_upper]) {
+      if (defined($row->noffs_ul) and $row->range_nul_lower <= $channel and $channel <= $row->range_nul_upper) {
         $found                    = $row;
         $self->{'channel_type'}   = 'ul';
-        $self->{'channel_offset'} = $channel - $row->[$BAND_TABLE_INDEX_noffs_ul];
+        $self->{'channel_offset'} = $channel - $row->noffs_ul;
       }
       last if $found;
     }
@@ -224,15 +244,15 @@ Returns the table values directly from the table based on the channel.
 
 =cut
 
-sub band            {shift->_row->[$BAND_TABLE_INDEX_band]};
-sub fdl_low         {shift->_row->[$BAND_TABLE_INDEX_fdl_low]};
-sub noffs_dl        {shift->_row->[$BAND_TABLE_INDEX_noffs_dl]};
-sub range_ndl_lower {shift->_row->[$BAND_TABLE_INDEX_range_ndl_lower]};
-sub range_ndl_upper {shift->_row->[$BAND_TABLE_INDEX_range_ndl_upper]};
-sub ful_low         {shift->_row->[$BAND_TABLE_INDEX_ful_low]};
-sub noffs_ul        {shift->_row->[$BAND_TABLE_INDEX_noffs_ul]};
-sub range_nul_lower {shift->_row->[$BAND_TABLE_INDEX_range_nul_lower]};
-sub range_nul_upper {shift->_row->[$BAND_TABLE_INDEX_range_nul_upper]};
+sub band            {shift->_row->band};
+sub fdl_low         {shift->_row->fdl_low};
+sub noffs_dl        {shift->_row->noffs_dl};
+sub range_ndl_lower {shift->_row->range_ndl_lower};
+sub range_ndl_upper {shift->_row->range_ndl_upper};
+sub ful_low         {shift->_row->ful_low};
+sub noffs_ul        {shift->_row->noffs_ul};
+sub range_nul_lower {shift->_row->range_nul_lower};
+sub range_nul_upper {shift->_row->range_nul_upper};
 
 =head2 fdl
 

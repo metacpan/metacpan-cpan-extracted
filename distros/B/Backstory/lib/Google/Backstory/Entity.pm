@@ -528,7 +528,24 @@ EOF
     # Field: extracted Type: 11 (.google.protobuf.Struct)
     # Field: ati_prioritization Type: 11 (.google.backstory.AtiPrioritization)
 
-# Enum: EntityMetadata::EntityType
+# Enum: Google::Backstory::Entity::EntityMetadata::EntityType
+{
+    package Google::Backstory::Entity::EntityMetadata::EntityType;
+    use constant {
+        UNKNOWN_ENTITYTYPE => 0,
+        ASSET => 1,
+        USER => 10000,
+        GROUP => 10001,
+        RESOURCE => 2,
+        IP_ADDRESS => 3,
+        CIDR_BLOCK => 9,
+        FILE => 4,
+        DOMAIN_NAME => 5,
+        URL => 6,
+        MUTEX => 7,
+        METRIC => 8,
+    };
+}
 our $EntityMetadata_UNKNOWN_ENTITYTYPE = 0;
 our $EntityMetadata_ASSET = 1;
 our $EntityMetadata_USER = 10000;
@@ -542,7 +559,16 @@ our $EntityMetadata_URL = 6;
 our $EntityMetadata_MUTEX = 7;
 our $EntityMetadata_METRIC = 8;
 
-# Enum: EntityMetadata::SourceType
+# Enum: Google::Backstory::Entity::EntityMetadata::SourceType
+{
+    package Google::Backstory::Entity::EntityMetadata::SourceType;
+    use constant {
+        SOURCE_TYPE_UNSPECIFIED => 0,
+        ENTITY_CONTEXT => 1,
+        DERIVED_CONTEXT => 2,
+        GLOBAL_CONTEXT => 3,
+    };
+}
 our $EntityMetadata_SOURCE_TYPE_UNSPECIFIED = 0;
 our $EntityMetadata_ENTITY_CONTEXT = 1;
 our $EntityMetadata_DERIVED_CONTEXT = 2;
@@ -584,7 +610,19 @@ our $EntityMetadata_GLOBAL_CONTEXT = 3;
     # Field: uid Type: 12 ()
     # Field: entity_label Type: 14 (.google.backstory.Relation.EntityLabel)
 
-# Enum: Relation::Relationship
+# Enum: Google::Backstory::Entity::Relation::Relationship
+{
+    package Google::Backstory::Entity::Relation::Relationship;
+    use constant {
+        RELATIONSHIP_UNSPECIFIED => 0,
+        OWNS => 1,
+        ADMINISTERS => 2,
+        MEMBER => 3,
+        EXECUTES => 4,
+        DOWNLOADED_FROM => 5,
+        CONTACTS => 6,
+    };
+}
 our $Relation_RELATIONSHIP_UNSPECIFIED = 0;
 our $Relation_OWNS = 1;
 our $Relation_ADMINISTERS = 2;
@@ -593,12 +631,33 @@ our $Relation_EXECUTES = 4;
 our $Relation_DOWNLOADED_FROM = 5;
 our $Relation_CONTACTS = 6;
 
-# Enum: Relation::Directionality
+# Enum: Google::Backstory::Entity::Relation::Directionality
+{
+    package Google::Backstory::Entity::Relation::Directionality;
+    use constant {
+        DIRECTIONALITY_UNSPECIFIED => 0,
+        BIDIRECTIONAL => 1,
+        UNIDIRECTIONAL => 2,
+    };
+}
 our $Relation_DIRECTIONALITY_UNSPECIFIED = 0;
 our $Relation_BIDIRECTIONAL = 1;
 our $Relation_UNIDIRECTIONAL = 2;
 
-# Enum: Relation::EntityLabel
+# Enum: Google::Backstory::Entity::Relation::EntityLabel
+{
+    package Google::Backstory::Entity::Relation::EntityLabel;
+    use constant {
+        ENTITY_LABEL_UNSPECIFIED => 0,
+        PRINCIPAL => 1,
+        TARGET => 2,
+        OBSERVER => 3,
+        SRC => 4,
+        NETWORK => 5,
+        SECURITY_RESULT => 6,
+        INTERMEDIARY => 7,
+    };
+}
 our $Relation_ENTITY_LABEL_UNSPECIFIED = 0;
 our $Relation_PRINCIPAL = 1;
 our $Relation_TARGET = 2;
@@ -622,7 +681,19 @@ our $Relation_INTERMEDIARY = 7;
     # Field: match_variables Type: 11 (.google.backstory.FindingVariable)
     # Field: time_range Type: 11 (.google.type.Interval)
 
-# Enum: Metric::AggregateFunction
+# Enum: Google::Backstory::Entity::Metric::AggregateFunction
+{
+    package Google::Backstory::Entity::Metric::AggregateFunction;
+    use constant {
+        AGGREGATE_FUNCTION_UNSPECIFIED => 0,
+        MIN => 1,
+        MAX => 2,
+        COUNT => 3,
+        SUM => 4,
+        AVG => 5,
+        STDDEV => 6,
+    };
+}
 our $Metric_AGGREGATE_FUNCTION_UNSPECIFIED = 0;
 our $Metric_MIN = 1;
 our $Metric_MAX = 2;
@@ -631,7 +702,52 @@ our $Metric_SUM = 4;
 our $Metric_AVG = 5;
 our $Metric_STDDEV = 6;
 
-# Enum: Metric::MetricName
+# Enum: Google::Backstory::Entity::Metric::MetricName
+{
+    package Google::Backstory::Entity::Metric::MetricName;
+    use constant {
+        METRIC_NAME_UNSPECIFIED => 0,
+        NETWORK_BYTES_INBOUND => 1,
+        NETWORK_BYTES_OUTBOUND => 2,
+        NETWORK_BYTES_TOTAL => 3,
+        AUTH_ATTEMPTS_SUCCESS => 4,
+        AUTH_ATTEMPTS_FAIL => 5,
+        AUTH_ATTEMPTS_TOTAL => 6,
+        DNS_BYTES_OUTBOUND => 7,
+        NETWORK_FLOWS_INBOUND => 8,
+        NETWORK_FLOWS_OUTBOUND => 9,
+        NETWORK_FLOWS_TOTAL => 10,
+        DNS_QUERIES_SUCCESS => 11,
+        DNS_QUERIES_FAIL => 12,
+        DNS_QUERIES_TOTAL => 13,
+        FILE_EXECUTIONS_SUCCESS => 14,
+        FILE_EXECUTIONS_FAIL => 15,
+        FILE_EXECUTIONS_TOTAL => 16,
+        HTTP_QUERIES_SUCCESS => 17,
+        HTTP_QUERIES_FAIL => 18,
+        HTTP_QUERIES_TOTAL => 19,
+        WORKSPACE_EMAILS_SENT_TOTAL => 20,
+        WORKSPACE_TOTAL_DOWNLOAD_ACTIONS => 21,
+        WORKSPACE_TOTAL_CHANGE_ACTIONS => 22,
+        WORKSPACE_AUTH_ATTEMPTS_TOTAL => 23,
+        WORKSPACE_NETWORK_BYTES_OUTBOUND => 24,
+        WORKSPACE_NETWORK_BYTES_TOTAL => 25,
+        ALERT_EVENT_NAME_COUNT => 26,
+        RESOURCE_CREATION_TOTAL => 27,
+        RESOURCE_CREATION_SUCCESS => 28,
+        RESOURCE_READ_SUCCESS => 29,
+        RESOURCE_READ_FAIL => 30,
+        RESOURCE_DELETION_SUCCESS => 31,
+        RESOURCE_CREATION_FAIL => 32,
+        RESOURCE_DELETION_FAIL => 33,
+        RESOURCE_DELETION_TOTAL => 34,
+        RESOURCE_READ_TOTAL => 35,
+        RESOURCE_WRITTEN_FAIL => 36,
+        RESOURCE_WRITTEN_SUCCESS => 37,
+        RESOURCE_WRITTEN_TOTAL => 38,
+        UDM_DATA_PRESENCE_SUMMARY => 39,
+    };
+}
 our $Metric_METRIC_NAME_UNSPECIFIED = 0;
 our $Metric_NETWORK_BYTES_INBOUND = 1;
 our $Metric_NETWORK_BYTES_OUTBOUND = 2;
@@ -673,7 +789,50 @@ our $Metric_RESOURCE_WRITTEN_SUCCESS = 37;
 our $Metric_RESOURCE_WRITTEN_TOTAL = 38;
 our $Metric_UDM_DATA_PRESENCE_SUMMARY = 39;
 
-# Enum: Metric::Dimension
+# Enum: Google::Backstory::Entity::Metric::Dimension
+{
+    package Google::Backstory::Entity::Metric::Dimension;
+    use constant {
+        DIMENSION_UNSPECIFIED => 0,
+        PRINCIPAL_DEVICE => 1,
+        TARGET_USER => 2,
+        TARGET_DEVICE => 3,
+        PRINCIPAL_USER => 4,
+        TARGET_IP => 5,
+        PRINCIPAL_FILE_HASH => 6,
+        PRINCIPAL_COUNTRY => 7,
+        SECURITY_CATEGORY => 8,
+        NETWORK_ASN => 9,
+        CLIENT_CERTIFICATE_HASH => 10,
+        DNS_QUERY_TYPE => 11,
+        DNS_DOMAIN => 12,
+        HTTP_USER_AGENT => 13,
+        EVENT_TYPE => 14,
+        PRODUCT_NAME => 15,
+        PRODUCT_EVENT_TYPE => 16,
+        PARENT_FOLDER_PATH => 17,
+        TARGET_RESOURCE_NAME => 18,
+        PRINCIPAL_APPLICATION => 19,
+        TARGET_APPLICATION => 20,
+        EMAIL_TO_ADDRESS => 21,
+        EMAIL_FROM_ADDRESS => 22,
+        MAIL_ID => 23,
+        PRINCIPAL_IP => 24,
+        SECURITY_ACTION => 25,
+        SECURITY_RULE_ID => 28,
+        TARGET_NETWORK_ORGANIZATION_NAME => 29,
+        PRINCIPAL_NETWORK_ORGANIZATION_NAME => 30,
+        PRINCIPAL_PROCESS_FILE_PATH => 31,
+        PRINCIPAL_PROCESS_FILE_HASH => 32,
+        SECURITY_RESULT_RULE_NAME => 33,
+        TARGET_RESOURCE_LABEL_KEY => 34,
+        VENDOR_NAME => 35,
+        TARGET_RESOURCE_TYPE => 36,
+        TARGET_LOCATION_NAME => 37,
+        LOG_TYPE => 38,
+        TARGET_HOSTNAME => 39,
+    };
+}
 our $Metric_DIMENSION_UNSPECIFIED = 0;
 our $Metric_PRINCIPAL_DEVICE = 1;
 our $Metric_TARGET_USER = 2;
@@ -873,47 +1032,51 @@ Prioritization factors used by ATI curated rules.
 
 =back
 
-=head3 Enum: EntityMetadata::EntityType
+=head3 Enum: Google::Backstory::Entity::EntityMetadata::EntityType
+
+Enum values are exposed as constants in C<Google::Backstory::Entity::EntityMetadata::EntityType> (e.g. C<Google::Backstory::Entity::EntityMetadata::EntityType::UNKNOWN_ENTITYTYPE>).
 
 =over 4
 
-=item * C<UNKNOWN_ENTITYTYPE> => C<0>
+=item * C<Google::Backstory::Entity::EntityMetadata::EntityType::UNKNOWN_ENTITYTYPE> => C<0>
 
-=item * C<ASSET> => C<1>
+=item * C<Google::Backstory::Entity::EntityMetadata::EntityType::ASSET> => C<1>
 
-=item * C<USER> => C<10000>
+=item * C<Google::Backstory::Entity::EntityMetadata::EntityType::USER> => C<10000>
 
-=item * C<GROUP> => C<10001>
+=item * C<Google::Backstory::Entity::EntityMetadata::EntityType::GROUP> => C<10001>
 
-=item * C<RESOURCE> => C<2>
+=item * C<Google::Backstory::Entity::EntityMetadata::EntityType::RESOURCE> => C<2>
 
-=item * C<IP_ADDRESS> => C<3>
+=item * C<Google::Backstory::Entity::EntityMetadata::EntityType::IP_ADDRESS> => C<3>
 
-=item * C<CIDR_BLOCK> => C<9>
+=item * C<Google::Backstory::Entity::EntityMetadata::EntityType::CIDR_BLOCK> => C<9>
 
-=item * C<FILE> => C<4>
+=item * C<Google::Backstory::Entity::EntityMetadata::EntityType::FILE> => C<4>
 
-=item * C<DOMAIN_NAME> => C<5>
+=item * C<Google::Backstory::Entity::EntityMetadata::EntityType::DOMAIN_NAME> => C<5>
 
-=item * C<URL> => C<6>
+=item * C<Google::Backstory::Entity::EntityMetadata::EntityType::URL> => C<6>
 
-=item * C<MUTEX> => C<7>
+=item * C<Google::Backstory::Entity::EntityMetadata::EntityType::MUTEX> => C<7>
 
-=item * C<METRIC> => C<8>
+=item * C<Google::Backstory::Entity::EntityMetadata::EntityType::METRIC> => C<8>
 
 =back
 
-=head3 Enum: EntityMetadata::SourceType
+=head3 Enum: Google::Backstory::Entity::EntityMetadata::SourceType
+
+Enum values are exposed as constants in C<Google::Backstory::Entity::EntityMetadata::SourceType> (e.g. C<Google::Backstory::Entity::EntityMetadata::SourceType::SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Entity::EntityMetadata::SourceType::SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ENTITY_CONTEXT> => C<1>
+=item * C<Google::Backstory::Entity::EntityMetadata::SourceType::ENTITY_CONTEXT> => C<1>
 
-=item * C<DERIVED_CONTEXT> => C<2>
+=item * C<Google::Backstory::Entity::EntityMetadata::SourceType::DERIVED_CONTEXT> => C<2>
 
-=item * C<GLOBAL_CONTEXT> => C<3>
+=item * C<Google::Backstory::Entity::EntityMetadata::SourceType::GLOBAL_CONTEXT> => C<3>
 
 =back
 
@@ -1126,57 +1289,63 @@ Label to identify the Noun of the relation.
 
 =back
 
-=head3 Enum: Relation::Relationship
+=head3 Enum: Google::Backstory::Entity::Relation::Relationship
+
+Enum values are exposed as constants in C<Google::Backstory::Entity::Relation::Relationship> (e.g. C<Google::Backstory::Entity::Relation::Relationship::RELATIONSHIP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RELATIONSHIP_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Entity::Relation::Relationship::RELATIONSHIP_UNSPECIFIED> => C<0>
 
-=item * C<OWNS> => C<1>
+=item * C<Google::Backstory::Entity::Relation::Relationship::OWNS> => C<1>
 
-=item * C<ADMINISTERS> => C<2>
+=item * C<Google::Backstory::Entity::Relation::Relationship::ADMINISTERS> => C<2>
 
-=item * C<MEMBER> => C<3>
+=item * C<Google::Backstory::Entity::Relation::Relationship::MEMBER> => C<3>
 
-=item * C<EXECUTES> => C<4>
+=item * C<Google::Backstory::Entity::Relation::Relationship::EXECUTES> => C<4>
 
-=item * C<DOWNLOADED_FROM> => C<5>
+=item * C<Google::Backstory::Entity::Relation::Relationship::DOWNLOADED_FROM> => C<5>
 
-=item * C<CONTACTS> => C<6>
+=item * C<Google::Backstory::Entity::Relation::Relationship::CONTACTS> => C<6>
 
 =back
 
-=head3 Enum: Relation::Directionality
+=head3 Enum: Google::Backstory::Entity::Relation::Directionality
+
+Enum values are exposed as constants in C<Google::Backstory::Entity::Relation::Directionality> (e.g. C<Google::Backstory::Entity::Relation::Directionality::DIRECTIONALITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIRECTIONALITY_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Entity::Relation::Directionality::DIRECTIONALITY_UNSPECIFIED> => C<0>
 
-=item * C<BIDIRECTIONAL> => C<1>
+=item * C<Google::Backstory::Entity::Relation::Directionality::BIDIRECTIONAL> => C<1>
 
-=item * C<UNIDIRECTIONAL> => C<2>
+=item * C<Google::Backstory::Entity::Relation::Directionality::UNIDIRECTIONAL> => C<2>
 
 =back
 
-=head3 Enum: Relation::EntityLabel
+=head3 Enum: Google::Backstory::Entity::Relation::EntityLabel
+
+Enum values are exposed as constants in C<Google::Backstory::Entity::Relation::EntityLabel> (e.g. C<Google::Backstory::Entity::Relation::EntityLabel::ENTITY_LABEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENTITY_LABEL_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Entity::Relation::EntityLabel::ENTITY_LABEL_UNSPECIFIED> => C<0>
 
-=item * C<PRINCIPAL> => C<1>
+=item * C<Google::Backstory::Entity::Relation::EntityLabel::PRINCIPAL> => C<1>
 
-=item * C<TARGET> => C<2>
+=item * C<Google::Backstory::Entity::Relation::EntityLabel::TARGET> => C<2>
 
-=item * C<OBSERVER> => C<3>
+=item * C<Google::Backstory::Entity::Relation::EntityLabel::OBSERVER> => C<3>
 
-=item * C<SRC> => C<4>
+=item * C<Google::Backstory::Entity::Relation::EntityLabel::SRC> => C<4>
 
-=item * C<NETWORK> => C<5>
+=item * C<Google::Backstory::Entity::Relation::EntityLabel::NETWORK> => C<5>
 
-=item * C<SECURITY_RESULT> => C<6>
+=item * C<Google::Backstory::Entity::Relation::EntityLabel::SECURITY_RESULT> => C<6>
 
-=item * C<INTERMEDIARY> => C<7>
+=item * C<Google::Backstory::Entity::Relation::EntityLabel::INTERMEDIARY> => C<7>
 
 =back
 
@@ -1260,191 +1429,197 @@ Time range for which the custom metric was calculated.
 
 =back
 
-=head3 Enum: Metric::AggregateFunction
+=head3 Enum: Google::Backstory::Entity::Metric::AggregateFunction
+
+Enum values are exposed as constants in C<Google::Backstory::Entity::Metric::AggregateFunction> (e.g. C<Google::Backstory::Entity::Metric::AggregateFunction::AGGREGATE_FUNCTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AGGREGATE_FUNCTION_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Entity::Metric::AggregateFunction::AGGREGATE_FUNCTION_UNSPECIFIED> => C<0>
 
-=item * C<MIN> => C<1>
+=item * C<Google::Backstory::Entity::Metric::AggregateFunction::MIN> => C<1>
 
-=item * C<MAX> => C<2>
+=item * C<Google::Backstory::Entity::Metric::AggregateFunction::MAX> => C<2>
 
-=item * C<COUNT> => C<3>
+=item * C<Google::Backstory::Entity::Metric::AggregateFunction::COUNT> => C<3>
 
-=item * C<SUM> => C<4>
+=item * C<Google::Backstory::Entity::Metric::AggregateFunction::SUM> => C<4>
 
-=item * C<AVG> => C<5>
+=item * C<Google::Backstory::Entity::Metric::AggregateFunction::AVG> => C<5>
 
-=item * C<STDDEV> => C<6>
+=item * C<Google::Backstory::Entity::Metric::AggregateFunction::STDDEV> => C<6>
 
 =back
 
-=head3 Enum: Metric::MetricName
+=head3 Enum: Google::Backstory::Entity::Metric::MetricName
+
+Enum values are exposed as constants in C<Google::Backstory::Entity::Metric::MetricName> (e.g. C<Google::Backstory::Entity::Metric::MetricName::METRIC_NAME_UNSPECIFIED>).
 
 =over 4
 
-=item * C<METRIC_NAME_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Entity::Metric::MetricName::METRIC_NAME_UNSPECIFIED> => C<0>
 
-=item * C<NETWORK_BYTES_INBOUND> => C<1>
+=item * C<Google::Backstory::Entity::Metric::MetricName::NETWORK_BYTES_INBOUND> => C<1>
 
-=item * C<NETWORK_BYTES_OUTBOUND> => C<2>
+=item * C<Google::Backstory::Entity::Metric::MetricName::NETWORK_BYTES_OUTBOUND> => C<2>
 
-=item * C<NETWORK_BYTES_TOTAL> => C<3>
+=item * C<Google::Backstory::Entity::Metric::MetricName::NETWORK_BYTES_TOTAL> => C<3>
 
-=item * C<AUTH_ATTEMPTS_SUCCESS> => C<4>
+=item * C<Google::Backstory::Entity::Metric::MetricName::AUTH_ATTEMPTS_SUCCESS> => C<4>
 
-=item * C<AUTH_ATTEMPTS_FAIL> => C<5>
+=item * C<Google::Backstory::Entity::Metric::MetricName::AUTH_ATTEMPTS_FAIL> => C<5>
 
-=item * C<AUTH_ATTEMPTS_TOTAL> => C<6>
+=item * C<Google::Backstory::Entity::Metric::MetricName::AUTH_ATTEMPTS_TOTAL> => C<6>
 
-=item * C<DNS_BYTES_OUTBOUND> => C<7>
+=item * C<Google::Backstory::Entity::Metric::MetricName::DNS_BYTES_OUTBOUND> => C<7>
 
-=item * C<NETWORK_FLOWS_INBOUND> => C<8>
+=item * C<Google::Backstory::Entity::Metric::MetricName::NETWORK_FLOWS_INBOUND> => C<8>
 
-=item * C<NETWORK_FLOWS_OUTBOUND> => C<9>
+=item * C<Google::Backstory::Entity::Metric::MetricName::NETWORK_FLOWS_OUTBOUND> => C<9>
 
-=item * C<NETWORK_FLOWS_TOTAL> => C<10>
+=item * C<Google::Backstory::Entity::Metric::MetricName::NETWORK_FLOWS_TOTAL> => C<10>
 
-=item * C<DNS_QUERIES_SUCCESS> => C<11>
+=item * C<Google::Backstory::Entity::Metric::MetricName::DNS_QUERIES_SUCCESS> => C<11>
 
-=item * C<DNS_QUERIES_FAIL> => C<12>
+=item * C<Google::Backstory::Entity::Metric::MetricName::DNS_QUERIES_FAIL> => C<12>
 
-=item * C<DNS_QUERIES_TOTAL> => C<13>
+=item * C<Google::Backstory::Entity::Metric::MetricName::DNS_QUERIES_TOTAL> => C<13>
 
-=item * C<FILE_EXECUTIONS_SUCCESS> => C<14>
+=item * C<Google::Backstory::Entity::Metric::MetricName::FILE_EXECUTIONS_SUCCESS> => C<14>
 
-=item * C<FILE_EXECUTIONS_FAIL> => C<15>
+=item * C<Google::Backstory::Entity::Metric::MetricName::FILE_EXECUTIONS_FAIL> => C<15>
 
-=item * C<FILE_EXECUTIONS_TOTAL> => C<16>
+=item * C<Google::Backstory::Entity::Metric::MetricName::FILE_EXECUTIONS_TOTAL> => C<16>
 
-=item * C<HTTP_QUERIES_SUCCESS> => C<17>
+=item * C<Google::Backstory::Entity::Metric::MetricName::HTTP_QUERIES_SUCCESS> => C<17>
 
-=item * C<HTTP_QUERIES_FAIL> => C<18>
+=item * C<Google::Backstory::Entity::Metric::MetricName::HTTP_QUERIES_FAIL> => C<18>
 
-=item * C<HTTP_QUERIES_TOTAL> => C<19>
+=item * C<Google::Backstory::Entity::Metric::MetricName::HTTP_QUERIES_TOTAL> => C<19>
 
-=item * C<WORKSPACE_EMAILS_SENT_TOTAL> => C<20>
+=item * C<Google::Backstory::Entity::Metric::MetricName::WORKSPACE_EMAILS_SENT_TOTAL> => C<20>
 
-=item * C<WORKSPACE_TOTAL_DOWNLOAD_ACTIONS> => C<21>
+=item * C<Google::Backstory::Entity::Metric::MetricName::WORKSPACE_TOTAL_DOWNLOAD_ACTIONS> => C<21>
 
-=item * C<WORKSPACE_TOTAL_CHANGE_ACTIONS> => C<22>
+=item * C<Google::Backstory::Entity::Metric::MetricName::WORKSPACE_TOTAL_CHANGE_ACTIONS> => C<22>
 
-=item * C<WORKSPACE_AUTH_ATTEMPTS_TOTAL> => C<23>
+=item * C<Google::Backstory::Entity::Metric::MetricName::WORKSPACE_AUTH_ATTEMPTS_TOTAL> => C<23>
 
-=item * C<WORKSPACE_NETWORK_BYTES_OUTBOUND> => C<24>
+=item * C<Google::Backstory::Entity::Metric::MetricName::WORKSPACE_NETWORK_BYTES_OUTBOUND> => C<24>
 
-=item * C<WORKSPACE_NETWORK_BYTES_TOTAL> => C<25>
+=item * C<Google::Backstory::Entity::Metric::MetricName::WORKSPACE_NETWORK_BYTES_TOTAL> => C<25>
 
-=item * C<ALERT_EVENT_NAME_COUNT> => C<26>
+=item * C<Google::Backstory::Entity::Metric::MetricName::ALERT_EVENT_NAME_COUNT> => C<26>
 
-=item * C<RESOURCE_CREATION_TOTAL> => C<27>
+=item * C<Google::Backstory::Entity::Metric::MetricName::RESOURCE_CREATION_TOTAL> => C<27>
 
-=item * C<RESOURCE_CREATION_SUCCESS> => C<28>
+=item * C<Google::Backstory::Entity::Metric::MetricName::RESOURCE_CREATION_SUCCESS> => C<28>
 
-=item * C<RESOURCE_READ_SUCCESS> => C<29>
+=item * C<Google::Backstory::Entity::Metric::MetricName::RESOURCE_READ_SUCCESS> => C<29>
 
-=item * C<RESOURCE_READ_FAIL> => C<30>
+=item * C<Google::Backstory::Entity::Metric::MetricName::RESOURCE_READ_FAIL> => C<30>
 
-=item * C<RESOURCE_DELETION_SUCCESS> => C<31>
+=item * C<Google::Backstory::Entity::Metric::MetricName::RESOURCE_DELETION_SUCCESS> => C<31>
 
-=item * C<RESOURCE_CREATION_FAIL> => C<32>
+=item * C<Google::Backstory::Entity::Metric::MetricName::RESOURCE_CREATION_FAIL> => C<32>
 
-=item * C<RESOURCE_DELETION_FAIL> => C<33>
+=item * C<Google::Backstory::Entity::Metric::MetricName::RESOURCE_DELETION_FAIL> => C<33>
 
-=item * C<RESOURCE_DELETION_TOTAL> => C<34>
+=item * C<Google::Backstory::Entity::Metric::MetricName::RESOURCE_DELETION_TOTAL> => C<34>
 
-=item * C<RESOURCE_READ_TOTAL> => C<35>
+=item * C<Google::Backstory::Entity::Metric::MetricName::RESOURCE_READ_TOTAL> => C<35>
 
-=item * C<RESOURCE_WRITTEN_FAIL> => C<36>
+=item * C<Google::Backstory::Entity::Metric::MetricName::RESOURCE_WRITTEN_FAIL> => C<36>
 
-=item * C<RESOURCE_WRITTEN_SUCCESS> => C<37>
+=item * C<Google::Backstory::Entity::Metric::MetricName::RESOURCE_WRITTEN_SUCCESS> => C<37>
 
-=item * C<RESOURCE_WRITTEN_TOTAL> => C<38>
+=item * C<Google::Backstory::Entity::Metric::MetricName::RESOURCE_WRITTEN_TOTAL> => C<38>
 
-=item * C<UDM_DATA_PRESENCE_SUMMARY> => C<39>
+=item * C<Google::Backstory::Entity::Metric::MetricName::UDM_DATA_PRESENCE_SUMMARY> => C<39>
 
 =back
 
-=head3 Enum: Metric::Dimension
+=head3 Enum: Google::Backstory::Entity::Metric::Dimension
+
+Enum values are exposed as constants in C<Google::Backstory::Entity::Metric::Dimension> (e.g. C<Google::Backstory::Entity::Metric::Dimension::DIMENSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIMENSION_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Entity::Metric::Dimension::DIMENSION_UNSPECIFIED> => C<0>
 
-=item * C<PRINCIPAL_DEVICE> => C<1>
+=item * C<Google::Backstory::Entity::Metric::Dimension::PRINCIPAL_DEVICE> => C<1>
 
-=item * C<TARGET_USER> => C<2>
+=item * C<Google::Backstory::Entity::Metric::Dimension::TARGET_USER> => C<2>
 
-=item * C<TARGET_DEVICE> => C<3>
+=item * C<Google::Backstory::Entity::Metric::Dimension::TARGET_DEVICE> => C<3>
 
-=item * C<PRINCIPAL_USER> => C<4>
+=item * C<Google::Backstory::Entity::Metric::Dimension::PRINCIPAL_USER> => C<4>
 
-=item * C<TARGET_IP> => C<5>
+=item * C<Google::Backstory::Entity::Metric::Dimension::TARGET_IP> => C<5>
 
-=item * C<PRINCIPAL_FILE_HASH> => C<6>
+=item * C<Google::Backstory::Entity::Metric::Dimension::PRINCIPAL_FILE_HASH> => C<6>
 
-=item * C<PRINCIPAL_COUNTRY> => C<7>
+=item * C<Google::Backstory::Entity::Metric::Dimension::PRINCIPAL_COUNTRY> => C<7>
 
-=item * C<SECURITY_CATEGORY> => C<8>
+=item * C<Google::Backstory::Entity::Metric::Dimension::SECURITY_CATEGORY> => C<8>
 
-=item * C<NETWORK_ASN> => C<9>
+=item * C<Google::Backstory::Entity::Metric::Dimension::NETWORK_ASN> => C<9>
 
-=item * C<CLIENT_CERTIFICATE_HASH> => C<10>
+=item * C<Google::Backstory::Entity::Metric::Dimension::CLIENT_CERTIFICATE_HASH> => C<10>
 
-=item * C<DNS_QUERY_TYPE> => C<11>
+=item * C<Google::Backstory::Entity::Metric::Dimension::DNS_QUERY_TYPE> => C<11>
 
-=item * C<DNS_DOMAIN> => C<12>
+=item * C<Google::Backstory::Entity::Metric::Dimension::DNS_DOMAIN> => C<12>
 
-=item * C<HTTP_USER_AGENT> => C<13>
+=item * C<Google::Backstory::Entity::Metric::Dimension::HTTP_USER_AGENT> => C<13>
 
-=item * C<EVENT_TYPE> => C<14>
+=item * C<Google::Backstory::Entity::Metric::Dimension::EVENT_TYPE> => C<14>
 
-=item * C<PRODUCT_NAME> => C<15>
+=item * C<Google::Backstory::Entity::Metric::Dimension::PRODUCT_NAME> => C<15>
 
-=item * C<PRODUCT_EVENT_TYPE> => C<16>
+=item * C<Google::Backstory::Entity::Metric::Dimension::PRODUCT_EVENT_TYPE> => C<16>
 
-=item * C<PARENT_FOLDER_PATH> => C<17>
+=item * C<Google::Backstory::Entity::Metric::Dimension::PARENT_FOLDER_PATH> => C<17>
 
-=item * C<TARGET_RESOURCE_NAME> => C<18>
+=item * C<Google::Backstory::Entity::Metric::Dimension::TARGET_RESOURCE_NAME> => C<18>
 
-=item * C<PRINCIPAL_APPLICATION> => C<19>
+=item * C<Google::Backstory::Entity::Metric::Dimension::PRINCIPAL_APPLICATION> => C<19>
 
-=item * C<TARGET_APPLICATION> => C<20>
+=item * C<Google::Backstory::Entity::Metric::Dimension::TARGET_APPLICATION> => C<20>
 
-=item * C<EMAIL_TO_ADDRESS> => C<21>
+=item * C<Google::Backstory::Entity::Metric::Dimension::EMAIL_TO_ADDRESS> => C<21>
 
-=item * C<EMAIL_FROM_ADDRESS> => C<22>
+=item * C<Google::Backstory::Entity::Metric::Dimension::EMAIL_FROM_ADDRESS> => C<22>
 
-=item * C<MAIL_ID> => C<23>
+=item * C<Google::Backstory::Entity::Metric::Dimension::MAIL_ID> => C<23>
 
-=item * C<PRINCIPAL_IP> => C<24>
+=item * C<Google::Backstory::Entity::Metric::Dimension::PRINCIPAL_IP> => C<24>
 
-=item * C<SECURITY_ACTION> => C<25>
+=item * C<Google::Backstory::Entity::Metric::Dimension::SECURITY_ACTION> => C<25>
 
-=item * C<SECURITY_RULE_ID> => C<28>
+=item * C<Google::Backstory::Entity::Metric::Dimension::SECURITY_RULE_ID> => C<28>
 
-=item * C<TARGET_NETWORK_ORGANIZATION_NAME> => C<29>
+=item * C<Google::Backstory::Entity::Metric::Dimension::TARGET_NETWORK_ORGANIZATION_NAME> => C<29>
 
-=item * C<PRINCIPAL_NETWORK_ORGANIZATION_NAME> => C<30>
+=item * C<Google::Backstory::Entity::Metric::Dimension::PRINCIPAL_NETWORK_ORGANIZATION_NAME> => C<30>
 
-=item * C<PRINCIPAL_PROCESS_FILE_PATH> => C<31>
+=item * C<Google::Backstory::Entity::Metric::Dimension::PRINCIPAL_PROCESS_FILE_PATH> => C<31>
 
-=item * C<PRINCIPAL_PROCESS_FILE_HASH> => C<32>
+=item * C<Google::Backstory::Entity::Metric::Dimension::PRINCIPAL_PROCESS_FILE_HASH> => C<32>
 
-=item * C<SECURITY_RESULT_RULE_NAME> => C<33>
+=item * C<Google::Backstory::Entity::Metric::Dimension::SECURITY_RESULT_RULE_NAME> => C<33>
 
-=item * C<TARGET_RESOURCE_LABEL_KEY> => C<34>
+=item * C<Google::Backstory::Entity::Metric::Dimension::TARGET_RESOURCE_LABEL_KEY> => C<34>
 
-=item * C<VENDOR_NAME> => C<35>
+=item * C<Google::Backstory::Entity::Metric::Dimension::VENDOR_NAME> => C<35>
 
-=item * C<TARGET_RESOURCE_TYPE> => C<36>
+=item * C<Google::Backstory::Entity::Metric::Dimension::TARGET_RESOURCE_TYPE> => C<36>
 
-=item * C<TARGET_LOCATION_NAME> => C<37>
+=item * C<Google::Backstory::Entity::Metric::Dimension::TARGET_LOCATION_NAME> => C<37>
 
-=item * C<LOG_TYPE> => C<38>
+=item * C<Google::Backstory::Entity::Metric::Dimension::LOG_TYPE> => C<38>
 
-=item * C<TARGET_HOSTNAME> => C<39>
+=item * C<Google::Backstory::Entity::Metric::Dimension::TARGET_HOSTNAME> => C<39>
 
 =back
 

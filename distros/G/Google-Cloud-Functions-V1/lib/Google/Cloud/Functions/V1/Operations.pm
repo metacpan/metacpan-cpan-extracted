@@ -76,6 +76,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Functions::V1::Operations::OperationType ===
+{
+    package Google::Cloud::Functions::V1::Operations::OperationType;
+    use constant {
+        OPERATION_UNSPECIFIED => 0,
+        CREATE_FUNCTION => 1,
+        UPDATE_FUNCTION => 2,
+        DELETE_FUNCTION => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Functions::V1::Operations::OperationMetadataV1 ===
@@ -125,6 +136,24 @@ Google::Cloud::Functions::V1::Operations - Compiled Protocol Buffers messages fo
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/functions/v1/operations.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Functions::V1::Operations::OperationType
+
+Enum values are exposed as constants in C<Google::Cloud::Functions::V1::Operations::OperationType> (e.g. C<Google::Cloud::Functions::V1::Operations::OperationType::OPERATION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Functions::V1::Operations::OperationType::OPERATION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Functions::V1::Operations::OperationType::CREATE_FUNCTION> => C<1>
+
+=item * C<Google::Cloud::Functions::V1::Operations::OperationType::UPDATE_FUNCTION> => C<2>
+
+=item * C<Google::Cloud::Functions::V1::Operations::OperationType::DELETE_FUNCTION> => C<3>
+
+=back
 
 =head1 MESSAGES
 

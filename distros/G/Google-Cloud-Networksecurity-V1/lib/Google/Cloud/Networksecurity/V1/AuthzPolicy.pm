@@ -746,19 +746,45 @@ EOF
     # Field: custom_provider Type: 11 (.google.cloud.networksecurity.v1.AuthzPolicy.CustomProvider)
     # Field: policy_profile Type: 14 (.google.cloud.networksecurity.v1.AuthzPolicy.PolicyProfile)
 
-# Enum: AuthzPolicy::LoadBalancingScheme
+# Enum: Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::LoadBalancingScheme
+{
+    package Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::LoadBalancingScheme;
+    use constant {
+        LOAD_BALANCING_SCHEME_UNSPECIFIED => 0,
+        INTERNAL_MANAGED => 1,
+        EXTERNAL_MANAGED => 2,
+        INTERNAL_SELF_MANAGED => 3,
+    };
+}
 our $AuthzPolicy_LOAD_BALANCING_SCHEME_UNSPECIFIED = 0;
 our $AuthzPolicy_INTERNAL_MANAGED = 1;
 our $AuthzPolicy_EXTERNAL_MANAGED = 2;
 our $AuthzPolicy_INTERNAL_SELF_MANAGED = 3;
 
-# Enum: AuthzPolicy::AuthzAction
+# Enum: Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::AuthzAction
+{
+    package Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::AuthzAction;
+    use constant {
+        AUTHZ_ACTION_UNSPECIFIED => 0,
+        ALLOW => 1,
+        DENY => 2,
+        CUSTOM => 3,
+    };
+}
 our $AuthzPolicy_AUTHZ_ACTION_UNSPECIFIED = 0;
 our $AuthzPolicy_ALLOW = 1;
 our $AuthzPolicy_DENY = 2;
 our $AuthzPolicy_CUSTOM = 3;
 
-# Enum: AuthzPolicy::PolicyProfile
+# Enum: Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::PolicyProfile
+{
+    package Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::PolicyProfile;
+    use constant {
+        POLICY_PROFILE_UNSPECIFIED => 0,
+        REQUEST_AUTHZ => 1,
+        CONTENT_AUTHZ => 2,
+    };
+}
 our $AuthzPolicy_POLICY_PROFILE_UNSPECIFIED = 0;
 our $AuthzPolicy_REQUEST_AUTHZ = 1;
 our $AuthzPolicy_CONTENT_AUTHZ = 2;
@@ -959,43 +985,49 @@ once AuthzPolicy is created.
 
 =back
 
-=head3 Enum: AuthzPolicy::LoadBalancingScheme
+=head3 Enum: Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::LoadBalancingScheme
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::LoadBalancingScheme> (e.g. C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::LoadBalancingScheme::LOAD_BALANCING_SCHEME_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOAD_BALANCING_SCHEME_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::LoadBalancingScheme::LOAD_BALANCING_SCHEME_UNSPECIFIED> => C<0>
 
-=item * C<INTERNAL_MANAGED> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::LoadBalancingScheme::INTERNAL_MANAGED> => C<1>
 
-=item * C<EXTERNAL_MANAGED> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::LoadBalancingScheme::EXTERNAL_MANAGED> => C<2>
 
-=item * C<INTERNAL_SELF_MANAGED> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::LoadBalancingScheme::INTERNAL_SELF_MANAGED> => C<3>
 
 =back
 
-=head3 Enum: AuthzPolicy::AuthzAction
+=head3 Enum: Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::AuthzAction
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::AuthzAction> (e.g. C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::AuthzAction::AUTHZ_ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTHZ_ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::AuthzAction::AUTHZ_ACTION_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::AuthzAction::ALLOW> => C<1>
 
-=item * C<DENY> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::AuthzAction::DENY> => C<2>
 
-=item * C<CUSTOM> => C<3>
+=item * C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::AuthzAction::CUSTOM> => C<3>
 
 =back
 
-=head3 Enum: AuthzPolicy::PolicyProfile
+=head3 Enum: Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::PolicyProfile
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::PolicyProfile> (e.g. C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::PolicyProfile::POLICY_PROFILE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POLICY_PROFILE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::PolicyProfile::POLICY_PROFILE_UNSPECIFIED> => C<0>
 
-=item * C<REQUEST_AUTHZ> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::PolicyProfile::REQUEST_AUTHZ> => C<1>
 
-=item * C<CONTENT_AUTHZ> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::AuthzPolicy::AuthzPolicy::PolicyProfile::CONTENT_AUTHZ> => C<2>
 
 =back
 

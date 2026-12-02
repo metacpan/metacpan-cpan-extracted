@@ -1,6 +1,6 @@
 package Kubernetes::Comb::CRD::CombStatus;
 # ABSTRACT: Status of the Comb custom resource
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 use IO::K8s::Resource;
 
@@ -45,7 +45,7 @@ Kubernetes::Comb::CRD::CombStatus - Status of the Comb custom resource
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 DESCRIPTION
 

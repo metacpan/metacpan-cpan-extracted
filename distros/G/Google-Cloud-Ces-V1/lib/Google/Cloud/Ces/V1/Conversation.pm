@@ -177,20 +177,52 @@ EOF
     # Field: language_code Type: 9 ()
     # Field: messages Type: 11 (.google.cloud.ces.v1.Message)
 
-# Enum: Conversation::ChannelType
+# Enum: Google::Cloud::Ces::V1::Conversation::Conversation::ChannelType
+{
+    package Google::Cloud::Ces::V1::Conversation::Conversation::ChannelType;
+    use constant {
+        CHANNEL_TYPE_UNSPECIFIED => 0,
+        TEXT => 1,
+        AUDIO => 2,
+        MULTIMODAL => 3,
+    };
+}
 our $Conversation_CHANNEL_TYPE_UNSPECIFIED = 0;
 our $Conversation_TEXT = 1;
 our $Conversation_AUDIO = 2;
 our $Conversation_MULTIMODAL = 3;
 
-# Enum: Conversation::Source
+# Enum: Google::Cloud::Ces::V1::Conversation::Conversation::Source
+{
+    package Google::Cloud::Ces::V1::Conversation::Conversation::Source;
+    use constant {
+        SOURCE_UNSPECIFIED => 0,
+        LIVE => 1,
+        SIMULATOR => 2,
+        EVAL => 3,
+        AGENT_TOOL => 4,
+    };
+}
 our $Conversation_SOURCE_UNSPECIFIED = 0;
 our $Conversation_LIVE = 1;
 our $Conversation_SIMULATOR = 2;
 our $Conversation_EVAL = 3;
 our $Conversation_AGENT_TOOL = 4;
 
-# Enum: Conversation::InputType
+# Enum: Google::Cloud::Ces::V1::Conversation::Conversation::InputType
+{
+    package Google::Cloud::Ces::V1::Conversation::Conversation::InputType;
+    use constant {
+        INPUT_TYPE_UNSPECIFIED => 0,
+        INPUT_TYPE_TEXT => 1,
+        INPUT_TYPE_EVENT => 7,
+        INPUT_TYPE_AUDIO => 2,
+        INPUT_TYPE_IMAGE => 3,
+        INPUT_TYPE_BLOB => 4,
+        INPUT_TYPE_TOOL_RESPONSE => 5,
+        INPUT_TYPE_VARIABLES => 6,
+    };
+}
 our $Conversation_INPUT_TYPE_UNSPECIFIED = 0;
 our $Conversation_INPUT_TYPE_TEXT = 1;
 our $Conversation_INPUT_TYPE_EVENT = 7;
@@ -338,55 +370,61 @@ Deprecated. Use turns instead.
 
 =back
 
-=head3 Enum: Conversation::ChannelType
+=head3 Enum: Google::Cloud::Ces::V1::Conversation::Conversation::ChannelType
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::Conversation::Conversation::ChannelType> (e.g. C<Google::Cloud::Ces::V1::Conversation::Conversation::ChannelType::CHANNEL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CHANNEL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::ChannelType::CHANNEL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TEXT> => C<1>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::ChannelType::TEXT> => C<1>
 
-=item * C<AUDIO> => C<2>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::ChannelType::AUDIO> => C<2>
 
-=item * C<MULTIMODAL> => C<3>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::ChannelType::MULTIMODAL> => C<3>
 
 =back
 
-=head3 Enum: Conversation::Source
+=head3 Enum: Google::Cloud::Ces::V1::Conversation::Conversation::Source
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::Conversation::Conversation::Source> (e.g. C<Google::Cloud::Ces::V1::Conversation::Conversation::Source::SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::Source::SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<LIVE> => C<1>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::Source::LIVE> => C<1>
 
-=item * C<SIMULATOR> => C<2>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::Source::SIMULATOR> => C<2>
 
-=item * C<EVAL> => C<3>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::Source::EVAL> => C<3>
 
-=item * C<AGENT_TOOL> => C<4>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::Source::AGENT_TOOL> => C<4>
 
 =back
 
-=head3 Enum: Conversation::InputType
+=head3 Enum: Google::Cloud::Ces::V1::Conversation::Conversation::InputType
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::Conversation::Conversation::InputType> (e.g. C<Google::Cloud::Ces::V1::Conversation::Conversation::InputType::INPUT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INPUT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::InputType::INPUT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INPUT_TYPE_TEXT> => C<1>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::InputType::INPUT_TYPE_TEXT> => C<1>
 
-=item * C<INPUT_TYPE_EVENT> => C<7>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::InputType::INPUT_TYPE_EVENT> => C<7>
 
-=item * C<INPUT_TYPE_AUDIO> => C<2>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::InputType::INPUT_TYPE_AUDIO> => C<2>
 
-=item * C<INPUT_TYPE_IMAGE> => C<3>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::InputType::INPUT_TYPE_IMAGE> => C<3>
 
-=item * C<INPUT_TYPE_BLOB> => C<4>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::InputType::INPUT_TYPE_BLOB> => C<4>
 
-=item * C<INPUT_TYPE_TOOL_RESPONSE> => C<5>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::InputType::INPUT_TYPE_TOOL_RESPONSE> => C<5>
 
-=item * C<INPUT_TYPE_VARIABLES> => C<6>
+=item * C<Google::Cloud::Ces::V1::Conversation::Conversation::InputType::INPUT_TYPE_VARIABLES> => C<6>
 
 =back
 

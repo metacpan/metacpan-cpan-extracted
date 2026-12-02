@@ -1,5 +1,9 @@
 -----
 
+12.10.0   2026-12-01
+   [Changed]
+       * Updated to libvirt tag v12.10.0
+
 12.9.0    2026-11-02
    [Changed]
        * Updated to libvirt tag v12.9.0

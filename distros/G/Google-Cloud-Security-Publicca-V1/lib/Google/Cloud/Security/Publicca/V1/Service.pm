@@ -91,22 +91,6 @@ EOF
 # === Service Client: Google::Cloud::Security::Publicca::V1::Service::PublicCertificateAuthorityServiceClient ===
 package Google::Cloud::Security::Publicca::V1::Service::PublicCertificateAuthorityServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Security::Publicca::V1::Service::PublicCertificateAuthorityServiceClient
-
-Client stub representing the remote C<PublicCertificateAuthorityService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<security.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -168,11 +152,37 @@ Google::Cloud::Security::Publicca::V1::Service - Compiled Protocol Buffers messa
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Security::Publicca::V1::Service::PublicCertificateAuthorityServiceClient->new();
+    my $resp   = $client->create_external_account_key($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/security/publicca/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Security::Publicca::V1::Service::PublicCertificateAuthorityServiceClient
+
+gRPC client stub for C<google.cloud.security.publicca.v1.PublicCertificateAuthorityService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Security::Publicca::V1::Service::PublicCertificateAuthorityServiceClient->new(
+        target      => 'security.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_external_account_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.security.publicca.v1.PublicCertificateAuthorityService.CreateExternalAccountKey>.
+Accepts a C<Google::Cloud::Security::Publicca::V1::Service::CreateExternalAccountKeyRequest> object (or hashref) and returns a C<Google::Cloud::Security::Publicca::V1::Resources::ExternalAccountKey> object.
+
+=back
 
 =head1 MESSAGES
 

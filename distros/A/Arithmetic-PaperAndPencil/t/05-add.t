@@ -2,11 +2,11 @@
 #
 # Checking the generation of HTML on addition
 #
-# Copyright 2024 Jean Forget
+# Copyright 2024, 2026 Jean Forget
 #
 # This programme is free software; you can redistribute it and modify it under the Artistic License 2.0.
 
-use 5.38.0;
+use 5.42.0;
 use utf8;
 use strict;
 use warnings;

@@ -181,7 +181,28 @@ EOF
     # Field: attack_vector Type: 14 (.google.cloud.websecurityscanner.v1.Xss.AttackVector)
     # Field: stored_xss_seeding_url Type: 9 ()
 
-# Enum: Xss::AttackVector
+# Enum: Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector
+{
+    package Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector;
+    use constant {
+        ATTACK_VECTOR_UNSPECIFIED => 0,
+        LOCAL_STORAGE => 1,
+        SESSION_STORAGE => 2,
+        WINDOW_NAME => 3,
+        REFERRER => 4,
+        FORM_INPUT => 5,
+        COOKIE => 6,
+        POST_MESSAGE => 7,
+        GET_PARAMETERS => 8,
+        URL_FRAGMENT => 9,
+        HTML_COMMENT => 10,
+        POST_PARAMETERS => 11,
+        PROTOCOL => 12,
+        STORED_XSS => 13,
+        SAME_ORIGIN => 14,
+        USER_CONTROLLABLE_URL => 15,
+    };
+}
 our $Xss_ATTACK_VECTOR_UNSPECIFIED = 0;
 our $Xss_LOCAL_STORAGE = 1;
 our $Xss_SESSION_STORAGE = 2;
@@ -204,7 +225,14 @@ our $Xss_USER_CONTROLLABLE_URL = 15;
     # Field: payload_value Type: 9 ()
     # Field: payload_location Type: 14 (.google.cloud.websecurityscanner.v1.Xxe.Location)
 
-# Enum: Xxe::Location
+# Enum: Google::Cloud::Websecurityscanner::V1::FindingAddon::Xxe::Location
+{
+    package Google::Cloud::Websecurityscanner::V1::FindingAddon::Xxe::Location;
+    use constant {
+        LOCATION_UNSPECIFIED => 0,
+        COMPLETE_REQUEST_BODY => 1,
+    };
+}
 our $Xxe_LOCATION_UNSPECIFIED = 0;
 our $Xxe_COMPLETE_REQUEST_BODY = 1;
 
@@ -402,41 +430,43 @@ The reproduction url for the seeding POST request of a Stored XSS.
 
 =back
 
-=head3 Enum: Xss::AttackVector
+=head3 Enum: Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector
+
+Enum values are exposed as constants in C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector> (e.g. C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::ATTACK_VECTOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ATTACK_VECTOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::ATTACK_VECTOR_UNSPECIFIED> => C<0>
 
-=item * C<LOCAL_STORAGE> => C<1>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::LOCAL_STORAGE> => C<1>
 
-=item * C<SESSION_STORAGE> => C<2>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::SESSION_STORAGE> => C<2>
 
-=item * C<WINDOW_NAME> => C<3>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::WINDOW_NAME> => C<3>
 
-=item * C<REFERRER> => C<4>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::REFERRER> => C<4>
 
-=item * C<FORM_INPUT> => C<5>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::FORM_INPUT> => C<5>
 
-=item * C<COOKIE> => C<6>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::COOKIE> => C<6>
 
-=item * C<POST_MESSAGE> => C<7>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::POST_MESSAGE> => C<7>
 
-=item * C<GET_PARAMETERS> => C<8>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::GET_PARAMETERS> => C<8>
 
-=item * C<URL_FRAGMENT> => C<9>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::URL_FRAGMENT> => C<9>
 
-=item * C<HTML_COMMENT> => C<10>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::HTML_COMMENT> => C<10>
 
-=item * C<POST_PARAMETERS> => C<11>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::POST_PARAMETERS> => C<11>
 
-=item * C<PROTOCOL> => C<12>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::PROTOCOL> => C<12>
 
-=item * C<STORED_XSS> => C<13>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::STORED_XSS> => C<13>
 
-=item * C<SAME_ORIGIN> => C<14>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::SAME_ORIGIN> => C<14>
 
-=item * C<USER_CONTROLLABLE_URL> => C<15>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xss::AttackVector::USER_CONTROLLABLE_URL> => C<15>
 
 =back
 
@@ -465,13 +495,15 @@ Location within the request where the payload was placed.
 
 =back
 
-=head3 Enum: Xxe::Location
+=head3 Enum: Google::Cloud::Websecurityscanner::V1::FindingAddon::Xxe::Location
+
+Enum values are exposed as constants in C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xxe::Location> (e.g. C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xxe::Location::LOCATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOCATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xxe::Location::LOCATION_UNSPECIFIED> => C<0>
 
-=item * C<COMPLETE_REQUEST_BODY> => C<1>
+=item * C<Google::Cloud::Websecurityscanner::V1::FindingAddon::Xxe::Location::COMPLETE_REQUEST_BODY> => C<1>
 
 =back
 

@@ -1530,6 +1530,26 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DiscoveryType ===
+{
+    package Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DiscoveryType;
+    use constant {
+        DISCOVERY_TYPE_UNSPECIFIED => 0,
+        DISCOVERY_TYPE_PRIVATE => 1,
+        DISCOVERY_TYPE_PUBLIC => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::SharedResourceType ===
+{
+    package Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::SharedResourceType;
+    use constant {
+        SHARED_RESOURCE_TYPE_UNSPECIFIED => 0,
+        BIGQUERY_DATASET => 1,
+        PUBSUB_TOPIC => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DataExchange ===
@@ -1558,7 +1578,17 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: QueryTemplate::State
+# Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate::State
+{
+    package Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        DRAFTED => 1,
+        PENDING => 2,
+        DELETED => 3,
+        APPROVED => 4,
+    };
+}
 our $QueryTemplate_STATE_UNSPECIFIED = 0;
 our $QueryTemplate_DRAFTED = 1;
 our $QueryTemplate_PENDING = 2;
@@ -1570,7 +1600,14 @@ our $QueryTemplate_APPROVED = 4;
     # Field: routine_type Type: 14 (.google.cloud.bigquery.analyticshub.v1.Routine.RoutineType)
     # Field: definition_body Type: 9 ()
 
-# Enum: Routine::RoutineType
+# Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Routine::RoutineType
+{
+    package Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Routine::RoutineType;
+    use constant {
+        ROUTINE_TYPE_UNSPECIFIED => 0,
+        TABLE_VALUED_FUNCTION => 1,
+    };
+}
 our $Routine_ROUTINE_TYPE_UNSPECIFIED = 0;
 our $Routine_TABLE_VALUED_FUNCTION = 1;
 
@@ -1668,11 +1705,44 @@ our $Routine_TABLE_VALUED_FUNCTION = 1;
     # Field: log_linked_dataset_query_user_email Type: 8 ()
     # Field: allow_only_metadata_sharing Type: 8 ()
 
-# Enum: Listing::State
+# Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::State
+{
+    package Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+    };
+}
 our $Listing_STATE_UNSPECIFIED = 0;
 our $Listing_ACTIVE = 1;
 
-# Enum: Listing::Category
+# Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category
+{
+    package Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category;
+    use constant {
+        CATEGORY_UNSPECIFIED => 0,
+        CATEGORY_OTHERS => 1,
+        CATEGORY_ADVERTISING_AND_MARKETING => 2,
+        CATEGORY_COMMERCE => 3,
+        CATEGORY_CLIMATE_AND_ENVIRONMENT => 4,
+        CATEGORY_DEMOGRAPHICS => 5,
+        CATEGORY_ECONOMICS => 6,
+        CATEGORY_EDUCATION => 7,
+        CATEGORY_ENERGY => 8,
+        CATEGORY_FINANCIAL => 9,
+        CATEGORY_GAMING => 10,
+        CATEGORY_GEOSPATIAL => 11,
+        CATEGORY_HEALTHCARE_AND_LIFE_SCIENCE => 12,
+        CATEGORY_MEDIA => 13,
+        CATEGORY_PUBLIC_SECTOR => 14,
+        CATEGORY_RETAIL => 15,
+        CATEGORY_SPORTS => 16,
+        CATEGORY_SCIENCE_AND_RESEARCH => 17,
+        CATEGORY_TRANSPORTATION_AND_LOGISTICS => 18,
+        CATEGORY_TRAVEL_AND_TOURISM => 19,
+        CATEGORY_GOOGLE_EARTH_ENGINE => 20,
+    };
+}
 our $Listing_CATEGORY_UNSPECIFIED = 0;
 our $Listing_CATEGORY_OTHERS = 1;
 our $Listing_CATEGORY_ADVERTISING_AND_MARKETING = 2;
@@ -1700,7 +1770,14 @@ our $Listing_CATEGORY_GOOGLE_EARTH_ENGINE = 20;
     # Field: enabled Type: 8 ()
     # Field: allowed_stored_procedure_types Type: 14 (.google.cloud.bigquery.analyticshub.v1.StoredProcedureConfig.StoredProcedureType)
 
-# Enum: StoredProcedureConfig::StoredProcedureType
+# Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::StoredProcedureConfig::StoredProcedureType
+{
+    package Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::StoredProcedureConfig::StoredProcedureType;
+    use constant {
+        STORED_PROCEDURE_TYPE_UNSPECIFIED => 0,
+        SQL_PROCEDURE => 1,
+    };
+}
 our $StoredProcedureConfig_STORED_PROCEDURE_TYPE_UNSPECIFIED = 0;
 our $StoredProcedureConfig_SQL_PROCEDURE = 1;
 
@@ -1722,7 +1799,16 @@ our $StoredProcedureConfig_SQL_PROCEDURE = 1;
     # Field: log_linked_dataset_query_user_email Type: 8 ()
     # Field: destination_dataset Type: 11 (.google.cloud.bigquery.analyticshub.v1.DestinationDataset)
 
-# Enum: Subscription::State
+# Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Subscription::State
+{
+    package Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Subscription::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STATE_ACTIVE => 1,
+        STATE_STALE => 2,
+        STATE_INACTIVE => 3,
+    };
+}
 our $Subscription_STATE_UNSPECIFIED = 0;
 our $Subscription_STATE_ACTIVE = 1;
 our $Subscription_STATE_STALE = 2;
@@ -1882,22 +1968,6 @@ our $Subscription_STATE_INACTIVE = 3;
 
 # === Service Client: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::AnalyticsHubServiceClient ===
 package Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::AnalyticsHubServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::AnalyticsHubServiceClient
-
-Client stub representing the remote C<AnalyticsHubService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2326,11 +2396,207 @@ Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub - Compiled Protocol Buff
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::AnalyticsHubServiceClient->new();
+    my $resp   = $client->list_data_exchanges($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/analyticshub/v1/analyticshub.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::AnalyticsHubServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::AnalyticsHubServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_data_exchanges>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.ListDataExchanges>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ListDataExchangesRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ListDataExchangesResponse> object.
+
+=item * B<list_org_data_exchanges>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.ListOrgDataExchanges>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ListOrgDataExchangesRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ListOrgDataExchangesResponse> object.
+
+=item * B<get_data_exchange>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.GetDataExchange>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::GetDataExchangeRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DataExchange> object.
+
+=item * B<create_data_exchange>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.CreateDataExchange>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::CreateDataExchangeRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DataExchange> object.
+
+=item * B<update_data_exchange>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.UpdateDataExchange>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::UpdateDataExchangeRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DataExchange> object.
+
+=item * B<delete_data_exchange>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.DeleteDataExchange>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DeleteDataExchangeRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_listings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.ListListings>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ListListingsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ListListingsResponse> object.
+
+=item * B<get_listing>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.GetListing>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::GetListingRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing> object.
+
+=item * B<create_listing>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.CreateListing>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::CreateListingRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing> object.
+
+=item * B<update_listing>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.UpdateListing>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::UpdateListingRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing> object.
+
+=item * B<delete_listing>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.DeleteListing>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DeleteListingRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<subscribe_listing>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.SubscribeListing>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::SubscribeListingRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::SubscribeListingResponse> object.
+
+=item * B<subscribe_data_exchange>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.SubscribeDataExchange>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::SubscribeDataExchangeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<refresh_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.RefreshSubscription>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::RefreshSubscriptionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.GetSubscription>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::GetSubscriptionRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Subscription> object.
+
+=item * B<list_subscriptions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.ListSubscriptions>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ListSubscriptionsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ListSubscriptionsResponse> object.
+
+=item * B<list_shared_resource_subscriptions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.ListSharedResourceSubscriptions>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ListSharedResourceSubscriptionsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ListSharedResourceSubscriptionsResponse> object.
+
+=item * B<revoke_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.RevokeSubscription>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::RevokeSubscriptionRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::RevokeSubscriptionResponse> object.
+
+=item * B<delete_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.DeleteSubscription>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DeleteSubscriptionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<create_query_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.CreateQueryTemplate>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::CreateQueryTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate> object.
+
+=item * B<get_query_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.GetQueryTemplate>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::GetQueryTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate> object.
+
+=item * B<list_query_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.ListQueryTemplates>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ListQueryTemplatesRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ListQueryTemplatesResponse> object.
+
+=item * B<update_query_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.UpdateQueryTemplate>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::UpdateQueryTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate> object.
+
+=item * B<delete_query_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.DeleteQueryTemplate>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DeleteQueryTemplateRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<submit_query_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.SubmitQueryTemplate>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::SubmitQueryTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate> object.
+
+=item * B<approve_query_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.analyticshub.v1.AnalyticsHubService.ApproveQueryTemplate>.
+Accepts a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::ApproveQueryTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DiscoveryType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DiscoveryType> (e.g. C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DiscoveryType::DISCOVERY_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DiscoveryType::DISCOVERY_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DiscoveryType::DISCOVERY_TYPE_PRIVATE> => C<1>
+
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::DiscoveryType::DISCOVERY_TYPE_PUBLIC> => C<2>
+
+=back
+
+=head2 Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::SharedResourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::SharedResourceType> (e.g. C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::SharedResourceType::SHARED_RESOURCE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::SharedResourceType::SHARED_RESOURCE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::SharedResourceType::BIGQUERY_DATASET> => C<1>
+
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::SharedResourceType::PUBSUB_TOPIC> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -2507,19 +2773,21 @@ Output only. Timestamp when the QueryTemplate was last modified.
 
 =back
 
-=head3 Enum: QueryTemplate::State
+=head3 Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate::State
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate::State> (e.g. C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<DRAFTED> => C<1>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate::State::DRAFTED> => C<1>
 
-=item * C<PENDING> => C<2>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate::State::PENDING> => C<2>
 
-=item * C<DELETED> => C<3>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate::State::DELETED> => C<3>
 
-=item * C<APPROVED> => C<4>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::QueryTemplate::State::APPROVED> => C<4>
 
 =back
 
@@ -2547,13 +2815,15 @@ Optional. The definition body of the routine.
 
 =back
 
-=head3 Enum: Routine::RoutineType
+=head3 Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Routine::RoutineType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Routine::RoutineType> (e.g. C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Routine::RoutineType::ROUTINE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROUTINE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Routine::RoutineType::ROUTINE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TABLE_VALUED_FUNCTION> => C<1>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Routine::RoutineType::TABLE_VALUED_FUNCTION> => C<1>
 
 =back
 
@@ -3082,61 +3352,65 @@ metadata. Listing is non subscribable.
 
 =back
 
-=head3 Enum: Listing::State
+=head3 Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::State
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::State> (e.g. C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::State::ACTIVE> => C<1>
 
 =back
 
-=head3 Enum: Listing::Category
+=head3 Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category> (e.g. C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<CATEGORY_OTHERS> => C<1>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_OTHERS> => C<1>
 
-=item * C<CATEGORY_ADVERTISING_AND_MARKETING> => C<2>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_ADVERTISING_AND_MARKETING> => C<2>
 
-=item * C<CATEGORY_COMMERCE> => C<3>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_COMMERCE> => C<3>
 
-=item * C<CATEGORY_CLIMATE_AND_ENVIRONMENT> => C<4>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_CLIMATE_AND_ENVIRONMENT> => C<4>
 
-=item * C<CATEGORY_DEMOGRAPHICS> => C<5>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_DEMOGRAPHICS> => C<5>
 
-=item * C<CATEGORY_ECONOMICS> => C<6>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_ECONOMICS> => C<6>
 
-=item * C<CATEGORY_EDUCATION> => C<7>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_EDUCATION> => C<7>
 
-=item * C<CATEGORY_ENERGY> => C<8>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_ENERGY> => C<8>
 
-=item * C<CATEGORY_FINANCIAL> => C<9>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_FINANCIAL> => C<9>
 
-=item * C<CATEGORY_GAMING> => C<10>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_GAMING> => C<10>
 
-=item * C<CATEGORY_GEOSPATIAL> => C<11>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_GEOSPATIAL> => C<11>
 
-=item * C<CATEGORY_HEALTHCARE_AND_LIFE_SCIENCE> => C<12>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_HEALTHCARE_AND_LIFE_SCIENCE> => C<12>
 
-=item * C<CATEGORY_MEDIA> => C<13>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_MEDIA> => C<13>
 
-=item * C<CATEGORY_PUBLIC_SECTOR> => C<14>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_PUBLIC_SECTOR> => C<14>
 
-=item * C<CATEGORY_RETAIL> => C<15>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_RETAIL> => C<15>
 
-=item * C<CATEGORY_SPORTS> => C<16>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_SPORTS> => C<16>
 
-=item * C<CATEGORY_SCIENCE_AND_RESEARCH> => C<17>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_SCIENCE_AND_RESEARCH> => C<17>
 
-=item * C<CATEGORY_TRANSPORTATION_AND_LOGISTICS> => C<18>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_TRANSPORTATION_AND_LOGISTICS> => C<18>
 
-=item * C<CATEGORY_TRAVEL_AND_TOURISM> => C<19>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_TRAVEL_AND_TOURISM> => C<19>
 
-=item * C<CATEGORY_GOOGLE_EARTH_ENGINE> => C<20>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Listing::Category::CATEGORY_GOOGLE_EARTH_ENGINE> => C<20>
 
 =back
 
@@ -3165,13 +3439,15 @@ Output only. Types of stored procedure supported to share.
 
 =back
 
-=head3 Enum: StoredProcedureConfig::StoredProcedureType
+=head3 Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::StoredProcedureConfig::StoredProcedureType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::StoredProcedureConfig::StoredProcedureType> (e.g. C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::StoredProcedureConfig::StoredProcedureType::STORED_PROCEDURE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORED_PROCEDURE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::StoredProcedureConfig::StoredProcedureType::STORED_PROCEDURE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SQL_PROCEDURE> => C<1>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::StoredProcedureConfig::StoredProcedureType::SQL_PROCEDURE> => C<1>
 
 =back
 
@@ -3292,17 +3568,19 @@ Optional. BigQuery destination dataset to create for the subscriber.
 
 =back
 
-=head3 Enum: Subscription::State
+=head3 Enum: Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Subscription::State
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Subscription::State> (e.g. C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Subscription::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Subscription::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STATE_ACTIVE> => C<1>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Subscription::State::STATE_ACTIVE> => C<1>
 
-=item * C<STATE_STALE> => C<2>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Subscription::State::STATE_STALE> => C<2>
 
-=item * C<STATE_INACTIVE> => C<3>
+=item * C<Google::Cloud::Bigquery::Analyticshub::V1::Analyticshub::Subscription::State::STATE_INACTIVE> => C<3>
 
 =back
 

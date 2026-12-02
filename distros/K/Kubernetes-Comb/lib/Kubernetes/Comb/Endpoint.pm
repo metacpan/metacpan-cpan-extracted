@@ -1,6 +1,6 @@
 package Kubernetes::Comb::Endpoint;
 # ABSTRACT: Value object for an endpoint a Comb offers
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 use Moo;
 use Carp qw( croak );
@@ -76,7 +76,7 @@ Kubernetes::Comb::Endpoint - Value object for an endpoint a Comb offers
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

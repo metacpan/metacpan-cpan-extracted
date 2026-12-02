@@ -269,7 +269,15 @@ EOF
     # Field: entity_override_mode Type: 14 (.google.cloud.dialogflow.cx.v3.SessionEntityType.EntityOverrideMode)
     # Field: entities Type: 11 (.google.cloud.dialogflow.cx.v3.EntityType.Entity)
 
-# Enum: SessionEntityType::EntityOverrideMode
+# Enum: Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityType::EntityOverrideMode
+{
+    package Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityType::EntityOverrideMode;
+    use constant {
+        ENTITY_OVERRIDE_MODE_UNSPECIFIED => 0,
+        ENTITY_OVERRIDE_MODE_OVERRIDE => 1,
+        ENTITY_OVERRIDE_MODE_SUPPLEMENT => 2,
+    };
+}
 our $SessionEntityType_ENTITY_OVERRIDE_MODE_UNSPECIFIED = 0;
 our $SessionEntityType_ENTITY_OVERRIDE_MODE_OVERRIDE = 1;
 our $SessionEntityType_ENTITY_OVERRIDE_MODE_SUPPLEMENT = 2;
@@ -305,22 +313,6 @@ our $SessionEntityType_ENTITY_OVERRIDE_MODE_SUPPLEMENT = 2;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityTypesClient ===
 package Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityTypesClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityTypesClient
-
-Client stub representing the remote C<SessionEntityTypes> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -436,11 +428,57 @@ Google::Cloud::Dialogflow::Cx::V3::SessionEntityType - Compiled Protocol Buffers
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityTypesClient->new();
+    my $resp   = $client->list_session_entity_types($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/session_entity_type.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityTypesClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.SessionEntityTypes> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityTypesClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_session_entity_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.SessionEntityTypes.ListSessionEntityTypes>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::ListSessionEntityTypesRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::ListSessionEntityTypesResponse> object.
+
+=item * B<get_session_entity_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.SessionEntityTypes.GetSessionEntityType>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::GetSessionEntityTypeRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityType> object.
+
+=item * B<create_session_entity_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.SessionEntityTypes.CreateSessionEntityType>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::CreateSessionEntityTypeRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityType> object.
+
+=item * B<update_session_entity_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.SessionEntityTypes.UpdateSessionEntityType>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::UpdateSessionEntityTypeRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityType> object.
+
+=item * B<delete_session_entity_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.SessionEntityTypes.DeleteSessionEntityType>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::DeleteSessionEntityTypeRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -494,15 +532,17 @@ entity type.
 
 =back
 
-=head3 Enum: SessionEntityType::EntityOverrideMode
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityType::EntityOverrideMode
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityType::EntityOverrideMode> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityType::EntityOverrideMode::ENTITY_OVERRIDE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENTITY_OVERRIDE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityType::EntityOverrideMode::ENTITY_OVERRIDE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<ENTITY_OVERRIDE_MODE_OVERRIDE> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityType::EntityOverrideMode::ENTITY_OVERRIDE_MODE_OVERRIDE> => C<1>
 
-=item * C<ENTITY_OVERRIDE_MODE_SUPPLEMENT> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SessionEntityType::SessionEntityType::EntityOverrideMode::ENTITY_OVERRIDE_MODE_SUPPLEMENT> => C<2>
 
 =back
 

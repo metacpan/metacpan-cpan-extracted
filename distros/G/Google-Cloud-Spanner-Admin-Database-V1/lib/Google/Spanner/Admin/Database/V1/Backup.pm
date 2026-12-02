@@ -764,7 +764,15 @@ EOF
     # Field: oldest_version_time Type: 11 (.google.protobuf.Timestamp)
     # Field: instance_partitions Type: 11 (.google.spanner.admin.database.v1.BackupInstancePartition)
 
-# Enum: Backup::State
+# Enum: Google::Spanner::Admin::Database::V1::Backup::Backup::State
+{
+    package Google::Spanner::Admin::Database::V1::Backup::Backup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+    };
+}
 our $Backup_STATE_UNSPECIFIED = 0;
 our $Backup_CREATING = 1;
 our $Backup_READY = 2;
@@ -848,7 +856,16 @@ our $Backup_READY = 2;
     # Field: kms_key_name Type: 9 ()
     # Field: kms_key_names Type: 9 ()
 
-# Enum: CreateBackupEncryptionConfig::EncryptionType
+# Enum: Google::Spanner::Admin::Database::V1::Backup::CreateBackupEncryptionConfig::EncryptionType
+{
+    package Google::Spanner::Admin::Database::V1::Backup::CreateBackupEncryptionConfig::EncryptionType;
+    use constant {
+        ENCRYPTION_TYPE_UNSPECIFIED => 0,
+        USE_DATABASE_ENCRYPTION => 1,
+        GOOGLE_DEFAULT_ENCRYPTION => 2,
+        CUSTOMER_MANAGED_ENCRYPTION => 3,
+    };
+}
 our $CreateBackupEncryptionConfig_ENCRYPTION_TYPE_UNSPECIFIED = 0;
 our $CreateBackupEncryptionConfig_USE_DATABASE_ENCRYPTION = 1;
 our $CreateBackupEncryptionConfig_GOOGLE_DEFAULT_ENCRYPTION = 2;
@@ -860,7 +877,16 @@ our $CreateBackupEncryptionConfig_CUSTOMER_MANAGED_ENCRYPTION = 3;
     # Field: kms_key_name Type: 9 ()
     # Field: kms_key_names Type: 9 ()
 
-# Enum: CopyBackupEncryptionConfig::EncryptionType
+# Enum: Google::Spanner::Admin::Database::V1::Backup::CopyBackupEncryptionConfig::EncryptionType
+{
+    package Google::Spanner::Admin::Database::V1::Backup::CopyBackupEncryptionConfig::EncryptionType;
+    use constant {
+        ENCRYPTION_TYPE_UNSPECIFIED => 0,
+        USE_CONFIG_DEFAULT_OR_BACKUP_ENCRYPTION => 1,
+        GOOGLE_DEFAULT_ENCRYPTION => 2,
+        CUSTOMER_MANAGED_ENCRYPTION => 3,
+    };
+}
 our $CopyBackupEncryptionConfig_ENCRYPTION_TYPE_UNSPECIFIED = 0;
 our $CopyBackupEncryptionConfig_USE_CONFIG_DEFAULT_OR_BACKUP_ENCRYPTION = 1;
 our $CopyBackupEncryptionConfig_GOOGLE_DEFAULT_ENCRYPTION = 2;
@@ -1125,15 +1151,17 @@ had footprint in at the backup's `version_time`.
 
 =back
 
-=head3 Enum: Backup::State
+=head3 Enum: Google::Spanner::Admin::Database::V1::Backup::Backup::State
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Database::V1::Backup::Backup::State> (e.g. C<Google::Spanner::Admin::Database::V1::Backup::Backup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Database::V1::Backup::Backup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Spanner::Admin::Database::V1::Backup::Backup::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Spanner::Admin::Database::V1::Backup::Backup::State::READY> => C<2>
 
 =back
 
@@ -1769,17 +1797,19 @@ instance configs.
 
 =back
 
-=head3 Enum: CreateBackupEncryptionConfig::EncryptionType
+=head3 Enum: Google::Spanner::Admin::Database::V1::Backup::CreateBackupEncryptionConfig::EncryptionType
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Database::V1::Backup::CreateBackupEncryptionConfig::EncryptionType> (e.g. C<Google::Spanner::Admin::Database::V1::Backup::CreateBackupEncryptionConfig::EncryptionType::ENCRYPTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENCRYPTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Database::V1::Backup::CreateBackupEncryptionConfig::EncryptionType::ENCRYPTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<USE_DATABASE_ENCRYPTION> => C<1>
+=item * C<Google::Spanner::Admin::Database::V1::Backup::CreateBackupEncryptionConfig::EncryptionType::USE_DATABASE_ENCRYPTION> => C<1>
 
-=item * C<GOOGLE_DEFAULT_ENCRYPTION> => C<2>
+=item * C<Google::Spanner::Admin::Database::V1::Backup::CreateBackupEncryptionConfig::EncryptionType::GOOGLE_DEFAULT_ENCRYPTION> => C<2>
 
-=item * C<CUSTOMER_MANAGED_ENCRYPTION> => C<3>
+=item * C<Google::Spanner::Admin::Database::V1::Backup::CreateBackupEncryptionConfig::EncryptionType::CUSTOMER_MANAGED_ENCRYPTION> => C<3>
 
 =back
 
@@ -1832,17 +1862,19 @@ instance configs.
 
 =back
 
-=head3 Enum: CopyBackupEncryptionConfig::EncryptionType
+=head3 Enum: Google::Spanner::Admin::Database::V1::Backup::CopyBackupEncryptionConfig::EncryptionType
+
+Enum values are exposed as constants in C<Google::Spanner::Admin::Database::V1::Backup::CopyBackupEncryptionConfig::EncryptionType> (e.g. C<Google::Spanner::Admin::Database::V1::Backup::CopyBackupEncryptionConfig::EncryptionType::ENCRYPTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENCRYPTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Admin::Database::V1::Backup::CopyBackupEncryptionConfig::EncryptionType::ENCRYPTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<USE_CONFIG_DEFAULT_OR_BACKUP_ENCRYPTION> => C<1>
+=item * C<Google::Spanner::Admin::Database::V1::Backup::CopyBackupEncryptionConfig::EncryptionType::USE_CONFIG_DEFAULT_OR_BACKUP_ENCRYPTION> => C<1>
 
-=item * C<GOOGLE_DEFAULT_ENCRYPTION> => C<2>
+=item * C<Google::Spanner::Admin::Database::V1::Backup::CopyBackupEncryptionConfig::EncryptionType::GOOGLE_DEFAULT_ENCRYPTION> => C<2>
 
-=item * C<CUSTOMER_MANAGED_ENCRYPTION> => C<3>
+=item * C<Google::Spanner::Admin::Database::V1::Backup::CopyBackupEncryptionConfig::EncryptionType::CUSTOMER_MANAGED_ENCRYPTION> => C<3>
 
 =back
 

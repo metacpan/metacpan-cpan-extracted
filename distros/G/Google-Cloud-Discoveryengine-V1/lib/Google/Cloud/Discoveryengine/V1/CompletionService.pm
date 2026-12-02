@@ -529,7 +529,18 @@ EOF
     # Field: suggestion_type_specs Type: 11 (.google.cloud.discoveryengine.v1.AdvancedCompleteQueryRequest.SuggestionTypeSpec)
     # Field: experiment_ids Type: 9 ()
 
-# Enum: AdvancedCompleteQueryRequest::SuggestionType
+# Enum: Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryRequest::SuggestionType
+{
+    package Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryRequest::SuggestionType;
+    use constant {
+        SUGGESTION_TYPE_UNSPECIFIED => 0,
+        QUERY => 1,
+        PEOPLE => 2,
+        CONTENT => 3,
+        RECENT_SEARCH => 4,
+        GOOGLE_WORKSPACE => 5,
+    };
+}
 our $AdvancedCompleteQueryRequest_SUGGESTION_TYPE_UNSPECIFIED = 0;
 our $AdvancedCompleteQueryRequest_QUERY = 1;
 our $AdvancedCompleteQueryRequest_PEOPLE = 2;
@@ -547,22 +558,6 @@ our $AdvancedCompleteQueryRequest_GOOGLE_WORKSPACE = 5;
 
 # === Service Client: Google::Cloud::Discoveryengine::V1::CompletionService::CompletionServiceClient ===
 package Google::Cloud::Discoveryengine::V1::CompletionService::CompletionServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::CompletionService::CompletionServiceClient
-
-Client stub representing the remote C<CompletionService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -692,11 +687,62 @@ Google::Cloud::Discoveryengine::V1::CompletionService - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::CompletionService::CompletionServiceClient->new();
+    my $resp   = $client->complete_query($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/completion_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::CompletionService::CompletionServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.CompletionService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::CompletionService::CompletionServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<complete_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.CompletionService.CompleteQuery>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::CompletionService::CompleteQueryRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::CompletionService::CompleteQueryResponse> object.
+
+=item * B<advanced_complete_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.CompletionService.AdvancedCompleteQuery>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryResponse> object.
+
+=item * B<import_suggestion_deny_list_entries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.CompletionService.ImportSuggestionDenyListEntries>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ImportConfig::ImportSuggestionDenyListEntriesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<purge_suggestion_deny_list_entries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.CompletionService.PurgeSuggestionDenyListEntries>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::PurgeConfig::PurgeSuggestionDenyListEntriesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_completion_suggestions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.CompletionService.ImportCompletionSuggestions>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ImportConfig::ImportCompletionSuggestionsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<purge_completion_suggestions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.CompletionService.PurgeCompletionSuggestions>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::PurgeConfig::PurgeCompletionSuggestionsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -932,21 +978,23 @@ Optional. Experiment ids for this request.
 
 =back
 
-=head3 Enum: AdvancedCompleteQueryRequest::SuggestionType
+=head3 Enum: Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryRequest::SuggestionType
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryRequest::SuggestionType> (e.g. C<Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryRequest::SuggestionType::SUGGESTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SUGGESTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryRequest::SuggestionType::SUGGESTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<QUERY> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryRequest::SuggestionType::QUERY> => C<1>
 
-=item * C<PEOPLE> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryRequest::SuggestionType::PEOPLE> => C<2>
 
-=item * C<CONTENT> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryRequest::SuggestionType::CONTENT> => C<3>
 
-=item * C<RECENT_SEARCH> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryRequest::SuggestionType::RECENT_SEARCH> => C<4>
 
-=item * C<GOOGLE_WORKSPACE> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::CompletionService::AdvancedCompleteQueryRequest::SuggestionType::GOOGLE_WORKSPACE> => C<5>
 
 =back
 

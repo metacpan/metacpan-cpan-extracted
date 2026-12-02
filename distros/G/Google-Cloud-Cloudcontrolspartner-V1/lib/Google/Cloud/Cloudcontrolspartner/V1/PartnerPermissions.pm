@@ -88,7 +88,18 @@ EOF
     # Field: name Type: 9 ()
     # Field: partner_permissions Type: 14 (.google.cloud.cloudcontrolspartner.v1.PartnerPermissions.Permission)
 
-# Enum: PartnerPermissions::Permission
+# Enum: Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::PartnerPermissions::Permission
+{
+    package Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::PartnerPermissions::Permission;
+    use constant {
+        PERMISSION_UNSPECIFIED => 0,
+        ACCESS_TRANSPARENCY_AND_EMERGENCY_ACCESS_LOGS => 1,
+        ASSURED_WORKLOADS_MONITORING => 2,
+        ACCESS_APPROVAL_REQUESTS => 3,
+        ASSURED_WORKLOADS_EKM_CONNECTION_STATUS => 4,
+        ACCESS_TRANSPARENCY_LOGS_SUPPORT_CASE_VIEWER => 5,
+    };
+}
 our $PartnerPermissions_PERMISSION_UNSPECIFIED = 0;
 our $PartnerPermissions_ACCESS_TRANSPARENCY_AND_EMERGENCY_ACCESS_LOGS = 1;
 our $PartnerPermissions_ASSURED_WORKLOADS_MONITORING = 2;
@@ -162,21 +173,23 @@ The partner permissions granted for the workload
 
 =back
 
-=head3 Enum: PartnerPermissions::Permission
+=head3 Enum: Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::PartnerPermissions::Permission
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::PartnerPermissions::Permission> (e.g. C<Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::PartnerPermissions::Permission::PERMISSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PERMISSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::PartnerPermissions::Permission::PERMISSION_UNSPECIFIED> => C<0>
 
-=item * C<ACCESS_TRANSPARENCY_AND_EMERGENCY_ACCESS_LOGS> => C<1>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::PartnerPermissions::Permission::ACCESS_TRANSPARENCY_AND_EMERGENCY_ACCESS_LOGS> => C<1>
 
-=item * C<ASSURED_WORKLOADS_MONITORING> => C<2>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::PartnerPermissions::Permission::ASSURED_WORKLOADS_MONITORING> => C<2>
 
-=item * C<ACCESS_APPROVAL_REQUESTS> => C<3>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::PartnerPermissions::Permission::ACCESS_APPROVAL_REQUESTS> => C<3>
 
-=item * C<ASSURED_WORKLOADS_EKM_CONNECTION_STATUS> => C<4>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::PartnerPermissions::Permission::ASSURED_WORKLOADS_EKM_CONNECTION_STATUS> => C<4>
 
-=item * C<ACCESS_TRANSPARENCY_LOGS_SUPPORT_CASE_VIEWER> => C<5>
+=item * C<Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::PartnerPermissions::Permission::ACCESS_TRANSPARENCY_LOGS_SUPPORT_CASE_VIEWER> => C<5>
 
 =back
 

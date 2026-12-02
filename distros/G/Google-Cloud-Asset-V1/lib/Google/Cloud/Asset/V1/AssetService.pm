@@ -2669,6 +2669,20 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Asset::V1::AssetService::ContentType ===
+{
+    package Google::Cloud::Asset::V1::AssetService::ContentType;
+    use constant {
+        CONTENT_TYPE_UNSPECIFIED => 0,
+        RESOURCE => 1,
+        IAM_POLICY => 2,
+        ORG_POLICY => 4,
+        ACCESS_POLICY => 5,
+        OS_INVENTORY => 6,
+        RELATIONSHIP => 7,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Asset::V1::AssetService::AnalyzeIamPolicyLongrunningMetadata ===
@@ -2775,7 +2789,15 @@ EOF
     # Fields for PartitionSpec
     # Field: partition_key Type: 14 (.google.cloud.asset.v1.PartitionSpec.PartitionKey)
 
-# Enum: PartitionSpec::PartitionKey
+# Enum: Google::Cloud::Asset::V1::AssetService::PartitionSpec::PartitionKey
+{
+    package Google::Cloud::Asset::V1::AssetService::PartitionSpec::PartitionKey;
+    use constant {
+        PARTITION_KEY_UNSPECIFIED => 0,
+        READ_TIME => 1,
+        REQUEST_TIME => 2,
+    };
+}
 our $PartitionSpec_PARTITION_KEY_UNSPECIFIED = 0;
 our $PartitionSpec_READ_TIME = 1;
 our $PartitionSpec_REQUEST_TIME = 2;
@@ -2910,7 +2932,15 @@ our $PartitionSpec_REQUEST_TIME = 2;
     # Field: destination_parent Type: 9 ()
     # Field: view Type: 14 (.google.cloud.asset.v1.AnalyzeMoveRequest.AnalysisView)
 
-# Enum: AnalyzeMoveRequest::AnalysisView
+# Enum: Google::Cloud::Asset::V1::AssetService::AnalyzeMoveRequest::AnalysisView
+{
+    package Google::Cloud::Asset::V1::AssetService::AnalyzeMoveRequest::AnalysisView;
+    use constant {
+        ANALYSIS_VIEW_UNSPECIFIED => 0,
+        FULL => 1,
+        BASIC => 2,
+    };
+}
 our $AnalyzeMoveRequest_ANALYSIS_VIEW_UNSPECIFIED = 0;
 our $AnalyzeMoveRequest_FULL = 1;
 our $AnalyzeMoveRequest_BASIC = 2;
@@ -3042,22 +3072,6 @@ our $AnalyzeMoveRequest_BASIC = 2;
 
 # === Service Client: Google::Cloud::Asset::V1::AssetService::AssetServiceClient ===
 package Google::Cloud::Asset::V1::AssetService::AssetServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Asset::V1::AssetService::AssetServiceClient
-
-Client stub representing the remote C<AssetService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<asset.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3405,11 +3419,171 @@ Google::Cloud::Asset::V1::AssetService - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Asset::V1::AssetService::AssetServiceClient->new();
+    my $resp   = $client->export_assets($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/asset/v1/asset_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Asset::V1::AssetService::AssetServiceClient
+
+gRPC client stub for C<google.cloud.asset.v1.AssetService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Asset::V1::AssetService::AssetServiceClient->new(
+        target      => 'asset.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<export_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.ExportAssets>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::ExportAssetsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.ListAssets>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::ListAssetsRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::ListAssetsResponse> object.
+
+=item * B<batch_get_assets_history>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.BatchGetAssetsHistory>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::BatchGetAssetsHistoryRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::BatchGetAssetsHistoryResponse> object.
+
+=item * B<create_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.CreateFeed>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::CreateFeedRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::Feed> object.
+
+=item * B<get_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.GetFeed>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::GetFeedRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::Feed> object.
+
+=item * B<list_feeds>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.ListFeeds>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::ListFeedsRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::ListFeedsResponse> object.
+
+=item * B<update_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.UpdateFeed>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::UpdateFeedRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::Feed> object.
+
+=item * B<delete_feed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.DeleteFeed>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::DeleteFeedRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<search_all_resources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.SearchAllResources>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::SearchAllResourcesRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::SearchAllResourcesResponse> object.
+
+=item * B<search_all_iam_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.SearchAllIamPolicies>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::SearchAllIamPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::SearchAllIamPoliciesResponse> object.
+
+=item * B<analyze_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.AnalyzeIamPolicy>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::AnalyzeIamPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::AnalyzeIamPolicyResponse> object.
+
+=item * B<analyze_iam_policy_longrunning>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.AnalyzeIamPolicyLongrunning>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::AnalyzeIamPolicyLongrunningRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<analyze_move>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.AnalyzeMove>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::AnalyzeMoveRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::AnalyzeMoveResponse> object.
+
+=item * B<query_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.QueryAssets>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::QueryAssetsRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::QueryAssetsResponse> object.
+
+=item * B<create_saved_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.CreateSavedQuery>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::CreateSavedQueryRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::SavedQuery> object.
+
+=item * B<get_saved_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.GetSavedQuery>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::GetSavedQueryRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::SavedQuery> object.
+
+=item * B<list_saved_queries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.ListSavedQueries>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::ListSavedQueriesRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::ListSavedQueriesResponse> object.
+
+=item * B<update_saved_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.UpdateSavedQuery>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::UpdateSavedQueryRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::SavedQuery> object.
+
+=item * B<delete_saved_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.DeleteSavedQuery>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::DeleteSavedQueryRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<batch_get_effective_iam_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.BatchGetEffectiveIamPolicies>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::BatchGetEffectiveIamPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::BatchGetEffectiveIamPoliciesResponse> object.
+
+=item * B<analyze_org_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.AnalyzeOrgPolicies>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::AnalyzeOrgPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::AnalyzeOrgPoliciesResponse> object.
+
+=item * B<analyze_org_policy_governed_containers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.AnalyzeOrgPolicyGovernedContainers>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::AnalyzeOrgPolicyGovernedContainersRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::AnalyzeOrgPolicyGovernedContainersResponse> object.
+
+=item * B<analyze_org_policy_governed_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.asset.v1.AssetService.AnalyzeOrgPolicyGovernedAssets>.
+Accepts a C<Google::Cloud::Asset::V1::AssetService::AnalyzeOrgPolicyGovernedAssetsRequest> object (or hashref) and returns a C<Google::Cloud::Asset::V1::AssetService::AnalyzeOrgPolicyGovernedAssetsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Asset::V1::AssetService::ContentType
+
+Enum values are exposed as constants in C<Google::Cloud::Asset::V1::AssetService::ContentType> (e.g. C<Google::Cloud::Asset::V1::AssetService::ContentType::CONTENT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Asset::V1::AssetService::ContentType::CONTENT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Asset::V1::AssetService::ContentType::RESOURCE> => C<1>
+
+=item * C<Google::Cloud::Asset::V1::AssetService::ContentType::IAM_POLICY> => C<2>
+
+=item * C<Google::Cloud::Asset::V1::AssetService::ContentType::ORG_POLICY> => C<4>
+
+=item * C<Google::Cloud::Asset::V1::AssetService::ContentType::ACCESS_POLICY> => C<5>
+
+=item * C<Google::Cloud::Asset::V1::AssetService::ContentType::OS_INVENTORY> => C<6>
+
+=item * C<Google::Cloud::Asset::V1::AssetService::ContentType::RELATIONSHIP> => C<7>
+
+=back
 
 =head1 MESSAGES
 
@@ -4136,15 +4310,17 @@ The partition key for BigQuery partitioned table.
 
 =back
 
-=head3 Enum: PartitionSpec::PartitionKey
+=head3 Enum: Google::Cloud::Asset::V1::AssetService::PartitionSpec::PartitionKey
+
+Enum values are exposed as constants in C<Google::Cloud::Asset::V1::AssetService::PartitionSpec::PartitionKey> (e.g. C<Google::Cloud::Asset::V1::AssetService::PartitionSpec::PartitionKey::PARTITION_KEY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PARTITION_KEY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Asset::V1::AssetService::PartitionSpec::PartitionKey::PARTITION_KEY_UNSPECIFIED> => C<0>
 
-=item * C<READ_TIME> => C<1>
+=item * C<Google::Cloud::Asset::V1::AssetService::PartitionSpec::PartitionKey::READ_TIME> => C<1>
 
-=item * C<REQUEST_TIME> => C<2>
+=item * C<Google::Cloud::Asset::V1::AssetService::PartitionSpec::PartitionKey::REQUEST_TIME> => C<2>
 
 =back
 
@@ -5216,15 +5392,17 @@ analysis response. If unspecified, the default view is FULL.
 
 =back
 
-=head3 Enum: AnalyzeMoveRequest::AnalysisView
+=head3 Enum: Google::Cloud::Asset::V1::AssetService::AnalyzeMoveRequest::AnalysisView
+
+Enum values are exposed as constants in C<Google::Cloud::Asset::V1::AssetService::AnalyzeMoveRequest::AnalysisView> (e.g. C<Google::Cloud::Asset::V1::AssetService::AnalyzeMoveRequest::AnalysisView::ANALYSIS_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ANALYSIS_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Asset::V1::AssetService::AnalyzeMoveRequest::AnalysisView::ANALYSIS_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<FULL> => C<1>
+=item * C<Google::Cloud::Asset::V1::AssetService::AnalyzeMoveRequest::AnalysisView::FULL> => C<1>
 
-=item * C<BASIC> => C<2>
+=item * C<Google::Cloud::Asset::V1::AssetService::AnalyzeMoveRequest::AnalysisView::BASIC> => C<2>
 
 =back
 

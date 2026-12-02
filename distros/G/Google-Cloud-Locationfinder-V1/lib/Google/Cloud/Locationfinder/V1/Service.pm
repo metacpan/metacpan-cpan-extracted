@@ -74,22 +74,6 @@ EOF
 # === Service Client: Google::Cloud::Locationfinder::V1::Service::CloudLocationFinderClient ===
 package Google::Cloud::Locationfinder::V1::Service::CloudLocationFinderClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Locationfinder::V1::Service::CloudLocationFinderClient
-
-Client stub representing the remote C<CloudLocationFinder> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<locationfinder.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -163,6 +147,38 @@ Google::Cloud::Locationfinder::V1::Service - Compiled Protocol Buffers messages 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/locationfinder/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Locationfinder::V1::Service::CloudLocationFinderClient
+
+gRPC client stub for C<google.cloud.locationfinder.v1.CloudLocationFinder> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Locationfinder::V1::Service::CloudLocationFinderClient->new(
+        target      => 'locationfinder.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_cloud_locations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.locationfinder.v1.CloudLocationFinder.ListCloudLocations>.
+Accepts a C<Google::Cloud::Locationfinder::V1::CloudLocation::ListCloudLocationsRequest> object (or hashref) and returns a C<Google::Cloud::Locationfinder::V1::CloudLocation::ListCloudLocationsResponse> object.
+
+=item * B<get_cloud_location>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.locationfinder.v1.CloudLocationFinder.GetCloudLocation>.
+Accepts a C<Google::Cloud::Locationfinder::V1::CloudLocation::GetCloudLocationRequest> object (or hashref) and returns a C<Google::Cloud::Locationfinder::V1::CloudLocation::CloudLocation> object.
+
+=item * B<search_cloud_locations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.locationfinder.v1.CloudLocationFinder.SearchCloudLocations>.
+Accepts a C<Google::Cloud::Locationfinder::V1::CloudLocation::SearchCloudLocationsRequest> object (or hashref) and returns a C<Google::Cloud::Locationfinder::V1::CloudLocation::SearchCloudLocationsResponse> object.
+
+=back
 
 =head1 SEE ALSO
 

@@ -406,7 +406,19 @@ EOF
     # Field: tags Type: 11 (.google.cloud.gkemulticloud.v1.AttachedCluster.TagsEntry)
     # Field: system_components_config Type: 11 (.google.cloud.gkemulticloud.v1.SystemComponentsConfig)
 
-# Enum: AttachedCluster::State
+# Enum: Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster::State
+{
+    package Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        RUNNING => 2,
+        RECONCILING => 3,
+        STOPPING => 4,
+        ERROR => 5,
+        DEGRADED => 6,
+    };
+}
 our $AttachedCluster_STATE_UNSPECIFIED = 0;
 our $AttachedCluster_PROVISIONING = 1;
 our $AttachedCluster_RUNNING = 2;
@@ -471,12 +483,29 @@ our $AttachedCluster_DEGRADED = 6;
     # Field: key_operator Type: 14 (.google.cloud.gkemulticloud.v1.Toleration.KeyOperator)
     # Field: effect Type: 14 (.google.cloud.gkemulticloud.v1.Toleration.Effect)
 
-# Enum: Toleration::KeyOperator
+# Enum: Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::KeyOperator
+{
+    package Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::KeyOperator;
+    use constant {
+        KEY_OPERATOR_UNSPECIFIED => 0,
+        KEY_OPERATOR_EQUAL => 1,
+        KEY_OPERATOR_EXISTS => 2,
+    };
+}
 our $Toleration_KEY_OPERATOR_UNSPECIFIED = 0;
 our $Toleration_KEY_OPERATOR_EQUAL = 1;
 our $Toleration_KEY_OPERATOR_EXISTS = 2;
 
-# Enum: Toleration::Effect
+# Enum: Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::Effect
+{
+    package Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::Effect;
+    use constant {
+        EFFECT_UNSPECIFIED => 0,
+        EFFECT_NO_SCHEDULE => 1,
+        EFFECT_PREFER_NO_SCHEDULE => 2,
+        EFFECT_NO_EXECUTE => 3,
+    };
+}
 our $Toleration_EFFECT_UNSPECIFIED = 0;
 our $Toleration_EFFECT_NO_SCHEDULE = 1;
 our $Toleration_EFFECT_PREFER_NO_SCHEDULE = 2;
@@ -730,23 +759,25 @@ cluster.
 
 =back
 
-=head3 Enum: AttachedCluster::State
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster::State> (e.g. C<Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster::State::PROVISIONING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster::State::RUNNING> => C<2>
 
-=item * C<RECONCILING> => C<3>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster::State::RECONCILING> => C<3>
 
-=item * C<STOPPING> => C<4>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster::State::STOPPING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster::State::ERROR> => C<5>
 
-=item * C<DEGRADED> => C<6>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::AttachedCluster::State::DEGRADED> => C<6>
 
 =back
 
@@ -1061,29 +1092,33 @@ Effect indicates the taint effect to match e.g. 'NoSchedule'
 
 =back
 
-=head3 Enum: Toleration::KeyOperator
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::KeyOperator
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::KeyOperator> (e.g. C<Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::KeyOperator::KEY_OPERATOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KEY_OPERATOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::KeyOperator::KEY_OPERATOR_UNSPECIFIED> => C<0>
 
-=item * C<KEY_OPERATOR_EQUAL> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::KeyOperator::KEY_OPERATOR_EQUAL> => C<1>
 
-=item * C<KEY_OPERATOR_EXISTS> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::KeyOperator::KEY_OPERATOR_EXISTS> => C<2>
 
 =back
 
-=head3 Enum: Toleration::Effect
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::Effect
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::Effect> (e.g. C<Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::Effect::EFFECT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EFFECT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::Effect::EFFECT_UNSPECIFIED> => C<0>
 
-=item * C<EFFECT_NO_SCHEDULE> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::Effect::EFFECT_NO_SCHEDULE> => C<1>
 
-=item * C<EFFECT_PREFER_NO_SCHEDULE> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::Effect::EFFECT_PREFER_NO_SCHEDULE> => C<2>
 
-=item * C<EFFECT_NO_EXECUTE> => C<3>
+=item * C<Google::Cloud::Gkemulticloud::V1::AttachedResources::Toleration::Effect::EFFECT_NO_EXECUTE> => C<3>
 
 =back
 

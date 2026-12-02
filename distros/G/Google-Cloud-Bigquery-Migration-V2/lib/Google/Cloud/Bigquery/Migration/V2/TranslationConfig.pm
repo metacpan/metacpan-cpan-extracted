@@ -309,7 +309,15 @@ EOF
     # Fields for TeradataDialect
     # Field: mode Type: 14 (.google.cloud.bigquery.migration.v2.TeradataDialect.Mode)
 
-# Enum: TeradataDialect::Mode
+# Enum: Google::Cloud::Bigquery::Migration::V2::TranslationConfig::TeradataDialect::Mode
+{
+    package Google::Cloud::Bigquery::Migration::V2::TranslationConfig::TeradataDialect::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        SQL => 1,
+        BTEQ => 2,
+    };
+}
 our $TeradataDialect_MODE_UNSPECIFIED = 0;
 our $TeradataDialect_SQL = 1;
 our $TeradataDialect_BTEQ = 2;
@@ -370,7 +378,20 @@ our $TeradataDialect_BTEQ = 2;
     # Field: relation Type: 9 ()
     # Field: attribute Type: 9 ()
 
-# Enum: NameMappingKey::Type
+# Enum: Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type
+{
+    package Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        DATABASE => 1,
+        SCHEMA => 2,
+        RELATION => 3,
+        ATTRIBUTE => 4,
+        RELATION_ALIAS => 5,
+        ATTRIBUTE_ALIAS => 6,
+        FUNCTION => 7,
+    };
+}
 our $NameMappingKey_TYPE_UNSPECIFIED = 0;
 our $NameMappingKey_DATABASE = 1;
 our $NameMappingKey_SCHEMA = 2;
@@ -646,15 +667,17 @@ Which Teradata sub-dialect mode the user specifies.
 
 =back
 
-=head3 Enum: TeradataDialect::Mode
+=head3 Enum: Google::Cloud::Bigquery::Migration::V2::TranslationConfig::TeradataDialect::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::TeradataDialect::Mode> (e.g. C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::TeradataDialect::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::TeradataDialect::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<SQL> => C<1>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::TeradataDialect::Mode::SQL> => C<1>
 
-=item * C<BTEQ> => C<2>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::TeradataDialect::Mode::BTEQ> => C<2>
 
 =back
 
@@ -826,25 +849,27 @@ warehouse).
 
 =back
 
-=head3 Enum: NameMappingKey::Type
+=head3 Enum: Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type> (e.g. C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DATABASE> => C<1>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type::DATABASE> => C<1>
 
-=item * C<SCHEMA> => C<2>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type::SCHEMA> => C<2>
 
-=item * C<RELATION> => C<3>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type::RELATION> => C<3>
 
-=item * C<ATTRIBUTE> => C<4>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type::ATTRIBUTE> => C<4>
 
-=item * C<RELATION_ALIAS> => C<5>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type::RELATION_ALIAS> => C<5>
 
-=item * C<ATTRIBUTE_ALIAS> => C<6>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type::ATTRIBUTE_ALIAS> => C<6>
 
-=item * C<FUNCTION> => C<7>
+=item * C<Google::Cloud::Bigquery::Migration::V2::TranslationConfig::NameMappingKey::Type::FUNCTION> => C<7>
 
 =back
 

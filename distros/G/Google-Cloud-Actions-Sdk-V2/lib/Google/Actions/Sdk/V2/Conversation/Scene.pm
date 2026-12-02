@@ -90,6 +90,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Actions::Sdk::V2::Conversation::Scene::SlotFillingStatus ===
+{
+    package Google::Actions::Sdk::V2::Conversation::Scene::SlotFillingStatus;
+    use constant {
+        UNSPECIFIED => 0,
+        INITIALIZED => 1,
+        COLLECTING => 2,
+        FINAL => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Actions::Sdk::V2::Conversation::Scene::Slot ===
@@ -100,12 +111,29 @@ EOF
     # Field: updated Type: 8 ()
     # Field: prompt Type: 11 (.google.actions.sdk.v2.conversation.Prompt)
 
-# Enum: Slot::SlotMode
+# Enum: Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotMode
+{
+    package Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotMode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        OPTIONAL => 1,
+        REQUIRED => 2,
+    };
+}
 our $Slot_MODE_UNSPECIFIED = 0;
 our $Slot_OPTIONAL = 1;
 our $Slot_REQUIRED = 2;
 
-# Enum: Slot::SlotStatus
+# Enum: Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotStatus
+{
+    package Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotStatus;
+    use constant {
+        SLOT_UNSPECIFIED => 0,
+        EMPTY => 1,
+        INVALID => 2,
+        FILLED => 3,
+    };
+}
 our $Slot_SLOT_UNSPECIFIED = 0;
 our $Slot_EMPTY = 1;
 our $Slot_INVALID = 2;
@@ -147,6 +175,24 @@ Google::Actions::Sdk::V2::Conversation::Scene - Compiled Protocol Buffers messag
 Auto-generated L<Protobuf> message classes compiled from C<google/actions/sdk/v2/conversation/scene.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Actions::Sdk::V2::Conversation::Scene::SlotFillingStatus
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Conversation::Scene::SlotFillingStatus> (e.g. C<Google::Actions::Sdk::V2::Conversation::Scene::SlotFillingStatus::UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Actions::Sdk::V2::Conversation::Scene::SlotFillingStatus::UNSPECIFIED> => C<0>
+
+=item * C<Google::Actions::Sdk::V2::Conversation::Scene::SlotFillingStatus::INITIALIZED> => C<1>
+
+=item * C<Google::Actions::Sdk::V2::Conversation::Scene::SlotFillingStatus::COLLECTING> => C<2>
+
+=item * C<Google::Actions::Sdk::V2::Conversation::Scene::SlotFillingStatus::FINAL> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -196,29 +242,33 @@ This field is not included in the webhook request.
 
 =back
 
-=head3 Enum: Slot::SlotMode
+=head3 Enum: Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotMode
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotMode> (e.g. C<Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotMode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotMode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<OPTIONAL> => C<1>
+=item * C<Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotMode::OPTIONAL> => C<1>
 
-=item * C<REQUIRED> => C<2>
+=item * C<Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotMode::REQUIRED> => C<2>
 
 =back
 
-=head3 Enum: Slot::SlotStatus
+=head3 Enum: Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotStatus
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotStatus> (e.g. C<Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotStatus::SLOT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SLOT_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotStatus::SLOT_UNSPECIFIED> => C<0>
 
-=item * C<EMPTY> => C<1>
+=item * C<Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotStatus::EMPTY> => C<1>
 
-=item * C<INVALID> => C<2>
+=item * C<Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotStatus::INVALID> => C<2>
 
-=item * C<FILLED> => C<3>
+=item * C<Google::Actions::Sdk::V2::Conversation::Scene::Slot::SlotStatus::FILLED> => C<3>
 
 =back
 

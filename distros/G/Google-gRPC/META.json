@@ -32,10 +32,11 @@
       },
       "runtime" : {
          "requires" : {
+            "AnyEvent" : "0",
             "Log::Any" : "0",
             "Moo" : "0",
             "Protobuf" : "0.01",
-            "Protocol::HTTP2" : "0.13",
+            "Protocol::HTTP2" : "1.14",
             "perl" : "5.006"
          }
       }
@@ -51,6 +52,6 @@
          "web" : "https://github.com/GoogleCloudPlatform/google-auth-library-perl"
       }
    },
-   "version" : "0.10",
+   "version" : "0.111",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -128,7 +128,15 @@ EOF
     # Field: component Type: 9 ()
     # Field: control_file Type: 12 ()
 
-# Enum: AptArtifact::PackageType
+# Enum: Google::Devtools::Artifactregistry::V1::AptArtifact::AptArtifact::PackageType
+{
+    package Google::Devtools::Artifactregistry::V1::AptArtifact::AptArtifact::PackageType;
+    use constant {
+        PACKAGE_TYPE_UNSPECIFIED => 0,
+        BINARY => 1,
+        SOURCE => 2,
+    };
+}
 our $AptArtifact_PACKAGE_TYPE_UNSPECIFIED = 0;
 our $AptArtifact_BINARY = 1;
 our $AptArtifact_SOURCE = 2;
@@ -245,15 +253,17 @@ Output only. Contents of the artifact's control metadata file.
 
 =back
 
-=head3 Enum: AptArtifact::PackageType
+=head3 Enum: Google::Devtools::Artifactregistry::V1::AptArtifact::AptArtifact::PackageType
+
+Enum values are exposed as constants in C<Google::Devtools::Artifactregistry::V1::AptArtifact::AptArtifact::PackageType> (e.g. C<Google::Devtools::Artifactregistry::V1::AptArtifact::AptArtifact::PackageType::PACKAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PACKAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Artifactregistry::V1::AptArtifact::AptArtifact::PackageType::PACKAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BINARY> => C<1>
+=item * C<Google::Devtools::Artifactregistry::V1::AptArtifact::AptArtifact::PackageType::BINARY> => C<1>
 
-=item * C<SOURCE> => C<2>
+=item * C<Google::Devtools::Artifactregistry::V1::AptArtifact::AptArtifact::PackageType::SOURCE> => C<2>
 
 =back
 

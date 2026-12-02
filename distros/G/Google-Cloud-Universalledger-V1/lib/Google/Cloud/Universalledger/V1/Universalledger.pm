@@ -386,22 +386,6 @@ EOF
 # === Service Client: Google::Cloud::Universalledger::V1::Universalledger::UniversalLedgerClient ===
 package Google::Cloud::Universalledger::V1::Universalledger::UniversalLedgerClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Universalledger::V1::Universalledger::UniversalLedgerClient
-
-Client stub representing the remote C<UniversalLedger> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<universalledger.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -540,11 +524,67 @@ Google::Cloud::Universalledger::V1::Universalledger - Compiled Protocol Buffers 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Universalledger::V1::Universalledger::UniversalLedgerClient->new();
+    my $resp   = $client->submit_transaction($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/universalledger/v1/universalledger.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Universalledger::V1::Universalledger::UniversalLedgerClient
+
+gRPC client stub for C<google.cloud.universalledger.v1.UniversalLedger> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Universalledger::V1::Universalledger::UniversalLedgerClient->new(
+        target      => 'universalledger.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<submit_transaction>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.universalledger.v1.UniversalLedger.SubmitTransaction>.
+Accepts a C<Google::Cloud::Universalledger::V1::Universalledger::SubmitTransactionRequest> object (or hashref) and returns a C<Google::Cloud::Universalledger::V1::Universalledger::SubmitTransactionResponse> object.
+
+=item * B<list_endpoints>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.universalledger.v1.UniversalLedger.ListEndpoints>.
+Accepts a C<Google::Cloud::Universalledger::V1::Universalledger::ListEndpointsRequest> object (or hashref) and returns a C<Google::Cloud::Universalledger::V1::Universalledger::ListEndpointsResponse> object.
+
+=item * B<get_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.universalledger.v1.UniversalLedger.GetEndpoint>.
+Accepts a C<Google::Cloud::Universalledger::V1::Universalledger::GetEndpointRequest> object (or hashref) and returns a C<Google::Cloud::Universalledger::V1::Universalledger::Endpoint> object.
+
+=item * B<submit_operational_transaction>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.universalledger.v1.UniversalLedger.SubmitOperationalTransaction>.
+Accepts a C<Google::Cloud::Universalledger::V1::Universalledger::SubmitOperationalTransactionRequest> object (or hashref) and returns a C<Google::Cloud::Universalledger::V1::Universalledger::SubmitOperationalTransactionResponse> object.
+
+=item * B<query_transaction_state>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.universalledger.v1.UniversalLedger.QueryTransactionState>.
+Accepts a C<Google::Cloud::Universalledger::V1::Universalledger::QueryTransactionStateRequest> object (or hashref) and returns a C<Google::Cloud::Universalledger::V1::Universalledger::QueryTransactionStateResponse> object.
+
+=item * B<query_account>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.universalledger.v1.UniversalLedger.QueryAccount>.
+Accepts a C<Google::Cloud::Universalledger::V1::Universalledger::QueryAccountRequest> object (or hashref) and returns a C<Google::Cloud::Universalledger::V1::Universalledger::QueryAccountResponse> object.
+
+=item * B<query_data>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.universalledger.v1.UniversalLedger.QueryData>.
+Accepts a C<Google::Cloud::Universalledger::V1::Universalledger::QueryDataRequest> object (or hashref) and returns a C<Google::Cloud::Universalledger::V1::Universalledger::QueryDataResponse> object.
+
+=back
 
 =head1 MESSAGES
 

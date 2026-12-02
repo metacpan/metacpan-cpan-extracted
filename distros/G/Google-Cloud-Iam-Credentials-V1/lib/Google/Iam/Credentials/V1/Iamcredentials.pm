@@ -88,22 +88,6 @@ EOF
 # === Service Client: Google::Iam::Credentials::V1::Iamcredentials::IAMCredentialsClient ===
 package Google::Iam::Credentials::V1::Iamcredentials::IAMCredentialsClient;
 
-=pod
-
-=head2 Service Client: Google::Iam::Credentials::V1::Iamcredentials::IAMCredentialsClient
-
-Client stub representing the remote C<IAMCredentials> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<iam.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -190,6 +174,43 @@ Google::Iam::Credentials::V1::Iamcredentials - Compiled Protocol Buffers message
 Auto-generated L<Protobuf> message classes compiled from C<google/iam/credentials/v1/iamcredentials.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Iam::Credentials::V1::Iamcredentials::IAMCredentialsClient
+
+gRPC client stub for C<google.iam.credentials.v1.IAMCredentials> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Iam::Credentials::V1::Iamcredentials::IAMCredentialsClient->new(
+        target      => 'iam.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<generate_access_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.credentials.v1.IAMCredentials.GenerateAccessToken>.
+Accepts a C<Google::Iam::Credentials::V1::Common::GenerateAccessTokenRequest> object (or hashref) and returns a C<Google::Iam::Credentials::V1::Common::GenerateAccessTokenResponse> object.
+
+=item * B<generate_id_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.credentials.v1.IAMCredentials.GenerateIdToken>.
+Accepts a C<Google::Iam::Credentials::V1::Common::GenerateIdTokenRequest> object (or hashref) and returns a C<Google::Iam::Credentials::V1::Common::GenerateIdTokenResponse> object.
+
+=item * B<sign_blob>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.credentials.v1.IAMCredentials.SignBlob>.
+Accepts a C<Google::Iam::Credentials::V1::Common::SignBlobRequest> object (or hashref) and returns a C<Google::Iam::Credentials::V1::Common::SignBlobResponse> object.
+
+=item * B<sign_jwt>( $request | \%args )
+
+Invokes gRPC RPC C<google.iam.credentials.v1.IAMCredentials.SignJwt>.
+Accepts a C<Google::Iam::Credentials::V1::Common::SignJwtRequest> object (or hashref) and returns a C<Google::Iam::Credentials::V1::Common::SignJwtResponse> object.
+
+=back
 
 =head1 SEE ALSO
 

@@ -716,22 +716,6 @@ EOF
 # === Service Client: Google::Cloud::Netapp::V1::CloudNetappService::NetAppClient ===
 package Google::Cloud::Netapp::V1::CloudNetappService::NetAppClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Netapp::V1::CloudNetappService::NetAppClient
-
-Client stub representing the remote C<NetApp> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<netapp.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1770,11 +1754,412 @@ Google::Cloud::Netapp::V1::CloudNetappService - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Netapp::V1::CloudNetappService::NetAppClient->new();
+    my $resp   = $client->list_storage_pools($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/netapp/v1/cloud_netapp_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Netapp::V1::CloudNetappService::NetAppClient
+
+gRPC client stub for C<google.cloud.netapp.v1.NetApp> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Netapp::V1::CloudNetappService::NetAppClient->new(
+        target      => 'netapp.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_storage_pools>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ListStoragePools>.
+Accepts a C<Google::Cloud::Netapp::V1::StoragePool::ListStoragePoolsRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::StoragePool::ListStoragePoolsResponse> object.
+
+=item * B<create_storage_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.CreateStoragePool>.
+Accepts a C<Google::Cloud::Netapp::V1::StoragePool::CreateStoragePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_storage_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.GetStoragePool>.
+Accepts a C<Google::Cloud::Netapp::V1::StoragePool::GetStoragePoolRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::StoragePool::StoragePool> object.
+
+=item * B<update_storage_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.UpdateStoragePool>.
+Accepts a C<Google::Cloud::Netapp::V1::StoragePool::UpdateStoragePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_storage_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.DeleteStoragePool>.
+Accepts a C<Google::Cloud::Netapp::V1::StoragePool::DeleteStoragePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<validate_directory_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ValidateDirectoryService>.
+Accepts a C<Google::Cloud::Netapp::V1::StoragePool::ValidateDirectoryServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<switch_active_replica_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.SwitchActiveReplicaZone>.
+Accepts a C<Google::Cloud::Netapp::V1::StoragePool::SwitchActiveReplicaZoneRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_volumes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ListVolumes>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::ListVolumesRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Volume::ListVolumesResponse> object.
+
+=item * B<get_volume>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.GetVolume>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::GetVolumeRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Volume::Volume> object.
+
+=item * B<create_volume>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.CreateVolume>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::CreateVolumeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_volume>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.UpdateVolume>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::UpdateVolumeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_volume>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.DeleteVolume>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::DeleteVolumeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<revert_volume>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.RevertVolume>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::RevertVolumeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_split>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.StartSplit>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::StartSplitRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_split_status>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.GetSplitStatus>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::GetSplitStatusRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Volume::SplitStatus> object.
+
+=item * B<establish_volume_peering>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.EstablishVolumePeering>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::EstablishVolumePeeringRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_snapshots>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ListSnapshots>.
+Accepts a C<Google::Cloud::Netapp::V1::Snapshot::ListSnapshotsRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Snapshot::ListSnapshotsResponse> object.
+
+=item * B<get_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.GetSnapshot>.
+Accepts a C<Google::Cloud::Netapp::V1::Snapshot::GetSnapshotRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Snapshot::Snapshot> object.
+
+=item * B<create_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.CreateSnapshot>.
+Accepts a C<Google::Cloud::Netapp::V1::Snapshot::CreateSnapshotRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.DeleteSnapshot>.
+Accepts a C<Google::Cloud::Netapp::V1::Snapshot::DeleteSnapshotRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.UpdateSnapshot>.
+Accepts a C<Google::Cloud::Netapp::V1::Snapshot::UpdateSnapshotRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_active_directories>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ListActiveDirectories>.
+Accepts a C<Google::Cloud::Netapp::V1::ActiveDirectory::ListActiveDirectoriesRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::ActiveDirectory::ListActiveDirectoriesResponse> object.
+
+=item * B<get_active_directory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.GetActiveDirectory>.
+Accepts a C<Google::Cloud::Netapp::V1::ActiveDirectory::GetActiveDirectoryRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::ActiveDirectory::ActiveDirectory> object.
+
+=item * B<create_active_directory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.CreateActiveDirectory>.
+Accepts a C<Google::Cloud::Netapp::V1::ActiveDirectory::CreateActiveDirectoryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_active_directory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.UpdateActiveDirectory>.
+Accepts a C<Google::Cloud::Netapp::V1::ActiveDirectory::UpdateActiveDirectoryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_active_directory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.DeleteActiveDirectory>.
+Accepts a C<Google::Cloud::Netapp::V1::ActiveDirectory::DeleteActiveDirectoryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_kms_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ListKmsConfigs>.
+Accepts a C<Google::Cloud::Netapp::V1::Kms::ListKmsConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Kms::ListKmsConfigsResponse> object.
+
+=item * B<create_kms_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.CreateKmsConfig>.
+Accepts a C<Google::Cloud::Netapp::V1::Kms::CreateKmsConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_kms_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.GetKmsConfig>.
+Accepts a C<Google::Cloud::Netapp::V1::Kms::GetKmsConfigRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Kms::KmsConfig> object.
+
+=item * B<update_kms_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.UpdateKmsConfig>.
+Accepts a C<Google::Cloud::Netapp::V1::Kms::UpdateKmsConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<encrypt_volumes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.EncryptVolumes>.
+Accepts a C<Google::Cloud::Netapp::V1::Kms::EncryptVolumesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<verify_kms_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.VerifyKmsConfig>.
+Accepts a C<Google::Cloud::Netapp::V1::Kms::VerifyKmsConfigRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Kms::VerifyKmsConfigResponse> object.
+
+=item * B<delete_kms_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.DeleteKmsConfig>.
+Accepts a C<Google::Cloud::Netapp::V1::Kms::DeleteKmsConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_replications>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ListReplications>.
+Accepts a C<Google::Cloud::Netapp::V1::Replication::ListReplicationsRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Replication::ListReplicationsResponse> object.
+
+=item * B<get_replication>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.GetReplication>.
+Accepts a C<Google::Cloud::Netapp::V1::Replication::GetReplicationRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Replication::Replication> object.
+
+=item * B<create_replication>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.CreateReplication>.
+Accepts a C<Google::Cloud::Netapp::V1::Replication::CreateReplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_replication>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.DeleteReplication>.
+Accepts a C<Google::Cloud::Netapp::V1::Replication::DeleteReplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_replication>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.UpdateReplication>.
+Accepts a C<Google::Cloud::Netapp::V1::Replication::UpdateReplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<stop_replication>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.StopReplication>.
+Accepts a C<Google::Cloud::Netapp::V1::Replication::StopReplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<resume_replication>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ResumeReplication>.
+Accepts a C<Google::Cloud::Netapp::V1::Replication::ResumeReplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reverse_replication_direction>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ReverseReplicationDirection>.
+Accepts a C<Google::Cloud::Netapp::V1::Replication::ReverseReplicationDirectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<establish_peering>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.EstablishPeering>.
+Accepts a C<Google::Cloud::Netapp::V1::Replication::EstablishPeeringRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<sync_replication>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.SyncReplication>.
+Accepts a C<Google::Cloud::Netapp::V1::Replication::SyncReplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_backup_vault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.CreateBackupVault>.
+Accepts a C<Google::Cloud::Netapp::V1::BackupVault::CreateBackupVaultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_backup_vault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.GetBackupVault>.
+Accepts a C<Google::Cloud::Netapp::V1::BackupVault::GetBackupVaultRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::BackupVault::BackupVault> object.
+
+=item * B<list_backup_vaults>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ListBackupVaults>.
+Accepts a C<Google::Cloud::Netapp::V1::BackupVault::ListBackupVaultsRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::BackupVault::ListBackupVaultsResponse> object.
+
+=item * B<update_backup_vault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.UpdateBackupVault>.
+Accepts a C<Google::Cloud::Netapp::V1::BackupVault::UpdateBackupVaultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backup_vault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.DeleteBackupVault>.
+Accepts a C<Google::Cloud::Netapp::V1::BackupVault::DeleteBackupVaultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.CreateBackup>.
+Accepts a C<Google::Cloud::Netapp::V1::Backup::CreateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.GetBackup>.
+Accepts a C<Google::Cloud::Netapp::V1::Backup::GetBackupRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Backup::Backup> object.
+
+=item * B<list_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ListBackups>.
+Accepts a C<Google::Cloud::Netapp::V1::Backup::ListBackupsRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Backup::ListBackupsResponse> object.
+
+=item * B<delete_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.DeleteBackup>.
+Accepts a C<Google::Cloud::Netapp::V1::Backup::DeleteBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.UpdateBackup>.
+Accepts a C<Google::Cloud::Netapp::V1::Backup::UpdateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_backup_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.CreateBackupPolicy>.
+Accepts a C<Google::Cloud::Netapp::V1::BackupPolicy::CreateBackupPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_backup_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.GetBackupPolicy>.
+Accepts a C<Google::Cloud::Netapp::V1::BackupPolicy::GetBackupPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::BackupPolicy::BackupPolicy> object.
+
+=item * B<list_backup_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ListBackupPolicies>.
+Accepts a C<Google::Cloud::Netapp::V1::BackupPolicy::ListBackupPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::BackupPolicy::ListBackupPoliciesResponse> object.
+
+=item * B<update_backup_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.UpdateBackupPolicy>.
+Accepts a C<Google::Cloud::Netapp::V1::BackupPolicy::UpdateBackupPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backup_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.DeleteBackupPolicy>.
+Accepts a C<Google::Cloud::Netapp::V1::BackupPolicy::DeleteBackupPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_quota_rules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ListQuotaRules>.
+Accepts a C<Google::Cloud::Netapp::V1::QuotaRule::ListQuotaRulesRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::QuotaRule::ListQuotaRulesResponse> object.
+
+=item * B<get_quota_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.GetQuotaRule>.
+Accepts a C<Google::Cloud::Netapp::V1::QuotaRule::GetQuotaRuleRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule> object.
+
+=item * B<create_quota_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.CreateQuotaRule>.
+Accepts a C<Google::Cloud::Netapp::V1::QuotaRule::CreateQuotaRuleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_quota_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.UpdateQuotaRule>.
+Accepts a C<Google::Cloud::Netapp::V1::QuotaRule::UpdateQuotaRuleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_quota_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.DeleteQuotaRule>.
+Accepts a C<Google::Cloud::Netapp::V1::QuotaRule::DeleteQuotaRuleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restore_backup_files>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.RestoreBackupFiles>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::RestoreBackupFilesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_host_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ListHostGroups>.
+Accepts a C<Google::Cloud::Netapp::V1::HostGroup::ListHostGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::HostGroup::ListHostGroupsResponse> object.
+
+=item * B<get_host_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.GetHostGroup>.
+Accepts a C<Google::Cloud::Netapp::V1::HostGroup::GetHostGroupRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::HostGroup::HostGroup> object.
+
+=item * B<create_host_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.CreateHostGroup>.
+Accepts a C<Google::Cloud::Netapp::V1::HostGroup::CreateHostGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_host_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.UpdateHostGroup>.
+Accepts a C<Google::Cloud::Netapp::V1::HostGroup::UpdateHostGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_host_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.DeleteHostGroup>.
+Accepts a C<Google::Cloud::Netapp::V1::HostGroup::DeleteHostGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<execute_ontap_post>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ExecuteOntapPost>.
+Accepts a C<Google::Cloud::Netapp::V1::Ontap::ExecuteOntapPostRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Ontap::ExecuteOntapPostResponse> object.
+
+=item * B<execute_ontap_get>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ExecuteOntapGet>.
+Accepts a C<Google::Cloud::Netapp::V1::Ontap::ExecuteOntapGetRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Ontap::ExecuteOntapGetResponse> object.
+
+=item * B<execute_ontap_delete>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ExecuteOntapDelete>.
+Accepts a C<Google::Cloud::Netapp::V1::Ontap::ExecuteOntapDeleteRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Ontap::ExecuteOntapDeleteResponse> object.
+
+=item * B<execute_ontap_patch>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ExecuteOntapPatch>.
+Accepts a C<Google::Cloud::Netapp::V1::Ontap::ExecuteOntapPatchRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Ontap::ExecuteOntapPatchResponse> object.
+
+=item * B<restore_volume>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.RestoreVolume>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::RestoreVolumeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backup_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.ListBackupConfigs>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::ListBackupConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Netapp::V1::Volume::ListBackupConfigsResponse> object.
+
+=item * B<update_backup_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.netapp.v1.NetApp.UpdateBackupConfig>.
+Accepts a C<Google::Cloud::Netapp::V1::Volume::UpdateBackupConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

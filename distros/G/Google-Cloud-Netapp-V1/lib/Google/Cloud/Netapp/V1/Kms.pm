@@ -272,7 +272,24 @@ EOF
     # Field: instructions Type: 9 ()
     # Field: service_account Type: 9 ()
 
-# Enum: KmsConfig::State
+# Enum: Google::Cloud::Netapp::V1::Kms::KmsConfig::State
+{
+    package Google::Cloud::Netapp::V1::Kms::KmsConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        READY => 1,
+        CREATING => 2,
+        DELETING => 3,
+        UPDATING => 4,
+        IN_USE => 5,
+        ERROR => 6,
+        KEY_CHECK_PENDING => 7,
+        KEY_NOT_REACHABLE => 8,
+        DISABLING => 9,
+        DISABLED => 10,
+        MIGRATING => 11,
+    };
+}
 our $KmsConfig_STATE_UNSPECIFIED = 0;
 our $KmsConfig_READY = 1;
 our $KmsConfig_CREATING = 2;
@@ -631,33 +648,35 @@ provided encryption key.
 
 =back
 
-=head3 Enum: KmsConfig::State
+=head3 Enum: Google::Cloud::Netapp::V1::Kms::KmsConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State> (e.g. C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::READY> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::DELETING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::UPDATING> => C<4>
 
-=item * C<IN_USE> => C<5>
+=item * C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::IN_USE> => C<5>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::ERROR> => C<6>
 
-=item * C<KEY_CHECK_PENDING> => C<7>
+=item * C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::KEY_CHECK_PENDING> => C<7>
 
-=item * C<KEY_NOT_REACHABLE> => C<8>
+=item * C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::KEY_NOT_REACHABLE> => C<8>
 
-=item * C<DISABLING> => C<9>
+=item * C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::DISABLING> => C<9>
 
-=item * C<DISABLED> => C<10>
+=item * C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::DISABLED> => C<10>
 
-=item * C<MIGRATING> => C<11>
+=item * C<Google::Cloud::Netapp::V1::Kms::KmsConfig::State::MIGRATING> => C<11>
 
 =back
 

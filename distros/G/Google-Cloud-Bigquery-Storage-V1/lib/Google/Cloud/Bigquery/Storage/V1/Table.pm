@@ -188,7 +188,29 @@ EOF
     # Field: timestamp_precision Type: 11 (.google.protobuf.Int64Value)
     # Field: range_element_type Type: 11 (.google.cloud.bigquery.storage.v1.TableFieldSchema.FieldElementType)
 
-# Enum: TableFieldSchema::Type
+# Enum: Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type
+{
+    package Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        STRING => 1,
+        INT64 => 2,
+        DOUBLE => 3,
+        STRUCT => 4,
+        BYTES => 5,
+        BOOL => 6,
+        TIMESTAMP => 7,
+        DATE => 8,
+        TIME => 9,
+        DATETIME => 10,
+        GEOGRAPHY => 11,
+        NUMERIC => 12,
+        BIGNUMERIC => 13,
+        INTERVAL => 14,
+        JSON => 15,
+        RANGE => 16,
+    };
+}
 our $TableFieldSchema_TYPE_UNSPECIFIED = 0;
 our $TableFieldSchema_STRING = 1;
 our $TableFieldSchema_INT64 = 2;
@@ -207,7 +229,16 @@ our $TableFieldSchema_INTERVAL = 14;
 our $TableFieldSchema_JSON = 15;
 our $TableFieldSchema_RANGE = 16;
 
-# Enum: TableFieldSchema::Mode
+# Enum: Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Mode
+{
+    package Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        NULLABLE => 1,
+        REQUIRED => 2,
+        REPEATED => 3,
+    };
+}
 our $TableFieldSchema_MODE_UNSPECIFIED = 0;
 our $TableFieldSchema_NULLABLE = 1;
 our $TableFieldSchema_REQUIRED = 2;
@@ -404,57 +435,61 @@ element type of a RANGE include:
 
 =back
 
-=head3 Enum: TableFieldSchema::Type
+=head3 Enum: Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type> (e.g. C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<1>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::STRING> => C<1>
 
-=item * C<INT64> => C<2>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::INT64> => C<2>
 
-=item * C<DOUBLE> => C<3>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::DOUBLE> => C<3>
 
-=item * C<STRUCT> => C<4>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::STRUCT> => C<4>
 
-=item * C<BYTES> => C<5>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::BYTES> => C<5>
 
-=item * C<BOOL> => C<6>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::BOOL> => C<6>
 
-=item * C<TIMESTAMP> => C<7>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::TIMESTAMP> => C<7>
 
-=item * C<DATE> => C<8>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::DATE> => C<8>
 
-=item * C<TIME> => C<9>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::TIME> => C<9>
 
-=item * C<DATETIME> => C<10>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::DATETIME> => C<10>
 
-=item * C<GEOGRAPHY> => C<11>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::GEOGRAPHY> => C<11>
 
-=item * C<NUMERIC> => C<12>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::NUMERIC> => C<12>
 
-=item * C<BIGNUMERIC> => C<13>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::BIGNUMERIC> => C<13>
 
-=item * C<INTERVAL> => C<14>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::INTERVAL> => C<14>
 
-=item * C<JSON> => C<15>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::JSON> => C<15>
 
-=item * C<RANGE> => C<16>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Type::RANGE> => C<16>
 
 =back
 
-=head3 Enum: TableFieldSchema::Mode
+=head3 Enum: Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Mode> (e.g. C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<NULLABLE> => C<1>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Mode::NULLABLE> => C<1>
 
-=item * C<REQUIRED> => C<2>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Mode::REQUIRED> => C<2>
 
-=item * C<REPEATED> => C<3>
+=item * C<Google::Cloud::Bigquery::Storage::V1::Table::TableFieldSchema::Mode::REPEATED> => C<3>
 
 =back
 

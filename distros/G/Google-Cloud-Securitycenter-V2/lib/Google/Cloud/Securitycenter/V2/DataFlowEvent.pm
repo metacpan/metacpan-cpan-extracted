@@ -77,7 +77,16 @@ EOF
     # Field: violated_location Type: 9 ()
     # Field: event_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: DataFlowEvent::Operation
+# Enum: Google::Cloud::Securitycenter::V2::DataFlowEvent::DataFlowEvent::Operation
+{
+    package Google::Cloud::Securitycenter::V2::DataFlowEvent::DataFlowEvent::Operation;
+    use constant {
+        OPERATION_UNSPECIFIED => 0,
+        READ => 1,
+        MOVE => 2,
+        COPY => 3,
+    };
+}
 our $DataFlowEvent_OPERATION_UNSPECIFIED = 0;
 our $DataFlowEvent_READ = 1;
 our $DataFlowEvent_MOVE = 2;
@@ -167,17 +176,19 @@ Timestamp of data flow event.
 
 =back
 
-=head3 Enum: DataFlowEvent::Operation
+=head3 Enum: Google::Cloud::Securitycenter::V2::DataFlowEvent::DataFlowEvent::Operation
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::DataFlowEvent::DataFlowEvent::Operation> (e.g. C<Google::Cloud::Securitycenter::V2::DataFlowEvent::DataFlowEvent::Operation::OPERATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::DataFlowEvent::DataFlowEvent::Operation::OPERATION_UNSPECIFIED> => C<0>
 
-=item * C<READ> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::DataFlowEvent::DataFlowEvent::Operation::READ> => C<1>
 
-=item * C<MOVE> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::DataFlowEvent::DataFlowEvent::Operation::MOVE> => C<2>
 
-=item * C<COPY> => C<3>
+=item * C<Google::Cloud::Securitycenter::V2::DataFlowEvent::DataFlowEvent::Operation::COPY> => C<3>
 
 =back
 

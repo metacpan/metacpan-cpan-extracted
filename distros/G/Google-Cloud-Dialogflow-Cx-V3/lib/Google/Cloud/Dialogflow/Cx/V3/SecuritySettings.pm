@@ -414,40 +414,52 @@ EOF
     # Field: audio_export_settings Type: 11 (.google.cloud.dialogflow.cx.v3.SecuritySettings.AudioExportSettings)
     # Field: insights_export_settings Type: 11 (.google.cloud.dialogflow.cx.v3.SecuritySettings.InsightsExportSettings)
 
-# Enum: SecuritySettings::RedactionStrategy
+# Enum: Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionStrategy
+{
+    package Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionStrategy;
+    use constant {
+        REDACTION_STRATEGY_UNSPECIFIED => 0,
+        REDACT_WITH_SERVICE => 1,
+    };
+}
 our $SecuritySettings_REDACTION_STRATEGY_UNSPECIFIED = 0;
 our $SecuritySettings_REDACT_WITH_SERVICE = 1;
 
-# Enum: SecuritySettings::RedactionScope
+# Enum: Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionScope
+{
+    package Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionScope;
+    use constant {
+        REDACTION_SCOPE_UNSPECIFIED => 0,
+        REDACT_DISK_STORAGE => 2,
+    };
+}
 our $SecuritySettings_REDACTION_SCOPE_UNSPECIFIED = 0;
 our $SecuritySettings_REDACT_DISK_STORAGE = 2;
 
-# Enum: SecuritySettings::RetentionStrategy
+# Enum: Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RetentionStrategy
+{
+    package Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RetentionStrategy;
+    use constant {
+        RETENTION_STRATEGY_UNSPECIFIED => 0,
+        REMOVE_AFTER_CONVERSATION => 1,
+    };
+}
 our $SecuritySettings_RETENTION_STRATEGY_UNSPECIFIED = 0;
 our $SecuritySettings_REMOVE_AFTER_CONVERSATION = 1;
 
-# Enum: SecuritySettings::PurgeDataType
+# Enum: Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::PurgeDataType
+{
+    package Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::PurgeDataType;
+    use constant {
+        PURGE_DATA_TYPE_UNSPECIFIED => 0,
+        DIALOGFLOW_HISTORY => 1,
+    };
+}
 our $SecuritySettings_PURGE_DATA_TYPE_UNSPECIFIED = 0;
 our $SecuritySettings_DIALOGFLOW_HISTORY = 1;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettingsServiceClient ===
 package Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettingsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettingsServiceClient
-
-Client stub representing the remote C<SecuritySettingsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -561,11 +573,57 @@ Google::Cloud::Dialogflow::Cx::V3::SecuritySettings - Compiled Protocol Buffers 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettingsServiceClient->new();
+    my $resp   = $client->create_security_settings($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/security_settings.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettingsServiceClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.SecuritySettingsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettingsServiceClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_security_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.SecuritySettingsService.CreateSecuritySettings>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::CreateSecuritySettingsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings> object.
+
+=item * B<get_security_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.SecuritySettingsService.GetSecuritySettings>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::GetSecuritySettingsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings> object.
+
+=item * B<update_security_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.SecuritySettingsService.UpdateSecuritySettings>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::UpdateSecuritySettingsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings> object.
+
+=item * B<list_security_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.SecuritySettingsService.ListSecuritySettings>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::ListSecuritySettingsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::ListSecuritySettingsResponse> object.
+
+=item * B<delete_security_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.SecuritySettingsService.DeleteSecuritySettings>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::DeleteSecuritySettingsRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -872,43 +930,51 @@ what you configure here.
 
 =back
 
-=head3 Enum: SecuritySettings::RedactionStrategy
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionStrategy> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionStrategy::REDACTION_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REDACTION_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionStrategy::REDACTION_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<REDACT_WITH_SERVICE> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionStrategy::REDACT_WITH_SERVICE> => C<1>
 
 =back
 
-=head3 Enum: SecuritySettings::RedactionScope
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionScope
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionScope> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionScope::REDACTION_SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REDACTION_SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionScope::REDACTION_SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<REDACT_DISK_STORAGE> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RedactionScope::REDACT_DISK_STORAGE> => C<2>
 
 =back
 
-=head3 Enum: SecuritySettings::RetentionStrategy
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RetentionStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RetentionStrategy> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RetentionStrategy::RETENTION_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RETENTION_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RetentionStrategy::RETENTION_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<REMOVE_AFTER_CONVERSATION> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::RetentionStrategy::REMOVE_AFTER_CONVERSATION> => C<1>
 
 =back
 
-=head3 Enum: SecuritySettings::PurgeDataType
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::PurgeDataType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::PurgeDataType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::PurgeDataType::PURGE_DATA_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PURGE_DATA_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::PurgeDataType::PURGE_DATA_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DIALOGFLOW_HISTORY> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::SecuritySettings::SecuritySettings::PurgeDataType::DIALOGFLOW_HISTORY> => C<1>
 
 =back
 

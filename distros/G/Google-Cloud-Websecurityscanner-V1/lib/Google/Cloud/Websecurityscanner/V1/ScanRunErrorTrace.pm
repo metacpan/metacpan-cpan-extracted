@@ -91,7 +91,19 @@ EOF
     # Field: scan_config_error Type: 11 (.google.cloud.websecurityscanner.v1.ScanConfigError)
     # Field: most_common_http_error_code Type: 5 ()
 
-# Enum: ScanRunErrorTrace::Code
+# Enum: Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace::ScanRunErrorTrace::Code
+{
+    package Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace::ScanRunErrorTrace::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        INTERNAL_ERROR => 1,
+        SCAN_CONFIG_ISSUE => 2,
+        AUTHENTICATION_CONFIG_ISSUE => 3,
+        TIMED_OUT_WHILE_SCANNING => 4,
+        TOO_MANY_REDIRECTS => 5,
+        TOO_MANY_HTTP_ERRORS => 6,
+    };
+}
 our $ScanRunErrorTrace_CODE_UNSPECIFIED = 0;
 our $ScanRunErrorTrace_INTERNAL_ERROR = 1;
 our $ScanRunErrorTrace_SCAN_CONFIG_ISSUE = 2;
@@ -173,23 +185,25 @@ common HTTP error code, if such is available. For example, if this code is
 
 =back
 
-=head3 Enum: ScanRunErrorTrace::Code
+=head3 Enum: Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace::ScanRunErrorTrace::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace::ScanRunErrorTrace::Code> (e.g. C<Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace::ScanRunErrorTrace::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace::ScanRunErrorTrace::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<INTERNAL_ERROR> => C<1>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace::ScanRunErrorTrace::Code::INTERNAL_ERROR> => C<1>
 
-=item * C<SCAN_CONFIG_ISSUE> => C<2>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace::ScanRunErrorTrace::Code::SCAN_CONFIG_ISSUE> => C<2>
 
-=item * C<AUTHENTICATION_CONFIG_ISSUE> => C<3>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace::ScanRunErrorTrace::Code::AUTHENTICATION_CONFIG_ISSUE> => C<3>
 
-=item * C<TIMED_OUT_WHILE_SCANNING> => C<4>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace::ScanRunErrorTrace::Code::TIMED_OUT_WHILE_SCANNING> => C<4>
 
-=item * C<TOO_MANY_REDIRECTS> => C<5>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace::ScanRunErrorTrace::Code::TOO_MANY_REDIRECTS> => C<5>
 
-=item * C<TOO_MANY_HTTP_ERRORS> => C<6>
+=item * C<Google::Cloud::Websecurityscanner::V1::ScanRunErrorTrace::ScanRunErrorTrace::Code::TOO_MANY_HTTP_ERRORS> => C<6>
 
 =back
 

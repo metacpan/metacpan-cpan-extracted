@@ -1372,6 +1372,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponseView ===
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponseView;
+    use constant {
+        DETECT_INTENT_RESPONSE_VIEW_UNSPECIFIED => 0,
+        DETECT_INTENT_RESPONSE_VIEW_FULL => 1,
+        DETECT_INTENT_RESPONSE_VIEW_BASIC => 2,
+        DETECT_INTENT_RESPONSE_VIEW_DEFAULT => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dialogflow::Cx::V3::Session::AnswerFeedback ===
@@ -1380,7 +1391,15 @@ EOF
     # Field: rating_reason Type: 11 (.google.cloud.dialogflow.cx.v3.AnswerFeedback.RatingReason)
     # Field: custom_rating Type: 9 ()
 
-# Enum: AnswerFeedback::Rating
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Session::AnswerFeedback::Rating
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Session::AnswerFeedback::Rating;
+    use constant {
+        RATING_UNSPECIFIED => 0,
+        THUMBS_UP => 1,
+        THUMBS_DOWN => 2,
+    };
+}
 our $AnswerFeedback_RATING_UNSPECIFIED = 0;
 our $AnswerFeedback_THUMBS_UP = 1;
 our $AnswerFeedback_THUMBS_DOWN = 2;
@@ -1409,7 +1428,15 @@ our $AnswerFeedback_THUMBS_DOWN = 2;
     # Field: response_type Type: 14 (.google.cloud.dialogflow.cx.v3.DetectIntentResponse.ResponseType)
     # Field: allow_cancellation Type: 8 ()
 
-# Enum: DetectIntentResponse::ResponseType
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponse::ResponseType
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponse::ResponseType;
+    use constant {
+        RESPONSE_TYPE_UNSPECIFIED => 0,
+        PARTIAL => 1,
+        FINAL => 2,
+    };
+}
 our $DetectIntentResponse_RESPONSE_TYPE_UNSPECIFIED = 0;
 our $DetectIntentResponse_PARTIAL = 1;
 our $DetectIntentResponse_FINAL = 2;
@@ -1462,7 +1489,15 @@ our $DetectIntentResponse_FINAL = 2;
     # Field: speech_end_offset Type: 11 (.google.protobuf.Duration)
     # Field: language_code Type: 9 ()
 
-# Enum: StreamingRecognitionResult::MessageType
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Session::StreamingRecognitionResult::MessageType
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Session::StreamingRecognitionResult::MessageType;
+    use constant {
+        MESSAGE_TYPE_UNSPECIFIED => 0,
+        TRANSCRIPT => 1,
+        END_OF_SINGLE_UTTERANCE => 2,
+    };
+}
 our $StreamingRecognitionResult_MESSAGE_TYPE_UNSPECIFIED = 0;
 our $StreamingRecognitionResult_TRANSCRIPT = 1;
 our $StreamingRecognitionResult_END_OF_SINGLE_UTTERANCE = 2;
@@ -1572,7 +1607,21 @@ our $StreamingRecognitionResult_END_OF_SINGLE_UTTERANCE = 2;
     # Field: match_type Type: 14 (.google.cloud.dialogflow.cx.v3.Match.MatchType)
     # Field: confidence Type: 2 ()
 
-# Enum: Match::MatchType
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType;
+    use constant {
+        MATCH_TYPE_UNSPECIFIED => 0,
+        INTENT => 1,
+        DIRECT_INTENT => 2,
+        PARAMETER_FILLING => 3,
+        NO_MATCH => 4,
+        NO_INPUT => 5,
+        EVENT => 6,
+        KNOWLEDGE_CONNECTOR => 8,
+        PLAYBOOK => 9,
+    };
+}
 our $Match_MATCH_TYPE_UNSPECIFIED = 0;
 our $Match_INTENT = 1;
 our $Match_DIRECT_INTENT = 2;
@@ -1619,22 +1668,6 @@ our $Match_PLAYBOOK = 9;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Session::SessionsClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Session::SessionsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Session::SessionsClient
-
-Client stub representing the remote C<Sessions> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1763,11 +1796,80 @@ Google::Cloud::Dialogflow::Cx::V3::Session - Compiled Protocol Buffers messages 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Session::SessionsClient->new();
+    my $resp   = $client->detect_intent($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/session.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Session::SessionsClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Sessions> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Session::SessionsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<detect_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Sessions.DetectIntent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponse> object.
+
+=item * B<server_streaming_detect_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Sessions.ServerStreamingDetectIntent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponse> object.
+
+=item * B<streaming_detect_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Sessions.StreamingDetectIntent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Session::StreamingDetectIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Session::StreamingDetectIntentResponse> object.
+
+=item * B<match_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Sessions.MatchIntent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Session::MatchIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Session::MatchIntentResponse> object.
+
+=item * B<fulfill_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Sessions.FulfillIntent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Session::FulfillIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Session::FulfillIntentResponse> object.
+
+=item * B<submit_answer_feedback>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Sessions.SubmitAnswerFeedback>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Session::SubmitAnswerFeedbackRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Session::AnswerFeedback> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponseView
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponseView> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponseView::DETECT_INTENT_RESPONSE_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponseView::DETECT_INTENT_RESPONSE_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponseView::DETECT_INTENT_RESPONSE_VIEW_FULL> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponseView::DETECT_INTENT_RESPONSE_VIEW_BASIC> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponseView::DETECT_INTENT_RESPONSE_VIEW_DEFAULT> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -1804,15 +1906,17 @@ customized JSON object to indicate the rating.
 
 =back
 
-=head3 Enum: AnswerFeedback::Rating
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Session::AnswerFeedback::Rating
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Session::AnswerFeedback::Rating> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Session::AnswerFeedback::Rating::RATING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RATING_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::AnswerFeedback::Rating::RATING_UNSPECIFIED> => C<0>
 
-=item * C<THUMBS_UP> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::AnswerFeedback::Rating::THUMBS_UP> => C<1>
 
-=item * C<THUMBS_DOWN> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::AnswerFeedback::Rating::THUMBS_DOWN> => C<2>
 
 =back
 
@@ -1975,15 +2079,17 @@ response, it can be cancelled.
 
 =back
 
-=head3 Enum: DetectIntentResponse::ResponseType
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponse::ResponseType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponse::ResponseType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponse::ResponseType::RESPONSE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESPONSE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponse::ResponseType::RESPONSE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PARTIAL> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponse::ResponseType::PARTIAL> => C<1>
 
-=item * C<FINAL> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::DetectIntentResponse::ResponseType::FINAL> => C<2>
 
 =back
 
@@ -2396,15 +2502,17 @@ Detected language code for the transcript.
 
 =back
 
-=head3 Enum: StreamingRecognitionResult::MessageType
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Session::StreamingRecognitionResult::MessageType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Session::StreamingRecognitionResult::MessageType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Session::StreamingRecognitionResult::MessageType::MESSAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MESSAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::StreamingRecognitionResult::MessageType::MESSAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TRANSCRIPT> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::StreamingRecognitionResult::MessageType::TRANSCRIPT> => C<1>
 
-=item * C<END_OF_SINGLE_UTTERANCE> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::StreamingRecognitionResult::MessageType::END_OF_SINGLE_UTTERANCE> => C<2>
 
 =back
 
@@ -3219,27 +3327,29 @@ change in implementation.
 
 =back
 
-=head3 Enum: Match::MatchType
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType::MATCH_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MATCH_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType::MATCH_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INTENT> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType::INTENT> => C<1>
 
-=item * C<DIRECT_INTENT> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType::DIRECT_INTENT> => C<2>
 
-=item * C<PARAMETER_FILLING> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType::PARAMETER_FILLING> => C<3>
 
-=item * C<NO_MATCH> => C<4>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType::NO_MATCH> => C<4>
 
-=item * C<NO_INPUT> => C<5>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType::NO_INPUT> => C<5>
 
-=item * C<EVENT> => C<6>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType::EVENT> => C<6>
 
-=item * C<KNOWLEDGE_CONNECTOR> => C<8>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType::KNOWLEDGE_CONNECTOR> => C<8>
 
-=item * C<PLAYBOOK> => C<9>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Session::Match::MatchType::PLAYBOOK> => C<9>
 
 =back
 

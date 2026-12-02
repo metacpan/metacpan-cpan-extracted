@@ -307,7 +307,18 @@ EOF
     # Field: satisfies_pzs Type: 8 ()
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: Backup::State
+# Enum: Google::Cloud::Gkebackup::V1::Backup::Backup::State
+{
+    package Google::Cloud::Gkebackup::V1::Backup::Backup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        IN_PROGRESS => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        DELETING => 5,
+    };
+}
 our $Backup_STATE_UNSPECIFIED = 0;
 our $Backup_CREATING = 1;
 our $Backup_IN_PROGRESS = 2;
@@ -607,21 +618,23 @@ Output only. [Output Only] Reserved for future use.
 
 =back
 
-=head3 Enum: Backup::State
+=head3 Enum: Google::Cloud::Gkebackup::V1::Backup::Backup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::V1::Backup::Backup::State> (e.g. C<Google::Cloud::Gkebackup::V1::Backup::Backup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::V1::Backup::Backup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Gkebackup::V1::Backup::Backup::State::CREATING> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Gkebackup::V1::Backup::Backup::State::IN_PROGRESS> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Gkebackup::V1::Backup::Backup::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Gkebackup::V1::Backup::Backup::State::FAILED> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Gkebackup::V1::Backup::Backup::State::DELETING> => C<5>
 
 =back
 

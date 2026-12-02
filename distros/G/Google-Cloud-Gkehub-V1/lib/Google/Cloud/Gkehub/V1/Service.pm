@@ -1708,22 +1708,6 @@ EOF
 # === Service Client: Google::Cloud::Gkehub::V1::Service::GkeHubClient ===
 package Google::Cloud::Gkehub::V1::Service::GkeHubClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Gkehub::V1::Service::GkeHubClient
-
-Client stub representing the remote C<GkeHub> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<gkehub.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -2343,11 +2327,252 @@ Google::Cloud::Gkehub::V1::Service - Compiled Protocol Buffers messages for goog
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Gkehub::V1::Service::GkeHubClient->new();
+    my $resp   = $client->list_memberships($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/gkehub/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Gkehub::V1::Service::GkeHubClient
+
+gRPC client stub for C<google.cloud.gkehub.v1.GkeHub> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Gkehub::V1::Service::GkeHubClient->new(
+        target      => 'gkehub.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_memberships>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.ListMemberships>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::ListMembershipsRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Service::ListMembershipsResponse> object.
+
+=item * B<list_bound_memberships>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.ListBoundMemberships>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::ListBoundMembershipsRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Service::ListBoundMembershipsResponse> object.
+
+=item * B<list_features>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.ListFeatures>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::ListFeaturesRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Service::ListFeaturesResponse> object.
+
+=item * B<get_membership>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.GetMembership>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::GetMembershipRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Membership::Membership> object.
+
+=item * B<get_feature>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.GetFeature>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::GetFeatureRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Feature::Feature> object.
+
+=item * B<create_membership>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.CreateMembership>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::CreateMembershipRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_feature>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.CreateFeature>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::CreateFeatureRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_membership>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.DeleteMembership>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::DeleteMembershipRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_feature>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.DeleteFeature>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::DeleteFeatureRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_membership>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.UpdateMembership>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::UpdateMembershipRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_feature>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.UpdateFeature>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::UpdateFeatureRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_connect_manifest>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.GenerateConnectManifest>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::GenerateConnectManifestRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Service::GenerateConnectManifestResponse> object.
+
+=item * B<create_fleet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.CreateFleet>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::CreateFleetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_fleet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.GetFleet>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::GetFleetRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Fleet::Fleet> object.
+
+=item * B<update_fleet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.UpdateFleet>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::UpdateFleetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_fleet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.DeleteFleet>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::DeleteFleetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_fleets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.ListFleets>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::ListFleetsRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Service::ListFleetsResponse> object.
+
+=item * B<get_scope_namespace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.GetScopeNamespace>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::GetScopeNamespaceRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Fleet::Namespace> object.
+
+=item * B<create_scope_namespace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.CreateScopeNamespace>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::CreateScopeNamespaceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_scope_namespace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.UpdateScopeNamespace>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::UpdateScopeNamespaceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_scope_namespace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.DeleteScopeNamespace>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::DeleteScopeNamespaceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_scope_namespaces>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.ListScopeNamespaces>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::ListScopeNamespacesRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Service::ListScopeNamespacesResponse> object.
+
+=item * B<get_scope_r_b_a_c_role_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.GetScopeRBACRoleBinding>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::GetScopeRBACRoleBindingRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Fleet::RBACRoleBinding> object.
+
+=item * B<create_scope_r_b_a_c_role_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.CreateScopeRBACRoleBinding>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::CreateScopeRBACRoleBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_scope_r_b_a_c_role_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.UpdateScopeRBACRoleBinding>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::UpdateScopeRBACRoleBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_scope_r_b_a_c_role_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.DeleteScopeRBACRoleBinding>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::DeleteScopeRBACRoleBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_scope_r_b_a_c_role_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.ListScopeRBACRoleBindings>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::ListScopeRBACRoleBindingsRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Service::ListScopeRBACRoleBindingsResponse> object.
+
+=item * B<get_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.GetScope>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::GetScopeRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Fleet::Scope> object.
+
+=item * B<create_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.CreateScope>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::CreateScopeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.UpdateScope>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::UpdateScopeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.DeleteScope>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::DeleteScopeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_scopes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.ListScopes>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::ListScopesRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Service::ListScopesResponse> object.
+
+=item * B<list_permitted_scopes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.ListPermittedScopes>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::ListPermittedScopesRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Service::ListPermittedScopesResponse> object.
+
+=item * B<get_membership_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.GetMembershipBinding>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::GetMembershipBindingRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Fleet::MembershipBinding> object.
+
+=item * B<create_membership_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.CreateMembershipBinding>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::CreateMembershipBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_membership_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.UpdateMembershipBinding>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::UpdateMembershipBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_membership_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.DeleteMembershipBinding>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::DeleteMembershipBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_membership_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.ListMembershipBindings>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::ListMembershipBindingsRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Service::ListMembershipBindingsResponse> object.
+
+=item * B<get_membership_r_b_a_c_role_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.GetMembershipRBACRoleBinding>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::GetMembershipRBACRoleBindingRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Fleet::RBACRoleBinding> object.
+
+=item * B<create_membership_r_b_a_c_role_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.CreateMembershipRBACRoleBinding>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::CreateMembershipRBACRoleBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_membership_r_b_a_c_role_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.UpdateMembershipRBACRoleBinding>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::UpdateMembershipRBACRoleBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_membership_r_b_a_c_role_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.DeleteMembershipRBACRoleBinding>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::DeleteMembershipRBACRoleBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_membership_r_b_a_c_role_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.ListMembershipRBACRoleBindings>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::ListMembershipRBACRoleBindingsRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Service::ListMembershipRBACRoleBindingsResponse> object.
+
+=item * B<generate_membership_r_b_a_c_role_binding_y_a_m_l>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.gkehub.v1.GkeHub.GenerateMembershipRBACRoleBindingYAML>.
+Accepts a C<Google::Cloud::Gkehub::V1::Service::GenerateMembershipRBACRoleBindingYAMLRequest> object (or hashref) and returns a C<Google::Cloud::Gkehub::V1::Service::GenerateMembershipRBACRoleBindingYAMLResponse> object.
+
+=back
 
 =head1 MESSAGES
 

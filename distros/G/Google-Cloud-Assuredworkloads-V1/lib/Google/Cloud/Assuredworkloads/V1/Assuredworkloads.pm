@@ -815,7 +815,25 @@ EOF
     # Field: compliant_but_disallowed_services Type: 9 ()
     # Field: partner Type: 14 (.google.cloud.assuredworkloads.v1.Workload.Partner)
 
-# Enum: Workload::ComplianceRegime
+# Enum: Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime
+{
+    package Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime;
+    use constant {
+        COMPLIANCE_REGIME_UNSPECIFIED => 0,
+        IL4 => 1,
+        CJIS => 2,
+        FEDRAMP_HIGH => 3,
+        FEDRAMP_MODERATE => 4,
+        US_REGIONAL_ACCESS => 5,
+        HIPAA => 6,
+        HITRUST => 7,
+        EU_REGIONS_AND_SUPPORT => 8,
+        CA_REGIONS_AND_SUPPORT => 9,
+        ITAR => 10,
+        AU_REGIONS_AND_US_SUPPORT => 11,
+        ASSURED_WORKLOADS_FOR_PARTNERS => 12,
+    };
+}
 our $Workload_COMPLIANCE_REGIME_UNSPECIFIED = 0;
 our $Workload_IL4 = 1;
 our $Workload_CJIS = 2;
@@ -830,12 +848,27 @@ our $Workload_ITAR = 10;
 our $Workload_AU_REGIONS_AND_US_SUPPORT = 11;
 our $Workload_ASSURED_WORKLOADS_FOR_PARTNERS = 12;
 
-# Enum: Workload::KajEnrollmentState
+# Enum: Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::KajEnrollmentState
+{
+    package Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::KajEnrollmentState;
+    use constant {
+        KAJ_ENROLLMENT_STATE_UNSPECIFIED => 0,
+        KAJ_ENROLLMENT_STATE_PENDING => 1,
+        KAJ_ENROLLMENT_STATE_COMPLETE => 2,
+    };
+}
 our $Workload_KAJ_ENROLLMENT_STATE_UNSPECIFIED = 0;
 our $Workload_KAJ_ENROLLMENT_STATE_PENDING = 1;
 our $Workload_KAJ_ENROLLMENT_STATE_COMPLETE = 2;
 
-# Enum: Workload::Partner
+# Enum: Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::Partner
+{
+    package Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::Partner;
+    use constant {
+        PARTNER_UNSPECIFIED => 0,
+        LOCAL_CONTROLS_BY_S3NS => 1,
+    };
+}
 our $Workload_PARTNER_UNSPECIFIED = 0;
 our $Workload_LOCAL_CONTROLS_BY_S3NS = 1;
 
@@ -851,7 +884,15 @@ our $Workload_LOCAL_CONTROLS_BY_S3NS = 1;
     # Field: name Type: 9 ()
     # Field: restriction_type Type: 14 (.google.cloud.assuredworkloads.v1.RestrictAllowedResourcesRequest.RestrictionType)
 
-# Enum: RestrictAllowedResourcesRequest::RestrictionType
+# Enum: Google::Cloud::Assuredworkloads::V1::Assuredworkloads::RestrictAllowedResourcesRequest::RestrictionType
+{
+    package Google::Cloud::Assuredworkloads::V1::Assuredworkloads::RestrictAllowedResourcesRequest::RestrictionType;
+    use constant {
+        RESTRICTION_TYPE_UNSPECIFIED => 0,
+        ALLOW_ALL_GCP_RESOURCES => 1,
+        ALLOW_COMPLIANT_RESOURCES => 2,
+    };
+}
 our $RestrictAllowedResourcesRequest_RESTRICTION_TYPE_UNSPECIFIED = 0;
 our $RestrictAllowedResourcesRequest_ALLOW_ALL_GCP_RESOURCES = 1;
 our $RestrictAllowedResourcesRequest_ALLOW_COMPLIANT_RESOURCES = 2;
@@ -907,7 +948,16 @@ our $RestrictAllowedResourcesRequest_ALLOW_COMPLIANT_RESOURCES = 2;
     # Field: acknowledgement_time Type: 11 (.google.protobuf.Timestamp)
     # Field: exception_audit_log_link Type: 9 ()
 
-# Enum: Violation::State
+# Enum: Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Violation::State
+{
+    package Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Violation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RESOLVED => 2,
+        UNRESOLVED => 3,
+        EXCEPTION => 4,
+    };
+}
 our $Violation_STATE_UNSPECIFIED = 0;
 our $Violation_RESOLVED = 2;
 our $Violation_UNRESOLVED = 3;
@@ -915,22 +965,6 @@ our $Violation_EXCEPTION = 4;
 
 # === Service Client: Google::Cloud::Assuredworkloads::V1::Assuredworkloads::AssuredWorkloadsServiceClient ===
 package Google::Cloud::Assuredworkloads::V1::Assuredworkloads::AssuredWorkloadsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Assuredworkloads::V1::Assuredworkloads::AssuredWorkloadsServiceClient
-
-Client stub representing the remote C<AssuredWorkloadsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<assuredworkloads.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1098,11 +1132,77 @@ Google::Cloud::Assuredworkloads::V1::Assuredworkloads - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Assuredworkloads::V1::Assuredworkloads::AssuredWorkloadsServiceClient->new();
+    my $resp   = $client->create_workload($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/assuredworkloads/v1/assuredworkloads.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Assuredworkloads::V1::Assuredworkloads::AssuredWorkloadsServiceClient
+
+gRPC client stub for C<google.cloud.assuredworkloads.v1.AssuredWorkloadsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Assuredworkloads::V1::Assuredworkloads::AssuredWorkloadsServiceClient->new(
+        target      => 'assuredworkloads.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_workload>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.assuredworkloads.v1.AssuredWorkloadsService.CreateWorkload>.
+Accepts a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::CreateWorkloadRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_workload>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.assuredworkloads.v1.AssuredWorkloadsService.UpdateWorkload>.
+Accepts a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::UpdateWorkloadRequest> object (or hashref) and returns a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload> object.
+
+=item * B<restrict_allowed_resources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.assuredworkloads.v1.AssuredWorkloadsService.RestrictAllowedResources>.
+Accepts a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::RestrictAllowedResourcesRequest> object (or hashref) and returns a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::RestrictAllowedResourcesResponse> object.
+
+=item * B<delete_workload>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.assuredworkloads.v1.AssuredWorkloadsService.DeleteWorkload>.
+Accepts a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::DeleteWorkloadRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_workload>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.assuredworkloads.v1.AssuredWorkloadsService.GetWorkload>.
+Accepts a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::GetWorkloadRequest> object (or hashref) and returns a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload> object.
+
+=item * B<list_workloads>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.assuredworkloads.v1.AssuredWorkloadsService.ListWorkloads>.
+Accepts a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::ListWorkloadsRequest> object (or hashref) and returns a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::ListWorkloadsResponse> object.
+
+=item * B<list_violations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.assuredworkloads.v1.AssuredWorkloadsService.ListViolations>.
+Accepts a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::ListViolationsRequest> object (or hashref) and returns a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::ListViolationsResponse> object.
+
+=item * B<get_violation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.assuredworkloads.v1.AssuredWorkloadsService.GetViolation>.
+Accepts a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::GetViolationRequest> object (or hashref) and returns a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Violation> object.
+
+=item * B<acknowledge_violation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.assuredworkloads.v1.AssuredWorkloadsService.AcknowledgeViolation>.
+Accepts a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::AcknowledgeViolationRequest> object (or hashref) and returns a C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::AcknowledgeViolationResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1426,57 +1526,63 @@ Optional. Compliance Regime associated with this workload.
 
 =back
 
-=head3 Enum: Workload::ComplianceRegime
+=head3 Enum: Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime
+
+Enum values are exposed as constants in C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime> (e.g. C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::COMPLIANCE_REGIME_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPLIANCE_REGIME_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::COMPLIANCE_REGIME_UNSPECIFIED> => C<0>
 
-=item * C<IL4> => C<1>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::IL4> => C<1>
 
-=item * C<CJIS> => C<2>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::CJIS> => C<2>
 
-=item * C<FEDRAMP_HIGH> => C<3>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::FEDRAMP_HIGH> => C<3>
 
-=item * C<FEDRAMP_MODERATE> => C<4>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::FEDRAMP_MODERATE> => C<4>
 
-=item * C<US_REGIONAL_ACCESS> => C<5>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::US_REGIONAL_ACCESS> => C<5>
 
-=item * C<HIPAA> => C<6>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::HIPAA> => C<6>
 
-=item * C<HITRUST> => C<7>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::HITRUST> => C<7>
 
-=item * C<EU_REGIONS_AND_SUPPORT> => C<8>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::EU_REGIONS_AND_SUPPORT> => C<8>
 
-=item * C<CA_REGIONS_AND_SUPPORT> => C<9>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::CA_REGIONS_AND_SUPPORT> => C<9>
 
-=item * C<ITAR> => C<10>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::ITAR> => C<10>
 
-=item * C<AU_REGIONS_AND_US_SUPPORT> => C<11>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::AU_REGIONS_AND_US_SUPPORT> => C<11>
 
-=item * C<ASSURED_WORKLOADS_FOR_PARTNERS> => C<12>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::ComplianceRegime::ASSURED_WORKLOADS_FOR_PARTNERS> => C<12>
 
 =back
 
-=head3 Enum: Workload::KajEnrollmentState
+=head3 Enum: Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::KajEnrollmentState
+
+Enum values are exposed as constants in C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::KajEnrollmentState> (e.g. C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::KajEnrollmentState::KAJ_ENROLLMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KAJ_ENROLLMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::KajEnrollmentState::KAJ_ENROLLMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<KAJ_ENROLLMENT_STATE_PENDING> => C<1>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::KajEnrollmentState::KAJ_ENROLLMENT_STATE_PENDING> => C<1>
 
-=item * C<KAJ_ENROLLMENT_STATE_COMPLETE> => C<2>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::KajEnrollmentState::KAJ_ENROLLMENT_STATE_COMPLETE> => C<2>
 
 =back
 
-=head3 Enum: Workload::Partner
+=head3 Enum: Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::Partner
+
+Enum values are exposed as constants in C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::Partner> (e.g. C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::Partner::PARTNER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PARTNER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::Partner::PARTNER_UNSPECIFIED> => C<0>
 
-=item * C<LOCAL_CONTROLS_BY_S3NS> => C<1>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Workload::Partner::LOCAL_CONTROLS_BY_S3NS> => C<1>
 
 =back
 
@@ -1545,15 +1651,17 @@ Required. The type of restriction for using gcp products in the Workload environ
 
 =back
 
-=head3 Enum: RestrictAllowedResourcesRequest::RestrictionType
+=head3 Enum: Google::Cloud::Assuredworkloads::V1::Assuredworkloads::RestrictAllowedResourcesRequest::RestrictionType
+
+Enum values are exposed as constants in C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::RestrictAllowedResourcesRequest::RestrictionType> (e.g. C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::RestrictAllowedResourcesRequest::RestrictionType::RESTRICTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESTRICTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::RestrictAllowedResourcesRequest::RestrictionType::RESTRICTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW_ALL_GCP_RESOURCES> => C<1>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::RestrictAllowedResourcesRequest::RestrictionType::ALLOW_ALL_GCP_RESOURCES> => C<1>
 
-=item * C<ALLOW_COMPLIANT_RESOURCES> => C<2>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::RestrictAllowedResourcesRequest::RestrictionType::ALLOW_COMPLIANT_RESOURCES> => C<2>
 
 =back
 
@@ -1833,17 +1941,19 @@ https://console.cloud.google.com/logs/query;query={logName}{protoPayload.resourc
 
 =back
 
-=head3 Enum: Violation::State
+=head3 Enum: Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Violation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Violation::State> (e.g. C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Violation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Violation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RESOLVED> => C<2>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Violation::State::RESOLVED> => C<2>
 
-=item * C<UNRESOLVED> => C<3>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Violation::State::UNRESOLVED> => C<3>
 
-=item * C<EXCEPTION> => C<4>
+=item * C<Google::Cloud::Assuredworkloads::V1::Assuredworkloads::Violation::State::EXCEPTION> => C<4>
 
 =back
 

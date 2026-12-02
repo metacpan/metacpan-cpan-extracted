@@ -130,22 +130,6 @@ EOF
 # === Service Client: Google::Cloud::Servicedirectory::V1::LookupService::LookupServiceClient ===
 package Google::Cloud::Servicedirectory::V1::LookupService::LookupServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Servicedirectory::V1::LookupService::LookupServiceClient
-
-Client stub representing the remote C<LookupService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<servicedirectory.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -208,11 +192,37 @@ Google::Cloud::Servicedirectory::V1::LookupService - Compiled Protocol Buffers m
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Servicedirectory::V1::LookupService::LookupServiceClient->new();
+    my $resp   = $client->resolve_service($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/servicedirectory/v1/lookup_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Servicedirectory::V1::LookupService::LookupServiceClient
+
+gRPC client stub for C<google.cloud.servicedirectory.v1.LookupService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Servicedirectory::V1::LookupService::LookupServiceClient->new(
+        target      => 'servicedirectory.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<resolve_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.servicedirectory.v1.LookupService.ResolveService>.
+Accepts a C<Google::Cloud::Servicedirectory::V1::LookupService::ResolveServiceRequest> object (or hashref) and returns a C<Google::Cloud::Servicedirectory::V1::LookupService::ResolveServiceResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -1,0 +1,59 @@
+msgid "Liveman::CoverBadge - создаёт SVG-бэйдж покрытия из отчёта html и сохраняет его в файл"
+msgstr "Liveman::CoverBadge - creates an SVG cover badge from an html report and saves it to a file"
+
+msgid "Модуль читает процент покрытия из html-отчёта `Devel::Cover` (`cover_db/coverage.html`), рисует SVG-бэйдж `coverage XX%` с цветом по порогу и сохраняет его в `doc/badges/total.svg`."
+msgstr "The module reads the coverage percentage from the html report `Devel::Cover` (`cover_db/coverage.html`), draws an SVG badge `coverage XX%` with the threshold color and saves it in `doc/badges/total.svg`."
+
+msgid "Цвет зависит от покрытия:"
+msgstr "Color depends on coating:"
+
+msgid ""
+"* `>= 90` – `#00FA9A` (зелёный);\n"
+"* `>= 80` – `#ADFF2F` (жёлто-зелёный);\n"
+"* `>= 70` – `#FFFF00` (жёлтый);\n"
+"* иначе – `#DC143C` (красный)."
+msgstr ""
+"* `>= 90` - `#00FA9A` (green);\n"
+"* `>= 80` - `#ADFF2F` (yellow-green);\n"
+"* `>= 70` – `#FFFF00` (yellow);\n"
+"* otherwise - `#DC143C` (red)."
+
+msgid "Модуль используется автоматически в `Liveman::tests` после прогона тестов с покрытием."
+msgstr "The module is used automatically in `Liveman::tests` after running tests with coverage."
+
+msgid "Конструктор. Задаёт пути по умолчанию и шаблон SVG:"
+msgstr "Constructor. Sets default paths and SVG template:"
+
+msgid ""
+"* `coverage_html` – путь к html-отчёту (по умолчанию `cover_db/coverage.html`);\n"
+"* `badge_path` – путь к файлу бэйджа (по умолчанию `doc/badges/total.svg`);\n"
+"* `template` – SVG-шаблон с плейсхолдерами `$LEFT`, `$RIGHT`, `$COLOR`, `$FILL`."
+msgstr ""
+"* `coverage_html` – path to the html report (default `cover_db/coverage.html`);\n"
+"* `badge_path` – path to the badge file (default `doc/badges/total.svg`);\n"
+"* `template` – SVG template with placeholders `$LEFT`, `$RIGHT`, `$COLOR`, `$FILL`."
+
+msgid "Можно переопределить пути:"
+msgstr "You can override the paths:"
+
+msgid "Возвращает строку SVG-бэйджа для заданного процента покрытия. Цвет выбирается по порогу."
+msgstr "Returns an SVG badge string for the given coverage percentage. The color is selected based on the threshold."
+
+msgid "Пороги цвета:"
+msgstr "Color thresholds:"
+
+msgid "Считывает html-отчёт покрытия и сохраняет процент в `coverage`."
+msgstr "Reads the html coverage report and stores the percentage in `coverage`."
+
+msgid "Если отчёт не содержит данных покрытия, `coverage` остаётся неопределённым."
+msgstr "If the report does not contain coverage data, `coverage` remains undefined."
+
+msgid "Сохраняет бэйдж в `badge_path`, создавая при необходимости директории. SVG строится по уже загруженному `coverage`."
+msgstr "Saves the badge in `badge_path`, creating directories if necessary. The SVG is built using the already loaded `coverage`."
+
+msgid "⚖ **GPLv3**"
+msgstr "⚖ **GPLv3**"
+
+msgid "The Liveman::CoverBadge module is copyright © 2026 Yaroslav O. Kosmina. Rusland. All rights reserved."
+msgstr "The Liveman::CoverBadge module is copyright © 2026 Yaroslav O. Kosmina. Rusland. All rights reserved."
+

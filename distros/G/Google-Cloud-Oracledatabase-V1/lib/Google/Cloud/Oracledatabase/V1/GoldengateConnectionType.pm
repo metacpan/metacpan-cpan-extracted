@@ -177,7 +177,42 @@ EOF
     # Field: connection_type Type: 14 (.google.cloud.oracledatabase.v1.GoldengateConnectionType.ConnectionType)
     # Field: technology_types Type: 9 ()
 
-# Enum: GoldengateConnectionType::ConnectionType
+# Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType
+{
+    package Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType;
+    use constant {
+        CONNECTION_TYPE_UNSPECIFIED => 0,
+        GOLDENGATE => 1,
+        KAFKA => 2,
+        KAFKA_SCHEMA_REGISTRY => 3,
+        MYSQL => 4,
+        JAVA_MESSAGE_SERVICE => 5,
+        MICROSOFT_SQLSERVER => 6,
+        OCI_OBJECT_STORAGE => 7,
+        ORACLE => 8,
+        AZURE_DATA_LAKE_STORAGE => 9,
+        POSTGRESQL => 10,
+        AZURE_SYNAPSE_ANALYTICS => 11,
+        SNOWFLAKE => 12,
+        AMAZON_S3 => 13,
+        HDFS => 14,
+        ORACLE_AI_DATA_PLATFORM => 15,
+        ORACLE_NOSQL => 16,
+        MONGODB => 17,
+        AMAZON_KINESIS => 18,
+        AMAZON_REDSHIFT => 19,
+        DB2 => 20,
+        REDIS => 21,
+        ELASTICSEARCH => 22,
+        GENERIC => 23,
+        GOOGLE_CLOUD_STORAGE => 24,
+        GOOGLE_BIGQUERY => 25,
+        DATABRICKS => 26,
+        GOOGLE_PUBSUB => 27,
+        MICROSOFT_FABRIC => 28,
+        ICEBERG => 29,
+    };
+}
 our $GoldengateConnectionType_CONNECTION_TYPE_UNSPECIFIED = 0;
 our $GoldengateConnectionType_GOLDENGATE = 1;
 our $GoldengateConnectionType_KAFKA = 2;
@@ -294,69 +329,71 @@ resource.
 
 =back
 
-=head3 Enum: GoldengateConnectionType::ConnectionType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType> (e.g. C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::CONNECTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::CONNECTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GOLDENGATE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::GOLDENGATE> => C<1>
 
-=item * C<KAFKA> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::KAFKA> => C<2>
 
-=item * C<KAFKA_SCHEMA_REGISTRY> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::KAFKA_SCHEMA_REGISTRY> => C<3>
 
-=item * C<MYSQL> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::MYSQL> => C<4>
 
-=item * C<JAVA_MESSAGE_SERVICE> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::JAVA_MESSAGE_SERVICE> => C<5>
 
-=item * C<MICROSOFT_SQLSERVER> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::MICROSOFT_SQLSERVER> => C<6>
 
-=item * C<OCI_OBJECT_STORAGE> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::OCI_OBJECT_STORAGE> => C<7>
 
-=item * C<ORACLE> => C<8>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::ORACLE> => C<8>
 
-=item * C<AZURE_DATA_LAKE_STORAGE> => C<9>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::AZURE_DATA_LAKE_STORAGE> => C<9>
 
-=item * C<POSTGRESQL> => C<10>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::POSTGRESQL> => C<10>
 
-=item * C<AZURE_SYNAPSE_ANALYTICS> => C<11>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::AZURE_SYNAPSE_ANALYTICS> => C<11>
 
-=item * C<SNOWFLAKE> => C<12>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::SNOWFLAKE> => C<12>
 
-=item * C<AMAZON_S3> => C<13>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::AMAZON_S3> => C<13>
 
-=item * C<HDFS> => C<14>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::HDFS> => C<14>
 
-=item * C<ORACLE_AI_DATA_PLATFORM> => C<15>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::ORACLE_AI_DATA_PLATFORM> => C<15>
 
-=item * C<ORACLE_NOSQL> => C<16>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::ORACLE_NOSQL> => C<16>
 
-=item * C<MONGODB> => C<17>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::MONGODB> => C<17>
 
-=item * C<AMAZON_KINESIS> => C<18>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::AMAZON_KINESIS> => C<18>
 
-=item * C<AMAZON_REDSHIFT> => C<19>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::AMAZON_REDSHIFT> => C<19>
 
-=item * C<DB2> => C<20>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::DB2> => C<20>
 
-=item * C<REDIS> => C<21>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::REDIS> => C<21>
 
-=item * C<ELASTICSEARCH> => C<22>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::ELASTICSEARCH> => C<22>
 
-=item * C<GENERIC> => C<23>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::GENERIC> => C<23>
 
-=item * C<GOOGLE_CLOUD_STORAGE> => C<24>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::GOOGLE_CLOUD_STORAGE> => C<24>
 
-=item * C<GOOGLE_BIGQUERY> => C<25>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::GOOGLE_BIGQUERY> => C<25>
 
-=item * C<DATABRICKS> => C<26>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::DATABRICKS> => C<26>
 
-=item * C<GOOGLE_PUBSUB> => C<27>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::GOOGLE_PUBSUB> => C<27>
 
-=item * C<MICROSOFT_FABRIC> => C<28>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::MICROSOFT_FABRIC> => C<28>
 
-=item * C<ICEBERG> => C<29>
+=item * C<Google::Cloud::Oracledatabase::V1::GoldengateConnectionType::GoldengateConnectionType::ConnectionType::ICEBERG> => C<29>
 
 =back
 

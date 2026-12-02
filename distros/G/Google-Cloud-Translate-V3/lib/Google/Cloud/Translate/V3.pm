@@ -15,7 +15,7 @@ use Google::Cloud::Translation::V3::AdaptiveMt;
 use Google::Cloud::Translation::V3::AutomlTranslation;
 use Google::Cloud::Translation::V3::TranslationService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

@@ -679,22 +679,6 @@ EOF
 # === Service Client: Google::Cloud::Iot::V1::DeviceManager::DeviceManagerClient ===
 package Google::Cloud::Iot::V1::DeviceManager::DeviceManagerClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Iot::V1::DeviceManager::DeviceManagerClient
-
-Client stub representing the remote C<DeviceManager> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<iot.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -990,11 +974,127 @@ Google::Cloud::Iot::V1::DeviceManager - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Iot::V1::DeviceManager::DeviceManagerClient->new();
+    my $resp   = $client->create_device_registry($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/iot/v1/device_manager.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Iot::V1::DeviceManager::DeviceManagerClient
+
+gRPC client stub for C<google.cloud.iot.v1.DeviceManager> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Iot::V1::DeviceManager::DeviceManagerClient->new(
+        target      => 'iot.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_device_registry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.CreateDeviceRegistry>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::CreateDeviceRegistryRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::Resources::DeviceRegistry> object.
+
+=item * B<get_device_registry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.GetDeviceRegistry>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::GetDeviceRegistryRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::Resources::DeviceRegistry> object.
+
+=item * B<update_device_registry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.UpdateDeviceRegistry>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::UpdateDeviceRegistryRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::Resources::DeviceRegistry> object.
+
+=item * B<delete_device_registry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.DeleteDeviceRegistry>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::DeleteDeviceRegistryRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_device_registries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.ListDeviceRegistries>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::ListDeviceRegistriesRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::DeviceManager::ListDeviceRegistriesResponse> object.
+
+=item * B<create_device>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.CreateDevice>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::CreateDeviceRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::Resources::Device> object.
+
+=item * B<get_device>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.GetDevice>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::GetDeviceRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::Resources::Device> object.
+
+=item * B<update_device>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.UpdateDevice>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::UpdateDeviceRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::Resources::Device> object.
+
+=item * B<delete_device>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.DeleteDevice>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::DeleteDeviceRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_devices>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.ListDevices>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::ListDevicesRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::DeviceManager::ListDevicesResponse> object.
+
+=item * B<modify_cloud_to_device_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.ModifyCloudToDeviceConfig>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::ModifyCloudToDeviceConfigRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::Resources::DeviceConfig> object.
+
+=item * B<list_device_config_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.ListDeviceConfigVersions>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::ListDeviceConfigVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::DeviceManager::ListDeviceConfigVersionsResponse> object.
+
+=item * B<list_device_states>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.ListDeviceStates>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::ListDeviceStatesRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::DeviceManager::ListDeviceStatesResponse> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<send_command_to_device>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.SendCommandToDevice>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::SendCommandToDeviceRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::DeviceManager::SendCommandToDeviceResponse> object.
+
+=item * B<bind_device_to_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.BindDeviceToGateway>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::BindDeviceToGatewayRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::DeviceManager::BindDeviceToGatewayResponse> object.
+
+=item * B<unbind_device_from_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.iot.v1.DeviceManager.UnbindDeviceFromGateway>.
+Accepts a C<Google::Cloud::Iot::V1::DeviceManager::UnbindDeviceFromGatewayRequest> object (or hashref) and returns a C<Google::Cloud::Iot::V1::DeviceManager::UnbindDeviceFromGatewayResponse> object.
+
+=back
 
 =head1 MESSAGES
 

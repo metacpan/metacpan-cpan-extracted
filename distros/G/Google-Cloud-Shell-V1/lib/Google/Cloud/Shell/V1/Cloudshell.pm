@@ -358,7 +358,17 @@ EOF
     # Field: ssh_port Type: 5 ()
     # Field: public_keys Type: 9 ()
 
-# Enum: Environment::State
+# Enum: Google::Cloud::Shell::V1::Cloudshell::Environment::State
+{
+    package Google::Cloud::Shell::V1::Cloudshell::Environment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SUSPENDED => 1,
+        PENDING => 2,
+        RUNNING => 3,
+        DELETING => 4,
+    };
+}
 our $Environment_STATE_UNSPECIFIED = 0;
 our $Environment_SUSPENDED = 1;
 our $Environment_PENDING = 2;
@@ -398,7 +408,17 @@ our $Environment_DELETING = 4;
     # Fields for StartEnvironmentMetadata
     # Field: state Type: 14 (.google.cloud.shell.v1.StartEnvironmentMetadata.State)
 
-# Enum: StartEnvironmentMetadata::State
+# Enum: Google::Cloud::Shell::V1::Cloudshell::StartEnvironmentMetadata::State
+{
+    package Google::Cloud::Shell::V1::Cloudshell::StartEnvironmentMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STARTING => 1,
+        UNARCHIVING_DISK => 2,
+        AWAITING_COMPUTE_RESOURCES => 4,
+        FINISHED => 3,
+    };
+}
 our $StartEnvironmentMetadata_STATE_UNSPECIFIED = 0;
 our $StartEnvironmentMetadata_STARTING = 1;
 our $StartEnvironmentMetadata_UNARCHIVING_DISK = 2;
@@ -436,7 +456,18 @@ our $StartEnvironmentMetadata_FINISHED = 3;
     # Fields for CloudShellErrorDetails
     # Field: code Type: 14 (.google.cloud.shell.v1.CloudShellErrorDetails.CloudShellErrorCode)
 
-# Enum: CloudShellErrorDetails::CloudShellErrorCode
+# Enum: Google::Cloud::Shell::V1::Cloudshell::CloudShellErrorDetails::CloudShellErrorCode
+{
+    package Google::Cloud::Shell::V1::Cloudshell::CloudShellErrorDetails::CloudShellErrorCode;
+    use constant {
+        CLOUD_SHELL_ERROR_CODE_UNSPECIFIED => 0,
+        IMAGE_UNAVAILABLE => 1,
+        CLOUD_SHELL_DISABLED => 2,
+        TOS_VIOLATION => 4,
+        QUOTA_EXCEEDED => 5,
+        ENVIRONMENT_UNAVAILABLE => 6,
+    };
+}
 our $CloudShellErrorDetails_CLOUD_SHELL_ERROR_CODE_UNSPECIFIED = 0;
 our $CloudShellErrorDetails_IMAGE_UNAVAILABLE = 1;
 our $CloudShellErrorDetails_CLOUD_SHELL_DISABLED = 2;
@@ -446,22 +477,6 @@ our $CloudShellErrorDetails_ENVIRONMENT_UNAVAILABLE = 6;
 
 # === Service Client: Google::Cloud::Shell::V1::Cloudshell::CloudShellServiceClient ===
 package Google::Cloud::Shell::V1::Cloudshell::CloudShellServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Shell::V1::Cloudshell::CloudShellServiceClient
-
-Client stub representing the remote C<CloudShellService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<shell.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -578,11 +593,57 @@ Google::Cloud::Shell::V1::Cloudshell - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Shell::V1::Cloudshell::CloudShellServiceClient->new();
+    my $resp   = $client->get_environment($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/shell/v1/cloudshell.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Shell::V1::Cloudshell::CloudShellServiceClient
+
+gRPC client stub for C<google.cloud.shell.v1.CloudShellService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Shell::V1::Cloudshell::CloudShellServiceClient->new(
+        target      => 'shell.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.shell.v1.CloudShellService.GetEnvironment>.
+Accepts a C<Google::Cloud::Shell::V1::Cloudshell::GetEnvironmentRequest> object (or hashref) and returns a C<Google::Cloud::Shell::V1::Cloudshell::Environment> object.
+
+=item * B<start_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.shell.v1.CloudShellService.StartEnvironment>.
+Accepts a C<Google::Cloud::Shell::V1::Cloudshell::StartEnvironmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<authorize_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.shell.v1.CloudShellService.AuthorizeEnvironment>.
+Accepts a C<Google::Cloud::Shell::V1::Cloudshell::AuthorizeEnvironmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<add_public_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.shell.v1.CloudShellService.AddPublicKey>.
+Accepts a C<Google::Cloud::Shell::V1::Cloudshell::AddPublicKeyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<remove_public_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.shell.v1.CloudShellService.RemovePublicKey>.
+Accepts a C<Google::Cloud::Shell::V1::Cloudshell::RemovePublicKeyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -669,19 +730,21 @@ methods.
 
 =back
 
-=head3 Enum: Environment::State
+=head3 Enum: Google::Cloud::Shell::V1::Cloudshell::Environment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Shell::V1::Cloudshell::Environment::State> (e.g. C<Google::Cloud::Shell::V1::Cloudshell::Environment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::Environment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUSPENDED> => C<1>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::Environment::State::SUSPENDED> => C<1>
 
-=item * C<PENDING> => C<2>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::Environment::State::PENDING> => C<2>
 
-=item * C<RUNNING> => C<3>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::Environment::State::RUNNING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::Environment::State::DELETING> => C<4>
 
 =back
 
@@ -828,19 +891,21 @@ Current state of the environment being started.
 
 =back
 
-=head3 Enum: StartEnvironmentMetadata::State
+=head3 Enum: Google::Cloud::Shell::V1::Cloudshell::StartEnvironmentMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Shell::V1::Cloudshell::StartEnvironmentMetadata::State> (e.g. C<Google::Cloud::Shell::V1::Cloudshell::StartEnvironmentMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::StartEnvironmentMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STARTING> => C<1>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::StartEnvironmentMetadata::State::STARTING> => C<1>
 
-=item * C<UNARCHIVING_DISK> => C<2>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::StartEnvironmentMetadata::State::UNARCHIVING_DISK> => C<2>
 
-=item * C<AWAITING_COMPUTE_RESOURCES> => C<4>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::StartEnvironmentMetadata::State::AWAITING_COMPUTE_RESOURCES> => C<4>
 
-=item * C<FINISHED> => C<3>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::StartEnvironmentMetadata::State::FINISHED> => C<3>
 
 =back
 
@@ -980,21 +1045,23 @@ Code indicating the specific error the occurred.
 
 =back
 
-=head3 Enum: CloudShellErrorDetails::CloudShellErrorCode
+=head3 Enum: Google::Cloud::Shell::V1::Cloudshell::CloudShellErrorDetails::CloudShellErrorCode
+
+Enum values are exposed as constants in C<Google::Cloud::Shell::V1::Cloudshell::CloudShellErrorDetails::CloudShellErrorCode> (e.g. C<Google::Cloud::Shell::V1::Cloudshell::CloudShellErrorDetails::CloudShellErrorCode::CLOUD_SHELL_ERROR_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLOUD_SHELL_ERROR_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::CloudShellErrorDetails::CloudShellErrorCode::CLOUD_SHELL_ERROR_CODE_UNSPECIFIED> => C<0>
 
-=item * C<IMAGE_UNAVAILABLE> => C<1>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::CloudShellErrorDetails::CloudShellErrorCode::IMAGE_UNAVAILABLE> => C<1>
 
-=item * C<CLOUD_SHELL_DISABLED> => C<2>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::CloudShellErrorDetails::CloudShellErrorCode::CLOUD_SHELL_DISABLED> => C<2>
 
-=item * C<TOS_VIOLATION> => C<4>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::CloudShellErrorDetails::CloudShellErrorCode::TOS_VIOLATION> => C<4>
 
-=item * C<QUOTA_EXCEEDED> => C<5>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::CloudShellErrorDetails::CloudShellErrorCode::QUOTA_EXCEEDED> => C<5>
 
-=item * C<ENVIRONMENT_UNAVAILABLE> => C<6>
+=item * C<Google::Cloud::Shell::V1::Cloudshell::CloudShellErrorDetails::CloudShellErrorCode::ENVIRONMENT_UNAVAILABLE> => C<6>
 
 =back
 

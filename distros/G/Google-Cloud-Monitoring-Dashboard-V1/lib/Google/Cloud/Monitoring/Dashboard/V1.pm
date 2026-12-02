@@ -10,18 +10,18 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Monitoring::Dashboard::V1::SingleViewGroup;
-use Google::Monitoring::Dashboard::V1::LogsPanel;
-use Google::Monitoring::Dashboard::V1::Text;
-use Google::Monitoring::Dashboard::V1::CollapsibleGroup;
 use Google::Monitoring::Dashboard::V1::Service;
-use Google::Monitoring::Dashboard::V1::Drilldowns;
+use Google::Monitoring::Dashboard::V1::CollapsibleGroup;
 use Google::Monitoring::Dashboard::V1::ErrorReportingPanel;
+use Google::Monitoring::Dashboard::V1::Drilldowns;
+use Google::Monitoring::Dashboard::V1::Text;
 use Google::Monitoring::Dashboard::V1::SectionHeader;
+use Google::Monitoring::Dashboard::V1::LogsPanel;
+use Google::Monitoring::Dashboard::V1::SingleViewGroup;
 use Google::Monitoring::Dashboard::V1::TableDisplayOptions;
-use Google::Monitoring::Dashboard::V1::Alertchart;
 use Google::Monitoring::Dashboard::V1::DashboardFilter;
 use Google::Monitoring::Dashboard::V1::Common;
+use Google::Monitoring::Dashboard::V1::Alertchart;
 use Google::Monitoring::Dashboard::V1::IncidentList;
 use Google::Monitoring::Dashboard::V1::Metrics;
 use Google::Monitoring::Dashboard::V1::Piechart;
@@ -33,7 +33,7 @@ use Google::Monitoring::Dashboard::V1::Layouts;
 use Google::Monitoring::Dashboard::V1::Dashboard;
 use Google::Monitoring::Dashboard::V1::DashboardsService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

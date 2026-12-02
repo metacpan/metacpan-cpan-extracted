@@ -507,7 +507,19 @@ EOF
     # Field: type Type: 9 ()
     # Field: state Type: 14 (.google.cloud.designcenter.v1.Resource.State)
 
-# Enum: Resource::State
+# Enum: Google::Cloud::Designcenter::V1::DeploymentMessages::Resource::State
+{
+    package Google::Cloud::Designcenter::V1::DeploymentMessages::Resource::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PLANNED => 1,
+        IN_PROGRESS => 2,
+        RECONCILED => 3,
+        FAILED => 4,
+        DRIFTED => 5,
+        INTENDED => 6,
+    };
+}
 our $Resource_STATE_UNSPECIFIED = 0;
 our $Resource_PLANNED = 1;
 our $Resource_IN_PROGRESS = 2;
@@ -555,7 +567,15 @@ our $Resource_INTENDED = 6;
     # Field: errors Type: 11 (.google.cloud.designcenter.v1.ImportIaCError)
     # Field: state Type: 14 (.google.cloud.designcenter.v1.ImportApplicationIaCResponse.State)
 
-# Enum: ImportApplicationIaCResponse::State
+# Enum: Google::Cloud::Designcenter::V1::DeploymentMessages::ImportApplicationIaCResponse::State
+{
+    package Google::Cloud::Designcenter::V1::DeploymentMessages::ImportApplicationIaCResponse::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+    };
+}
 our $ImportApplicationIaCResponse_STATE_UNSPECIFIED = 0;
 our $ImportApplicationIaCResponse_SUCCEEDED = 1;
 our $ImportApplicationIaCResponse_FAILED = 2;
@@ -941,23 +961,25 @@ Output only. Current state of the resource.
 
 =back
 
-=head3 Enum: Resource::State
+=head3 Enum: Google::Cloud::Designcenter::V1::DeploymentMessages::Resource::State
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::DeploymentMessages::Resource::State> (e.g. C<Google::Cloud::Designcenter::V1::DeploymentMessages::Resource::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentMessages::Resource::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PLANNED> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentMessages::Resource::State::PLANNED> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentMessages::Resource::State::IN_PROGRESS> => C<2>
 
-=item * C<RECONCILED> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentMessages::Resource::State::RECONCILED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentMessages::Resource::State::FAILED> => C<4>
 
-=item * C<DRIFTED> => C<5>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentMessages::Resource::State::DRIFTED> => C<5>
 
-=item * C<INTENDED> => C<6>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentMessages::Resource::State::INTENDED> => C<6>
 
 =back
 
@@ -1166,15 +1188,17 @@ The state of the import.
 
 =back
 
-=head3 Enum: ImportApplicationIaCResponse::State
+=head3 Enum: Google::Cloud::Designcenter::V1::DeploymentMessages::ImportApplicationIaCResponse::State
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::DeploymentMessages::ImportApplicationIaCResponse::State> (e.g. C<Google::Cloud::Designcenter::V1::DeploymentMessages::ImportApplicationIaCResponse::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentMessages::ImportApplicationIaCResponse::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentMessages::ImportApplicationIaCResponse::State::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::DeploymentMessages::ImportApplicationIaCResponse::State::FAILED> => C<2>
 
 =back
 

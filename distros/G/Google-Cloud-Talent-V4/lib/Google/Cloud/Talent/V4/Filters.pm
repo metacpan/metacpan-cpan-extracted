@@ -391,7 +391,16 @@ EOF
     # Field: distance_in_miles Type: 1 ()
     # Field: telecommute_preference Type: 14 (.google.cloud.talent.v4.LocationFilter.TelecommutePreference)
 
-# Enum: LocationFilter::TelecommutePreference
+# Enum: Google::Cloud::Talent::V4::Filters::LocationFilter::TelecommutePreference
+{
+    package Google::Cloud::Talent::V4::Filters::LocationFilter::TelecommutePreference;
+    use constant {
+        TELECOMMUTE_PREFERENCE_UNSPECIFIED => 0,
+        TELECOMMUTE_EXCLUDED => 1,
+        TELECOMMUTE_ALLOWED => 2,
+        TELECOMMUTE_JOBS_EXCLUDED => 3,
+    };
+}
 our $LocationFilter_TELECOMMUTE_PREFERENCE_UNSPECIFIED = 0;
 our $LocationFilter_TELECOMMUTE_EXCLUDED = 1;
 our $LocationFilter_TELECOMMUTE_ALLOWED = 2;
@@ -404,7 +413,17 @@ our $LocationFilter_TELECOMMUTE_JOBS_EXCLUDED = 3;
     # Field: range Type: 11 (.google.cloud.talent.v4.CompensationInfo.CompensationRange)
     # Field: include_jobs_with_unspecified_compensation_range Type: 8 ()
 
-# Enum: CompensationFilter::FilterType
+# Enum: Google::Cloud::Talent::V4::Filters::CompensationFilter::FilterType
+{
+    package Google::Cloud::Talent::V4::Filters::CompensationFilter::FilterType;
+    use constant {
+        FILTER_TYPE_UNSPECIFIED => 0,
+        UNIT_ONLY => 1,
+        UNIT_AND_AMOUNT => 2,
+        ANNUALIZED_BASE_AMOUNT => 3,
+        ANNUALIZED_TOTAL_AMOUNT => 4,
+    };
+}
 our $CompensationFilter_FILTER_TYPE_UNSPECIFIED = 0;
 our $CompensationFilter_UNIT_ONLY = 1;
 our $CompensationFilter_UNIT_AND_AMOUNT = 2;
@@ -420,7 +439,15 @@ our $CompensationFilter_ANNUALIZED_TOTAL_AMOUNT = 4;
     # Field: road_traffic Type: 14 (.google.cloud.talent.v4.CommuteFilter.RoadTraffic)
     # Field: departure_time Type: 11 (.google.type.TimeOfDay)
 
-# Enum: CommuteFilter::RoadTraffic
+# Enum: Google::Cloud::Talent::V4::Filters::CommuteFilter::RoadTraffic
+{
+    package Google::Cloud::Talent::V4::Filters::CommuteFilter::RoadTraffic;
+    use constant {
+        ROAD_TRAFFIC_UNSPECIFIED => 0,
+        TRAFFIC_FREE => 1,
+        BUSY_HOUR => 2,
+    };
+}
 our $CommuteFilter_ROAD_TRAFFIC_UNSPECIFIED = 0;
 our $CommuteFilter_TRAFFIC_FREE = 1;
 our $CommuteFilter_BUSY_HOUR = 2;
@@ -770,17 +797,19 @@ This field is only used for job search requests.
 
 =back
 
-=head3 Enum: LocationFilter::TelecommutePreference
+=head3 Enum: Google::Cloud::Talent::V4::Filters::LocationFilter::TelecommutePreference
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Filters::LocationFilter::TelecommutePreference> (e.g. C<Google::Cloud::Talent::V4::Filters::LocationFilter::TelecommutePreference::TELECOMMUTE_PREFERENCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TELECOMMUTE_PREFERENCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::Filters::LocationFilter::TelecommutePreference::TELECOMMUTE_PREFERENCE_UNSPECIFIED> => C<0>
 
-=item * C<TELECOMMUTE_EXCLUDED> => C<1>
+=item * C<Google::Cloud::Talent::V4::Filters::LocationFilter::TelecommutePreference::TELECOMMUTE_EXCLUDED> => C<1>
 
-=item * C<TELECOMMUTE_ALLOWED> => C<2>
+=item * C<Google::Cloud::Talent::V4::Filters::LocationFilter::TelecommutePreference::TELECOMMUTE_ALLOWED> => C<2>
 
-=item * C<TELECOMMUTE_JOBS_EXCLUDED> => C<3>
+=item * C<Google::Cloud::Talent::V4::Filters::LocationFilter::TelecommutePreference::TELECOMMUTE_JOBS_EXCLUDED> => C<3>
 
 =back
 
@@ -822,19 +851,21 @@ included.
 
 =back
 
-=head3 Enum: CompensationFilter::FilterType
+=head3 Enum: Google::Cloud::Talent::V4::Filters::CompensationFilter::FilterType
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Filters::CompensationFilter::FilterType> (e.g. C<Google::Cloud::Talent::V4::Filters::CompensationFilter::FilterType::FILTER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FILTER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::Filters::CompensationFilter::FilterType::FILTER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<UNIT_ONLY> => C<1>
+=item * C<Google::Cloud::Talent::V4::Filters::CompensationFilter::FilterType::UNIT_ONLY> => C<1>
 
-=item * C<UNIT_AND_AMOUNT> => C<2>
+=item * C<Google::Cloud::Talent::V4::Filters::CompensationFilter::FilterType::UNIT_AND_AMOUNT> => C<2>
 
-=item * C<ANNUALIZED_BASE_AMOUNT> => C<3>
+=item * C<Google::Cloud::Talent::V4::Filters::CompensationFilter::FilterType::ANNUALIZED_BASE_AMOUNT> => C<3>
 
-=item * C<ANNUALIZED_TOTAL_AMOUNT> => C<4>
+=item * C<Google::Cloud::Talent::V4::Filters::CompensationFilter::FilterType::ANNUALIZED_TOTAL_AMOUNT> => C<4>
 
 =back
 
@@ -895,15 +926,17 @@ Currently traffic model is restricted to hour level resolution.
 
 =back
 
-=head3 Enum: CommuteFilter::RoadTraffic
+=head3 Enum: Google::Cloud::Talent::V4::Filters::CommuteFilter::RoadTraffic
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Filters::CommuteFilter::RoadTraffic> (e.g. C<Google::Cloud::Talent::V4::Filters::CommuteFilter::RoadTraffic::ROAD_TRAFFIC_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROAD_TRAFFIC_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::Filters::CommuteFilter::RoadTraffic::ROAD_TRAFFIC_UNSPECIFIED> => C<0>
 
-=item * C<TRAFFIC_FREE> => C<1>
+=item * C<Google::Cloud::Talent::V4::Filters::CommuteFilter::RoadTraffic::TRAFFIC_FREE> => C<1>
 
-=item * C<BUSY_HOUR> => C<2>
+=item * C<Google::Cloud::Talent::V4::Filters::CommuteFilter::RoadTraffic::BUSY_HOUR> => C<2>
 
 =back
 

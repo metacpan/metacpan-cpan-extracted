@@ -10,18 +10,18 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
+use Google::Spanner::V1::Keys;
 use Google::Spanner::V1::Type;
 use Google::Spanner::V1::QueryPlan;
-use Google::Spanner::V1::Keys;
+use Google::Spanner::V1::Mutation;
 use Google::Spanner::V1::ChangeStream;
 use Google::Spanner::V1::Location;
-use Google::Spanner::V1::Mutation;
 use Google::Spanner::V1::Transaction;
-use Google::Spanner::V1::CommitResponse;
 use Google::Spanner::V1::ResultSet;
+use Google::Spanner::V1::CommitResponse;
 use Google::Spanner::V1::Spanner;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

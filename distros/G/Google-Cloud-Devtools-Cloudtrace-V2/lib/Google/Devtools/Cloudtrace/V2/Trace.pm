@@ -406,7 +406,18 @@ EOF
     # Field: child_span_count Type: 11 (.google.protobuf.Int32Value)
     # Field: span_kind Type: 14 (.google.devtools.cloudtrace.v2.Span.SpanKind)
 
-# Enum: Span::SpanKind
+# Enum: Google::Devtools::Cloudtrace::V2::Trace::Span::SpanKind
+{
+    package Google::Devtools::Cloudtrace::V2::Trace::Span::SpanKind;
+    use constant {
+        SPAN_KIND_UNSPECIFIED => 0,
+        INTERNAL => 1,
+        SERVER => 2,
+        CLIENT => 3,
+        PRODUCER => 4,
+        CONSUMER => 5,
+    };
+}
 our $Span_SPAN_KIND_UNSPECIFIED = 0;
 our $Span_INTERNAL = 1;
 our $Span_SERVER = 2;
@@ -607,21 +618,23 @@ For example, two spans with the same name may be distinguished using
 
 =back
 
-=head3 Enum: Span::SpanKind
+=head3 Enum: Google::Devtools::Cloudtrace::V2::Trace::Span::SpanKind
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudtrace::V2::Trace::Span::SpanKind> (e.g. C<Google::Devtools::Cloudtrace::V2::Trace::Span::SpanKind::SPAN_KIND_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SPAN_KIND_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Cloudtrace::V2::Trace::Span::SpanKind::SPAN_KIND_UNSPECIFIED> => C<0>
 
-=item * C<INTERNAL> => C<1>
+=item * C<Google::Devtools::Cloudtrace::V2::Trace::Span::SpanKind::INTERNAL> => C<1>
 
-=item * C<SERVER> => C<2>
+=item * C<Google::Devtools::Cloudtrace::V2::Trace::Span::SpanKind::SERVER> => C<2>
 
-=item * C<CLIENT> => C<3>
+=item * C<Google::Devtools::Cloudtrace::V2::Trace::Span::SpanKind::CLIENT> => C<3>
 
-=item * C<PRODUCER> => C<4>
+=item * C<Google::Devtools::Cloudtrace::V2::Trace::Span::SpanKind::PRODUCER> => C<4>
 
-=item * C<CONSUMER> => C<5>
+=item * C<Google::Devtools::Cloudtrace::V2::Trace::Span::SpanKind::CONSUMER> => C<5>
 
 =back
 

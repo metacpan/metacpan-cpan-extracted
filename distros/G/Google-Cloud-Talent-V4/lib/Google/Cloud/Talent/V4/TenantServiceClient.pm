@@ -11,19 +11,19 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Talent::V4::Histogram;
-use Google::Cloud::Talent::V4::Event;
 use Google::Cloud::Talent::V4::Tenant;
+use Google::Cloud::Talent::V4::Event;
 use Google::Cloud::Talent::V4::Common;
 use Google::Cloud::Talent::V4::EventService;
-use Google::Cloud::Talent::V4::CompletionService;
+use Google::Cloud::Talent::V4::TenantService;
 use Google::Cloud::Talent::V4::Company;
 use Google::Cloud::Talent::V4::Filters;
 use Google::Cloud::Talent::V4::Job;
-use Google::Cloud::Talent::V4::TenantService;
+use Google::Cloud::Talent::V4::CompletionService;
 use Google::Cloud::Talent::V4::CompanyService;
 use Google::Cloud::Talent::V4::JobService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

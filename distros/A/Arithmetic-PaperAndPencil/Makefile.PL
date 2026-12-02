@@ -1,15 +1,15 @@
-use 5.38.0;
+use 5.42.0;
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
 
 my %WriteMakefileArgs = (
     NAME             => 'Arithmetic::PaperAndPencil',
-    AUTHOR           => q{jforget <J2N-FORGET@orange.fr>},
+    AUTHOR           => q{Jean Forget <J2N-FORGET@orange.fr>},
     VERSION_FROM     => 'lib/Arithmetic/PaperAndPencil.pm',
     ABSTRACT_FROM    => 'lib/Arithmetic/PaperAndPencil.pm',
     LICENSE          => 'artistic_2',
-    MIN_PERL_VERSION => '5.38.0',
+    MIN_PERL_VERSION => '5.42.0',
     CONFIGURE_REQUIRES => {
         'ExtUtils::MakeMaker' => '6.57_02',
     },
@@ -62,23 +62,23 @@ my %WriteMakefileArgs = (
        provides       => {
            'Arithmetic::PaperAndPencil' => {
                 file => 'lib/Arithmetic/PaperAndPencil.pm',
-                version => '0.01',
+                version => '0.02',
            }
          , 'Arithmetic::PaperAndPencil::Action' => {
                 file => 'lib/Arithmetic/PaperAndPencil/Action.pm',
-                version => '0.01',
+                version => '0.02',
            }
          , 'Arithmetic::PaperAndPencil::Char' => {
                 file => 'lib/Arithmetic/PaperAndPencil/Char.pm',
-                version => '0.01',
+                version => '0.02',
            }
          , 'Arithmetic::PaperAndPencil::Label' => {
                 file => 'lib/Arithmetic/PaperAndPencil/Label.pm',
-                version => '0.01',
+                version => '0.02',
            }
          , 'Arithmetic::PaperAndPencil::Number' => {
                 file => 'lib/Arithmetic/PaperAndPencil/Number.pm',
-                version => '0.01',
+                version => '0.02',
            }
        },
        resources => {

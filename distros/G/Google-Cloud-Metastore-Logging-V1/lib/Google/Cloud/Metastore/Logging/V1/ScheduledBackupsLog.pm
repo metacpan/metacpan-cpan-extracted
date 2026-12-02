@@ -85,7 +85,16 @@ EOF
     # Field: backup_location Type: 9 ()
     # Field: message Type: 9 ()
 
-# Enum: ScheduledBackupLogEntry::State
+# Enum: Google::Cloud::Metastore::Logging::V1::ScheduledBackupsLog::ScheduledBackupLogEntry::State
+{
+    package Google::Cloud::Metastore::Logging::V1::ScheduledBackupsLog::ScheduledBackupLogEntry::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+    };
+}
 our $ScheduledBackupLogEntry_STATE_UNSPECIFIED = 0;
 our $ScheduledBackupLogEntry_IN_PROGRESS = 1;
 our $ScheduledBackupLogEntry_SUCCEEDED = 2;
@@ -192,17 +201,19 @@ Message that provides (optional) details about the backup.
 
 =back
 
-=head3 Enum: ScheduledBackupLogEntry::State
+=head3 Enum: Google::Cloud::Metastore::Logging::V1::ScheduledBackupsLog::ScheduledBackupLogEntry::State
+
+Enum values are exposed as constants in C<Google::Cloud::Metastore::Logging::V1::ScheduledBackupsLog::ScheduledBackupLogEntry::State> (e.g. C<Google::Cloud::Metastore::Logging::V1::ScheduledBackupsLog::ScheduledBackupLogEntry::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Metastore::Logging::V1::ScheduledBackupsLog::ScheduledBackupLogEntry::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Metastore::Logging::V1::ScheduledBackupsLog::ScheduledBackupLogEntry::State::IN_PROGRESS> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Metastore::Logging::V1::ScheduledBackupsLog::ScheduledBackupLogEntry::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Metastore::Logging::V1::ScheduledBackupsLog::ScheduledBackupLogEntry::State::FAILED> => C<3>
 
 =back
 

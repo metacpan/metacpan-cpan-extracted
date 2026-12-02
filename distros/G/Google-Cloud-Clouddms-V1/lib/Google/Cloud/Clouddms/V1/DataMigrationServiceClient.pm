@@ -14,7 +14,7 @@ use Google::Cloud::Clouddms::V1::ClouddmsResources;
 use Google::Cloud::Clouddms::V1::ConversionworkspaceResources;
 use Google::Cloud::Clouddms::V1::Clouddms;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

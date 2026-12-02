@@ -166,7 +166,15 @@ EOF
     # Fields for CloudSqlInstanceInitializationConfig
     # Field: edition Type: 14 (.google.cloud.backupdr.v1.CloudSqlInstanceInitializationConfig.Edition)
 
-# Enum: CloudSqlInstanceInitializationConfig::Edition
+# Enum: Google::Cloud::Backupdr::V1::BackupvaultCloudsql::CloudSqlInstanceInitializationConfig::Edition
+{
+    package Google::Cloud::Backupdr::V1::BackupvaultCloudsql::CloudSqlInstanceInitializationConfig::Edition;
+    use constant {
+        EDITION_UNSPECIFIED => 0,
+        ENTERPRISE => 1,
+        ENTERPRISE_PLUS => 2,
+    };
+}
 our $CloudSqlInstanceInitializationConfig_EDITION_UNSPECIFIED = 0;
 our $CloudSqlInstanceInitializationConfig_ENTERPRISE = 1;
 our $CloudSqlInstanceInitializationConfig_ENTERPRISE_PLUS = 2;
@@ -366,15 +374,17 @@ Required. The edition of the Cloud SQL instance.
 
 =back
 
-=head3 Enum: CloudSqlInstanceInitializationConfig::Edition
+=head3 Enum: Google::Cloud::Backupdr::V1::BackupvaultCloudsql::CloudSqlInstanceInitializationConfig::Edition
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::BackupvaultCloudsql::CloudSqlInstanceInitializationConfig::Edition> (e.g. C<Google::Cloud::Backupdr::V1::BackupvaultCloudsql::CloudSqlInstanceInitializationConfig::Edition::EDITION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EDITION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultCloudsql::CloudSqlInstanceInitializationConfig::Edition::EDITION_UNSPECIFIED> => C<0>
 
-=item * C<ENTERPRISE> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultCloudsql::CloudSqlInstanceInitializationConfig::Edition::ENTERPRISE> => C<1>
 
-=item * C<ENTERPRISE_PLUS> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::BackupvaultCloudsql::CloudSqlInstanceInitializationConfig::Edition::ENTERPRISE_PLUS> => C<2>
 
 =back
 

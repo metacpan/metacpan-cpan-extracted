@@ -10,10 +10,10 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Cloud::Kms::Inventory::V1::KeyTrackingService;
 use Google::Cloud::Kms::Inventory::V1::KeyDashboardService;
+use Google::Cloud::Kms::Inventory::V1::KeyTrackingService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

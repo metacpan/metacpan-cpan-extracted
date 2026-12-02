@@ -199,22 +199,6 @@ EOF
 # === Service Client: Google::Cloud::Contentwarehouse::V1::DocumentSchemaService::DocumentSchemaServiceClient ===
 package Google::Cloud::Contentwarehouse::V1::DocumentSchemaService::DocumentSchemaServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Contentwarehouse::V1::DocumentSchemaService::DocumentSchemaServiceClient
-
-Client stub representing the remote C<DocumentSchemaService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<contentwarehouse.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -328,11 +312,57 @@ Google::Cloud::Contentwarehouse::V1::DocumentSchemaService - Compiled Protocol B
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Contentwarehouse::V1::DocumentSchemaService::DocumentSchemaServiceClient->new();
+    my $resp   = $client->create_document_schema($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/contentwarehouse/v1/document_schema_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Contentwarehouse::V1::DocumentSchemaService::DocumentSchemaServiceClient
+
+gRPC client stub for C<google.cloud.contentwarehouse.v1.DocumentSchemaService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Contentwarehouse::V1::DocumentSchemaService::DocumentSchemaServiceClient->new(
+        target      => 'contentwarehouse.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_document_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.DocumentSchemaService.CreateDocumentSchema>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::DocumentSchemaService::CreateDocumentSchemaRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::DocumentSchema::DocumentSchema> object.
+
+=item * B<update_document_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.DocumentSchemaService.UpdateDocumentSchema>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::DocumentSchemaService::UpdateDocumentSchemaRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::DocumentSchema::DocumentSchema> object.
+
+=item * B<get_document_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.DocumentSchemaService.GetDocumentSchema>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::DocumentSchemaService::GetDocumentSchemaRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::DocumentSchema::DocumentSchema> object.
+
+=item * B<delete_document_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.DocumentSchemaService.DeleteDocumentSchema>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::DocumentSchemaService::DeleteDocumentSchemaRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_document_schemas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.contentwarehouse.v1.DocumentSchemaService.ListDocumentSchemas>.
+Accepts a C<Google::Cloud::Contentwarehouse::V1::DocumentSchemaService::ListDocumentSchemasRequest> object (or hashref) and returns a C<Google::Cloud::Contentwarehouse::V1::DocumentSchemaService::ListDocumentSchemasResponse> object.
+
+=back
 
 =head1 MESSAGES
 

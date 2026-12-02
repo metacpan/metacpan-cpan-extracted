@@ -398,7 +398,17 @@ EOF
     # Field: xor_group_id Type: 9 ()
     # Field: target_resources Type: 9 ()
 
-# Enum: Recommendation::Priority
+# Enum: Google::Cloud::Recommender::V1::Recommendation::Recommendation::Priority
+{
+    package Google::Cloud::Recommender::V1::Recommendation::Recommendation::Priority;
+    use constant {
+        PRIORITY_UNSPECIFIED => 0,
+        P4 => 1,
+        P3 => 2,
+        P2 => 3,
+        P1 => 4,
+    };
+}
 our $Recommendation_PRIORITY_UNSPECIFIED = 0;
 our $Recommendation_P4 = 1;
 our $Recommendation_P3 = 2;
@@ -451,7 +461,16 @@ our $Recommendation_P1 = 4;
     # Field: risks Type: 14 (.google.cloud.recommender.v1.ReliabilityProjection.RiskType)
     # Field: details Type: 11 (.google.protobuf.Struct)
 
-# Enum: ReliabilityProjection::RiskType
+# Enum: Google::Cloud::Recommender::V1::Recommendation::ReliabilityProjection::RiskType
+{
+    package Google::Cloud::Recommender::V1::Recommendation::ReliabilityProjection::RiskType;
+    use constant {
+        RISK_TYPE_UNSPECIFIED => 0,
+        SERVICE_DISRUPTION => 1,
+        DATA_LOSS => 2,
+        ACCESS_DENY => 3,
+    };
+}
 our $ReliabilityProjection_RISK_TYPE_UNSPECIFIED = 0;
 our $ReliabilityProjection_SERVICE_DISRUPTION = 1;
 our $ReliabilityProjection_DATA_LOSS = 2;
@@ -466,7 +485,19 @@ our $ReliabilityProjection_ACCESS_DENY = 3;
     # Field: reliability_projection Type: 11 (.google.cloud.recommender.v1.ReliabilityProjection)
     # Field: service Type: 9 ()
 
-# Enum: Impact::Category
+# Enum: Google::Cloud::Recommender::V1::Recommendation::Impact::Category
+{
+    package Google::Cloud::Recommender::V1::Recommendation::Impact::Category;
+    use constant {
+        CATEGORY_UNSPECIFIED => 0,
+        COST => 1,
+        SECURITY => 2,
+        PERFORMANCE => 3,
+        MANAGEABILITY => 4,
+        SUSTAINABILITY => 5,
+        RELIABILITY => 6,
+    };
+}
 our $Impact_CATEGORY_UNSPECIFIED = 0;
 our $Impact_COST = 1;
 our $Impact_SECURITY = 2;
@@ -480,7 +511,18 @@ our $Impact_RELIABILITY = 6;
     # Field: state Type: 14 (.google.cloud.recommender.v1.RecommendationStateInfo.State)
     # Field: state_metadata Type: 11 (.google.cloud.recommender.v1.RecommendationStateInfo.StateMetadataEntry)
 
-# Enum: RecommendationStateInfo::State
+# Enum: Google::Cloud::Recommender::V1::Recommendation::RecommendationStateInfo::State
+{
+    package Google::Cloud::Recommender::V1::Recommendation::RecommendationStateInfo::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CLAIMED => 6,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        DISMISSED => 5,
+    };
+}
 our $RecommendationStateInfo_STATE_UNSPECIFIED = 0;
 our $RecommendationStateInfo_ACTIVE = 1;
 our $RecommendationStateInfo_CLAIMED = 6;
@@ -635,19 +677,21 @@ Fully qualified resource names that this recommendation is targeting.
 
 =back
 
-=head3 Enum: Recommendation::Priority
+=head3 Enum: Google::Cloud::Recommender::V1::Recommendation::Recommendation::Priority
+
+Enum values are exposed as constants in C<Google::Cloud::Recommender::V1::Recommendation::Recommendation::Priority> (e.g. C<Google::Cloud::Recommender::V1::Recommendation::Recommendation::Priority::PRIORITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PRIORITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::Recommendation::Priority::PRIORITY_UNSPECIFIED> => C<0>
 
-=item * C<P4> => C<1>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::Recommendation::Priority::P4> => C<1>
 
-=item * C<P3> => C<2>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::Recommendation::Priority::P3> => C<2>
 
-=item * C<P2> => C<3>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::Recommendation::Priority::P2> => C<3>
 
-=item * C<P1> => C<4>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::Recommendation::Priority::P1> => C<4>
 
 =back
 
@@ -945,17 +989,19 @@ Per-recommender projection.
 
 =back
 
-=head3 Enum: ReliabilityProjection::RiskType
+=head3 Enum: Google::Cloud::Recommender::V1::Recommendation::ReliabilityProjection::RiskType
+
+Enum values are exposed as constants in C<Google::Cloud::Recommender::V1::Recommendation::ReliabilityProjection::RiskType> (e.g. C<Google::Cloud::Recommender::V1::Recommendation::ReliabilityProjection::RiskType::RISK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RISK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::ReliabilityProjection::RiskType::RISK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SERVICE_DISRUPTION> => C<1>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::ReliabilityProjection::RiskType::SERVICE_DISRUPTION> => C<1>
 
-=item * C<DATA_LOSS> => C<2>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::ReliabilityProjection::RiskType::DATA_LOSS> => C<2>
 
-=item * C<ACCESS_DENY> => C<3>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::ReliabilityProjection::RiskType::ACCESS_DENY> => C<3>
 
 =back
 
@@ -1007,23 +1053,25 @@ The service that this impact is associated with.
 
 =back
 
-=head3 Enum: Impact::Category
+=head3 Enum: Google::Cloud::Recommender::V1::Recommendation::Impact::Category
+
+Enum values are exposed as constants in C<Google::Cloud::Recommender::V1::Recommendation::Impact::Category> (e.g. C<Google::Cloud::Recommender::V1::Recommendation::Impact::Category::CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::Impact::Category::CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<COST> => C<1>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::Impact::Category::COST> => C<1>
 
-=item * C<SECURITY> => C<2>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::Impact::Category::SECURITY> => C<2>
 
-=item * C<PERFORMANCE> => C<3>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::Impact::Category::PERFORMANCE> => C<3>
 
-=item * C<MANAGEABILITY> => C<4>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::Impact::Category::MANAGEABILITY> => C<4>
 
-=item * C<SUSTAINABILITY> => C<5>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::Impact::Category::SUSTAINABILITY> => C<5>
 
-=item * C<RELIABILITY> => C<6>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::Impact::Category::RELIABILITY> => C<6>
 
 =back
 
@@ -1051,21 +1099,23 @@ A map of metadata for the state, provided by user or automations systems.
 
 =back
 
-=head3 Enum: RecommendationStateInfo::State
+=head3 Enum: Google::Cloud::Recommender::V1::Recommendation::RecommendationStateInfo::State
+
+Enum values are exposed as constants in C<Google::Cloud::Recommender::V1::Recommendation::RecommendationStateInfo::State> (e.g. C<Google::Cloud::Recommender::V1::Recommendation::RecommendationStateInfo::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::RecommendationStateInfo::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::RecommendationStateInfo::State::ACTIVE> => C<1>
 
-=item * C<CLAIMED> => C<6>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::RecommendationStateInfo::State::CLAIMED> => C<6>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::RecommendationStateInfo::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::RecommendationStateInfo::State::FAILED> => C<4>
 
-=item * C<DISMISSED> => C<5>
+=item * C<Google::Cloud::Recommender::V1::Recommendation::RecommendationStateInfo::State::DISMISSED> => C<5>
 
 =back
 

@@ -209,7 +209,15 @@ EOF
     # Field: application_matcher Type: 9 ()
     # Field: tls_inspection_enabled Type: 8 ()
 
-# Enum: GatewaySecurityPolicyRule::BasicProfile
+# Enum: Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::GatewaySecurityPolicyRule::BasicProfile
+{
+    package Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::GatewaySecurityPolicyRule::BasicProfile;
+    use constant {
+        BASIC_PROFILE_UNSPECIFIED => 0,
+        ALLOW => 1,
+        DENY => 2,
+    };
+}
 our $GatewaySecurityPolicyRule_BASIC_PROFILE_UNSPECIFIED = 0;
 our $GatewaySecurityPolicyRule_ALLOW = 1;
 our $GatewaySecurityPolicyRule_DENY = 2;
@@ -364,15 +372,17 @@ references a TLSInspectionConfig.
 
 =back
 
-=head3 Enum: GatewaySecurityPolicyRule::BasicProfile
+=head3 Enum: Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::GatewaySecurityPolicyRule::BasicProfile
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::GatewaySecurityPolicyRule::BasicProfile> (e.g. C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::GatewaySecurityPolicyRule::BasicProfile::BASIC_PROFILE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BASIC_PROFILE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::GatewaySecurityPolicyRule::BasicProfile::BASIC_PROFILE_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::GatewaySecurityPolicyRule::BasicProfile::ALLOW> => C<1>
 
-=item * C<DENY> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::GatewaySecurityPolicyRule::GatewaySecurityPolicyRule::BasicProfile::DENY> => C<2>
 
 =back
 

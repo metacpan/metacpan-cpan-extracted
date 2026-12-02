@@ -267,6 +267,19 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dialogflow::Cx::V3::Trace::OutputState ===
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Trace::OutputState;
+    use constant {
+        OUTPUT_STATE_UNSPECIFIED => 0,
+        OUTPUT_STATE_OK => 1,
+        OUTPUT_STATE_CANCELLED => 2,
+        OUTPUT_STATE_FAILED => 3,
+        OUTPUT_STATE_ESCALATED => 4,
+        OUTPUT_STATE_PENDING => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dialogflow::Cx::V3::Trace::TraceBlock ===
@@ -389,6 +402,28 @@ Google::Cloud::Dialogflow::Cx::V3::Trace - Compiled Protocol Buffers messages fo
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/trace.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Trace::OutputState
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Trace::OutputState> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Trace::OutputState::OUTPUT_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Trace::OutputState::OUTPUT_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Trace::OutputState::OUTPUT_STATE_OK> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Trace::OutputState::OUTPUT_STATE_CANCELLED> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Trace::OutputState::OUTPUT_STATE_FAILED> => C<3>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Trace::OutputState::OUTPUT_STATE_ESCALATED> => C<4>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Trace::OutputState::OUTPUT_STATE_PENDING> => C<5>
+
+=back
 
 =head1 MESSAGES
 

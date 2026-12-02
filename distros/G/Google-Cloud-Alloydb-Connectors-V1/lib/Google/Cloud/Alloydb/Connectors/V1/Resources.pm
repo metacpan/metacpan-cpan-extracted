@@ -90,7 +90,15 @@ EOF
     # Field: auth_type Type: 14 (.google.cloud.alloydb.connectors.v1.MetadataExchangeRequest.AuthType)
     # Field: oauth2_token Type: 9 ()
 
-# Enum: MetadataExchangeRequest::AuthType
+# Enum: Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeRequest::AuthType
+{
+    package Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeRequest::AuthType;
+    use constant {
+        AUTH_TYPE_UNSPECIFIED => 0,
+        DB_NATIVE => 1,
+        AUTO_IAM => 2,
+    };
+}
 our $MetadataExchangeRequest_AUTH_TYPE_UNSPECIFIED = 0;
 our $MetadataExchangeRequest_DB_NATIVE = 1;
 our $MetadataExchangeRequest_AUTO_IAM = 2;
@@ -100,7 +108,15 @@ our $MetadataExchangeRequest_AUTO_IAM = 2;
     # Field: response_code Type: 14 (.google.cloud.alloydb.connectors.v1.MetadataExchangeResponse.ResponseCode)
     # Field: error Type: 9 ()
 
-# Enum: MetadataExchangeResponse::ResponseCode
+# Enum: Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeResponse::ResponseCode
+{
+    package Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeResponse::ResponseCode;
+    use constant {
+        RESPONSE_CODE_UNSPECIFIED => 0,
+        OK => 1,
+        ERROR => 2,
+    };
+}
 our $MetadataExchangeResponse_RESPONSE_CODE_UNSPECIFIED = 0;
 our $MetadataExchangeResponse_OK = 1;
 our $MetadataExchangeResponse_ERROR = 2;
@@ -179,15 +195,17 @@ IAM token used for both IAM user authentiation and
 
 =back
 
-=head3 Enum: MetadataExchangeRequest::AuthType
+=head3 Enum: Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeRequest::AuthType
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeRequest::AuthType> (e.g. C<Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeRequest::AuthType::AUTH_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTH_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeRequest::AuthType::AUTH_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DB_NATIVE> => C<1>
+=item * C<Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeRequest::AuthType::DB_NATIVE> => C<1>
 
-=item * C<AUTO_IAM> => C<2>
+=item * C<Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeRequest::AuthType::AUTO_IAM> => C<2>
 
 =back
 
@@ -217,15 +235,17 @@ Optional. Error message.
 
 =back
 
-=head3 Enum: MetadataExchangeResponse::ResponseCode
+=head3 Enum: Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeResponse::ResponseCode
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeResponse::ResponseCode> (e.g. C<Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeResponse::ResponseCode::RESPONSE_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESPONSE_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeResponse::ResponseCode::RESPONSE_CODE_UNSPECIFIED> => C<0>
 
-=item * C<OK> => C<1>
+=item * C<Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeResponse::ResponseCode::OK> => C<1>
 
-=item * C<ERROR> => C<2>
+=item * C<Google::Cloud::Alloydb::Connectors::V1::Resources::MetadataExchangeResponse::ResponseCode::ERROR> => C<2>
 
 =back
 

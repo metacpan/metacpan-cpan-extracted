@@ -99,7 +99,15 @@ EOF
     # Field: source_entry Type: 9 ()
     # Field: storage_properties Type: 11 (.google.cloud.datacatalog.v1.StorageProperties)
 
-# Enum: DataSource::Service
+# Enum: Google::Cloud::Datacatalog::V1::DataSource::DataSource::Service
+{
+    package Google::Cloud::Datacatalog::V1::DataSource::DataSource::Service;
+    use constant {
+        SERVICE_UNSPECIFIED => 0,
+        CLOUD_STORAGE => 1,
+        BIGQUERY => 2,
+    };
+}
 our $DataSource_SERVICE_UNSPECIFIED = 0;
 our $DataSource_CLOUD_STORAGE = 1;
 our $DataSource_BIGQUERY = 2;
@@ -186,15 +194,17 @@ Detailed properties of the underlying storage.
 
 =back
 
-=head3 Enum: DataSource::Service
+=head3 Enum: Google::Cloud::Datacatalog::V1::DataSource::DataSource::Service
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::DataSource::DataSource::Service> (e.g. C<Google::Cloud::Datacatalog::V1::DataSource::DataSource::Service::SERVICE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SERVICE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::DataSource::DataSource::Service::SERVICE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_STORAGE> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::DataSource::DataSource::Service::CLOUD_STORAGE> => C<1>
 
-=item * C<BIGQUERY> => C<2>
+=item * C<Google::Cloud::Datacatalog::V1::DataSource::DataSource::Service::BIGQUERY> => C<2>
 
 =back
 

@@ -333,6 +333,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Visionai::V1::StreamingService::LeaseType ===
+{
+    package Google::Cloud::Visionai::V1::StreamingService::LeaseType;
+    use constant {
+        LEASE_TYPE_UNSPECIFIED => 0,
+        LEASE_TYPE_READER => 1,
+        LEASE_TYPE_WRITER => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Visionai::V1::StreamingService::ReceiveEventsRequest ===
@@ -435,22 +445,6 @@ EOF
 
 # === Service Client: Google::Cloud::Visionai::V1::StreamingService::StreamingServiceClient ===
 package Google::Cloud::Visionai::V1::StreamingService::StreamingServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Visionai::V1::StreamingService::StreamingServiceClient
-
-Client stub representing the remote C<StreamingService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<visionai.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -578,11 +572,78 @@ Google::Cloud::Visionai::V1::StreamingService - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Visionai::V1::StreamingService::StreamingServiceClient->new();
+    my $resp   = $client->send_packets($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/visionai/v1/streaming_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Visionai::V1::StreamingService::StreamingServiceClient
+
+gRPC client stub for C<google.cloud.visionai.v1.StreamingService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Visionai::V1::StreamingService::StreamingServiceClient->new(
+        target      => 'visionai.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<send_packets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamingService.SendPackets>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamingService::SendPacketsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamingService::SendPacketsResponse> object.
+
+=item * B<receive_packets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamingService.ReceivePackets>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamingService::ReceivePacketsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamingService::ReceivePacketsResponse> object.
+
+=item * B<receive_events>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamingService.ReceiveEvents>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamingService::ReceiveEventsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamingService::ReceiveEventsResponse> object.
+
+=item * B<acquire_lease>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamingService.AcquireLease>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamingService::AcquireLeaseRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamingService::Lease> object.
+
+=item * B<renew_lease>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamingService.RenewLease>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamingService::RenewLeaseRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamingService::Lease> object.
+
+=item * B<release_lease>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamingService.ReleaseLease>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamingService::ReleaseLeaseRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamingService::ReleaseLeaseResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Visionai::V1::StreamingService::LeaseType
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::StreamingService::LeaseType> (e.g. C<Google::Cloud::Visionai::V1::StreamingService::LeaseType::LEASE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Visionai::V1::StreamingService::LeaseType::LEASE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Visionai::V1::StreamingService::LeaseType::LEASE_TYPE_READER> => C<1>
+
+=item * C<Google::Cloud::Visionai::V1::StreamingService::LeaseType::LEASE_TYPE_WRITER> => C<2>
+
+=back
 
 =head1 MESSAGES
 

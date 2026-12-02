@@ -907,6 +907,29 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType ===
+{
+    package Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType;
+    use constant {
+        CONNECTOR_TYPE_UNSPECIFIED => 0,
+        THIRD_PARTY => 1,
+        GCP_FHIR => 2,
+        BIG_QUERY => 3,
+        GCS => 4,
+        GOOGLE_MAIL => 5,
+        GOOGLE_CALENDAR => 6,
+        GOOGLE_DRIVE => 7,
+        NATIVE_CLOUD_IDENTITY => 8,
+        THIRD_PARTY_FEDERATED => 9,
+        THIRD_PARTY_EUA => 10,
+        GCNV => 11,
+        GOOGLE_CHAT => 12,
+        GOOGLE_SITES => 13,
+        REMOTE_MCP => 14,
+        GOOGLE_WORKSPACE => 15,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector ===
@@ -959,7 +982,20 @@ EOF
     # Field: tag Type: 9 ()
     # Field: metadata Type: 11 (.google.cloud.discoveryengine.v1.DataConnector.ConnectorMetadata)
 
-# Enum: DataConnector::State
+# Enum: Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State
+{
+    package Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        FAILED => 3,
+        RUNNING => 4,
+        WARNING => 5,
+        INITIALIZATION_FAILED => 6,
+        UPDATING => 7,
+    };
+}
 our $DataConnector_STATE_UNSPECIFIED = 0;
 our $DataConnector_CREATING = 1;
 our $DataConnector_ACTIVE = 2;
@@ -969,12 +1005,31 @@ our $DataConnector_WARNING = 5;
 our $DataConnector_INITIALIZATION_FAILED = 6;
 our $DataConnector_UPDATING = 7;
 
-# Enum: DataConnector::SyncMode
+# Enum: Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::SyncMode
+{
+    package Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::SyncMode;
+    use constant {
+        PERIODIC => 0,
+        STREAMING => 1,
+        UNSPECIFIED => 2,
+    };
+}
 our $DataConnector_PERIODIC = 0;
 our $DataConnector_STREAMING = 1;
 our $DataConnector_UNSPECIFIED = 2;
 
-# Enum: DataConnector::ConnectorMode
+# Enum: Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::ConnectorMode
+{
+    package Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::ConnectorMode;
+    use constant {
+        CONNECTOR_MODE_UNSPECIFIED => 0,
+        DATA_INGESTION => 1,
+        ACTIONS => 2,
+        FEDERATED => 3,
+        EUA => 4,
+        FEDERATED_AND_EUA => 5,
+    };
+}
 our $DataConnector_CONNECTOR_MODE_UNSPECIFIED = 0;
 our $DataConnector_DATA_INGESTION = 1;
 our $DataConnector_ACTIONS = 2;
@@ -982,7 +1037,16 @@ our $DataConnector_FEDERATED = 3;
 our $DataConnector_EUA = 4;
 our $DataConnector_FEDERATED_AND_EUA = 5;
 
-# Enum: DataConnector::BlockingReason
+# Enum: Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::BlockingReason
+{
+    package Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::BlockingReason;
+    use constant {
+        BLOCKING_REASON_UNSPECIFIED => 0,
+        ALLOWLIST_STATIC_IP => 1,
+        ALLOWLIST_IN_SERVICE_ATTACHMENT => 2,
+        ALLOWLIST_SERVICE_ACCOUNT => 3,
+    };
+}
 our $DataConnector_BLOCKING_REASON_UNSPECIFIED = 0;
 our $DataConnector_ALLOWLIST_STATIC_IP = 1;
 our $DataConnector_ALLOWLIST_IN_SERVICE_ATTACHMENT = 2;
@@ -1016,7 +1080,16 @@ our $DataConnector_ALLOWLIST_SERVICE_ACCOUNT = 3;
     # Field: enabled_actions Type: 9 ()
     # Field: toolspec_override Type: 11 (.google.cloud.discoveryengine.v1.BAPConfig.ToolspecOverride)
 
-# Enum: BAPConfig::ConnectorMode
+# Enum: Google::Cloud::Discoveryengine::V1::DataConnector::BAPConfig::ConnectorMode
+{
+    package Google::Cloud::Discoveryengine::V1::DataConnector::BAPConfig::ConnectorMode;
+    use constant {
+        CONNECTOR_MODE_UNSPECIFIED => 0,
+        DATA_INGESTION => 1,
+        ACTIONS => 2,
+        END_USER_AUTHENTICATION => 3,
+    };
+}
 our $BAPConfig_CONNECTOR_MODE_UNSPECIFIED = 0;
 our $BAPConfig_DATA_INGESTION = 1;
 our $BAPConfig_ACTIONS = 2;
@@ -1080,6 +1153,48 @@ Google::Cloud::Discoveryengine::V1::DataConnector - Compiled Protocol Buffers me
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/data_connector.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType> (e.g. C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::CONNECTOR_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::CONNECTOR_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::THIRD_PARTY> => C<1>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::GCP_FHIR> => C<2>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::BIG_QUERY> => C<3>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::GCS> => C<4>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::GOOGLE_MAIL> => C<5>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::GOOGLE_CALENDAR> => C<6>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::GOOGLE_DRIVE> => C<7>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::NATIVE_CLOUD_IDENTITY> => C<8>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::THIRD_PARTY_FEDERATED> => C<9>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::THIRD_PARTY_EUA> => C<10>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::GCNV> => C<11>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::GOOGLE_CHAT> => C<12>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::GOOGLE_SITES> => C<13>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::REMOTE_MCP> => C<14>
+
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::ConnectorType::GOOGLE_WORKSPACE> => C<15>
+
+=back
 
 =head1 MESSAGES
 
@@ -1476,69 +1591,77 @@ connector's generated metadata / registry `ConnectorSource`.
 
 =back
 
-=head3 Enum: DataConnector::State
+=head3 Enum: Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State> (e.g. C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State::ACTIVE> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State::FAILED> => C<3>
 
-=item * C<RUNNING> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State::RUNNING> => C<4>
 
-=item * C<WARNING> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State::WARNING> => C<5>
 
-=item * C<INITIALIZATION_FAILED> => C<6>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State::INITIALIZATION_FAILED> => C<6>
 
-=item * C<UPDATING> => C<7>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::State::UPDATING> => C<7>
 
 =back
 
-=head3 Enum: DataConnector::SyncMode
+=head3 Enum: Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::SyncMode
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::SyncMode> (e.g. C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::SyncMode::PERIODIC>).
 
 =over 4
 
-=item * C<PERIODIC> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::SyncMode::PERIODIC> => C<0>
 
-=item * C<STREAMING> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::SyncMode::STREAMING> => C<1>
 
-=item * C<UNSPECIFIED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::SyncMode::UNSPECIFIED> => C<2>
 
 =back
 
-=head3 Enum: DataConnector::ConnectorMode
+=head3 Enum: Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::ConnectorMode
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::ConnectorMode> (e.g. C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::ConnectorMode::CONNECTOR_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTOR_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::ConnectorMode::CONNECTOR_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DATA_INGESTION> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::ConnectorMode::DATA_INGESTION> => C<1>
 
-=item * C<ACTIONS> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::ConnectorMode::ACTIONS> => C<2>
 
-=item * C<FEDERATED> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::ConnectorMode::FEDERATED> => C<3>
 
-=item * C<EUA> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::ConnectorMode::EUA> => C<4>
 
-=item * C<FEDERATED_AND_EUA> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::ConnectorMode::FEDERATED_AND_EUA> => C<5>
 
 =back
 
-=head3 Enum: DataConnector::BlockingReason
+=head3 Enum: Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::BlockingReason
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::BlockingReason> (e.g. C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::BlockingReason::BLOCKING_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BLOCKING_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::BlockingReason::BLOCKING_REASON_UNSPECIFIED> => C<0>
 
-=item * C<ALLOWLIST_STATIC_IP> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::BlockingReason::ALLOWLIST_STATIC_IP> => C<1>
 
-=item * C<ALLOWLIST_IN_SERVICE_ATTACHMENT> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::BlockingReason::ALLOWLIST_IN_SERVICE_ATTACHMENT> => C<2>
 
-=item * C<ALLOWLIST_SERVICE_ACCOUNT> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::DataConnector::BlockingReason::ALLOWLIST_SERVICE_ACCOUNT> => C<3>
 
 =back
 
@@ -1711,17 +1834,19 @@ error directing the admin to re-download the latest tools first).
 
 =back
 
-=head3 Enum: BAPConfig::ConnectorMode
+=head3 Enum: Google::Cloud::Discoveryengine::V1::DataConnector::BAPConfig::ConnectorMode
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::DataConnector::BAPConfig::ConnectorMode> (e.g. C<Google::Cloud::Discoveryengine::V1::DataConnector::BAPConfig::ConnectorMode::CONNECTOR_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTOR_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::BAPConfig::ConnectorMode::CONNECTOR_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DATA_INGESTION> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::BAPConfig::ConnectorMode::DATA_INGESTION> => C<1>
 
-=item * C<ACTIONS> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::BAPConfig::ConnectorMode::ACTIONS> => C<2>
 
-=item * C<END_USER_AUTHENTICATION> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::DataConnector::BAPConfig::ConnectorMode::END_USER_AUTHENTICATION> => C<3>
 
 =back
 

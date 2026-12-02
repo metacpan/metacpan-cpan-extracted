@@ -146,12 +146,27 @@ EOF
     # Field: storage_size_details Type: 11 (.google.cloud.oracledatabase.v1.StorageSizeDetails)
     # Field: launch_from_backup_storage_size_details Type: 11 (.google.cloud.oracledatabase.v1.StorageSizeDetails)
 
-# Enum: DbSystemInitialStorageSizeProperties::StorageManagement
+# Enum: Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::StorageManagement
+{
+    package Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::StorageManagement;
+    use constant {
+        STORAGE_MANAGEMENT_UNSPECIFIED => 0,
+        ASM => 1,
+        LVM => 2,
+    };
+}
 our $DbSystemInitialStorageSizeProperties_STORAGE_MANAGEMENT_UNSPECIFIED = 0;
 our $DbSystemInitialStorageSizeProperties_ASM = 1;
 our $DbSystemInitialStorageSizeProperties_LVM = 2;
 
-# Enum: DbSystemInitialStorageSizeProperties::ShapeType
+# Enum: Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::ShapeType
+{
+    package Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::ShapeType;
+    use constant {
+        SHAPE_TYPE_UNSPECIFIED => 0,
+        STANDARD_X86 => 1,
+    };
+}
 our $DbSystemInitialStorageSizeProperties_SHAPE_TYPE_UNSPECIFIED = 0;
 our $DbSystemInitialStorageSizeProperties_STANDARD_X86 = 1;
 
@@ -269,25 +284,29 @@ backup.
 
 =back
 
-=head3 Enum: DbSystemInitialStorageSizeProperties::StorageManagement
+=head3 Enum: Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::StorageManagement
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::StorageManagement> (e.g. C<Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::StorageManagement::STORAGE_MANAGEMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_MANAGEMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::StorageManagement::STORAGE_MANAGEMENT_UNSPECIFIED> => C<0>
 
-=item * C<ASM> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::StorageManagement::ASM> => C<1>
 
-=item * C<LVM> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::StorageManagement::LVM> => C<2>
 
 =back
 
-=head3 Enum: DbSystemInitialStorageSizeProperties::ShapeType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::ShapeType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::ShapeType> (e.g. C<Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::ShapeType::SHAPE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SHAPE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::ShapeType::SHAPE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD_X86> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::DbSystemInitialStorageSize::DbSystemInitialStorageSizeProperties::ShapeType::STANDARD_X86> => C<1>
 
 =back
 

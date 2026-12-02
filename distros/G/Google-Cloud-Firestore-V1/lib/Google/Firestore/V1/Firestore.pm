@@ -1376,7 +1376,17 @@ EOF
     # Field: resume_token Type: 12 ()
     # Field: read_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: TargetChange::TargetChangeType
+# Enum: Google::Firestore::V1::Firestore::TargetChange::TargetChangeType
+{
+    package Google::Firestore::V1::Firestore::TargetChange::TargetChangeType;
+    use constant {
+        NO_CHANGE => 0,
+        ADD => 1,
+        REMOVE => 2,
+        CURRENT => 3,
+        RESET => 4,
+    };
+}
 our $TargetChange_NO_CHANGE = 0;
 our $TargetChange_ADD = 1;
 our $TargetChange_REMOVE = 2;
@@ -1410,22 +1420,6 @@ our $TargetChange_RESET = 4;
 
 # === Service Client: Google::Firestore::V1::Firestore::FirestoreClient ===
 package Google::Firestore::V1::Firestore::FirestoreClient;
-
-=pod
-
-=head2 Service Client: Google::Firestore::V1::Firestore::FirestoreClient
-
-Client stub representing the remote C<Firestore> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<firestore.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1698,11 +1692,117 @@ Google::Firestore::V1::Firestore - Compiled Protocol Buffers messages for google
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Firestore::V1::Firestore::FirestoreClient->new();
+    my $resp   = $client->get_document($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/firestore/v1/firestore.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Firestore::V1::Firestore::FirestoreClient
+
+gRPC client stub for C<google.firestore.v1.Firestore> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Firestore::V1::Firestore::FirestoreClient->new(
+        target      => 'firestore.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.GetDocument>.
+Accepts a C<Google::Firestore::V1::Firestore::GetDocumentRequest> object (or hashref) and returns a C<Google::Firestore::V1::Document::Document> object.
+
+=item * B<list_documents>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.ListDocuments>.
+Accepts a C<Google::Firestore::V1::Firestore::ListDocumentsRequest> object (or hashref) and returns a C<Google::Firestore::V1::Firestore::ListDocumentsResponse> object.
+
+=item * B<update_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.UpdateDocument>.
+Accepts a C<Google::Firestore::V1::Firestore::UpdateDocumentRequest> object (or hashref) and returns a C<Google::Firestore::V1::Document::Document> object.
+
+=item * B<delete_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.DeleteDocument>.
+Accepts a C<Google::Firestore::V1::Firestore::DeleteDocumentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<batch_get_documents>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.BatchGetDocuments>.
+Accepts a C<Google::Firestore::V1::Firestore::BatchGetDocumentsRequest> object (or hashref) and returns a C<Google::Firestore::V1::Firestore::BatchGetDocumentsResponse> object.
+
+=item * B<begin_transaction>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.BeginTransaction>.
+Accepts a C<Google::Firestore::V1::Firestore::BeginTransactionRequest> object (or hashref) and returns a C<Google::Firestore::V1::Firestore::BeginTransactionResponse> object.
+
+=item * B<commit>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.Commit>.
+Accepts a C<Google::Firestore::V1::Firestore::CommitRequest> object (or hashref) and returns a C<Google::Firestore::V1::Firestore::CommitResponse> object.
+
+=item * B<rollback>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.Rollback>.
+Accepts a C<Google::Firestore::V1::Firestore::RollbackRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<run_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.RunQuery>.
+Accepts a C<Google::Firestore::V1::Firestore::RunQueryRequest> object (or hashref) and returns a C<Google::Firestore::V1::Firestore::RunQueryResponse> object.
+
+=item * B<execute_pipeline>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.ExecutePipeline>.
+Accepts a C<Google::Firestore::V1::Firestore::ExecutePipelineRequest> object (or hashref) and returns a C<Google::Firestore::V1::Firestore::ExecutePipelineResponse> object.
+
+=item * B<run_aggregation_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.RunAggregationQuery>.
+Accepts a C<Google::Firestore::V1::Firestore::RunAggregationQueryRequest> object (or hashref) and returns a C<Google::Firestore::V1::Firestore::RunAggregationQueryResponse> object.
+
+=item * B<partition_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.PartitionQuery>.
+Accepts a C<Google::Firestore::V1::Firestore::PartitionQueryRequest> object (or hashref) and returns a C<Google::Firestore::V1::Firestore::PartitionQueryResponse> object.
+
+=item * B<write>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.Write>.
+Accepts a C<Google::Firestore::V1::Firestore::WriteRequest> object (or hashref) and returns a C<Google::Firestore::V1::Firestore::WriteResponse> object.
+
+=item * B<listen>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.Listen>.
+Accepts a C<Google::Firestore::V1::Firestore::ListenRequest> object (or hashref) and returns a C<Google::Firestore::V1::Firestore::ListenResponse> object.
+
+=item * B<list_collection_ids>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.ListCollectionIds>.
+Accepts a C<Google::Firestore::V1::Firestore::ListCollectionIdsRequest> object (or hashref) and returns a C<Google::Firestore::V1::Firestore::ListCollectionIdsResponse> object.
+
+=item * B<batch_write>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.BatchWrite>.
+Accepts a C<Google::Firestore::V1::Firestore::BatchWriteRequest> object (or hashref) and returns a C<Google::Firestore::V1::Firestore::BatchWriteResponse> object.
+
+=item * B<create_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.firestore.v1.Firestore.CreateDocument>.
+Accepts a C<Google::Firestore::V1::Firestore::CreateDocumentRequest> object (or hashref) and returns a C<Google::Firestore::V1::Document::Document> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -3172,19 +3272,21 @@ increasing.
 
 =back
 
-=head3 Enum: TargetChange::TargetChangeType
+=head3 Enum: Google::Firestore::V1::Firestore::TargetChange::TargetChangeType
+
+Enum values are exposed as constants in C<Google::Firestore::V1::Firestore::TargetChange::TargetChangeType> (e.g. C<Google::Firestore::V1::Firestore::TargetChange::TargetChangeType::NO_CHANGE>).
 
 =over 4
 
-=item * C<NO_CHANGE> => C<0>
+=item * C<Google::Firestore::V1::Firestore::TargetChange::TargetChangeType::NO_CHANGE> => C<0>
 
-=item * C<ADD> => C<1>
+=item * C<Google::Firestore::V1::Firestore::TargetChange::TargetChangeType::ADD> => C<1>
 
-=item * C<REMOVE> => C<2>
+=item * C<Google::Firestore::V1::Firestore::TargetChange::TargetChangeType::REMOVE> => C<2>
 
-=item * C<CURRENT> => C<3>
+=item * C<Google::Firestore::V1::Firestore::TargetChange::TargetChangeType::CURRENT> => C<3>
 
-=item * C<RESET> => C<4>
+=item * C<Google::Firestore::V1::Firestore::TargetChange::TargetChangeType::RESET> => C<4>
 
 =back
 

@@ -157,4 +157,41 @@ subtest 'a sendmail that refuses the message without reading it is a status, not
 	is(Mail::Send::DKIM->new('sendmail' => $accepts)->send($big), 0, 'and 0 when it reads and accepts it');
 };
 
+subtest 'Object::Configure overrides the options given to new' => sub {
+	local $ENV{'SENDMAIL'} = '/from/environment';
+	is(Mail::Send::DKIM->new('sendmail' => '/from/caller')->{'sendmail'}, '/from/caller', 'with nothing configured, the option');
+
+	my $config = File::Spec->catfile(tempdir(CLEANUP => 1), 'dkim.yml');
+	open(my $fh, '>', $config) or die "Cannot write $config: $!";
+	print {$fh} "---\nMail__Send__DKIM:\n  sendmail: /from/file\n";
+	close($fh);
+
+	is(Mail::Send::DKIM->new('config_file' => $config, 'sendmail' => '/from/caller')->{'sendmail'},
+		'/from/file', 'a configuration file beats the option');
+
+	local $ENV{'Mail__Send__DKIM__sendmail'} = '/from/variable';
+	is(Mail::Send::DKIM->new('sendmail' => '/from/caller')->{'sendmail'},
+		'/from/variable', 'and so does a variable named after the class');
+};
+
+subtest 'a selector or signing domain that is not one is not signed with' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $key = File::Spec->catfile($dir, 'key.private');
+	open(my $fh, '>', $key) or die "Cannot write $key: $!";
+	close($fh);
+
+	foreach my $case (['selector' => 'a;b'], ['selector' => "a\nb"], ['signing_domain' => 'ex;ample.org']) {
+		my $signer = Mail::Send::DKIM->new('domains' => 'example.org', 'keyfile' => $key, @{$case});
+		my @warnings;
+		local $SIG{'__WARN__'} = sub { push(@warnings, $_[0]) };
+
+		is($signer->sign("From: a\@example.org\n\nbody\n"), undef, "$case->[0]: not signed");
+		like($warnings[0], qr/cannot sign with the selector/, "$case->[0]: and it says why");
+	}
+};
+
+subtest 'white space before the colon of From: means there is no From:' => sub {
+	is(Mail::Send::DKIM::from_domain("From : a\@example.org\n\nbody\n"), undef, 'no domain');
+};
+
 done_testing();

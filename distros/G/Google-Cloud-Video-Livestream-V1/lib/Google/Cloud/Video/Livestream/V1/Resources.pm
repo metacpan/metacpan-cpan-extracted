@@ -1094,12 +1094,32 @@ EOF
     # Field: security_rules Type: 11 (.google.cloud.video.livestream.v1.Input.SecurityRule)
     # Field: input_stream_property Type: 11 (.google.cloud.video.livestream.v1.InputStreamProperty)
 
-# Enum: Input::Type
+# Enum: Google::Cloud::Video::Livestream::V1::Resources::Input::Type
+{
+    package Google::Cloud::Video::Livestream::V1::Resources::Input::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        RTMP_PUSH => 1,
+        SRT_PUSH => 2,
+    };
+}
 our $Input_TYPE_UNSPECIFIED = 0;
 our $Input_RTMP_PUSH = 1;
 our $Input_SRT_PUSH = 2;
 
-# Enum: Input::Tier
+# Enum: Google::Cloud::Video::Livestream::V1::Resources::Input::Tier
+{
+    package Google::Cloud::Video::Livestream::V1::Resources::Input::Tier;
+    use constant {
+        TIER_UNSPECIFIED => 0,
+        SD => 1,
+        HD => 2,
+        UHD => 3,
+        SD_H265 => 4,
+        HD_H265 => 5,
+        UHD_H265 => 6,
+    };
+}
 our $Input_TIER_UNSPECIFIED = 0;
 our $Input_SD = 1;
 our $Input_HD = 2;
@@ -1133,7 +1153,20 @@ our $Input_UHD_H265 = 6;
     # Field: static_overlays Type: 11 (.google.cloud.video.livestream.v1.StaticOverlay)
     # Field: auto_transcription_config Type: 11 (.google.cloud.video.livestream.v1.AutoTranscriptionConfig)
 
-# Enum: Channel::StreamingState
+# Enum: Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState
+{
+    package Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState;
+    use constant {
+        STREAMING_STATE_UNSPECIFIED => 0,
+        STREAMING => 1,
+        AWAITING_INPUT => 2,
+        STREAMING_ERROR => 4,
+        STREAMING_NO_INPUT => 5,
+        STOPPED => 6,
+        STARTING => 7,
+        STOPPING => 8,
+    };
+}
 our $Channel_STREAMING_STATE_UNSPECIFIED = 0;
 our $Channel_STREAMING = 1;
 our $Channel_AWAITING_INPUT = 2;
@@ -1164,7 +1197,15 @@ our $Channel_STOPPING = 8;
     # Fields for InputConfig
     # Field: input_switch_mode Type: 14 (.google.cloud.video.livestream.v1.InputConfig.InputSwitchMode)
 
-# Enum: InputConfig::InputSwitchMode
+# Enum: Google::Cloud::Video::Livestream::V1::Resources::InputConfig::InputSwitchMode
+{
+    package Google::Cloud::Video::Livestream::V1::Resources::InputConfig::InputSwitchMode;
+    use constant {
+        INPUT_SWITCH_MODE_UNSPECIFIED => 0,
+        FAILOVER_PREFER_PRIMARY => 1,
+        MANUAL => 3,
+    };
+}
 our $InputConfig_INPUT_SWITCH_MODE_UNSPECIFIED = 0;
 our $InputConfig_FAILOVER_PREFER_PRIMARY = 1;
 our $InputConfig_MANUAL = 3;
@@ -1173,7 +1214,18 @@ our $InputConfig_MANUAL = 3;
     # Fields for LogConfig
     # Field: log_severity Type: 14 (.google.cloud.video.livestream.v1.LogConfig.LogSeverity)
 
-# Enum: LogConfig::LogSeverity
+# Enum: Google::Cloud::Video::Livestream::V1::Resources::LogConfig::LogSeverity
+{
+    package Google::Cloud::Video::Livestream::V1::Resources::LogConfig::LogSeverity;
+    use constant {
+        LOG_SEVERITY_UNSPECIFIED => 0,
+        OFF => 1,
+        DEBUG => 100,
+        INFO => 200,
+        WARNING => 400,
+        ERROR => 500,
+    };
+}
 our $LogConfig_LOG_SEVERITY_UNSPECIFIED = 0;
 our $LogConfig_OFF = 1;
 our $LogConfig_DEBUG = 100;
@@ -1225,12 +1277,29 @@ our $LogConfig_ERROR = 500;
     # Field: display_timing Type: 14 (.google.cloud.video.livestream.v1.AutoTranscriptionConfig.DisplayTiming)
     # Field: quality_preset Type: 14 (.google.cloud.video.livestream.v1.AutoTranscriptionConfig.QualityPreset)
 
-# Enum: AutoTranscriptionConfig::DisplayTiming
+# Enum: Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::DisplayTiming
+{
+    package Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::DisplayTiming;
+    use constant {
+        DISPLAY_TIMING_UNSPECIFIED => 0,
+        ASYNC => 1,
+        SYNC => 2,
+    };
+}
 our $AutoTranscriptionConfig_DISPLAY_TIMING_UNSPECIFIED = 0;
 our $AutoTranscriptionConfig_ASYNC = 1;
 our $AutoTranscriptionConfig_SYNC = 2;
 
-# Enum: AutoTranscriptionConfig::QualityPreset
+# Enum: Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::QualityPreset
+{
+    package Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::QualityPreset;
+    use constant {
+        QUALITY_PRESET_UNSPECIFIED => 0,
+        LOW_LATENCY => 1,
+        BALANCED_QUALITY => 2,
+        IMPROVED_QUALITY => 3,
+    };
+}
 our $AutoTranscriptionConfig_QUALITY_PRESET_UNSPECIFIED = 0;
 our $AutoTranscriptionConfig_LOW_LATENCY = 1;
 our $AutoTranscriptionConfig_BALANCED_QUALITY = 2;
@@ -1254,7 +1323,19 @@ our $AutoTranscriptionConfig_IMPROVED_QUALITY = 3;
     # Field: state Type: 14 (.google.cloud.video.livestream.v1.Event.State)
     # Field: error Type: 11 (.google.rpc.Status)
 
-# Enum: Event::State
+# Enum: Google::Cloud::Video::Livestream::V1::Resources::Event::State
+{
+    package Google::Cloud::Video::Livestream::V1::Resources::Event::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SCHEDULED => 1,
+        RUNNING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+        PENDING => 5,
+        STOPPED => 6,
+    };
+}
 our $Event_STATE_UNSPECIFIED = 0;
 our $Event_SCHEDULED = 1;
 our $Event_RUNNING = 2;
@@ -1277,14 +1358,32 @@ our $Event_STOPPED = 6;
     # Field: clip_manifests Type: 11 (.google.cloud.video.livestream.v1.Clip.ClipManifest)
     # Field: output_type Type: 14 (.google.cloud.video.livestream.v1.Clip.OutputType)
 
-# Enum: Clip::State
+# Enum: Google::Cloud::Video::Livestream::V1::Resources::Clip::State
+{
+    package Google::Cloud::Video::Livestream::V1::Resources::Clip::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        CREATING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+    };
+}
 our $Clip_STATE_UNSPECIFIED = 0;
 our $Clip_PENDING = 1;
 our $Clip_CREATING = 2;
 our $Clip_SUCCEEDED = 3;
 our $Clip_FAILED = 4;
 
-# Enum: Clip::OutputType
+# Enum: Google::Cloud::Video::Livestream::V1::Resources::Clip::OutputType
+{
+    package Google::Cloud::Video::Livestream::V1::Resources::Clip::OutputType;
+    use constant {
+        OUTPUT_TYPE_UNSPECIFIED => 0,
+        MANIFEST => 1,
+        MP4 => 2,
+    };
+}
 our $Clip_OUTPUT_TYPE_UNSPECIFIED = 0;
 our $Clip_MANIFEST = 1;
 our $Clip_MP4 = 2;
@@ -1305,7 +1404,23 @@ our $Clip_MP4 = 2;
     # Field: dvr_manifests Type: 11 (.google.cloud.video.livestream.v1.DvrSession.DvrManifest)
     # Field: dvr_windows Type: 11 (.google.cloud.video.livestream.v1.DvrSession.DvrWindow)
 
-# Enum: DvrSession::State
+# Enum: Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State
+{
+    package Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        UPDATING => 2,
+        SCHEDULED => 3,
+        LIVE => 4,
+        FINISHED => 5,
+        FAILED => 6,
+        DELETING => 7,
+        POST_PROCESSING => 8,
+        COOLDOWN => 9,
+        STOPPING => 10,
+    };
+}
 our $DvrSession_STATE_UNSPECIFIED = 0;
 our $DvrSession_PENDING = 1;
 our $DvrSession_UPDATING = 2;
@@ -1330,7 +1445,17 @@ our $DvrSession_STOPPING = 10;
     # Field: state Type: 14 (.google.cloud.video.livestream.v1.Asset.State)
     # Field: error Type: 11 (.google.rpc.Status)
 
-# Enum: Asset::State
+# Enum: Google::Cloud::Video::Livestream::V1::Resources::Asset::State
+{
+    package Google::Cloud::Video::Livestream::V1::Resources::Asset::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        ERROR => 4,
+    };
+}
 our $Asset_STATE_UNSPECIFIED = 0;
 our $Asset_CREATING = 1;
 our $Asset_ACTIVE = 2;
@@ -1481,35 +1606,39 @@ present only when this input receives the input stream.
 
 =back
 
-=head3 Enum: Input::Type
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Resources::Input::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Resources::Input::Type> (e.g. C<Google::Cloud::Video::Livestream::V1::Resources::Input::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Input::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<RTMP_PUSH> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Input::Type::RTMP_PUSH> => C<1>
 
-=item * C<SRT_PUSH> => C<2>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Input::Type::SRT_PUSH> => C<2>
 
 =back
 
-=head3 Enum: Input::Tier
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Resources::Input::Tier
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Resources::Input::Tier> (e.g. C<Google::Cloud::Video::Livestream::V1::Resources::Input::Tier::TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Input::Tier::TIER_UNSPECIFIED> => C<0>
 
-=item * C<SD> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Input::Tier::SD> => C<1>
 
-=item * C<HD> => C<2>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Input::Tier::HD> => C<2>
 
-=item * C<UHD> => C<3>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Input::Tier::UHD> => C<3>
 
-=item * C<SD_H265> => C<4>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Input::Tier::SD_H265> => C<4>
 
-=item * C<HD_H265> => C<5>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Input::Tier::HD_H265> => C<5>
 
-=item * C<UHD_H265> => C<6>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Input::Tier::UHD_H265> => C<6>
 
 =back
 
@@ -1677,25 +1806,27 @@ Optional. Advanced configurations for auto-generated text streams.
 
 =back
 
-=head3 Enum: Channel::StreamingState
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState> (e.g. C<Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState::STREAMING_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STREAMING_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState::STREAMING_STATE_UNSPECIFIED> => C<0>
 
-=item * C<STREAMING> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState::STREAMING> => C<1>
 
-=item * C<AWAITING_INPUT> => C<2>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState::AWAITING_INPUT> => C<2>
 
-=item * C<STREAMING_ERROR> => C<4>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState::STREAMING_ERROR> => C<4>
 
-=item * C<STREAMING_NO_INPUT> => C<5>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState::STREAMING_NO_INPUT> => C<5>
 
-=item * C<STOPPED> => C<6>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState::STOPPED> => C<6>
 
-=item * C<STARTING> => C<7>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState::STARTING> => C<7>
 
-=item * C<STOPPING> => C<8>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Channel::StreamingState::STOPPING> => C<8>
 
 =back
 
@@ -1812,15 +1943,17 @@ Input switch mode. Default mode is `FAILOVER_PREFER_PRIMARY`.
 
 =back
 
-=head3 Enum: InputConfig::InputSwitchMode
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Resources::InputConfig::InputSwitchMode
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Resources::InputConfig::InputSwitchMode> (e.g. C<Google::Cloud::Video::Livestream::V1::Resources::InputConfig::InputSwitchMode::INPUT_SWITCH_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INPUT_SWITCH_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::InputConfig::InputSwitchMode::INPUT_SWITCH_MODE_UNSPECIFIED> => C<0>
 
-=item * C<FAILOVER_PREFER_PRIMARY> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::InputConfig::InputSwitchMode::FAILOVER_PREFER_PRIMARY> => C<1>
 
-=item * C<MANUAL> => C<3>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::InputConfig::InputSwitchMode::MANUAL> => C<3>
 
 =back
 
@@ -1845,21 +1978,23 @@ The severity level of platform logging for this resource.
 
 =back
 
-=head3 Enum: LogConfig::LogSeverity
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Resources::LogConfig::LogSeverity
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Resources::LogConfig::LogSeverity> (e.g. C<Google::Cloud::Video::Livestream::V1::Resources::LogConfig::LogSeverity::LOG_SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOG_SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::LogConfig::LogSeverity::LOG_SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<OFF> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::LogConfig::LogSeverity::OFF> => C<1>
 
-=item * C<DEBUG> => C<100>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::LogConfig::LogSeverity::DEBUG> => C<100>
 
-=item * C<INFO> => C<200>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::LogConfig::LogSeverity::INFO> => C<200>
 
-=item * C<WARNING> => C<400>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::LogConfig::LogSeverity::WARNING> => C<400>
 
-=item * C<ERROR> => C<500>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::LogConfig::LogSeverity::ERROR> => C<500>
 
 =back
 
@@ -2100,29 +2235,33 @@ Optional. Tunes the latency and quality of auto-generated captions.
 
 =back
 
-=head3 Enum: AutoTranscriptionConfig::DisplayTiming
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::DisplayTiming
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::DisplayTiming> (e.g. C<Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::DisplayTiming::DISPLAY_TIMING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISPLAY_TIMING_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::DisplayTiming::DISPLAY_TIMING_UNSPECIFIED> => C<0>
 
-=item * C<ASYNC> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::DisplayTiming::ASYNC> => C<1>
 
-=item * C<SYNC> => C<2>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::DisplayTiming::SYNC> => C<2>
 
 =back
 
-=head3 Enum: AutoTranscriptionConfig::QualityPreset
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::QualityPreset
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::QualityPreset> (e.g. C<Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::QualityPreset::QUALITY_PRESET_UNSPECIFIED>).
 
 =over 4
 
-=item * C<QUALITY_PRESET_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::QualityPreset::QUALITY_PRESET_UNSPECIFIED> => C<0>
 
-=item * C<LOW_LATENCY> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::QualityPreset::LOW_LATENCY> => C<1>
 
-=item * C<BALANCED_QUALITY> => C<2>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::QualityPreset::BALANCED_QUALITY> => C<2>
 
-=item * C<IMPROVED_QUALITY> => C<3>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::AutoTranscriptionConfig::QualityPreset::IMPROVED_QUALITY> => C<3>
 
 =back
 
@@ -2241,23 +2380,25 @@ This property is always present when `state` is `FAILED`.
 
 =back
 
-=head3 Enum: Event::State
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Resources::Event::State
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Resources::Event::State> (e.g. C<Google::Cloud::Video::Livestream::V1::Resources::Event::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Event::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SCHEDULED> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Event::State::SCHEDULED> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Event::State::RUNNING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Event::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Event::State::FAILED> => C<4>
 
-=item * C<PENDING> => C<5>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Event::State::PENDING> => C<5>
 
-=item * C<STOPPED> => C<6>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Event::State::STOPPED> => C<6>
 
 =back
 
@@ -2357,31 +2498,35 @@ MANIFEST.
 
 =back
 
-=head3 Enum: Clip::State
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Resources::Clip::State
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Resources::Clip::State> (e.g. C<Google::Cloud::Video::Livestream::V1::Resources::Clip::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Clip::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Clip::State::PENDING> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Clip::State::CREATING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Clip::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Clip::State::FAILED> => C<4>
 
 =back
 
-=head3 Enum: Clip::OutputType
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Resources::Clip::OutputType
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Resources::Clip::OutputType> (e.g. C<Google::Cloud::Video::Livestream::V1::Resources::Clip::OutputType::OUTPUT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OUTPUT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Clip::OutputType::OUTPUT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MANIFEST> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Clip::OutputType::MANIFEST> => C<1>
 
-=item * C<MP4> => C<2>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Clip::OutputType::MP4> => C<2>
 
 =back
 
@@ -2478,31 +2623,33 @@ Required. The specified ranges of segments to generate a DVR recording.
 
 =back
 
-=head3 Enum: DvrSession::State
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State> (e.g. C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State::PENDING> => C<1>
 
-=item * C<UPDATING> => C<2>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State::UPDATING> => C<2>
 
-=item * C<SCHEDULED> => C<3>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State::SCHEDULED> => C<3>
 
-=item * C<LIVE> => C<4>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State::LIVE> => C<4>
 
-=item * C<FINISHED> => C<5>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State::FINISHED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State::FAILED> => C<6>
 
-=item * C<DELETING> => C<7>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State::DELETING> => C<7>
 
-=item * C<POST_PROCESSING> => C<8>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State::POST_PROCESSING> => C<8>
 
-=item * C<COOLDOWN> => C<9>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State::COOLDOWN> => C<9>
 
-=item * C<STOPPING> => C<10>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession::State::STOPPING> => C<10>
 
 =back
 
@@ -2584,19 +2731,21 @@ state of the asset.
 
 =back
 
-=head3 Enum: Asset::State
+=head3 Enum: Google::Cloud::Video::Livestream::V1::Resources::Asset::State
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Livestream::V1::Resources::Asset::State> (e.g. C<Google::Cloud::Video::Livestream::V1::Resources::Asset::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Asset::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Asset::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Asset::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Asset::State::DELETING> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Video::Livestream::V1::Resources::Asset::State::ERROR> => C<4>
 
 =back
 

@@ -16,7 +16,7 @@ use Google::Cloud::Lustre::V1::Instance;
 use Google::Cloud::Lustre::V1::Mirror;
 use Google::Cloud::Lustre::V1::Lustre;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

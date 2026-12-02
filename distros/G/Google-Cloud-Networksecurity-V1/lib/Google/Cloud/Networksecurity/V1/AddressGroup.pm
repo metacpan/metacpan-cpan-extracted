@@ -570,12 +570,28 @@ EOF
     # Field: self_link Type: 9 ()
     # Field: purpose Type: 14 (.google.cloud.networksecurity.v1.AddressGroup.Purpose)
 
-# Enum: AddressGroup::Type
+# Enum: Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Type
+{
+    package Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        IPV4 => 1,
+        IPV6 => 2,
+    };
+}
 our $AddressGroup_TYPE_UNSPECIFIED = 0;
 our $AddressGroup_IPV4 = 1;
 our $AddressGroup_IPV6 = 2;
 
-# Enum: AddressGroup::Purpose
+# Enum: Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Purpose
+{
+    package Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Purpose;
+    use constant {
+        PURPOSE_UNSPECIFIED => 0,
+        DEFAULT => 1,
+        CLOUD_ARMOR => 2,
+    };
+}
 our $AddressGroup_PURPOSE_UNSPECIFIED = 0;
 our $AddressGroup_DEFAULT = 1;
 our $AddressGroup_CLOUD_ARMOR = 2;
@@ -646,22 +662,6 @@ our $AddressGroup_CLOUD_ARMOR = 2;
 
 # === Service Client: Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroupServiceClient ===
 package Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroupServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroupServiceClient
-
-Client stub representing the remote C<AddressGroupService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networksecurity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -801,22 +801,6 @@ sub list_address_group_references {
 
 # === Service Client: Google::Cloud::Networksecurity::V1::AddressGroup::OrganizationAddressGroupServiceClient ===
 package Google::Cloud::Networksecurity::V1::AddressGroup::OrganizationAddressGroupServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networksecurity::V1::AddressGroup::OrganizationAddressGroupServiceClient
-
-Client stub representing the remote C<OrganizationAddressGroupService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networksecurity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -985,11 +969,137 @@ Google::Cloud::Networksecurity::V1::AddressGroup - Compiled Protocol Buffers mes
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroupServiceClient->new();
+    my $resp   = $client->list_address_groups($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networksecurity/v1/address_group.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroupServiceClient
+
+gRPC client stub for C<google.cloud.networksecurity.v1.AddressGroupService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroupServiceClient->new(
+        target      => 'networksecurity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_address_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.AddressGroupService.ListAddressGroups>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::ListAddressGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::AddressGroup::ListAddressGroupsResponse> object.
+
+=item * B<get_address_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.AddressGroupService.GetAddressGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::GetAddressGroupRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup> object.
+
+=item * B<create_address_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.AddressGroupService.CreateAddressGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::CreateAddressGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_address_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.AddressGroupService.UpdateAddressGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::UpdateAddressGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<add_address_group_items>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.AddressGroupService.AddAddressGroupItems>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::AddAddressGroupItemsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<remove_address_group_items>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.AddressGroupService.RemoveAddressGroupItems>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::RemoveAddressGroupItemsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<clone_address_group_items>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.AddressGroupService.CloneAddressGroupItems>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::CloneAddressGroupItemsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_address_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.AddressGroupService.DeleteAddressGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::DeleteAddressGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_address_group_references>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.AddressGroupService.ListAddressGroupReferences>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::ListAddressGroupReferencesRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::AddressGroup::ListAddressGroupReferencesResponse> object.
+
+=back
+
+=head2 Google::Cloud::Networksecurity::V1::AddressGroup::OrganizationAddressGroupServiceClient
+
+gRPC client stub for C<google.cloud.networksecurity.v1.OrganizationAddressGroupService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networksecurity::V1::AddressGroup::OrganizationAddressGroupServiceClient->new(
+        target      => 'networksecurity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_address_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationAddressGroupService.ListAddressGroups>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::ListAddressGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::AddressGroup::ListAddressGroupsResponse> object.
+
+=item * B<get_address_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationAddressGroupService.GetAddressGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::GetAddressGroupRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup> object.
+
+=item * B<create_address_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationAddressGroupService.CreateAddressGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::CreateAddressGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_address_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationAddressGroupService.UpdateAddressGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::UpdateAddressGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<add_address_group_items>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationAddressGroupService.AddAddressGroupItems>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::AddAddressGroupItemsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<remove_address_group_items>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationAddressGroupService.RemoveAddressGroupItems>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::RemoveAddressGroupItemsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<clone_address_group_items>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationAddressGroupService.CloneAddressGroupItems>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::CloneAddressGroupItemsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_address_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationAddressGroupService.DeleteAddressGroup>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::DeleteAddressGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_address_group_references>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networksecurity.v1.OrganizationAddressGroupService.ListAddressGroupReferences>.
+Accepts a C<Google::Cloud::Networksecurity::V1::AddressGroup::ListAddressGroupReferencesRequest> object (or hashref) and returns a C<Google::Cloud::Networksecurity::V1::AddressGroup::ListAddressGroupReferencesResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1068,27 +1178,31 @@ Optional. List of supported purposes of the Address Group.
 
 =back
 
-=head3 Enum: AddressGroup::Type
+=head3 Enum: Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Type> (e.g. C<Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IPV4> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Type::IPV4> => C<1>
 
-=item * C<IPV6> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Type::IPV6> => C<2>
 
 =back
 
-=head3 Enum: AddressGroup::Purpose
+=head3 Enum: Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Purpose
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Purpose> (e.g. C<Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Purpose::PURPOSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PURPOSE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Purpose::PURPOSE_UNSPECIFIED> => C<0>
 
-=item * C<DEFAULT> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Purpose::DEFAULT> => C<1>
 
-=item * C<CLOUD_ARMOR> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::AddressGroup::AddressGroup::Purpose::CLOUD_ARMOR> => C<2>
 
 =back
 

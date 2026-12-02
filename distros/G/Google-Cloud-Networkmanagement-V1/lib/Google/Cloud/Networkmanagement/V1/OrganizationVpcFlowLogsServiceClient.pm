@@ -11,7 +11,7 @@ use Google::Cloud::Networkmanagement::V1::ConnectivityTest;
 use Google::Cloud::Networkmanagement::V1::Reachability;
 use Google::Cloud::Networkmanagement::V1::VpcFlowLogs;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Networkmanagement::V1::OrganizationVpcFlowLogsServiceClient
 
 __END__

@@ -198,22 +198,6 @@ EOF
 # === Service Client: Google::Cloud::Talent::V4::CompanyService::CompanyServiceClient ===
 package Google::Cloud::Talent::V4::CompanyService::CompanyServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Talent::V4::CompanyService::CompanyServiceClient
-
-Client stub representing the remote C<CompanyService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<talent.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -327,11 +311,57 @@ Google::Cloud::Talent::V4::CompanyService - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Talent::V4::CompanyService::CompanyServiceClient->new();
+    my $resp   = $client->create_company($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/talent/v4/company_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Talent::V4::CompanyService::CompanyServiceClient
+
+gRPC client stub for C<google.cloud.talent.v4.CompanyService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Talent::V4::CompanyService::CompanyServiceClient->new(
+        target      => 'talent.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_company>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.CompanyService.CreateCompany>.
+Accepts a C<Google::Cloud::Talent::V4::CompanyService::CreateCompanyRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::Company::Company> object.
+
+=item * B<get_company>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.CompanyService.GetCompany>.
+Accepts a C<Google::Cloud::Talent::V4::CompanyService::GetCompanyRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::Company::Company> object.
+
+=item * B<update_company>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.CompanyService.UpdateCompany>.
+Accepts a C<Google::Cloud::Talent::V4::CompanyService::UpdateCompanyRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::Company::Company> object.
+
+=item * B<delete_company>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.CompanyService.DeleteCompany>.
+Accepts a C<Google::Cloud::Talent::V4::CompanyService::DeleteCompanyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_companies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.CompanyService.ListCompanies>.
+Accepts a C<Google::Cloud::Talent::V4::CompanyService::ListCompaniesRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::CompanyService::ListCompaniesResponse> object.
+
+=back
 
 =head1 MESSAGES
 

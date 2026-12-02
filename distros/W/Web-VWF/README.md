@@ -4,7 +4,7 @@ Web::VWF - Versatile Web Framework - easily build a website to support different
 
 ## Version
 
-Version 0.004.2
+Version 0.004.3
 
 ## Synopsis
 
@@ -374,11 +374,12 @@ being refused.  When it is not, the hard limit refuses with a plain-text `429`.
 - `security.rate_limiting.max_requests_hard`
 
     After which the request is refused.  Default: one and a half times
-    `max_requests`.
+    `max_requests`.  Requests answered with the CAPTCHA count towards it.
 
 - `security.rate_limiting.time_window`
 
-    A duration such as `60s` or `5 minutes`.  Default: `60s`.
+    A duration such as `60s` or `5 minutes`.  Default: `60s`.  Requests are
+    counted in a window of this length, which starts with the first of them.
 
 - `security.rate_limiting.captcha_bypass_duration`
 
@@ -738,7 +739,7 @@ Nigel Horne, `<njh at nigelhorne.com>`
 
 ## Licence and Copyright
 
-Copyright 2010-2026 Nigel Horne.
+Copyright 2026 Nigel Horne.
 
 Usage is subject to the GPL2 licence terms.
 If you use it,

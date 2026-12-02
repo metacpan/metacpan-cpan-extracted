@@ -329,6 +329,68 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Run::V2::VendorSettings::AmbientScope ===
+{
+    package Google::Cloud::Run::V2::VendorSettings::AmbientScope;
+    use constant {
+        AMBIENT_SCOPE_UNSPECIFIED => 0,
+        AMBIENT_SCOPE_REGIONAL => 1,
+        AMBIENT_SCOPE_GLOBAL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Run::V2::VendorSettings::IngressTraffic ===
+{
+    package Google::Cloud::Run::V2::VendorSettings::IngressTraffic;
+    use constant {
+        INGRESS_TRAFFIC_UNSPECIFIED => 0,
+        INGRESS_TRAFFIC_ALL => 1,
+        INGRESS_TRAFFIC_INTERNAL_ONLY => 2,
+        INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER => 3,
+        INGRESS_TRAFFIC_NONE => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Run::V2::VendorSettings::ExecutionEnvironment ===
+{
+    package Google::Cloud::Run::V2::VendorSettings::ExecutionEnvironment;
+    use constant {
+        EXECUTION_ENVIRONMENT_UNSPECIFIED => 0,
+        EXECUTION_ENVIRONMENT_GEN1 => 1,
+        EXECUTION_ENVIRONMENT_GEN2 => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Run::V2::VendorSettings::EncryptionKeyRevocationAction ===
+{
+    package Google::Cloud::Run::V2::VendorSettings::EncryptionKeyRevocationAction;
+    use constant {
+        ENCRYPTION_KEY_REVOCATION_ACTION_UNSPECIFIED => 0,
+        PREVENT_NEW => 1,
+        SHUTDOWN => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Run::V2::VendorSettings::IdentityType ===
+{
+    package Google::Cloud::Run::V2::VendorSettings::IdentityType;
+    use constant {
+        IDENTITY_TYPE_UNSPECIFIED => 0,
+        IDENTITY_TYPE_SERVICE_ACCOUNT => 1,
+        IDENTITY_TYPE_AGENT_IDENTITY => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Run::V2::VendorSettings::FunctionalType ===
+{
+    package Google::Cloud::Run::V2::VendorSettings::FunctionalType;
+    use constant {
+        FUNCTIONAL_TYPE_UNSPECIFIED => 0,
+        FUNCTIONAL_TYPE_AGENT => 1,
+        FUNCTIONAL_TYPE_MCP_SERVER => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Run::V2::VendorSettings::VpcAccess ===
@@ -337,7 +399,15 @@ EOF
     # Field: egress Type: 14 (.google.cloud.run.v2.VpcAccess.VpcEgress)
     # Field: network_interfaces Type: 11 (.google.cloud.run.v2.VpcAccess.NetworkInterface)
 
-# Enum: VpcAccess::VpcEgress
+# Enum: Google::Cloud::Run::V2::VendorSettings::VpcAccess::VpcEgress
+{
+    package Google::Cloud::Run::V2::VendorSettings::VpcAccess::VpcEgress;
+    use constant {
+        VPC_EGRESS_UNSPECIFIED => 0,
+        ALL_TRAFFIC => 1,
+        PRIVATE_RANGES_ONLY => 2,
+    };
+}
 our $VpcAccess_VPC_EGRESS_UNSPECIFIED = 0;
 our $VpcAccess_ALL_TRAFFIC = 1;
 our $VpcAccess_PRIVATE_RANGES_ONLY = 2;
@@ -371,7 +441,15 @@ our $VpcAccess_PRIVATE_RANGES_ONLY = 2;
     # Field: max_instance_count Type: 5 ()
     # Field: manual_instance_count Type: 5 ()
 
-# Enum: ServiceScaling::ScalingMode
+# Enum: Google::Cloud::Run::V2::VendorSettings::ServiceScaling::ScalingMode
+{
+    package Google::Cloud::Run::V2::VendorSettings::ServiceScaling::ScalingMode;
+    use constant {
+        SCALING_MODE_UNSPECIFIED => 0,
+        AUTOMATIC => 1,
+        MANUAL => 2,
+    };
+}
 our $ServiceScaling_SCALING_MODE_UNSPECIFIED = 0;
 our $ServiceScaling_AUTOMATIC = 1;
 our $ServiceScaling_MANUAL = 2;
@@ -438,6 +516,96 @@ Auto-generated L<Protobuf> message classes compiled from C<google/cloud/run/v2/v
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Cloud::Run::V2::VendorSettings::AmbientScope
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::VendorSettings::AmbientScope> (e.g. C<Google::Cloud::Run::V2::VendorSettings::AmbientScope::AMBIENT_SCOPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::AmbientScope::AMBIENT_SCOPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::AmbientScope::AMBIENT_SCOPE_REGIONAL> => C<1>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::AmbientScope::AMBIENT_SCOPE_GLOBAL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Run::V2::VendorSettings::IngressTraffic
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::VendorSettings::IngressTraffic> (e.g. C<Google::Cloud::Run::V2::VendorSettings::IngressTraffic::INGRESS_TRAFFIC_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::IngressTraffic::INGRESS_TRAFFIC_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::IngressTraffic::INGRESS_TRAFFIC_ALL> => C<1>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::IngressTraffic::INGRESS_TRAFFIC_INTERNAL_ONLY> => C<2>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::IngressTraffic::INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER> => C<3>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::IngressTraffic::INGRESS_TRAFFIC_NONE> => C<4>
+
+=back
+
+=head2 Google::Cloud::Run::V2::VendorSettings::ExecutionEnvironment
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::VendorSettings::ExecutionEnvironment> (e.g. C<Google::Cloud::Run::V2::VendorSettings::ExecutionEnvironment::EXECUTION_ENVIRONMENT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::ExecutionEnvironment::EXECUTION_ENVIRONMENT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::ExecutionEnvironment::EXECUTION_ENVIRONMENT_GEN1> => C<1>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::ExecutionEnvironment::EXECUTION_ENVIRONMENT_GEN2> => C<2>
+
+=back
+
+=head2 Google::Cloud::Run::V2::VendorSettings::EncryptionKeyRevocationAction
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::VendorSettings::EncryptionKeyRevocationAction> (e.g. C<Google::Cloud::Run::V2::VendorSettings::EncryptionKeyRevocationAction::ENCRYPTION_KEY_REVOCATION_ACTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::EncryptionKeyRevocationAction::ENCRYPTION_KEY_REVOCATION_ACTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::EncryptionKeyRevocationAction::PREVENT_NEW> => C<1>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::EncryptionKeyRevocationAction::SHUTDOWN> => C<2>
+
+=back
+
+=head2 Google::Cloud::Run::V2::VendorSettings::IdentityType
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::VendorSettings::IdentityType> (e.g. C<Google::Cloud::Run::V2::VendorSettings::IdentityType::IDENTITY_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::IdentityType::IDENTITY_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::IdentityType::IDENTITY_TYPE_SERVICE_ACCOUNT> => C<1>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::IdentityType::IDENTITY_TYPE_AGENT_IDENTITY> => C<3>
+
+=back
+
+=head2 Google::Cloud::Run::V2::VendorSettings::FunctionalType
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::VendorSettings::FunctionalType> (e.g. C<Google::Cloud::Run::V2::VendorSettings::FunctionalType::FUNCTIONAL_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::FunctionalType::FUNCTIONAL_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::FunctionalType::FUNCTIONAL_TYPE_AGENT> => C<1>
+
+=item * C<Google::Cloud::Run::V2::VendorSettings::FunctionalType::FUNCTIONAL_TYPE_MCP_SERVER> => C<2>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Cloud::Run::V2::VendorSettings::VpcAccess
@@ -477,15 +645,17 @@ interface is supported.
 
 =back
 
-=head3 Enum: VpcAccess::VpcEgress
+=head3 Enum: Google::Cloud::Run::V2::VendorSettings::VpcAccess::VpcEgress
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::VendorSettings::VpcAccess::VpcEgress> (e.g. C<Google::Cloud::Run::V2::VendorSettings::VpcAccess::VpcEgress::VPC_EGRESS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VPC_EGRESS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Run::V2::VendorSettings::VpcAccess::VpcEgress::VPC_EGRESS_UNSPECIFIED> => C<0>
 
-=item * C<ALL_TRAFFIC> => C<1>
+=item * C<Google::Cloud::Run::V2::VendorSettings::VpcAccess::VpcEgress::ALL_TRAFFIC> => C<1>
 
-=item * C<PRIVATE_RANGES_ONLY> => C<2>
+=item * C<Google::Cloud::Run::V2::VendorSettings::VpcAccess::VpcEgress::PRIVATE_RANGES_ONLY> => C<2>
 
 =back
 
@@ -658,15 +828,17 @@ based on the percent of traffic they are receiving.
 
 =back
 
-=head3 Enum: ServiceScaling::ScalingMode
+=head3 Enum: Google::Cloud::Run::V2::VendorSettings::ServiceScaling::ScalingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Run::V2::VendorSettings::ServiceScaling::ScalingMode> (e.g. C<Google::Cloud::Run::V2::VendorSettings::ServiceScaling::ScalingMode::SCALING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCALING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Run::V2::VendorSettings::ServiceScaling::ScalingMode::SCALING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATIC> => C<1>
+=item * C<Google::Cloud::Run::V2::VendorSettings::ServiceScaling::ScalingMode::AUTOMATIC> => C<1>
 
-=item * C<MANUAL> => C<2>
+=item * C<Google::Cloud::Run::V2::VendorSettings::ServiceScaling::ScalingMode::MANUAL> => C<2>
 
 =back
 

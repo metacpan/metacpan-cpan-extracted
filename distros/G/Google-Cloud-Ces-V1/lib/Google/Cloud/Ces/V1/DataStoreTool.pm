@@ -330,7 +330,15 @@ EOF
     # Field: modality_configs Type: 11 (.google.cloud.ces.v1.DataStoreTool.ModalityConfig)
     # Field: filter_parameter_behavior Type: 14 (.google.cloud.ces.v1.DataStoreTool.FilterParameterBehavior)
 
-# Enum: DataStoreTool::FilterParameterBehavior
+# Enum: Google::Cloud::Ces::V1::DataStoreTool::DataStoreTool::FilterParameterBehavior
+{
+    package Google::Cloud::Ces::V1::DataStoreTool::DataStoreTool::FilterParameterBehavior;
+    use constant {
+        FILTER_PARAMETER_BEHAVIOR_UNSPECIFIED => 0,
+        ALWAYS_INCLUDE => 2,
+        NEVER_INCLUDE => 3,
+    };
+}
 our $DataStoreTool_FILTER_PARAMETER_BEHAVIOR_UNSPECIFIED = 0;
 our $DataStoreTool_ALWAYS_INCLUDE = 2;
 our $DataStoreTool_NEVER_INCLUDE = 3;
@@ -432,15 +440,17 @@ Optional. The filter parameter behavior.
 
 =back
 
-=head3 Enum: DataStoreTool::FilterParameterBehavior
+=head3 Enum: Google::Cloud::Ces::V1::DataStoreTool::DataStoreTool::FilterParameterBehavior
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::DataStoreTool::DataStoreTool::FilterParameterBehavior> (e.g. C<Google::Cloud::Ces::V1::DataStoreTool::DataStoreTool::FilterParameterBehavior::FILTER_PARAMETER_BEHAVIOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FILTER_PARAMETER_BEHAVIOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::DataStoreTool::DataStoreTool::FilterParameterBehavior::FILTER_PARAMETER_BEHAVIOR_UNSPECIFIED> => C<0>
 
-=item * C<ALWAYS_INCLUDE> => C<2>
+=item * C<Google::Cloud::Ces::V1::DataStoreTool::DataStoreTool::FilterParameterBehavior::ALWAYS_INCLUDE> => C<2>
 
-=item * C<NEVER_INCLUDE> => C<3>
+=item * C<Google::Cloud::Ces::V1::DataStoreTool::DataStoreTool::FilterParameterBehavior::NEVER_INCLUDE> => C<3>
 
 =back
 

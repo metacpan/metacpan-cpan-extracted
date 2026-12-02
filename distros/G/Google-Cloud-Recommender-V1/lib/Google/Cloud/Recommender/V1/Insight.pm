@@ -180,7 +180,19 @@ EOF
     # Field: etag Type: 9 ()
     # Field: associated_recommendations Type: 11 (.google.cloud.recommender.v1.Insight.RecommendationReference)
 
-# Enum: Insight::Category
+# Enum: Google::Cloud::Recommender::V1::Insight::Insight::Category
+{
+    package Google::Cloud::Recommender::V1::Insight::Insight::Category;
+    use constant {
+        CATEGORY_UNSPECIFIED => 0,
+        COST => 1,
+        SECURITY => 2,
+        PERFORMANCE => 3,
+        MANAGEABILITY => 4,
+        SUSTAINABILITY => 5,
+        RELIABILITY => 6,
+    };
+}
 our $Insight_CATEGORY_UNSPECIFIED = 0;
 our $Insight_COST = 1;
 our $Insight_SECURITY = 2;
@@ -189,7 +201,17 @@ our $Insight_MANAGEABILITY = 4;
 our $Insight_SUSTAINABILITY = 5;
 our $Insight_RELIABILITY = 6;
 
-# Enum: Insight::Severity
+# Enum: Google::Cloud::Recommender::V1::Insight::Insight::Severity
+{
+    package Google::Cloud::Recommender::V1::Insight::Insight::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        LOW => 1,
+        MEDIUM => 2,
+        HIGH => 3,
+        CRITICAL => 4,
+    };
+}
 our $Insight_SEVERITY_UNSPECIFIED = 0;
 our $Insight_LOW = 1;
 our $Insight_MEDIUM = 2;
@@ -201,7 +223,16 @@ our $Insight_CRITICAL = 4;
     # Field: state Type: 14 (.google.cloud.recommender.v1.InsightStateInfo.State)
     # Field: state_metadata Type: 11 (.google.cloud.recommender.v1.InsightStateInfo.StateMetadataEntry)
 
-# Enum: InsightStateInfo::State
+# Enum: Google::Cloud::Recommender::V1::Insight::InsightStateInfo::State
+{
+    package Google::Cloud::Recommender::V1::Insight::InsightStateInfo::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        ACCEPTED => 2,
+        DISMISSED => 3,
+    };
+}
 our $InsightStateInfo_STATE_UNSPECIFIED = 0;
 our $InsightStateInfo_ACTIVE = 1;
 our $InsightStateInfo_ACCEPTED = 2;
@@ -336,39 +367,43 @@ Recommendations derived from this insight.
 
 =back
 
-=head3 Enum: Insight::Category
+=head3 Enum: Google::Cloud::Recommender::V1::Insight::Insight::Category
+
+Enum values are exposed as constants in C<Google::Cloud::Recommender::V1::Insight::Insight::Category> (e.g. C<Google::Cloud::Recommender::V1::Insight::Insight::Category::CATEGORY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CATEGORY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recommender::V1::Insight::Insight::Category::CATEGORY_UNSPECIFIED> => C<0>
 
-=item * C<COST> => C<1>
+=item * C<Google::Cloud::Recommender::V1::Insight::Insight::Category::COST> => C<1>
 
-=item * C<SECURITY> => C<2>
+=item * C<Google::Cloud::Recommender::V1::Insight::Insight::Category::SECURITY> => C<2>
 
-=item * C<PERFORMANCE> => C<3>
+=item * C<Google::Cloud::Recommender::V1::Insight::Insight::Category::PERFORMANCE> => C<3>
 
-=item * C<MANAGEABILITY> => C<4>
+=item * C<Google::Cloud::Recommender::V1::Insight::Insight::Category::MANAGEABILITY> => C<4>
 
-=item * C<SUSTAINABILITY> => C<5>
+=item * C<Google::Cloud::Recommender::V1::Insight::Insight::Category::SUSTAINABILITY> => C<5>
 
-=item * C<RELIABILITY> => C<6>
+=item * C<Google::Cloud::Recommender::V1::Insight::Insight::Category::RELIABILITY> => C<6>
 
 =back
 
-=head3 Enum: Insight::Severity
+=head3 Enum: Google::Cloud::Recommender::V1::Insight::Insight::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Recommender::V1::Insight::Insight::Severity> (e.g. C<Google::Cloud::Recommender::V1::Insight::Insight::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recommender::V1::Insight::Insight::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<LOW> => C<1>
+=item * C<Google::Cloud::Recommender::V1::Insight::Insight::Severity::LOW> => C<1>
 
-=item * C<MEDIUM> => C<2>
+=item * C<Google::Cloud::Recommender::V1::Insight::Insight::Severity::MEDIUM> => C<2>
 
-=item * C<HIGH> => C<3>
+=item * C<Google::Cloud::Recommender::V1::Insight::Insight::Severity::HIGH> => C<3>
 
-=item * C<CRITICAL> => C<4>
+=item * C<Google::Cloud::Recommender::V1::Insight::Insight::Severity::CRITICAL> => C<4>
 
 =back
 
@@ -396,17 +431,19 @@ A map of metadata for the state, provided by user or automations systems.
 
 =back
 
-=head3 Enum: InsightStateInfo::State
+=head3 Enum: Google::Cloud::Recommender::V1::Insight::InsightStateInfo::State
+
+Enum values are exposed as constants in C<Google::Cloud::Recommender::V1::Insight::InsightStateInfo::State> (e.g. C<Google::Cloud::Recommender::V1::Insight::InsightStateInfo::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Recommender::V1::Insight::InsightStateInfo::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Recommender::V1::Insight::InsightStateInfo::State::ACTIVE> => C<1>
 
-=item * C<ACCEPTED> => C<2>
+=item * C<Google::Cloud::Recommender::V1::Insight::InsightStateInfo::State::ACCEPTED> => C<2>
 
-=item * C<DISMISSED> => C<3>
+=item * C<Google::Cloud::Recommender::V1::Insight::InsightStateInfo::State::DISMISSED> => C<3>
 
 =back
 

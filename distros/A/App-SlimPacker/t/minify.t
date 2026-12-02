@@ -512,13 +512,17 @@ print "$_";};
     like $out, qr/sub [a-z]\{/, 'subs still renamed';
 }
 
-# ── process: rename_subs consistent for qualified names and code-refs ─────
+# ── process: rename_subs freezes names that resolve outside the file ──────
+# \&App::X::do_it reaches into a package this file never declares (the
+# Carp::croak shape), so do_it keeps its name everywhere; helper resolves
+# locally and still renames.
 {
     my $src = q{my $r = \&App::X::do_it; sub App::Y::helper { 1 } my $y = \&helper; print $r->(), $y->(); sub do_it { sub helper { 3 } helper() }};
     my $out = process($src, rename_subs => 1);
-    unlike $out, qr/do_it/, 'qualified def+call renamed';
-    unlike $out, qr/helper/, '&code-ref and def renamed';
-    like $out, qr/\\&[A-Za-z_:]*[a-z]\b/, 'code-ref tail shortened';
+    like $out, qr/\\&App::X::do_it/, 'ref into an undeclared package kept';
+    like $out, qr/sub do_it\{/,      'its local definition kept in step';
+    unlike $out, qr/helper/,         'locally resolved name still renamed';
+    like $out, qr/\\&[a-z]\b/,       'its code-ref shortened';
 }
 
 # ── process: rename_subs bareword calls in term position ──────────────────

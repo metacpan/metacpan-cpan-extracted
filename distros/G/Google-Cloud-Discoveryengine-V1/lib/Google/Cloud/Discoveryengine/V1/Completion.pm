@@ -95,7 +95,15 @@ EOF
     # Field: block_phrase Type: 9 ()
     # Field: match_operator Type: 14 (.google.cloud.discoveryengine.v1.SuggestionDenyListEntry.MatchOperator)
 
-# Enum: SuggestionDenyListEntry::MatchOperator
+# Enum: Google::Cloud::Discoveryengine::V1::Completion::SuggestionDenyListEntry::MatchOperator
+{
+    package Google::Cloud::Discoveryengine::V1::Completion::SuggestionDenyListEntry::MatchOperator;
+    use constant {
+        MATCH_OPERATOR_UNSPECIFIED => 0,
+        EXACT_MATCH => 1,
+        CONTAINS => 2,
+    };
+}
 our $SuggestionDenyListEntry_MATCH_OPERATOR_UNSPECIFIED = 0;
 our $SuggestionDenyListEntry_EXACT_MATCH = 1;
 our $SuggestionDenyListEntry_CONTAINS = 2;
@@ -174,15 +182,17 @@ exact phrase, or block any suggestions containing this phrase.
 
 =back
 
-=head3 Enum: SuggestionDenyListEntry::MatchOperator
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Completion::SuggestionDenyListEntry::MatchOperator
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Completion::SuggestionDenyListEntry::MatchOperator> (e.g. C<Google::Cloud::Discoveryengine::V1::Completion::SuggestionDenyListEntry::MatchOperator::MATCH_OPERATOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MATCH_OPERATOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Completion::SuggestionDenyListEntry::MatchOperator::MATCH_OPERATOR_UNSPECIFIED> => C<0>
 
-=item * C<EXACT_MATCH> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Completion::SuggestionDenyListEntry::MatchOperator::EXACT_MATCH> => C<1>
 
-=item * C<CONTAINS> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Completion::SuggestionDenyListEntry::MatchOperator::CONTAINS> => C<2>
 
 =back
 

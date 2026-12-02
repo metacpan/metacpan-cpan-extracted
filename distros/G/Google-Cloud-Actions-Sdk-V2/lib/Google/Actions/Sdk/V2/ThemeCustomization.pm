@@ -92,7 +92,15 @@ EOF
     # Field: landscape_background_image Type: 9 ()
     # Field: portrait_background_image Type: 9 ()
 
-# Enum: ThemeCustomization::ImageCornerStyle
+# Enum: Google::Actions::Sdk::V2::ThemeCustomization::ThemeCustomization::ImageCornerStyle
+{
+    package Google::Actions::Sdk::V2::ThemeCustomization::ThemeCustomization::ImageCornerStyle;
+    use constant {
+        IMAGE_CORNER_STYLE_UNSPECIFIED => 0,
+        CURVED => 1,
+        ANGLED => 2,
+    };
+}
 our $ThemeCustomization_IMAGE_CORNER_STYLE_UNSPECIFIED = 0;
 our $ThemeCustomization_CURVED = 1;
 our $ThemeCustomization_ANGLED = 2;
@@ -212,15 +220,17 @@ could be used.
 
 =back
 
-=head3 Enum: ThemeCustomization::ImageCornerStyle
+=head3 Enum: Google::Actions::Sdk::V2::ThemeCustomization::ThemeCustomization::ImageCornerStyle
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::ThemeCustomization::ThemeCustomization::ImageCornerStyle> (e.g. C<Google::Actions::Sdk::V2::ThemeCustomization::ThemeCustomization::ImageCornerStyle::IMAGE_CORNER_STYLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IMAGE_CORNER_STYLE_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::ThemeCustomization::ThemeCustomization::ImageCornerStyle::IMAGE_CORNER_STYLE_UNSPECIFIED> => C<0>
 
-=item * C<CURVED> => C<1>
+=item * C<Google::Actions::Sdk::V2::ThemeCustomization::ThemeCustomization::ImageCornerStyle::CURVED> => C<1>
 
-=item * C<ANGLED> => C<2>
+=item * C<Google::Actions::Sdk::V2::ThemeCustomization::ThemeCustomization::ImageCornerStyle::ANGLED> => C<2>
 
 =back
 

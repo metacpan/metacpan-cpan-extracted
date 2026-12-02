@@ -10,15 +10,15 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Cloud::Osconfig::Agentendpoint::V1::PatchJobs;
 use Google::Cloud::Osconfig::Agentendpoint::V1::ConfigCommon;
-use Google::Cloud::Osconfig::Agentendpoint::V1::OsPolicy;
+use Google::Cloud::Osconfig::Agentendpoint::V1::PatchJobs;
 use Google::Cloud::Osconfig::Agentendpoint::V1::VmInventory;
+use Google::Cloud::Osconfig::Agentendpoint::V1::OsPolicy;
 use Google::Cloud::Osconfig::Agentendpoint::V1::Inventory;
 use Google::Cloud::Osconfig::Agentendpoint::V1::Tasks;
 use Google::Cloud::Osconfig::Agentendpoint::V1::Agentendpoint;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

@@ -158,7 +158,17 @@ EOF
     # Field: state_reason Type: 9 ()
     # Field: restore_channel Type: 9 ()
 
-# Enum: RestorePlan::State
+# Enum: Google::Cloud::Gkebackup::V1::RestorePlan::RestorePlan::State
+{
+    package Google::Cloud::Gkebackup::V1::RestorePlan::RestorePlan::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CLUSTER_PENDING => 1,
+        READY => 2,
+        FAILED => 3,
+        DELETING => 4,
+    };
+}
 our $RestorePlan_STATE_UNSPECIFIED = 0;
 our $RestorePlan_CLUSTER_PENDING = 1;
 our $RestorePlan_READY = 2;
@@ -322,19 +332,21 @@ different project than the RestorePlan. Format:
 
 =back
 
-=head3 Enum: RestorePlan::State
+=head3 Enum: Google::Cloud::Gkebackup::V1::RestorePlan::RestorePlan::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::V1::RestorePlan::RestorePlan::State> (e.g. C<Google::Cloud::Gkebackup::V1::RestorePlan::RestorePlan::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::V1::RestorePlan::RestorePlan::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CLUSTER_PENDING> => C<1>
+=item * C<Google::Cloud::Gkebackup::V1::RestorePlan::RestorePlan::State::CLUSTER_PENDING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Gkebackup::V1::RestorePlan::RestorePlan::State::READY> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Gkebackup::V1::RestorePlan::RestorePlan::State::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Gkebackup::V1::RestorePlan::RestorePlan::State::DELETING> => C<4>
 
 =back
 

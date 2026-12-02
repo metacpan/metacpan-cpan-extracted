@@ -6,6 +6,9 @@ port:
 note_on:
     min: 56
     max: 79
+key_after_touch:
+    min: 0
+    max: 127
 control_change:
   - number: 0
     note: "Bank Select"

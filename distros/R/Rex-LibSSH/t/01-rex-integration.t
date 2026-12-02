@@ -40,7 +40,9 @@ chomp $out;
 is $out, 'hello', 'run echo works';
 
 # --- is_file / is_dir ---
-ok  is_file('/etc/hostname'),        'is_file /etc/hostname';
+my $isfile = "/tmp/rex-libssh-isfile-$$";
+file $isfile, content => "present\n";
+ok  is_file($isfile),                'is_file on a file the test wrote';
 ok  is_dir('/tmp'),                  'is_dir /tmp';
 ok !is_file('/nonexistent/path/x'),  'is_file returns false for nonexistent';
 
@@ -59,10 +61,11 @@ is $got, 'hello libssh', 'file write + cat';
 run "rm -f '$tmpfile'";
 
 # --- stat ---
-my %st = stat('/etc/hostname');
+my %st = stat($isfile);
 ok $st{size} > 0,       'stat: size > 0';
 ok defined $st{uid},    'stat: uid defined';
 ok defined $st{mode},   'stat: mode defined';
+run "rm -f '$isfile'";
 
 # --- upload + download ---
 my $dir = tempdir(CLEANUP => 1);

@@ -465,6 +465,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Datastore::Admin::V1::DatastoreAdmin::OperationType ===
+{
+    package Google::Datastore::Admin::V1::DatastoreAdmin::OperationType;
+    use constant {
+        OPERATION_TYPE_UNSPECIFIED => 0,
+        EXPORT_ENTITIES => 1,
+        IMPORT_ENTITIES => 2,
+        CREATE_INDEX => 3,
+        DELETE_INDEX => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata ===
@@ -475,7 +487,20 @@ EOF
     # Field: labels Type: 11 (.google.datastore.admin.v1.CommonMetadata.LabelsEntry)
     # Field: state Type: 14 (.google.datastore.admin.v1.CommonMetadata.State)
 
-# Enum: CommonMetadata::State
+# Enum: Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State
+{
+    package Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        INITIALIZING => 1,
+        PROCESSING => 2,
+        CANCELLING => 3,
+        FINALIZING => 4,
+        SUCCESSFUL => 5,
+        FAILED => 6,
+        CANCELLED => 7,
+    };
+}
 our $CommonMetadata_STATE_UNSPECIFIED = 0;
 our $CommonMetadata_INITIALIZING = 1;
 our $CommonMetadata_PROCESSING = 2;
@@ -569,22 +594,6 @@ our $CommonMetadata_CANCELLED = 7;
 
 # === Service Client: Google::Datastore::Admin::V1::DatastoreAdmin::DatastoreAdminClient ===
 package Google::Datastore::Admin::V1::DatastoreAdmin::DatastoreAdminClient;
-
-=pod
-
-=head2 Service Client: Google::Datastore::Admin::V1::DatastoreAdmin::DatastoreAdminClient
-
-Client stub representing the remote C<DatastoreAdmin> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<datastore.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -714,11 +723,82 @@ Google::Datastore::Admin::V1::DatastoreAdmin - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Datastore::Admin::V1::DatastoreAdmin::DatastoreAdminClient->new();
+    my $resp   = $client->export_entities($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/datastore/admin/v1/datastore_admin.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Datastore::Admin::V1::DatastoreAdmin::DatastoreAdminClient
+
+gRPC client stub for C<google.datastore.admin.v1.DatastoreAdmin> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Datastore::Admin::V1::DatastoreAdmin::DatastoreAdminClient->new(
+        target      => 'datastore.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<export_entities>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.admin.v1.DatastoreAdmin.ExportEntities>.
+Accepts a C<Google::Datastore::Admin::V1::DatastoreAdmin::ExportEntitiesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_entities>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.admin.v1.DatastoreAdmin.ImportEntities>.
+Accepts a C<Google::Datastore::Admin::V1::DatastoreAdmin::ImportEntitiesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.admin.v1.DatastoreAdmin.CreateIndex>.
+Accepts a C<Google::Datastore::Admin::V1::DatastoreAdmin::CreateIndexRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.admin.v1.DatastoreAdmin.DeleteIndex>.
+Accepts a C<Google::Datastore::Admin::V1::DatastoreAdmin::DeleteIndexRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.admin.v1.DatastoreAdmin.GetIndex>.
+Accepts a C<Google::Datastore::Admin::V1::DatastoreAdmin::GetIndexRequest> object (or hashref) and returns a C<Google::Datastore::Admin::V1::Index::Index> object.
+
+=item * B<list_indexes>( $request | \%args )
+
+Invokes gRPC RPC C<google.datastore.admin.v1.DatastoreAdmin.ListIndexes>.
+Accepts a C<Google::Datastore::Admin::V1::DatastoreAdmin::ListIndexesRequest> object (or hashref) and returns a C<Google::Datastore::Admin::V1::DatastoreAdmin::ListIndexesResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Datastore::Admin::V1::DatastoreAdmin::OperationType
+
+Enum values are exposed as constants in C<Google::Datastore::Admin::V1::DatastoreAdmin::OperationType> (e.g. C<Google::Datastore::Admin::V1::DatastoreAdmin::OperationType::OPERATION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::OperationType::OPERATION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::OperationType::EXPORT_ENTITIES> => C<1>
+
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::OperationType::IMPORT_ENTITIES> => C<2>
+
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::OperationType::CREATE_INDEX> => C<3>
+
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::OperationType::DELETE_INDEX> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -766,25 +846,27 @@ The current state of the Operation.
 
 =back
 
-=head3 Enum: CommonMetadata::State
+=head3 Enum: Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State
+
+Enum values are exposed as constants in C<Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State> (e.g. C<Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<INITIALIZING> => C<1>
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State::INITIALIZING> => C<1>
 
-=item * C<PROCESSING> => C<2>
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State::PROCESSING> => C<2>
 
-=item * C<CANCELLING> => C<3>
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State::CANCELLING> => C<3>
 
-=item * C<FINALIZING> => C<4>
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State::FINALIZING> => C<4>
 
-=item * C<SUCCESSFUL> => C<5>
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State::SUCCESSFUL> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State::FAILED> => C<6>
 
-=item * C<CANCELLED> => C<7>
+=item * C<Google::Datastore::Admin::V1::DatastoreAdmin::CommonMetadata::State::CANCELLED> => C<7>
 
 =back
 

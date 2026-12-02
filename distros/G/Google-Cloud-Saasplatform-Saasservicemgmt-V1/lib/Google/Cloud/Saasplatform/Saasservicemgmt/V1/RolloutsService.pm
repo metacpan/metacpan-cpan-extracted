@@ -501,22 +501,6 @@ EOF
 # === Service Client: Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::SaasRolloutsClient ===
 package Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::SaasRolloutsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::SaasRolloutsClient
-
-Client stub representing the remote C<SaasRollouts> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<saasplatform.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -697,11 +681,82 @@ Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService - Compiled Pro
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::SaasRolloutsClient->new();
+    my $resp   = $client->list_rollouts($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/saasplatform/saasservicemgmt/v1/rollouts_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::SaasRolloutsClient
+
+gRPC client stub for C<google.cloud.saasplatform.saasservicemgmt.v1.SaasRollouts> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::SaasRolloutsClient->new(
+        target      => 'saasplatform.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_rollouts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasRollouts.ListRollouts>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::ListRolloutsRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::ListRolloutsResponse> object.
+
+=item * B<get_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasRollouts.GetRollout>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::GetRolloutRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout> object.
+
+=item * B<create_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasRollouts.CreateRollout>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::CreateRolloutRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout> object.
+
+=item * B<update_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasRollouts.UpdateRollout>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::UpdateRolloutRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout> object.
+
+=item * B<delete_rollout>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasRollouts.DeleteRollout>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::DeleteRolloutRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_rollout_kinds>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasRollouts.ListRolloutKinds>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::ListRolloutKindsRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::ListRolloutKindsResponse> object.
+
+=item * B<get_rollout_kind>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasRollouts.GetRolloutKind>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::GetRolloutKindRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutKind> object.
+
+=item * B<create_rollout_kind>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasRollouts.CreateRolloutKind>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::CreateRolloutKindRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutKind> object.
+
+=item * B<update_rollout_kind>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasRollouts.UpdateRolloutKind>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::UpdateRolloutKindRequest> object (or hashref) and returns a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutKind> object.
+
+=item * B<delete_rollout_kind>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.saasplatform.saasservicemgmt.v1.SaasRollouts.DeleteRolloutKind>.
+Accepts a C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsService::DeleteRolloutKindRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -1,6 +1,6 @@
 package Kubernetes::Comb::Client::Async;
 # ABSTRACT: Asynchronous Comb client on Net::Async::Kubernetes
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 use Moo;
 with 'Kubernetes::Comb::Role::Client';
@@ -113,7 +113,7 @@ Kubernetes::Comb::Client::Async - Asynchronous Comb client on Net::Async::Kubern
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

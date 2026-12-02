@@ -315,6 +315,39 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Appengine::V1::AppYaml::AuthFailAction ===
+{
+    package Google::Appengine::V1::AppYaml::AuthFailAction;
+    use constant {
+        AUTH_FAIL_ACTION_UNSPECIFIED => 0,
+        AUTH_FAIL_ACTION_REDIRECT => 1,
+        AUTH_FAIL_ACTION_UNAUTHORIZED => 2,
+    };
+}
+
+# === Enum: Google::Appengine::V1::AppYaml::LoginRequirement ===
+{
+    package Google::Appengine::V1::AppYaml::LoginRequirement;
+    use constant {
+        LOGIN_UNSPECIFIED => 0,
+        LOGIN_OPTIONAL => 1,
+        LOGIN_ADMIN => 2,
+        LOGIN_REQUIRED => 3,
+    };
+}
+
+# === Enum: Google::Appengine::V1::AppYaml::SecurityLevel ===
+{
+    package Google::Appengine::V1::AppYaml::SecurityLevel;
+    use constant {
+        SECURE_UNSPECIFIED => 0,
+        SECURE_DEFAULT => 0,
+        SECURE_NEVER => 1,
+        SECURE_OPTIONAL => 2,
+        SECURE_ALWAYS => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Appengine::V1::AppYaml::ApiConfigHandler ===
@@ -331,7 +364,17 @@ EOF
     # Field: static_file Type: 9 ()
     # Field: mime_type Type: 9 ()
 
-# Enum: ErrorHandler::ErrorCode
+# Enum: Google::Appengine::V1::AppYaml::ErrorHandler::ErrorCode
+{
+    package Google::Appengine::V1::AppYaml::ErrorHandler::ErrorCode;
+    use constant {
+        ERROR_CODE_UNSPECIFIED => 0,
+        ERROR_CODE_DEFAULT => 0,
+        ERROR_CODE_OVER_QUOTA => 1,
+        ERROR_CODE_DOS_API_DENIAL => 2,
+        ERROR_CODE_TIMEOUT => 3,
+    };
+}
 our $ErrorHandler_ERROR_CODE_UNSPECIFIED = 0;
 our $ErrorHandler_ERROR_CODE_DEFAULT = 0;
 our $ErrorHandler_ERROR_CODE_OVER_QUOTA = 1;
@@ -349,7 +392,17 @@ our $ErrorHandler_ERROR_CODE_TIMEOUT = 3;
     # Field: auth_fail_action Type: 14 (.google.appengine.v1.AuthFailAction)
     # Field: redirect_http_response_code Type: 14 (.google.appengine.v1.UrlMap.RedirectHttpResponseCode)
 
-# Enum: UrlMap::RedirectHttpResponseCode
+# Enum: Google::Appengine::V1::AppYaml::UrlMap::RedirectHttpResponseCode
+{
+    package Google::Appengine::V1::AppYaml::UrlMap::RedirectHttpResponseCode;
+    use constant {
+        REDIRECT_HTTP_RESPONSE_CODE_UNSPECIFIED => 0,
+        REDIRECT_HTTP_RESPONSE_CODE_301 => 1,
+        REDIRECT_HTTP_RESPONSE_CODE_302 => 2,
+        REDIRECT_HTTP_RESPONSE_CODE_303 => 3,
+        REDIRECT_HTTP_RESPONSE_CODE_307 => 4,
+    };
+}
 our $UrlMap_REDIRECT_HTTP_RESPONSE_CODE_UNSPECIFIED = 0;
 our $UrlMap_REDIRECT_HTTP_RESPONSE_CODE_301 = 1;
 our $UrlMap_REDIRECT_HTTP_RESPONSE_CODE_302 = 2;
@@ -446,6 +499,56 @@ Auto-generated L<Protobuf> message classes compiled from C<google/appengine/v1/a
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Appengine::V1::AppYaml::AuthFailAction
+
+Enum values are exposed as constants in C<Google::Appengine::V1::AppYaml::AuthFailAction> (e.g. C<Google::Appengine::V1::AppYaml::AuthFailAction::AUTH_FAIL_ACTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Appengine::V1::AppYaml::AuthFailAction::AUTH_FAIL_ACTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Appengine::V1::AppYaml::AuthFailAction::AUTH_FAIL_ACTION_REDIRECT> => C<1>
+
+=item * C<Google::Appengine::V1::AppYaml::AuthFailAction::AUTH_FAIL_ACTION_UNAUTHORIZED> => C<2>
+
+=back
+
+=head2 Google::Appengine::V1::AppYaml::LoginRequirement
+
+Enum values are exposed as constants in C<Google::Appengine::V1::AppYaml::LoginRequirement> (e.g. C<Google::Appengine::V1::AppYaml::LoginRequirement::LOGIN_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Appengine::V1::AppYaml::LoginRequirement::LOGIN_UNSPECIFIED> => C<0>
+
+=item * C<Google::Appengine::V1::AppYaml::LoginRequirement::LOGIN_OPTIONAL> => C<1>
+
+=item * C<Google::Appengine::V1::AppYaml::LoginRequirement::LOGIN_ADMIN> => C<2>
+
+=item * C<Google::Appengine::V1::AppYaml::LoginRequirement::LOGIN_REQUIRED> => C<3>
+
+=back
+
+=head2 Google::Appengine::V1::AppYaml::SecurityLevel
+
+Enum values are exposed as constants in C<Google::Appengine::V1::AppYaml::SecurityLevel> (e.g. C<Google::Appengine::V1::AppYaml::SecurityLevel::SECURE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Appengine::V1::AppYaml::SecurityLevel::SECURE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Appengine::V1::AppYaml::SecurityLevel::SECURE_DEFAULT> => C<0>
+
+=item * C<Google::Appengine::V1::AppYaml::SecurityLevel::SECURE_NEVER> => C<1>
+
+=item * C<Google::Appengine::V1::AppYaml::SecurityLevel::SECURE_OPTIONAL> => C<2>
+
+=item * C<Google::Appengine::V1::AppYaml::SecurityLevel::SECURE_ALWAYS> => C<3>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Appengine::V1::AppYaml::ApiConfigHandler
@@ -523,19 +626,21 @@ MIME type of file. Defaults to `text/html`.
 
 =back
 
-=head3 Enum: ErrorHandler::ErrorCode
+=head3 Enum: Google::Appengine::V1::AppYaml::ErrorHandler::ErrorCode
+
+Enum values are exposed as constants in C<Google::Appengine::V1::AppYaml::ErrorHandler::ErrorCode> (e.g. C<Google::Appengine::V1::AppYaml::ErrorHandler::ErrorCode::ERROR_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Appengine::V1::AppYaml::ErrorHandler::ErrorCode::ERROR_CODE_UNSPECIFIED> => C<0>
 
-=item * C<ERROR_CODE_DEFAULT> => C<0>
+=item * C<Google::Appengine::V1::AppYaml::ErrorHandler::ErrorCode::ERROR_CODE_DEFAULT> => C<0>
 
-=item * C<ERROR_CODE_OVER_QUOTA> => C<1>
+=item * C<Google::Appengine::V1::AppYaml::ErrorHandler::ErrorCode::ERROR_CODE_OVER_QUOTA> => C<1>
 
-=item * C<ERROR_CODE_DOS_API_DENIAL> => C<2>
+=item * C<Google::Appengine::V1::AppYaml::ErrorHandler::ErrorCode::ERROR_CODE_DOS_API_DENIAL> => C<2>
 
-=item * C<ERROR_CODE_TIMEOUT> => C<3>
+=item * C<Google::Appengine::V1::AppYaml::ErrorHandler::ErrorCode::ERROR_CODE_TIMEOUT> => C<3>
 
 =back
 
@@ -609,19 +714,21 @@ Defaults to `302`.
 
 =back
 
-=head3 Enum: UrlMap::RedirectHttpResponseCode
+=head3 Enum: Google::Appengine::V1::AppYaml::UrlMap::RedirectHttpResponseCode
+
+Enum values are exposed as constants in C<Google::Appengine::V1::AppYaml::UrlMap::RedirectHttpResponseCode> (e.g. C<Google::Appengine::V1::AppYaml::UrlMap::RedirectHttpResponseCode::REDIRECT_HTTP_RESPONSE_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REDIRECT_HTTP_RESPONSE_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Appengine::V1::AppYaml::UrlMap::RedirectHttpResponseCode::REDIRECT_HTTP_RESPONSE_CODE_UNSPECIFIED> => C<0>
 
-=item * C<REDIRECT_HTTP_RESPONSE_CODE_301> => C<1>
+=item * C<Google::Appengine::V1::AppYaml::UrlMap::RedirectHttpResponseCode::REDIRECT_HTTP_RESPONSE_CODE_301> => C<1>
 
-=item * C<REDIRECT_HTTP_RESPONSE_CODE_302> => C<2>
+=item * C<Google::Appengine::V1::AppYaml::UrlMap::RedirectHttpResponseCode::REDIRECT_HTTP_RESPONSE_CODE_302> => C<2>
 
-=item * C<REDIRECT_HTTP_RESPONSE_CODE_303> => C<3>
+=item * C<Google::Appengine::V1::AppYaml::UrlMap::RedirectHttpResponseCode::REDIRECT_HTTP_RESPONSE_CODE_303> => C<3>
 
-=item * C<REDIRECT_HTTP_RESPONSE_CODE_307> => C<4>
+=item * C<Google::Appengine::V1::AppYaml::UrlMap::RedirectHttpResponseCode::REDIRECT_HTTP_RESPONSE_CODE_307> => C<4>
 
 =back
 

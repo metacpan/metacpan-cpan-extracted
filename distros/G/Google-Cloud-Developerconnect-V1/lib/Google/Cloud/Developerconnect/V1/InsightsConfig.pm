@@ -639,7 +639,16 @@ EOF
     # Field: reconciling Type: 8 ()
     # Field: errors Type: 11 (.google.rpc.Status)
 
-# Enum: InsightsConfig::State
+# Enum: Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfig::State
+{
+    package Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 5,
+        COMPLETE => 3,
+        ERROR => 4,
+    };
+}
 our $InsightsConfig_STATE_UNSPECIFIED = 0;
 our $InsightsConfig_PENDING = 5;
 our $InsightsConfig_COMPLETE = 3;
@@ -658,7 +667,15 @@ our $InsightsConfig_ERROR = 4;
     # Field: uri Type: 9 ()
     # Field: state Type: 14 (.google.cloud.developerconnect.v1.RuntimeConfig.State)
 
-# Enum: RuntimeConfig::State
+# Enum: Google::Cloud::Developerconnect::V1::InsightsConfig::RuntimeConfig::State
+{
+    package Google::Cloud::Developerconnect::V1::InsightsConfig::RuntimeConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        LINKED => 1,
+        UNLINKED => 2,
+    };
+}
 our $RuntimeConfig_STATE_UNSPECIFIED = 0;
 our $RuntimeConfig_LINKED = 1;
 our $RuntimeConfig_UNLINKED = 2;
@@ -711,7 +728,15 @@ our $RuntimeConfig_UNLINKED = 2;
     # Field: deploy_time Type: 11 (.google.protobuf.Timestamp)
     # Field: undeploy_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: DeploymentEvent::State
+# Enum: Google::Cloud::Developerconnect::V1::InsightsConfig::DeploymentEvent::State
+{
+    package Google::Cloud::Developerconnect::V1::InsightsConfig::DeploymentEvent::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STATE_ACTIVE => 1,
+        STATE_INACTIVE => 2,
+    };
+}
 our $DeploymentEvent_STATE_UNSPECIFIED = 0;
 our $DeploymentEvent_STATE_ACTIVE = 1;
 our $DeploymentEvent_STATE_INACTIVE = 2;
@@ -783,22 +808,6 @@ our $DeploymentEvent_STATE_INACTIVE = 2;
 
 # === Service Client: Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfigServiceClient ===
 package Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfigServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfigServiceClient
-
-Client stub representing the remote C<InsightsConfigService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<developerconnect.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -941,11 +950,67 @@ Google::Cloud::Developerconnect::V1::InsightsConfig - Compiled Protocol Buffers 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfigServiceClient->new();
+    my $resp   = $client->list_insights_configs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/developerconnect/v1/insights_config.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfigServiceClient
+
+gRPC client stub for C<google.cloud.developerconnect.v1.InsightsConfigService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfigServiceClient->new(
+        target      => 'developerconnect.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_insights_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.InsightsConfigService.ListInsightsConfigs>.
+Accepts a C<Google::Cloud::Developerconnect::V1::InsightsConfig::ListInsightsConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::InsightsConfig::ListInsightsConfigsResponse> object.
+
+=item * B<create_insights_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.InsightsConfigService.CreateInsightsConfig>.
+Accepts a C<Google::Cloud::Developerconnect::V1::InsightsConfig::CreateInsightsConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_insights_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.InsightsConfigService.GetInsightsConfig>.
+Accepts a C<Google::Cloud::Developerconnect::V1::InsightsConfig::GetInsightsConfigRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfig> object.
+
+=item * B<update_insights_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.InsightsConfigService.UpdateInsightsConfig>.
+Accepts a C<Google::Cloud::Developerconnect::V1::InsightsConfig::UpdateInsightsConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_insights_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.InsightsConfigService.DeleteInsightsConfig>.
+Accepts a C<Google::Cloud::Developerconnect::V1::InsightsConfig::DeleteInsightsConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_deployment_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.InsightsConfigService.GetDeploymentEvent>.
+Accepts a C<Google::Cloud::Developerconnect::V1::InsightsConfig::GetDeploymentEventRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::InsightsConfig::DeploymentEvent> object.
+
+=item * B<list_deployment_events>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.developerconnect.v1.InsightsConfigService.ListDeploymentEvents>.
+Accepts a C<Google::Cloud::Developerconnect::V1::InsightsConfig::ListDeploymentEventsRequest> object (or hashref) and returns a C<Google::Cloud::Developerconnect::V1::InsightsConfig::ListDeploymentEventsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1049,17 +1114,19 @@ application. Please grant permissions to the P4SA.
 
 =back
 
-=head3 Enum: InsightsConfig::State
+=head3 Enum: Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfig::State> (e.g. C<Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<5>
+=item * C<Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfig::State::PENDING> => C<5>
 
-=item * C<COMPLETE> => C<3>
+=item * C<Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfig::State::COMPLETE> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Developerconnect::V1::InsightsConfig::InsightsConfig::State::ERROR> => C<4>
 
 =back
 
@@ -1133,15 +1200,17 @@ Output only. The state of the Runtime.
 
 =back
 
-=head3 Enum: RuntimeConfig::State
+=head3 Enum: Google::Cloud::Developerconnect::V1::InsightsConfig::RuntimeConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Developerconnect::V1::InsightsConfig::RuntimeConfig::State> (e.g. C<Google::Cloud::Developerconnect::V1::InsightsConfig::RuntimeConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Developerconnect::V1::InsightsConfig::RuntimeConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<LINKED> => C<1>
+=item * C<Google::Cloud::Developerconnect::V1::InsightsConfig::RuntimeConfig::State::LINKED> => C<1>
 
-=item * C<UNLINKED> => C<2>
+=item * C<Google::Cloud::Developerconnect::V1::InsightsConfig::RuntimeConfig::State::UNLINKED> => C<2>
 
 =back
 
@@ -1412,15 +1481,17 @@ empty.
 
 =back
 
-=head3 Enum: DeploymentEvent::State
+=head3 Enum: Google::Cloud::Developerconnect::V1::InsightsConfig::DeploymentEvent::State
+
+Enum values are exposed as constants in C<Google::Cloud::Developerconnect::V1::InsightsConfig::DeploymentEvent::State> (e.g. C<Google::Cloud::Developerconnect::V1::InsightsConfig::DeploymentEvent::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Developerconnect::V1::InsightsConfig::DeploymentEvent::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STATE_ACTIVE> => C<1>
+=item * C<Google::Cloud::Developerconnect::V1::InsightsConfig::DeploymentEvent::State::STATE_ACTIVE> => C<1>
 
-=item * C<STATE_INACTIVE> => C<2>
+=item * C<Google::Cloud::Developerconnect::V1::InsightsConfig::DeploymentEvent::State::STATE_INACTIVE> => C<2>
 
 =back
 

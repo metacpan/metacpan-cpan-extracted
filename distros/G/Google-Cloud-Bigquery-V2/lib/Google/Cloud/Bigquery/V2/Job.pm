@@ -1098,13 +1098,33 @@ EOF
     # Field: state_filter Type: 14 (.google.cloud.bigquery.v2.ListJobsRequest.StateFilter)
     # Field: parent_job_id Type: 9 ()
 
-# Enum: ListJobsRequest::Projection
+# Enum: Google::Cloud::Bigquery::V2::Job::ListJobsRequest::Projection
+{
+    package Google::Cloud::Bigquery::V2::Job::ListJobsRequest::Projection;
+    use constant {
+        minimal => 0,
+        MINIMAL => 0,
+        full => 1,
+        FULL => 1,
+    };
+}
 our $ListJobsRequest_minimal = 0;
 our $ListJobsRequest_MINIMAL = 0;
 our $ListJobsRequest_full = 1;
 our $ListJobsRequest_FULL = 1;
 
-# Enum: ListJobsRequest::StateFilter
+# Enum: Google::Cloud::Bigquery::V2::Job::ListJobsRequest::StateFilter
+{
+    package Google::Cloud::Bigquery::V2::Job::ListJobsRequest::StateFilter;
+    use constant {
+        done => 0,
+        DONE => 0,
+        pending => 1,
+        PENDING => 1,
+        running => 2,
+        RUNNING => 2,
+    };
+}
 our $ListJobsRequest_done = 0;
 our $ListJobsRequest_DONE = 0;
 our $ListJobsRequest_pending = 1;
@@ -1192,12 +1212,28 @@ our $ListJobsRequest_RUNNING = 2;
     # Field: query_results_format Type: 14 (.google.cloud.bigquery.v2.QueryRequest.QueryResultsFormat)
     # Field: arrow_serialization_options Type: 11 (.google.cloud.bigquery.v2.ArrowSerializationOptions)
 
-# Enum: QueryRequest::JobCreationMode
+# Enum: Google::Cloud::Bigquery::V2::Job::QueryRequest::JobCreationMode
+{
+    package Google::Cloud::Bigquery::V2::Job::QueryRequest::JobCreationMode;
+    use constant {
+        JOB_CREATION_MODE_UNSPECIFIED => 0,
+        JOB_CREATION_REQUIRED => 1,
+        JOB_CREATION_OPTIONAL => 2,
+    };
+}
 our $QueryRequest_JOB_CREATION_MODE_UNSPECIFIED = 0;
 our $QueryRequest_JOB_CREATION_REQUIRED = 1;
 our $QueryRequest_JOB_CREATION_OPTIONAL = 2;
 
-# Enum: QueryRequest::QueryResultsFormat
+# Enum: Google::Cloud::Bigquery::V2::Job::QueryRequest::QueryResultsFormat
+{
+    package Google::Cloud::Bigquery::V2::Job::QueryRequest::QueryResultsFormat;
+    use constant {
+        QUERY_RESULTS_FORMAT_UNSPECIFIED => 0,
+        STRUCT_ENCODING => 1,
+        ARROW => 2,
+    };
+}
 our $QueryRequest_QUERY_RESULTS_FORMAT_UNSPECIFIED = 0;
 our $QueryRequest_STRUCT_ENCODING = 1;
 our $QueryRequest_ARROW = 2;
@@ -1232,22 +1268,6 @@ our $QueryRequest_ARROW = 2;
 
 # === Service Client: Google::Cloud::Bigquery::V2::Job::JobServiceClient ===
 package Google::Cloud::Bigquery::V2::Job::JobServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::V2::Job::JobServiceClient
-
-Client stub representing the remote C<JobService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1390,11 +1410,67 @@ Google::Cloud::Bigquery::V2::Job - Compiled Protocol Buffers messages for google
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::V2::Job::JobServiceClient->new();
+    my $resp   = $client->cancel_job($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/v2/job.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::V2::Job::JobServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.v2.JobService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::V2::Job::JobServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<cancel_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.JobService.CancelJob>.
+Accepts a C<Google::Cloud::Bigquery::V2::Job::CancelJobRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Job::JobCancelResponse> object.
+
+=item * B<get_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.JobService.GetJob>.
+Accepts a C<Google::Cloud::Bigquery::V2::Job::GetJobRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Job::Job> object.
+
+=item * B<insert_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.JobService.InsertJob>.
+Accepts a C<Google::Cloud::Bigquery::V2::Job::InsertJobRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Job::Job> object.
+
+=item * B<delete_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.JobService.DeleteJob>.
+Accepts a C<Google::Cloud::Bigquery::V2::Job::DeleteJobRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.JobService.ListJobs>.
+Accepts a C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Job::JobList> object.
+
+=item * B<get_query_results>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.JobService.GetQueryResults>.
+Accepts a C<Google::Cloud::Bigquery::V2::Job::GetQueryResultsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Job::GetQueryResultsResponse> object.
+
+=item * B<query>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.JobService.Query>.
+Accepts a C<Google::Cloud::Bigquery::V2::Job::PostQueryRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Job::QueryResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1712,35 +1788,39 @@ top-level jobs.
 
 =back
 
-=head3 Enum: ListJobsRequest::Projection
+=head3 Enum: Google::Cloud::Bigquery::V2::Job::ListJobsRequest::Projection
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::Projection> (e.g. C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::Projection::minimal>).
 
 =over 4
 
-=item * C<minimal> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::Projection::minimal> => C<0>
 
-=item * C<MINIMAL> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::Projection::MINIMAL> => C<0>
 
-=item * C<full> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::Projection::full> => C<1>
 
-=item * C<FULL> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::Projection::FULL> => C<1>
 
 =back
 
-=head3 Enum: ListJobsRequest::StateFilter
+=head3 Enum: Google::Cloud::Bigquery::V2::Job::ListJobsRequest::StateFilter
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::StateFilter> (e.g. C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::StateFilter::done>).
 
 =over 4
 
-=item * C<done> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::StateFilter::done> => C<0>
 
-=item * C<DONE> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::StateFilter::DONE> => C<0>
 
-=item * C<pending> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::StateFilter::pending> => C<1>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::StateFilter::PENDING> => C<1>
 
-=item * C<running> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::StateFilter::running> => C<2>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Job::ListJobsRequest::StateFilter::RUNNING> => C<2>
 
 =back
 
@@ -2349,27 +2429,31 @@ Optional. Options specific to the Apache Arrow output format.
 
 =back
 
-=head3 Enum: QueryRequest::JobCreationMode
+=head3 Enum: Google::Cloud::Bigquery::V2::Job::QueryRequest::JobCreationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Job::QueryRequest::JobCreationMode> (e.g. C<Google::Cloud::Bigquery::V2::Job::QueryRequest::JobCreationMode::JOB_CREATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<JOB_CREATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Job::QueryRequest::JobCreationMode::JOB_CREATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<JOB_CREATION_REQUIRED> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Job::QueryRequest::JobCreationMode::JOB_CREATION_REQUIRED> => C<1>
 
-=item * C<JOB_CREATION_OPTIONAL> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Job::QueryRequest::JobCreationMode::JOB_CREATION_OPTIONAL> => C<2>
 
 =back
 
-=head3 Enum: QueryRequest::QueryResultsFormat
+=head3 Enum: Google::Cloud::Bigquery::V2::Job::QueryRequest::QueryResultsFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Job::QueryRequest::QueryResultsFormat> (e.g. C<Google::Cloud::Bigquery::V2::Job::QueryRequest::QueryResultsFormat::QUERY_RESULTS_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<QUERY_RESULTS_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Job::QueryRequest::QueryResultsFormat::QUERY_RESULTS_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<STRUCT_ENCODING> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Job::QueryRequest::QueryResultsFormat::STRUCT_ENCODING> => C<1>
 
-=item * C<ARROW> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Job::QueryRequest::QueryResultsFormat::ARROW> => C<2>
 
 =back
 

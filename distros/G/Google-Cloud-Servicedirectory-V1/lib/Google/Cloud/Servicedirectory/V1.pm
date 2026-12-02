@@ -10,13 +10,13 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Cloud::Servicedirectory::V1::Namespace;
 use Google::Cloud::Servicedirectory::V1::Endpoint;
+use Google::Cloud::Servicedirectory::V1::Namespace;
 use Google::Cloud::Servicedirectory::V1::Service;
-use Google::Cloud::Servicedirectory::V1::LookupService;
 use Google::Cloud::Servicedirectory::V1::RegistrationService;
+use Google::Cloud::Servicedirectory::V1::LookupService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

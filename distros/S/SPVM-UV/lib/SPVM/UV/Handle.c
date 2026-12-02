@@ -34,6 +34,12 @@ static void SPVM__UV__Handle__close_cb(uv_handle_t* uv_handle) {
     }
   }
   
+  env->set_field_object_by_name(env, stack, obj_uv_handle, "close_cb", NULL, &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) {
+    spvm_diag("[Unexpected Error]Setting close_cb to undef failed.");
+    abort();
+  }
+  
   SPVM_OBJ* obj_uv_loop = env->get_field_object_by_name(env, stack, obj_uv_handle, "loop", &error_id, __func__, FILE_NAME, __LINE__);
   if (error_id) {
     spvm_diag("[Unexpected Error]Getting 'loop' field failed.");
@@ -48,6 +54,7 @@ static void SPVM__UV__Handle__close_cb(uv_handle_t* uv_handle) {
     spvm_diag("[Unexpected Error]Calling 'delete_uv_handle' failed.");
     abort();
   }
+  
 }
 
 int32_t SPVM__UV__Handle__get_type(SPVM_ENV* env, SPVM_VALUE* stack) {

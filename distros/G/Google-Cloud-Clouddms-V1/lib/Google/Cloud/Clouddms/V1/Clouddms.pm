@@ -1400,6 +1400,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Clouddms::V1::Clouddms::DatabaseEntityView ===
+{
+    package Google::Cloud::Clouddms::V1::Clouddms::DatabaseEntityView;
+    use constant {
+        DATABASE_ENTITY_VIEW_UNSPECIFIED => 0,
+        DATABASE_ENTITY_VIEW_BASIC => 1,
+        DATABASE_ENTITY_VIEW_FULL => 2,
+        DATABASE_ENTITY_VIEW_ROOT_SUMMARY => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Clouddms::V1::Clouddms::ListMigrationJobsRequest ===
@@ -1683,7 +1694,16 @@ EOF
     # Field: filter Type: 9 ()
     # Field: view Type: 14 (.google.cloud.clouddms.v1.DatabaseEntityView)
 
-# Enum: DescribeDatabaseEntitiesRequest::DBTreeType
+# Enum: Google::Cloud::Clouddms::V1::Clouddms::DescribeDatabaseEntitiesRequest::DBTreeType
+{
+    package Google::Cloud::Clouddms::V1::Clouddms::DescribeDatabaseEntitiesRequest::DBTreeType;
+    use constant {
+        DB_TREE_TYPE_UNSPECIFIED => 0,
+        SOURCE_TREE => 1,
+        DRAFT_TREE => 2,
+        DESTINATION_TREE => 3,
+    };
+}
 our $DescribeDatabaseEntitiesRequest_DB_TREE_TYPE_UNSPECIFIED = 0;
 our $DescribeDatabaseEntitiesRequest_SOURCE_TREE = 1;
 our $DescribeDatabaseEntitiesRequest_DRAFT_TREE = 2;
@@ -1739,22 +1759,6 @@ our $DescribeDatabaseEntitiesRequest_DESTINATION_TREE = 3;
 
 # === Service Client: Google::Cloud::Clouddms::V1::Clouddms::DataMigrationServiceClient ===
 package Google::Cloud::Clouddms::V1::Clouddms::DataMigrationServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Clouddms::V1::Clouddms::DataMigrationServiceClient
-
-Client stub representing the remote C<DataMigrationService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<clouddms.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2339,11 +2343,255 @@ Google::Cloud::Clouddms::V1::Clouddms - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Clouddms::V1::Clouddms::DataMigrationServiceClient->new();
+    my $resp   = $client->list_migration_jobs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/clouddms/v1/clouddms.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Clouddms::V1::Clouddms::DataMigrationServiceClient
+
+gRPC client stub for C<google.cloud.clouddms.v1.DataMigrationService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Clouddms::V1::Clouddms::DataMigrationServiceClient->new(
+        target      => 'clouddms.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_migration_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.ListMigrationJobs>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::ListMigrationJobsRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::Clouddms::ListMigrationJobsResponse> object.
+
+=item * B<get_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.GetMigrationJob>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::GetMigrationJobRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::ClouddmsResources::MigrationJob> object.
+
+=item * B<create_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.CreateMigrationJob>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::CreateMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.UpdateMigrationJob>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::UpdateMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.DeleteMigrationJob>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::DeleteMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.StartMigrationJob>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::StartMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<stop_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.StopMigrationJob>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::StopMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<resume_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.ResumeMigrationJob>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::ResumeMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<promote_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.PromoteMigrationJob>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::PromoteMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<verify_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.VerifyMigrationJob>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::VerifyMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restart_migration_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.RestartMigrationJob>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::RestartMigrationJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_ssh_script>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.GenerateSshScript>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::GenerateSshScriptRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::Clouddms::SshScript> object.
+
+=item * B<generate_tcp_proxy_script>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.GenerateTcpProxyScript>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::GenerateTcpProxyScriptRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::Clouddms::TcpProxyScript> object.
+
+=item * B<list_connection_profiles>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.ListConnectionProfiles>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::ListConnectionProfilesRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::Clouddms::ListConnectionProfilesResponse> object.
+
+=item * B<get_connection_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.GetConnectionProfile>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::GetConnectionProfileRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::ClouddmsResources::ConnectionProfile> object.
+
+=item * B<create_connection_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.CreateConnectionProfile>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::CreateConnectionProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_connection_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.UpdateConnectionProfile>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::UpdateConnectionProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_connection_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.DeleteConnectionProfile>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::DeleteConnectionProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_private_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.CreatePrivateConnection>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::CreatePrivateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_private_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.GetPrivateConnection>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::GetPrivateConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::ClouddmsResources::PrivateConnection> object.
+
+=item * B<list_private_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.ListPrivateConnections>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::ListPrivateConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::Clouddms::ListPrivateConnectionsResponse> object.
+
+=item * B<delete_private_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.DeletePrivateConnection>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::DeletePrivateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_conversion_workspace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.GetConversionWorkspace>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::GetConversionWorkspaceRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ConversionWorkspace> object.
+
+=item * B<list_conversion_workspaces>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.ListConversionWorkspaces>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::ListConversionWorkspacesRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::Clouddms::ListConversionWorkspacesResponse> object.
+
+=item * B<create_conversion_workspace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.CreateConversionWorkspace>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::CreateConversionWorkspaceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_conversion_workspace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.UpdateConversionWorkspace>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::UpdateConversionWorkspaceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_conversion_workspace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.DeleteConversionWorkspace>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::DeleteConversionWorkspaceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_mapping_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.CreateMappingRule>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::CreateMappingRuleRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::MappingRule> object.
+
+=item * B<delete_mapping_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.DeleteMappingRule>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::DeleteMappingRuleRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_mapping_rules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.ListMappingRules>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::ListMappingRulesRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::Clouddms::ListMappingRulesResponse> object.
+
+=item * B<get_mapping_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.GetMappingRule>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::GetMappingRuleRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::MappingRule> object.
+
+=item * B<seed_conversion_workspace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.SeedConversionWorkspace>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::SeedConversionWorkspaceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_mapping_rules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.ImportMappingRules>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::ImportMappingRulesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<convert_conversion_workspace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.ConvertConversionWorkspace>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::ConvertConversionWorkspaceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<commit_conversion_workspace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.CommitConversionWorkspace>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::CommitConversionWorkspaceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<rollback_conversion_workspace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.RollbackConversionWorkspace>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::RollbackConversionWorkspaceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<apply_conversion_workspace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.ApplyConversionWorkspace>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::ApplyConversionWorkspaceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<describe_database_entities>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.DescribeDatabaseEntities>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::DescribeDatabaseEntitiesRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::Clouddms::DescribeDatabaseEntitiesResponse> object.
+
+=item * B<search_background_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.SearchBackgroundJobs>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::SearchBackgroundJobsRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::Clouddms::SearchBackgroundJobsResponse> object.
+
+=item * B<describe_conversion_workspace_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.DescribeConversionWorkspaceRevisions>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::DescribeConversionWorkspaceRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::Clouddms::DescribeConversionWorkspaceRevisionsResponse> object.
+
+=item * B<fetch_static_ips>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.clouddms.v1.DataMigrationService.FetchStaticIps>.
+Accepts a C<Google::Cloud::Clouddms::V1::Clouddms::FetchStaticIpsRequest> object (or hashref) and returns a C<Google::Cloud::Clouddms::V1::Clouddms::FetchStaticIpsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Clouddms::V1::Clouddms::DatabaseEntityView
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::Clouddms::DatabaseEntityView> (e.g. C<Google::Cloud::Clouddms::V1::Clouddms::DatabaseEntityView::DATABASE_ENTITY_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::V1::Clouddms::DatabaseEntityView::DATABASE_ENTITY_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::V1::Clouddms::DatabaseEntityView::DATABASE_ENTITY_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Clouddms::V1::Clouddms::DatabaseEntityView::DATABASE_ENTITY_VIEW_FULL> => C<2>
+
+=item * C<Google::Cloud::Clouddms::V1::Clouddms::DatabaseEntityView::DATABASE_ENTITY_VIEW_ROOT_SUMMARY> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -3963,17 +4211,19 @@ Optional. Results view based on AIP-157
 
 =back
 
-=head3 Enum: DescribeDatabaseEntitiesRequest::DBTreeType
+=head3 Enum: Google::Cloud::Clouddms::V1::Clouddms::DescribeDatabaseEntitiesRequest::DBTreeType
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::Clouddms::DescribeDatabaseEntitiesRequest::DBTreeType> (e.g. C<Google::Cloud::Clouddms::V1::Clouddms::DescribeDatabaseEntitiesRequest::DBTreeType::DB_TREE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DB_TREE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::Clouddms::DescribeDatabaseEntitiesRequest::DBTreeType::DB_TREE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SOURCE_TREE> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::Clouddms::DescribeDatabaseEntitiesRequest::DBTreeType::SOURCE_TREE> => C<1>
 
-=item * C<DRAFT_TREE> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::Clouddms::DescribeDatabaseEntitiesRequest::DBTreeType::DRAFT_TREE> => C<2>
 
-=item * C<DESTINATION_TREE> => C<3>
+=item * C<Google::Cloud::Clouddms::V1::Clouddms::DescribeDatabaseEntitiesRequest::DBTreeType::DESTINATION_TREE> => C<3>
 
 =back
 

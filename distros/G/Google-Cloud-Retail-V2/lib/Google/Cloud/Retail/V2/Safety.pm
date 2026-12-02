@@ -86,6 +86,19 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Retail::V2::Safety::HarmCategory ===
+{
+    package Google::Cloud::Retail::V2::Safety::HarmCategory;
+    use constant {
+        HARM_CATEGORY_UNSPECIFIED => 0,
+        HARM_CATEGORY_HATE_SPEECH => 1,
+        HARM_CATEGORY_DANGEROUS_CONTENT => 2,
+        HARM_CATEGORY_HARASSMENT => 3,
+        HARM_CATEGORY_SEXUALLY_EXPLICIT => 4,
+        HARM_CATEGORY_CIVIC_INTEGRITY => 5,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Retail::V2::Safety::SafetySetting ===
@@ -94,7 +107,18 @@ EOF
     # Field: threshold Type: 14 (.google.cloud.retail.v2.SafetySetting.HarmBlockThreshold)
     # Field: method Type: 14 (.google.cloud.retail.v2.SafetySetting.HarmBlockMethod)
 
-# Enum: SafetySetting::HarmBlockThreshold
+# Enum: Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockThreshold
+{
+    package Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockThreshold;
+    use constant {
+        HARM_BLOCK_THRESHOLD_UNSPECIFIED => 0,
+        BLOCK_LOW_AND_ABOVE => 1,
+        BLOCK_MEDIUM_AND_ABOVE => 2,
+        BLOCK_ONLY_HIGH => 3,
+        BLOCK_NONE => 4,
+        OFF => 5,
+    };
+}
 our $SafetySetting_HARM_BLOCK_THRESHOLD_UNSPECIFIED = 0;
 our $SafetySetting_BLOCK_LOW_AND_ABOVE = 1;
 our $SafetySetting_BLOCK_MEDIUM_AND_ABOVE = 2;
@@ -102,7 +126,15 @@ our $SafetySetting_BLOCK_ONLY_HIGH = 3;
 our $SafetySetting_BLOCK_NONE = 4;
 our $SafetySetting_OFF = 5;
 
-# Enum: SafetySetting::HarmBlockMethod
+# Enum: Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockMethod
+{
+    package Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockMethod;
+    use constant {
+        HARM_BLOCK_METHOD_UNSPECIFIED => 0,
+        SEVERITY => 1,
+        PROBABILITY => 2,
+    };
+}
 our $SafetySetting_HARM_BLOCK_METHOD_UNSPECIFIED = 0;
 our $SafetySetting_SEVERITY = 1;
 our $SafetySetting_PROBABILITY = 2;
@@ -143,6 +175,28 @@ Auto-generated L<Protobuf> message classes compiled from C<google/cloud/retail/v
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Cloud::Retail::V2::Safety::HarmCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Safety::HarmCategory> (e.g. C<Google::Cloud::Retail::V2::Safety::HarmCategory::HARM_CATEGORY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Retail::V2::Safety::HarmCategory::HARM_CATEGORY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Retail::V2::Safety::HarmCategory::HARM_CATEGORY_HATE_SPEECH> => C<1>
+
+=item * C<Google::Cloud::Retail::V2::Safety::HarmCategory::HARM_CATEGORY_DANGEROUS_CONTENT> => C<2>
+
+=item * C<Google::Cloud::Retail::V2::Safety::HarmCategory::HARM_CATEGORY_HARASSMENT> => C<3>
+
+=item * C<Google::Cloud::Retail::V2::Safety::HarmCategory::HARM_CATEGORY_SEXUALLY_EXPLICIT> => C<4>
+
+=item * C<Google::Cloud::Retail::V2::Safety::HarmCategory::HARM_CATEGORY_CIVIC_INTEGRITY> => C<5>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Cloud::Retail::V2::Safety::SafetySetting
@@ -176,33 +230,37 @@ score. If not specified, the threshold is used for probability score.
 
 =back
 
-=head3 Enum: SafetySetting::HarmBlockThreshold
+=head3 Enum: Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockThreshold
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockThreshold> (e.g. C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockThreshold::HARM_BLOCK_THRESHOLD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HARM_BLOCK_THRESHOLD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockThreshold::HARM_BLOCK_THRESHOLD_UNSPECIFIED> => C<0>
 
-=item * C<BLOCK_LOW_AND_ABOVE> => C<1>
+=item * C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockThreshold::BLOCK_LOW_AND_ABOVE> => C<1>
 
-=item * C<BLOCK_MEDIUM_AND_ABOVE> => C<2>
+=item * C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockThreshold::BLOCK_MEDIUM_AND_ABOVE> => C<2>
 
-=item * C<BLOCK_ONLY_HIGH> => C<3>
+=item * C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockThreshold::BLOCK_ONLY_HIGH> => C<3>
 
-=item * C<BLOCK_NONE> => C<4>
+=item * C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockThreshold::BLOCK_NONE> => C<4>
 
-=item * C<OFF> => C<5>
+=item * C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockThreshold::OFF> => C<5>
 
 =back
 
-=head3 Enum: SafetySetting::HarmBlockMethod
+=head3 Enum: Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockMethod
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockMethod> (e.g. C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockMethod::HARM_BLOCK_METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HARM_BLOCK_METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockMethod::HARM_BLOCK_METHOD_UNSPECIFIED> => C<0>
 
-=item * C<SEVERITY> => C<1>
+=item * C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockMethod::SEVERITY> => C<1>
 
-=item * C<PROBABILITY> => C<2>
+=item * C<Google::Cloud::Retail::V2::Safety::SafetySetting::HarmBlockMethod::PROBABILITY> => C<2>
 
 =back
 

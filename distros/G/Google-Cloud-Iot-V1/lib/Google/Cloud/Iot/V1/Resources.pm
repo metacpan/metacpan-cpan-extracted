@@ -465,6 +465,80 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Iot::V1::Resources::MqttState ===
+{
+    package Google::Cloud::Iot::V1::Resources::MqttState;
+    use constant {
+        MQTT_STATE_UNSPECIFIED => 0,
+        MQTT_ENABLED => 1,
+        MQTT_DISABLED => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Iot::V1::Resources::HttpState ===
+{
+    package Google::Cloud::Iot::V1::Resources::HttpState;
+    use constant {
+        HTTP_STATE_UNSPECIFIED => 0,
+        HTTP_ENABLED => 1,
+        HTTP_DISABLED => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Iot::V1::Resources::LogLevel ===
+{
+    package Google::Cloud::Iot::V1::Resources::LogLevel;
+    use constant {
+        LOG_LEVEL_UNSPECIFIED => 0,
+        NONE => 10,
+        ERROR => 20,
+        INFO => 30,
+        DEBUG => 40,
+    };
+}
+
+# === Enum: Google::Cloud::Iot::V1::Resources::GatewayType ===
+{
+    package Google::Cloud::Iot::V1::Resources::GatewayType;
+    use constant {
+        GATEWAY_TYPE_UNSPECIFIED => 0,
+        GATEWAY => 1,
+        NON_GATEWAY => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Iot::V1::Resources::GatewayAuthMethod ===
+{
+    package Google::Cloud::Iot::V1::Resources::GatewayAuthMethod;
+    use constant {
+        GATEWAY_AUTH_METHOD_UNSPECIFIED => 0,
+        ASSOCIATION_ONLY => 1,
+        DEVICE_AUTH_TOKEN_ONLY => 2,
+        ASSOCIATION_AND_DEVICE_AUTH_TOKEN => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Iot::V1::Resources::PublicKeyCertificateFormat ===
+{
+    package Google::Cloud::Iot::V1::Resources::PublicKeyCertificateFormat;
+    use constant {
+        UNSPECIFIED_PUBLIC_KEY_CERTIFICATE_FORMAT => 0,
+        X509_CERTIFICATE_PEM => 1,
+    };
+}
+
+# === Enum: Google::Cloud::Iot::V1::Resources::PublicKeyFormat ===
+{
+    package Google::Cloud::Iot::V1::Resources::PublicKeyFormat;
+    use constant {
+        UNSPECIFIED_PUBLIC_KEY_FORMAT => 0,
+        RSA_PEM => 3,
+        RSA_X509_PEM => 1,
+        ES256_PEM => 2,
+        ES256_X509_PEM => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Iot::V1::Resources::Device ===
@@ -599,6 +673,114 @@ Google::Cloud::Iot::V1::Resources - Compiled Protocol Buffers messages for googl
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/iot/v1/resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Iot::V1::Resources::MqttState
+
+Enum values are exposed as constants in C<Google::Cloud::Iot::V1::Resources::MqttState> (e.g. C<Google::Cloud::Iot::V1::Resources::MqttState::MQTT_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Iot::V1::Resources::MqttState::MQTT_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Iot::V1::Resources::MqttState::MQTT_ENABLED> => C<1>
+
+=item * C<Google::Cloud::Iot::V1::Resources::MqttState::MQTT_DISABLED> => C<2>
+
+=back
+
+=head2 Google::Cloud::Iot::V1::Resources::HttpState
+
+Enum values are exposed as constants in C<Google::Cloud::Iot::V1::Resources::HttpState> (e.g. C<Google::Cloud::Iot::V1::Resources::HttpState::HTTP_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Iot::V1::Resources::HttpState::HTTP_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Iot::V1::Resources::HttpState::HTTP_ENABLED> => C<1>
+
+=item * C<Google::Cloud::Iot::V1::Resources::HttpState::HTTP_DISABLED> => C<2>
+
+=back
+
+=head2 Google::Cloud::Iot::V1::Resources::LogLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Iot::V1::Resources::LogLevel> (e.g. C<Google::Cloud::Iot::V1::Resources::LogLevel::LOG_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Iot::V1::Resources::LogLevel::LOG_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Iot::V1::Resources::LogLevel::NONE> => C<10>
+
+=item * C<Google::Cloud::Iot::V1::Resources::LogLevel::ERROR> => C<20>
+
+=item * C<Google::Cloud::Iot::V1::Resources::LogLevel::INFO> => C<30>
+
+=item * C<Google::Cloud::Iot::V1::Resources::LogLevel::DEBUG> => C<40>
+
+=back
+
+=head2 Google::Cloud::Iot::V1::Resources::GatewayType
+
+Enum values are exposed as constants in C<Google::Cloud::Iot::V1::Resources::GatewayType> (e.g. C<Google::Cloud::Iot::V1::Resources::GatewayType::GATEWAY_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Iot::V1::Resources::GatewayType::GATEWAY_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Iot::V1::Resources::GatewayType::GATEWAY> => C<1>
+
+=item * C<Google::Cloud::Iot::V1::Resources::GatewayType::NON_GATEWAY> => C<2>
+
+=back
+
+=head2 Google::Cloud::Iot::V1::Resources::GatewayAuthMethod
+
+Enum values are exposed as constants in C<Google::Cloud::Iot::V1::Resources::GatewayAuthMethod> (e.g. C<Google::Cloud::Iot::V1::Resources::GatewayAuthMethod::GATEWAY_AUTH_METHOD_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Iot::V1::Resources::GatewayAuthMethod::GATEWAY_AUTH_METHOD_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Iot::V1::Resources::GatewayAuthMethod::ASSOCIATION_ONLY> => C<1>
+
+=item * C<Google::Cloud::Iot::V1::Resources::GatewayAuthMethod::DEVICE_AUTH_TOKEN_ONLY> => C<2>
+
+=item * C<Google::Cloud::Iot::V1::Resources::GatewayAuthMethod::ASSOCIATION_AND_DEVICE_AUTH_TOKEN> => C<3>
+
+=back
+
+=head2 Google::Cloud::Iot::V1::Resources::PublicKeyCertificateFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Iot::V1::Resources::PublicKeyCertificateFormat> (e.g. C<Google::Cloud::Iot::V1::Resources::PublicKeyCertificateFormat::UNSPECIFIED_PUBLIC_KEY_CERTIFICATE_FORMAT>).
+
+=over 4
+
+=item * C<Google::Cloud::Iot::V1::Resources::PublicKeyCertificateFormat::UNSPECIFIED_PUBLIC_KEY_CERTIFICATE_FORMAT> => C<0>
+
+=item * C<Google::Cloud::Iot::V1::Resources::PublicKeyCertificateFormat::X509_CERTIFICATE_PEM> => C<1>
+
+=back
+
+=head2 Google::Cloud::Iot::V1::Resources::PublicKeyFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Iot::V1::Resources::PublicKeyFormat> (e.g. C<Google::Cloud::Iot::V1::Resources::PublicKeyFormat::UNSPECIFIED_PUBLIC_KEY_FORMAT>).
+
+=over 4
+
+=item * C<Google::Cloud::Iot::V1::Resources::PublicKeyFormat::UNSPECIFIED_PUBLIC_KEY_FORMAT> => C<0>
+
+=item * C<Google::Cloud::Iot::V1::Resources::PublicKeyFormat::RSA_PEM> => C<3>
+
+=item * C<Google::Cloud::Iot::V1::Resources::PublicKeyFormat::RSA_X509_PEM> => C<1>
+
+=item * C<Google::Cloud::Iot::V1::Resources::PublicKeyFormat::ES256_PEM> => C<2>
+
+=item * C<Google::Cloud::Iot::V1::Resources::PublicKeyFormat::ES256_X509_PEM> => C<4>
+
+=back
 
 =head1 MESSAGES
 

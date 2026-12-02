@@ -476,7 +476,16 @@ EOF
     # Field: domain_redirect_info Type: 11 (.google.cloud.designcenter.v1.DomainAssessmentReport.DomainRedirectInfo)
     # Field: report_score Type: 11 (.google.cloud.designcenter.v1.ScoreCard)
 
-# Enum: DomainAssessmentReport::Status
+# Enum: Google::Cloud::Designcenter::V1::Assessment::DomainAssessmentReport::Status
+{
+    package Google::Cloud::Designcenter::V1::Assessment::DomainAssessmentReport::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        PENDING => 1,
+        COMPLETED => 2,
+        FAILED => 3,
+    };
+}
 our $DomainAssessmentReport_STATUS_UNSPECIFIED = 0;
 our $DomainAssessmentReport_PENDING = 1;
 our $DomainAssessmentReport_COMPLETED = 2;
@@ -499,7 +508,16 @@ our $DomainAssessmentReport_FAILED = 3;
     # Field: domain Type: 11 (.google.cloud.designcenter.v1.Domain)
     # Field: skip_reason Type: 14 (.google.cloud.designcenter.v1.SkippedDomain.Reason)
 
-# Enum: SkippedDomain::Reason
+# Enum: Google::Cloud::Designcenter::V1::Assessment::SkippedDomain::Reason
+{
+    package Google::Cloud::Designcenter::V1::Assessment::SkippedDomain::Reason;
+    use constant {
+        REASON_UNSPECIFIED => 0,
+        UNAVAILABLE => 1,
+        FAILURE => 2,
+        TIMEOUT => 3,
+    };
+}
 our $SkippedDomain_REASON_UNSPECIFIED = 0;
 our $SkippedDomain_UNAVAILABLE = 1;
 our $SkippedDomain_FAILURE = 2;
@@ -526,7 +544,15 @@ our $SkippedDomain_TIMEOUT = 3;
     # Field: deployment_status Type: 14 (.google.cloud.designcenter.v1.Framework.DeploymentStatus)
     # Field: managed_project_applicable Type: 8 ()
 
-# Enum: Framework::DeploymentStatus
+# Enum: Google::Cloud::Designcenter::V1::Assessment::Framework::DeploymentStatus
+{
+    package Google::Cloud::Designcenter::V1::Assessment::Framework::DeploymentStatus;
+    use constant {
+        DEPLOYMENT_STATUS_UNSPECIFIED => 0,
+        DEPLOYED => 1,
+        UNDEPLOYED => 2,
+    };
+}
 our $Framework_DEPLOYMENT_STATUS_UNSPECIFIED = 0;
 our $Framework_DEPLOYED = 1;
 our $Framework_UNDEPLOYED = 2;
@@ -540,7 +566,16 @@ our $Framework_UNDEPLOYED = 2;
     # Field: parameter_specs Type: 11 (.google.cloud.designcenter.v1.ParameterSpec)
     # Field: parameters Type: 11 (.google.cloud.designcenter.v1.Parameter)
 
-# Enum: CloudControl::EnforcementMode
+# Enum: Google::Cloud::Designcenter::V1::Assessment::CloudControl::EnforcementMode
+{
+    package Google::Cloud::Designcenter::V1::Assessment::CloudControl::EnforcementMode;
+    use constant {
+        ENFORCEMENT_MODE_UNSPECIFIED => 0,
+        PREVENTIVE => 1,
+        DETECTIVE => 2,
+        AUDIT => 3,
+    };
+}
 our $CloudControl_ENFORCEMENT_MODE_UNSPECIFIED = 0;
 our $CloudControl_PREVENTIVE = 1;
 our $CloudControl_DETECTIVE = 2;
@@ -556,7 +591,18 @@ our $CloudControl_AUDIT = 3;
     # Field: default_value Type: 11 (.google.protobuf.Value)
     # Field: sub_parameter_specs Type: 11 (.google.cloud.designcenter.v1.ParameterSpec)
 
-# Enum: ParameterSpec::ValueType
+# Enum: Google::Cloud::Designcenter::V1::Assessment::ParameterSpec::ValueType
+{
+    package Google::Cloud::Designcenter::V1::Assessment::ParameterSpec::ValueType;
+    use constant {
+        VALUE_TYPE_UNSPECIFIED => 0,
+        STRING => 3,
+        BOOLEAN => 4,
+        STRINGLIST => 5,
+        NUMBER => 6,
+        ONEOF => 7,
+    };
+}
 our $ParameterSpec_VALUE_TYPE_UNSPECIFIED = 0;
 our $ParameterSpec_STRING = 3;
 our $ParameterSpec_BOOLEAN = 4;
@@ -594,12 +640,30 @@ our $ParameterSpec_ONEOF = 7;
     # Field: findings_uri Type: 9 ()
     # Field: scc_metadata Type: 11 (.google.cloud.designcenter.v1.SCCMetadata)
 
-# Enum: AssessmentFinding::Type
+# Enum: Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Type
+{
+    package Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        WARNING => 1,
+        ERROR => 2,
+    };
+}
 our $AssessmentFinding_TYPE_UNSPECIFIED = 0;
 our $AssessmentFinding_WARNING = 1;
 our $AssessmentFinding_ERROR = 2;
 
-# Enum: AssessmentFinding::Severity
+# Enum: Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Severity
+{
+    package Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        CRITICAL => 1,
+        HIGH => 2,
+        MEDIUM => 3,
+        LOW => 4,
+    };
+}
 our $AssessmentFinding_SEVERITY_UNSPECIFIED = 0;
 our $AssessmentFinding_CRITICAL = 1;
 our $AssessmentFinding_HIGH = 2;
@@ -739,17 +803,19 @@ Output only. Score card associated with the report.
 
 =back
 
-=head3 Enum: DomainAssessmentReport::Status
+=head3 Enum: Google::Cloud::Designcenter::V1::Assessment::DomainAssessmentReport::Status
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Assessment::DomainAssessmentReport::Status> (e.g. C<Google::Cloud::Designcenter::V1::Assessment::DomainAssessmentReport::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::DomainAssessmentReport::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::DomainAssessmentReport::Status::PENDING> => C<1>
 
-=item * C<COMPLETED> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::DomainAssessmentReport::Status::COMPLETED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::DomainAssessmentReport::Status::FAILED> => C<3>
 
 =back
 
@@ -840,17 +906,19 @@ Output only. Reason for skipping the domain from assessment.
 
 =back
 
-=head3 Enum: SkippedDomain::Reason
+=head3 Enum: Google::Cloud::Designcenter::V1::Assessment::SkippedDomain::Reason
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Assessment::SkippedDomain::Reason> (e.g. C<Google::Cloud::Designcenter::V1::Assessment::SkippedDomain::Reason::REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::SkippedDomain::Reason::REASON_UNSPECIFIED> => C<0>
 
-=item * C<UNAVAILABLE> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::SkippedDomain::Reason::UNAVAILABLE> => C<1>
 
-=item * C<FAILURE> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::SkippedDomain::Reason::FAILURE> => C<2>
 
-=item * C<TIMEOUT> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::SkippedDomain::Reason::TIMEOUT> => C<3>
 
 =back
 
@@ -970,15 +1038,17 @@ Only managed-project frameworks can be manually attached.
 
 =back
 
-=head3 Enum: Framework::DeploymentStatus
+=head3 Enum: Google::Cloud::Designcenter::V1::Assessment::Framework::DeploymentStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Assessment::Framework::DeploymentStatus> (e.g. C<Google::Cloud::Designcenter::V1::Assessment::Framework::DeploymentStatus::DEPLOYMENT_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::Framework::DeploymentStatus::DEPLOYMENT_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<DEPLOYED> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::Framework::DeploymentStatus::DEPLOYED> => C<1>
 
-=item * C<UNDEPLOYED> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::Framework::DeploymentStatus::UNDEPLOYED> => C<2>
 
 =back
 
@@ -1033,17 +1103,19 @@ user.
 
 =back
 
-=head3 Enum: CloudControl::EnforcementMode
+=head3 Enum: Google::Cloud::Designcenter::V1::Assessment::CloudControl::EnforcementMode
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Assessment::CloudControl::EnforcementMode> (e.g. C<Google::Cloud::Designcenter::V1::Assessment::CloudControl::EnforcementMode::ENFORCEMENT_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENFORCEMENT_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::CloudControl::EnforcementMode::ENFORCEMENT_MODE_UNSPECIFIED> => C<0>
 
-=item * C<PREVENTIVE> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::CloudControl::EnforcementMode::PREVENTIVE> => C<1>
 
-=item * C<DETECTIVE> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::CloudControl::EnforcementMode::DETECTIVE> => C<2>
 
-=item * C<AUDIT> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::CloudControl::EnforcementMode::AUDIT> => C<3>
 
 =back
 
@@ -1107,21 +1179,23 @@ Optional. The specifications of the sub-parameters. Only set when
 
 =back
 
-=head3 Enum: ParameterSpec::ValueType
+=head3 Enum: Google::Cloud::Designcenter::V1::Assessment::ParameterSpec::ValueType
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Assessment::ParameterSpec::ValueType> (e.g. C<Google::Cloud::Designcenter::V1::Assessment::ParameterSpec::ValueType::VALUE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VALUE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::ParameterSpec::ValueType::VALUE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::ParameterSpec::ValueType::STRING> => C<3>
 
-=item * C<BOOLEAN> => C<4>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::ParameterSpec::ValueType::BOOLEAN> => C<4>
 
-=item * C<STRINGLIST> => C<5>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::ParameterSpec::ValueType::STRINGLIST> => C<5>
 
-=item * C<NUMBER> => C<6>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::ParameterSpec::ValueType::NUMBER> => C<6>
 
-=item * C<ONEOF> => C<7>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::ParameterSpec::ValueType::ONEOF> => C<7>
 
 =back
 
@@ -1290,31 +1364,35 @@ Output only. SCC related metadata for the finding.
 
 =back
 
-=head3 Enum: AssessmentFinding::Type
+=head3 Enum: Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Type> (e.g. C<Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<WARNING> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Type::WARNING> => C<1>
 
-=item * C<ERROR> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Type::ERROR> => C<2>
 
 =back
 
-=head3 Enum: AssessmentFinding::Severity
+=head3 Enum: Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Severity
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Severity> (e.g. C<Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<CRITICAL> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Severity::CRITICAL> => C<1>
 
-=item * C<HIGH> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Severity::HIGH> => C<2>
 
-=item * C<MEDIUM> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Severity::MEDIUM> => C<3>
 
-=item * C<LOW> => C<4>
+=item * C<Google::Cloud::Designcenter::V1::Assessment::AssessmentFinding::Severity::LOW> => C<4>
 
 =back
 

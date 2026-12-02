@@ -277,7 +277,19 @@ EOF
     # Field: enforced_retention_end_time Type: 11 (.google.protobuf.Timestamp)
     # Field: ontap_source Type: 11 (.google.cloud.netapp.v1.OntapSource)
 
-# Enum: Backup::State
+# Enum: Google::Cloud::Netapp::V1::Backup::Backup::State
+{
+    package Google::Cloud::Netapp::V1::Backup::Backup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        UPLOADING => 2,
+        READY => 3,
+        DELETING => 4,
+        ERROR => 5,
+        UPDATING => 6,
+    };
+}
 our $Backup_STATE_UNSPECIFIED = 0;
 our $Backup_CREATING = 1;
 our $Backup_UPLOADING = 2;
@@ -286,7 +298,15 @@ our $Backup_DELETING = 4;
 our $Backup_ERROR = 5;
 our $Backup_UPDATING = 6;
 
-# Enum: Backup::Type
+# Enum: Google::Cloud::Netapp::V1::Backup::Backup::Type
+{
+    package Google::Cloud::Netapp::V1::Backup::Backup::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        MANUAL => 1,
+        SCHEDULED => 2,
+    };
+}
 our $Backup_TYPE_UNSPECIFIED = 0;
 our $Backup_MANUAL = 1;
 our $Backup_SCHEDULED = 2;
@@ -492,35 +512,39 @@ Either source_volume or ontap_source should be provided.
 
 =back
 
-=head3 Enum: Backup::State
+=head3 Enum: Google::Cloud::Netapp::V1::Backup::Backup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Backup::Backup::State> (e.g. C<Google::Cloud::Netapp::V1::Backup::Backup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Backup::Backup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Backup::Backup::State::CREATING> => C<1>
 
-=item * C<UPLOADING> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Backup::Backup::State::UPLOADING> => C<2>
 
-=item * C<READY> => C<3>
+=item * C<Google::Cloud::Netapp::V1::Backup::Backup::State::READY> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Netapp::V1::Backup::Backup::State::DELETING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Netapp::V1::Backup::Backup::State::ERROR> => C<5>
 
-=item * C<UPDATING> => C<6>
+=item * C<Google::Cloud::Netapp::V1::Backup::Backup::State::UPDATING> => C<6>
 
 =back
 
-=head3 Enum: Backup::Type
+=head3 Enum: Google::Cloud::Netapp::V1::Backup::Backup::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::Backup::Backup::Type> (e.g. C<Google::Cloud::Netapp::V1::Backup::Backup::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::Backup::Backup::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MANUAL> => C<1>
+=item * C<Google::Cloud::Netapp::V1::Backup::Backup::Type::MANUAL> => C<1>
 
-=item * C<SCHEDULED> => C<2>
+=item * C<Google::Cloud::Netapp::V1::Backup::Backup::Type::SCHEDULED> => C<2>
 
 =back
 

@@ -1133,11 +1133,26 @@ EOF
     # Field: ip_addresses Type: 9 ()
     # Field: connect_mode Type: 14 (.google.cloud.filestore.v1.NetworkConfig.ConnectMode)
 
-# Enum: NetworkConfig::AddressMode
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::AddressMode
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::AddressMode;
+    use constant {
+        ADDRESS_MODE_UNSPECIFIED => 0,
+        MODE_IPV4 => 1,
+    };
+}
 our $NetworkConfig_ADDRESS_MODE_UNSPECIFIED = 0;
 our $NetworkConfig_MODE_IPV4 = 1;
 
-# Enum: NetworkConfig::ConnectMode
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::ConnectMode
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::ConnectMode;
+    use constant {
+        CONNECT_MODE_UNSPECIFIED => 0,
+        DIRECT_PEERING => 1,
+        PRIVATE_SERVICE_ACCESS => 2,
+    };
+}
 our $NetworkConfig_CONNECT_MODE_UNSPECIFIED = 0;
 our $NetworkConfig_DIRECT_PEERING = 1;
 our $NetworkConfig_PRIVATE_SERVICE_ACCESS = 2;
@@ -1157,12 +1172,28 @@ our $NetworkConfig_PRIVATE_SERVICE_ACCESS = 2;
     # Field: anon_uid Type: 3 ()
     # Field: anon_gid Type: 3 ()
 
-# Enum: NfsExportOptions::AccessMode
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::AccessMode
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::AccessMode;
+    use constant {
+        ACCESS_MODE_UNSPECIFIED => 0,
+        READ_ONLY => 1,
+        READ_WRITE => 2,
+    };
+}
 our $NfsExportOptions_ACCESS_MODE_UNSPECIFIED = 0;
 our $NfsExportOptions_READ_ONLY = 1;
 our $NfsExportOptions_READ_WRITE = 2;
 
-# Enum: NfsExportOptions::SquashMode
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::SquashMode
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::SquashMode;
+    use constant {
+        SQUASH_MODE_UNSPECIFIED => 0,
+        NO_ROOT_SQUASH => 1,
+        ROOT_SQUASH => 2,
+    };
+}
 our $NfsExportOptions_SQUASH_MODE_UNSPECIFIED = 0;
 our $NfsExportOptions_NO_ROOT_SQUASH = 1;
 our $NfsExportOptions_ROOT_SQUASH = 2;
@@ -1174,14 +1205,32 @@ our $NfsExportOptions_ROOT_SQUASH = 2;
     # Field: peer_instance Type: 9 ()
     # Field: last_active_sync_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: ReplicaConfig::State
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::State
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 3,
+        REMOVING => 4,
+        FAILED => 5,
+    };
+}
 our $ReplicaConfig_STATE_UNSPECIFIED = 0;
 our $ReplicaConfig_CREATING = 1;
 our $ReplicaConfig_READY = 3;
 our $ReplicaConfig_REMOVING = 4;
 our $ReplicaConfig_FAILED = 5;
 
-# Enum: ReplicaConfig::StateReason
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::StateReason
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::StateReason;
+    use constant {
+        STATE_REASON_UNSPECIFIED => 0,
+        PEER_INSTANCE_UNREACHABLE => 1,
+        REMOVE_FAILED => 2,
+    };
+}
 our $ReplicaConfig_STATE_REASON_UNSPECIFIED = 0;
 our $ReplicaConfig_PEER_INSTANCE_UNREACHABLE = 1;
 our $ReplicaConfig_REMOVE_FAILED = 2;
@@ -1191,7 +1240,15 @@ our $ReplicaConfig_REMOVE_FAILED = 2;
     # Field: role Type: 14 (.google.cloud.filestore.v1.Replication.Role)
     # Field: replicas Type: 11 (.google.cloud.filestore.v1.ReplicaConfig)
 
-# Enum: Replication::Role
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Replication::Role
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::Replication::Role;
+    use constant {
+        ROLE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        STANDBY => 2,
+    };
+}
 our $Replication_ROLE_UNSPECIFIED = 0;
 our $Replication_ACTIVE = 1;
 our $Replication_STANDBY = 2;
@@ -1221,7 +1278,24 @@ our $Replication_STANDBY = 2;
     # Field: deletion_protection_enabled Type: 8 ()
     # Field: deletion_protection_reason Type: 9 ()
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        REPAIRING => 3,
+        DELETING => 4,
+        ERROR => 6,
+        RESTORING => 7,
+        SUSPENDED => 8,
+        SUSPENDING => 9,
+        RESUMING => 10,
+        REVERTING => 12,
+        PROMOTING => 13,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_CREATING = 1;
 our $Instance_READY = 2;
@@ -1235,7 +1309,21 @@ our $Instance_RESUMING = 10;
 our $Instance_REVERTING = 12;
 our $Instance_PROMOTING = 13;
 
-# Enum: Instance::Tier
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier;
+    use constant {
+        TIER_UNSPECIFIED => 0,
+        STANDARD => 1,
+        PREMIUM => 2,
+        BASIC_HDD => 3,
+        BASIC_SSD => 4,
+        HIGH_SCALE_SSD => 5,
+        ENTERPRISE => 6,
+        ZONAL => 7,
+        REGIONAL => 8,
+    };
+}
 our $Instance_TIER_UNSPECIFIED = 0;
 our $Instance_STANDARD = 1;
 our $Instance_PREMIUM = 2;
@@ -1246,11 +1334,26 @@ our $Instance_ENTERPRISE = 6;
 our $Instance_ZONAL = 7;
 our $Instance_REGIONAL = 8;
 
-# Enum: Instance::SuspensionReason
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::SuspensionReason
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::SuspensionReason;
+    use constant {
+        SUSPENSION_REASON_UNSPECIFIED => 0,
+        KMS_KEY_ISSUE => 1,
+    };
+}
 our $Instance_SUSPENSION_REASON_UNSPECIFIED = 0;
 our $Instance_KMS_KEY_ISSUE = 1;
 
-# Enum: Instance::FileProtocol
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::FileProtocol
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::FileProtocol;
+    use constant {
+        FILE_PROTOCOL_UNSPECIFIED => 0,
+        NFS_V3 => 1,
+        NFS_V4_1 => 2,
+    };
+}
 our $Instance_FILE_PROTOCOL_UNSPECIFIED = 0;
 our $Instance_NFS_V3 = 1;
 our $Instance_NFS_V4_1 = 2;
@@ -1310,7 +1413,16 @@ our $Instance_NFS_V4_1 = 2;
     # Field: filesystem_used_bytes Type: 3 ()
     # Field: tags Type: 11 (.google.cloud.filestore.v1.Snapshot.TagsEntry)
 
-# Enum: Snapshot::State
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Snapshot::State
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::Snapshot::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+    };
+}
 our $Snapshot_STATE_UNSPECIFIED = 0;
 our $Snapshot_CREATING = 1;
 our $Snapshot_READY = 2;
@@ -1369,7 +1481,18 @@ our $Snapshot_DELETING = 3;
     # Field: tags Type: 11 (.google.cloud.filestore.v1.Backup.TagsEntry)
     # Field: file_system_protocol Type: 14 (.google.cloud.filestore.v1.Instance.FileProtocol)
 
-# Enum: Backup::State
+# Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Backup::State
+{
+    package Google::Cloud::Filestore::V1::CloudFilestoreService::Backup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        FINALIZING => 2,
+        READY => 3,
+        DELETING => 4,
+        INVALID => 5,
+    };
+}
 our $Backup_STATE_UNSPECIFIED = 0;
 our $Backup_CREATING = 1;
 our $Backup_FINALIZING = 2;
@@ -1417,22 +1540,6 @@ our $Backup_INVALID = 5;
 
 # === Service Client: Google::Cloud::Filestore::V1::CloudFilestoreService::CloudFilestoreManagerClient ===
 package Google::Cloud::Filestore::V1::CloudFilestoreService::CloudFilestoreManagerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Filestore::V1::CloudFilestoreService::CloudFilestoreManagerClient
-
-Client stub representing the remote C<CloudFilestoreManager> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<filestore.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1718,11 +1825,122 @@ Google::Cloud::Filestore::V1::CloudFilestoreService - Compiled Protocol Buffers 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Filestore::V1::CloudFilestoreService::CloudFilestoreManagerClient->new();
+    my $resp   = $client->list_instances($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/filestore/v1/cloud_filestore_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Filestore::V1::CloudFilestoreService::CloudFilestoreManagerClient
+
+gRPC client stub for C<google.cloud.filestore.v1.CloudFilestoreManager> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Filestore::V1::CloudFilestoreService::CloudFilestoreManagerClient->new(
+        target      => 'filestore.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.ListInstances>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Filestore::V1::CloudFilestoreService::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.GetInstance>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.CreateInstance>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.UpdateInstance>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restore_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.RestoreInstance>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::RestoreInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<revert_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.RevertInstance>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::RevertInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.DeleteInstance>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_snapshots>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.ListSnapshots>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::ListSnapshotsRequest> object (or hashref) and returns a C<Google::Cloud::Filestore::V1::CloudFilestoreService::ListSnapshotsResponse> object.
+
+=item * B<get_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.GetSnapshot>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::GetSnapshotRequest> object (or hashref) and returns a C<Google::Cloud::Filestore::V1::CloudFilestoreService::Snapshot> object.
+
+=item * B<create_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.CreateSnapshot>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::CreateSnapshotRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.DeleteSnapshot>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::DeleteSnapshotRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.UpdateSnapshot>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::UpdateSnapshotRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.ListBackups>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::ListBackupsRequest> object (or hashref) and returns a C<Google::Cloud::Filestore::V1::CloudFilestoreService::ListBackupsResponse> object.
+
+=item * B<get_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.GetBackup>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::GetBackupRequest> object (or hashref) and returns a C<Google::Cloud::Filestore::V1::CloudFilestoreService::Backup> object.
+
+=item * B<create_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.CreateBackup>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::CreateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.DeleteBackup>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::DeleteBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.UpdateBackup>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::UpdateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<promote_replica>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.filestore.v1.CloudFilestoreManager.PromoteReplica>.
+Accepts a C<Google::Cloud::Filestore::V1::CloudFilestoreService::PromoteReplicaRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1792,25 +2010,29 @@ If not provided, the connect mode defaults to DIRECT_PEERING.
 
 =back
 
-=head3 Enum: NetworkConfig::AddressMode
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::AddressMode
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::AddressMode> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::AddressMode::ADDRESS_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ADDRESS_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::AddressMode::ADDRESS_MODE_UNSPECIFIED> => C<0>
 
-=item * C<MODE_IPV4> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::AddressMode::MODE_IPV4> => C<1>
 
 =back
 
-=head3 Enum: NetworkConfig::ConnectMode
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::ConnectMode
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::ConnectMode> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::ConnectMode::CONNECT_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECT_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::ConnectMode::CONNECT_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DIRECT_PEERING> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::ConnectMode::DIRECT_PEERING> => C<1>
 
-=item * C<PRIVATE_SERVICE_ACCESS> => C<2>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::NetworkConfig::ConnectMode::PRIVATE_SERVICE_ACCESS> => C<2>
 
 =back
 
@@ -1916,27 +2138,31 @@ returned if this field is specified for other squash_mode settings.
 
 =back
 
-=head3 Enum: NfsExportOptions::AccessMode
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::AccessMode
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::AccessMode> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::AccessMode::ACCESS_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCESS_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::AccessMode::ACCESS_MODE_UNSPECIFIED> => C<0>
 
-=item * C<READ_ONLY> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::AccessMode::READ_ONLY> => C<1>
 
-=item * C<READ_WRITE> => C<2>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::AccessMode::READ_WRITE> => C<2>
 
 =back
 
-=head3 Enum: NfsExportOptions::SquashMode
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::SquashMode
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::SquashMode> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::SquashMode::SQUASH_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SQUASH_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::SquashMode::SQUASH_MODE_UNSPECIFIED> => C<0>
 
-=item * C<NO_ROOT_SQUASH> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::SquashMode::NO_ROOT_SQUASH> => C<1>
 
-=item * C<ROOT_SQUASH> => C<2>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::NfsExportOptions::SquashMode::ROOT_SQUASH> => C<2>
 
 =back
 
@@ -1978,31 +2204,35 @@ active instance and is already replicated safely.
 
 =back
 
-=head3 Enum: ReplicaConfig::State
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::State> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::State::CREATING> => C<1>
 
-=item * C<READY> => C<3>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::State::READY> => C<3>
 
-=item * C<REMOVING> => C<4>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::State::REMOVING> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::State::FAILED> => C<5>
 
 =back
 
-=head3 Enum: ReplicaConfig::StateReason
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::StateReason
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::StateReason> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::StateReason::STATE_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::StateReason::STATE_REASON_UNSPECIFIED> => C<0>
 
-=item * C<PEER_INSTANCE_UNREACHABLE> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::StateReason::PEER_INSTANCE_UNREACHABLE> => C<1>
 
-=item * C<REMOVE_FAILED> => C<2>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::ReplicaConfig::StateReason::REMOVE_FAILED> => C<2>
 
 =back
 
@@ -2031,15 +2261,17 @@ with this instance. Only a single replica is supported.
 
 =back
 
-=head3 Enum: Replication::Role
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Replication::Role
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::Replication::Role> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::Replication::Role::ROLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Replication::Role::ROLE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Replication::Role::ACTIVE> => C<1>
 
-=item * C<STANDBY> => C<2>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Replication::Role::STANDBY> => C<2>
 
 =back
 
@@ -2205,79 +2437,87 @@ Optional. The reason for enabling deletion protection.
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::READY> => C<2>
 
-=item * C<REPAIRING> => C<3>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::REPAIRING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::DELETING> => C<4>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::ERROR> => C<6>
 
-=item * C<RESTORING> => C<7>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::RESTORING> => C<7>
 
-=item * C<SUSPENDED> => C<8>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::SUSPENDED> => C<8>
 
-=item * C<SUSPENDING> => C<9>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::SUSPENDING> => C<9>
 
-=item * C<RESUMING> => C<10>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::RESUMING> => C<10>
 
-=item * C<REVERTING> => C<12>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::REVERTING> => C<12>
 
-=item * C<PROMOTING> => C<13>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::State::PROMOTING> => C<13>
 
 =back
 
-=head3 Enum: Instance::Tier
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier::TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier::TIER_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier::STANDARD> => C<1>
 
-=item * C<PREMIUM> => C<2>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier::PREMIUM> => C<2>
 
-=item * C<BASIC_HDD> => C<3>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier::BASIC_HDD> => C<3>
 
-=item * C<BASIC_SSD> => C<4>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier::BASIC_SSD> => C<4>
 
-=item * C<HIGH_SCALE_SSD> => C<5>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier::HIGH_SCALE_SSD> => C<5>
 
-=item * C<ENTERPRISE> => C<6>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier::ENTERPRISE> => C<6>
 
-=item * C<ZONAL> => C<7>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier::ZONAL> => C<7>
 
-=item * C<REGIONAL> => C<8>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::Tier::REGIONAL> => C<8>
 
 =back
 
-=head3 Enum: Instance::SuspensionReason
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::SuspensionReason
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::SuspensionReason> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::SuspensionReason::SUSPENSION_REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SUSPENSION_REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::SuspensionReason::SUSPENSION_REASON_UNSPECIFIED> => C<0>
 
-=item * C<KMS_KEY_ISSUE> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::SuspensionReason::KMS_KEY_ISSUE> => C<1>
 
 =back
 
-=head3 Enum: Instance::FileProtocol
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::FileProtocol
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::FileProtocol> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::FileProtocol::FILE_PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FILE_PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::FileProtocol::FILE_PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<NFS_V3> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::FileProtocol::NFS_V3> => C<1>
 
-=item * C<NFS_V4_1> => C<2>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Instance::FileProtocol::NFS_V4_1> => C<2>
 
 =back
 
@@ -2604,17 +2844,19 @@ https://cloud.google.com/resource-manager/docs/tags/tags-creating-and-managing#r
 
 =back
 
-=head3 Enum: Snapshot::State
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Snapshot::State
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::Snapshot::State> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::Snapshot::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Snapshot::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Snapshot::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Snapshot::State::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Snapshot::State::DELETING> => C<3>
 
 =back
 
@@ -2926,21 +3168,23 @@ this backup is created from.
 
 =back
 
-=head3 Enum: Backup::State
+=head3 Enum: Google::Cloud::Filestore::V1::CloudFilestoreService::Backup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Filestore::V1::CloudFilestoreService::Backup::State> (e.g. C<Google::Cloud::Filestore::V1::CloudFilestoreService::Backup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Backup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Backup::State::CREATING> => C<1>
 
-=item * C<FINALIZING> => C<2>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Backup::State::FINALIZING> => C<2>
 
-=item * C<READY> => C<3>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Backup::State::READY> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Backup::State::DELETING> => C<4>
 
-=item * C<INVALID> => C<5>
+=item * C<Google::Cloud::Filestore::V1::CloudFilestoreService::Backup::State::INVALID> => C<5>
 
 =back
 

@@ -320,7 +320,19 @@ EOF
     # Field: kernel_spec Type: 9 ()
     # Field: tensorboard Type: 9 ()
 
-# Enum: ExecutionTemplate::ScaleTier
+# Enum: Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::ScaleTier
+{
+    package Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::ScaleTier;
+    use constant {
+        SCALE_TIER_UNSPECIFIED => 0,
+        BASIC => 1,
+        STANDARD_1 => 2,
+        PREMIUM_1 => 3,
+        BASIC_GPU => 4,
+        BASIC_TPU => 5,
+        CUSTOM => 6,
+    };
+}
 our $ExecutionTemplate_SCALE_TIER_UNSPECIFIED = 0;
 our $ExecutionTemplate_BASIC = 1;
 our $ExecutionTemplate_STANDARD_1 = 2;
@@ -329,7 +341,21 @@ our $ExecutionTemplate_BASIC_GPU = 4;
 our $ExecutionTemplate_BASIC_TPU = 5;
 our $ExecutionTemplate_CUSTOM = 6;
 
-# Enum: ExecutionTemplate::SchedulerAcceleratorType
+# Enum: Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType
+{
+    package Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType;
+    use constant {
+        SCHEDULER_ACCELERATOR_TYPE_UNSPECIFIED => 0,
+        NVIDIA_TESLA_K80 => 1,
+        NVIDIA_TESLA_P100 => 2,
+        NVIDIA_TESLA_V100 => 3,
+        NVIDIA_TESLA_P4 => 4,
+        NVIDIA_TESLA_T4 => 5,
+        NVIDIA_TESLA_A100 => 10,
+        TPU_V2 => 6,
+        TPU_V3 => 7,
+    };
+}
 our $ExecutionTemplate_SCHEDULER_ACCELERATOR_TYPE_UNSPECIFIED = 0;
 our $ExecutionTemplate_NVIDIA_TESLA_K80 = 1;
 our $ExecutionTemplate_NVIDIA_TESLA_P100 = 2;
@@ -340,7 +366,15 @@ our $ExecutionTemplate_NVIDIA_TESLA_A100 = 10;
 our $ExecutionTemplate_TPU_V2 = 6;
 our $ExecutionTemplate_TPU_V3 = 7;
 
-# Enum: ExecutionTemplate::JobType
+# Enum: Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::JobType
+{
+    package Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::JobType;
+    use constant {
+        JOB_TYPE_UNSPECIFIED => 0,
+        VERTEX_AI => 1,
+        DATAPROC => 2,
+    };
+}
 our $ExecutionTemplate_JOB_TYPE_UNSPECIFIED = 0;
 our $ExecutionTemplate_VERTEX_AI = 1;
 our $ExecutionTemplate_DATAPROC = 2;
@@ -357,7 +391,22 @@ our $ExecutionTemplate_DATAPROC = 2;
     # Field: output_notebook_file Type: 9 ()
     # Field: job_uri Type: 9 ()
 
-# Enum: Execution::State
+# Enum: Google::Cloud::Notebooks::V1::Execution::Execution::State
+{
+    package Google::Cloud::Notebooks::V1::Execution::Execution::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        QUEUED => 1,
+        PREPARING => 2,
+        RUNNING => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+        CANCELLING => 6,
+        CANCELLED => 7,
+        EXPIRED => 9,
+        INITIALIZING => 10,
+    };
+}
 our $Execution_STATE_UNSPECIFIED = 0;
 our $Execution_QUEUED = 1;
 our $Execution_PREPARING = 2;
@@ -583,59 +632,65 @@ Format:
 
 =back
 
-=head3 Enum: ExecutionTemplate::ScaleTier
+=head3 Enum: Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::ScaleTier
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::ScaleTier> (e.g. C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::ScaleTier::SCALE_TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCALE_TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::ScaleTier::SCALE_TIER_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::ScaleTier::BASIC> => C<1>
 
-=item * C<STANDARD_1> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::ScaleTier::STANDARD_1> => C<2>
 
-=item * C<PREMIUM_1> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::ScaleTier::PREMIUM_1> => C<3>
 
-=item * C<BASIC_GPU> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::ScaleTier::BASIC_GPU> => C<4>
 
-=item * C<BASIC_TPU> => C<5>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::ScaleTier::BASIC_TPU> => C<5>
 
-=item * C<CUSTOM> => C<6>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::ScaleTier::CUSTOM> => C<6>
 
 =back
 
-=head3 Enum: ExecutionTemplate::SchedulerAcceleratorType
+=head3 Enum: Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType> (e.g. C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType::SCHEDULER_ACCELERATOR_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCHEDULER_ACCELERATOR_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType::SCHEDULER_ACCELERATOR_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NVIDIA_TESLA_K80> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType::NVIDIA_TESLA_K80> => C<1>
 
-=item * C<NVIDIA_TESLA_P100> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType::NVIDIA_TESLA_P100> => C<2>
 
-=item * C<NVIDIA_TESLA_V100> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType::NVIDIA_TESLA_V100> => C<3>
 
-=item * C<NVIDIA_TESLA_P4> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType::NVIDIA_TESLA_P4> => C<4>
 
-=item * C<NVIDIA_TESLA_T4> => C<5>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType::NVIDIA_TESLA_T4> => C<5>
 
-=item * C<NVIDIA_TESLA_A100> => C<10>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType::NVIDIA_TESLA_A100> => C<10>
 
-=item * C<TPU_V2> => C<6>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType::TPU_V2> => C<6>
 
-=item * C<TPU_V3> => C<7>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::SchedulerAcceleratorType::TPU_V3> => C<7>
 
 =back
 
-=head3 Enum: ExecutionTemplate::JobType
+=head3 Enum: Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::JobType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::JobType> (e.g. C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::JobType::JOB_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<JOB_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::JobType::JOB_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<VERTEX_AI> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::JobType::VERTEX_AI> => C<1>
 
-=item * C<DATAPROC> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Execution::ExecutionTemplate::JobType::DATAPROC> => C<2>
 
 =back
 
@@ -707,29 +762,31 @@ Output only. The URI of the external job used to execute the notebook.
 
 =back
 
-=head3 Enum: Execution::State
+=head3 Enum: Google::Cloud::Notebooks::V1::Execution::Execution::State
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Execution::Execution::State> (e.g. C<Google::Cloud::Notebooks::V1::Execution::Execution::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Execution::Execution::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<QUEUED> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Execution::Execution::State::QUEUED> => C<1>
 
-=item * C<PREPARING> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Execution::Execution::State::PREPARING> => C<2>
 
-=item * C<RUNNING> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Execution::Execution::State::RUNNING> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Execution::Execution::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Notebooks::V1::Execution::Execution::State::FAILED> => C<5>
 
-=item * C<CANCELLING> => C<6>
+=item * C<Google::Cloud::Notebooks::V1::Execution::Execution::State::CANCELLING> => C<6>
 
-=item * C<CANCELLED> => C<7>
+=item * C<Google::Cloud::Notebooks::V1::Execution::Execution::State::CANCELLED> => C<7>
 
-=item * C<EXPIRED> => C<9>
+=item * C<Google::Cloud::Notebooks::V1::Execution::Execution::State::EXPIRED> => C<9>
 
-=item * C<INITIALIZING> => C<10>
+=item * C<Google::Cloud::Notebooks::V1::Execution::Execution::State::INITIALIZING> => C<10>
 
 =back
 

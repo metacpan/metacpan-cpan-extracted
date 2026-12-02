@@ -10,19 +10,19 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Firestore::Admin::V1::Location;
 use Google::Firestore::Admin::V1::RealtimeUpdates;
+use Google::Firestore::Admin::V1::Location;
 use Google::Firestore::Admin::V1::Index;
+use Google::Firestore::Admin::V1::Backup;
 use Google::Firestore::Admin::V1::Schedule;
 use Google::Firestore::Admin::V1::Snapshot;
 use Google::Firestore::Admin::V1::Database;
 use Google::Firestore::Admin::V1::UserCreds;
-use Google::Firestore::Admin::V1::Backup;
 use Google::Firestore::Admin::V1::Field;
 use Google::Firestore::Admin::V1::Operation;
 use Google::Firestore::Admin::V1::FirestoreAdmin;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

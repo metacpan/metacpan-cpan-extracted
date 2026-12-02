@@ -250,7 +250,17 @@ EOF
     # Field: query Type: 9 ()
     # Field: type Type: 14 (.google.actions.sdk.v2.UserInput.InputType)
 
-# Enum: UserInput::InputType
+# Enum: Google::Actions::Sdk::V2::ActionsTesting::UserInput::InputType
+{
+    package Google::Actions::Sdk::V2::ActionsTesting::UserInput::InputType;
+    use constant {
+        INPUT_TYPE_UNSPECIFIED => 0,
+        TOUCH => 1,
+        VOICE => 2,
+        KEYBOARD => 3,
+        URL => 4,
+    };
+}
 our $UserInput_INPUT_TYPE_UNSPECIFIED = 0;
 our $UserInput_TOUCH = 1;
 our $UserInput_VOICE = 2;
@@ -264,7 +274,18 @@ our $UserInput_URL = 4;
     # Field: locale Type: 9 ()
     # Field: time_zone Type: 9 ()
 
-# Enum: DeviceProperties::Surface
+# Enum: Google::Actions::Sdk::V2::ActionsTesting::DeviceProperties::Surface
+{
+    package Google::Actions::Sdk::V2::ActionsTesting::DeviceProperties::Surface;
+    use constant {
+        SURFACE_UNSPECIFIED => 0,
+        SPEAKER => 1,
+        PHONE => 2,
+        ALLO => 3,
+        SMART_DISPLAY => 4,
+        KAI_OS => 5,
+    };
+}
 our $DeviceProperties_SURFACE_UNSPECIFIED = 0;
 our $DeviceProperties_SPEAKER = 1;
 our $DeviceProperties_PHONE = 2;
@@ -312,22 +333,6 @@ our $DeviceProperties_KAI_OS = 5;
 
 # === Service Client: Google::Actions::Sdk::V2::ActionsTesting::ActionsTestingClient ===
 package Google::Actions::Sdk::V2::ActionsTesting::ActionsTestingClient;
-
-=pod
-
-=head2 Service Client: Google::Actions::Sdk::V2::ActionsTesting::ActionsTestingClient
-
-Client stub representing the remote C<ActionsTesting> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<actions.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -418,11 +423,47 @@ Google::Actions::Sdk::V2::ActionsTesting - Compiled Protocol Buffers messages fo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Actions::Sdk::V2::ActionsTesting::ActionsTestingClient->new();
+    my $resp   = $client->send_interaction($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/actions/sdk/v2/actions_testing.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Actions::Sdk::V2::ActionsTesting::ActionsTestingClient
+
+gRPC client stub for C<google.actions.sdk.v2.ActionsTesting> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Actions::Sdk::V2::ActionsTesting::ActionsTestingClient->new(
+        target      => 'actions.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<send_interaction>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsTesting.SendInteraction>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsTesting::SendInteractionRequest> object (or hashref) and returns a C<Google::Actions::Sdk::V2::ActionsTesting::SendInteractionResponse> object.
+
+=item * B<match_intents>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsTesting.MatchIntents>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsTesting::MatchIntentsRequest> object (or hashref) and returns a C<Google::Actions::Sdk::V2::ActionsTesting::MatchIntentsResponse> object.
+
+=item * B<set_web_and_app_activity_control>( $request | \%args )
+
+Invokes gRPC RPC C<google.actions.sdk.v2.ActionsTesting.SetWebAndAppActivityControl>.
+Accepts a C<Google::Actions::Sdk::V2::ActionsTesting::SetWebAndAppActivityControlRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -490,19 +531,21 @@ Type of the input.
 
 =back
 
-=head3 Enum: UserInput::InputType
+=head3 Enum: Google::Actions::Sdk::V2::ActionsTesting::UserInput::InputType
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::ActionsTesting::UserInput::InputType> (e.g. C<Google::Actions::Sdk::V2::ActionsTesting::UserInput::InputType::INPUT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INPUT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::ActionsTesting::UserInput::InputType::INPUT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TOUCH> => C<1>
+=item * C<Google::Actions::Sdk::V2::ActionsTesting::UserInput::InputType::TOUCH> => C<1>
 
-=item * C<VOICE> => C<2>
+=item * C<Google::Actions::Sdk::V2::ActionsTesting::UserInput::InputType::VOICE> => C<2>
 
-=item * C<KEYBOARD> => C<3>
+=item * C<Google::Actions::Sdk::V2::ActionsTesting::UserInput::InputType::KEYBOARD> => C<3>
 
-=item * C<URL> => C<4>
+=item * C<Google::Actions::Sdk::V2::ActionsTesting::UserInput::InputType::URL> => C<4>
 
 =back
 
@@ -547,21 +590,23 @@ The format should follow the IANA Time Zone Database, e.g.
 
 =back
 
-=head3 Enum: DeviceProperties::Surface
+=head3 Enum: Google::Actions::Sdk::V2::ActionsTesting::DeviceProperties::Surface
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::ActionsTesting::DeviceProperties::Surface> (e.g. C<Google::Actions::Sdk::V2::ActionsTesting::DeviceProperties::Surface::SURFACE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SURFACE_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::ActionsTesting::DeviceProperties::Surface::SURFACE_UNSPECIFIED> => C<0>
 
-=item * C<SPEAKER> => C<1>
+=item * C<Google::Actions::Sdk::V2::ActionsTesting::DeviceProperties::Surface::SPEAKER> => C<1>
 
-=item * C<PHONE> => C<2>
+=item * C<Google::Actions::Sdk::V2::ActionsTesting::DeviceProperties::Surface::PHONE> => C<2>
 
-=item * C<ALLO> => C<3>
+=item * C<Google::Actions::Sdk::V2::ActionsTesting::DeviceProperties::Surface::ALLO> => C<3>
 
-=item * C<SMART_DISPLAY> => C<4>
+=item * C<Google::Actions::Sdk::V2::ActionsTesting::DeviceProperties::Surface::SMART_DISPLAY> => C<4>
 
-=item * C<KAI_OS> => C<5>
+=item * C<Google::Actions::Sdk::V2::ActionsTesting::DeviceProperties::Surface::KAI_OS> => C<5>
 
 =back
 

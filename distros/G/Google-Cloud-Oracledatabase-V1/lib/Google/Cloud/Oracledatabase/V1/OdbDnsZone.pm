@@ -225,7 +225,18 @@ EOF
     # Field: state Type: 14 (.google.cloud.oracledatabase.v1.OdbDnsZone.State)
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: OdbDnsZone::State
+# Enum: Google::Cloud::Oracledatabase::V1::OdbDnsZone::OdbDnsZone::State
+{
+    package Google::Cloud::Oracledatabase::V1::OdbDnsZone::OdbDnsZone::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        AVAILABLE => 2,
+        INACTIVE => 3,
+        TERMINATING => 4,
+        FAILED => 5,
+    };
+}
 our $OdbDnsZone_STATE_UNSPECIFIED = 0;
 our $OdbDnsZone_PROVISIONING = 1;
 our $OdbDnsZone_AVAILABLE = 2;
@@ -352,21 +363,23 @@ Output only. The date and time that the OdbDnsZone was created.
 
 =back
 
-=head3 Enum: OdbDnsZone::State
+=head3 Enum: Google::Cloud::Oracledatabase::V1::OdbDnsZone::OdbDnsZone::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::OdbDnsZone::State> (e.g. C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::OdbDnsZone::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::OdbDnsZone::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::OdbDnsZone::State::PROVISIONING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::OdbDnsZone::State::AVAILABLE> => C<2>
 
-=item * C<INACTIVE> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::OdbDnsZone::State::INACTIVE> => C<3>
 
-=item * C<TERMINATING> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::OdbDnsZone::State::TERMINATING> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbDnsZone::OdbDnsZone::State::FAILED> => C<5>
 
 =back
 

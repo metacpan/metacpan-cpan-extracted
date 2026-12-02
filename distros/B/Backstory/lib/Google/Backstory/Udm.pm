@@ -5254,6 +5254,73 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Backstory::Udm::Verdict ===
+{
+    package Google::Backstory::Udm::Verdict;
+    use constant {
+        VERDICT_UNSPECIFIED => 0,
+        TRUE_POSITIVE => 1,
+        FALSE_POSITIVE => 2,
+    };
+}
+
+# === Enum: Google::Backstory::Udm::Reputation ===
+{
+    package Google::Backstory::Udm::Reputation;
+    use constant {
+        REPUTATION_UNSPECIFIED => 0,
+        USEFUL => 1,
+        NOT_USEFUL => 2,
+    };
+}
+
+# === Enum: Google::Backstory::Udm::Status ===
+{
+    package Google::Backstory::Udm::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        NEW => 1,
+        REVIEWED => 2,
+        CLOSED => 3,
+        OPEN => 4,
+    };
+}
+
+# === Enum: Google::Backstory::Udm::Priority ===
+{
+    package Google::Backstory::Udm::Priority;
+    use constant {
+        PRIORITY_UNSPECIFIED => 0,
+        PRIORITY_INFO => 100,
+        PRIORITY_LOW => 200,
+        PRIORITY_MEDIUM => 300,
+        PRIORITY_HIGH => 400,
+        PRIORITY_CRITICAL => 500,
+    };
+}
+
+# === Enum: Google::Backstory::Udm::Reason ===
+{
+    package Google::Backstory::Udm::Reason;
+    use constant {
+        REASON_UNSPECIFIED => 0,
+        REASON_NOT_MALICIOUS => 1,
+        REASON_MALICIOUS => 2,
+        REASON_MAINTENANCE => 3,
+    };
+}
+
+# === Enum: Google::Backstory::Udm::ThreatVerdict ===
+{
+    package Google::Backstory::Udm::ThreatVerdict;
+    use constant {
+        THREAT_VERDICT_UNSPECIFIED => 0,
+        UNDETECTED => 1,
+        SUSPICIOUS => 2,
+        MALICIOUS => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Backstory::Udm::UDM ===
@@ -5297,7 +5364,83 @@ EOF
     # Field: structured_fields Type: 11 (.google.protobuf.Struct)
     # Field: parser_version Type: 9 ()
 
-# Enum: Metadata::EventTimestampAttribute
+# Enum: Google::Backstory::Udm::Metadata::EventTimestampAttribute
+{
+    package Google::Backstory::Udm::Metadata::EventTimestampAttribute;
+    use constant {
+        EVENT_TIMESTAMP_ATTRIBUTE_UNSPECIFIED => 0,
+        FILE_LAST_ACCESS_TIME => 1,
+        FILE_LAST_MODIFIED_TIME => 2,
+        FILE_METADATA_LAST_CHANGE_TIME => 3,
+        FILE_CREATION_TIME => 4,
+        COLLECTED_TIME => 5,
+        COLLECTED => 6,
+        ACCESSED => 7,
+        CHANGED => 8,
+        CREATED => 9,
+        FILE_NAME_ACCESSED => 10,
+        FILE_NAME_CHANGED => 11,
+        FILE_NAME_CREATED => 12,
+        FILE_NAME_LAST_ACCESSED => 13,
+        FILE_NAME_LAST_MODIFIED => 14,
+        FILE_NAME_METADATA_LAST_CHANGED => 15,
+        FILE_NAME_MODIFIED => 16,
+        LAST_ACCESSED => 17,
+        LAST_MODIFIED => 18,
+        METADATA_LAST_CHANGED => 19,
+        MODIFIED => 20,
+        ADDED => 21,
+        BACKED_UP => 22,
+        LAST_CONNECTED => 23,
+        DELETED => 24,
+        ENDED => 25,
+        EXITED => 26,
+        EXPIRED => 27,
+        FIRST_ACCESSED => 28,
+        APPEARED => 29,
+        INSTALLED => 30,
+        LAST_ACTIVE => 31,
+        LAST_LOGGED_IN => 32,
+        LAST_LOGIN_ATTEMPT => 33,
+        LAST_PASSWORD_SET => 34,
+        LAST_PRINTED => 35,
+        LAST_RESUMED => 36,
+        LAST_EXECUTED => 37,
+        LAST_SEEN => 38,
+        LAST_SHUTDOWN => 39,
+        LAST_UPDATED => 40,
+        LAST_USED => 41,
+        LAST_VISITED => 42,
+        LINKED => 43,
+        METADATA_MODIFIED => 44,
+        CONTENT_MODIFIED => 45,
+        PURCHASED => 46,
+        RECORDED => 47,
+        REQUEST_RECEIVED => 48,
+        RESPONSE_SENT => 49,
+        SCHEDULED_TO_END => 50,
+        SCHEDULED_TO_START => 51,
+        SENT => 52,
+        STARTED => 53,
+        UPDATED => 54,
+        VALIDATED => 55,
+        MOST_RECENT_RUN => 56,
+        NEXT_RUN => 57,
+        VISITED => 58,
+        TARGET_CREATED => 59,
+        VOLUME_CREATED => 60,
+        POST_CHECKED => 61,
+        SYNCHRONIZED => 62,
+        ITEM_CREATED => 63,
+        ITEM_MODIFIED => 64,
+        DOCUMENT_LAST_SAVED => 65,
+        LAST_REGISTERED => 66,
+        LAUNCHED => 67,
+        FIRST_VISITED => 68,
+        FIRST_SEEN => 69,
+        DOWNLOADED => 70,
+    };
+}
 our $Metadata_EVENT_TIMESTAMP_ATTRIBUTE_UNSPECIFIED = 0;
 our $Metadata_FILE_LAST_ACCESS_TIME = 1;
 our $Metadata_FILE_LAST_MODIFIED_TIME = 2;
@@ -5370,7 +5513,117 @@ our $Metadata_FIRST_VISITED = 68;
 our $Metadata_FIRST_SEEN = 69;
 our $Metadata_DOWNLOADED = 70;
 
-# Enum: Metadata::EventType
+# Enum: Google::Backstory::Udm::Metadata::EventType
+{
+    package Google::Backstory::Udm::Metadata::EventType;
+    use constant {
+        EVENTTYPE_UNSPECIFIED => 0,
+        PROCESS_UNCATEGORIZED => 10000,
+        PROCESS_LAUNCH => 10001,
+        PROCESS_INJECTION => 10002,
+        PROCESS_PRIVILEGE_ESCALATION => 10003,
+        PROCESS_TERMINATION => 10004,
+        PROCESS_OPEN => 10005,
+        PROCESS_MODULE_LOAD => 10006,
+        REGISTRY_UNCATEGORIZED => 11000,
+        REGISTRY_CREATION => 11001,
+        REGISTRY_MODIFICATION => 11002,
+        REGISTRY_DELETION => 11003,
+        SETTING_UNCATEGORIZED => 12000,
+        SETTING_CREATION => 12001,
+        SETTING_MODIFICATION => 12002,
+        SETTING_DELETION => 12003,
+        MUTEX_UNCATEGORIZED => 13000,
+        MUTEX_CREATION => 13001,
+        FILE_UNCATEGORIZED => 14000,
+        FILE_CREATION => 14001,
+        FILE_DELETION => 14002,
+        FILE_MODIFICATION => 14003,
+        FILE_READ => 14004,
+        FILE_COPY => 14005,
+        FILE_OPEN => 14006,
+        FILE_MOVE => 14007,
+        FILE_SYNC => 14008,
+        USER_UNCATEGORIZED => 15000,
+        USER_LOGIN => 15001,
+        USER_LOGOUT => 15002,
+        USER_CREATION => 15003,
+        USER_CHANGE_PASSWORD => 15004,
+        USER_CHANGE_PERMISSIONS => 15005,
+        USER_STATS => 15006,
+        USER_BADGE_IN => 15007,
+        USER_DELETION => 15008,
+        USER_RESOURCE_CREATION => 15009,
+        USER_RESOURCE_UPDATE_CONTENT => 15010,
+        USER_RESOURCE_UPDATE_PERMISSIONS => 15011,
+        USER_COMMUNICATION => 15012,
+        USER_RESOURCE_ACCESS => 15013,
+        USER_RESOURCE_DELETION => 15014,
+        GROUP_UNCATEGORIZED => 23000,
+        GROUP_CREATION => 23001,
+        GROUP_DELETION => 23002,
+        GROUP_MODIFICATION => 23003,
+        EMAIL_UNCATEGORIZED => 19000,
+        EMAIL_TRANSACTION => 19001,
+        EMAIL_URL_CLICK => 19002,
+        NETWORK_UNCATEGORIZED => 16000,
+        NETWORK_FLOW => 16001,
+        NETWORK_CONNECTION => 16002,
+        NETWORK_FTP => 16003,
+        NETWORK_DHCP => 16004,
+        NETWORK_DNS => 16005,
+        NETWORK_HTTP => 16006,
+        NETWORK_SMTP => 16007,
+        STATUS_UNCATEGORIZED => 17000,
+        STATUS_HEARTBEAT => 17001,
+        STATUS_STARTUP => 17002,
+        STATUS_SHUTDOWN => 17003,
+        STATUS_UPDATE => 17004,
+        SCAN_UNCATEGORIZED => 18000,
+        SCAN_FILE => 18001,
+        SCAN_PROCESS_BEHAVIORS => 18002,
+        SCAN_PROCESS => 18003,
+        SCAN_HOST => 18004,
+        SCAN_VULN_HOST => 18005,
+        SCAN_VULN_NETWORK => 18006,
+        SCAN_NETWORK => 18007,
+        SCHEDULED_TASK_UNCATEGORIZED => 20000,
+        SCHEDULED_TASK_CREATION => 20001,
+        SCHEDULED_TASK_DELETION => 20002,
+        SCHEDULED_TASK_ENABLE => 20003,
+        SCHEDULED_TASK_DISABLE => 20004,
+        SCHEDULED_TASK_MODIFICATION => 20005,
+        SYSTEM_AUDIT_LOG_UNCATEGORIZED => 21000,
+        SYSTEM_AUDIT_LOG_WIPE => 21001,
+        SERVICE_UNSPECIFIED => 22000,
+        SERVICE_CREATION => 22001,
+        SERVICE_DELETION => 22002,
+        SERVICE_START => 22003,
+        SERVICE_STOP => 22004,
+        SERVICE_MODIFICATION => 22005,
+        GENERIC_EVENT => 100000,
+        RESOURCE_CREATION => 1,
+        RESOURCE_DELETION => 2,
+        RESOURCE_PERMISSIONS_CHANGE => 3,
+        RESOURCE_READ => 4,
+        RESOURCE_WRITTEN => 5,
+        DEVICE_FIRMWARE_UPDATE => 25000,
+        DEVICE_CONFIG_UPDATE => 25001,
+        DEVICE_PROGRAM_UPLOAD => 25002,
+        DEVICE_PROGRAM_DOWNLOAD => 25003,
+        ANALYST_UPDATE_VERDICT => 24000,
+        ANALYST_UPDATE_REPUTATION => 24001,
+        ANALYST_UPDATE_SEVERITY_SCORE => 24002,
+        ANALYST_UPDATE_STATUS => 24007,
+        ANALYST_ADD_COMMENT => 24008,
+        ANALYST_UPDATE_PRIORITY => 24009,
+        ANALYST_UPDATE_ROOT_CAUSE => 24010,
+        ANALYST_UPDATE_REASON => 24011,
+        ANALYST_UPDATE_RISK_SCORE => 24012,
+        ENTITY_RISK_CHANGE => 26000,
+        TRIAGE_AGENT_UPDATE_INVESTIGATION => 27000,
+    };
+}
 our $Metadata_EVENTTYPE_UNSPECIFIED = 0;
 our $Metadata_PROCESS_UNCATEGORIZED = 10000;
 our $Metadata_PROCESS_LAUNCH = 10001;
@@ -5477,7 +5730,15 @@ our $Metadata_ANALYST_UPDATE_RISK_SCORE = 24012;
 our $Metadata_ENTITY_RISK_CHANGE = 26000;
 our $Metadata_TRIAGE_AGENT_UPDATE_INVESTIGATION = 27000;
 
-# Enum: Metadata::EnrichmentState
+# Enum: Google::Backstory::Udm::Metadata::EnrichmentState
+{
+    package Google::Backstory::Udm::Metadata::EnrichmentState;
+    use constant {
+        ENRICHMENT_STATE_UNSPECIFIED => 0,
+        ENRICHED => 1,
+        UNENRICHED => 2,
+    };
+}
 our $Metadata_ENRICHMENT_STATE_UNSPECIFIED = 0;
 our $Metadata_ENRICHED = 1;
 our $Metadata_UNENRICHED = 2;
@@ -5523,13 +5784,41 @@ our $Metadata_UNENRICHED = 2;
     # Field: proxy_info Type: 11 (.google.backstory.ProxyInfo)
     # Field: connection_state Type: 14 (.google.backstory.Network.ConnectionState)
 
-# Enum: Network::Direction
+# Enum: Google::Backstory::Udm::Network::Direction
+{
+    package Google::Backstory::Udm::Network::Direction;
+    use constant {
+        UNKNOWN_DIRECTION => 0,
+        INBOUND => 1,
+        OUTBOUND => 2,
+        BROADCAST => 3,
+    };
+}
 our $Network_UNKNOWN_DIRECTION = 0;
 our $Network_INBOUND = 1;
 our $Network_OUTBOUND = 2;
 our $Network_BROADCAST = 3;
 
-# Enum: Network::IpProtocol
+# Enum: Google::Backstory::Udm::Network::IpProtocol
+{
+    package Google::Backstory::Udm::Network::IpProtocol;
+    use constant {
+        UNKNOWN_IP_PROTOCOL => 0,
+        ICMP => 1,
+        IGMP => 2,
+        TCP => 6,
+        UDP => 17,
+        IP6IN4 => 41,
+        GRE => 47,
+        ESP => 50,
+        ICMP6 => 58,
+        EIGRP => 88,
+        ETHERIP => 97,
+        PIM => 103,
+        VRRP => 112,
+        SCTP => 132,
+    };
+}
 our $Network_UNKNOWN_IP_PROTOCOL = 0;
 our $Network_ICMP = 1;
 our $Network_IGMP = 2;
@@ -5545,7 +5834,96 @@ our $Network_PIM = 103;
 our $Network_VRRP = 112;
 our $Network_SCTP = 132;
 
-# Enum: Network::ApplicationProtocol
+# Enum: Google::Backstory::Udm::Network::ApplicationProtocol
+{
+    package Google::Backstory::Udm::Network::ApplicationProtocol;
+    use constant {
+        UNKNOWN_APPLICATION_PROTOCOL => 0,
+        AFP => 1,
+        APPC => 2,
+        AMQP => 3,
+        ATOM => 4,
+        BEEP => 5,
+        BITCOIN => 6,
+        BIT_TORRENT => 7,
+        CFDP => 8,
+        CIP => 67,
+        COAP => 9,
+        COTP => 68,
+        DCERPC => 66,
+        DDS => 10,
+        DEVICE_NET => 11,
+        DHCP => 4000,
+        DICOM => 69,
+        DNP3 => 70,
+        DNS => 3000,
+        E_DONKEY => 12,
+        ENRP => 13,
+        FAST_TRACK => 14,
+        FINGER => 15,
+        FREENET => 16,
+        FTAM => 17,
+        GOOSE => 71,
+        GOPHER => 18,
+        GRPC => 77,
+        HL7 => 19,
+        H323 => 20,
+        HTTP => 2000,
+        HTTPS => 2001,
+        IEC104 => 72,
+        IRCP => 21,
+        KADEMLIA => 22,
+        KRB5 => 65,
+        LDAP => 23,
+        LPD => 24,
+        MIME => 25,
+        MMS => 73,
+        MODBUS => 26,
+        MQTT => 27,
+        NETCONF => 28,
+        NFS => 29,
+        NIS => 30,
+        NNTP => 31,
+        NTCIP => 32,
+        NTP => 33,
+        OSCAR => 34,
+        PNRP => 35,
+        PTP => 74,
+        QUIC => 1000,
+        RDP => 36,
+        RELP => 37,
+        RIP => 38,
+        RLOGIN => 39,
+        RPC => 40,
+        RTMP => 41,
+        RTP => 42,
+        RTPS => 43,
+        RTSP => 44,
+        SAP => 45,
+        SDP => 46,
+        SIP => 47,
+        SLP => 48,
+        SMB => 49,
+        SMTP => 50,
+        SNMP => 75,
+        SNTP => 51,
+        SSH => 52,
+        SSMS => 53,
+        STYX => 54,
+        SV => 76,
+        TCAP => 55,
+        TDS => 56,
+        TOR => 57,
+        TSP => 58,
+        VTP => 59,
+        WHOIS => 60,
+        WEB_DAV => 61,
+        X400 => 62,
+        X500 => 63,
+        XMPP => 64,
+        FTP => 78,
+    };
+}
 our $Network_UNKNOWN_APPLICATION_PROTOCOL = 0;
 our $Network_AFP = 1;
 our $Network_APPC = 2;
@@ -5631,7 +6009,23 @@ our $Network_X500 = 63;
 our $Network_XMPP = 64;
 our $Network_FTP = 78;
 
-# Enum: Network::ConnectionState
+# Enum: Google::Backstory::Udm::Network::ConnectionState
+{
+    package Google::Backstory::Udm::Network::ConnectionState;
+    use constant {
+        CONNECTION_STATE_UNSPECIFIED => 0,
+        LISTENING => 1,
+        ESTABLISHED => 2,
+        TIME_WAIT => 3,
+        CLOSE_WAIT => 4,
+        CLOSED => 5,
+        SYN_SENT => 6,
+        SYN_RECEIVED => 7,
+        FIN_WAIT1 => 8,
+        FIN_WAIT2 => 9,
+        LAST_ACK => 10,
+    };
+}
 our $Network_CONNECTION_STATE_UNSPECIFIED = 0;
 our $Network_LISTENING = 1;
 our $Network_ESTABLISHED = 2;
@@ -5678,7 +6072,18 @@ our $Network_LAST_ACK = 10;
     # Field: auth_details Type: 9 ()
     # Field: outcome Type: 14 (.google.backstory.Authentication.Outcome)
 
-# Enum: Authentication::AuthType
+# Enum: Google::Backstory::Udm::Authentication::AuthType
+{
+    package Google::Backstory::Udm::Authentication::AuthType;
+    use constant {
+        AUTHTYPE_UNSPECIFIED => 0,
+        MACHINE => 1,
+        SSO => 2,
+        VPN => 3,
+        PHYSICAL => 4,
+        TACACS => 5,
+    };
+}
 our $Authentication_AUTHTYPE_UNSPECIFIED = 0;
 our $Authentication_MACHINE = 1;
 our $Authentication_SSO = 2;
@@ -5686,7 +6091,33 @@ our $Authentication_VPN = 3;
 our $Authentication_PHYSICAL = 4;
 our $Authentication_TACACS = 5;
 
-# Enum: Authentication::Mechanism
+# Enum: Google::Backstory::Udm::Authentication::Mechanism
+{
+    package Google::Backstory::Udm::Authentication::Mechanism;
+    use constant {
+        MECHANISM_UNSPECIFIED => 0,
+        USERNAME_PASSWORD => 1,
+        OTP => 2,
+        HARDWARE_KEY => 3,
+        LOCAL => 4,
+        REMOTE => 5,
+        REMOTE_INTERACTIVE => 6,
+        MECHANISM_OTHER => 7,
+        BADGE_READER => 8,
+        NETWORK => 9,
+        BATCH => 10,
+        SERVICE => 11,
+        UNLOCK => 12,
+        NETWORK_CLEAR_TEXT => 13,
+        NEW_CREDENTIALS => 14,
+        INTERACTIVE => 15,
+        CACHED_INTERACTIVE => 16,
+        CACHED_REMOTE_INTERACTIVE => 17,
+        CACHED_UNLOCK => 18,
+        BIOMETRIC => 19,
+        WEARABLE => 20,
+    };
+}
 our $Authentication_MECHANISM_UNSPECIFIED = 0;
 our $Authentication_USERNAME_PASSWORD = 1;
 our $Authentication_OTP = 2;
@@ -5709,14 +6140,32 @@ our $Authentication_CACHED_UNLOCK = 18;
 our $Authentication_BIOMETRIC = 19;
 our $Authentication_WEARABLE = 20;
 
-# Enum: Authentication::AuthenticationStatus
+# Enum: Google::Backstory::Udm::Authentication::AuthenticationStatus
+{
+    package Google::Backstory::Udm::Authentication::AuthenticationStatus;
+    use constant {
+        UNKNOWN_AUTHENTICATION_STATUS => 0,
+        ACTIVE => 1,
+        SUSPENDED => 2,
+        NO_ACTIVE_CREDENTIALS => 3,
+        DELETED => 4,
+    };
+}
 our $Authentication_UNKNOWN_AUTHENTICATION_STATUS = 0;
 our $Authentication_ACTIVE = 1;
 our $Authentication_SUSPENDED = 2;
 our $Authentication_NO_ACTIVE_CREDENTIALS = 3;
 our $Authentication_DELETED = 4;
 
-# Enum: Authentication::Outcome
+# Enum: Google::Backstory::Udm::Authentication::Outcome
+{
+    package Google::Backstory::Udm::Authentication::Outcome;
+    use constant {
+        OUTCOME_UNSPECIFIED => 0,
+        SUCCESS => 1,
+        FAILURE => 2,
+    };
+}
 our $Authentication_OUTCOME_UNSPECIFIED = 0;
 our $Authentication_SUCCESS = 1;
 our $Authentication_FAILURE = 2;
@@ -5725,7 +6174,22 @@ our $Authentication_FAILURE = 2;
     # Fields for LinuxUtmp
     # Field: record_type Type: 14 (.google.backstory.LinuxUtmp.RecordType)
 
-# Enum: LinuxUtmp::RecordType
+# Enum: Google::Backstory::Udm::LinuxUtmp::RecordType
+{
+    package Google::Backstory::Udm::LinuxUtmp::RecordType;
+    use constant {
+        RECORD_TYPE_UNSPECIFIED => 0,
+        RUN_LVL => 1,
+        BOOT_TIME => 2,
+        NEW_TIME => 3,
+        OLD_TIME => 4,
+        INIT_PROCESS => 5,
+        LOGIN_PROCESS => 6,
+        USER_PROCESS => 7,
+        DEAD_PROCESS => 8,
+        ACCOUNTING => 9,
+    };
+}
 our $LinuxUtmp_RECORD_TYPE_UNSPECIFIED = 0;
 our $LinuxUtmp_RUN_LVL = 1;
 our $LinuxUtmp_BOOT_TIME = 2;
@@ -5743,7 +6207,19 @@ our $LinuxUtmp_ACCOUNTING = 9;
     # Field: event_id Type: 9 ()
     # Field: activity_id Type: 9 ()
 
-# Enum: WindowsEventLog::Channel
+# Enum: Google::Backstory::Udm::WindowsEventLog::Channel
+{
+    package Google::Backstory::Udm::WindowsEventLog::Channel;
+    use constant {
+        CHANNEL_UNSPECIFIED => 0,
+        SECURITY => 1,
+        SYSTEM => 2,
+        APPLICATION => 3,
+        SETUP => 4,
+        FORWARDED_EVENTS => 5,
+        OTHER => 6,
+    };
+}
 our $WindowsEventLog_CHANNEL_UNSPECIFIED = 0;
 our $WindowsEventLog_SECURITY = 1;
 our $WindowsEventLog_SYSTEM = 2;
@@ -5813,7 +6289,17 @@ our $WindowsEventLog_OTHER = 6;
     # Field: vendor_vulnerability_id Type: 9 ()
     # Field: vendor_knowledge_base_article_id Type: 9 ()
 
-# Enum: Vulnerability::Severity
+# Enum: Google::Backstory::Udm::Vulnerability::Severity
+{
+    package Google::Backstory::Udm::Vulnerability::Severity;
+    use constant {
+        UNKNOWN_SEVERITY => 0,
+        LOW => 1,
+        MEDIUM => 2,
+        HIGH => 3,
+        CRITICAL => 4,
+    };
+}
 our $Vulnerability_UNKNOWN_SEVERITY = 0;
 our $Vulnerability_LOW = 1;
 our $Vulnerability_MEDIUM = 2;
@@ -5871,13 +6357,42 @@ our $Vulnerability_CRITICAL = 4;
     # Field: real_duration Type: 11 (.google.protobuf.Duration)
     # Field: state Type: 14 (.google.backstory.Process.State)
 
-# Enum: Process::TokenElevationType
+# Enum: Google::Backstory::Udm::Process::TokenElevationType
+{
+    package Google::Backstory::Udm::Process::TokenElevationType;
+    use constant {
+        UNKNOWN => 0,
+        TYPE_1 => 1,
+        TYPE_2 => 2,
+        TYPE_3 => 3,
+    };
+}
 our $Process_UNKNOWN = 0;
 our $Process_TYPE_1 = 1;
 our $Process_TYPE_2 = 2;
 our $Process_TYPE_3 = 3;
 
-# Enum: Process::State
+# Enum: Google::Backstory::Udm::Process::State
+{
+    package Google::Backstory::Udm::Process::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SLEEPING => 2,
+        DISK_SLEEP => 3,
+        STOPPED => 4,
+        TRACING_STOP => 5,
+        ZOMBIE => 6,
+        DEAD => 7,
+        WAKE_KILL => 8,
+        WAKING => 9,
+        PARKED => 10,
+        IDLE => 11,
+        LOCKED => 12,
+        WAITING => 13,
+        SUSPENDED => 14,
+    };
+}
 our $Process_STATE_UNSPECIFIED = 0;
 our $Process_RUNNING = 1;
 our $Process_SLEEPING = 2;
@@ -5918,7 +6433,15 @@ our $Process_SUSPENDED = 14;
     # Field: uint64_seq Type: 11 (.google.backstory.Uint64Sequence)
     # Field: string_seq Type: 11 (.google.backstory.StringSequence)
 
-# Enum: FindingVariable::Type
+# Enum: Google::Backstory::Udm::FindingVariable::Type
+{
+    package Google::Backstory::Udm::FindingVariable::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        MATCH => 1,
+        OUTCOME => 2,
+    };
+}
 our $FindingVariable_TYPE_UNSPECIFIED = 0;
 our $FindingVariable_MATCH = 1;
 our $FindingVariable_OUTCOME = 2;
@@ -5974,23 +6497,76 @@ our $FindingVariable_OUTCOME = 2;
     # Field: detection_depth Type: 3 ()
     # Field: threat_collections Type: 11 (.google.backstory.SecurityResult.ThreatCollectionItem)
 
-# Enum: SecurityResult::VerdictResponse
+# Enum: Google::Backstory::Udm::SecurityResult::VerdictResponse
+{
+    package Google::Backstory::Udm::SecurityResult::VerdictResponse;
+    use constant {
+        VERDICT_RESPONSE_UNSPECIFIED => 0,
+        MALICIOUS => 1,
+        BENIGN => 2,
+    };
+}
 our $SecurityResult_VERDICT_RESPONSE_UNSPECIFIED = 0;
 our $SecurityResult_MALICIOUS = 1;
 our $SecurityResult_BENIGN = 2;
 
-# Enum: SecurityResult::IoCStatsType
+# Enum: Google::Backstory::Udm::SecurityResult::IoCStatsType
+{
+    package Google::Backstory::Udm::SecurityResult::IoCStatsType;
+    use constant {
+        UNSPECIFIED_IOC_STATS_TYPE => 0,
+        MANDIANT_SOURCES => 1,
+        THIRD_PARTY_SOURCES => 2,
+        THREAT_INTELLIGENCE_IOC_STATS => 3,
+    };
+}
 our $SecurityResult_UNSPECIFIED_IOC_STATS_TYPE = 0;
 our $SecurityResult_MANDIANT_SOURCES = 1;
 our $SecurityResult_THIRD_PARTY_SOURCES = 2;
 our $SecurityResult_THREAT_INTELLIGENCE_IOC_STATS = 3;
 
-# Enum: SecurityResult::VerdictType
+# Enum: Google::Backstory::Udm::SecurityResult::VerdictType
+{
+    package Google::Backstory::Udm::SecurityResult::VerdictType;
+    use constant {
+        VERDICT_TYPE_UNSPECIFIED => 0,
+        PROVIDER_ML_VERDICT => 1,
+        ANALYST_VERDICT => 2,
+    };
+}
 our $SecurityResult_VERDICT_TYPE_UNSPECIFIED = 0;
 our $SecurityResult_PROVIDER_ML_VERDICT = 1;
 our $SecurityResult_ANALYST_VERDICT = 2;
 
-# Enum: SecurityResult::SecurityCategory
+# Enum: Google::Backstory::Udm::SecurityResult::SecurityCategory
+{
+    package Google::Backstory::Udm::SecurityResult::SecurityCategory;
+    use constant {
+        UNKNOWN_CATEGORY => 0,
+        SOFTWARE_MALICIOUS => 10000,
+        SOFTWARE_SUSPICIOUS => 10100,
+        SOFTWARE_PUA => 10200,
+        NETWORK_MALICIOUS => 20000,
+        NETWORK_SUSPICIOUS => 20100,
+        NETWORK_CATEGORIZED_CONTENT => 20200,
+        NETWORK_DENIAL_OF_SERVICE => 20300,
+        NETWORK_RECON => 20400,
+        NETWORK_COMMAND_AND_CONTROL => 20500,
+        ACL_VIOLATION => 30000,
+        AUTH_VIOLATION => 40000,
+        EXPLOIT => 50000,
+        DATA_EXFILTRATION => 60000,
+        DATA_AT_REST => 60100,
+        DATA_DESTRUCTION => 60200,
+        TOR_EXIT_NODE => 60300,
+        MAIL_SPAM => 70000,
+        MAIL_PHISHING => 70100,
+        MAIL_SPOOFING => 70200,
+        POLICY_VIOLATION => 80000,
+        SOCIAL_ENGINEERING => 90001,
+        PHISHING => 90002,
+    };
+}
 our $SecurityResult_UNKNOWN_CATEGORY = 0;
 our $SecurityResult_SOFTWARE_MALICIOUS = 10000;
 our $SecurityResult_SOFTWARE_SUSPICIOUS = 10100;
@@ -6015,12 +6591,32 @@ our $SecurityResult_POLICY_VIOLATION = 80000;
 our $SecurityResult_SOCIAL_ENGINEERING = 90001;
 our $SecurityResult_PHISHING = 90002;
 
-# Enum: SecurityResult::AlertState
+# Enum: Google::Backstory::Udm::SecurityResult::AlertState
+{
+    package Google::Backstory::Udm::SecurityResult::AlertState;
+    use constant {
+        UNSPECIFIED => 0,
+        NOT_ALERTING => 1,
+        ALERTING => 2,
+    };
+}
 our $SecurityResult_UNSPECIFIED = 0;
 our $SecurityResult_NOT_ALERTING = 1;
 our $SecurityResult_ALERTING = 2;
 
-# Enum: SecurityResult::Action
+# Enum: Google::Backstory::Udm::SecurityResult::Action
+{
+    package Google::Backstory::Udm::SecurityResult::Action;
+    use constant {
+        UNKNOWN_ACTION => 0,
+        ALLOW => 1,
+        BLOCK => 2,
+        ALLOW_WITH_MODIFICATION => 3,
+        QUARANTINE => 4,
+        FAIL => 5,
+        CHALLENGE => 6,
+    };
+}
 our $SecurityResult_UNKNOWN_ACTION = 0;
 our $SecurityResult_ALLOW = 1;
 our $SecurityResult_BLOCK = 2;
@@ -6029,7 +6625,20 @@ our $SecurityResult_QUARANTINE = 4;
 our $SecurityResult_FAIL = 5;
 our $SecurityResult_CHALLENGE = 6;
 
-# Enum: SecurityResult::ProductSeverity
+# Enum: Google::Backstory::Udm::SecurityResult::ProductSeverity
+{
+    package Google::Backstory::Udm::SecurityResult::ProductSeverity;
+    use constant {
+        UNKNOWN_SEVERITY => 0,
+        INFORMATIONAL => 100,
+        ERROR => 150,
+        NONE => 101,
+        LOW => 200,
+        MEDIUM => 300,
+        HIGH => 400,
+        CRITICAL => 500,
+    };
+}
 our $SecurityResult_UNKNOWN_SEVERITY = 0;
 our $SecurityResult_INFORMATIONAL = 100;
 our $SecurityResult_ERROR = 150;
@@ -6039,25 +6648,60 @@ our $SecurityResult_MEDIUM = 300;
 our $SecurityResult_HIGH = 400;
 our $SecurityResult_CRITICAL = 500;
 
-# Enum: SecurityResult::ProductConfidence
+# Enum: Google::Backstory::Udm::SecurityResult::ProductConfidence
+{
+    package Google::Backstory::Udm::SecurityResult::ProductConfidence;
+    use constant {
+        UNKNOWN_CONFIDENCE => 0,
+        LOW_CONFIDENCE => 200,
+        MEDIUM_CONFIDENCE => 300,
+        HIGH_CONFIDENCE => 400,
+    };
+}
 our $SecurityResult_UNKNOWN_CONFIDENCE = 0;
 our $SecurityResult_LOW_CONFIDENCE = 200;
 our $SecurityResult_MEDIUM_CONFIDENCE = 300;
 our $SecurityResult_HIGH_CONFIDENCE = 400;
 
-# Enum: SecurityResult::ProductPriority
+# Enum: Google::Backstory::Udm::SecurityResult::ProductPriority
+{
+    package Google::Backstory::Udm::SecurityResult::ProductPriority;
+    use constant {
+        UNKNOWN_PRIORITY => 0,
+        LOW_PRIORITY => 200,
+        MEDIUM_PRIORITY => 300,
+        HIGH_PRIORITY => 400,
+    };
+}
 our $SecurityResult_UNKNOWN_PRIORITY = 0;
 our $SecurityResult_LOW_PRIORITY = 200;
 our $SecurityResult_MEDIUM_PRIORITY = 300;
 our $SecurityResult_HIGH_PRIORITY = 400;
 
-# Enum: SecurityResult::ThreatStatus
+# Enum: Google::Backstory::Udm::SecurityResult::ThreatStatus
+{
+    package Google::Backstory::Udm::SecurityResult::ThreatStatus;
+    use constant {
+        THREAT_STATUS_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CLEARED => 2,
+        FALSE_POSITIVE => 3,
+    };
+}
 our $SecurityResult_THREAT_STATUS_UNSPECIFIED = 0;
 our $SecurityResult_ACTIVE = 1;
 our $SecurityResult_CLEARED = 2;
 our $SecurityResult_FALSE_POSITIVE = 3;
 
-# Enum: SecurityResult::ThreatCollectionType
+# Enum: Google::Backstory::Udm::SecurityResult::ThreatCollectionType
+{
+    package Google::Backstory::Udm::SecurityResult::ThreatCollectionType;
+    use constant {
+        THREAT_COLLECTION_TYPE_UNSPECIFIED => 0,
+        CAMPAIGN => 1,
+        REPORT => 2,
+    };
+}
 our $SecurityResult_THREAT_COLLECTION_TYPE_UNSPECIFIED = 0;
 our $SecurityResult_CAMPAIGN = 1;
 our $SecurityResult_REPORT = 2;
@@ -6115,7 +6759,194 @@ our $SecurityResult_REPORT = 2;
     # Field: ntfs Type: 11 (.google.backstory.NtfsFileMetadata)
     # Field: app_compat_cache Type: 11 (.google.backstory.AppCompatMetadata)
 
-# Enum: File::FileType
+# Enum: Google::Backstory::Udm::File::FileType
+{
+    package Google::Backstory::Udm::File::FileType;
+    use constant {
+        FILE_TYPE_UNSPECIFIED => 0,
+        FILE_TYPE_PE_EXE => 1,
+        FILE_TYPE_PE_DLL => 2,
+        FILE_TYPE_MSI => 3,
+        FILE_TYPE_NE_EXE => 10,
+        FILE_TYPE_NE_DLL => 11,
+        FILE_TYPE_DOS_EXE => 20,
+        FILE_TYPE_DOS_COM => 21,
+        FILE_TYPE_COFF => 30,
+        FILE_TYPE_ELF => 31,
+        FILE_TYPE_LINUX_KERNEL => 32,
+        FILE_TYPE_RPM => 33,
+        FILE_TYPE_LINUX => 34,
+        FILE_TYPE_MACH_O => 35,
+        FILE_TYPE_JAVA_BYTECODE => 36,
+        FILE_TYPE_DMG => 37,
+        FILE_TYPE_DEB => 38,
+        FILE_TYPE_PKG => 39,
+        FILE_TYPE_PYC => 40,
+        FILE_TYPE_LNK => 50,
+        FILE_TYPE_DESKTOP_ENTRY => 51,
+        FILE_TYPE_JPEG => 100,
+        FILE_TYPE_TIFF => 101,
+        FILE_TYPE_GIF => 102,
+        FILE_TYPE_PNG => 103,
+        FILE_TYPE_BMP => 104,
+        FILE_TYPE_GIMP => 105,
+        FILE_TYPE_IN_DESIGN => 106,
+        FILE_TYPE_PSD => 107,
+        FILE_TYPE_TARGA => 108,
+        FILE_TYPE_XWD => 109,
+        FILE_TYPE_DIB => 110,
+        FILE_TYPE_JNG => 111,
+        FILE_TYPE_ICO => 112,
+        FILE_TYPE_FPX => 113,
+        FILE_TYPE_EPS => 114,
+        FILE_TYPE_SVG => 115,
+        FILE_TYPE_EMF => 116,
+        FILE_TYPE_WEBP => 117,
+        FILE_TYPE_DWG => 118,
+        FILE_TYPE_DXF => 119,
+        FILE_TYPE_THREEDS => 120,
+        FILE_TYPE_OGG => 150,
+        FILE_TYPE_FLC => 151,
+        FILE_TYPE_FLI => 152,
+        FILE_TYPE_MP3 => 153,
+        FILE_TYPE_FLAC => 154,
+        FILE_TYPE_WAV => 155,
+        FILE_TYPE_MIDI => 156,
+        FILE_TYPE_AVI => 157,
+        FILE_TYPE_MPEG => 158,
+        FILE_TYPE_QUICKTIME => 159,
+        FILE_TYPE_ASF => 160,
+        FILE_TYPE_DIVX => 161,
+        FILE_TYPE_FLV => 162,
+        FILE_TYPE_WMA => 163,
+        FILE_TYPE_WMV => 164,
+        FILE_TYPE_RM => 165,
+        FILE_TYPE_MOV => 166,
+        FILE_TYPE_MP4 => 167,
+        FILE_TYPE_T3GP => 168,
+        FILE_TYPE_WEBM => 169,
+        FILE_TYPE_MKV => 170,
+        FILE_TYPE_PDF => 200,
+        FILE_TYPE_PS => 201,
+        FILE_TYPE_DOC => 202,
+        FILE_TYPE_DOCX => 203,
+        FILE_TYPE_PPT => 204,
+        FILE_TYPE_PPTX => 205,
+        FILE_TYPE_XLS => 206,
+        FILE_TYPE_XLSX => 207,
+        FILE_TYPE_RTF => 208,
+        FILE_TYPE_PPSX => 209,
+        FILE_TYPE_ODP => 250,
+        FILE_TYPE_ODS => 251,
+        FILE_TYPE_ODT => 252,
+        FILE_TYPE_HWP => 253,
+        FILE_TYPE_GUL => 254,
+        FILE_TYPE_ODF => 255,
+        FILE_TYPE_ODG => 256,
+        FILE_TYPE_ONE_NOTE => 257,
+        FILE_TYPE_OOXML => 258,
+        FILE_TYPE_SLK => 259,
+        FILE_TYPE_EBOOK => 260,
+        FILE_TYPE_LATEX => 261,
+        FILE_TYPE_TTF => 262,
+        FILE_TYPE_EOT => 263,
+        FILE_TYPE_WOFF => 264,
+        FILE_TYPE_CHM => 265,
+        FILE_TYPE_ZIP => 300,
+        FILE_TYPE_GZIP => 301,
+        FILE_TYPE_BZIP => 302,
+        FILE_TYPE_RZIP => 303,
+        FILE_TYPE_DZIP => 304,
+        FILE_TYPE_SEVENZIP => 305,
+        FILE_TYPE_CAB => 306,
+        FILE_TYPE_JAR => 307,
+        FILE_TYPE_RAR => 308,
+        FILE_TYPE_MSCOMPRESS => 309,
+        FILE_TYPE_ACE => 310,
+        FILE_TYPE_ARC => 311,
+        FILE_TYPE_ARJ => 312,
+        FILE_TYPE_ASD => 313,
+        FILE_TYPE_BLACKHOLE => 314,
+        FILE_TYPE_KGB => 315,
+        FILE_TYPE_ZLIB => 316,
+        FILE_TYPE_TAR => 317,
+        FILE_TYPE_ZST => 318,
+        FILE_TYPE_LZFSE => 319,
+        FILE_TYPE_PYTHON_WHL => 320,
+        FILE_TYPE_PYTHON_PKG => 321,
+        FILE_TYPE_MSIX => 322,
+        FILE_TYPE_TEXT => 400,
+        FILE_TYPE_SCRIPT => 401,
+        FILE_TYPE_PHP => 402,
+        FILE_TYPE_PYTHON => 403,
+        FILE_TYPE_PERL => 404,
+        FILE_TYPE_RUBY => 405,
+        FILE_TYPE_C => 406,
+        FILE_TYPE_CPP => 407,
+        FILE_TYPE_JAVA => 408,
+        FILE_TYPE_SHELLSCRIPT => 409,
+        FILE_TYPE_PASCAL => 410,
+        FILE_TYPE_AWK => 411,
+        FILE_TYPE_DYALOG => 412,
+        FILE_TYPE_FORTRAN => 413,
+        FILE_TYPE_JAVASCRIPT => 414,
+        FILE_TYPE_POWERSHELL => 415,
+        FILE_TYPE_VBA => 416,
+        FILE_TYPE_M4 => 417,
+        FILE_TYPE_OBJETIVEC => 418,
+        FILE_TYPE_JMOD => 419,
+        FILE_TYPE_MAKEFILE => 420,
+        FILE_TYPE_INI => 421,
+        FILE_TYPE_CLJ => 422,
+        FILE_TYPE_PDB => 425,
+        FILE_TYPE_SQL => 426,
+        FILE_TYPE_NEKO => 427,
+        FILE_TYPE_WER => 428,
+        FILE_TYPE_GOLANG => 429,
+        FILE_TYPE_M3U => 430,
+        FILE_TYPE_BAT => 431,
+        FILE_TYPE_MSC => 432,
+        FILE_TYPE_RDP => 433,
+        FILE_TYPE_SYMBIAN => 500,
+        FILE_TYPE_PALMOS => 501,
+        FILE_TYPE_WINCE => 502,
+        FILE_TYPE_ANDROID => 503,
+        FILE_TYPE_IPHONE => 504,
+        FILE_TYPE_HTML => 600,
+        FILE_TYPE_XML => 601,
+        FILE_TYPE_SWF => 602,
+        FILE_TYPE_FLA => 603,
+        FILE_TYPE_COOKIE => 604,
+        FILE_TYPE_TORRENT => 605,
+        FILE_TYPE_EMAIL_TYPE => 606,
+        FILE_TYPE_OUTLOOK => 607,
+        FILE_TYPE_SGML => 608,
+        FILE_TYPE_JSON => 609,
+        FILE_TYPE_CSV => 610,
+        FILE_TYPE_HTA => 611,
+        FILE_TYPE_INTERNET_SHORTCUT => 612,
+        FILE_TYPE_CAP => 700,
+        FILE_TYPE_ISOIMAGE => 800,
+        FILE_TYPE_SQUASHFS => 801,
+        FILE_TYPE_VHD => 802,
+        FILE_TYPE_APPLE => 1000,
+        FILE_TYPE_MACINTOSH => 1001,
+        FILE_TYPE_APPLESINGLE => 1002,
+        FILE_TYPE_APPLEDOUBLE => 1003,
+        FILE_TYPE_MACINTOSH_HFS => 1004,
+        FILE_TYPE_APPLE_PLIST => 1005,
+        FILE_TYPE_MACINTOSH_LIB => 1006,
+        FILE_TYPE_APPLESCRIPT => 1007,
+        FILE_TYPE_APPLESCRIPT_COMPILED => 1008,
+        FILE_TYPE_CRX => 1100,
+        FILE_TYPE_XPI => 1101,
+        FILE_TYPE_ROM => 1200,
+        FILE_TYPE_IPS => 1201,
+        FILE_TYPE_PEM => 1300,
+        FILE_TYPE_PGP => 1301,
+        FILE_TYPE_CRT => 1302,
+    };
+}
 our $File_FILE_TYPE_UNSPECIFIED = 0;
 our $File_FILE_TYPE_PE_EXE = 1;
 our $File_FILE_TYPE_PE_DLL = 2;
@@ -6322,7 +7153,36 @@ our $File_FILE_TYPE_CRT = 1302;
     # Field: reason Type: 14 (.google.backstory.UsnJournal.Reason)
     # Field: reasons Type: 14 (.google.backstory.UsnJournal.Reason)
 
-# Enum: UsnJournal::Attribute
+# Enum: Google::Backstory::Udm::UsnJournal::Attribute
+{
+    package Google::Backstory::Udm::UsnJournal::Attribute;
+    use constant {
+        ATTRIBUTE_UNSPECIFIED => 0,
+        READ_ONLY => 1,
+        HIDDEN => 2,
+        SYSTEM => 3,
+        ARCHIVE => 4,
+        COMPRESSED => 5,
+        ENCRYPTED => 6,
+        DIRECTORY => 7,
+        DEVICE => 8,
+        NORMAL => 9,
+        TEMPORARY => 10,
+        SPARSE_FILE => 11,
+        REPARSE_POINT => 12,
+        OFFLINE => 13,
+        NOT_CONTENT_INDEXED => 14,
+        NON_CONTENT_INDEXED => 14,
+        INTEGRITY_STREAM => 15,
+        VIRTUAL => 16,
+        NO_SCRUB_DATA => 17,
+        EA => 18,
+        PINNED => 19,
+        UNPINNED => 20,
+        RECALL_ON_OPEN => 21,
+        RECALL_ON_DATA_ACCESS => 22,
+    };
+}
 our $UsnJournal_ATTRIBUTE_UNSPECIFIED = 0;
 our $UsnJournal_READ_ONLY = 1;
 our $UsnJournal_HIDDEN = 2;
@@ -6348,7 +7208,35 @@ our $UsnJournal_UNPINNED = 20;
 our $UsnJournal_RECALL_ON_OPEN = 21;
 our $UsnJournal_RECALL_ON_DATA_ACCESS = 22;
 
-# Enum: UsnJournal::Reason
+# Enum: Google::Backstory::Udm::UsnJournal::Reason
+{
+    package Google::Backstory::Udm::UsnJournal::Reason;
+    use constant {
+        REASON_UNSPECIFIED => 0,
+        DATA_OVERWRITE => 1,
+        DATA_EXTEND => 2,
+        DATA_TRUNCATION => 3,
+        NAMED_DATA_OVERWRITE => 4,
+        NAMED_DATA_EXTEND => 5,
+        NAMED_DATA_TRUNCATION => 6,
+        FILE_CREATE => 7,
+        FILE_DELETE => 8,
+        EA_CHANGE => 9,
+        SECURITY_CHANGE => 10,
+        RENAME_OLD_NAME => 11,
+        RENAME_NEW_NAME => 12,
+        INDEXABLE_CHANGE => 13,
+        BASIC_INFO_CHANGE => 14,
+        HARD_LINK_CHANGE => 15,
+        COMPRESSION_CHANGE => 16,
+        ENCRYPTION_CHANGE => 17,
+        OBJECT_ID_CHANGE => 18,
+        REPARSE_POINT_CHANGE => 19,
+        STREAM_CHANGE => 20,
+        TRANSACTED_CHANGE => 21,
+        CLOSE => 22,
+    };
+}
 our $UsnJournal_REASON_UNSPECIFIED = 0;
 our $UsnJournal_DATA_OVERWRITE = 1;
 our $UsnJournal_DATA_EXTEND = 2;
@@ -6537,12 +7425,36 @@ our $UsnJournal_CLOSE = 22;
     # Field: requested_address Type: 9 ()
     # Field: client_identifier_string Type: 9 ()
 
-# Enum: Dhcp::OpCode
+# Enum: Google::Backstory::Udm::Dhcp::OpCode
+{
+    package Google::Backstory::Udm::Dhcp::OpCode;
+    use constant {
+        UNKNOWN_OPCODE => 0,
+        BOOTREQUEST => 1,
+        BOOTREPLY => 2,
+    };
+}
 our $Dhcp_UNKNOWN_OPCODE = 0;
 our $Dhcp_BOOTREQUEST = 1;
 our $Dhcp_BOOTREPLY = 2;
 
-# Enum: Dhcp::MessageType
+# Enum: Google::Backstory::Udm::Dhcp::MessageType
+{
+    package Google::Backstory::Udm::Dhcp::MessageType;
+    use constant {
+        UNKNOWN_MESSAGE_TYPE => 0,
+        DISCOVER => 1,
+        OFFER => 2,
+        REQUEST => 3,
+        DECLINE => 4,
+        ACK => 5,
+        NAK => 6,
+        RELEASE => 7,
+        INFORM => 8,
+        WIN_DELETED => 100,
+        WIN_EXPIRED => 101,
+    };
+}
 our $Dhcp_UNKNOWN_MESSAGE_TYPE = 0;
 our $Dhcp_DISCOVER = 1;
 our $Dhcp_OFFER = 2;
@@ -6605,7 +7517,19 @@ our $Dhcp_WIN_EXPIRED = 101;
     # Field: typed_count Type: 3 ()
     # Field: visit_source Type: 14 (.google.backstory.Browser.VisitSource)
 
-# Enum: Browser::BrowserType
+# Enum: Google::Backstory::Udm::Browser::BrowserType
+{
+    package Google::Backstory::Udm::Browser::BrowserType;
+    use constant {
+        BROWSER_TYPE_UNSPECIFIED => 0,
+        CHROME => 1,
+        FIREFOX => 2,
+        SAFARI => 3,
+        INTERNET_EXPLORER => 4,
+        EDGE => 5,
+        OPERA => 6,
+    };
+}
 our $Browser_BROWSER_TYPE_UNSPECIFIED = 0;
 our $Browser_CHROME = 1;
 our $Browser_FIREFOX = 2;
@@ -6614,7 +7538,25 @@ our $Browser_INTERNET_EXPLORER = 4;
 our $Browser_EDGE = 5;
 our $Browser_OPERA = 6;
 
-# Enum: Browser::UrlVisitType
+# Enum: Google::Backstory::Udm::Browser::UrlVisitType
+{
+    package Google::Backstory::Udm::Browser::UrlVisitType;
+    use constant {
+        URL_VISIT_TYPE_UNSPECIFIED => 0,
+        LINK => 1,
+        TYPED => 2,
+        AUTO_BOOKMARK => 3,
+        AUTO_SUBFRAME => 4,
+        MANUAL_SUBFRAME => 5,
+        GENERATED => 6,
+        AUTO_TOPLEVEL => 7,
+        FORM_SUBMIT => 8,
+        RELOAD => 9,
+        KEYWORD => 10,
+        KEYWORD_GENERATED => 11,
+        REDIRECT => 12,
+    };
+}
 our $Browser_URL_VISIT_TYPE_UNSPECIFIED = 0;
 our $Browser_LINK = 1;
 our $Browser_TYPED = 2;
@@ -6629,7 +7571,17 @@ our $Browser_KEYWORD = 10;
 our $Browser_KEYWORD_GENERATED = 11;
 our $Browser_REDIRECT = 12;
 
-# Enum: Browser::VisitSource
+# Enum: Google::Backstory::Udm::Browser::VisitSource
+{
+    package Google::Backstory::Udm::Browser::VisitSource;
+    use constant {
+        VISIT_SOURCE_UNSPECIFIED => 0,
+        SYNCED => 1,
+        BROWSER => 2,
+        EXTENSION => 3,
+        IMPORTED => 4,
+    };
+}
 our $Browser_VISIT_SOURCE_UNSPECIFIED = 0;
 our $Browser_SYNCED = 1;
 our $Browser_BROWSER = 2;
@@ -6689,7 +7641,22 @@ our $Browser_IMPORTED = 4;
     # Field: attribute Type: 11 (.google.backstory.Attribute)
     # Field: wmi_persistence_item Type: 11 (.google.backstory.WmiPersistenceItem)
 
-# Enum: Asset::AssetType
+# Enum: Google::Backstory::Udm::Asset::AssetType
+{
+    package Google::Backstory::Udm::Asset::AssetType;
+    use constant {
+        ROLE_UNSPECIFIED => 0,
+        WORKSTATION => 1,
+        LAPTOP => 2,
+        IOT => 3,
+        NETWORK_ATTACHED_STORAGE => 4,
+        PRINTER => 5,
+        SCANNER => 6,
+        SERVER => 7,
+        TAPE_LIBRARY => 8,
+        MOBILE => 9,
+    };
+}
 our $Asset_ROLE_UNSPECIFIED = 0;
 our $Asset_WORKSTATION = 1;
 our $Asset_LAPTOP = 2;
@@ -6701,7 +7668,16 @@ our $Asset_SERVER = 7;
 our $Asset_TAPE_LIBRARY = 8;
 our $Asset_MOBILE = 9;
 
-# Enum: Asset::DeploymentStatus
+# Enum: Google::Backstory::Udm::Asset::DeploymentStatus
+{
+    package Google::Backstory::Udm::Asset::DeploymentStatus;
+    use constant {
+        DEPLOYMENT_STATUS_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        PENDING_DECOMISSION => 2,
+        DECOMISSIONED => 3,
+    };
+}
 our $Asset_DEPLOYMENT_STATUS_UNSPECIFIED = 0;
 our $Asset_ACTIVE = 1;
 our $Asset_PENDING_DECOMISSION = 2;
@@ -6744,7 +7720,18 @@ our $Asset_DECOMISSIONED = 3;
     # Field: role_description Type: 9 ()
     # Field: user_role Type: 14 (.google.backstory.User.Role)
 
-# Enum: User::AccountType
+# Enum: Google::Backstory::Udm::User::AccountType
+{
+    package Google::Backstory::Udm::User::AccountType;
+    use constant {
+        ACCOUNT_TYPE_UNSPECIFIED => 0,
+        DOMAIN_ACCOUNT_TYPE => 1,
+        LOCAL_ACCOUNT_TYPE => 2,
+        CLOUD_ACCOUNT_TYPE => 3,
+        SERVICE_ACCOUNT_TYPE => 4,
+        DEFAULT_ACCOUNT_TYPE => 5,
+    };
+}
 our $User_ACCOUNT_TYPE_UNSPECIFIED = 0;
 our $User_DOMAIN_ACCOUNT_TYPE = 1;
 our $User_LOCAL_ACCOUNT_TYPE = 2;
@@ -6752,7 +7739,15 @@ our $User_CLOUD_ACCOUNT_TYPE = 3;
 our $User_SERVICE_ACCOUNT_TYPE = 4;
 our $User_DEFAULT_ACCOUNT_TYPE = 5;
 
-# Enum: User::Role
+# Enum: Google::Backstory::Udm::User::Role
+{
+    package Google::Backstory::Udm::User::Role;
+    use constant {
+        UNKNOWN_ROLE => 0,
+        ADMINISTRATOR => 1,
+        SERVICE_ACCOUNT => 2,
+    };
+}
 our $User_UNKNOWN_ROLE = 0;
 our $User_ADMINISTRATOR = 1;
 our $User_SERVICE_ACCOUNT = 2;
@@ -6768,7 +7763,17 @@ our $User_SERVICE_ACCOUNT = 2;
     # Field: description Type: 9 ()
     # Field: type Type: 14 (.google.backstory.Permission.PermissionType)
 
-# Enum: Permission::PermissionType
+# Enum: Google::Backstory::Udm::Permission::PermissionType
+{
+    package Google::Backstory::Udm::Permission::PermissionType;
+    use constant {
+        UNKNOWN_PERMISSION_TYPE => 0,
+        ADMIN_WRITE => 1,
+        ADMIN_READ => 2,
+        DATA_WRITE => 3,
+        DATA_READ => 4,
+    };
+}
 our $Permission_UNKNOWN_PERMISSION_TYPE = 0;
 our $Permission_ADMIN_WRITE = 1;
 our $Permission_ADMIN_READ = 2;
@@ -6781,7 +7786,15 @@ our $Permission_DATA_READ = 4;
     # Field: description Type: 9 ()
     # Field: type Type: 14 (.google.backstory.Role.Type)
 
-# Enum: Role::Type
+# Enum: Google::Backstory::Udm::Role::Type
+{
+    package Google::Backstory::Udm::Role::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        ADMINISTRATOR => 1,
+        SERVICE_ACCOUNT => 2,
+    };
+}
 our $Role_TYPE_UNSPECIFIED = 0;
 our $Role_ADMINISTRATOR = 1;
 our $Role_SERVICE_ACCOUNT = 2;
@@ -6803,7 +7816,25 @@ our $Role_SERVICE_ACCOUNT = 2;
     # Field: registry_value_type Type: 14 (.google.backstory.Registry.Type)
     # Field: registry_value_binary_data Type: 12 ()
 
-# Enum: Registry::Type
+# Enum: Google::Backstory::Udm::Registry::Type
+{
+    package Google::Backstory::Udm::Registry::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        NONE => 1,
+        SZ => 2,
+        EXPAND_SZ => 3,
+        BINARY => 4,
+        DWORD => 5,
+        DWORD_LITTLE_ENDIAN => 6,
+        DWORD_BIG_ENDIAN => 7,
+        LINK => 8,
+        MULTI_SZ => 9,
+        RESOURCE_LIST => 10,
+        QWORD => 11,
+        QWORD_LITTLE_ENDIAN => 12,
+    };
+}
 our $Registry_TYPE_UNSPECIFIED = 0;
 our $Registry_NONE = 1;
 our $Registry_SZ = 2;
@@ -6863,14 +7894,36 @@ our $Registry_QWORD_LITTLE_ENDIAN = 12;
     # Field: task_actions Type: 11 (.google.backstory.WindowsScheduledTask.TaskAction)
     # Field: task_triggers Type: 11 (.google.backstory.WindowsScheduledTask.TaskTrigger)
 
-# Enum: WindowsScheduledTask::TaskState
+# Enum: Google::Backstory::Udm::WindowsScheduledTask::TaskState
+{
+    package Google::Backstory::Udm::WindowsScheduledTask::TaskState;
+    use constant {
+        TASK_STATE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        QUEUED => 2,
+        ACTIVE => 3,
+        RUNNING => 4,
+    };
+}
 our $WindowsScheduledTask_TASK_STATE_UNSPECIFIED = 0;
 our $WindowsScheduledTask_DISABLED = 1;
 our $WindowsScheduledTask_QUEUED = 2;
 our $WindowsScheduledTask_ACTIVE = 3;
 our $WindowsScheduledTask_RUNNING = 4;
 
-# Enum: WindowsScheduledTask::TaskLogonType
+# Enum: Google::Backstory::Udm::WindowsScheduledTask::TaskLogonType
+{
+    package Google::Backstory::Udm::WindowsScheduledTask::TaskLogonType;
+    use constant {
+        TASK_LOGON_TYPE_UNSPECIFIED => 0,
+        PASSWORD => 1,
+        S4U => 2,
+        INTERACTIVE_TOKEN => 3,
+        GROUP => 4,
+        SERVICE_ACCOUNT => 5,
+        INTERACTIVE_TOKEN_OR_PASSWORD => 6,
+    };
+}
 our $WindowsScheduledTask_TASK_LOGON_TYPE_UNSPECIFIED = 0;
 our $WindowsScheduledTask_PASSWORD = 1;
 our $WindowsScheduledTask_S4U = 2;
@@ -6916,7 +7969,20 @@ our $WindowsScheduledTask_INTERACTIVE_TOKEN_OR_PASSWORD = 6;
     # Field: startup_type Type: 14 (.google.backstory.Service.StartupType)
     # Field: state Type: 14 (.google.backstory.Service.State)
 
-# Enum: Service::ServiceType
+# Enum: Google::Backstory::Udm::Service::ServiceType
+{
+    package Google::Backstory::Udm::Service::ServiceType;
+    use constant {
+        SERVICE_TYPE_UNSPECIFIED => 0,
+        KERNEL_DRIVER => 1,
+        FILE_SYSTEM_DRIVER => 2,
+        WIN32_OWN_PROCESS => 3,
+        WIN32_SHARE_PROCESS => 4,
+        ADAPTER => 5,
+        RECOGNIZER_DRIVER => 6,
+        INTERACTIVE_PROCESS => 7,
+    };
+}
 our $Service_SERVICE_TYPE_UNSPECIFIED = 0;
 our $Service_KERNEL_DRIVER = 1;
 our $Service_FILE_SYSTEM_DRIVER = 2;
@@ -6926,13 +7992,36 @@ our $Service_ADAPTER = 5;
 our $Service_RECOGNIZER_DRIVER = 6;
 our $Service_INTERACTIVE_PROCESS = 7;
 
-# Enum: Service::StartupType
+# Enum: Google::Backstory::Udm::Service::StartupType
+{
+    package Google::Backstory::Udm::Service::StartupType;
+    use constant {
+        STARTUP_TYPE_UNSPECIFIED => 0,
+        AUTOMATIC => 1,
+        MANUAL => 2,
+        DISABLED => 3,
+    };
+}
 our $Service_STARTUP_TYPE_UNSPECIFIED = 0;
 our $Service_AUTOMATIC = 1;
 our $Service_MANUAL = 2;
 our $Service_DISABLED = 3;
 
-# Enum: Service::State
+# Enum: Google::Backstory::Udm::Service::State
+{
+    package Google::Backstory::Udm::Service::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        STOPPED => 2,
+        PAUSED => 3,
+        COMPLETED => 4,
+        START_PENDING => 5,
+        STOP_PENDING => 6,
+        PAUSE_PENDING => 7,
+        CONTINUE_PENDING => 8,
+    };
+}
 our $Service_STATE_UNSPECIFIED = 0;
 our $Service_RUNNING = 1;
 our $Service_STOPPED = 2;
@@ -6960,7 +8049,49 @@ our $Service_CONTINUE_PENDING = 8;
     # Field: volume Type: 11 (.google.backstory.Volume)
     # Field: service Type: 11 (.google.backstory.Service)
 
-# Enum: Resource::ResourceType
+# Enum: Google::Backstory::Udm::Resource::ResourceType
+{
+    package Google::Backstory::Udm::Resource::ResourceType;
+    use constant {
+        UNSPECIFIED => 0,
+        MUTEX => 1,
+        TASK => 2,
+        PIPE => 3,
+        DEVICE => 4,
+        FIREWALL_RULE => 5,
+        MAILBOX_FOLDER => 6,
+        VPC_NETWORK => 7,
+        VIRTUAL_MACHINE => 8,
+        STORAGE_BUCKET => 9,
+        STORAGE_OBJECT => 10,
+        DATABASE => 11,
+        TABLE => 12,
+        CLOUD_PROJECT => 13,
+        CLOUD_ORGANIZATION => 14,
+        SERVICE_ACCOUNT => 15,
+        ACCESS_POLICY => 16,
+        CLUSTER => 17,
+        SETTING => 18,
+        DATASET => 19,
+        BACKEND_SERVICE => 20,
+        POD => 21,
+        CONTAINER => 22,
+        FUNCTION => 23,
+        RUNTIME => 24,
+        IP_ADDRESS => 25,
+        DISK => 26,
+        VOLUME => 27,
+        IMAGE => 28,
+        SNAPSHOT => 29,
+        REPOSITORY => 30,
+        CREDENTIAL => 31,
+        LOAD_BALANCER => 32,
+        GATEWAY => 33,
+        SUBNET => 34,
+        USER => 35,
+        SERVICE => 36,
+    };
+}
 our $Resource_UNSPECIFIED = 0;
 our $Resource_MUTEX = 1;
 our $Resource_TASK = 2;
@@ -7013,7 +8144,16 @@ our $Resource_SERVICE = 36;
     # Field: project Type: 11 (.google.backstory.Resource)
     # Field: availability_zone Type: 9 ()
 
-# Enum: Cloud::CloudEnvironment
+# Enum: Google::Backstory::Udm::Cloud::CloudEnvironment
+{
+    package Google::Backstory::Udm::Cloud::CloudEnvironment;
+    use constant {
+        UNSPECIFIED_CLOUD_ENVIRONMENT => 0,
+        GOOGLE_CLOUD_PLATFORM => 1,
+        AMAZON_WEB_SERVICES => 2,
+        MICROSOFT_AZURE => 3,
+    };
+}
 our $Cloud_UNSPECIFIED_CLOUD_ENVIRONMENT = 0;
 our $Cloud_GOOGLE_CLOUD_PLATFORM = 1;
 our $Cloud_AMAZON_WEB_SERVICES = 2;
@@ -7192,7 +8332,22 @@ our $Cloud_MICROSOFT_AZURE = 3;
     # Field: network Type: 11 (.google.backstory.Network)
     # Field: security_result Type: 11 (.google.backstory.SecurityResult)
 
-# Enum: Noun::Platform
+# Enum: Google::Backstory::Udm::Noun::Platform
+{
+    package Google::Backstory::Udm::Noun::Platform;
+    use constant {
+        UNKNOWN_PLATFORM => 0,
+        WINDOWS => 1,
+        MAC => 2,
+        LINUX => 3,
+        GCP => 4,
+        AWS => 5,
+        AZURE => 6,
+        IOS => 7,
+        ANDROID => 8,
+        CHROME_OS => 9,
+    };
+}
 our $Noun_UNKNOWN_PLATFORM = 0;
 our $Noun_WINDOWS = 1;
 our $Noun_MAC = 2;
@@ -7299,6 +8454,106 @@ Google::Backstory::Udm - Compiled Protocol Buffers messages for backstory/udm.pr
 Auto-generated L<Protobuf> message classes compiled from C<backstory/udm.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Backstory::Udm::Verdict
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Verdict> (e.g. C<Google::Backstory::Udm::Verdict::VERDICT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Backstory::Udm::Verdict::VERDICT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Backstory::Udm::Verdict::TRUE_POSITIVE> => C<1>
+
+=item * C<Google::Backstory::Udm::Verdict::FALSE_POSITIVE> => C<2>
+
+=back
+
+=head2 Google::Backstory::Udm::Reputation
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Reputation> (e.g. C<Google::Backstory::Udm::Reputation::REPUTATION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Backstory::Udm::Reputation::REPUTATION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Backstory::Udm::Reputation::USEFUL> => C<1>
+
+=item * C<Google::Backstory::Udm::Reputation::NOT_USEFUL> => C<2>
+
+=back
+
+=head2 Google::Backstory::Udm::Status
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Status> (e.g. C<Google::Backstory::Udm::Status::STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Backstory::Udm::Status::STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Backstory::Udm::Status::NEW> => C<1>
+
+=item * C<Google::Backstory::Udm::Status::REVIEWED> => C<2>
+
+=item * C<Google::Backstory::Udm::Status::CLOSED> => C<3>
+
+=item * C<Google::Backstory::Udm::Status::OPEN> => C<4>
+
+=back
+
+=head2 Google::Backstory::Udm::Priority
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Priority> (e.g. C<Google::Backstory::Udm::Priority::PRIORITY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Backstory::Udm::Priority::PRIORITY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Backstory::Udm::Priority::PRIORITY_INFO> => C<100>
+
+=item * C<Google::Backstory::Udm::Priority::PRIORITY_LOW> => C<200>
+
+=item * C<Google::Backstory::Udm::Priority::PRIORITY_MEDIUM> => C<300>
+
+=item * C<Google::Backstory::Udm::Priority::PRIORITY_HIGH> => C<400>
+
+=item * C<Google::Backstory::Udm::Priority::PRIORITY_CRITICAL> => C<500>
+
+=back
+
+=head2 Google::Backstory::Udm::Reason
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Reason> (e.g. C<Google::Backstory::Udm::Reason::REASON_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Backstory::Udm::Reason::REASON_UNSPECIFIED> => C<0>
+
+=item * C<Google::Backstory::Udm::Reason::REASON_NOT_MALICIOUS> => C<1>
+
+=item * C<Google::Backstory::Udm::Reason::REASON_MALICIOUS> => C<2>
+
+=item * C<Google::Backstory::Udm::Reason::REASON_MAINTENANCE> => C<3>
+
+=back
+
+=head2 Google::Backstory::Udm::ThreatVerdict
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::ThreatVerdict> (e.g. C<Google::Backstory::Udm::ThreatVerdict::THREAT_VERDICT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Backstory::Udm::ThreatVerdict::THREAT_VERDICT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Backstory::Udm::ThreatVerdict::UNDETECTED> => C<1>
+
+=item * C<Google::Backstory::Udm::ThreatVerdict::SUSPICIOUS> => C<2>
+
+=item * C<Google::Backstory::Udm::ThreatVerdict::MALICIOUS> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -7576,379 +8831,385 @@ The version of the parser that generated this UDM event.
 
 =back
 
-=head3 Enum: Metadata::EventTimestampAttribute
+=head3 Enum: Google::Backstory::Udm::Metadata::EventTimestampAttribute
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Metadata::EventTimestampAttribute> (e.g. C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::EVENT_TIMESTAMP_ATTRIBUTE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENT_TIMESTAMP_ATTRIBUTE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::EVENT_TIMESTAMP_ATTRIBUTE_UNSPECIFIED> => C<0>
 
-=item * C<FILE_LAST_ACCESS_TIME> => C<1>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FILE_LAST_ACCESS_TIME> => C<1>
 
-=item * C<FILE_LAST_MODIFIED_TIME> => C<2>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FILE_LAST_MODIFIED_TIME> => C<2>
 
-=item * C<FILE_METADATA_LAST_CHANGE_TIME> => C<3>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FILE_METADATA_LAST_CHANGE_TIME> => C<3>
 
-=item * C<FILE_CREATION_TIME> => C<4>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FILE_CREATION_TIME> => C<4>
 
-=item * C<COLLECTED_TIME> => C<5>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::COLLECTED_TIME> => C<5>
 
-=item * C<COLLECTED> => C<6>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::COLLECTED> => C<6>
 
-=item * C<ACCESSED> => C<7>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::ACCESSED> => C<7>
 
-=item * C<CHANGED> => C<8>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::CHANGED> => C<8>
 
-=item * C<CREATED> => C<9>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::CREATED> => C<9>
 
-=item * C<FILE_NAME_ACCESSED> => C<10>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FILE_NAME_ACCESSED> => C<10>
 
-=item * C<FILE_NAME_CHANGED> => C<11>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FILE_NAME_CHANGED> => C<11>
 
-=item * C<FILE_NAME_CREATED> => C<12>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FILE_NAME_CREATED> => C<12>
 
-=item * C<FILE_NAME_LAST_ACCESSED> => C<13>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FILE_NAME_LAST_ACCESSED> => C<13>
 
-=item * C<FILE_NAME_LAST_MODIFIED> => C<14>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FILE_NAME_LAST_MODIFIED> => C<14>
 
-=item * C<FILE_NAME_METADATA_LAST_CHANGED> => C<15>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FILE_NAME_METADATA_LAST_CHANGED> => C<15>
 
-=item * C<FILE_NAME_MODIFIED> => C<16>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FILE_NAME_MODIFIED> => C<16>
 
-=item * C<LAST_ACCESSED> => C<17>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_ACCESSED> => C<17>
 
-=item * C<LAST_MODIFIED> => C<18>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_MODIFIED> => C<18>
 
-=item * C<METADATA_LAST_CHANGED> => C<19>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::METADATA_LAST_CHANGED> => C<19>
 
-=item * C<MODIFIED> => C<20>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::MODIFIED> => C<20>
 
-=item * C<ADDED> => C<21>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::ADDED> => C<21>
 
-=item * C<BACKED_UP> => C<22>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::BACKED_UP> => C<22>
 
-=item * C<LAST_CONNECTED> => C<23>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_CONNECTED> => C<23>
 
-=item * C<DELETED> => C<24>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::DELETED> => C<24>
 
-=item * C<ENDED> => C<25>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::ENDED> => C<25>
 
-=item * C<EXITED> => C<26>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::EXITED> => C<26>
 
-=item * C<EXPIRED> => C<27>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::EXPIRED> => C<27>
 
-=item * C<FIRST_ACCESSED> => C<28>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FIRST_ACCESSED> => C<28>
 
-=item * C<APPEARED> => C<29>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::APPEARED> => C<29>
 
-=item * C<INSTALLED> => C<30>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::INSTALLED> => C<30>
 
-=item * C<LAST_ACTIVE> => C<31>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_ACTIVE> => C<31>
 
-=item * C<LAST_LOGGED_IN> => C<32>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_LOGGED_IN> => C<32>
 
-=item * C<LAST_LOGIN_ATTEMPT> => C<33>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_LOGIN_ATTEMPT> => C<33>
 
-=item * C<LAST_PASSWORD_SET> => C<34>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_PASSWORD_SET> => C<34>
 
-=item * C<LAST_PRINTED> => C<35>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_PRINTED> => C<35>
 
-=item * C<LAST_RESUMED> => C<36>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_RESUMED> => C<36>
 
-=item * C<LAST_EXECUTED> => C<37>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_EXECUTED> => C<37>
 
-=item * C<LAST_SEEN> => C<38>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_SEEN> => C<38>
 
-=item * C<LAST_SHUTDOWN> => C<39>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_SHUTDOWN> => C<39>
 
-=item * C<LAST_UPDATED> => C<40>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_UPDATED> => C<40>
 
-=item * C<LAST_USED> => C<41>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_USED> => C<41>
 
-=item * C<LAST_VISITED> => C<42>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_VISITED> => C<42>
 
-=item * C<LINKED> => C<43>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LINKED> => C<43>
 
-=item * C<METADATA_MODIFIED> => C<44>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::METADATA_MODIFIED> => C<44>
 
-=item * C<CONTENT_MODIFIED> => C<45>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::CONTENT_MODIFIED> => C<45>
 
-=item * C<PURCHASED> => C<46>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::PURCHASED> => C<46>
 
-=item * C<RECORDED> => C<47>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::RECORDED> => C<47>
 
-=item * C<REQUEST_RECEIVED> => C<48>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::REQUEST_RECEIVED> => C<48>
 
-=item * C<RESPONSE_SENT> => C<49>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::RESPONSE_SENT> => C<49>
 
-=item * C<SCHEDULED_TO_END> => C<50>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::SCHEDULED_TO_END> => C<50>
 
-=item * C<SCHEDULED_TO_START> => C<51>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::SCHEDULED_TO_START> => C<51>
 
-=item * C<SENT> => C<52>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::SENT> => C<52>
 
-=item * C<STARTED> => C<53>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::STARTED> => C<53>
 
-=item * C<UPDATED> => C<54>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::UPDATED> => C<54>
 
-=item * C<VALIDATED> => C<55>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::VALIDATED> => C<55>
 
-=item * C<MOST_RECENT_RUN> => C<56>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::MOST_RECENT_RUN> => C<56>
 
-=item * C<NEXT_RUN> => C<57>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::NEXT_RUN> => C<57>
 
-=item * C<VISITED> => C<58>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::VISITED> => C<58>
 
-=item * C<TARGET_CREATED> => C<59>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::TARGET_CREATED> => C<59>
 
-=item * C<VOLUME_CREATED> => C<60>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::VOLUME_CREATED> => C<60>
 
-=item * C<POST_CHECKED> => C<61>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::POST_CHECKED> => C<61>
 
-=item * C<SYNCHRONIZED> => C<62>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::SYNCHRONIZED> => C<62>
 
-=item * C<ITEM_CREATED> => C<63>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::ITEM_CREATED> => C<63>
 
-=item * C<ITEM_MODIFIED> => C<64>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::ITEM_MODIFIED> => C<64>
 
-=item * C<DOCUMENT_LAST_SAVED> => C<65>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::DOCUMENT_LAST_SAVED> => C<65>
 
-=item * C<LAST_REGISTERED> => C<66>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAST_REGISTERED> => C<66>
 
-=item * C<LAUNCHED> => C<67>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::LAUNCHED> => C<67>
 
-=item * C<FIRST_VISITED> => C<68>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FIRST_VISITED> => C<68>
 
-=item * C<FIRST_SEEN> => C<69>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::FIRST_SEEN> => C<69>
 
-=item * C<DOWNLOADED> => C<70>
+=item * C<Google::Backstory::Udm::Metadata::EventTimestampAttribute::DOWNLOADED> => C<70>
 
 =back
 
-=head3 Enum: Metadata::EventType
+=head3 Enum: Google::Backstory::Udm::Metadata::EventType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Metadata::EventType> (e.g. C<Google::Backstory::Udm::Metadata::EventType::EVENTTYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVENTTYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Metadata::EventType::EVENTTYPE_UNSPECIFIED> => C<0>
 
-=item * C<PROCESS_UNCATEGORIZED> => C<10000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::PROCESS_UNCATEGORIZED> => C<10000>
 
-=item * C<PROCESS_LAUNCH> => C<10001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::PROCESS_LAUNCH> => C<10001>
 
-=item * C<PROCESS_INJECTION> => C<10002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::PROCESS_INJECTION> => C<10002>
 
-=item * C<PROCESS_PRIVILEGE_ESCALATION> => C<10003>
+=item * C<Google::Backstory::Udm::Metadata::EventType::PROCESS_PRIVILEGE_ESCALATION> => C<10003>
 
-=item * C<PROCESS_TERMINATION> => C<10004>
+=item * C<Google::Backstory::Udm::Metadata::EventType::PROCESS_TERMINATION> => C<10004>
 
-=item * C<PROCESS_OPEN> => C<10005>
+=item * C<Google::Backstory::Udm::Metadata::EventType::PROCESS_OPEN> => C<10005>
 
-=item * C<PROCESS_MODULE_LOAD> => C<10006>
+=item * C<Google::Backstory::Udm::Metadata::EventType::PROCESS_MODULE_LOAD> => C<10006>
 
-=item * C<REGISTRY_UNCATEGORIZED> => C<11000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::REGISTRY_UNCATEGORIZED> => C<11000>
 
-=item * C<REGISTRY_CREATION> => C<11001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::REGISTRY_CREATION> => C<11001>
 
-=item * C<REGISTRY_MODIFICATION> => C<11002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::REGISTRY_MODIFICATION> => C<11002>
 
-=item * C<REGISTRY_DELETION> => C<11003>
+=item * C<Google::Backstory::Udm::Metadata::EventType::REGISTRY_DELETION> => C<11003>
 
-=item * C<SETTING_UNCATEGORIZED> => C<12000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SETTING_UNCATEGORIZED> => C<12000>
 
-=item * C<SETTING_CREATION> => C<12001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SETTING_CREATION> => C<12001>
 
-=item * C<SETTING_MODIFICATION> => C<12002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SETTING_MODIFICATION> => C<12002>
 
-=item * C<SETTING_DELETION> => C<12003>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SETTING_DELETION> => C<12003>
 
-=item * C<MUTEX_UNCATEGORIZED> => C<13000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::MUTEX_UNCATEGORIZED> => C<13000>
 
-=item * C<MUTEX_CREATION> => C<13001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::MUTEX_CREATION> => C<13001>
 
-=item * C<FILE_UNCATEGORIZED> => C<14000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::FILE_UNCATEGORIZED> => C<14000>
 
-=item * C<FILE_CREATION> => C<14001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::FILE_CREATION> => C<14001>
 
-=item * C<FILE_DELETION> => C<14002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::FILE_DELETION> => C<14002>
 
-=item * C<FILE_MODIFICATION> => C<14003>
+=item * C<Google::Backstory::Udm::Metadata::EventType::FILE_MODIFICATION> => C<14003>
 
-=item * C<FILE_READ> => C<14004>
+=item * C<Google::Backstory::Udm::Metadata::EventType::FILE_READ> => C<14004>
 
-=item * C<FILE_COPY> => C<14005>
+=item * C<Google::Backstory::Udm::Metadata::EventType::FILE_COPY> => C<14005>
 
-=item * C<FILE_OPEN> => C<14006>
+=item * C<Google::Backstory::Udm::Metadata::EventType::FILE_OPEN> => C<14006>
 
-=item * C<FILE_MOVE> => C<14007>
+=item * C<Google::Backstory::Udm::Metadata::EventType::FILE_MOVE> => C<14007>
 
-=item * C<FILE_SYNC> => C<14008>
+=item * C<Google::Backstory::Udm::Metadata::EventType::FILE_SYNC> => C<14008>
 
-=item * C<USER_UNCATEGORIZED> => C<15000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_UNCATEGORIZED> => C<15000>
 
-=item * C<USER_LOGIN> => C<15001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_LOGIN> => C<15001>
 
-=item * C<USER_LOGOUT> => C<15002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_LOGOUT> => C<15002>
 
-=item * C<USER_CREATION> => C<15003>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_CREATION> => C<15003>
 
-=item * C<USER_CHANGE_PASSWORD> => C<15004>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_CHANGE_PASSWORD> => C<15004>
 
-=item * C<USER_CHANGE_PERMISSIONS> => C<15005>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_CHANGE_PERMISSIONS> => C<15005>
 
-=item * C<USER_STATS> => C<15006>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_STATS> => C<15006>
 
-=item * C<USER_BADGE_IN> => C<15007>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_BADGE_IN> => C<15007>
 
-=item * C<USER_DELETION> => C<15008>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_DELETION> => C<15008>
 
-=item * C<USER_RESOURCE_CREATION> => C<15009>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_RESOURCE_CREATION> => C<15009>
 
-=item * C<USER_RESOURCE_UPDATE_CONTENT> => C<15010>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_RESOURCE_UPDATE_CONTENT> => C<15010>
 
-=item * C<USER_RESOURCE_UPDATE_PERMISSIONS> => C<15011>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_RESOURCE_UPDATE_PERMISSIONS> => C<15011>
 
-=item * C<USER_COMMUNICATION> => C<15012>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_COMMUNICATION> => C<15012>
 
-=item * C<USER_RESOURCE_ACCESS> => C<15013>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_RESOURCE_ACCESS> => C<15013>
 
-=item * C<USER_RESOURCE_DELETION> => C<15014>
+=item * C<Google::Backstory::Udm::Metadata::EventType::USER_RESOURCE_DELETION> => C<15014>
 
-=item * C<GROUP_UNCATEGORIZED> => C<23000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::GROUP_UNCATEGORIZED> => C<23000>
 
-=item * C<GROUP_CREATION> => C<23001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::GROUP_CREATION> => C<23001>
 
-=item * C<GROUP_DELETION> => C<23002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::GROUP_DELETION> => C<23002>
 
-=item * C<GROUP_MODIFICATION> => C<23003>
+=item * C<Google::Backstory::Udm::Metadata::EventType::GROUP_MODIFICATION> => C<23003>
 
-=item * C<EMAIL_UNCATEGORIZED> => C<19000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::EMAIL_UNCATEGORIZED> => C<19000>
 
-=item * C<EMAIL_TRANSACTION> => C<19001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::EMAIL_TRANSACTION> => C<19001>
 
-=item * C<EMAIL_URL_CLICK> => C<19002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::EMAIL_URL_CLICK> => C<19002>
 
-=item * C<NETWORK_UNCATEGORIZED> => C<16000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::NETWORK_UNCATEGORIZED> => C<16000>
 
-=item * C<NETWORK_FLOW> => C<16001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::NETWORK_FLOW> => C<16001>
 
-=item * C<NETWORK_CONNECTION> => C<16002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::NETWORK_CONNECTION> => C<16002>
 
-=item * C<NETWORK_FTP> => C<16003>
+=item * C<Google::Backstory::Udm::Metadata::EventType::NETWORK_FTP> => C<16003>
 
-=item * C<NETWORK_DHCP> => C<16004>
+=item * C<Google::Backstory::Udm::Metadata::EventType::NETWORK_DHCP> => C<16004>
 
-=item * C<NETWORK_DNS> => C<16005>
+=item * C<Google::Backstory::Udm::Metadata::EventType::NETWORK_DNS> => C<16005>
 
-=item * C<NETWORK_HTTP> => C<16006>
+=item * C<Google::Backstory::Udm::Metadata::EventType::NETWORK_HTTP> => C<16006>
 
-=item * C<NETWORK_SMTP> => C<16007>
+=item * C<Google::Backstory::Udm::Metadata::EventType::NETWORK_SMTP> => C<16007>
 
-=item * C<STATUS_UNCATEGORIZED> => C<17000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::STATUS_UNCATEGORIZED> => C<17000>
 
-=item * C<STATUS_HEARTBEAT> => C<17001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::STATUS_HEARTBEAT> => C<17001>
 
-=item * C<STATUS_STARTUP> => C<17002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::STATUS_STARTUP> => C<17002>
 
-=item * C<STATUS_SHUTDOWN> => C<17003>
+=item * C<Google::Backstory::Udm::Metadata::EventType::STATUS_SHUTDOWN> => C<17003>
 
-=item * C<STATUS_UPDATE> => C<17004>
+=item * C<Google::Backstory::Udm::Metadata::EventType::STATUS_UPDATE> => C<17004>
 
-=item * C<SCAN_UNCATEGORIZED> => C<18000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCAN_UNCATEGORIZED> => C<18000>
 
-=item * C<SCAN_FILE> => C<18001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCAN_FILE> => C<18001>
 
-=item * C<SCAN_PROCESS_BEHAVIORS> => C<18002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCAN_PROCESS_BEHAVIORS> => C<18002>
 
-=item * C<SCAN_PROCESS> => C<18003>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCAN_PROCESS> => C<18003>
 
-=item * C<SCAN_HOST> => C<18004>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCAN_HOST> => C<18004>
 
-=item * C<SCAN_VULN_HOST> => C<18005>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCAN_VULN_HOST> => C<18005>
 
-=item * C<SCAN_VULN_NETWORK> => C<18006>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCAN_VULN_NETWORK> => C<18006>
 
-=item * C<SCAN_NETWORK> => C<18007>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCAN_NETWORK> => C<18007>
 
-=item * C<SCHEDULED_TASK_UNCATEGORIZED> => C<20000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCHEDULED_TASK_UNCATEGORIZED> => C<20000>
 
-=item * C<SCHEDULED_TASK_CREATION> => C<20001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCHEDULED_TASK_CREATION> => C<20001>
 
-=item * C<SCHEDULED_TASK_DELETION> => C<20002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCHEDULED_TASK_DELETION> => C<20002>
 
-=item * C<SCHEDULED_TASK_ENABLE> => C<20003>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCHEDULED_TASK_ENABLE> => C<20003>
 
-=item * C<SCHEDULED_TASK_DISABLE> => C<20004>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCHEDULED_TASK_DISABLE> => C<20004>
 
-=item * C<SCHEDULED_TASK_MODIFICATION> => C<20005>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SCHEDULED_TASK_MODIFICATION> => C<20005>
 
-=item * C<SYSTEM_AUDIT_LOG_UNCATEGORIZED> => C<21000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SYSTEM_AUDIT_LOG_UNCATEGORIZED> => C<21000>
 
-=item * C<SYSTEM_AUDIT_LOG_WIPE> => C<21001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SYSTEM_AUDIT_LOG_WIPE> => C<21001>
 
-=item * C<SERVICE_UNSPECIFIED> => C<22000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SERVICE_UNSPECIFIED> => C<22000>
 
-=item * C<SERVICE_CREATION> => C<22001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SERVICE_CREATION> => C<22001>
 
-=item * C<SERVICE_DELETION> => C<22002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SERVICE_DELETION> => C<22002>
 
-=item * C<SERVICE_START> => C<22003>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SERVICE_START> => C<22003>
 
-=item * C<SERVICE_STOP> => C<22004>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SERVICE_STOP> => C<22004>
 
-=item * C<SERVICE_MODIFICATION> => C<22005>
+=item * C<Google::Backstory::Udm::Metadata::EventType::SERVICE_MODIFICATION> => C<22005>
 
-=item * C<GENERIC_EVENT> => C<100000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::GENERIC_EVENT> => C<100000>
 
-=item * C<RESOURCE_CREATION> => C<1>
+=item * C<Google::Backstory::Udm::Metadata::EventType::RESOURCE_CREATION> => C<1>
 
-=item * C<RESOURCE_DELETION> => C<2>
+=item * C<Google::Backstory::Udm::Metadata::EventType::RESOURCE_DELETION> => C<2>
 
-=item * C<RESOURCE_PERMISSIONS_CHANGE> => C<3>
+=item * C<Google::Backstory::Udm::Metadata::EventType::RESOURCE_PERMISSIONS_CHANGE> => C<3>
 
-=item * C<RESOURCE_READ> => C<4>
+=item * C<Google::Backstory::Udm::Metadata::EventType::RESOURCE_READ> => C<4>
 
-=item * C<RESOURCE_WRITTEN> => C<5>
+=item * C<Google::Backstory::Udm::Metadata::EventType::RESOURCE_WRITTEN> => C<5>
 
-=item * C<DEVICE_FIRMWARE_UPDATE> => C<25000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::DEVICE_FIRMWARE_UPDATE> => C<25000>
 
-=item * C<DEVICE_CONFIG_UPDATE> => C<25001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::DEVICE_CONFIG_UPDATE> => C<25001>
 
-=item * C<DEVICE_PROGRAM_UPLOAD> => C<25002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::DEVICE_PROGRAM_UPLOAD> => C<25002>
 
-=item * C<DEVICE_PROGRAM_DOWNLOAD> => C<25003>
+=item * C<Google::Backstory::Udm::Metadata::EventType::DEVICE_PROGRAM_DOWNLOAD> => C<25003>
 
-=item * C<ANALYST_UPDATE_VERDICT> => C<24000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::ANALYST_UPDATE_VERDICT> => C<24000>
 
-=item * C<ANALYST_UPDATE_REPUTATION> => C<24001>
+=item * C<Google::Backstory::Udm::Metadata::EventType::ANALYST_UPDATE_REPUTATION> => C<24001>
 
-=item * C<ANALYST_UPDATE_SEVERITY_SCORE> => C<24002>
+=item * C<Google::Backstory::Udm::Metadata::EventType::ANALYST_UPDATE_SEVERITY_SCORE> => C<24002>
 
-=item * C<ANALYST_UPDATE_STATUS> => C<24007>
+=item * C<Google::Backstory::Udm::Metadata::EventType::ANALYST_UPDATE_STATUS> => C<24007>
 
-=item * C<ANALYST_ADD_COMMENT> => C<24008>
+=item * C<Google::Backstory::Udm::Metadata::EventType::ANALYST_ADD_COMMENT> => C<24008>
 
-=item * C<ANALYST_UPDATE_PRIORITY> => C<24009>
+=item * C<Google::Backstory::Udm::Metadata::EventType::ANALYST_UPDATE_PRIORITY> => C<24009>
 
-=item * C<ANALYST_UPDATE_ROOT_CAUSE> => C<24010>
+=item * C<Google::Backstory::Udm::Metadata::EventType::ANALYST_UPDATE_ROOT_CAUSE> => C<24010>
 
-=item * C<ANALYST_UPDATE_REASON> => C<24011>
+=item * C<Google::Backstory::Udm::Metadata::EventType::ANALYST_UPDATE_REASON> => C<24011>
 
-=item * C<ANALYST_UPDATE_RISK_SCORE> => C<24012>
+=item * C<Google::Backstory::Udm::Metadata::EventType::ANALYST_UPDATE_RISK_SCORE> => C<24012>
 
-=item * C<ENTITY_RISK_CHANGE> => C<26000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::ENTITY_RISK_CHANGE> => C<26000>
 
-=item * C<TRIAGE_AGENT_UPDATE_INVESTIGATION> => C<27000>
+=item * C<Google::Backstory::Udm::Metadata::EventType::TRIAGE_AGENT_UPDATE_INVESTIGATION> => C<27000>
 
 =back
 
-=head3 Enum: Metadata::EnrichmentState
+=head3 Enum: Google::Backstory::Udm::Metadata::EnrichmentState
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Metadata::EnrichmentState> (e.g. C<Google::Backstory::Udm::Metadata::EnrichmentState::ENRICHMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENRICHMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Metadata::EnrichmentState::ENRICHMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENRICHED> => C<1>
+=item * C<Google::Backstory::Udm::Metadata::EnrichmentState::ENRICHED> => C<1>
 
-=item * C<UNENRICHED> => C<2>
+=item * C<Google::Backstory::Udm::Metadata::EnrichmentState::UNENRICHED> => C<2>
 
 =back
 
@@ -8198,253 +9459,261 @@ The state of the network connection.
 
 =back
 
-=head3 Enum: Network::Direction
+=head3 Enum: Google::Backstory::Udm::Network::Direction
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Network::Direction> (e.g. C<Google::Backstory::Udm::Network::Direction::UNKNOWN_DIRECTION>).
 
 =over 4
 
-=item * C<UNKNOWN_DIRECTION> => C<0>
+=item * C<Google::Backstory::Udm::Network::Direction::UNKNOWN_DIRECTION> => C<0>
 
-=item * C<INBOUND> => C<1>
+=item * C<Google::Backstory::Udm::Network::Direction::INBOUND> => C<1>
 
-=item * C<OUTBOUND> => C<2>
+=item * C<Google::Backstory::Udm::Network::Direction::OUTBOUND> => C<2>
 
-=item * C<BROADCAST> => C<3>
+=item * C<Google::Backstory::Udm::Network::Direction::BROADCAST> => C<3>
 
 =back
 
-=head3 Enum: Network::IpProtocol
+=head3 Enum: Google::Backstory::Udm::Network::IpProtocol
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Network::IpProtocol> (e.g. C<Google::Backstory::Udm::Network::IpProtocol::UNKNOWN_IP_PROTOCOL>).
 
 =over 4
 
-=item * C<UNKNOWN_IP_PROTOCOL> => C<0>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::UNKNOWN_IP_PROTOCOL> => C<0>
 
-=item * C<ICMP> => C<1>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::ICMP> => C<1>
 
-=item * C<IGMP> => C<2>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::IGMP> => C<2>
 
-=item * C<TCP> => C<6>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::TCP> => C<6>
 
-=item * C<UDP> => C<17>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::UDP> => C<17>
 
-=item * C<IP6IN4> => C<41>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::IP6IN4> => C<41>
 
-=item * C<GRE> => C<47>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::GRE> => C<47>
 
-=item * C<ESP> => C<50>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::ESP> => C<50>
 
-=item * C<ICMP6> => C<58>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::ICMP6> => C<58>
 
-=item * C<EIGRP> => C<88>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::EIGRP> => C<88>
 
-=item * C<ETHERIP> => C<97>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::ETHERIP> => C<97>
 
-=item * C<PIM> => C<103>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::PIM> => C<103>
 
-=item * C<VRRP> => C<112>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::VRRP> => C<112>
 
-=item * C<SCTP> => C<132>
+=item * C<Google::Backstory::Udm::Network::IpProtocol::SCTP> => C<132>
 
 =back
 
-=head3 Enum: Network::ApplicationProtocol
+=head3 Enum: Google::Backstory::Udm::Network::ApplicationProtocol
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Network::ApplicationProtocol> (e.g. C<Google::Backstory::Udm::Network::ApplicationProtocol::UNKNOWN_APPLICATION_PROTOCOL>).
 
 =over 4
 
-=item * C<UNKNOWN_APPLICATION_PROTOCOL> => C<0>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::UNKNOWN_APPLICATION_PROTOCOL> => C<0>
 
-=item * C<AFP> => C<1>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::AFP> => C<1>
 
-=item * C<APPC> => C<2>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::APPC> => C<2>
 
-=item * C<AMQP> => C<3>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::AMQP> => C<3>
 
-=item * C<ATOM> => C<4>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::ATOM> => C<4>
 
-=item * C<BEEP> => C<5>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::BEEP> => C<5>
 
-=item * C<BITCOIN> => C<6>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::BITCOIN> => C<6>
 
-=item * C<BIT_TORRENT> => C<7>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::BIT_TORRENT> => C<7>
 
-=item * C<CFDP> => C<8>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::CFDP> => C<8>
 
-=item * C<CIP> => C<67>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::CIP> => C<67>
 
-=item * C<COAP> => C<9>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::COAP> => C<9>
 
-=item * C<COTP> => C<68>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::COTP> => C<68>
 
-=item * C<DCERPC> => C<66>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::DCERPC> => C<66>
 
-=item * C<DDS> => C<10>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::DDS> => C<10>
 
-=item * C<DEVICE_NET> => C<11>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::DEVICE_NET> => C<11>
 
-=item * C<DHCP> => C<4000>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::DHCP> => C<4000>
 
-=item * C<DICOM> => C<69>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::DICOM> => C<69>
 
-=item * C<DNP3> => C<70>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::DNP3> => C<70>
 
-=item * C<DNS> => C<3000>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::DNS> => C<3000>
 
-=item * C<E_DONKEY> => C<12>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::E_DONKEY> => C<12>
 
-=item * C<ENRP> => C<13>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::ENRP> => C<13>
 
-=item * C<FAST_TRACK> => C<14>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::FAST_TRACK> => C<14>
 
-=item * C<FINGER> => C<15>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::FINGER> => C<15>
 
-=item * C<FREENET> => C<16>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::FREENET> => C<16>
 
-=item * C<FTAM> => C<17>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::FTAM> => C<17>
 
-=item * C<GOOSE> => C<71>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::GOOSE> => C<71>
 
-=item * C<GOPHER> => C<18>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::GOPHER> => C<18>
 
-=item * C<GRPC> => C<77>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::GRPC> => C<77>
 
-=item * C<HL7> => C<19>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::HL7> => C<19>
 
-=item * C<H323> => C<20>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::H323> => C<20>
 
-=item * C<HTTP> => C<2000>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::HTTP> => C<2000>
 
-=item * C<HTTPS> => C<2001>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::HTTPS> => C<2001>
 
-=item * C<IEC104> => C<72>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::IEC104> => C<72>
 
-=item * C<IRCP> => C<21>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::IRCP> => C<21>
 
-=item * C<KADEMLIA> => C<22>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::KADEMLIA> => C<22>
 
-=item * C<KRB5> => C<65>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::KRB5> => C<65>
 
-=item * C<LDAP> => C<23>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::LDAP> => C<23>
 
-=item * C<LPD> => C<24>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::LPD> => C<24>
 
-=item * C<MIME> => C<25>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::MIME> => C<25>
 
-=item * C<MMS> => C<73>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::MMS> => C<73>
 
-=item * C<MODBUS> => C<26>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::MODBUS> => C<26>
 
-=item * C<MQTT> => C<27>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::MQTT> => C<27>
 
-=item * C<NETCONF> => C<28>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::NETCONF> => C<28>
 
-=item * C<NFS> => C<29>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::NFS> => C<29>
 
-=item * C<NIS> => C<30>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::NIS> => C<30>
 
-=item * C<NNTP> => C<31>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::NNTP> => C<31>
 
-=item * C<NTCIP> => C<32>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::NTCIP> => C<32>
 
-=item * C<NTP> => C<33>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::NTP> => C<33>
 
-=item * C<OSCAR> => C<34>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::OSCAR> => C<34>
 
-=item * C<PNRP> => C<35>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::PNRP> => C<35>
 
-=item * C<PTP> => C<74>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::PTP> => C<74>
 
-=item * C<QUIC> => C<1000>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::QUIC> => C<1000>
 
-=item * C<RDP> => C<36>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::RDP> => C<36>
 
-=item * C<RELP> => C<37>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::RELP> => C<37>
 
-=item * C<RIP> => C<38>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::RIP> => C<38>
 
-=item * C<RLOGIN> => C<39>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::RLOGIN> => C<39>
 
-=item * C<RPC> => C<40>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::RPC> => C<40>
 
-=item * C<RTMP> => C<41>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::RTMP> => C<41>
 
-=item * C<RTP> => C<42>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::RTP> => C<42>
 
-=item * C<RTPS> => C<43>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::RTPS> => C<43>
 
-=item * C<RTSP> => C<44>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::RTSP> => C<44>
 
-=item * C<SAP> => C<45>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::SAP> => C<45>
 
-=item * C<SDP> => C<46>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::SDP> => C<46>
 
-=item * C<SIP> => C<47>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::SIP> => C<47>
 
-=item * C<SLP> => C<48>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::SLP> => C<48>
 
-=item * C<SMB> => C<49>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::SMB> => C<49>
 
-=item * C<SMTP> => C<50>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::SMTP> => C<50>
 
-=item * C<SNMP> => C<75>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::SNMP> => C<75>
 
-=item * C<SNTP> => C<51>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::SNTP> => C<51>
 
-=item * C<SSH> => C<52>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::SSH> => C<52>
 
-=item * C<SSMS> => C<53>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::SSMS> => C<53>
 
-=item * C<STYX> => C<54>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::STYX> => C<54>
 
-=item * C<SV> => C<76>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::SV> => C<76>
 
-=item * C<TCAP> => C<55>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::TCAP> => C<55>
 
-=item * C<TDS> => C<56>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::TDS> => C<56>
 
-=item * C<TOR> => C<57>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::TOR> => C<57>
 
-=item * C<TSP> => C<58>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::TSP> => C<58>
 
-=item * C<VTP> => C<59>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::VTP> => C<59>
 
-=item * C<WHOIS> => C<60>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::WHOIS> => C<60>
 
-=item * C<WEB_DAV> => C<61>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::WEB_DAV> => C<61>
 
-=item * C<X400> => C<62>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::X400> => C<62>
 
-=item * C<X500> => C<63>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::X500> => C<63>
 
-=item * C<XMPP> => C<64>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::XMPP> => C<64>
 
-=item * C<FTP> => C<78>
+=item * C<Google::Backstory::Udm::Network::ApplicationProtocol::FTP> => C<78>
 
 =back
 
-=head3 Enum: Network::ConnectionState
+=head3 Enum: Google::Backstory::Udm::Network::ConnectionState
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Network::ConnectionState> (e.g. C<Google::Backstory::Udm::Network::ConnectionState::CONNECTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Network::ConnectionState::CONNECTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<LISTENING> => C<1>
+=item * C<Google::Backstory::Udm::Network::ConnectionState::LISTENING> => C<1>
 
-=item * C<ESTABLISHED> => C<2>
+=item * C<Google::Backstory::Udm::Network::ConnectionState::ESTABLISHED> => C<2>
 
-=item * C<TIME_WAIT> => C<3>
+=item * C<Google::Backstory::Udm::Network::ConnectionState::TIME_WAIT> => C<3>
 
-=item * C<CLOSE_WAIT> => C<4>
+=item * C<Google::Backstory::Udm::Network::ConnectionState::CLOSE_WAIT> => C<4>
 
-=item * C<CLOSED> => C<5>
+=item * C<Google::Backstory::Udm::Network::ConnectionState::CLOSED> => C<5>
 
-=item * C<SYN_SENT> => C<6>
+=item * C<Google::Backstory::Udm::Network::ConnectionState::SYN_SENT> => C<6>
 
-=item * C<SYN_RECEIVED> => C<7>
+=item * C<Google::Backstory::Udm::Network::ConnectionState::SYN_RECEIVED> => C<7>
 
-=item * C<FIN_WAIT1> => C<8>
+=item * C<Google::Backstory::Udm::Network::ConnectionState::FIN_WAIT1> => C<8>
 
-=item * C<FIN_WAIT2> => C<9>
+=item * C<Google::Backstory::Udm::Network::ConnectionState::FIN_WAIT2> => C<9>
 
-=item * C<LAST_ACK> => C<10>
+=item * C<Google::Backstory::Udm::Network::ConnectionState::LAST_ACK> => C<10>
 
 =back
 
@@ -8658,97 +9927,105 @@ The outcome of the authentication event.
 
 =back
 
-=head3 Enum: Authentication::AuthType
+=head3 Enum: Google::Backstory::Udm::Authentication::AuthType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Authentication::AuthType> (e.g. C<Google::Backstory::Udm::Authentication::AuthType::AUTHTYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTHTYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Authentication::AuthType::AUTHTYPE_UNSPECIFIED> => C<0>
 
-=item * C<MACHINE> => C<1>
+=item * C<Google::Backstory::Udm::Authentication::AuthType::MACHINE> => C<1>
 
-=item * C<SSO> => C<2>
+=item * C<Google::Backstory::Udm::Authentication::AuthType::SSO> => C<2>
 
-=item * C<VPN> => C<3>
+=item * C<Google::Backstory::Udm::Authentication::AuthType::VPN> => C<3>
 
-=item * C<PHYSICAL> => C<4>
+=item * C<Google::Backstory::Udm::Authentication::AuthType::PHYSICAL> => C<4>
 
-=item * C<TACACS> => C<5>
+=item * C<Google::Backstory::Udm::Authentication::AuthType::TACACS> => C<5>
 
 =back
 
-=head3 Enum: Authentication::Mechanism
+=head3 Enum: Google::Backstory::Udm::Authentication::Mechanism
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Authentication::Mechanism> (e.g. C<Google::Backstory::Udm::Authentication::Mechanism::MECHANISM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MECHANISM_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::MECHANISM_UNSPECIFIED> => C<0>
 
-=item * C<USERNAME_PASSWORD> => C<1>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::USERNAME_PASSWORD> => C<1>
 
-=item * C<OTP> => C<2>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::OTP> => C<2>
 
-=item * C<HARDWARE_KEY> => C<3>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::HARDWARE_KEY> => C<3>
 
-=item * C<LOCAL> => C<4>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::LOCAL> => C<4>
 
-=item * C<REMOTE> => C<5>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::REMOTE> => C<5>
 
-=item * C<REMOTE_INTERACTIVE> => C<6>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::REMOTE_INTERACTIVE> => C<6>
 
-=item * C<MECHANISM_OTHER> => C<7>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::MECHANISM_OTHER> => C<7>
 
-=item * C<BADGE_READER> => C<8>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::BADGE_READER> => C<8>
 
-=item * C<NETWORK> => C<9>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::NETWORK> => C<9>
 
-=item * C<BATCH> => C<10>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::BATCH> => C<10>
 
-=item * C<SERVICE> => C<11>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::SERVICE> => C<11>
 
-=item * C<UNLOCK> => C<12>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::UNLOCK> => C<12>
 
-=item * C<NETWORK_CLEAR_TEXT> => C<13>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::NETWORK_CLEAR_TEXT> => C<13>
 
-=item * C<NEW_CREDENTIALS> => C<14>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::NEW_CREDENTIALS> => C<14>
 
-=item * C<INTERACTIVE> => C<15>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::INTERACTIVE> => C<15>
 
-=item * C<CACHED_INTERACTIVE> => C<16>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::CACHED_INTERACTIVE> => C<16>
 
-=item * C<CACHED_REMOTE_INTERACTIVE> => C<17>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::CACHED_REMOTE_INTERACTIVE> => C<17>
 
-=item * C<CACHED_UNLOCK> => C<18>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::CACHED_UNLOCK> => C<18>
 
-=item * C<BIOMETRIC> => C<19>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::BIOMETRIC> => C<19>
 
-=item * C<WEARABLE> => C<20>
+=item * C<Google::Backstory::Udm::Authentication::Mechanism::WEARABLE> => C<20>
 
 =back
 
-=head3 Enum: Authentication::AuthenticationStatus
+=head3 Enum: Google::Backstory::Udm::Authentication::AuthenticationStatus
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Authentication::AuthenticationStatus> (e.g. C<Google::Backstory::Udm::Authentication::AuthenticationStatus::UNKNOWN_AUTHENTICATION_STATUS>).
 
 =over 4
 
-=item * C<UNKNOWN_AUTHENTICATION_STATUS> => C<0>
+=item * C<Google::Backstory::Udm::Authentication::AuthenticationStatus::UNKNOWN_AUTHENTICATION_STATUS> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Backstory::Udm::Authentication::AuthenticationStatus::ACTIVE> => C<1>
 
-=item * C<SUSPENDED> => C<2>
+=item * C<Google::Backstory::Udm::Authentication::AuthenticationStatus::SUSPENDED> => C<2>
 
-=item * C<NO_ACTIVE_CREDENTIALS> => C<3>
+=item * C<Google::Backstory::Udm::Authentication::AuthenticationStatus::NO_ACTIVE_CREDENTIALS> => C<3>
 
-=item * C<DELETED> => C<4>
+=item * C<Google::Backstory::Udm::Authentication::AuthenticationStatus::DELETED> => C<4>
 
 =back
 
-=head3 Enum: Authentication::Outcome
+=head3 Enum: Google::Backstory::Udm::Authentication::Outcome
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Authentication::Outcome> (e.g. C<Google::Backstory::Udm::Authentication::Outcome::OUTCOME_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OUTCOME_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Authentication::Outcome::OUTCOME_UNSPECIFIED> => C<0>
 
-=item * C<SUCCESS> => C<1>
+=item * C<Google::Backstory::Udm::Authentication::Outcome::SUCCESS> => C<1>
 
-=item * C<FAILURE> => C<2>
+=item * C<Google::Backstory::Udm::Authentication::Outcome::FAILURE> => C<2>
 
 =back
 
@@ -8770,29 +10047,31 @@ The activity record type.
 
 =back
 
-=head3 Enum: LinuxUtmp::RecordType
+=head3 Enum: Google::Backstory::Udm::LinuxUtmp::RecordType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::LinuxUtmp::RecordType> (e.g. C<Google::Backstory::Udm::LinuxUtmp::RecordType::RECORD_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RECORD_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::LinuxUtmp::RecordType::RECORD_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<RUN_LVL> => C<1>
+=item * C<Google::Backstory::Udm::LinuxUtmp::RecordType::RUN_LVL> => C<1>
 
-=item * C<BOOT_TIME> => C<2>
+=item * C<Google::Backstory::Udm::LinuxUtmp::RecordType::BOOT_TIME> => C<2>
 
-=item * C<NEW_TIME> => C<3>
+=item * C<Google::Backstory::Udm::LinuxUtmp::RecordType::NEW_TIME> => C<3>
 
-=item * C<OLD_TIME> => C<4>
+=item * C<Google::Backstory::Udm::LinuxUtmp::RecordType::OLD_TIME> => C<4>
 
-=item * C<INIT_PROCESS> => C<5>
+=item * C<Google::Backstory::Udm::LinuxUtmp::RecordType::INIT_PROCESS> => C<5>
 
-=item * C<LOGIN_PROCESS> => C<6>
+=item * C<Google::Backstory::Udm::LinuxUtmp::RecordType::LOGIN_PROCESS> => C<6>
 
-=item * C<USER_PROCESS> => C<7>
+=item * C<Google::Backstory::Udm::LinuxUtmp::RecordType::USER_PROCESS> => C<7>
 
-=item * C<DEAD_PROCESS> => C<8>
+=item * C<Google::Backstory::Udm::LinuxUtmp::RecordType::DEAD_PROCESS> => C<8>
 
-=item * C<ACCOUNTING> => C<9>
+=item * C<Google::Backstory::Udm::LinuxUtmp::RecordType::ACCOUNTING> => C<9>
 
 =back
 
@@ -8828,23 +10107,25 @@ events together.
 
 =back
 
-=head3 Enum: WindowsEventLog::Channel
+=head3 Enum: Google::Backstory::Udm::WindowsEventLog::Channel
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::WindowsEventLog::Channel> (e.g. C<Google::Backstory::Udm::WindowsEventLog::Channel::CHANNEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CHANNEL_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::WindowsEventLog::Channel::CHANNEL_UNSPECIFIED> => C<0>
 
-=item * C<SECURITY> => C<1>
+=item * C<Google::Backstory::Udm::WindowsEventLog::Channel::SECURITY> => C<1>
 
-=item * C<SYSTEM> => C<2>
+=item * C<Google::Backstory::Udm::WindowsEventLog::Channel::SYSTEM> => C<2>
 
-=item * C<APPLICATION> => C<3>
+=item * C<Google::Backstory::Udm::WindowsEventLog::Channel::APPLICATION> => C<3>
 
-=item * C<SETUP> => C<4>
+=item * C<Google::Backstory::Udm::WindowsEventLog::Channel::SETUP> => C<4>
 
-=item * C<FORWARDED_EVENTS> => C<5>
+=item * C<Google::Backstory::Udm::WindowsEventLog::Channel::FORWARDED_EVENTS> => C<5>
 
-=item * C<OTHER> => C<6>
+=item * C<Google::Backstory::Udm::WindowsEventLog::Channel::OTHER> => C<6>
 
 =back
 
@@ -9204,19 +10485,21 @@ Vendor specific knowledge base article (e.g. "KBXXXXXX" from Microsoft).
 
 =back
 
-=head3 Enum: Vulnerability::Severity
+=head3 Enum: Google::Backstory::Udm::Vulnerability::Severity
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Vulnerability::Severity> (e.g. C<Google::Backstory::Udm::Vulnerability::Severity::UNKNOWN_SEVERITY>).
 
 =over 4
 
-=item * C<UNKNOWN_SEVERITY> => C<0>
+=item * C<Google::Backstory::Udm::Vulnerability::Severity::UNKNOWN_SEVERITY> => C<0>
 
-=item * C<LOW> => C<1>
+=item * C<Google::Backstory::Udm::Vulnerability::Severity::LOW> => C<1>
 
-=item * C<MEDIUM> => C<2>
+=item * C<Google::Backstory::Udm::Vulnerability::Severity::MEDIUM> => C<2>
 
-=item * C<HIGH> => C<3>
+=item * C<Google::Backstory::Udm::Vulnerability::Severity::HIGH> => C<3>
 
-=item * C<CRITICAL> => C<4>
+=item * C<Google::Backstory::Udm::Vulnerability::Severity::CRITICAL> => C<4>
 
 =back
 
@@ -9509,53 +10792,57 @@ The state of the process.
 
 =back
 
-=head3 Enum: Process::TokenElevationType
+=head3 Enum: Google::Backstory::Udm::Process::TokenElevationType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Process::TokenElevationType> (e.g. C<Google::Backstory::Udm::Process::TokenElevationType::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Backstory::Udm::Process::TokenElevationType::UNKNOWN> => C<0>
 
-=item * C<TYPE_1> => C<1>
+=item * C<Google::Backstory::Udm::Process::TokenElevationType::TYPE_1> => C<1>
 
-=item * C<TYPE_2> => C<2>
+=item * C<Google::Backstory::Udm::Process::TokenElevationType::TYPE_2> => C<2>
 
-=item * C<TYPE_3> => C<3>
+=item * C<Google::Backstory::Udm::Process::TokenElevationType::TYPE_3> => C<3>
 
 =back
 
-=head3 Enum: Process::State
+=head3 Enum: Google::Backstory::Udm::Process::State
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Process::State> (e.g. C<Google::Backstory::Udm::Process::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Process::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Backstory::Udm::Process::State::RUNNING> => C<1>
 
-=item * C<SLEEPING> => C<2>
+=item * C<Google::Backstory::Udm::Process::State::SLEEPING> => C<2>
 
-=item * C<DISK_SLEEP> => C<3>
+=item * C<Google::Backstory::Udm::Process::State::DISK_SLEEP> => C<3>
 
-=item * C<STOPPED> => C<4>
+=item * C<Google::Backstory::Udm::Process::State::STOPPED> => C<4>
 
-=item * C<TRACING_STOP> => C<5>
+=item * C<Google::Backstory::Udm::Process::State::TRACING_STOP> => C<5>
 
-=item * C<ZOMBIE> => C<6>
+=item * C<Google::Backstory::Udm::Process::State::ZOMBIE> => C<6>
 
-=item * C<DEAD> => C<7>
+=item * C<Google::Backstory::Udm::Process::State::DEAD> => C<7>
 
-=item * C<WAKE_KILL> => C<8>
+=item * C<Google::Backstory::Udm::Process::State::WAKE_KILL> => C<8>
 
-=item * C<WAKING> => C<9>
+=item * C<Google::Backstory::Udm::Process::State::WAKING> => C<9>
 
-=item * C<PARKED> => C<10>
+=item * C<Google::Backstory::Udm::Process::State::PARKED> => C<10>
 
-=item * C<IDLE> => C<11>
+=item * C<Google::Backstory::Udm::Process::State::IDLE> => C<11>
 
-=item * C<LOCKED> => C<12>
+=item * C<Google::Backstory::Udm::Process::State::LOCKED> => C<12>
 
-=item * C<WAITING> => C<13>
+=item * C<Google::Backstory::Udm::Process::State::WAITING> => C<13>
 
-=item * C<SUSPENDED> => C<14>
+=item * C<Google::Backstory::Udm::Process::State::SUSPENDED> => C<14>
 
 =back
 
@@ -9694,15 +10981,17 @@ The value in stringsequence format.
 
 =back
 
-=head3 Enum: FindingVariable::Type
+=head3 Enum: Google::Backstory::Udm::FindingVariable::Type
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::FindingVariable::Type> (e.g. C<Google::Backstory::Udm::FindingVariable::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::FindingVariable::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MATCH> => C<1>
+=item * C<Google::Backstory::Udm::FindingVariable::Type::MATCH> => C<1>
 
-=item * C<OUTCOME> => C<2>
+=item * C<Google::Backstory::Udm::FindingVariable::Type::OUTCOME> => C<2>
 
 =back
 
@@ -10082,201 +11371,223 @@ GTI collections associated with the security result.
 
 =back
 
-=head3 Enum: SecurityResult::VerdictResponse
+=head3 Enum: Google::Backstory::Udm::SecurityResult::VerdictResponse
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::SecurityResult::VerdictResponse> (e.g. C<Google::Backstory::Udm::SecurityResult::VerdictResponse::VERDICT_RESPONSE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VERDICT_RESPONSE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::SecurityResult::VerdictResponse::VERDICT_RESPONSE_UNSPECIFIED> => C<0>
 
-=item * C<MALICIOUS> => C<1>
+=item * C<Google::Backstory::Udm::SecurityResult::VerdictResponse::MALICIOUS> => C<1>
 
-=item * C<BENIGN> => C<2>
+=item * C<Google::Backstory::Udm::SecurityResult::VerdictResponse::BENIGN> => C<2>
 
 =back
 
-=head3 Enum: SecurityResult::IoCStatsType
+=head3 Enum: Google::Backstory::Udm::SecurityResult::IoCStatsType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::SecurityResult::IoCStatsType> (e.g. C<Google::Backstory::Udm::SecurityResult::IoCStatsType::UNSPECIFIED_IOC_STATS_TYPE>).
 
 =over 4
 
-=item * C<UNSPECIFIED_IOC_STATS_TYPE> => C<0>
+=item * C<Google::Backstory::Udm::SecurityResult::IoCStatsType::UNSPECIFIED_IOC_STATS_TYPE> => C<0>
 
-=item * C<MANDIANT_SOURCES> => C<1>
+=item * C<Google::Backstory::Udm::SecurityResult::IoCStatsType::MANDIANT_SOURCES> => C<1>
 
-=item * C<THIRD_PARTY_SOURCES> => C<2>
+=item * C<Google::Backstory::Udm::SecurityResult::IoCStatsType::THIRD_PARTY_SOURCES> => C<2>
 
-=item * C<THREAT_INTELLIGENCE_IOC_STATS> => C<3>
+=item * C<Google::Backstory::Udm::SecurityResult::IoCStatsType::THREAT_INTELLIGENCE_IOC_STATS> => C<3>
 
 =back
 
-=head3 Enum: SecurityResult::VerdictType
+=head3 Enum: Google::Backstory::Udm::SecurityResult::VerdictType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::SecurityResult::VerdictType> (e.g. C<Google::Backstory::Udm::SecurityResult::VerdictType::VERDICT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VERDICT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::SecurityResult::VerdictType::VERDICT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PROVIDER_ML_VERDICT> => C<1>
+=item * C<Google::Backstory::Udm::SecurityResult::VerdictType::PROVIDER_ML_VERDICT> => C<1>
 
-=item * C<ANALYST_VERDICT> => C<2>
+=item * C<Google::Backstory::Udm::SecurityResult::VerdictType::ANALYST_VERDICT> => C<2>
 
 =back
 
-=head3 Enum: SecurityResult::SecurityCategory
+=head3 Enum: Google::Backstory::Udm::SecurityResult::SecurityCategory
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::SecurityResult::SecurityCategory> (e.g. C<Google::Backstory::Udm::SecurityResult::SecurityCategory::UNKNOWN_CATEGORY>).
 
 =over 4
 
-=item * C<UNKNOWN_CATEGORY> => C<0>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::UNKNOWN_CATEGORY> => C<0>
 
-=item * C<SOFTWARE_MALICIOUS> => C<10000>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::SOFTWARE_MALICIOUS> => C<10000>
 
-=item * C<SOFTWARE_SUSPICIOUS> => C<10100>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::SOFTWARE_SUSPICIOUS> => C<10100>
 
-=item * C<SOFTWARE_PUA> => C<10200>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::SOFTWARE_PUA> => C<10200>
 
-=item * C<NETWORK_MALICIOUS> => C<20000>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::NETWORK_MALICIOUS> => C<20000>
 
-=item * C<NETWORK_SUSPICIOUS> => C<20100>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::NETWORK_SUSPICIOUS> => C<20100>
 
-=item * C<NETWORK_CATEGORIZED_CONTENT> => C<20200>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::NETWORK_CATEGORIZED_CONTENT> => C<20200>
 
-=item * C<NETWORK_DENIAL_OF_SERVICE> => C<20300>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::NETWORK_DENIAL_OF_SERVICE> => C<20300>
 
-=item * C<NETWORK_RECON> => C<20400>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::NETWORK_RECON> => C<20400>
 
-=item * C<NETWORK_COMMAND_AND_CONTROL> => C<20500>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::NETWORK_COMMAND_AND_CONTROL> => C<20500>
 
-=item * C<ACL_VIOLATION> => C<30000>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::ACL_VIOLATION> => C<30000>
 
-=item * C<AUTH_VIOLATION> => C<40000>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::AUTH_VIOLATION> => C<40000>
 
-=item * C<EXPLOIT> => C<50000>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::EXPLOIT> => C<50000>
 
-=item * C<DATA_EXFILTRATION> => C<60000>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::DATA_EXFILTRATION> => C<60000>
 
-=item * C<DATA_AT_REST> => C<60100>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::DATA_AT_REST> => C<60100>
 
-=item * C<DATA_DESTRUCTION> => C<60200>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::DATA_DESTRUCTION> => C<60200>
 
-=item * C<TOR_EXIT_NODE> => C<60300>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::TOR_EXIT_NODE> => C<60300>
 
-=item * C<MAIL_SPAM> => C<70000>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::MAIL_SPAM> => C<70000>
 
-=item * C<MAIL_PHISHING> => C<70100>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::MAIL_PHISHING> => C<70100>
 
-=item * C<MAIL_SPOOFING> => C<70200>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::MAIL_SPOOFING> => C<70200>
 
-=item * C<POLICY_VIOLATION> => C<80000>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::POLICY_VIOLATION> => C<80000>
 
-=item * C<SOCIAL_ENGINEERING> => C<90001>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::SOCIAL_ENGINEERING> => C<90001>
 
-=item * C<PHISHING> => C<90002>
+=item * C<Google::Backstory::Udm::SecurityResult::SecurityCategory::PHISHING> => C<90002>
 
 =back
 
-=head3 Enum: SecurityResult::AlertState
+=head3 Enum: Google::Backstory::Udm::SecurityResult::AlertState
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::SecurityResult::AlertState> (e.g. C<Google::Backstory::Udm::SecurityResult::AlertState::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::SecurityResult::AlertState::UNSPECIFIED> => C<0>
 
-=item * C<NOT_ALERTING> => C<1>
+=item * C<Google::Backstory::Udm::SecurityResult::AlertState::NOT_ALERTING> => C<1>
 
-=item * C<ALERTING> => C<2>
+=item * C<Google::Backstory::Udm::SecurityResult::AlertState::ALERTING> => C<2>
 
 =back
 
-=head3 Enum: SecurityResult::Action
+=head3 Enum: Google::Backstory::Udm::SecurityResult::Action
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::SecurityResult::Action> (e.g. C<Google::Backstory::Udm::SecurityResult::Action::UNKNOWN_ACTION>).
 
 =over 4
 
-=item * C<UNKNOWN_ACTION> => C<0>
+=item * C<Google::Backstory::Udm::SecurityResult::Action::UNKNOWN_ACTION> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Backstory::Udm::SecurityResult::Action::ALLOW> => C<1>
 
-=item * C<BLOCK> => C<2>
+=item * C<Google::Backstory::Udm::SecurityResult::Action::BLOCK> => C<2>
 
-=item * C<ALLOW_WITH_MODIFICATION> => C<3>
+=item * C<Google::Backstory::Udm::SecurityResult::Action::ALLOW_WITH_MODIFICATION> => C<3>
 
-=item * C<QUARANTINE> => C<4>
+=item * C<Google::Backstory::Udm::SecurityResult::Action::QUARANTINE> => C<4>
 
-=item * C<FAIL> => C<5>
+=item * C<Google::Backstory::Udm::SecurityResult::Action::FAIL> => C<5>
 
-=item * C<CHALLENGE> => C<6>
+=item * C<Google::Backstory::Udm::SecurityResult::Action::CHALLENGE> => C<6>
 
 =back
 
-=head3 Enum: SecurityResult::ProductSeverity
+=head3 Enum: Google::Backstory::Udm::SecurityResult::ProductSeverity
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::SecurityResult::ProductSeverity> (e.g. C<Google::Backstory::Udm::SecurityResult::ProductSeverity::UNKNOWN_SEVERITY>).
 
 =over 4
 
-=item * C<UNKNOWN_SEVERITY> => C<0>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductSeverity::UNKNOWN_SEVERITY> => C<0>
 
-=item * C<INFORMATIONAL> => C<100>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductSeverity::INFORMATIONAL> => C<100>
 
-=item * C<ERROR> => C<150>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductSeverity::ERROR> => C<150>
 
-=item * C<NONE> => C<101>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductSeverity::NONE> => C<101>
 
-=item * C<LOW> => C<200>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductSeverity::LOW> => C<200>
 
-=item * C<MEDIUM> => C<300>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductSeverity::MEDIUM> => C<300>
 
-=item * C<HIGH> => C<400>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductSeverity::HIGH> => C<400>
 
-=item * C<CRITICAL> => C<500>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductSeverity::CRITICAL> => C<500>
 
 =back
 
-=head3 Enum: SecurityResult::ProductConfidence
+=head3 Enum: Google::Backstory::Udm::SecurityResult::ProductConfidence
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::SecurityResult::ProductConfidence> (e.g. C<Google::Backstory::Udm::SecurityResult::ProductConfidence::UNKNOWN_CONFIDENCE>).
 
 =over 4
 
-=item * C<UNKNOWN_CONFIDENCE> => C<0>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductConfidence::UNKNOWN_CONFIDENCE> => C<0>
 
-=item * C<LOW_CONFIDENCE> => C<200>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductConfidence::LOW_CONFIDENCE> => C<200>
 
-=item * C<MEDIUM_CONFIDENCE> => C<300>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductConfidence::MEDIUM_CONFIDENCE> => C<300>
 
-=item * C<HIGH_CONFIDENCE> => C<400>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductConfidence::HIGH_CONFIDENCE> => C<400>
 
 =back
 
-=head3 Enum: SecurityResult::ProductPriority
+=head3 Enum: Google::Backstory::Udm::SecurityResult::ProductPriority
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::SecurityResult::ProductPriority> (e.g. C<Google::Backstory::Udm::SecurityResult::ProductPriority::UNKNOWN_PRIORITY>).
 
 =over 4
 
-=item * C<UNKNOWN_PRIORITY> => C<0>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductPriority::UNKNOWN_PRIORITY> => C<0>
 
-=item * C<LOW_PRIORITY> => C<200>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductPriority::LOW_PRIORITY> => C<200>
 
-=item * C<MEDIUM_PRIORITY> => C<300>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductPriority::MEDIUM_PRIORITY> => C<300>
 
-=item * C<HIGH_PRIORITY> => C<400>
+=item * C<Google::Backstory::Udm::SecurityResult::ProductPriority::HIGH_PRIORITY> => C<400>
 
 =back
 
-=head3 Enum: SecurityResult::ThreatStatus
+=head3 Enum: Google::Backstory::Udm::SecurityResult::ThreatStatus
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::SecurityResult::ThreatStatus> (e.g. C<Google::Backstory::Udm::SecurityResult::ThreatStatus::THREAT_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<THREAT_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::SecurityResult::ThreatStatus::THREAT_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Backstory::Udm::SecurityResult::ThreatStatus::ACTIVE> => C<1>
 
-=item * C<CLEARED> => C<2>
+=item * C<Google::Backstory::Udm::SecurityResult::ThreatStatus::CLEARED> => C<2>
 
-=item * C<FALSE_POSITIVE> => C<3>
+=item * C<Google::Backstory::Udm::SecurityResult::ThreatStatus::FALSE_POSITIVE> => C<3>
 
 =back
 
-=head3 Enum: SecurityResult::ThreatCollectionType
+=head3 Enum: Google::Backstory::Udm::SecurityResult::ThreatCollectionType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::SecurityResult::ThreatCollectionType> (e.g. C<Google::Backstory::Udm::SecurityResult::ThreatCollectionType::THREAT_COLLECTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<THREAT_COLLECTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::SecurityResult::ThreatCollectionType::THREAT_COLLECTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CAMPAIGN> => C<1>
+=item * C<Google::Backstory::Udm::SecurityResult::ThreatCollectionType::CAMPAIGN> => C<1>
 
-=item * C<REPORT> => C<2>
+=item * C<Google::Backstory::Udm::SecurityResult::ThreatCollectionType::REPORT> => C<2>
 
 =back
 
@@ -10593,373 +11904,375 @@ Windows AppCompatCache (Application Compatibility) metadata.
 
 =back
 
-=head3 Enum: File::FileType
+=head3 Enum: Google::Backstory::Udm::File::FileType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::File::FileType> (e.g. C<Google::Backstory::Udm::File::FileType::FILE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FILE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<FILE_TYPE_PE_EXE> => C<1>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PE_EXE> => C<1>
 
-=item * C<FILE_TYPE_PE_DLL> => C<2>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PE_DLL> => C<2>
 
-=item * C<FILE_TYPE_MSI> => C<3>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MSI> => C<3>
 
-=item * C<FILE_TYPE_NE_EXE> => C<10>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_NE_EXE> => C<10>
 
-=item * C<FILE_TYPE_NE_DLL> => C<11>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_NE_DLL> => C<11>
 
-=item * C<FILE_TYPE_DOS_EXE> => C<20>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DOS_EXE> => C<20>
 
-=item * C<FILE_TYPE_DOS_COM> => C<21>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DOS_COM> => C<21>
 
-=item * C<FILE_TYPE_COFF> => C<30>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_COFF> => C<30>
 
-=item * C<FILE_TYPE_ELF> => C<31>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ELF> => C<31>
 
-=item * C<FILE_TYPE_LINUX_KERNEL> => C<32>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_LINUX_KERNEL> => C<32>
 
-=item * C<FILE_TYPE_RPM> => C<33>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_RPM> => C<33>
 
-=item * C<FILE_TYPE_LINUX> => C<34>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_LINUX> => C<34>
 
-=item * C<FILE_TYPE_MACH_O> => C<35>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MACH_O> => C<35>
 
-=item * C<FILE_TYPE_JAVA_BYTECODE> => C<36>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_JAVA_BYTECODE> => C<36>
 
-=item * C<FILE_TYPE_DMG> => C<37>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DMG> => C<37>
 
-=item * C<FILE_TYPE_DEB> => C<38>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DEB> => C<38>
 
-=item * C<FILE_TYPE_PKG> => C<39>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PKG> => C<39>
 
-=item * C<FILE_TYPE_PYC> => C<40>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PYC> => C<40>
 
-=item * C<FILE_TYPE_LNK> => C<50>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_LNK> => C<50>
 
-=item * C<FILE_TYPE_DESKTOP_ENTRY> => C<51>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DESKTOP_ENTRY> => C<51>
 
-=item * C<FILE_TYPE_JPEG> => C<100>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_JPEG> => C<100>
 
-=item * C<FILE_TYPE_TIFF> => C<101>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_TIFF> => C<101>
 
-=item * C<FILE_TYPE_GIF> => C<102>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_GIF> => C<102>
 
-=item * C<FILE_TYPE_PNG> => C<103>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PNG> => C<103>
 
-=item * C<FILE_TYPE_BMP> => C<104>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_BMP> => C<104>
 
-=item * C<FILE_TYPE_GIMP> => C<105>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_GIMP> => C<105>
 
-=item * C<FILE_TYPE_IN_DESIGN> => C<106>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_IN_DESIGN> => C<106>
 
-=item * C<FILE_TYPE_PSD> => C<107>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PSD> => C<107>
 
-=item * C<FILE_TYPE_TARGA> => C<108>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_TARGA> => C<108>
 
-=item * C<FILE_TYPE_XWD> => C<109>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_XWD> => C<109>
 
-=item * C<FILE_TYPE_DIB> => C<110>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DIB> => C<110>
 
-=item * C<FILE_TYPE_JNG> => C<111>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_JNG> => C<111>
 
-=item * C<FILE_TYPE_ICO> => C<112>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ICO> => C<112>
 
-=item * C<FILE_TYPE_FPX> => C<113>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_FPX> => C<113>
 
-=item * C<FILE_TYPE_EPS> => C<114>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_EPS> => C<114>
 
-=item * C<FILE_TYPE_SVG> => C<115>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_SVG> => C<115>
 
-=item * C<FILE_TYPE_EMF> => C<116>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_EMF> => C<116>
 
-=item * C<FILE_TYPE_WEBP> => C<117>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_WEBP> => C<117>
 
-=item * C<FILE_TYPE_DWG> => C<118>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DWG> => C<118>
 
-=item * C<FILE_TYPE_DXF> => C<119>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DXF> => C<119>
 
-=item * C<FILE_TYPE_THREEDS> => C<120>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_THREEDS> => C<120>
 
-=item * C<FILE_TYPE_OGG> => C<150>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_OGG> => C<150>
 
-=item * C<FILE_TYPE_FLC> => C<151>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_FLC> => C<151>
 
-=item * C<FILE_TYPE_FLI> => C<152>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_FLI> => C<152>
 
-=item * C<FILE_TYPE_MP3> => C<153>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MP3> => C<153>
 
-=item * C<FILE_TYPE_FLAC> => C<154>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_FLAC> => C<154>
 
-=item * C<FILE_TYPE_WAV> => C<155>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_WAV> => C<155>
 
-=item * C<FILE_TYPE_MIDI> => C<156>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MIDI> => C<156>
 
-=item * C<FILE_TYPE_AVI> => C<157>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_AVI> => C<157>
 
-=item * C<FILE_TYPE_MPEG> => C<158>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MPEG> => C<158>
 
-=item * C<FILE_TYPE_QUICKTIME> => C<159>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_QUICKTIME> => C<159>
 
-=item * C<FILE_TYPE_ASF> => C<160>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ASF> => C<160>
 
-=item * C<FILE_TYPE_DIVX> => C<161>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DIVX> => C<161>
 
-=item * C<FILE_TYPE_FLV> => C<162>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_FLV> => C<162>
 
-=item * C<FILE_TYPE_WMA> => C<163>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_WMA> => C<163>
 
-=item * C<FILE_TYPE_WMV> => C<164>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_WMV> => C<164>
 
-=item * C<FILE_TYPE_RM> => C<165>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_RM> => C<165>
 
-=item * C<FILE_TYPE_MOV> => C<166>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MOV> => C<166>
 
-=item * C<FILE_TYPE_MP4> => C<167>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MP4> => C<167>
 
-=item * C<FILE_TYPE_T3GP> => C<168>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_T3GP> => C<168>
 
-=item * C<FILE_TYPE_WEBM> => C<169>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_WEBM> => C<169>
 
-=item * C<FILE_TYPE_MKV> => C<170>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MKV> => C<170>
 
-=item * C<FILE_TYPE_PDF> => C<200>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PDF> => C<200>
 
-=item * C<FILE_TYPE_PS> => C<201>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PS> => C<201>
 
-=item * C<FILE_TYPE_DOC> => C<202>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DOC> => C<202>
 
-=item * C<FILE_TYPE_DOCX> => C<203>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DOCX> => C<203>
 
-=item * C<FILE_TYPE_PPT> => C<204>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PPT> => C<204>
 
-=item * C<FILE_TYPE_PPTX> => C<205>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PPTX> => C<205>
 
-=item * C<FILE_TYPE_XLS> => C<206>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_XLS> => C<206>
 
-=item * C<FILE_TYPE_XLSX> => C<207>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_XLSX> => C<207>
 
-=item * C<FILE_TYPE_RTF> => C<208>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_RTF> => C<208>
 
-=item * C<FILE_TYPE_PPSX> => C<209>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PPSX> => C<209>
 
-=item * C<FILE_TYPE_ODP> => C<250>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ODP> => C<250>
 
-=item * C<FILE_TYPE_ODS> => C<251>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ODS> => C<251>
 
-=item * C<FILE_TYPE_ODT> => C<252>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ODT> => C<252>
 
-=item * C<FILE_TYPE_HWP> => C<253>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_HWP> => C<253>
 
-=item * C<FILE_TYPE_GUL> => C<254>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_GUL> => C<254>
 
-=item * C<FILE_TYPE_ODF> => C<255>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ODF> => C<255>
 
-=item * C<FILE_TYPE_ODG> => C<256>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ODG> => C<256>
 
-=item * C<FILE_TYPE_ONE_NOTE> => C<257>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ONE_NOTE> => C<257>
 
-=item * C<FILE_TYPE_OOXML> => C<258>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_OOXML> => C<258>
 
-=item * C<FILE_TYPE_SLK> => C<259>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_SLK> => C<259>
 
-=item * C<FILE_TYPE_EBOOK> => C<260>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_EBOOK> => C<260>
 
-=item * C<FILE_TYPE_LATEX> => C<261>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_LATEX> => C<261>
 
-=item * C<FILE_TYPE_TTF> => C<262>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_TTF> => C<262>
 
-=item * C<FILE_TYPE_EOT> => C<263>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_EOT> => C<263>
 
-=item * C<FILE_TYPE_WOFF> => C<264>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_WOFF> => C<264>
 
-=item * C<FILE_TYPE_CHM> => C<265>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_CHM> => C<265>
 
-=item * C<FILE_TYPE_ZIP> => C<300>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ZIP> => C<300>
 
-=item * C<FILE_TYPE_GZIP> => C<301>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_GZIP> => C<301>
 
-=item * C<FILE_TYPE_BZIP> => C<302>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_BZIP> => C<302>
 
-=item * C<FILE_TYPE_RZIP> => C<303>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_RZIP> => C<303>
 
-=item * C<FILE_TYPE_DZIP> => C<304>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DZIP> => C<304>
 
-=item * C<FILE_TYPE_SEVENZIP> => C<305>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_SEVENZIP> => C<305>
 
-=item * C<FILE_TYPE_CAB> => C<306>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_CAB> => C<306>
 
-=item * C<FILE_TYPE_JAR> => C<307>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_JAR> => C<307>
 
-=item * C<FILE_TYPE_RAR> => C<308>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_RAR> => C<308>
 
-=item * C<FILE_TYPE_MSCOMPRESS> => C<309>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MSCOMPRESS> => C<309>
 
-=item * C<FILE_TYPE_ACE> => C<310>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ACE> => C<310>
 
-=item * C<FILE_TYPE_ARC> => C<311>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ARC> => C<311>
 
-=item * C<FILE_TYPE_ARJ> => C<312>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ARJ> => C<312>
 
-=item * C<FILE_TYPE_ASD> => C<313>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ASD> => C<313>
 
-=item * C<FILE_TYPE_BLACKHOLE> => C<314>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_BLACKHOLE> => C<314>
 
-=item * C<FILE_TYPE_KGB> => C<315>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_KGB> => C<315>
 
-=item * C<FILE_TYPE_ZLIB> => C<316>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ZLIB> => C<316>
 
-=item * C<FILE_TYPE_TAR> => C<317>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_TAR> => C<317>
 
-=item * C<FILE_TYPE_ZST> => C<318>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ZST> => C<318>
 
-=item * C<FILE_TYPE_LZFSE> => C<319>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_LZFSE> => C<319>
 
-=item * C<FILE_TYPE_PYTHON_WHL> => C<320>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PYTHON_WHL> => C<320>
 
-=item * C<FILE_TYPE_PYTHON_PKG> => C<321>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PYTHON_PKG> => C<321>
 
-=item * C<FILE_TYPE_MSIX> => C<322>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MSIX> => C<322>
 
-=item * C<FILE_TYPE_TEXT> => C<400>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_TEXT> => C<400>
 
-=item * C<FILE_TYPE_SCRIPT> => C<401>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_SCRIPT> => C<401>
 
-=item * C<FILE_TYPE_PHP> => C<402>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PHP> => C<402>
 
-=item * C<FILE_TYPE_PYTHON> => C<403>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PYTHON> => C<403>
 
-=item * C<FILE_TYPE_PERL> => C<404>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PERL> => C<404>
 
-=item * C<FILE_TYPE_RUBY> => C<405>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_RUBY> => C<405>
 
-=item * C<FILE_TYPE_C> => C<406>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_C> => C<406>
 
-=item * C<FILE_TYPE_CPP> => C<407>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_CPP> => C<407>
 
-=item * C<FILE_TYPE_JAVA> => C<408>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_JAVA> => C<408>
 
-=item * C<FILE_TYPE_SHELLSCRIPT> => C<409>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_SHELLSCRIPT> => C<409>
 
-=item * C<FILE_TYPE_PASCAL> => C<410>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PASCAL> => C<410>
 
-=item * C<FILE_TYPE_AWK> => C<411>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_AWK> => C<411>
 
-=item * C<FILE_TYPE_DYALOG> => C<412>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_DYALOG> => C<412>
 
-=item * C<FILE_TYPE_FORTRAN> => C<413>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_FORTRAN> => C<413>
 
-=item * C<FILE_TYPE_JAVASCRIPT> => C<414>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_JAVASCRIPT> => C<414>
 
-=item * C<FILE_TYPE_POWERSHELL> => C<415>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_POWERSHELL> => C<415>
 
-=item * C<FILE_TYPE_VBA> => C<416>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_VBA> => C<416>
 
-=item * C<FILE_TYPE_M4> => C<417>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_M4> => C<417>
 
-=item * C<FILE_TYPE_OBJETIVEC> => C<418>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_OBJETIVEC> => C<418>
 
-=item * C<FILE_TYPE_JMOD> => C<419>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_JMOD> => C<419>
 
-=item * C<FILE_TYPE_MAKEFILE> => C<420>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MAKEFILE> => C<420>
 
-=item * C<FILE_TYPE_INI> => C<421>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_INI> => C<421>
 
-=item * C<FILE_TYPE_CLJ> => C<422>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_CLJ> => C<422>
 
-=item * C<FILE_TYPE_PDB> => C<425>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PDB> => C<425>
 
-=item * C<FILE_TYPE_SQL> => C<426>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_SQL> => C<426>
 
-=item * C<FILE_TYPE_NEKO> => C<427>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_NEKO> => C<427>
 
-=item * C<FILE_TYPE_WER> => C<428>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_WER> => C<428>
 
-=item * C<FILE_TYPE_GOLANG> => C<429>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_GOLANG> => C<429>
 
-=item * C<FILE_TYPE_M3U> => C<430>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_M3U> => C<430>
 
-=item * C<FILE_TYPE_BAT> => C<431>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_BAT> => C<431>
 
-=item * C<FILE_TYPE_MSC> => C<432>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MSC> => C<432>
 
-=item * C<FILE_TYPE_RDP> => C<433>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_RDP> => C<433>
 
-=item * C<FILE_TYPE_SYMBIAN> => C<500>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_SYMBIAN> => C<500>
 
-=item * C<FILE_TYPE_PALMOS> => C<501>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PALMOS> => C<501>
 
-=item * C<FILE_TYPE_WINCE> => C<502>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_WINCE> => C<502>
 
-=item * C<FILE_TYPE_ANDROID> => C<503>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ANDROID> => C<503>
 
-=item * C<FILE_TYPE_IPHONE> => C<504>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_IPHONE> => C<504>
 
-=item * C<FILE_TYPE_HTML> => C<600>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_HTML> => C<600>
 
-=item * C<FILE_TYPE_XML> => C<601>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_XML> => C<601>
 
-=item * C<FILE_TYPE_SWF> => C<602>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_SWF> => C<602>
 
-=item * C<FILE_TYPE_FLA> => C<603>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_FLA> => C<603>
 
-=item * C<FILE_TYPE_COOKIE> => C<604>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_COOKIE> => C<604>
 
-=item * C<FILE_TYPE_TORRENT> => C<605>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_TORRENT> => C<605>
 
-=item * C<FILE_TYPE_EMAIL_TYPE> => C<606>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_EMAIL_TYPE> => C<606>
 
-=item * C<FILE_TYPE_OUTLOOK> => C<607>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_OUTLOOK> => C<607>
 
-=item * C<FILE_TYPE_SGML> => C<608>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_SGML> => C<608>
 
-=item * C<FILE_TYPE_JSON> => C<609>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_JSON> => C<609>
 
-=item * C<FILE_TYPE_CSV> => C<610>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_CSV> => C<610>
 
-=item * C<FILE_TYPE_HTA> => C<611>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_HTA> => C<611>
 
-=item * C<FILE_TYPE_INTERNET_SHORTCUT> => C<612>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_INTERNET_SHORTCUT> => C<612>
 
-=item * C<FILE_TYPE_CAP> => C<700>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_CAP> => C<700>
 
-=item * C<FILE_TYPE_ISOIMAGE> => C<800>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ISOIMAGE> => C<800>
 
-=item * C<FILE_TYPE_SQUASHFS> => C<801>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_SQUASHFS> => C<801>
 
-=item * C<FILE_TYPE_VHD> => C<802>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_VHD> => C<802>
 
-=item * C<FILE_TYPE_APPLE> => C<1000>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_APPLE> => C<1000>
 
-=item * C<FILE_TYPE_MACINTOSH> => C<1001>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MACINTOSH> => C<1001>
 
-=item * C<FILE_TYPE_APPLESINGLE> => C<1002>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_APPLESINGLE> => C<1002>
 
-=item * C<FILE_TYPE_APPLEDOUBLE> => C<1003>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_APPLEDOUBLE> => C<1003>
 
-=item * C<FILE_TYPE_MACINTOSH_HFS> => C<1004>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MACINTOSH_HFS> => C<1004>
 
-=item * C<FILE_TYPE_APPLE_PLIST> => C<1005>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_APPLE_PLIST> => C<1005>
 
-=item * C<FILE_TYPE_MACINTOSH_LIB> => C<1006>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_MACINTOSH_LIB> => C<1006>
 
-=item * C<FILE_TYPE_APPLESCRIPT> => C<1007>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_APPLESCRIPT> => C<1007>
 
-=item * C<FILE_TYPE_APPLESCRIPT_COMPILED> => C<1008>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_APPLESCRIPT_COMPILED> => C<1008>
 
-=item * C<FILE_TYPE_CRX> => C<1100>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_CRX> => C<1100>
 
-=item * C<FILE_TYPE_XPI> => C<1101>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_XPI> => C<1101>
 
-=item * C<FILE_TYPE_ROM> => C<1200>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_ROM> => C<1200>
 
-=item * C<FILE_TYPE_IPS> => C<1201>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_IPS> => C<1201>
 
-=item * C<FILE_TYPE_PEM> => C<1300>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PEM> => C<1300>
 
-=item * C<FILE_TYPE_PGP> => C<1301>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_PGP> => C<1301>
 
-=item * C<FILE_TYPE_CRT> => C<1302>
+=item * C<Google::Backstory::Udm::File::FileType::FILE_TYPE_CRT> => C<1302>
 
 =back
 
@@ -11087,109 +12400,113 @@ Human-readable string describing the reasons for the USN journal entry
 
 =back
 
-=head3 Enum: UsnJournal::Attribute
+=head3 Enum: Google::Backstory::Udm::UsnJournal::Attribute
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::UsnJournal::Attribute> (e.g. C<Google::Backstory::Udm::UsnJournal::Attribute::ATTRIBUTE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ATTRIBUTE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::ATTRIBUTE_UNSPECIFIED> => C<0>
 
-=item * C<READ_ONLY> => C<1>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::READ_ONLY> => C<1>
 
-=item * C<HIDDEN> => C<2>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::HIDDEN> => C<2>
 
-=item * C<SYSTEM> => C<3>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::SYSTEM> => C<3>
 
-=item * C<ARCHIVE> => C<4>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::ARCHIVE> => C<4>
 
-=item * C<COMPRESSED> => C<5>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::COMPRESSED> => C<5>
 
-=item * C<ENCRYPTED> => C<6>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::ENCRYPTED> => C<6>
 
-=item * C<DIRECTORY> => C<7>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::DIRECTORY> => C<7>
 
-=item * C<DEVICE> => C<8>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::DEVICE> => C<8>
 
-=item * C<NORMAL> => C<9>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::NORMAL> => C<9>
 
-=item * C<TEMPORARY> => C<10>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::TEMPORARY> => C<10>
 
-=item * C<SPARSE_FILE> => C<11>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::SPARSE_FILE> => C<11>
 
-=item * C<REPARSE_POINT> => C<12>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::REPARSE_POINT> => C<12>
 
-=item * C<OFFLINE> => C<13>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::OFFLINE> => C<13>
 
-=item * C<NOT_CONTENT_INDEXED> => C<14>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::NOT_CONTENT_INDEXED> => C<14>
 
-=item * C<NON_CONTENT_INDEXED> => C<14>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::NON_CONTENT_INDEXED> => C<14>
 
-=item * C<INTEGRITY_STREAM> => C<15>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::INTEGRITY_STREAM> => C<15>
 
-=item * C<VIRTUAL> => C<16>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::VIRTUAL> => C<16>
 
-=item * C<NO_SCRUB_DATA> => C<17>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::NO_SCRUB_DATA> => C<17>
 
-=item * C<EA> => C<18>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::EA> => C<18>
 
-=item * C<PINNED> => C<19>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::PINNED> => C<19>
 
-=item * C<UNPINNED> => C<20>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::UNPINNED> => C<20>
 
-=item * C<RECALL_ON_OPEN> => C<21>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::RECALL_ON_OPEN> => C<21>
 
-=item * C<RECALL_ON_DATA_ACCESS> => C<22>
+=item * C<Google::Backstory::Udm::UsnJournal::Attribute::RECALL_ON_DATA_ACCESS> => C<22>
 
 =back
 
-=head3 Enum: UsnJournal::Reason
+=head3 Enum: Google::Backstory::Udm::UsnJournal::Reason
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::UsnJournal::Reason> (e.g. C<Google::Backstory::Udm::UsnJournal::Reason::REASON_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REASON_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::REASON_UNSPECIFIED> => C<0>
 
-=item * C<DATA_OVERWRITE> => C<1>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::DATA_OVERWRITE> => C<1>
 
-=item * C<DATA_EXTEND> => C<2>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::DATA_EXTEND> => C<2>
 
-=item * C<DATA_TRUNCATION> => C<3>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::DATA_TRUNCATION> => C<3>
 
-=item * C<NAMED_DATA_OVERWRITE> => C<4>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::NAMED_DATA_OVERWRITE> => C<4>
 
-=item * C<NAMED_DATA_EXTEND> => C<5>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::NAMED_DATA_EXTEND> => C<5>
 
-=item * C<NAMED_DATA_TRUNCATION> => C<6>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::NAMED_DATA_TRUNCATION> => C<6>
 
-=item * C<FILE_CREATE> => C<7>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::FILE_CREATE> => C<7>
 
-=item * C<FILE_DELETE> => C<8>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::FILE_DELETE> => C<8>
 
-=item * C<EA_CHANGE> => C<9>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::EA_CHANGE> => C<9>
 
-=item * C<SECURITY_CHANGE> => C<10>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::SECURITY_CHANGE> => C<10>
 
-=item * C<RENAME_OLD_NAME> => C<11>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::RENAME_OLD_NAME> => C<11>
 
-=item * C<RENAME_NEW_NAME> => C<12>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::RENAME_NEW_NAME> => C<12>
 
-=item * C<INDEXABLE_CHANGE> => C<13>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::INDEXABLE_CHANGE> => C<13>
 
-=item * C<BASIC_INFO_CHANGE> => C<14>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::BASIC_INFO_CHANGE> => C<14>
 
-=item * C<HARD_LINK_CHANGE> => C<15>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::HARD_LINK_CHANGE> => C<15>
 
-=item * C<COMPRESSION_CHANGE> => C<16>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::COMPRESSION_CHANGE> => C<16>
 
-=item * C<ENCRYPTION_CHANGE> => C<17>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::ENCRYPTION_CHANGE> => C<17>
 
-=item * C<OBJECT_ID_CHANGE> => C<18>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::OBJECT_ID_CHANGE> => C<18>
 
-=item * C<REPARSE_POINT_CHANGE> => C<19>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::REPARSE_POINT_CHANGE> => C<19>
 
-=item * C<STREAM_CHANGE> => C<20>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::STREAM_CHANGE> => C<20>
 
-=item * C<TRANSACTED_CHANGE> => C<21>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::TRANSACTED_CHANGE> => C<21>
 
-=item * C<CLOSE> => C<22>
+=item * C<Google::Backstory::Udm::UsnJournal::Reason::CLOSE> => C<22>
 
 =back
 
@@ -12111,43 +13428,47 @@ This field holds the string value of the client_identifier.
 
 =back
 
-=head3 Enum: Dhcp::OpCode
+=head3 Enum: Google::Backstory::Udm::Dhcp::OpCode
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Dhcp::OpCode> (e.g. C<Google::Backstory::Udm::Dhcp::OpCode::UNKNOWN_OPCODE>).
 
 =over 4
 
-=item * C<UNKNOWN_OPCODE> => C<0>
+=item * C<Google::Backstory::Udm::Dhcp::OpCode::UNKNOWN_OPCODE> => C<0>
 
-=item * C<BOOTREQUEST> => C<1>
+=item * C<Google::Backstory::Udm::Dhcp::OpCode::BOOTREQUEST> => C<1>
 
-=item * C<BOOTREPLY> => C<2>
+=item * C<Google::Backstory::Udm::Dhcp::OpCode::BOOTREPLY> => C<2>
 
 =back
 
-=head3 Enum: Dhcp::MessageType
+=head3 Enum: Google::Backstory::Udm::Dhcp::MessageType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Dhcp::MessageType> (e.g. C<Google::Backstory::Udm::Dhcp::MessageType::UNKNOWN_MESSAGE_TYPE>).
 
 =over 4
 
-=item * C<UNKNOWN_MESSAGE_TYPE> => C<0>
+=item * C<Google::Backstory::Udm::Dhcp::MessageType::UNKNOWN_MESSAGE_TYPE> => C<0>
 
-=item * C<DISCOVER> => C<1>
+=item * C<Google::Backstory::Udm::Dhcp::MessageType::DISCOVER> => C<1>
 
-=item * C<OFFER> => C<2>
+=item * C<Google::Backstory::Udm::Dhcp::MessageType::OFFER> => C<2>
 
-=item * C<REQUEST> => C<3>
+=item * C<Google::Backstory::Udm::Dhcp::MessageType::REQUEST> => C<3>
 
-=item * C<DECLINE> => C<4>
+=item * C<Google::Backstory::Udm::Dhcp::MessageType::DECLINE> => C<4>
 
-=item * C<ACK> => C<5>
+=item * C<Google::Backstory::Udm::Dhcp::MessageType::ACK> => C<5>
 
-=item * C<NAK> => C<6>
+=item * C<Google::Backstory::Udm::Dhcp::MessageType::NAK> => C<6>
 
-=item * C<RELEASE> => C<7>
+=item * C<Google::Backstory::Udm::Dhcp::MessageType::RELEASE> => C<7>
 
-=item * C<INFORM> => C<8>
+=item * C<Google::Backstory::Udm::Dhcp::MessageType::INFORM> => C<8>
 
-=item * C<WIN_DELETED> => C<100>
+=item * C<Google::Backstory::Udm::Dhcp::MessageType::WIN_DELETED> => C<100>
 
-=item * C<WIN_EXPIRED> => C<101>
+=item * C<Google::Backstory::Udm::Dhcp::MessageType::WIN_EXPIRED> => C<101>
 
 =back
 
@@ -12437,71 +13758,77 @@ The source of the visit.
 
 =back
 
-=head3 Enum: Browser::BrowserType
+=head3 Enum: Google::Backstory::Udm::Browser::BrowserType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Browser::BrowserType> (e.g. C<Google::Backstory::Udm::Browser::BrowserType::BROWSER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BROWSER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Browser::BrowserType::BROWSER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CHROME> => C<1>
+=item * C<Google::Backstory::Udm::Browser::BrowserType::CHROME> => C<1>
 
-=item * C<FIREFOX> => C<2>
+=item * C<Google::Backstory::Udm::Browser::BrowserType::FIREFOX> => C<2>
 
-=item * C<SAFARI> => C<3>
+=item * C<Google::Backstory::Udm::Browser::BrowserType::SAFARI> => C<3>
 
-=item * C<INTERNET_EXPLORER> => C<4>
+=item * C<Google::Backstory::Udm::Browser::BrowserType::INTERNET_EXPLORER> => C<4>
 
-=item * C<EDGE> => C<5>
+=item * C<Google::Backstory::Udm::Browser::BrowserType::EDGE> => C<5>
 
-=item * C<OPERA> => C<6>
+=item * C<Google::Backstory::Udm::Browser::BrowserType::OPERA> => C<6>
 
 =back
 
-=head3 Enum: Browser::UrlVisitType
+=head3 Enum: Google::Backstory::Udm::Browser::UrlVisitType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Browser::UrlVisitType> (e.g. C<Google::Backstory::Udm::Browser::UrlVisitType::URL_VISIT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<URL_VISIT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::URL_VISIT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<LINK> => C<1>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::LINK> => C<1>
 
-=item * C<TYPED> => C<2>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::TYPED> => C<2>
 
-=item * C<AUTO_BOOKMARK> => C<3>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::AUTO_BOOKMARK> => C<3>
 
-=item * C<AUTO_SUBFRAME> => C<4>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::AUTO_SUBFRAME> => C<4>
 
-=item * C<MANUAL_SUBFRAME> => C<5>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::MANUAL_SUBFRAME> => C<5>
 
-=item * C<GENERATED> => C<6>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::GENERATED> => C<6>
 
-=item * C<AUTO_TOPLEVEL> => C<7>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::AUTO_TOPLEVEL> => C<7>
 
-=item * C<FORM_SUBMIT> => C<8>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::FORM_SUBMIT> => C<8>
 
-=item * C<RELOAD> => C<9>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::RELOAD> => C<9>
 
-=item * C<KEYWORD> => C<10>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::KEYWORD> => C<10>
 
-=item * C<KEYWORD_GENERATED> => C<11>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::KEYWORD_GENERATED> => C<11>
 
-=item * C<REDIRECT> => C<12>
+=item * C<Google::Backstory::Udm::Browser::UrlVisitType::REDIRECT> => C<12>
 
 =back
 
-=head3 Enum: Browser::VisitSource
+=head3 Enum: Google::Backstory::Udm::Browser::VisitSource
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Browser::VisitSource> (e.g. C<Google::Backstory::Udm::Browser::VisitSource::VISIT_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VISIT_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Browser::VisitSource::VISIT_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<SYNCED> => C<1>
+=item * C<Google::Backstory::Udm::Browser::VisitSource::SYNCED> => C<1>
 
-=item * C<BROWSER> => C<2>
+=item * C<Google::Backstory::Udm::Browser::VisitSource::BROWSER> => C<2>
 
-=item * C<EXTENSION> => C<3>
+=item * C<Google::Backstory::Udm::Browser::VisitSource::EXTENSION> => C<3>
 
-=item * C<IMPORTED> => C<4>
+=item * C<Google::Backstory::Udm::Browser::VisitSource::IMPORTED> => C<4>
 
 =back
 
@@ -12821,43 +14148,47 @@ Information about a WMI persistence item.
 
 =back
 
-=head3 Enum: Asset::AssetType
+=head3 Enum: Google::Backstory::Udm::Asset::AssetType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Asset::AssetType> (e.g. C<Google::Backstory::Udm::Asset::AssetType::ROLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Asset::AssetType::ROLE_UNSPECIFIED> => C<0>
 
-=item * C<WORKSTATION> => C<1>
+=item * C<Google::Backstory::Udm::Asset::AssetType::WORKSTATION> => C<1>
 
-=item * C<LAPTOP> => C<2>
+=item * C<Google::Backstory::Udm::Asset::AssetType::LAPTOP> => C<2>
 
-=item * C<IOT> => C<3>
+=item * C<Google::Backstory::Udm::Asset::AssetType::IOT> => C<3>
 
-=item * C<NETWORK_ATTACHED_STORAGE> => C<4>
+=item * C<Google::Backstory::Udm::Asset::AssetType::NETWORK_ATTACHED_STORAGE> => C<4>
 
-=item * C<PRINTER> => C<5>
+=item * C<Google::Backstory::Udm::Asset::AssetType::PRINTER> => C<5>
 
-=item * C<SCANNER> => C<6>
+=item * C<Google::Backstory::Udm::Asset::AssetType::SCANNER> => C<6>
 
-=item * C<SERVER> => C<7>
+=item * C<Google::Backstory::Udm::Asset::AssetType::SERVER> => C<7>
 
-=item * C<TAPE_LIBRARY> => C<8>
+=item * C<Google::Backstory::Udm::Asset::AssetType::TAPE_LIBRARY> => C<8>
 
-=item * C<MOBILE> => C<9>
+=item * C<Google::Backstory::Udm::Asset::AssetType::MOBILE> => C<9>
 
 =back
 
-=head3 Enum: Asset::DeploymentStatus
+=head3 Enum: Google::Backstory::Udm::Asset::DeploymentStatus
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Asset::DeploymentStatus> (e.g. C<Google::Backstory::Udm::Asset::DeploymentStatus::DEPLOYMENT_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Asset::DeploymentStatus::DEPLOYMENT_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Backstory::Udm::Asset::DeploymentStatus::ACTIVE> => C<1>
 
-=item * C<PENDING_DECOMISSION> => C<2>
+=item * C<Google::Backstory::Udm::Asset::DeploymentStatus::PENDING_DECOMISSION> => C<2>
 
-=item * C<DECOMISSIONED> => C<3>
+=item * C<Google::Backstory::Udm::Asset::DeploymentStatus::DECOMISSIONED> => C<3>
 
 =back
 
@@ -13094,33 +14425,37 @@ Deprecated: use attribute.roles.
 
 =back
 
-=head3 Enum: User::AccountType
+=head3 Enum: Google::Backstory::Udm::User::AccountType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::User::AccountType> (e.g. C<Google::Backstory::Udm::User::AccountType::ACCOUNT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCOUNT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::User::AccountType::ACCOUNT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DOMAIN_ACCOUNT_TYPE> => C<1>
+=item * C<Google::Backstory::Udm::User::AccountType::DOMAIN_ACCOUNT_TYPE> => C<1>
 
-=item * C<LOCAL_ACCOUNT_TYPE> => C<2>
+=item * C<Google::Backstory::Udm::User::AccountType::LOCAL_ACCOUNT_TYPE> => C<2>
 
-=item * C<CLOUD_ACCOUNT_TYPE> => C<3>
+=item * C<Google::Backstory::Udm::User::AccountType::CLOUD_ACCOUNT_TYPE> => C<3>
 
-=item * C<SERVICE_ACCOUNT_TYPE> => C<4>
+=item * C<Google::Backstory::Udm::User::AccountType::SERVICE_ACCOUNT_TYPE> => C<4>
 
-=item * C<DEFAULT_ACCOUNT_TYPE> => C<5>
+=item * C<Google::Backstory::Udm::User::AccountType::DEFAULT_ACCOUNT_TYPE> => C<5>
 
 =back
 
-=head3 Enum: User::Role
+=head3 Enum: Google::Backstory::Udm::User::Role
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::User::Role> (e.g. C<Google::Backstory::Udm::User::Role::UNKNOWN_ROLE>).
 
 =over 4
 
-=item * C<UNKNOWN_ROLE> => C<0>
+=item * C<Google::Backstory::Udm::User::Role::UNKNOWN_ROLE> => C<0>
 
-=item * C<ADMINISTRATOR> => C<1>
+=item * C<Google::Backstory::Udm::User::Role::ADMINISTRATOR> => C<1>
 
-=item * C<SERVICE_ACCOUNT> => C<2>
+=item * C<Google::Backstory::Udm::User::Role::SERVICE_ACCOUNT> => C<2>
 
 =back
 
@@ -13179,19 +14514,21 @@ Type of the permission.
 
 =back
 
-=head3 Enum: Permission::PermissionType
+=head3 Enum: Google::Backstory::Udm::Permission::PermissionType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Permission::PermissionType> (e.g. C<Google::Backstory::Udm::Permission::PermissionType::UNKNOWN_PERMISSION_TYPE>).
 
 =over 4
 
-=item * C<UNKNOWN_PERMISSION_TYPE> => C<0>
+=item * C<Google::Backstory::Udm::Permission::PermissionType::UNKNOWN_PERMISSION_TYPE> => C<0>
 
-=item * C<ADMIN_WRITE> => C<1>
+=item * C<Google::Backstory::Udm::Permission::PermissionType::ADMIN_WRITE> => C<1>
 
-=item * C<ADMIN_READ> => C<2>
+=item * C<Google::Backstory::Udm::Permission::PermissionType::ADMIN_READ> => C<2>
 
-=item * C<DATA_WRITE> => C<3>
+=item * C<Google::Backstory::Udm::Permission::PermissionType::DATA_WRITE> => C<3>
 
-=item * C<DATA_READ> => C<4>
+=item * C<Google::Backstory::Udm::Permission::PermissionType::DATA_READ> => C<4>
 
 =back
 
@@ -13225,15 +14562,17 @@ System role type for well known roles.
 
 =back
 
-=head3 Enum: Role::Type
+=head3 Enum: Google::Backstory::Udm::Role::Type
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Role::Type> (e.g. C<Google::Backstory::Udm::Role::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Role::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ADMINISTRATOR> => C<1>
+=item * C<Google::Backstory::Udm::Role::Type::ADMINISTRATOR> => C<1>
 
-=item * C<SERVICE_ACCOUNT> => C<2>
+=item * C<Google::Backstory::Udm::Role::Type::SERVICE_ACCOUNT> => C<2>
 
 =back
 
@@ -13335,35 +14674,37 @@ other registry value types.
 
 =back
 
-=head3 Enum: Registry::Type
+=head3 Enum: Google::Backstory::Udm::Registry::Type
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Registry::Type> (e.g. C<Google::Backstory::Udm::Registry::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Registry::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Backstory::Udm::Registry::Type::NONE> => C<1>
 
-=item * C<SZ> => C<2>
+=item * C<Google::Backstory::Udm::Registry::Type::SZ> => C<2>
 
-=item * C<EXPAND_SZ> => C<3>
+=item * C<Google::Backstory::Udm::Registry::Type::EXPAND_SZ> => C<3>
 
-=item * C<BINARY> => C<4>
+=item * C<Google::Backstory::Udm::Registry::Type::BINARY> => C<4>
 
-=item * C<DWORD> => C<5>
+=item * C<Google::Backstory::Udm::Registry::Type::DWORD> => C<5>
 
-=item * C<DWORD_LITTLE_ENDIAN> => C<6>
+=item * C<Google::Backstory::Udm::Registry::Type::DWORD_LITTLE_ENDIAN> => C<6>
 
-=item * C<DWORD_BIG_ENDIAN> => C<7>
+=item * C<Google::Backstory::Udm::Registry::Type::DWORD_BIG_ENDIAN> => C<7>
 
-=item * C<LINK> => C<8>
+=item * C<Google::Backstory::Udm::Registry::Type::LINK> => C<8>
 
-=item * C<MULTI_SZ> => C<9>
+=item * C<Google::Backstory::Udm::Registry::Type::MULTI_SZ> => C<9>
 
-=item * C<RESOURCE_LIST> => C<10>
+=item * C<Google::Backstory::Udm::Registry::Type::RESOURCE_LIST> => C<10>
 
-=item * C<QWORD> => C<11>
+=item * C<Google::Backstory::Udm::Registry::Type::QWORD> => C<11>
 
-=item * C<QWORD_LITTLE_ENDIAN> => C<12>
+=item * C<Google::Backstory::Udm::Registry::Type::QWORD_LITTLE_ENDIAN> => C<12>
 
 =back
 
@@ -13623,39 +14964,43 @@ The triggers of the scheduled task.
 
 =back
 
-=head3 Enum: WindowsScheduledTask::TaskState
+=head3 Enum: Google::Backstory::Udm::WindowsScheduledTask::TaskState
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::WindowsScheduledTask::TaskState> (e.g. C<Google::Backstory::Udm::WindowsScheduledTask::TaskState::TASK_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TASK_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::WindowsScheduledTask::TaskState::TASK_STATE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Backstory::Udm::WindowsScheduledTask::TaskState::DISABLED> => C<1>
 
-=item * C<QUEUED> => C<2>
+=item * C<Google::Backstory::Udm::WindowsScheduledTask::TaskState::QUEUED> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Backstory::Udm::WindowsScheduledTask::TaskState::ACTIVE> => C<3>
 
-=item * C<RUNNING> => C<4>
+=item * C<Google::Backstory::Udm::WindowsScheduledTask::TaskState::RUNNING> => C<4>
 
 =back
 
-=head3 Enum: WindowsScheduledTask::TaskLogonType
+=head3 Enum: Google::Backstory::Udm::WindowsScheduledTask::TaskLogonType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::WindowsScheduledTask::TaskLogonType> (e.g. C<Google::Backstory::Udm::WindowsScheduledTask::TaskLogonType::TASK_LOGON_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TASK_LOGON_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::WindowsScheduledTask::TaskLogonType::TASK_LOGON_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PASSWORD> => C<1>
+=item * C<Google::Backstory::Udm::WindowsScheduledTask::TaskLogonType::PASSWORD> => C<1>
 
-=item * C<S4U> => C<2>
+=item * C<Google::Backstory::Udm::WindowsScheduledTask::TaskLogonType::S4U> => C<2>
 
-=item * C<INTERACTIVE_TOKEN> => C<3>
+=item * C<Google::Backstory::Udm::WindowsScheduledTask::TaskLogonType::INTERACTIVE_TOKEN> => C<3>
 
-=item * C<GROUP> => C<4>
+=item * C<Google::Backstory::Udm::WindowsScheduledTask::TaskLogonType::GROUP> => C<4>
 
-=item * C<SERVICE_ACCOUNT> => C<5>
+=item * C<Google::Backstory::Udm::WindowsScheduledTask::TaskLogonType::SERVICE_ACCOUNT> => C<5>
 
-=item * C<INTERACTIVE_TOKEN_OR_PASSWORD> => C<6>
+=item * C<Google::Backstory::Udm::WindowsScheduledTask::TaskLogonType::INTERACTIVE_TOKEN_OR_PASSWORD> => C<6>
 
 =back
 
@@ -13871,63 +15216,69 @@ The status of the service.
 
 =back
 
-=head3 Enum: Service::ServiceType
+=head3 Enum: Google::Backstory::Udm::Service::ServiceType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Service::ServiceType> (e.g. C<Google::Backstory::Udm::Service::ServiceType::SERVICE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SERVICE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Service::ServiceType::SERVICE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<KERNEL_DRIVER> => C<1>
+=item * C<Google::Backstory::Udm::Service::ServiceType::KERNEL_DRIVER> => C<1>
 
-=item * C<FILE_SYSTEM_DRIVER> => C<2>
+=item * C<Google::Backstory::Udm::Service::ServiceType::FILE_SYSTEM_DRIVER> => C<2>
 
-=item * C<WIN32_OWN_PROCESS> => C<3>
+=item * C<Google::Backstory::Udm::Service::ServiceType::WIN32_OWN_PROCESS> => C<3>
 
-=item * C<WIN32_SHARE_PROCESS> => C<4>
+=item * C<Google::Backstory::Udm::Service::ServiceType::WIN32_SHARE_PROCESS> => C<4>
 
-=item * C<ADAPTER> => C<5>
+=item * C<Google::Backstory::Udm::Service::ServiceType::ADAPTER> => C<5>
 
-=item * C<RECOGNIZER_DRIVER> => C<6>
+=item * C<Google::Backstory::Udm::Service::ServiceType::RECOGNIZER_DRIVER> => C<6>
 
-=item * C<INTERACTIVE_PROCESS> => C<7>
+=item * C<Google::Backstory::Udm::Service::ServiceType::INTERACTIVE_PROCESS> => C<7>
 
 =back
 
-=head3 Enum: Service::StartupType
+=head3 Enum: Google::Backstory::Udm::Service::StartupType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Service::StartupType> (e.g. C<Google::Backstory::Udm::Service::StartupType::STARTUP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STARTUP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Service::StartupType::STARTUP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATIC> => C<1>
+=item * C<Google::Backstory::Udm::Service::StartupType::AUTOMATIC> => C<1>
 
-=item * C<MANUAL> => C<2>
+=item * C<Google::Backstory::Udm::Service::StartupType::MANUAL> => C<2>
 
-=item * C<DISABLED> => C<3>
+=item * C<Google::Backstory::Udm::Service::StartupType::DISABLED> => C<3>
 
 =back
 
-=head3 Enum: Service::State
+=head3 Enum: Google::Backstory::Udm::Service::State
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Service::State> (e.g. C<Google::Backstory::Udm::Service::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Service::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Backstory::Udm::Service::State::RUNNING> => C<1>
 
-=item * C<STOPPED> => C<2>
+=item * C<Google::Backstory::Udm::Service::State::STOPPED> => C<2>
 
-=item * C<PAUSED> => C<3>
+=item * C<Google::Backstory::Udm::Service::State::PAUSED> => C<3>
 
-=item * C<COMPLETED> => C<4>
+=item * C<Google::Backstory::Udm::Service::State::COMPLETED> => C<4>
 
-=item * C<START_PENDING> => C<5>
+=item * C<Google::Backstory::Udm::Service::State::START_PENDING> => C<5>
 
-=item * C<STOP_PENDING> => C<6>
+=item * C<Google::Backstory::Udm::Service::State::STOP_PENDING> => C<6>
 
-=item * C<PAUSE_PENDING> => C<7>
+=item * C<Google::Backstory::Udm::Service::State::PAUSE_PENDING> => C<7>
 
-=item * C<CONTINUE_PENDING> => C<8>
+=item * C<Google::Backstory::Udm::Service::State::CONTINUE_PENDING> => C<8>
 
 =back
 
@@ -14036,83 +15387,85 @@ Information about a Windows service associated with the resource.
 
 =back
 
-=head3 Enum: Resource::ResourceType
+=head3 Enum: Google::Backstory::Udm::Resource::ResourceType
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Resource::ResourceType> (e.g. C<Google::Backstory::Udm::Resource::ResourceType::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::UNSPECIFIED> => C<0>
 
-=item * C<MUTEX> => C<1>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::MUTEX> => C<1>
 
-=item * C<TASK> => C<2>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::TASK> => C<2>
 
-=item * C<PIPE> => C<3>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::PIPE> => C<3>
 
-=item * C<DEVICE> => C<4>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::DEVICE> => C<4>
 
-=item * C<FIREWALL_RULE> => C<5>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::FIREWALL_RULE> => C<5>
 
-=item * C<MAILBOX_FOLDER> => C<6>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::MAILBOX_FOLDER> => C<6>
 
-=item * C<VPC_NETWORK> => C<7>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::VPC_NETWORK> => C<7>
 
-=item * C<VIRTUAL_MACHINE> => C<8>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::VIRTUAL_MACHINE> => C<8>
 
-=item * C<STORAGE_BUCKET> => C<9>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::STORAGE_BUCKET> => C<9>
 
-=item * C<STORAGE_OBJECT> => C<10>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::STORAGE_OBJECT> => C<10>
 
-=item * C<DATABASE> => C<11>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::DATABASE> => C<11>
 
-=item * C<TABLE> => C<12>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::TABLE> => C<12>
 
-=item * C<CLOUD_PROJECT> => C<13>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::CLOUD_PROJECT> => C<13>
 
-=item * C<CLOUD_ORGANIZATION> => C<14>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::CLOUD_ORGANIZATION> => C<14>
 
-=item * C<SERVICE_ACCOUNT> => C<15>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::SERVICE_ACCOUNT> => C<15>
 
-=item * C<ACCESS_POLICY> => C<16>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::ACCESS_POLICY> => C<16>
 
-=item * C<CLUSTER> => C<17>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::CLUSTER> => C<17>
 
-=item * C<SETTING> => C<18>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::SETTING> => C<18>
 
-=item * C<DATASET> => C<19>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::DATASET> => C<19>
 
-=item * C<BACKEND_SERVICE> => C<20>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::BACKEND_SERVICE> => C<20>
 
-=item * C<POD> => C<21>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::POD> => C<21>
 
-=item * C<CONTAINER> => C<22>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::CONTAINER> => C<22>
 
-=item * C<FUNCTION> => C<23>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::FUNCTION> => C<23>
 
-=item * C<RUNTIME> => C<24>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::RUNTIME> => C<24>
 
-=item * C<IP_ADDRESS> => C<25>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::IP_ADDRESS> => C<25>
 
-=item * C<DISK> => C<26>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::DISK> => C<26>
 
-=item * C<VOLUME> => C<27>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::VOLUME> => C<27>
 
-=item * C<IMAGE> => C<28>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::IMAGE> => C<28>
 
-=item * C<SNAPSHOT> => C<29>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::SNAPSHOT> => C<29>
 
-=item * C<REPOSITORY> => C<30>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::REPOSITORY> => C<30>
 
-=item * C<CREDENTIAL> => C<31>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::CREDENTIAL> => C<31>
 
-=item * C<LOAD_BALANCER> => C<32>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::LOAD_BALANCER> => C<32>
 
-=item * C<GATEWAY> => C<33>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::GATEWAY> => C<33>
 
-=item * C<SUBNET> => C<34>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::SUBNET> => C<34>
 
-=item * C<USER> => C<35>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::USER> => C<35>
 
-=item * C<SERVICE> => C<36>
+=item * C<Google::Backstory::Udm::Resource::ResourceType::SERVICE> => C<36>
 
 =back
 
@@ -14191,17 +15544,19 @@ location.name).
 
 =back
 
-=head3 Enum: Cloud::CloudEnvironment
+=head3 Enum: Google::Backstory::Udm::Cloud::CloudEnvironment
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Cloud::CloudEnvironment> (e.g. C<Google::Backstory::Udm::Cloud::CloudEnvironment::UNSPECIFIED_CLOUD_ENVIRONMENT>).
 
 =over 4
 
-=item * C<UNSPECIFIED_CLOUD_ENVIRONMENT> => C<0>
+=item * C<Google::Backstory::Udm::Cloud::CloudEnvironment::UNSPECIFIED_CLOUD_ENVIRONMENT> => C<0>
 
-=item * C<GOOGLE_CLOUD_PLATFORM> => C<1>
+=item * C<Google::Backstory::Udm::Cloud::CloudEnvironment::GOOGLE_CLOUD_PLATFORM> => C<1>
 
-=item * C<AMAZON_WEB_SERVICES> => C<2>
+=item * C<Google::Backstory::Udm::Cloud::CloudEnvironment::AMAZON_WEB_SERVICES> => C<2>
 
-=item * C<MICROSOFT_AZURE> => C<3>
+=item * C<Google::Backstory::Udm::Cloud::CloudEnvironment::MICROSOFT_AZURE> => C<3>
 
 =back
 
@@ -15226,29 +16581,31 @@ A list of security results.
 
 =back
 
-=head3 Enum: Noun::Platform
+=head3 Enum: Google::Backstory::Udm::Noun::Platform
+
+Enum values are exposed as constants in C<Google::Backstory::Udm::Noun::Platform> (e.g. C<Google::Backstory::Udm::Noun::Platform::UNKNOWN_PLATFORM>).
 
 =over 4
 
-=item * C<UNKNOWN_PLATFORM> => C<0>
+=item * C<Google::Backstory::Udm::Noun::Platform::UNKNOWN_PLATFORM> => C<0>
 
-=item * C<WINDOWS> => C<1>
+=item * C<Google::Backstory::Udm::Noun::Platform::WINDOWS> => C<1>
 
-=item * C<MAC> => C<2>
+=item * C<Google::Backstory::Udm::Noun::Platform::MAC> => C<2>
 
-=item * C<LINUX> => C<3>
+=item * C<Google::Backstory::Udm::Noun::Platform::LINUX> => C<3>
 
-=item * C<GCP> => C<4>
+=item * C<Google::Backstory::Udm::Noun::Platform::GCP> => C<4>
 
-=item * C<AWS> => C<5>
+=item * C<Google::Backstory::Udm::Noun::Platform::AWS> => C<5>
 
-=item * C<AZURE> => C<6>
+=item * C<Google::Backstory::Udm::Noun::Platform::AZURE> => C<6>
 
-=item * C<IOS> => C<7>
+=item * C<Google::Backstory::Udm::Noun::Platform::IOS> => C<7>
 
-=item * C<ANDROID> => C<8>
+=item * C<Google::Backstory::Udm::Noun::Platform::ANDROID> => C<8>
 
-=item * C<CHROME_OS> => C<9>
+=item * C<Google::Backstory::Udm::Noun::Platform::CHROME_OS> => C<9>
 
 =back
 

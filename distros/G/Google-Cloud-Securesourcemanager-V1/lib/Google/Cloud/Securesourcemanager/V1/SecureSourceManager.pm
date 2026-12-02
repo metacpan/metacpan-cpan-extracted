@@ -2333,7 +2333,18 @@ EOF
     # Field: satisfies_pzi Type: 8 ()
     # Field: satisfies_pzs Type: 8 ()
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::State
+{
+    package Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        PAUSED => 4,
+        UNKNOWN => 6,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_CREATING = 1;
 our $Instance_ACTIVE = 2;
@@ -2341,7 +2352,15 @@ our $Instance_DELETING = 3;
 our $Instance_PAUSED = 4;
 our $Instance_UNKNOWN = 6;
 
-# Enum: Instance::StateNote
+# Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::StateNote
+{
+    package Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::StateNote;
+    use constant {
+        STATE_NOTE_UNSPECIFIED => 0,
+        PAUSED_CMEK_UNAVAILABLE => 1,
+        INSTANCE_RESUMING => 2,
+    };
+}
 our $Instance_STATE_NOTE_UNSPECIFIED = 0;
 our $Instance_PAUSED_CMEK_UNAVAILABLE = 1;
 our $Instance_INSTANCE_RESUMING = 2;
@@ -2372,7 +2391,16 @@ our $Instance_INSTANCE_RESUMING = 2;
     # Field: push_option Type: 11 (.google.cloud.securesourcemanager.v1.Hook.PushOption)
     # Field: sensitive_query_string Type: 9 ()
 
-# Enum: Hook::HookEventType
+# Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Hook::HookEventType
+{
+    package Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Hook::HookEventType;
+    use constant {
+        UNSPECIFIED => 0,
+        PUSH => 1,
+        PULL_REQUEST => 2,
+        PULL_REQUEST_COMMENT => 3,
+    };
+}
 our $Hook_UNSPECIFIED = 0;
 our $Hook_PUSH = 1;
 our $Hook_PULL_REQUEST = 2;
@@ -2409,7 +2437,16 @@ our $Hook_PULL_REQUEST_COMMENT = 3;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: close_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: PullRequest::State
+# Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::PullRequest::State
+{
+    package Google::Cloud::Securesourcemanager::V1::SecureSourceManager::PullRequest::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        OPEN => 1,
+        CLOSED => 2,
+        MERGED => 3,
+    };
+}
 our $PullRequest_STATE_UNSPECIFIED = 0;
 our $PullRequest_OPEN = 1;
 our $PullRequest_CLOSED = 2;
@@ -2422,7 +2459,16 @@ our $PullRequest_MERGED = 3;
     # Field: sha Type: 9 ()
     # Field: patch Type: 9 ()
 
-# Enum: FileDiff::Action
+# Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FileDiff::Action
+{
+    package Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FileDiff::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        ADDED => 1,
+        MODIFIED => 2,
+        DELETED => 3,
+    };
+}
 our $FileDiff_ACTION_UNSPECIFIED = 0;
 our $FileDiff_ADDED = 1;
 our $FileDiff_MODIFIED = 2;
@@ -2439,7 +2485,15 @@ our $FileDiff_DELETED = 3;
     # Field: close_time Type: 11 (.google.protobuf.Timestamp)
     # Field: etag Type: 9 ()
 
-# Enum: Issue::State
+# Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Issue::State
+{
+    package Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Issue::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        OPEN => 1,
+        CLOSED => 2,
+    };
+}
 our $Issue_STATE_UNSPECIFIED = 0;
 our $Issue_OPEN = 1;
 our $Issue_CLOSED = 2;
@@ -2466,7 +2520,15 @@ our $Issue_CLOSED = 2;
     # Field: target Type: 9 ()
     # Field: type Type: 14 (.google.cloud.securesourcemanager.v1.Ref.RefType)
 
-# Enum: Ref::RefType
+# Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Ref::RefType
+{
+    package Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Ref::RefType;
+    use constant {
+        REF_TYPE_UNSPECIFIED => 0,
+        REF_TYPE_BRANCH => 1,
+        REF_TYPE_TAG => 2,
+    };
+}
 our $Ref_REF_TYPE_UNSPECIFIED = 0;
 our $Ref_REF_TYPE_BRANCH = 1;
 our $Ref_REF_TYPE_TAG = 2;
@@ -2705,7 +2767,16 @@ our $Ref_REF_TYPE_TAG = 2;
     # Field: mode Type: 9 ()
     # Field: size Type: 3 ()
 
-# Enum: TreeEntry::ObjectType
+# Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::TreeEntry::ObjectType
+{
+    package Google::Cloud::Securesourcemanager::V1::SecureSourceManager::TreeEntry::ObjectType;
+    use constant {
+        OBJECT_TYPE_UNSPECIFIED => 0,
+        TREE => 1,
+        BLOB => 2,
+        COMMIT => 3,
+    };
+}
 our $TreeEntry_OBJECT_TYPE_UNSPECIFIED = 0;
 our $TreeEntry_TREE = 1;
 our $TreeEntry_BLOB = 2;
@@ -2835,22 +2906,6 @@ our $TreeEntry_COMMIT = 3;
 
 # === Service Client: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::SecureSourceManagerClient ===
 package Google::Cloud::Securesourcemanager::V1::SecureSourceManager::SecureSourceManagerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::SecureSourceManagerClient
-
-Client stub representing the remote C<SecureSourceManager> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<securesourcemanager.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3591,11 +3646,297 @@ Google::Cloud::Securesourcemanager::V1::SecureSourceManager - Compiled Protocol 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Securesourcemanager::V1::SecureSourceManager::SecureSourceManagerClient->new();
+    my $resp   = $client->list_instances($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/securesourcemanager/v1/secure_source_manager.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Securesourcemanager::V1::SecureSourceManager::SecureSourceManagerClient
+
+gRPC client stub for C<google.cloud.securesourcemanager.v1.SecureSourceManager> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Securesourcemanager::V1::SecureSourceManager::SecureSourceManagerClient->new(
+        target      => 'securesourcemanager.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.ListInstances>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.GetInstance>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.CreateInstance>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.DeleteInstance>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_repositories>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.ListRepositories>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListRepositoriesRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListRepositoriesResponse> object.
+
+=item * B<get_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.GetRepository>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::GetRepositoryRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Repository> object.
+
+=item * B<create_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.CreateRepository>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::CreateRepositoryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.UpdateRepository>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::UpdateRepositoryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.DeleteRepository>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::DeleteRepositoryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_hooks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.ListHooks>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListHooksRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListHooksResponse> object.
+
+=item * B<get_hook>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.GetHook>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::GetHookRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Hook> object.
+
+=item * B<create_hook>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.CreateHook>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::CreateHookRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_hook>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.UpdateHook>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::UpdateHookRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_hook>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.DeleteHook>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::DeleteHookRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_iam_policy_repo>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.GetIamPolicyRepo>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy_repo>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.SetIamPolicyRepo>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions_repo>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.TestIamPermissionsRepo>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<create_branch_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.CreateBranchRule>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::CreateBranchRuleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_branch_rules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.ListBranchRules>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListBranchRulesRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListBranchRulesResponse> object.
+
+=item * B<get_branch_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.GetBranchRule>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::GetBranchRuleRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::BranchRule> object.
+
+=item * B<update_branch_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.UpdateBranchRule>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::UpdateBranchRuleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_branch_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.DeleteBranchRule>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::DeleteBranchRuleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_pull_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.CreatePullRequest>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::CreatePullRequestRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_pull_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.GetPullRequest>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::GetPullRequestRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::PullRequest> object.
+
+=item * B<list_pull_requests>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.ListPullRequests>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListPullRequestsRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListPullRequestsResponse> object.
+
+=item * B<update_pull_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.UpdatePullRequest>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::UpdatePullRequestRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<merge_pull_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.MergePullRequest>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::MergePullRequestRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<open_pull_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.OpenPullRequest>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::OpenPullRequestRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<close_pull_request>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.ClosePullRequest>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ClosePullRequestRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_pull_request_file_diffs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.ListPullRequestFileDiffs>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListPullRequestFileDiffsRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListPullRequestFileDiffsResponse> object.
+
+=item * B<fetch_tree>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.FetchTree>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FetchTreeRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FetchTreeResponse> object.
+
+=item * B<fetch_blob>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.FetchBlob>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FetchBlobRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FetchBlobResponse> object.
+
+=item * B<fetch_refs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.FetchRefs>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FetchRefsRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FetchRefsResponse> object.
+
+=item * B<create_issue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.CreateIssue>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::CreateIssueRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_issue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.GetIssue>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::GetIssueRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Issue> object.
+
+=item * B<list_issues>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.ListIssues>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListIssuesRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListIssuesResponse> object.
+
+=item * B<update_issue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.UpdateIssue>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::UpdateIssueRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_issue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.DeleteIssue>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::DeleteIssueRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<open_issue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.OpenIssue>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::OpenIssueRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<close_issue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.CloseIssue>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::CloseIssueRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_pull_request_comment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.GetPullRequestComment>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::GetPullRequestCommentRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::PullRequestComment> object.
+
+=item * B<list_pull_request_comments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.ListPullRequestComments>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListPullRequestCommentsRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListPullRequestCommentsResponse> object.
+
+=item * B<create_pull_request_comment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.CreatePullRequestComment>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::CreatePullRequestCommentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_pull_request_comment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.UpdatePullRequestComment>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::UpdatePullRequestCommentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_pull_request_comment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.DeletePullRequestComment>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::DeletePullRequestCommentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<batch_create_pull_request_comments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.BatchCreatePullRequestComments>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::BatchCreatePullRequestCommentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<resolve_pull_request_comments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.ResolvePullRequestComments>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ResolvePullRequestCommentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<unresolve_pull_request_comments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.UnresolvePullRequestComments>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::UnresolvePullRequestCommentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_issue_comment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.CreateIssueComment>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::CreateIssueCommentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_issue_comment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.GetIssueComment>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::GetIssueCommentRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::IssueComment> object.
+
+=item * B<list_issue_comments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.ListIssueComments>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListIssueCommentsRequest> object (or hashref) and returns a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::ListIssueCommentsResponse> object.
+
+=item * B<update_issue_comment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.UpdateIssueComment>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::UpdateIssueCommentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_issue_comment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securesourcemanager.v1.SecureSourceManager.DeleteIssueComment>.
+Accepts a C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::DeleteIssueCommentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -3701,33 +4042,37 @@ Output only. Reserved for future use.
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::State> (e.g. C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::State::DELETING> => C<3>
 
-=item * C<PAUSED> => C<4>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::State::PAUSED> => C<4>
 
-=item * C<UNKNOWN> => C<6>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::State::UNKNOWN> => C<6>
 
 =back
 
-=head3 Enum: Instance::StateNote
+=head3 Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::StateNote
+
+Enum values are exposed as constants in C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::StateNote> (e.g. C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::StateNote::STATE_NOTE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_NOTE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::StateNote::STATE_NOTE_UNSPECIFIED> => C<0>
 
-=item * C<PAUSED_CMEK_UNAVAILABLE> => C<1>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::StateNote::PAUSED_CMEK_UNAVAILABLE> => C<1>
 
-=item * C<INSTANCE_RESUMING> => C<2>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Instance::StateNote::INSTANCE_RESUMING> => C<2>
 
 =back
 
@@ -3888,17 +4233,19 @@ Optional. The sensitive query string to be appended to the target URI.
 
 =back
 
-=head3 Enum: Hook::HookEventType
+=head3 Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Hook::HookEventType
+
+Enum values are exposed as constants in C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Hook::HookEventType> (e.g. C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Hook::HookEventType::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Hook::HookEventType::UNSPECIFIED> => C<0>
 
-=item * C<PUSH> => C<1>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Hook::HookEventType::PUSH> => C<1>
 
-=item * C<PULL_REQUEST> => C<2>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Hook::HookEventType::PULL_REQUEST> => C<2>
 
-=item * C<PULL_REQUEST_COMMENT> => C<3>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Hook::HookEventType::PULL_REQUEST_COMMENT> => C<3>
 
 =back
 
@@ -4097,17 +4444,19 @@ request is re-opened.
 
 =back
 
-=head3 Enum: PullRequest::State
+=head3 Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::PullRequest::State
+
+Enum values are exposed as constants in C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::PullRequest::State> (e.g. C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::PullRequest::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::PullRequest::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<OPEN> => C<1>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::PullRequest::State::OPEN> => C<1>
 
-=item * C<CLOSED> => C<2>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::PullRequest::State::CLOSED> => C<2>
 
-=item * C<MERGED> => C<3>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::PullRequest::State::MERGED> => C<3>
 
 =back
 
@@ -4148,17 +4497,19 @@ Output only. The git patch containing the file changes.
 
 =back
 
-=head3 Enum: FileDiff::Action
+=head3 Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FileDiff::Action
+
+Enum values are exposed as constants in C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FileDiff::Action> (e.g. C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FileDiff::Action::ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FileDiff::Action::ACTION_UNSPECIFIED> => C<0>
 
-=item * C<ADDED> => C<1>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FileDiff::Action::ADDED> => C<1>
 
-=item * C<MODIFIED> => C<2>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FileDiff::Action::MODIFIED> => C<2>
 
-=item * C<DELETED> => C<3>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::FileDiff::Action::DELETED> => C<3>
 
 =back
 
@@ -4226,15 +4577,17 @@ client has an up-to-date value before proceeding.
 
 =back
 
-=head3 Enum: Issue::State
+=head3 Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Issue::State
+
+Enum values are exposed as constants in C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Issue::State> (e.g. C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Issue::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Issue::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<OPEN> => C<1>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Issue::State::OPEN> => C<1>
 
-=item * C<CLOSED> => C<2>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Issue::State::CLOSED> => C<2>
 
 =back
 
@@ -4357,15 +4710,17 @@ Output only. The type of the reference.
 
 =back
 
-=head3 Enum: Ref::RefType
+=head3 Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Ref::RefType
+
+Enum values are exposed as constants in C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Ref::RefType> (e.g. C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Ref::RefType::REF_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REF_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Ref::RefType::REF_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<REF_TYPE_BRANCH> => C<1>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Ref::RefType::REF_TYPE_BRANCH> => C<1>
 
-=item * C<REF_TYPE_TAG> => C<2>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::Ref::RefType::REF_TYPE_TAG> => C<2>
 
 =back
 
@@ -5613,17 +5968,19 @@ Output only. The size of the object in bytes (only for blobs). Output-only.
 
 =back
 
-=head3 Enum: TreeEntry::ObjectType
+=head3 Enum: Google::Cloud::Securesourcemanager::V1::SecureSourceManager::TreeEntry::ObjectType
+
+Enum values are exposed as constants in C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::TreeEntry::ObjectType> (e.g. C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::TreeEntry::ObjectType::OBJECT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OBJECT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::TreeEntry::ObjectType::OBJECT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TREE> => C<1>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::TreeEntry::ObjectType::TREE> => C<1>
 
-=item * C<BLOB> => C<2>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::TreeEntry::ObjectType::BLOB> => C<2>
 
-=item * C<COMMIT> => C<3>
+=item * C<Google::Cloud::Securesourcemanager::V1::SecureSourceManager::TreeEntry::ObjectType::COMMIT> => C<3>
 
 =back
 

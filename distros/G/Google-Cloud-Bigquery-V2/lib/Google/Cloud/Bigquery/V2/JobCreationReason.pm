@@ -69,7 +69,17 @@ EOF
     # Fields for JobCreationReason
     # Field: code Type: 14 (.google.cloud.bigquery.v2.JobCreationReason.Code)
 
-# Enum: JobCreationReason::Code
+# Enum: Google::Cloud::Bigquery::V2::JobCreationReason::JobCreationReason::Code
+{
+    package Google::Cloud::Bigquery::V2::JobCreationReason::JobCreationReason::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        REQUESTED => 1,
+        LONG_RUNNING => 2,
+        LARGE_RESULTS => 3,
+        OTHER => 4,
+    };
+}
 our $JobCreationReason_CODE_UNSPECIFIED = 0;
 our $JobCreationReason_REQUESTED = 1;
 our $JobCreationReason_LONG_RUNNING = 2;
@@ -136,19 +146,21 @@ Output only. Specifies the high level reason why a Job was created.
 
 =back
 
-=head3 Enum: JobCreationReason::Code
+=head3 Enum: Google::Cloud::Bigquery::V2::JobCreationReason::JobCreationReason::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobCreationReason::JobCreationReason::Code> (e.g. C<Google::Cloud::Bigquery::V2::JobCreationReason::JobCreationReason::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobCreationReason::JobCreationReason::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<REQUESTED> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobCreationReason::JobCreationReason::Code::REQUESTED> => C<1>
 
-=item * C<LONG_RUNNING> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobCreationReason::JobCreationReason::Code::LONG_RUNNING> => C<2>
 
-=item * C<LARGE_RESULTS> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::JobCreationReason::JobCreationReason::Code::LARGE_RESULTS> => C<3>
 
-=item * C<OTHER> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::JobCreationReason::JobCreationReason::Code::OTHER> => C<4>
 
 =back
 

@@ -114,7 +114,20 @@ EOF
     # Field: metrics Type: 11 (.google.cloud.discoveryengine.v1.CustomTuningModel.MetricsEntry)
     # Field: error_message Type: 9 ()
 
-# Enum: CustomTuningModel::ModelState
+# Enum: Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState
+{
+    package Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState;
+    use constant {
+        MODEL_STATE_UNSPECIFIED => 0,
+        TRAINING_PAUSED => 1,
+        TRAINING => 2,
+        TRAINING_COMPLETE => 3,
+        READY_FOR_SERVING => 4,
+        TRAINING_FAILED => 5,
+        NO_IMPROVEMENT => 6,
+        INPUT_VALIDATION_FAILED => 7,
+    };
+}
 our $CustomTuningModel_MODEL_STATE_UNSPECIFIED = 0;
 our $CustomTuningModel_TRAINING_PAUSED = 1;
 our $CustomTuningModel_TRAINING = 2;
@@ -229,25 +242,27 @@ Currently this is only populated if the model state is
 
 =back
 
-=head3 Enum: CustomTuningModel::ModelState
+=head3 Enum: Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState> (e.g. C<Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState::MODEL_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODEL_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState::MODEL_STATE_UNSPECIFIED> => C<0>
 
-=item * C<TRAINING_PAUSED> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState::TRAINING_PAUSED> => C<1>
 
-=item * C<TRAINING> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState::TRAINING> => C<2>
 
-=item * C<TRAINING_COMPLETE> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState::TRAINING_COMPLETE> => C<3>
 
-=item * C<READY_FOR_SERVING> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState::READY_FOR_SERVING> => C<4>
 
-=item * C<TRAINING_FAILED> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState::TRAINING_FAILED> => C<5>
 
-=item * C<NO_IMPROVEMENT> => C<6>
+=item * C<Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState::NO_IMPROVEMENT> => C<6>
 
-=item * C<INPUT_VALIDATION_FAILED> => C<7>
+=item * C<Google::Cloud::Discoveryengine::V1::CustomTuningModel::CustomTuningModel::ModelState::INPUT_VALIDATION_FAILED> => C<7>
 
 =back
 

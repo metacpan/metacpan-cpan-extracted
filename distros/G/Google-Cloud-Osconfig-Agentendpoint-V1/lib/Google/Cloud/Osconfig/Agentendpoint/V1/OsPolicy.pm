@@ -439,7 +439,15 @@ EOF
 # === Message: Google::Cloud::Osconfig::Agentendpoint::V1::OsPolicy::OSPolicy ===
     # Fields for OSPolicy
 
-# Enum: OSPolicy::Mode
+# Enum: Google::Cloud::Osconfig::Agentendpoint::V1::OsPolicy::OSPolicy::Mode
+{
+    package Google::Cloud::Osconfig::Agentendpoint::V1::OsPolicy::OSPolicy::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        VALIDATION => 1,
+        ENFORCEMENT => 2,
+    };
+}
 our $OSPolicy_MODE_UNSPECIFIED = 0;
 our $OSPolicy_VALIDATION = 1;
 our $OSPolicy_ENFORCEMENT = 2;
@@ -482,15 +490,17 @@ An OS policy defines the desired state configuration for an instance.
 
 Inherits from L<Protobuf::Message>.
 
-=head3 Enum: OSPolicy::Mode
+=head3 Enum: Google::Cloud::Osconfig::Agentendpoint::V1::OsPolicy::OSPolicy::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::Agentendpoint::V1::OsPolicy::OSPolicy::Mode> (e.g. C<Google::Cloud::Osconfig::Agentendpoint::V1::OsPolicy::OSPolicy::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::OsPolicy::OSPolicy::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<VALIDATION> => C<1>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::OsPolicy::OSPolicy::Mode::VALIDATION> => C<1>
 
-=item * C<ENFORCEMENT> => C<2>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::OsPolicy::OSPolicy::Mode::ENFORCEMENT> => C<2>
 
 =back
 

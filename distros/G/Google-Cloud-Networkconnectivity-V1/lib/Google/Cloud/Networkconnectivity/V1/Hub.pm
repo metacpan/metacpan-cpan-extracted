@@ -2287,6 +2287,81 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Networkconnectivity::V1::Hub::RouteType ===
+{
+    package Google::Cloud::Networkconnectivity::V1::Hub::RouteType;
+    use constant {
+        ROUTE_TYPE_UNSPECIFIED => 0,
+        VPC_PRIMARY_SUBNET => 1,
+        VPC_SECONDARY_SUBNET => 2,
+        DYNAMIC_ROUTE => 3,
+        PSC_GLOBAL_GAPI => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Networkconnectivity::V1::Hub::State ===
+{
+    package Google::Cloud::Networkconnectivity::V1::Hub::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        ACCEPTING => 8,
+        REJECTING => 9,
+        UPDATING => 6,
+        INACTIVE => 7,
+        OBSOLETE => 10,
+        FAILED => 11,
+    };
+}
+
+# === Enum: Google::Cloud::Networkconnectivity::V1::Hub::SpokeType ===
+{
+    package Google::Cloud::Networkconnectivity::V1::Hub::SpokeType;
+    use constant {
+        SPOKE_TYPE_UNSPECIFIED => 0,
+        VPN_TUNNEL => 1,
+        INTERCONNECT_ATTACHMENT => 2,
+        ROUTER_APPLIANCE => 3,
+        VPC_NETWORK => 4,
+        GATEWAY => 5,
+        PRODUCER_VPC_NETWORK => 7,
+    };
+}
+
+# === Enum: Google::Cloud::Networkconnectivity::V1::Hub::PolicyMode ===
+{
+    package Google::Cloud::Networkconnectivity::V1::Hub::PolicyMode;
+    use constant {
+        POLICY_MODE_UNSPECIFIED => 0,
+        PRESET => 1,
+    };
+}
+
+# === Enum: Google::Cloud::Networkconnectivity::V1::Hub::PresetTopology ===
+{
+    package Google::Cloud::Networkconnectivity::V1::Hub::PresetTopology;
+    use constant {
+        PRESET_TOPOLOGY_UNSPECIFIED => 0,
+        MESH => 2,
+        STAR => 3,
+        HYBRID_INSPECTION => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Networkconnectivity::V1::Hub::LocationFeature ===
+{
+    package Google::Cloud::Networkconnectivity::V1::Hub::LocationFeature;
+    use constant {
+        LOCATION_FEATURE_UNSPECIFIED => 0,
+        SITE_TO_CLOUD_SPOKES => 1,
+        SITE_TO_SITE_SPOKES => 2,
+        GATEWAY_SPOKES => 3,
+        TRANSPORTS => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Networkconnectivity::V1::Hub::Hub ===
@@ -2425,7 +2500,15 @@ EOF
     # Field: order_by Type: 9 ()
     # Field: view Type: 14 (.google.cloud.networkconnectivity.v1.ListHubSpokesRequest.SpokeView)
 
-# Enum: ListHubSpokesRequest::SpokeView
+# Enum: Google::Cloud::Networkconnectivity::V1::Hub::ListHubSpokesRequest::SpokeView
+{
+    package Google::Cloud::Networkconnectivity::V1::Hub::ListHubSpokesRequest::SpokeView;
+    use constant {
+        SPOKE_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        DETAILED => 2,
+    };
+}
 our $ListHubSpokesRequest_SPOKE_VIEW_UNSPECIFIED = 0;
 our $ListHubSpokesRequest_BASIC = 1;
 our $ListHubSpokesRequest_DETAILED = 2;
@@ -2466,7 +2549,19 @@ our $ListHubSpokesRequest_DETAILED = 2;
     # Field: code Type: 14 (.google.cloud.networkconnectivity.v1.PscPropagationStatus.Code)
     # Field: message Type: 9 ()
 
-# Enum: PscPropagationStatus::Code
+# Enum: Google::Cloud::Networkconnectivity::V1::Hub::PscPropagationStatus::Code
+{
+    package Google::Cloud::Networkconnectivity::V1::Hub::PscPropagationStatus::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        READY => 1,
+        PROPAGATING => 2,
+        ERROR_PRODUCER_PROPAGATED_CONNECTION_LIMIT_EXCEEDED => 3,
+        ERROR_PRODUCER_NAT_IP_SPACE_EXHAUSTED => 4,
+        ERROR_PRODUCER_QUOTA_EXCEEDED => 5,
+        ERROR_CONSUMER_QUOTA_EXCEEDED => 6,
+    };
+}
 our $PscPropagationStatus_CODE_UNSPECIFIED = 0;
 our $PscPropagationStatus_READY = 1;
 our $PscPropagationStatus_PROPAGATING = 2;
@@ -2663,7 +2758,15 @@ our $PscPropagationStatus_ERROR_CONSUMER_QUOTA_EXCEEDED = 6;
     # Field: cloud_routers Type: 9 ()
     # Field: sac_attachment Type: 9 ()
 
-# Enum: Gateway::GatewayCapacity
+# Enum: Google::Cloud::Networkconnectivity::V1::Hub::Gateway::GatewayCapacity
+{
+    package Google::Cloud::Networkconnectivity::V1::Hub::Gateway::GatewayCapacity;
+    use constant {
+        GATEWAY_CAPACITY_UNSPECIFIED => 0,
+        CAPACITY_1_GBPS => 5,
+        CAPACITY_10_GBPS => 1,
+    };
+}
 our $Gateway_GATEWAY_CAPACITY_UNSPECIFIED = 0;
 our $Gateway_CAPACITY_1_GBPS = 5;
 our $Gateway_CAPACITY_10_GBPS = 1;
@@ -2681,7 +2784,14 @@ our $Gateway_CAPACITY_10_GBPS = 1;
     # Field: priority Type: 5 ()
     # Field: recipient Type: 14 (.google.cloud.networkconnectivity.v1.GatewayAdvertisedRoute.Recipient)
 
-# Enum: GatewayAdvertisedRoute::Recipient
+# Enum: Google::Cloud::Networkconnectivity::V1::Hub::GatewayAdvertisedRoute::Recipient
+{
+    package Google::Cloud::Networkconnectivity::V1::Hub::GatewayAdvertisedRoute::Recipient;
+    use constant {
+        RECIPIENT_UNSPECIFIED => 0,
+        ADVERTISE_TO_HUB => 1,
+    };
+}
 our $GatewayAdvertisedRoute_RECIPIENT_UNSPECIFIED = 0;
 our $GatewayAdvertisedRoute_ADVERTISE_TO_HUB = 1;
 
@@ -2786,22 +2896,6 @@ our $GatewayAdvertisedRoute_ADVERTISE_TO_HUB = 1;
 
 # === Service Client: Google::Cloud::Networkconnectivity::V1::Hub::HubServiceClient ===
 package Google::Cloud::Networkconnectivity::V1::Hub::HubServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Networkconnectivity::V1::Hub::HubServiceClient
-
-Client stub representing the remote C<HubService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networkconnectivity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3217,11 +3311,288 @@ Google::Cloud::Networkconnectivity::V1::Hub - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Networkconnectivity::V1::Hub::HubServiceClient->new();
+    my $resp   = $client->list_hubs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networkconnectivity/v1/hub.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networkconnectivity::V1::Hub::HubServiceClient
+
+gRPC client stub for C<google.cloud.networkconnectivity.v1.HubService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networkconnectivity::V1::Hub::HubServiceClient->new(
+        target      => 'networkconnectivity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_hubs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.ListHubs>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::ListHubsRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::ListHubsResponse> object.
+
+=item * B<get_hub>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.GetHub>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::GetHubRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::Hub> object.
+
+=item * B<create_hub>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.CreateHub>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::CreateHubRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_hub>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.UpdateHub>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::UpdateHubRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_hub>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.DeleteHub>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::DeleteHubRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_hub_spokes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.ListHubSpokes>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::ListHubSpokesRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::ListHubSpokesResponse> object.
+
+=item * B<query_hub_status>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.QueryHubStatus>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::QueryHubStatusRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::QueryHubStatusResponse> object.
+
+=item * B<list_spokes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.ListSpokes>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::ListSpokesRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::ListSpokesResponse> object.
+
+=item * B<get_spoke>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.GetSpoke>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::GetSpokeRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::Spoke> object.
+
+=item * B<create_spoke>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.CreateSpoke>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::CreateSpokeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_spoke>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.UpdateSpoke>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::UpdateSpokeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reject_hub_spoke>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.RejectHubSpoke>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::RejectHubSpokeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<accept_hub_spoke>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.AcceptHubSpoke>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::AcceptHubSpokeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<accept_spoke_update>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.AcceptSpokeUpdate>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::AcceptSpokeUpdateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reject_spoke_update>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.RejectSpokeUpdate>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::RejectSpokeUpdateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_spoke>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.DeleteSpoke>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::DeleteSpokeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_route_table>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.GetRouteTable>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::GetRouteTableRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::RouteTable> object.
+
+=item * B<get_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.GetRoute>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::GetRouteRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::Route> object.
+
+=item * B<list_routes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.ListRoutes>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::ListRoutesRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::ListRoutesResponse> object.
+
+=item * B<list_route_tables>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.ListRouteTables>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::ListRouteTablesRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::ListRouteTablesResponse> object.
+
+=item * B<get_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.GetGroup>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::GetGroupRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::Group> object.
+
+=item * B<list_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.ListGroups>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::ListGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::ListGroupsResponse> object.
+
+=item * B<update_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.UpdateGroup>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::UpdateGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_gateway_advertised_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.CreateGatewayAdvertisedRoute>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::CreateGatewayAdvertisedRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_gateway_advertised_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.GetGatewayAdvertisedRoute>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::GetGatewayAdvertisedRouteRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::GatewayAdvertisedRoute> object.
+
+=item * B<list_gateway_advertised_routes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.ListGatewayAdvertisedRoutes>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::ListGatewayAdvertisedRoutesRequest> object (or hashref) and returns a C<Google::Cloud::Networkconnectivity::V1::Hub::ListGatewayAdvertisedRoutesResponse> object.
+
+=item * B<update_gateway_advertised_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.UpdateGatewayAdvertisedRoute>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::UpdateGatewayAdvertisedRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_gateway_advertised_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkconnectivity.v1.HubService.DeleteGatewayAdvertisedRoute>.
+Accepts a C<Google::Cloud::Networkconnectivity::V1::Hub::DeleteGatewayAdvertisedRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Networkconnectivity::V1::Hub::RouteType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::Hub::RouteType> (e.g. C<Google::Cloud::Networkconnectivity::V1::Hub::RouteType::ROUTE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::RouteType::ROUTE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::RouteType::VPC_PRIMARY_SUBNET> => C<1>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::RouteType::VPC_SECONDARY_SUBNET> => C<2>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::RouteType::DYNAMIC_ROUTE> => C<3>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::RouteType::PSC_GLOBAL_GAPI> => C<4>
+
+=back
+
+=head2 Google::Cloud::Networkconnectivity::V1::Hub::State
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::Hub::State> (e.g. C<Google::Cloud::Networkconnectivity::V1::Hub::State::STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::State::STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::State::CREATING> => C<1>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::State::ACTIVE> => C<2>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::State::DELETING> => C<3>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::State::ACCEPTING> => C<8>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::State::REJECTING> => C<9>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::State::UPDATING> => C<6>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::State::INACTIVE> => C<7>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::State::OBSOLETE> => C<10>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::State::FAILED> => C<11>
+
+=back
+
+=head2 Google::Cloud::Networkconnectivity::V1::Hub::SpokeType
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::Hub::SpokeType> (e.g. C<Google::Cloud::Networkconnectivity::V1::Hub::SpokeType::SPOKE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::SpokeType::SPOKE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::SpokeType::VPN_TUNNEL> => C<1>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::SpokeType::INTERCONNECT_ATTACHMENT> => C<2>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::SpokeType::ROUTER_APPLIANCE> => C<3>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::SpokeType::VPC_NETWORK> => C<4>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::SpokeType::GATEWAY> => C<5>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::SpokeType::PRODUCER_VPC_NETWORK> => C<7>
+
+=back
+
+=head2 Google::Cloud::Networkconnectivity::V1::Hub::PolicyMode
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::Hub::PolicyMode> (e.g. C<Google::Cloud::Networkconnectivity::V1::Hub::PolicyMode::POLICY_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PolicyMode::POLICY_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PolicyMode::PRESET> => C<1>
+
+=back
+
+=head2 Google::Cloud::Networkconnectivity::V1::Hub::PresetTopology
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::Hub::PresetTopology> (e.g. C<Google::Cloud::Networkconnectivity::V1::Hub::PresetTopology::PRESET_TOPOLOGY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PresetTopology::PRESET_TOPOLOGY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PresetTopology::MESH> => C<2>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PresetTopology::STAR> => C<3>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PresetTopology::HYBRID_INSPECTION> => C<4>
+
+=back
+
+=head2 Google::Cloud::Networkconnectivity::V1::Hub::LocationFeature
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::Hub::LocationFeature> (e.g. C<Google::Cloud::Networkconnectivity::V1::Hub::LocationFeature::LOCATION_FEATURE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::LocationFeature::LOCATION_FEATURE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::LocationFeature::SITE_TO_CLOUD_SPOKES> => C<1>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::LocationFeature::SITE_TO_SITE_SPOKES> => C<2>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::LocationFeature::GATEWAY_SPOKES> => C<3>
+
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::LocationFeature::TRANSPORTS> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -4117,15 +4488,17 @@ response.
 
 =back
 
-=head3 Enum: ListHubSpokesRequest::SpokeView
+=head3 Enum: Google::Cloud::Networkconnectivity::V1::Hub::ListHubSpokesRequest::SpokeView
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::Hub::ListHubSpokesRequest::SpokeView> (e.g. C<Google::Cloud::Networkconnectivity::V1::Hub::ListHubSpokesRequest::SpokeView::SPOKE_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SPOKE_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::ListHubSpokesRequest::SpokeView::SPOKE_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::ListHubSpokesRequest::SpokeView::BASIC> => C<1>
 
-=item * C<DETAILED> => C<2>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::ListHubSpokesRequest::SpokeView::DETAILED> => C<2>
 
 =back
 
@@ -4354,23 +4727,25 @@ propagation status.
 
 =back
 
-=head3 Enum: PscPropagationStatus::Code
+=head3 Enum: Google::Cloud::Networkconnectivity::V1::Hub::PscPropagationStatus::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::Hub::PscPropagationStatus::Code> (e.g. C<Google::Cloud::Networkconnectivity::V1::Hub::PscPropagationStatus::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PscPropagationStatus::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PscPropagationStatus::Code::READY> => C<1>
 
-=item * C<PROPAGATING> => C<2>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PscPropagationStatus::Code::PROPAGATING> => C<2>
 
-=item * C<ERROR_PRODUCER_PROPAGATED_CONNECTION_LIMIT_EXCEEDED> => C<3>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PscPropagationStatus::Code::ERROR_PRODUCER_PROPAGATED_CONNECTION_LIMIT_EXCEEDED> => C<3>
 
-=item * C<ERROR_PRODUCER_NAT_IP_SPACE_EXHAUSTED> => C<4>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PscPropagationStatus::Code::ERROR_PRODUCER_NAT_IP_SPACE_EXHAUSTED> => C<4>
 
-=item * C<ERROR_PRODUCER_QUOTA_EXCEEDED> => C<5>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PscPropagationStatus::Code::ERROR_PRODUCER_QUOTA_EXCEEDED> => C<5>
 
-=item * C<ERROR_CONSUMER_QUOTA_EXCEEDED> => C<6>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::PscPropagationStatus::Code::ERROR_CONSUMER_QUOTA_EXCEEDED> => C<6>
 
 =back
 
@@ -5525,15 +5900,17 @@ projects/{project}/locations/{location}/sacAttachments/{sac_attachment}
 
 =back
 
-=head3 Enum: Gateway::GatewayCapacity
+=head3 Enum: Google::Cloud::Networkconnectivity::V1::Hub::Gateway::GatewayCapacity
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::Hub::Gateway::GatewayCapacity> (e.g. C<Google::Cloud::Networkconnectivity::V1::Hub::Gateway::GatewayCapacity::GATEWAY_CAPACITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GATEWAY_CAPACITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::Gateway::GatewayCapacity::GATEWAY_CAPACITY_UNSPECIFIED> => C<0>
 
-=item * C<CAPACITY_1_GBPS> => C<5>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::Gateway::GatewayCapacity::CAPACITY_1_GBPS> => C<5>
 
-=item * C<CAPACITY_10_GBPS> => C<1>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::Gateway::GatewayCapacity::CAPACITY_10_GBPS> => C<1>
 
 =back
 
@@ -5623,13 +6000,15 @@ Optional. The recipient of this advertised route.
 
 =back
 
-=head3 Enum: GatewayAdvertisedRoute::Recipient
+=head3 Enum: Google::Cloud::Networkconnectivity::V1::Hub::GatewayAdvertisedRoute::Recipient
+
+Enum values are exposed as constants in C<Google::Cloud::Networkconnectivity::V1::Hub::GatewayAdvertisedRoute::Recipient> (e.g. C<Google::Cloud::Networkconnectivity::V1::Hub::GatewayAdvertisedRoute::Recipient::RECIPIENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RECIPIENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::GatewayAdvertisedRoute::Recipient::RECIPIENT_UNSPECIFIED> => C<0>
 
-=item * C<ADVERTISE_TO_HUB> => C<1>
+=item * C<Google::Cloud::Networkconnectivity::V1::Hub::GatewayAdvertisedRoute::Recipient::ADVERTISE_TO_HUB> => C<1>
 
 =back
 

@@ -338,7 +338,14 @@ EOF
     # Fields for ForeignTypeInfo
     # Field: type_system Type: 14 (.google.cloud.bigquery.v2.ForeignTypeInfo.TypeSystem)
 
-# Enum: ForeignTypeInfo::TypeSystem
+# Enum: Google::Cloud::Bigquery::V2::TableSchema::ForeignTypeInfo::TypeSystem
+{
+    package Google::Cloud::Bigquery::V2::TableSchema::ForeignTypeInfo::TypeSystem;
+    use constant {
+        TYPE_SYSTEM_UNSPECIFIED => 0,
+        HIVE => 1,
+    };
+}
 our $ForeignTypeInfo_TYPE_SYSTEM_UNSPECIFIED = 0;
 our $ForeignTypeInfo_HIVE = 1;
 
@@ -372,7 +379,15 @@ our $ForeignTypeInfo_HIVE = 1;
     # Field: foreign_type_definition Type: 9 ()
     # Field: generated_column Type: 11 (.google.cloud.bigquery.v2.TableFieldSchema.GeneratedColumn)
 
-# Enum: TableFieldSchema::RoundingMode
+# Enum: Google::Cloud::Bigquery::V2::TableSchema::TableFieldSchema::RoundingMode
+{
+    package Google::Cloud::Bigquery::V2::TableSchema::TableFieldSchema::RoundingMode;
+    use constant {
+        ROUNDING_MODE_UNSPECIFIED => 0,
+        ROUND_HALF_AWAY_FROM_ZERO => 1,
+        ROUND_HALF_EVEN => 2,
+    };
+}
 our $TableFieldSchema_ROUNDING_MODE_UNSPECIFIED = 0;
 our $TableFieldSchema_ROUND_HALF_AWAY_FROM_ZERO = 1;
 our $TableFieldSchema_ROUND_HALF_EVEN = 2;
@@ -459,13 +474,15 @@ Required. Specifies the system which defines the foreign data type.
 
 =back
 
-=head3 Enum: ForeignTypeInfo::TypeSystem
+=head3 Enum: Google::Cloud::Bigquery::V2::TableSchema::ForeignTypeInfo::TypeSystem
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::TableSchema::ForeignTypeInfo::TypeSystem> (e.g. C<Google::Cloud::Bigquery::V2::TableSchema::ForeignTypeInfo::TypeSystem::TYPE_SYSTEM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_SYSTEM_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::TableSchema::ForeignTypeInfo::TypeSystem::TYPE_SYSTEM_UNSPECIFIED> => C<0>
 
-=item * C<HIVE> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::TableSchema::ForeignTypeInfo::TypeSystem::HIVE> => C<1>
 
 =back
 
@@ -741,15 +758,17 @@ Only valid for top-level schema fields (not nested fields).
 
 =back
 
-=head3 Enum: TableFieldSchema::RoundingMode
+=head3 Enum: Google::Cloud::Bigquery::V2::TableSchema::TableFieldSchema::RoundingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::TableSchema::TableFieldSchema::RoundingMode> (e.g. C<Google::Cloud::Bigquery::V2::TableSchema::TableFieldSchema::RoundingMode::ROUNDING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROUNDING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::TableSchema::TableFieldSchema::RoundingMode::ROUNDING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<ROUND_HALF_AWAY_FROM_ZERO> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::TableSchema::TableFieldSchema::RoundingMode::ROUND_HALF_AWAY_FROM_ZERO> => C<1>
 
-=item * C<ROUND_HALF_EVEN> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::TableSchema::TableFieldSchema::RoundingMode::ROUND_HALF_EVEN> => C<2>
 
 =back
 

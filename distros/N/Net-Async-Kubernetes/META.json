@@ -1,7 +1,7 @@
 {
    "abstract" : "Async Kubernetes client for IO::Async",
    "author" : [
-      "Torsten Raudssus <torsten@raudssus.de>"
+      "Torsten Raudssus <getty@cpan.org>"
    ],
    "dynamic_config" : 0,
    "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150010",
@@ -36,9 +36,9 @@
             "IO::Async::Loop" : "0",
             "IO::Async::Notifier" : "0",
             "IO::Async::SSL" : "0.12",
-            "IO::K8s" : "1.112",
+            "IO::K8s" : "1.113",
             "IO::Socket::SSL" : "0",
-            "Kubernetes::REST" : "1.110",
+            "Kubernetes::REST" : "1.113",
             "Net::Async::HTTP" : "0.49",
             "Net::Async::WebSocket::Client" : "0.14",
             "Protocol::WebSocket" : "0",
@@ -61,23 +61,23 @@
    "provides" : {
       "Net::Async::Kubernetes" : {
          "file" : "lib/Net/Async/Kubernetes.pm",
-         "version" : "0.012"
+         "version" : "0.013"
       },
       "Net::Async::Kubernetes::Controller" : {
          "file" : "lib/Net/Async/Kubernetes/Controller.pm",
-         "version" : "0.012"
+         "version" : "0.013"
       },
       "Net::Async::Kubernetes::PortForwardListener" : {
          "file" : "lib/Net/Async/Kubernetes/PortForwardListener.pm",
-         "version" : "0.012"
+         "version" : "0.013"
       },
       "Net::Async::Kubernetes::PortForwardSession" : {
          "file" : "lib/Net/Async/Kubernetes/PortForwardSession.pm",
-         "version" : "0.012"
+         "version" : "0.013"
       },
       "Net::Async::Kubernetes::Watcher" : {
          "file" : "lib/Net/Async/Kubernetes/Watcher.pm",
-         "version" : "0.012"
+         "version" : "0.013"
       }
    },
    "release_status" : "stable",
@@ -94,7 +94,7 @@
       "x_IRC" : "irc://irc.perl.org/#kubernetes",
       "x_IRC_user" : "Getty"
    },
-   "version" : "0.012",
+   "version" : "0.013",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.040001"
@@ -124,7 +124,7 @@
          {
             "class" : "Dist::Zilla::Plugin::GatherAgentContext",
             "name" : "@Author::GETTY/GatherAgentContext",
-            "version" : "0.002"
+            "version" : "0.003"
          },
          {
             "class" : "Dist::Zilla::Plugin::ManifestSkip",
@@ -177,19 +177,24 @@
             "version" : "6.040"
          },
          {
-            "class" : "Dist::Zilla::Plugin::ConfirmRelease",
-            "name" : "@Author::GETTY/@Filter/ConfirmRelease",
-            "version" : "6.040"
-         },
-         {
             "class" : "Dist::Zilla::Plugin::UploadToCPAN",
             "name" : "@Author::GETTY/@Filter/UploadToCPAN",
             "version" : "6.040"
          },
          {
+            "class" : "Dist::Zilla::Plugin::Author::GETTY::InstallCheck",
+            "name" : "@Author::GETTY/Author::GETTY::InstallCheck",
+            "version" : "0.330"
+         },
+         {
+            "class" : "Dist::Zilla::Plugin::ConfirmRelease",
+            "name" : "@Author::GETTY/ConfirmRelease",
+            "version" : "6.040"
+         },
+         {
             "class" : "Dist::Zilla::Plugin::LicenseFile",
             "name" : "@Author::GETTY/LicenseFile",
-            "version" : "0.002"
+            "version" : "0.003"
          },
          {
             "class" : "Dist::Zilla::Plugin::MetaConfig",
@@ -347,9 +352,9 @@
                         "version" : "4.022"
                      },
                      {
-                        "class" : "Pod::Weaver::Section::GenerateSection",
+                        "class" : "Pod::Weaver::Section::Author::GETTY::Support",
                         "name" : "@GETTY/Support",
-                        "version" : "4.022"
+                        "version" : "0.330"
                      },
                      {
                         "class" : "Pod::Weaver::Section::GenerateSection",
@@ -364,7 +369,7 @@
                      {
                         "class" : "Pod::Weaver::Section::Author::GETTY::Legal",
                         "name" : "@GETTY/Legal",
-                        "version" : "0.328"
+                        "version" : "0.330"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::Transformer",
@@ -461,7 +466,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "0.012",
+                  "tag" : "0.013",
                   "tag_format" : "%v",
                   "tag_message" : "v%V"
                },
@@ -513,7 +518,8 @@
                   ],
                   "allow_dirty_match" : [
                      "(?^:^bin/)",
-                     "(?^:^lib/.*\\.pm$)"
+                     "(?^:^lib/.*\\.pm$)",
+                     "(?^:^script/)"
                   ],
                   "changelog" : "Changes"
                },
@@ -546,9 +552,9 @@
             "version" : "2.052"
          },
          {
-            "class" : "Dist::Zilla::Plugin::GitHub::CreateRelease",
-            "name" : "@Author::GETTY/GitHub::CreateRelease",
-            "version" : "0.0012"
+            "class" : "Dist::Zilla::Plugin::Author::GETTY::GitHubRelease",
+            "name" : "@Author::GETTY/Author::GETTY::GitHubRelease",
+            "version" : "0.330"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",

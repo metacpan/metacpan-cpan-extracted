@@ -483,7 +483,19 @@ EOF
     # Field: state Type: 14 (.google.cloud.batch.v1.TaskStatus.State)
     # Field: status_events Type: 11 (.google.cloud.batch.v1.StatusEvent)
 
-# Enum: TaskStatus::State
+# Enum: Google::Cloud::Batch::V1::Task::TaskStatus::State
+{
+    package Google::Cloud::Batch::V1::Task::TaskStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        ASSIGNED => 2,
+        RUNNING => 3,
+        FAILED => 4,
+        SUCCEEDED => 5,
+        UNEXECUTED => 6,
+    };
+}
 our $TaskStatus_STATE_UNSPECIFIED = 0;
 our $TaskStatus_PENDING = 1;
 our $TaskStatus_ASSIGNED = 2;
@@ -521,7 +533,15 @@ our $TaskStatus_UNEXECUTED = 6;
     # Field: action Type: 14 (.google.cloud.batch.v1.LifecyclePolicy.Action)
     # Field: action_condition Type: 11 (.google.cloud.batch.v1.LifecyclePolicy.ActionCondition)
 
-# Enum: LifecyclePolicy::Action
+# Enum: Google::Cloud::Batch::V1::Task::LifecyclePolicy::Action
+{
+    package Google::Cloud::Batch::V1::Task::LifecyclePolicy::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        RETRY_TASK => 1,
+        FAIL_TASK => 2,
+    };
+}
 our $LifecyclePolicy_ACTION_UNSPECIFIED = 0;
 our $LifecyclePolicy_RETRY_TASK = 1;
 our $LifecyclePolicy_FAIL_TASK = 2;
@@ -741,23 +761,25 @@ Detailed info about why the state is reached.
 
 =back
 
-=head3 Enum: TaskStatus::State
+=head3 Enum: Google::Cloud::Batch::V1::Task::TaskStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Batch::V1::Task::TaskStatus::State> (e.g. C<Google::Cloud::Batch::V1::Task::TaskStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Batch::V1::Task::TaskStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Batch::V1::Task::TaskStatus::State::PENDING> => C<1>
 
-=item * C<ASSIGNED> => C<2>
+=item * C<Google::Cloud::Batch::V1::Task::TaskStatus::State::ASSIGNED> => C<2>
 
-=item * C<RUNNING> => C<3>
+=item * C<Google::Cloud::Batch::V1::Task::TaskStatus::State::RUNNING> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Batch::V1::Task::TaskStatus::State::FAILED> => C<4>
 
-=item * C<SUCCEEDED> => C<5>
+=item * C<Google::Cloud::Batch::V1::Task::TaskStatus::State::SUCCEEDED> => C<5>
 
-=item * C<UNEXECUTED> => C<6>
+=item * C<Google::Cloud::Batch::V1::Task::TaskStatus::State::UNEXECUTED> => C<6>
 
 =back
 
@@ -974,15 +996,17 @@ Conditions that decide why a task failure is dealt with a specific action.
 
 =back
 
-=head3 Enum: LifecyclePolicy::Action
+=head3 Enum: Google::Cloud::Batch::V1::Task::LifecyclePolicy::Action
+
+Enum values are exposed as constants in C<Google::Cloud::Batch::V1::Task::LifecyclePolicy::Action> (e.g. C<Google::Cloud::Batch::V1::Task::LifecyclePolicy::Action::ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Batch::V1::Task::LifecyclePolicy::Action::ACTION_UNSPECIFIED> => C<0>
 
-=item * C<RETRY_TASK> => C<1>
+=item * C<Google::Cloud::Batch::V1::Task::LifecyclePolicy::Action::RETRY_TASK> => C<1>
 
-=item * C<FAIL_TASK> => C<2>
+=item * C<Google::Cloud::Batch::V1::Task::LifecyclePolicy::Action::FAIL_TASK> => C<2>
 
 =back
 

@@ -971,6 +971,7 @@ t/date.parse.holidays.t
 t/date.parse.invalid.t
 t/date.parse.iso.t
 t/date.parse.italian.t
+t/date.parse.maxlen.t
 t/date.parse.misc.0.t
 t/date.parse.misc.1.t
 t/date.parse.mmmyyyy.first.t

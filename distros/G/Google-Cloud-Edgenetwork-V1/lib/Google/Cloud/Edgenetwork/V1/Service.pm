@@ -1066,22 +1066,6 @@ EOF
 # === Service Client: Google::Cloud::Edgenetwork::V1::Service::EdgeNetworkClient ===
 package Google::Cloud::Edgenetwork::V1::Service::EdgeNetworkClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Edgenetwork::V1::Service::EdgeNetworkClient
-
-Client stub representing the remote C<EdgeNetwork> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<edgenetwork.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1470,11 +1454,162 @@ Google::Cloud::Edgenetwork::V1::Service - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Edgenetwork::V1::Service::EdgeNetworkClient->new();
+    my $resp   = $client->initialize_zone($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/edgenetwork/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Edgenetwork::V1::Service::EdgeNetworkClient
+
+gRPC client stub for C<google.cloud.edgenetwork.v1.EdgeNetwork> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Edgenetwork::V1::Service::EdgeNetworkClient->new(
+        target      => 'edgenetwork.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<initialize_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.InitializeZone>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::InitializeZoneRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Service::InitializeZoneResponse> object.
+
+=item * B<list_zones>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.ListZones>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::ListZonesRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Service::ListZonesResponse> object.
+
+=item * B<get_zone>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.GetZone>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::GetZoneRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Resources::Zone> object.
+
+=item * B<list_networks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.ListNetworks>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::ListNetworksRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Service::ListNetworksResponse> object.
+
+=item * B<get_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.GetNetwork>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::GetNetworkRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Resources::Network> object.
+
+=item * B<diagnose_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.DiagnoseNetwork>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::DiagnoseNetworkRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Service::DiagnoseNetworkResponse> object.
+
+=item * B<create_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.CreateNetwork>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::CreateNetworkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.DeleteNetwork>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::DeleteNetworkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_subnets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.ListSubnets>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::ListSubnetsRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Service::ListSubnetsResponse> object.
+
+=item * B<get_subnet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.GetSubnet>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::GetSubnetRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Resources::Subnet> object.
+
+=item * B<create_subnet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.CreateSubnet>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::CreateSubnetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_subnet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.UpdateSubnet>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::UpdateSubnetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_subnet>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.DeleteSubnet>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::DeleteSubnetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_interconnects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.ListInterconnects>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::ListInterconnectsRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Service::ListInterconnectsResponse> object.
+
+=item * B<get_interconnect>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.GetInterconnect>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::GetInterconnectRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Resources::Interconnect> object.
+
+=item * B<diagnose_interconnect>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.DiagnoseInterconnect>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::DiagnoseInterconnectRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Service::DiagnoseInterconnectResponse> object.
+
+=item * B<list_interconnect_attachments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.ListInterconnectAttachments>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::ListInterconnectAttachmentsRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Service::ListInterconnectAttachmentsResponse> object.
+
+=item * B<get_interconnect_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.GetInterconnectAttachment>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::GetInterconnectAttachmentRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Resources::InterconnectAttachment> object.
+
+=item * B<create_interconnect_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.CreateInterconnectAttachment>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::CreateInterconnectAttachmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_interconnect_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.DeleteInterconnectAttachment>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::DeleteInterconnectAttachmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_routers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.ListRouters>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::ListRoutersRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Service::ListRoutersResponse> object.
+
+=item * B<get_router>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.GetRouter>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::GetRouterRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Resources::Router> object.
+
+=item * B<diagnose_router>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.DiagnoseRouter>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::DiagnoseRouterRequest> object (or hashref) and returns a C<Google::Cloud::Edgenetwork::V1::Service::DiagnoseRouterResponse> object.
+
+=item * B<create_router>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.CreateRouter>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::CreateRouterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_router>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.UpdateRouter>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::UpdateRouterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_router>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.edgenetwork.v1.EdgeNetwork.DeleteRouter>.
+Accepts a C<Google::Cloud::Edgenetwork::V1::Service::DeleteRouterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

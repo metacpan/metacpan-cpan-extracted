@@ -146,7 +146,18 @@ EOF
     # Field: early_termination_date Type: 11 (.google.type.Date)
     # Field: last_user_update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: LicenseConfig::State
+# Enum: Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig::State
+{
+    package Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        EXPIRED => 2,
+        NOT_STARTED => 3,
+        WITHDRAWN => 4,
+        DEACTIVATING => 5,
+    };
+}
 our $LicenseConfig_STATE_UNSPECIFIED = 0;
 our $LicenseConfig_ACTIVE = 1;
 our $LicenseConfig_EXPIRED = 2;
@@ -292,21 +303,23 @@ BALC propagation, etc.).
 
 =back
 
-=head3 Enum: LicenseConfig::State
+=head3 Enum: Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig::State> (e.g. C<Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig::State::ACTIVE> => C<1>
 
-=item * C<EXPIRED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig::State::EXPIRED> => C<2>
 
-=item * C<NOT_STARTED> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig::State::NOT_STARTED> => C<3>
 
-=item * C<WITHDRAWN> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig::State::WITHDRAWN> => C<4>
 
-=item * C<DEACTIVATING> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::LicenseConfig::LicenseConfig::State::DEACTIVATING> => C<5>
 
 =back
 

@@ -177,7 +177,15 @@ EOF
     # Field: role Type: 9 ()
     # Field: state Type: 14 (.google.cloud.workloadidentity.v1.ServiceAgent.State)
 
-# Enum: ServiceAgent::State
+# Enum: Google::Cloud::Workloadidentity::V1::Service::ServiceAgent::State
+{
+    package Google::Cloud::Workloadidentity::V1::Service::ServiceAgent::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        FAILED => 2,
+    };
+}
 our $ServiceAgent_STATE_UNSPECIFIED = 0;
 our $ServiceAgent_ACTIVE = 1;
 our $ServiceAgent_FAILED = 2;
@@ -202,22 +210,6 @@ our $ServiceAgent_FAILED = 2;
 
 # === Service Client: Google::Cloud::Workloadidentity::V1::Service::WorkloadIdentityClient ===
 package Google::Cloud::Workloadidentity::V1::Service::WorkloadIdentityClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Workloadidentity::V1::Service::WorkloadIdentityClient
-
-Client stub representing the remote C<WorkloadIdentity> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<workloadidentity.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -282,11 +274,37 @@ Google::Cloud::Workloadidentity::V1::Service - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Workloadidentity::V1::Service::WorkloadIdentityClient->new();
+    my $resp   = $client->generate_service_agents($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/workloadidentity/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Workloadidentity::V1::Service::WorkloadIdentityClient
+
+gRPC client stub for C<google.cloud.workloadidentity.v1.WorkloadIdentity> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Workloadidentity::V1::Service::WorkloadIdentityClient->new(
+        target      => 'workloadidentity.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<generate_service_agents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.workloadidentity.v1.WorkloadIdentity.GenerateServiceAgents>.
+Accepts a C<Google::Cloud::Workloadidentity::V1::Service::GenerateServiceAgentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -345,15 +363,17 @@ Output only. Service agent state.
 
 =back
 
-=head3 Enum: ServiceAgent::State
+=head3 Enum: Google::Cloud::Workloadidentity::V1::Service::ServiceAgent::State
+
+Enum values are exposed as constants in C<Google::Cloud::Workloadidentity::V1::Service::ServiceAgent::State> (e.g. C<Google::Cloud::Workloadidentity::V1::Service::ServiceAgent::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Workloadidentity::V1::Service::ServiceAgent::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Workloadidentity::V1::Service::ServiceAgent::State::ACTIVE> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Workloadidentity::V1::Service::ServiceAgent::State::FAILED> => C<2>
 
 =back
 

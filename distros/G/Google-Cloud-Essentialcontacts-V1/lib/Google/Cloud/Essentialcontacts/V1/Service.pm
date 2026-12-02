@@ -363,22 +363,6 @@ EOF
 # === Service Client: Google::Cloud::Essentialcontacts::V1::Service::EssentialContactsServiceClient ===
 package Google::Cloud::Essentialcontacts::V1::Service::EssentialContactsServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Essentialcontacts::V1::Service::EssentialContactsServiceClient
-
-Client stub representing the remote C<EssentialContactsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<essentialcontacts.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -520,11 +504,67 @@ Google::Cloud::Essentialcontacts::V1::Service - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Essentialcontacts::V1::Service::EssentialContactsServiceClient->new();
+    my $resp   = $client->create_contact($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/essentialcontacts/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Essentialcontacts::V1::Service::EssentialContactsServiceClient
+
+gRPC client stub for C<google.cloud.essentialcontacts.v1.EssentialContactsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Essentialcontacts::V1::Service::EssentialContactsServiceClient->new(
+        target      => 'essentialcontacts.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_contact>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.essentialcontacts.v1.EssentialContactsService.CreateContact>.
+Accepts a C<Google::Cloud::Essentialcontacts::V1::Service::CreateContactRequest> object (or hashref) and returns a C<Google::Cloud::Essentialcontacts::V1::Service::Contact> object.
+
+=item * B<update_contact>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.essentialcontacts.v1.EssentialContactsService.UpdateContact>.
+Accepts a C<Google::Cloud::Essentialcontacts::V1::Service::UpdateContactRequest> object (or hashref) and returns a C<Google::Cloud::Essentialcontacts::V1::Service::Contact> object.
+
+=item * B<list_contacts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.essentialcontacts.v1.EssentialContactsService.ListContacts>.
+Accepts a C<Google::Cloud::Essentialcontacts::V1::Service::ListContactsRequest> object (or hashref) and returns a C<Google::Cloud::Essentialcontacts::V1::Service::ListContactsResponse> object.
+
+=item * B<get_contact>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.essentialcontacts.v1.EssentialContactsService.GetContact>.
+Accepts a C<Google::Cloud::Essentialcontacts::V1::Service::GetContactRequest> object (or hashref) and returns a C<Google::Cloud::Essentialcontacts::V1::Service::Contact> object.
+
+=item * B<delete_contact>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.essentialcontacts.v1.EssentialContactsService.DeleteContact>.
+Accepts a C<Google::Cloud::Essentialcontacts::V1::Service::DeleteContactRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<compute_contacts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.essentialcontacts.v1.EssentialContactsService.ComputeContacts>.
+Accepts a C<Google::Cloud::Essentialcontacts::V1::Service::ComputeContactsRequest> object (or hashref) and returns a C<Google::Cloud::Essentialcontacts::V1::Service::ComputeContactsResponse> object.
+
+=item * B<send_test_message>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.essentialcontacts.v1.EssentialContactsService.SendTestMessage>.
+Accepts a C<Google::Cloud::Essentialcontacts::V1::Service::SendTestMessageRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

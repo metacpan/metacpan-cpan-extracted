@@ -525,22 +525,6 @@ EOF
 # === Service Client: Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::ManagedKafkaConnectClient ===
 package Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::ManagedKafkaConnectClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::ManagedKafkaConnectClient
-
-Client stub representing the remote C<ManagedKafkaConnect> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<managedkafka.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -770,11 +754,102 @@ Google::Cloud::Managedkafka::V1::ManagedKafkaConnect - Compiled Protocol Buffers
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::ManagedKafkaConnectClient->new();
+    my $resp   = $client->list_connect_clusters($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/managedkafka/v1/managed_kafka_connect.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::ManagedKafkaConnectClient
+
+gRPC client stub for C<google.cloud.managedkafka.v1.ManagedKafkaConnect> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::ManagedKafkaConnectClient->new(
+        target      => 'managedkafka.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_connect_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.ListConnectClusters>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::ListConnectClustersRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::ListConnectClustersResponse> object.
+
+=item * B<get_connect_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.GetConnectCluster>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::GetConnectClusterRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::ConnectCluster> object.
+
+=item * B<create_connect_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.CreateConnectCluster>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::CreateConnectClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_connect_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.UpdateConnectCluster>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::UpdateConnectClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_connect_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.DeleteConnectCluster>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::DeleteConnectClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_connectors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.ListConnectors>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::ListConnectorsRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::ListConnectorsResponse> object.
+
+=item * B<get_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.GetConnector>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::GetConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::Connector> object.
+
+=item * B<create_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.CreateConnector>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::CreateConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::Connector> object.
+
+=item * B<update_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.UpdateConnector>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::UpdateConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::Connector> object.
+
+=item * B<delete_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.DeleteConnector>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::DeleteConnectorRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<pause_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.PauseConnector>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::PauseConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::PauseConnectorResponse> object.
+
+=item * B<resume_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.ResumeConnector>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::ResumeConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::ResumeConnectorResponse> object.
+
+=item * B<restart_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.RestartConnector>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::RestartConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::RestartConnectorResponse> object.
+
+=item * B<stop_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafkaConnect.StopConnector>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::StopConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::ManagedKafkaConnect::StopConnectorResponse> object.
+
+=back
 
 =head1 MESSAGES
 

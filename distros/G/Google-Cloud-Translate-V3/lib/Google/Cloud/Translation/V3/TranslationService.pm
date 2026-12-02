@@ -1893,7 +1893,18 @@ EOF
     # Field: total_characters Type: 3 ()
     # Field: submit_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: BatchTranslateMetadata::State
+# Enum: Google::Cloud::Translation::V3::TranslationService::BatchTranslateMetadata::State
+{
+    package Google::Cloud::Translation::V3::TranslationService::BatchTranslateMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        CANCELLING => 4,
+        CANCELLED => 5,
+    };
+}
 our $BatchTranslateMetadata_STATE_UNSPECIFIED = 0;
 our $BatchTranslateMetadata_RUNNING = 1;
 our $BatchTranslateMetadata_SUCCEEDED = 2;
@@ -1988,7 +1999,18 @@ our $BatchTranslateMetadata_CANCELLED = 5;
     # Field: state Type: 14 (.google.cloud.translation.v3.CreateGlossaryMetadata.State)
     # Field: submit_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: CreateGlossaryMetadata::State
+# Enum: Google::Cloud::Translation::V3::TranslationService::CreateGlossaryMetadata::State
+{
+    package Google::Cloud::Translation::V3::TranslationService::CreateGlossaryMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        CANCELLING => 4,
+        CANCELLED => 5,
+    };
+}
 our $CreateGlossaryMetadata_STATE_UNSPECIFIED = 0;
 our $CreateGlossaryMetadata_RUNNING = 1;
 our $CreateGlossaryMetadata_SUCCEEDED = 2;
@@ -2002,7 +2024,18 @@ our $CreateGlossaryMetadata_CANCELLED = 5;
     # Field: state Type: 14 (.google.cloud.translation.v3.UpdateGlossaryMetadata.State)
     # Field: submit_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: UpdateGlossaryMetadata::State
+# Enum: Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryMetadata::State
+{
+    package Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        CANCELLING => 4,
+        CANCELLED => 5,
+    };
+}
 our $UpdateGlossaryMetadata_STATE_UNSPECIFIED = 0;
 our $UpdateGlossaryMetadata_RUNNING = 1;
 our $UpdateGlossaryMetadata_SUCCEEDED = 2;
@@ -2016,7 +2049,18 @@ our $UpdateGlossaryMetadata_CANCELLED = 5;
     # Field: state Type: 14 (.google.cloud.translation.v3.DeleteGlossaryMetadata.State)
     # Field: submit_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: DeleteGlossaryMetadata::State
+# Enum: Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryMetadata::State
+{
+    package Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        CANCELLING => 4,
+        CANCELLED => 5,
+    };
+}
 our $DeleteGlossaryMetadata_STATE_UNSPECIFIED = 0;
 our $DeleteGlossaryMetadata_RUNNING = 1;
 our $DeleteGlossaryMetadata_SUCCEEDED = 2;
@@ -2078,7 +2122,18 @@ our $DeleteGlossaryMetadata_CANCELLED = 5;
     # Field: total_billable_characters Type: 3 ()
     # Field: submit_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: BatchTranslateDocumentMetadata::State
+# Enum: Google::Cloud::Translation::V3::TranslationService::BatchTranslateDocumentMetadata::State
+{
+    package Google::Cloud::Translation::V3::TranslationService::BatchTranslateDocumentMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        CANCELLING => 4,
+        CANCELLED => 5,
+    };
+}
 our $BatchTranslateDocumentMetadata_STATE_UNSPECIFIED = 0;
 our $BatchTranslateDocumentMetadata_RUNNING = 1;
 our $BatchTranslateDocumentMetadata_SUCCEEDED = 2;
@@ -2094,22 +2149,6 @@ our $BatchTranslateDocumentMetadata_CANCELLED = 5;
 
 # === Service Client: Google::Cloud::Translation::V3::TranslationService::TranslationServiceClient ===
 package Google::Cloud::Translation::V3::TranslationService::TranslationServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Translation::V3::TranslationService::TranslationServiceClient
-
-Client stub representing the remote C<TranslationService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<translation.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2652,11 +2691,222 @@ Google::Cloud::Translation::V3::TranslationService - Compiled Protocol Buffers m
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Translation::V3::TranslationService::TranslationServiceClient->new();
+    my $resp   = $client->translate_text($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/translate/v3/translation_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Translation::V3::TranslationService::TranslationServiceClient
+
+gRPC client stub for C<google.cloud.translation.v3.TranslationService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Translation::V3::TranslationService::TranslationServiceClient->new(
+        target      => 'translation.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<translate_text>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.TranslateText>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::TranslateTextRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::TranslationService::TranslateTextResponse> object.
+
+=item * B<romanize_text>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.RomanizeText>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::RomanizeTextRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::TranslationService::RomanizeTextResponse> object.
+
+=item * B<detect_language>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.DetectLanguage>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::DetectLanguageRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::TranslationService::DetectLanguageResponse> object.
+
+=item * B<get_supported_languages>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.GetSupportedLanguages>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::GetSupportedLanguagesRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::TranslationService::SupportedLanguages> object.
+
+=item * B<translate_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.TranslateDocument>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::TranslateDocumentRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::TranslationService::TranslateDocumentResponse> object.
+
+=item * B<batch_translate_text>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.BatchTranslateText>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateTextRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<batch_translate_document>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.BatchTranslateDocument>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateDocumentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_glossary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.CreateGlossary>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::CreateGlossaryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_glossary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.UpdateGlossary>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_glossaries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.ListGlossaries>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::ListGlossariesRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::TranslationService::ListGlossariesResponse> object.
+
+=item * B<get_glossary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.GetGlossary>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::GetGlossaryRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::TranslationService::Glossary> object.
+
+=item * B<delete_glossary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.DeleteGlossary>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_glossary_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.GetGlossaryEntry>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::GetGlossaryEntryRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::Common::GlossaryEntry> object.
+
+=item * B<list_glossary_entries>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.ListGlossaryEntries>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::ListGlossaryEntriesRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::TranslationService::ListGlossaryEntriesResponse> object.
+
+=item * B<create_glossary_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.CreateGlossaryEntry>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::CreateGlossaryEntryRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::Common::GlossaryEntry> object.
+
+=item * B<update_glossary_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.UpdateGlossaryEntry>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryEntryRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::Common::GlossaryEntry> object.
+
+=item * B<delete_glossary_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.DeleteGlossaryEntry>.
+Accepts a C<Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryEntryRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.CreateDataset>.
+Accepts a C<Google::Cloud::Translation::V3::AutomlTranslation::CreateDatasetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.GetDataset>.
+Accepts a C<Google::Cloud::Translation::V3::AutomlTranslation::GetDatasetRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AutomlTranslation::Dataset> object.
+
+=item * B<list_datasets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.ListDatasets>.
+Accepts a C<Google::Cloud::Translation::V3::AutomlTranslation::ListDatasetsRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AutomlTranslation::ListDatasetsResponse> object.
+
+=item * B<delete_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.DeleteDataset>.
+Accepts a C<Google::Cloud::Translation::V3::AutomlTranslation::DeleteDatasetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_adaptive_mt_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.CreateAdaptiveMtDataset>.
+Accepts a C<Google::Cloud::Translation::V3::AdaptiveMt::CreateAdaptiveMtDatasetRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AdaptiveMt::AdaptiveMtDataset> object.
+
+=item * B<delete_adaptive_mt_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.DeleteAdaptiveMtDataset>.
+Accepts a C<Google::Cloud::Translation::V3::AdaptiveMt::DeleteAdaptiveMtDatasetRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_adaptive_mt_dataset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.GetAdaptiveMtDataset>.
+Accepts a C<Google::Cloud::Translation::V3::AdaptiveMt::GetAdaptiveMtDatasetRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AdaptiveMt::AdaptiveMtDataset> object.
+
+=item * B<list_adaptive_mt_datasets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.ListAdaptiveMtDatasets>.
+Accepts a C<Google::Cloud::Translation::V3::AdaptiveMt::ListAdaptiveMtDatasetsRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AdaptiveMt::ListAdaptiveMtDatasetsResponse> object.
+
+=item * B<adaptive_mt_translate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.AdaptiveMtTranslate>.
+Accepts a C<Google::Cloud::Translation::V3::AdaptiveMt::AdaptiveMtTranslateRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AdaptiveMt::AdaptiveMtTranslateResponse> object.
+
+=item * B<get_adaptive_mt_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.GetAdaptiveMtFile>.
+Accepts a C<Google::Cloud::Translation::V3::AdaptiveMt::GetAdaptiveMtFileRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AdaptiveMt::AdaptiveMtFile> object.
+
+=item * B<delete_adaptive_mt_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.DeleteAdaptiveMtFile>.
+Accepts a C<Google::Cloud::Translation::V3::AdaptiveMt::DeleteAdaptiveMtFileRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<import_adaptive_mt_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.ImportAdaptiveMtFile>.
+Accepts a C<Google::Cloud::Translation::V3::AdaptiveMt::ImportAdaptiveMtFileRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AdaptiveMt::ImportAdaptiveMtFileResponse> object.
+
+=item * B<list_adaptive_mt_files>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.ListAdaptiveMtFiles>.
+Accepts a C<Google::Cloud::Translation::V3::AdaptiveMt::ListAdaptiveMtFilesRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AdaptiveMt::ListAdaptiveMtFilesResponse> object.
+
+=item * B<list_adaptive_mt_sentences>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.ListAdaptiveMtSentences>.
+Accepts a C<Google::Cloud::Translation::V3::AdaptiveMt::ListAdaptiveMtSentencesRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AdaptiveMt::ListAdaptiveMtSentencesResponse> object.
+
+=item * B<import_data>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.ImportData>.
+Accepts a C<Google::Cloud::Translation::V3::AutomlTranslation::ImportDataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_data>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.ExportData>.
+Accepts a C<Google::Cloud::Translation::V3::AutomlTranslation::ExportDataRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_examples>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.ListExamples>.
+Accepts a C<Google::Cloud::Translation::V3::AutomlTranslation::ListExamplesRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AutomlTranslation::ListExamplesResponse> object.
+
+=item * B<create_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.CreateModel>.
+Accepts a C<Google::Cloud::Translation::V3::AutomlTranslation::CreateModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_models>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.ListModels>.
+Accepts a C<Google::Cloud::Translation::V3::AutomlTranslation::ListModelsRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AutomlTranslation::ListModelsResponse> object.
+
+=item * B<get_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.GetModel>.
+Accepts a C<Google::Cloud::Translation::V3::AutomlTranslation::GetModelRequest> object (or hashref) and returns a C<Google::Cloud::Translation::V3::AutomlTranslation::Model> object.
+
+=item * B<delete_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.translation.v3.TranslationService.DeleteModel>.
+Accepts a C<Google::Cloud::Translation::V3::AutomlTranslation::DeleteModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -3841,21 +4091,23 @@ Time when the operation was submitted.
 
 =back
 
-=head3 Enum: BatchTranslateMetadata::State
+=head3 Enum: Google::Cloud::Translation::V3::TranslationService::BatchTranslateMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateMetadata::State> (e.g. C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateMetadata::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateMetadata::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateMetadata::State::FAILED> => C<3>
 
-=item * C<CANCELLING> => C<4>
+=item * C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateMetadata::State::CANCELLING> => C<4>
 
-=item * C<CANCELLED> => C<5>
+=item * C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateMetadata::State::CANCELLED> => C<5>
 
 =back
 
@@ -4342,21 +4594,23 @@ The time when the operation was submitted to the server.
 
 =back
 
-=head3 Enum: CreateGlossaryMetadata::State
+=head3 Enum: Google::Cloud::Translation::V3::TranslationService::CreateGlossaryMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Translation::V3::TranslationService::CreateGlossaryMetadata::State> (e.g. C<Google::Cloud::Translation::V3::TranslationService::CreateGlossaryMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Translation::V3::TranslationService::CreateGlossaryMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Translation::V3::TranslationService::CreateGlossaryMetadata::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Translation::V3::TranslationService::CreateGlossaryMetadata::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Translation::V3::TranslationService::CreateGlossaryMetadata::State::FAILED> => C<3>
 
-=item * C<CANCELLING> => C<4>
+=item * C<Google::Cloud::Translation::V3::TranslationService::CreateGlossaryMetadata::State::CANCELLING> => C<4>
 
-=item * C<CANCELLED> => C<5>
+=item * C<Google::Cloud::Translation::V3::TranslationService::CreateGlossaryMetadata::State::CANCELLED> => C<5>
 
 =back
 
@@ -4393,21 +4647,23 @@ The time when the operation was submitted to the server.
 
 =back
 
-=head3 Enum: UpdateGlossaryMetadata::State
+=head3 Enum: Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryMetadata::State> (e.g. C<Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryMetadata::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryMetadata::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryMetadata::State::FAILED> => C<3>
 
-=item * C<CANCELLING> => C<4>
+=item * C<Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryMetadata::State::CANCELLING> => C<4>
 
-=item * C<CANCELLED> => C<5>
+=item * C<Google::Cloud::Translation::V3::TranslationService::UpdateGlossaryMetadata::State::CANCELLED> => C<5>
 
 =back
 
@@ -4443,21 +4699,23 @@ The time when the operation was submitted to the server.
 
 =back
 
-=head3 Enum: DeleteGlossaryMetadata::State
+=head3 Enum: Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryMetadata::State> (e.g. C<Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryMetadata::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryMetadata::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryMetadata::State::FAILED> => C<3>
 
-=item * C<CANCELLING> => C<4>
+=item * C<Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryMetadata::State::CANCELLING> => C<4>
 
-=item * C<CANCELLED> => C<5>
+=item * C<Google::Cloud::Translation::V3::TranslationService::DeleteGlossaryMetadata::State::CANCELLED> => C<5>
 
 =back
 
@@ -4881,21 +5139,23 @@ Time when the operation was submitted.
 
 =back
 
-=head3 Enum: BatchTranslateDocumentMetadata::State
+=head3 Enum: Google::Cloud::Translation::V3::TranslationService::BatchTranslateDocumentMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateDocumentMetadata::State> (e.g. C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateDocumentMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateDocumentMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateDocumentMetadata::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateDocumentMetadata::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateDocumentMetadata::State::FAILED> => C<3>
 
-=item * C<CANCELLING> => C<4>
+=item * C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateDocumentMetadata::State::CANCELLING> => C<4>
 
-=item * C<CANCELLED> => C<5>
+=item * C<Google::Cloud::Translation::V3::TranslationService::BatchTranslateDocumentMetadata::State::CANCELLED> => C<5>
 
 =back
 

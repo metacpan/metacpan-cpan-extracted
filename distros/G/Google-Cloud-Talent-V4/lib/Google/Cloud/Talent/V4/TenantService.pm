@@ -185,22 +185,6 @@ EOF
 # === Service Client: Google::Cloud::Talent::V4::TenantService::TenantServiceClient ===
 package Google::Cloud::Talent::V4::TenantService::TenantServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Talent::V4::TenantService::TenantServiceClient
-
-Client stub representing the remote C<TenantService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<talent.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -314,11 +298,57 @@ Google::Cloud::Talent::V4::TenantService - Compiled Protocol Buffers messages fo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Talent::V4::TenantService::TenantServiceClient->new();
+    my $resp   = $client->create_tenant($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/talent/v4/tenant_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Talent::V4::TenantService::TenantServiceClient
+
+gRPC client stub for C<google.cloud.talent.v4.TenantService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Talent::V4::TenantService::TenantServiceClient->new(
+        target      => 'talent.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_tenant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.TenantService.CreateTenant>.
+Accepts a C<Google::Cloud::Talent::V4::TenantService::CreateTenantRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::Tenant::Tenant> object.
+
+=item * B<get_tenant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.TenantService.GetTenant>.
+Accepts a C<Google::Cloud::Talent::V4::TenantService::GetTenantRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::Tenant::Tenant> object.
+
+=item * B<update_tenant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.TenantService.UpdateTenant>.
+Accepts a C<Google::Cloud::Talent::V4::TenantService::UpdateTenantRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::Tenant::Tenant> object.
+
+=item * B<delete_tenant>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.TenantService.DeleteTenant>.
+Accepts a C<Google::Cloud::Talent::V4::TenantService::DeleteTenantRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_tenants>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.TenantService.ListTenants>.
+Accepts a C<Google::Cloud::Talent::V4::TenantService::ListTenantsRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::TenantService::ListTenantsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

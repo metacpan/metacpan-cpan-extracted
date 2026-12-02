@@ -4,6 +4,7 @@ MANIFEST
 LICENSE
 README.md
 lib/RF/LTE/EARFCN.pm
+lib/RF/LTE/EARFCN/Entry.pm
 t/001_load.t
 t/002_table.t
 t/003_tests.t

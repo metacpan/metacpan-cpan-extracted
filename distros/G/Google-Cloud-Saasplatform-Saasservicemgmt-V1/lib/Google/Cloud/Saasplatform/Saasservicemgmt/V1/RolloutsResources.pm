@@ -446,6 +446,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutAction ===
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutAction;
+    use constant {
+        ROLLOUT_ACTION_UNSPECIFIED => 0,
+        ROLLOUT_ACTION_RUN => 1,
+        ROLLOUT_ACTION_PAUSE => 2,
+        ROLLOUT_ACTION_CANCEL => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout ===
@@ -473,7 +484,22 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: delete_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: Rollout::RolloutState
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState;
+    use constant {
+        ROLLOUT_STATE_UNSPECIFIED => 0,
+        ROLLOUT_STATE_RUNNING => 1,
+        ROLLOUT_STATE_PAUSED => 2,
+        ROLLOUT_STATE_SUCCEEDED => 3,
+        ROLLOUT_STATE_FAILED => 4,
+        ROLLOUT_STATE_CANCELLED => 5,
+        ROLLOUT_STATE_WAITING => 6,
+        ROLLOUT_STATE_CANCELLING => 7,
+        ROLLOUT_STATE_RESUMING => 8,
+        ROLLOUT_STATE_PAUSING => 9,
+    };
+}
 our $Rollout_ROLLOUT_STATE_UNSPECIFIED = 0;
 our $Rollout_ROLLOUT_STATE_RUNNING = 1;
 our $Rollout_ROLLOUT_STATE_PAUSED = 2;
@@ -501,7 +527,15 @@ our $Rollout_ROLLOUT_STATE_PAUSING = 9;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: RolloutKind::UpdateUnitKindStrategy
+# Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutKind::UpdateUnitKindStrategy
+{
+    package Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutKind::UpdateUnitKindStrategy;
+    use constant {
+        UPDATE_UNIT_KIND_STRATEGY_UNSPECIFIED => 0,
+        UPDATE_UNIT_KIND_STRATEGY_ON_START => 1,
+        UPDATE_UNIT_KIND_STRATEGY_NEVER => 2,
+    };
+}
 our $RolloutKind_UPDATE_UNIT_KIND_STRATEGY_UNSPECIFIED = 0;
 our $RolloutKind_UPDATE_UNIT_KIND_STRATEGY_ON_START = 1;
 our $RolloutKind_UPDATE_UNIT_KIND_STRATEGY_NEVER = 2;
@@ -562,6 +596,24 @@ Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources - Compiled P
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/saasplatform/saasservicemgmt/v1/rollouts_resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutAction
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutAction> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutAction::ROLLOUT_ACTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutAction::ROLLOUT_ACTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutAction::ROLLOUT_ACTION_RUN> => C<1>
+
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutAction::ROLLOUT_ACTION_PAUSE> => C<2>
+
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutAction::ROLLOUT_ACTION_CANCEL> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -768,29 +820,31 @@ Output only. The timestamp when the resource was marked for deletion
 
 =back
 
-=head3 Enum: Rollout::RolloutState
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState::ROLLOUT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLLOUT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState::ROLLOUT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ROLLOUT_STATE_RUNNING> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState::ROLLOUT_STATE_RUNNING> => C<1>
 
-=item * C<ROLLOUT_STATE_PAUSED> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState::ROLLOUT_STATE_PAUSED> => C<2>
 
-=item * C<ROLLOUT_STATE_SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState::ROLLOUT_STATE_SUCCEEDED> => C<3>
 
-=item * C<ROLLOUT_STATE_FAILED> => C<4>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState::ROLLOUT_STATE_FAILED> => C<4>
 
-=item * C<ROLLOUT_STATE_CANCELLED> => C<5>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState::ROLLOUT_STATE_CANCELLED> => C<5>
 
-=item * C<ROLLOUT_STATE_WAITING> => C<6>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState::ROLLOUT_STATE_WAITING> => C<6>
 
-=item * C<ROLLOUT_STATE_CANCELLING> => C<7>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState::ROLLOUT_STATE_CANCELLING> => C<7>
 
-=item * C<ROLLOUT_STATE_RESUMING> => C<8>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState::ROLLOUT_STATE_RESUMING> => C<8>
 
-=item * C<ROLLOUT_STATE_PAUSING> => C<9>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::Rollout::RolloutState::ROLLOUT_STATE_PAUSING> => C<9>
 
 =back
 
@@ -921,15 +975,17 @@ Changes to a resource made by the service should refresh this value.
 
 =back
 
-=head3 Enum: RolloutKind::UpdateUnitKindStrategy
+=head3 Enum: Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutKind::UpdateUnitKindStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutKind::UpdateUnitKindStrategy> (e.g. C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutKind::UpdateUnitKindStrategy::UPDATE_UNIT_KIND_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<UPDATE_UNIT_KIND_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutKind::UpdateUnitKindStrategy::UPDATE_UNIT_KIND_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<UPDATE_UNIT_KIND_STRATEGY_ON_START> => C<1>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutKind::UpdateUnitKindStrategy::UPDATE_UNIT_KIND_STRATEGY_ON_START> => C<1>
 
-=item * C<UPDATE_UNIT_KIND_STRATEGY_NEVER> => C<2>
+=item * C<Google::Cloud::Saasplatform::Saasservicemgmt::V1::RolloutsResources::RolloutKind::UpdateUnitKindStrategy::UPDATE_UNIT_KIND_STRATEGY_NEVER> => C<2>
 
 =back
 

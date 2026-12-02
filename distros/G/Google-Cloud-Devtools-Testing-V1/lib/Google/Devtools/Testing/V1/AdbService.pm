@@ -148,7 +148,22 @@ EOF
     # Field: properties Type: 11 (.google.devtools.testing.v1.StatusUpdate.PropertiesEntry)
     # Field: features Type: 9 ()
 
-# Enum: StatusUpdate::DeviceState
+# Enum: Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState
+{
+    package Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState;
+    use constant {
+        DEVICE_STATE_UNSPECIFIED => 0,
+        DEVICE => 1,
+        RECOVERY => 2,
+        RESCUE => 3,
+        SIDELOAD => 4,
+        MISSING => 10,
+        OFFLINE => 11,
+        UNAUTHORIZED => 12,
+        AUTHORIZING => 13,
+        CONNECTING => 14,
+    };
+}
 our $StatusUpdate_DEVICE_STATE_UNSPECIFIED = 0;
 our $StatusUpdate_DEVICE = 1;
 our $StatusUpdate_RECOVERY = 2;
@@ -309,29 +324,31 @@ A comma-separated list of "features" that this device supports.
 
 =back
 
-=head3 Enum: StatusUpdate::DeviceState
+=head3 Enum: Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState
+
+Enum values are exposed as constants in C<Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState> (e.g. C<Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState::DEVICE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEVICE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState::DEVICE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<DEVICE> => C<1>
+=item * C<Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState::DEVICE> => C<1>
 
-=item * C<RECOVERY> => C<2>
+=item * C<Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState::RECOVERY> => C<2>
 
-=item * C<RESCUE> => C<3>
+=item * C<Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState::RESCUE> => C<3>
 
-=item * C<SIDELOAD> => C<4>
+=item * C<Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState::SIDELOAD> => C<4>
 
-=item * C<MISSING> => C<10>
+=item * C<Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState::MISSING> => C<10>
 
-=item * C<OFFLINE> => C<11>
+=item * C<Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState::OFFLINE> => C<11>
 
-=item * C<UNAUTHORIZED> => C<12>
+=item * C<Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState::UNAUTHORIZED> => C<12>
 
-=item * C<AUTHORIZING> => C<13>
+=item * C<Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState::AUTHORIZING> => C<13>
 
-=item * C<CONNECTING> => C<14>
+=item * C<Google::Devtools::Testing::V1::AdbService::StatusUpdate::DeviceState::CONNECTING> => C<14>
 
 =back
 

@@ -327,7 +327,17 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: AutoProtectionPolicy::State
+# Enum: Google::Cloud::Backupdr::V1::Autoprotectionpolicy::AutoProtectionPolicy::State
+{
+    package Google::Cloud::Backupdr::V1::Autoprotectionpolicy::AutoProtectionPolicy::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $AutoProtectionPolicy_STATE_UNSPECIFIED = 0;
 our $AutoProtectionPolicy_CREATING = 1;
 our $AutoProtectionPolicy_ACTIVE = 2;
@@ -519,19 +529,21 @@ Output only. The timestamp when the policy was last updated.
 
 =back
 
-=head3 Enum: AutoProtectionPolicy::State
+=head3 Enum: Google::Cloud::Backupdr::V1::Autoprotectionpolicy::AutoProtectionPolicy::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::AutoProtectionPolicy::State> (e.g. C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::AutoProtectionPolicy::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::AutoProtectionPolicy::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::AutoProtectionPolicy::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::AutoProtectionPolicy::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::AutoProtectionPolicy::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Autoprotectionpolicy::AutoProtectionPolicy::State::DELETING> => C<4>
 
 =back
 

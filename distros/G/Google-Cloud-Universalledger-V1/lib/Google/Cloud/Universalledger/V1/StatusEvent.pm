@@ -90,6 +90,20 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Universalledger::V1::StatusEvent::EventType ===
+{
+    package Google::Cloud::Universalledger::V1::StatusEvent::EventType;
+    use constant {
+        EVENT_TYPE_UNSPECIFIED => 0,
+        EVENT_TYPE_RECEIVED => 1,
+        EVENT_TYPE_BROADCASTED => 2,
+        EVENT_TYPE_ORDERED => 3,
+        EVENT_TYPE_EXECUTION_STARTED => 4,
+        EVENT_TYPE_EXECUTION_COMPLETED => 5,
+        EVENT_TYPE_FINALIZED => 6,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Universalledger::V1::StatusEvent::StatusEvent ===
@@ -141,6 +155,30 @@ Google::Cloud::Universalledger::V1::StatusEvent - Compiled Protocol Buffers mess
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/universalledger/v1/status_event.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Universalledger::V1::StatusEvent::EventType
+
+Enum values are exposed as constants in C<Google::Cloud::Universalledger::V1::StatusEvent::EventType> (e.g. C<Google::Cloud::Universalledger::V1::StatusEvent::EventType::EVENT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Universalledger::V1::StatusEvent::EventType::EVENT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Universalledger::V1::StatusEvent::EventType::EVENT_TYPE_RECEIVED> => C<1>
+
+=item * C<Google::Cloud::Universalledger::V1::StatusEvent::EventType::EVENT_TYPE_BROADCASTED> => C<2>
+
+=item * C<Google::Cloud::Universalledger::V1::StatusEvent::EventType::EVENT_TYPE_ORDERED> => C<3>
+
+=item * C<Google::Cloud::Universalledger::V1::StatusEvent::EventType::EVENT_TYPE_EXECUTION_STARTED> => C<4>
+
+=item * C<Google::Cloud::Universalledger::V1::StatusEvent::EventType::EVENT_TYPE_EXECUTION_COMPLETED> => C<5>
+
+=item * C<Google::Cloud::Universalledger::V1::StatusEvent::EventType::EVENT_TYPE_FINALIZED> => C<6>
+
+=back
 
 =head1 MESSAGES
 

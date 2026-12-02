@@ -1376,6 +1376,36 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Backupdr::V1::Backupvault::BackupConfigState ===
+{
+    package Google::Cloud::Backupdr::V1::Backupvault::BackupConfigState;
+    use constant {
+        BACKUP_CONFIG_STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        PASSIVE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Backupdr::V1::Backupvault::BackupView ===
+{
+    package Google::Cloud::Backupdr::V1::Backupvault::BackupView;
+    use constant {
+        BACKUP_VIEW_UNSPECIFIED => 0,
+        BACKUP_VIEW_BASIC => 1,
+        BACKUP_VIEW_FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Backupdr::V1::Backupvault::BackupVaultView ===
+{
+    package Google::Cloud::Backupdr::V1::Backupvault::BackupVaultView;
+    use constant {
+        BACKUP_VAULT_VIEW_UNSPECIFIED => 0,
+        BACKUP_VAULT_VIEW_BASIC => 1,
+        BACKUP_VAULT_VIEW_FULL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Backupdr::V1::Backupvault::BackupVault ===
@@ -1399,12 +1429,31 @@ EOF
     # Field: access_restriction Type: 14 (.google.cloud.backupdr.v1.BackupVault.AccessRestriction)
     # Field: encryption_config Type: 11 (.google.cloud.backupdr.v1.BackupVault.EncryptionConfig)
 
-# Enum: BackupVault::BackupRetentionInheritance
+# Enum: Google::Cloud::Backupdr::V1::Backupvault::BackupVault::BackupRetentionInheritance
+{
+    package Google::Cloud::Backupdr::V1::Backupvault::BackupVault::BackupRetentionInheritance;
+    use constant {
+        BACKUP_RETENTION_INHERITANCE_UNSPECIFIED => 0,
+        INHERIT_VAULT_RETENTION => 1,
+        MATCH_BACKUP_EXPIRE_TIME => 2,
+    };
+}
 our $BackupVault_BACKUP_RETENTION_INHERITANCE_UNSPECIFIED = 0;
 our $BackupVault_INHERIT_VAULT_RETENTION = 1;
 our $BackupVault_MATCH_BACKUP_EXPIRE_TIME = 2;
 
-# Enum: BackupVault::State
+# Enum: Google::Cloud::Backupdr::V1::Backupvault::BackupVault::State
+{
+    package Google::Cloud::Backupdr::V1::Backupvault::BackupVault::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        ERROR => 4,
+        UPDATING => 5,
+    };
+}
 our $BackupVault_STATE_UNSPECIFIED = 0;
 our $BackupVault_CREATING = 1;
 our $BackupVault_ACTIVE = 2;
@@ -1412,7 +1461,17 @@ our $BackupVault_DELETING = 3;
 our $BackupVault_ERROR = 4;
 our $BackupVault_UPDATING = 5;
 
-# Enum: BackupVault::AccessRestriction
+# Enum: Google::Cloud::Backupdr::V1::Backupvault::BackupVault::AccessRestriction
+{
+    package Google::Cloud::Backupdr::V1::Backupvault::BackupVault::AccessRestriction;
+    use constant {
+        ACCESS_RESTRICTION_UNSPECIFIED => 0,
+        WITHIN_PROJECT => 1,
+        WITHIN_ORGANIZATION => 2,
+        UNRESTRICTED => 3,
+        WITHIN_ORG_BUT_UNRESTRICTED_FOR_BA => 4,
+    };
+}
 our $BackupVault_ACCESS_RESTRICTION_UNSPECIFIED = 0;
 our $BackupVault_WITHIN_PROJECT = 1;
 our $BackupVault_WITHIN_ORGANIZATION = 2;
@@ -1435,7 +1494,17 @@ our $BackupVault_WITHIN_ORG_BUT_UNRESTRICTED_FOR_BA = 4;
     # Field: data_source_backup_appliance_application Type: 11 (.google.cloud.backupdr.v1.DataSourceBackupApplianceApplication)
     # Field: backup_blocked_by_vault_access_restriction Type: 8 ()
 
-# Enum: DataSource::State
+# Enum: Google::Cloud::Backupdr::V1::Backupvault::DataSource::State
+{
+    package Google::Cloud::Backupdr::V1::Backupvault::DataSource::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        ERROR => 4,
+    };
+}
 our $DataSource_STATE_UNSPECIFIED = 0;
 our $DataSource_CREATING = 1;
 our $DataSource_ACTIVE = 2;
@@ -1450,7 +1519,17 @@ our $DataSource_ERROR = 4;
     # Field: gcp_backup_config Type: 11 (.google.cloud.backupdr.v1.GcpBackupConfig)
     # Field: backup_appliance_backup_config Type: 11 (.google.cloud.backupdr.v1.BackupApplianceBackupConfig)
 
-# Enum: BackupConfigInfo::LastBackupState
+# Enum: Google::Cloud::Backupdr::V1::Backupvault::BackupConfigInfo::LastBackupState
+{
+    package Google::Cloud::Backupdr::V1::Backupvault::BackupConfigInfo::LastBackupState;
+    use constant {
+        LAST_BACKUP_STATE_UNSPECIFIED => 0,
+        FIRST_BACKUP_PENDING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        PERMISSION_DENIED => 4,
+    };
+}
 our $BackupConfigInfo_LAST_BACKUP_STATE_UNSPECIFIED = 0;
 our $BackupConfigInfo_FIRST_BACKUP_PENDING = 1;
 our $BackupConfigInfo_SUCCEEDED = 2;
@@ -1545,7 +1624,18 @@ our $BackupConfigInfo_PERMISSION_DENIED = 4;
     # Field: kms_key_versions Type: 9 ()
     # Field: verification_summary Type: 11 (.google.cloud.backupdr.v1.VerificationSummary)
 
-# Enum: Backup::State
+# Enum: Google::Cloud::Backupdr::V1::Backupvault::Backup::State
+{
+    package Google::Cloud::Backupdr::V1::Backupvault::Backup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        ERROR => 4,
+        UPLOADING => 5,
+    };
+}
 our $Backup_STATE_UNSPECIFIED = 0;
 our $Backup_CREATING = 1;
 our $Backup_ACTIVE = 2;
@@ -1553,7 +1643,16 @@ our $Backup_DELETING = 3;
 our $Backup_ERROR = 4;
 our $Backup_UPLOADING = 5;
 
-# Enum: Backup::BackupType
+# Enum: Google::Cloud::Backupdr::V1::Backupvault::Backup::BackupType
+{
+    package Google::Cloud::Backupdr::V1::Backupvault::Backup::BackupType;
+    use constant {
+        BACKUP_TYPE_UNSPECIFIED => 0,
+        SCHEDULED => 1,
+        ON_DEMAND => 2,
+        ON_DEMAND_OPERATIONAL => 3,
+    };
+}
 our $Backup_BACKUP_TYPE_UNSPECIFIED = 0;
 our $Backup_SCHEDULED = 1;
 our $Backup_ON_DEMAND = 2;
@@ -1565,7 +1664,15 @@ our $Backup_ON_DEMAND_OPERATIONAL = 3;
     # Field: last_verification_state Type: 14 (.google.cloud.backupdr.v1.VerificationSummary.LastVerificationState)
     # Field: last_verification_execution Type: 9 ()
 
-# Enum: VerificationSummary::LastVerificationState
+# Enum: Google::Cloud::Backupdr::V1::Backupvault::VerificationSummary::LastVerificationState
+{
+    package Google::Cloud::Backupdr::V1::Backupvault::VerificationSummary::LastVerificationState;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+    };
+}
 our $VerificationSummary_STATE_UNSPECIFIED = 0;
 our $VerificationSummary_SUCCEEDED = 1;
 our $VerificationSummary_FAILED = 2;
@@ -1770,6 +1877,50 @@ Auto-generated L<Protobuf> message classes compiled from C<google/cloud/backupdr
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Cloud::Backupdr::V1::Backupvault::BackupConfigState
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupvault::BackupConfigState> (e.g. C<Google::Cloud::Backupdr::V1::Backupvault::BackupConfigState::BACKUP_CONFIG_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupConfigState::BACKUP_CONFIG_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupConfigState::ACTIVE> => C<1>
+
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupConfigState::PASSIVE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Backupdr::V1::Backupvault::BackupView
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupvault::BackupView> (e.g. C<Google::Cloud::Backupdr::V1::Backupvault::BackupView::BACKUP_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupView::BACKUP_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupView::BACKUP_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupView::BACKUP_VIEW_FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Backupdr::V1::Backupvault::BackupVaultView
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupvault::BackupVaultView> (e.g. C<Google::Cloud::Backupdr::V1::Backupvault::BackupVaultView::BACKUP_VAULT_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVaultView::BACKUP_VAULT_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVaultView::BACKUP_VAULT_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVaultView::BACKUP_VAULT_VIEW_FULL> => C<2>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Cloud::Backupdr::V1::Backupvault::BackupVault
@@ -1907,49 +2058,55 @@ Optional. The encryption config of the backup vault.
 
 =back
 
-=head3 Enum: BackupVault::BackupRetentionInheritance
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupvault::BackupVault::BackupRetentionInheritance
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::BackupRetentionInheritance> (e.g. C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::BackupRetentionInheritance::BACKUP_RETENTION_INHERITANCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKUP_RETENTION_INHERITANCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::BackupRetentionInheritance::BACKUP_RETENTION_INHERITANCE_UNSPECIFIED> => C<0>
 
-=item * C<INHERIT_VAULT_RETENTION> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::BackupRetentionInheritance::INHERIT_VAULT_RETENTION> => C<1>
 
-=item * C<MATCH_BACKUP_EXPIRE_TIME> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::BackupRetentionInheritance::MATCH_BACKUP_EXPIRE_TIME> => C<2>
 
 =back
 
-=head3 Enum: BackupVault::State
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupvault::BackupVault::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::State> (e.g. C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::State::DELETING> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::State::ERROR> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::State::UPDATING> => C<5>
 
 =back
 
-=head3 Enum: BackupVault::AccessRestriction
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupvault::BackupVault::AccessRestriction
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::AccessRestriction> (e.g. C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::AccessRestriction::ACCESS_RESTRICTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCESS_RESTRICTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::AccessRestriction::ACCESS_RESTRICTION_UNSPECIFIED> => C<0>
 
-=item * C<WITHIN_PROJECT> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::AccessRestriction::WITHIN_PROJECT> => C<1>
 
-=item * C<WITHIN_ORGANIZATION> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::AccessRestriction::WITHIN_ORGANIZATION> => C<2>
 
-=item * C<UNRESTRICTED> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::AccessRestriction::UNRESTRICTED> => C<3>
 
-=item * C<WITHIN_ORG_BUT_UNRESTRICTED_FOR_BA> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupVault::AccessRestriction::WITHIN_ORG_BUT_UNRESTRICTED_FOR_BA> => C<4>
 
 =back
 
@@ -2055,19 +2212,21 @@ access restriction.
 
 =back
 
-=head3 Enum: DataSource::State
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupvault::DataSource::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupvault::DataSource::State> (e.g. C<Google::Cloud::Backupdr::V1::Backupvault::DataSource::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::DataSource::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::DataSource::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::DataSource::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::DataSource::State::DELETING> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::DataSource::State::ERROR> => C<4>
 
 =back
 
@@ -2115,19 +2274,21 @@ Configuration for an application backed up by a Backup Appliance.
 
 =back
 
-=head3 Enum: BackupConfigInfo::LastBackupState
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupvault::BackupConfigInfo::LastBackupState
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupvault::BackupConfigInfo::LastBackupState> (e.g. C<Google::Cloud::Backupdr::V1::Backupvault::BackupConfigInfo::LastBackupState::LAST_BACKUP_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LAST_BACKUP_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupConfigInfo::LastBackupState::LAST_BACKUP_STATE_UNSPECIFIED> => C<0>
 
-=item * C<FIRST_BACKUP_PENDING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupConfigInfo::LastBackupState::FIRST_BACKUP_PENDING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupConfigInfo::LastBackupState::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupConfigInfo::LastBackupState::FAILED> => C<3>
 
-=item * C<PERMISSION_DENIED> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::BackupConfigInfo::LastBackupState::PERMISSION_DENIED> => C<4>
 
 =back
 
@@ -2647,35 +2808,39 @@ Output only. The restore verification status of the backup.
 
 =back
 
-=head3 Enum: Backup::State
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupvault::Backup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupvault::Backup::State> (e.g. C<Google::Cloud::Backupdr::V1::Backupvault::Backup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::Backup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::Backup::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::Backup::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::Backup::State::DELETING> => C<3>
 
-=item * C<ERROR> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::Backup::State::ERROR> => C<4>
 
-=item * C<UPLOADING> => C<5>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::Backup::State::UPLOADING> => C<5>
 
 =back
 
-=head3 Enum: Backup::BackupType
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupvault::Backup::BackupType
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupvault::Backup::BackupType> (e.g. C<Google::Cloud::Backupdr::V1::Backupvault::Backup::BackupType::BACKUP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKUP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::Backup::BackupType::BACKUP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SCHEDULED> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::Backup::BackupType::SCHEDULED> => C<1>
 
-=item * C<ON_DEMAND> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::Backup::BackupType::ON_DEMAND> => C<2>
 
-=item * C<ON_DEMAND_OPERATIONAL> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::Backup::BackupType::ON_DEMAND_OPERATIONAL> => C<3>
 
 =back
 
@@ -2710,15 +2875,17 @@ Output only. The last verification execution.
 
 =back
 
-=head3 Enum: VerificationSummary::LastVerificationState
+=head3 Enum: Google::Cloud::Backupdr::V1::Backupvault::VerificationSummary::LastVerificationState
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::Backupvault::VerificationSummary::LastVerificationState> (e.g. C<Google::Cloud::Backupdr::V1::Backupvault::VerificationSummary::LastVerificationState::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::VerificationSummary::LastVerificationState::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::VerificationSummary::LastVerificationState::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::Backupvault::VerificationSummary::LastVerificationState::FAILED> => C<2>
 
 =back
 

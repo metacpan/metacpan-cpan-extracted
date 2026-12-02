@@ -45,6 +45,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Vectorsearch::V1::Common::DistanceMetric ===
+{
+    package Google::Cloud::Vectorsearch::V1::Common::DistanceMetric;
+    use constant {
+        DISTANCE_METRIC_UNSPECIFIED => 0,
+        DOT_PRODUCT => 1,
+        COSINE_DISTANCE => 2,
+    };
+}
+
 # Message definitions
 
 1;
@@ -62,6 +72,22 @@ Google::Cloud::Vectorsearch::V1::Common - Compiled Protocol Buffers messages for
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/vectorsearch/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Vectorsearch::V1::Common::DistanceMetric
+
+Enum values are exposed as constants in C<Google::Cloud::Vectorsearch::V1::Common::DistanceMetric> (e.g. C<Google::Cloud::Vectorsearch::V1::Common::DistanceMetric::DISTANCE_METRIC_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Vectorsearch::V1::Common::DistanceMetric::DISTANCE_METRIC_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Vectorsearch::V1::Common::DistanceMetric::DOT_PRODUCT> => C<1>
+
+=item * C<Google::Cloud::Vectorsearch::V1::Common::DistanceMetric::COSINE_DISTANCE> => C<2>
+
+=back
 
 =head1 SEE ALSO
 

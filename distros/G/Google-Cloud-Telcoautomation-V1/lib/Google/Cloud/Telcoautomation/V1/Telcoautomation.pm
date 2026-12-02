@@ -1702,6 +1702,63 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::BlueprintView ===
+{
+    package Google::Cloud::Telcoautomation::V1::Telcoautomation::BlueprintView;
+    use constant {
+        BLUEPRINT_VIEW_UNSPECIFIED => 0,
+        BLUEPRINT_VIEW_BASIC => 1,
+        BLUEPRINT_VIEW_FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentView ===
+{
+    package Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentView;
+    use constant {
+        DEPLOYMENT_VIEW_UNSPECIFIED => 0,
+        DEPLOYMENT_VIEW_BASIC => 1,
+        DEPLOYMENT_VIEW_FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::ResourceType ===
+{
+    package Google::Cloud::Telcoautomation::V1::Telcoautomation::ResourceType;
+    use constant {
+        RESOURCE_TYPE_UNSPECIFIED => 0,
+        NF_DEPLOY_RESOURCE => 1,
+        DEPLOYMENT_RESOURCE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::Status ===
+{
+    package Google::Cloud::Telcoautomation::V1::Telcoautomation::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        STATUS_IN_PROGRESS => 1,
+        STATUS_ACTIVE => 2,
+        STATUS_FAILED => 3,
+        STATUS_DELETING => 4,
+        STATUS_DELETED => 5,
+        STATUS_PEERING => 10,
+        STATUS_NOT_APPLICABLE => 11,
+    };
+}
+
+# === Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentLevel ===
+{
+    package Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentLevel;
+    use constant {
+        DEPLOYMENT_LEVEL_UNSPECIFIED => 0,
+        HYDRATION => 1,
+        SINGLE_DEPLOYMENT => 2,
+        MULTI_DEPLOYMENT => 3,
+        WORKLOAD_CLUSTER_DEPLOYMENT => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Telcoautomation::V1::Telcoautomation::OrchestrationCluster ===
@@ -1714,7 +1771,17 @@ EOF
     # Field: tna_version Type: 9 ()
     # Field: state Type: 14 (.google.cloud.telcoautomation.v1.OrchestrationCluster.State)
 
-# Enum: OrchestrationCluster::State
+# Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::OrchestrationCluster::State
+{
+    package Google::Cloud::Telcoautomation::V1::Telcoautomation::OrchestrationCluster::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        FAILED => 4,
+    };
+}
 our $OrchestrationCluster_STATE_UNSPECIFIED = 0;
 our $OrchestrationCluster_CREATING = 1;
 our $OrchestrationCluster_ACTIVE = 2;
@@ -1732,14 +1799,32 @@ our $OrchestrationCluster_FAILED = 4;
     # Field: state Type: 14 (.google.cloud.telcoautomation.v1.EdgeSlm.State)
     # Field: workload_cluster_type Type: 14 (.google.cloud.telcoautomation.v1.EdgeSlm.WorkloadClusterType)
 
-# Enum: EdgeSlm::State
+# Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::State
+{
+    package Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        FAILED => 4,
+    };
+}
 our $EdgeSlm_STATE_UNSPECIFIED = 0;
 our $EdgeSlm_CREATING = 1;
 our $EdgeSlm_ACTIVE = 2;
 our $EdgeSlm_DELETING = 3;
 our $EdgeSlm_FAILED = 4;
 
-# Enum: EdgeSlm::WorkloadClusterType
+# Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::WorkloadClusterType
+{
+    package Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::WorkloadClusterType;
+    use constant {
+        WORKLOAD_CLUSTER_TYPE_UNSPECIFIED => 0,
+        GDCE => 1,
+        GKE => 2,
+    };
+}
 our $EdgeSlm_WORKLOAD_CLUSTER_TYPE_UNSPECIFIED = 0;
 our $EdgeSlm_GDCE = 1;
 our $EdgeSlm_GKE = 2;
@@ -1761,7 +1846,16 @@ our $EdgeSlm_GKE = 2;
     # Field: deployment_level Type: 14 (.google.cloud.telcoautomation.v1.DeploymentLevel)
     # Field: rollback_support Type: 8 ()
 
-# Enum: Blueprint::ApprovalState
+# Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint::ApprovalState
+{
+    package Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint::ApprovalState;
+    use constant {
+        APPROVAL_STATE_UNSPECIFIED => 0,
+        DRAFT => 1,
+        PROPOSED => 2,
+        APPROVED => 3,
+    };
+}
 our $Blueprint_APPROVAL_STATE_UNSPECIFIED = 0;
 our $Blueprint_DRAFT = 1;
 our $Blueprint_PROPOSED = 2;
@@ -1794,7 +1888,16 @@ our $Blueprint_APPROVED = 3;
     # Field: deployment_level Type: 14 (.google.cloud.telcoautomation.v1.DeploymentLevel)
     # Field: rollback_support Type: 8 ()
 
-# Enum: Deployment::State
+# Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment::State
+{
+    package Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        DRAFT => 1,
+        APPLIED => 2,
+        DELETING => 3,
+    };
+}
 our $Deployment_STATE_UNSPECIFIED = 0;
 our $Deployment_DRAFT = 1;
 our $Deployment_APPLIED = 2;
@@ -1807,7 +1910,15 @@ our $Deployment_DELETING = 3;
     # Field: files Type: 11 (.google.cloud.telcoautomation.v1.File)
     # Field: workload_cluster Type: 9 ()
 
-# Enum: HydratedDeployment::State
+# Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::HydratedDeployment::State
+{
+    package Google::Cloud::Telcoautomation::V1::Telcoautomation::HydratedDeployment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        DRAFT => 1,
+        APPLIED => 2,
+    };
+}
 our $HydratedDeployment_STATE_UNSPECIFIED = 0;
 our $HydratedDeployment_DRAFT = 1;
 our $HydratedDeployment_APPLIED = 2;
@@ -2156,22 +2267,6 @@ our $HydratedDeployment_APPLIED = 2;
 
 # === Service Client: Google::Cloud::Telcoautomation::V1::Telcoautomation::TelcoAutomationClient ===
 package Google::Cloud::Telcoautomation::V1::Telcoautomation::TelcoAutomationClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Telcoautomation::V1::Telcoautomation::TelcoAutomationClient
-
-Client stub representing the remote C<TelcoAutomation> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<telcoautomation.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2691,11 +2786,298 @@ Google::Cloud::Telcoautomation::V1::Telcoautomation - Compiled Protocol Buffers 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Telcoautomation::V1::Telcoautomation::TelcoAutomationClient->new();
+    my $resp   = $client->list_orchestration_clusters($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/telcoautomation/v1/telcoautomation.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Telcoautomation::V1::Telcoautomation::TelcoAutomationClient
+
+gRPC client stub for C<google.cloud.telcoautomation.v1.TelcoAutomation> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Telcoautomation::V1::Telcoautomation::TelcoAutomationClient->new(
+        target      => 'telcoautomation.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_orchestration_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ListOrchestrationClusters>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListOrchestrationClustersRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListOrchestrationClustersResponse> object.
+
+=item * B<get_orchestration_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.GetOrchestrationCluster>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::GetOrchestrationClusterRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::OrchestrationCluster> object.
+
+=item * B<create_orchestration_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.CreateOrchestrationCluster>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::CreateOrchestrationClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_orchestration_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.DeleteOrchestrationCluster>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeleteOrchestrationClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_edge_slms>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ListEdgeSlms>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListEdgeSlmsRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListEdgeSlmsResponse> object.
+
+=item * B<get_edge_slm>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.GetEdgeSlm>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::GetEdgeSlmRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm> object.
+
+=item * B<create_edge_slm>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.CreateEdgeSlm>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::CreateEdgeSlmRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_edge_slm>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.DeleteEdgeSlm>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeleteEdgeSlmRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_blueprint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.CreateBlueprint>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::CreateBlueprintRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint> object.
+
+=item * B<update_blueprint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.UpdateBlueprint>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::UpdateBlueprintRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint> object.
+
+=item * B<get_blueprint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.GetBlueprint>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::GetBlueprintRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint> object.
+
+=item * B<delete_blueprint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.DeleteBlueprint>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeleteBlueprintRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_blueprints>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ListBlueprints>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListBlueprintsRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListBlueprintsResponse> object.
+
+=item * B<approve_blueprint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ApproveBlueprint>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ApproveBlueprintRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint> object.
+
+=item * B<propose_blueprint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ProposeBlueprint>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ProposeBlueprintRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint> object.
+
+=item * B<reject_blueprint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.RejectBlueprint>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::RejectBlueprintRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint> object.
+
+=item * B<list_blueprint_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ListBlueprintRevisions>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListBlueprintRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListBlueprintRevisionsResponse> object.
+
+=item * B<search_blueprint_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.SearchBlueprintRevisions>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::SearchBlueprintRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::SearchBlueprintRevisionsResponse> object.
+
+=item * B<search_deployment_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.SearchDeploymentRevisions>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::SearchDeploymentRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::SearchDeploymentRevisionsResponse> object.
+
+=item * B<discard_blueprint_changes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.DiscardBlueprintChanges>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DiscardBlueprintChangesRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DiscardBlueprintChangesResponse> object.
+
+=item * B<list_public_blueprints>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ListPublicBlueprints>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListPublicBlueprintsRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListPublicBlueprintsResponse> object.
+
+=item * B<get_public_blueprint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.GetPublicBlueprint>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::GetPublicBlueprintRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::PublicBlueprint> object.
+
+=item * B<create_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.CreateDeployment>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::CreateDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment> object.
+
+=item * B<update_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.UpdateDeployment>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::UpdateDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment> object.
+
+=item * B<get_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.GetDeployment>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::GetDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment> object.
+
+=item * B<remove_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.RemoveDeployment>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::RemoveDeploymentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ListDeployments>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListDeploymentsResponse> object.
+
+=item * B<list_deployment_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ListDeploymentRevisions>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListDeploymentRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListDeploymentRevisionsResponse> object.
+
+=item * B<discard_deployment_changes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.DiscardDeploymentChanges>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DiscardDeploymentChangesRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DiscardDeploymentChangesResponse> object.
+
+=item * B<apply_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ApplyDeployment>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ApplyDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment> object.
+
+=item * B<compute_deployment_status>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ComputeDeploymentStatus>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ComputeDeploymentStatusRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ComputeDeploymentStatusResponse> object.
+
+=item * B<rollback_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.RollbackDeployment>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::RollbackDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment> object.
+
+=item * B<get_hydrated_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.GetHydratedDeployment>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::GetHydratedDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::HydratedDeployment> object.
+
+=item * B<list_hydrated_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ListHydratedDeployments>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListHydratedDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ListHydratedDeploymentsResponse> object.
+
+=item * B<update_hydrated_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.UpdateHydratedDeployment>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::UpdateHydratedDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::HydratedDeployment> object.
+
+=item * B<apply_hydrated_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.telcoautomation.v1.TelcoAutomation.ApplyHydratedDeployment>.
+Accepts a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ApplyHydratedDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Telcoautomation::V1::Telcoautomation::HydratedDeployment> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Telcoautomation::V1::Telcoautomation::BlueprintView
+
+Enum values are exposed as constants in C<Google::Cloud::Telcoautomation::V1::Telcoautomation::BlueprintView> (e.g. C<Google::Cloud::Telcoautomation::V1::Telcoautomation::BlueprintView::BLUEPRINT_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::BlueprintView::BLUEPRINT_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::BlueprintView::BLUEPRINT_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::BlueprintView::BLUEPRINT_VIEW_FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentView
+
+Enum values are exposed as constants in C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentView> (e.g. C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentView::DEPLOYMENT_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentView::DEPLOYMENT_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentView::DEPLOYMENT_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentView::DEPLOYMENT_VIEW_FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Telcoautomation::V1::Telcoautomation::ResourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ResourceType> (e.g. C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ResourceType::RESOURCE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ResourceType::RESOURCE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ResourceType::NF_DEPLOY_RESOURCE> => C<1>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::ResourceType::DEPLOYMENT_RESOURCE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Telcoautomation::V1::Telcoautomation::Status
+
+Enum values are exposed as constants in C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Status> (e.g. C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Status::STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Status::STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Status::STATUS_IN_PROGRESS> => C<1>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Status::STATUS_ACTIVE> => C<2>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Status::STATUS_FAILED> => C<3>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Status::STATUS_DELETING> => C<4>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Status::STATUS_DELETED> => C<5>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Status::STATUS_PEERING> => C<10>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Status::STATUS_NOT_APPLICABLE> => C<11>
+
+=back
+
+=head2 Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentLevel> (e.g. C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentLevel::DEPLOYMENT_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentLevel::DEPLOYMENT_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentLevel::HYDRATION> => C<1>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentLevel::SINGLE_DEPLOYMENT> => C<2>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentLevel::MULTI_DEPLOYMENT> => C<3>
+
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::DeploymentLevel::WORKLOAD_CLUSTER_DEPLOYMENT> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -2755,19 +3137,21 @@ Output only. State of the Orchestration Cluster.
 
 =back
 
-=head3 Enum: OrchestrationCluster::State
+=head3 Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::OrchestrationCluster::State
+
+Enum values are exposed as constants in C<Google::Cloud::Telcoautomation::V1::Telcoautomation::OrchestrationCluster::State> (e.g. C<Google::Cloud::Telcoautomation::V1::Telcoautomation::OrchestrationCluster::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::OrchestrationCluster::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::OrchestrationCluster::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::OrchestrationCluster::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::OrchestrationCluster::State::DELETING> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::OrchestrationCluster::State::FAILED> => C<4>
 
 =back
 
@@ -2837,31 +3221,35 @@ created.
 
 =back
 
-=head3 Enum: EdgeSlm::State
+=head3 Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::State
+
+Enum values are exposed as constants in C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::State> (e.g. C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::State::DELETING> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::State::FAILED> => C<4>
 
 =back
 
-=head3 Enum: EdgeSlm::WorkloadClusterType
+=head3 Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::WorkloadClusterType
+
+Enum values are exposed as constants in C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::WorkloadClusterType> (e.g. C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::WorkloadClusterType::WORKLOAD_CLUSTER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WORKLOAD_CLUSTER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::WorkloadClusterType::WORKLOAD_CLUSTER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GDCE> => C<1>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::WorkloadClusterType::GDCE> => C<1>
 
-=item * C<GKE> => C<2>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::EdgeSlm::WorkloadClusterType::GKE> => C<2>
 
 =back
 
@@ -2978,17 +3366,19 @@ rolled back.
 
 =back
 
-=head3 Enum: Blueprint::ApprovalState
+=head3 Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint::ApprovalState
+
+Enum values are exposed as constants in C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint::ApprovalState> (e.g. C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint::ApprovalState::APPROVAL_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<APPROVAL_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint::ApprovalState::APPROVAL_STATE_UNSPECIFIED> => C<0>
 
-=item * C<DRAFT> => C<1>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint::ApprovalState::DRAFT> => C<1>
 
-=item * C<PROPOSED> => C<2>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint::ApprovalState::PROPOSED> => C<2>
 
-=item * C<APPROVED> => C<3>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Blueprint::ApprovalState::APPROVED> => C<3>
 
 =back
 
@@ -3163,17 +3553,19 @@ public blueprint.
 
 =back
 
-=head3 Enum: Deployment::State
+=head3 Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment::State> (e.g. C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<DRAFT> => C<1>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment::State::DRAFT> => C<1>
 
-=item * C<APPLIED> => C<2>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment::State::APPLIED> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::Deployment::State::DELETING> => C<3>
 
 =back
 
@@ -3218,15 +3610,17 @@ hydrated deployment will be deployed on.
 
 =back
 
-=head3 Enum: HydratedDeployment::State
+=head3 Enum: Google::Cloud::Telcoautomation::V1::Telcoautomation::HydratedDeployment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Telcoautomation::V1::Telcoautomation::HydratedDeployment::State> (e.g. C<Google::Cloud::Telcoautomation::V1::Telcoautomation::HydratedDeployment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::HydratedDeployment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<DRAFT> => C<1>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::HydratedDeployment::State::DRAFT> => C<1>
 
-=item * C<APPLIED> => C<2>
+=item * C<Google::Cloud::Telcoautomation::V1::Telcoautomation::HydratedDeployment::State::APPLIED> => C<2>
 
 =back
 

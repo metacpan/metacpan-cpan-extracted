@@ -4,7 +4,7 @@ use warnings;
 use PPI;
 use Scalar::Util 'refaddr';
 use Exporter 'import';
-our $VERSION = '0.10';
+our $VERSION = '0.12';
 our @EXPORT_OK = qw(
     process process_deps minify_file name_gen needs_space
     module_deps collect_bundle_globals
@@ -444,26 +444,23 @@ sub _minify_doc {
             do { $short = name_gen($counter++) } while $KEEP{$short} || $reserved->{$short};
             $rename{$name} = $short;
         }
-        # Pass 1d: rewrite interpolated variable names inside strings so they
-        # keep agreeing with the renames applied to symbols in Pass 2.
-        _rewrite_names_in_strings($doc, \%rename, $gmap, $glex, $mods)
-            if $rename_vars || $gmap || ($mods && $mods->{pkgs});
-        # Pass 1d': rewrite variables interpolated inside regex pattern /
-        # replacement text (m/.../, s/.../.../, qr(...)) the same way, so a
-        # qr/\Q$query\E/i built from a now-short lexical still matches what the
-        # code references, and bundle globals ($gmap) interpolated in patterns
-        # follow their renames too.  Code regions ((?{ ... }), s///e
-        # replacements) are exempted in Pass 1a and never touched here.
-        _rewrite_names_in_regexes($doc, \%rename, $gmap, $glex, $mods);
     }
-    # Module-prefix rewrite only (no variable renames): when variable
-    # renaming is off but namespaces move, interpolated fully-qualified
-    # globals in strings ("$App::Saisons::VERSION") and readlines must still
-    # follow the module rename.  Without rename_vars no my-variable map is
-    # built, so this can never per-token-rename a scalar.
-    if (!$rename_vars && $mods && $mods->{pkgs}) {
-        _rewrite_names_in_strings($doc, {}, undef, undef, $mods);
-    }
+    # Pass 1d: rewrite interpolated variable names inside strings so they
+    # keep agreeing with the renames applied to symbols in Pass 2.  This runs
+    # even when this file's own variables are not renamed (rename_vars off,
+    # fatlib_verbatim): Pass 2 still applies the bundle map ($gmap) to the
+    # symbols, so interpolated reads must follow or a renamed `our`
+    # declaration leaves them reading an empty variable.
+    _rewrite_names_in_strings($doc, \%rename, $gmap, $glex, $mods)
+        if %rename || ($gmap && %$gmap) || ($mods && $mods->{pkgs});
+    # Pass 1d': rewrite variables interpolated inside regex pattern /
+    # replacement text (m/.../, s/.../.../, qr(...)) the same way, so a
+    # qr/\Q$query\E/i built from a now-short lexical still matches what the
+    # code references, and bundle globals ($gmap) interpolated in patterns
+    # follow their renames too.  Code regions ((?{ ... }), s///e
+    # replacements) are exempted in Pass 1a and never touched here.
+    _rewrite_names_in_regexes($doc, \%rename, $gmap, $glex, $mods)
+        if %rename || ($gmap && %$gmap);
 
     my %submap;        # method/sub name -> short name
     %submap = %{ _build_sub_map($doc, $gs, $rename_subs, $rename_exports) };
@@ -622,12 +619,142 @@ sub _reserve_names {
     return \%reserved;
 }
 
+# Sub-rename safety: a name defined inside the bundle may also belong to code
+# outside it (a bundled `sub croak` vs Carp::croak, a bundled `sub canonpath`
+# vs File::Spec->canonpath).  The rename map is name-global, so one reference
+# that reaches outside poisons every rename of that name.  One token walk
+# records the evidence needed to decide:
+#   $defs:     package => { name => 1 } for `sub name`, `sub Pkg::name` and
+#              code-installing glob assignments
+#   $sites:    [ kind, package-or-class, name ]
+#       qual    Foo::name(...) and &Foo::name — resolves in Foo
+#       method  Foo->name — a literal class receiver; a dynamic receiver
+#               ($obj->name) is undecidable and keeps today's rename
+#       import  `use Foo qw(name)` — name lives in Foo
+#       unqual  name(...) in package P — resolves to P's own or imported sub
+#   $protocol: names a bundle-internal export table or can()/DOES() site
+#              mentions (only collected with rename_exports; without it those
+#              words freeze the name through the in-string scan anyway)
+#   $pkgs:     packages declared by `package` statements (optional)
+sub _collect_sub_sites {
+    my ($doc, $defs, $sites, $protocol, $rexport, $pkgs) = @_;
+    my $cur_pkg = 'main';
+    my $tok = $doc->first_token;
+    while ($tok) {
+        my $r = ref($tok);
+        if ($r eq 'PPI::Token::Word') {
+            my $c = $tok->content;
+            if ($c eq 'package' && $tok->statement
+                && $tok->statement->isa('PPI::Statement::Package')) {
+                $cur_pkg = $tok->statement->namespace;
+                $pkgs->{$cur_pkg} = 1 if $pkgs && defined $cur_pkg && length $cur_pkg;
+            } elsif ($c eq 'sub') {
+                my $next = $tok->snext_sibling;
+                if ($next && $next->isa('PPI::Token::Word')) {
+                    my $n = $next->content;
+                    my $pkg = $n =~ s/^(.*)::// ? $1 : $cur_pkg;
+                    $defs->{$pkg}{$n} = 1;
+                }
+            } else {
+                _record_word_site($tok, $cur_pkg, $sites);
+            }
+        } elsif ($r eq 'PPI::Token::Symbol') {
+            my $c = $tok->content;
+            if ($c =~ /^\*((?:[A-Za-z_]\w*::)*)([A-Za-z_]\w*)$/) {
+                my ($q, $n) = ($1, $2);
+                if ((_glob_assign_kind($tok) // '') eq 'code') {
+                    $defs->{ length $q ? substr($q, 0, -2) : $cur_pkg }{$n} = 1;
+                }
+            } elsif ($c =~ /^&((?:[A-Za-z_]\w*::)+)([A-Za-z_]\w*)$/) {
+                push @$sites, ['qual', substr($1, 0, -2), $2];
+            } elsif ($c =~ /^&([A-Za-z_]\w*)$/) {
+                push @$sites, ['unqual', $cur_pkg, $1];
+            }
+        } elsif ($rexport && $protocol
+              && $r =~ /^PPI::Token::(?:Quote::(?:Single|Double|Literal)|QuoteLike::Words)$/
+              && _protocol_site($tok)) {
+            my $st = $tok->statement;
+            if ($st && $st->isa('PPI::Statement::Include')) {
+                my $mod = $st->module;
+                if (defined $mod && length $mod) {
+                    my $str = $tok->content;
+                    while ($str =~ /\b([A-Za-z_]\w*)\b/g) {
+                        push @$sites, ['import', $mod, $1];
+                    }
+                }
+            } else {
+                my $str = $tok->content;
+                while ($str =~ /\b([A-Za-z_]\w*)\b/g) { $protocol->{$1} = 1 }
+            }
+        }
+        $tok = $tok->next_token;
+    }
+}
+
+# One bare Word as call-site evidence for _collect_sub_sites.  Words that are
+# not sub references — keywords, hash keys, `=>`-quoted words, subscripts,
+# use/require/package statements, method names after `->` (their literal
+# receivers are recorded instead), words followed by `:` (labels, ternary
+# branches) — leave no evidence; missing evidence permits the rename, which is
+# today's behavior, so only clear call shapes are recorded.
+sub _record_word_site {
+    my ($tok, $cur_pkg, $sites) = @_;
+    my $c = $tok->content;
+    return if $PERL_WORDS{$c} || $KEEP{$c};
+    my $st = $tok->statement;
+    return if $st && ($st->isa('PPI::Statement::Include')
+                   || $st->isa('PPI::Statement::Package'));
+    return if $tok->parent && $tok->parent->isa('PPI::Structure::Subscript');
+    my $prev = _prev_sig_sib($tok);
+    return if $prev && ($prev->content eq '->' || $prev->content eq 'sub');
+    my $next = _next_sig_sib($tok);
+    if ($next && $next->isa('PPI::Token::Operator') && $next->content eq '->') {
+        # Literal receiver: record the method against the class.
+        my $meth = _next_sig_sib($next);
+        if ($meth && $meth->isa('PPI::Token::Word') && $meth->content =~ /^[A-Za-z_]\w*$/) {
+            push @$sites, ['method', $c, $meth->content];
+        }
+        return;
+    }
+    return if $next && $next->isa('PPI::Token::Operator')
+            && ($next->content eq '=>' || $next->content eq ':');
+    if ($c =~ /^((?:[A-Za-z_]\w*::)+)([A-Za-z_]\w*)$/) {
+        push @$sites, ['qual', substr($1, 0, -2), $2];
+    } elsif ($c =~ /^[A-Za-z_]\w*$/) {
+        push @$sites, ['unqual', $cur_pkg, $c];
+    }
+}
+
+# The set of sub names the evidence forbids renaming: a qualified or
+# literal-class reference into a package outside $pkgs, an import from a
+# module outside $pkgs, or an unqualified call in a package that neither
+# defines the name nor sees it through the bundle's export protocol.
+sub _sub_freeze_set {
+    my ($defs, $sites, $pkgs, $protocol) = @_;
+    my %prot = %{ $protocol || {} };
+    for my $s (@$sites) {
+        $prot{ $s->[2] } = 1 if $s->[0] eq 'import' && $pkgs->{ $s->[1] };
+    }
+    my %frozen;
+    for my $s (@$sites) {
+        my ($kind, $where, $name) = @$s;
+        if ($kind eq 'unqual') {
+            $frozen{$name} = 1
+                unless ($defs->{$where} && $defs->{$where}{$name}) || $prot{$name};
+        } else {    # qual / method / import: $where must be a bundled package
+            $frozen{$name} = 1 unless $pkgs->{$where};
+        }
+    }
+    return \%frozen;
+}
+
 # Pass 1e: build the method/sub rename map.  With a bundle-wide global_subs
 # map ($gs) that map is authoritative; otherwise a name is eligible only if
 # it never appears inside a stringy/regex token (dispatch by string —
 # can(), q{...}, "$t->format" interpolation — would silently bypass the
-# rename), then assigned a short name that collides with no word that
-# survives in the output.  Returns a hashref (possibly empty).
+# rename), never provably resolves outside the file (_sub_freeze_set), then
+# assigned a short name that collides with no word that survives in the
+# output.  Returns a hashref (possibly empty).
 sub _build_sub_map {
     my ($doc, $gs, $rename_subs, $rename_exports) = @_;
     my %submap;
@@ -660,13 +787,18 @@ sub _build_sub_map {
             }
             $tok = $tok->next_token;
         }
+        my (%defs, @sites, %protocol, %file_pkgs);
+        _collect_sub_sites($doc, \%defs, \@sites, \%protocol,
+                           $rename_exports, \%file_pkgs);
+        my $frozen = _sub_freeze_set(\%defs, \@sites, \%file_pkgs, \%protocol);
         my @sub_names;
         $tok = $doc->first_token;
         while ($tok) {
             if (ref($tok) eq 'PPI::Token::Word' && $tok->content eq 'sub') {
                 my $next = $tok->snext_sibling;
                 if ($next && $next->isa('PPI::Token::Word')
-                    && _sub_eligible($next->content, \%in_string_word)) {
+                    && _sub_eligible($next->content, \%in_string_word)
+                    && !$frozen->{$next->content}) {
                     push @sub_names, $next->content;
                 }
             }
@@ -1286,15 +1418,34 @@ sub _rewrite_regex_text {
                 }
                 my $ws = $i;
                 while ($i < $n && substr($s, $i, 1) =~ /[A-Za-z0-9_]/) { $i++ }
+                # Qualified reads ($Pkg::name) follow their package's bundle
+                # renames exactly like the symbol pass does.
+                while (substr($s, $i, 2) eq '::'
+                    && substr($s, $i + 2, 1) =~ /[A-Za-z_]/) {
+                    $i += 2;
+                    $i++ while $i < $n && substr($s, $i, 1) =~ /[A-Za-z0-9_]/;
+                }
                 my $w = substr($s, $ws, $i - $ws);
                 $i++ if $braced && substr($s, $i, 1) eq '}';
-                if (length $w) {
-                    my $nn = _string_new_name($pkg, $gmap, $glex, $rename, $w, $mods);
-                    if (defined $nn && $nn ne $w) {
-                        $d .= $sig . ($braced ? '{' : '') . $nn . ($braced ? '}' : '');
-                    } else {
-                        $d .= substr($s, $start, $i - $start);
+                my $nn;
+                if ($w =~ /^(.*)::([^:]+)$/) {
+                    # Qualified read: keep the qualifier (following the module
+                    # rename) and rename the base like the symbol pass does.
+                    my ($qual, $base) = ($1, $2);
+                    my $rq = ($mods && $mods->{pkgs})
+                        ? rename_module_name($qual, $mods) : $qual;
+                    my $short;
+                    for my $k ($qual, $rq) {
+                        $short = $gmap->{$k}{$base}, last
+                            if $gmap && exists $gmap->{$k} && $gmap->{$k}{$base};
                     }
+                    if (defined $short)   { $nn = "${rq}::$short" }
+                    elsif ($rq ne $qual)  { $nn = "${rq}::$base" }
+                } elsif (length $w) {
+                    $nn = _string_new_name($pkg, $gmap, $glex, $rename, $w, $mods);
+                }
+                if (defined $nn && $nn ne $w) {
+                    $d .= $sig . ($braced ? '{' : '') . $nn . ($braced ? '}' : '');
                 } else {
                     $d .= substr($s, $start, $i - $start);
                 }
@@ -1576,7 +1727,7 @@ sub collect_bundle_globals {
     if (ref $args[-1] eq 'HASH') { %opts = %{ pop @args } }
     my @sources = @args;
     my (%globals, %lexicals, %in_string, %in_string_word, %subs, %words, %pkgs,
-        %data_globs, %xs_pkgs, %mod_in_string);
+        %data_globs, %xs_pkgs, %mod_in_string, %sub_defs, @sub_sites, %sub_protocol);
     for my $src (@sources) {
         next unless defined $src;
         my $doc = PPI::Document->new(\$src) or next;
@@ -1584,8 +1735,14 @@ sub collect_bundle_globals {
                                     \%in_string_word, \%subs, \%words, \%pkgs,
                                     \%data_globs, $opts{rename_exports},
                                     \%mod_in_string);
+        _collect_sub_sites($doc, \%sub_defs, \@sub_sites, \%sub_protocol,
+                           $opts{rename_exports});
         $xs_pkgs{$_} = 1 for _xs_packages($doc);
     }
+    # Freeze sub names whose references can resolve outside the bundle
+    # (decided against the full pre-prune package list: XS packages are still
+    # bundled code).
+    my $sub_frozen = _sub_freeze_set(\%sub_defs, \@sub_sites, \%pkgs, \%sub_protocol);
     # An XS module finds its compiled code by package name, so it and every
     # package under it keep their names.
     for my $p (keys %pkgs) {
@@ -1613,6 +1770,7 @@ sub collect_bundle_globals {
     for my $name (sort keys %subs) {
         next unless _sub_eligible($name, \%in_string_word);
         next if $data_globs{$name};
+        next if $sub_frozen->{$name};
         my $short;
         do { $short = name_gen($scounter++) } while _sub_short_taken($short, \%words);
         $subs_map{$name} = $short;
@@ -1834,7 +1992,7 @@ App::SlimPacker::Minify - PPI-based Perl source minifier and bundle-aware renami
 
 =head1 VERSION
 
-Version 0.10
+Version 0.12
 
 =head1 SYNOPSIS
 

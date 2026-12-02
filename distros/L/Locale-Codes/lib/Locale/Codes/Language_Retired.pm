@@ -3,7 +3,7 @@ Locale::Codes::Language_Retired;
 
 # This file was automatically generated.  Any changes to this file will
 # be lost the next time 'deprecate_codes' is run.
-#    Generated on: Tue Sep  1 12:14:09 EDT 2026
+#    Generated on: Tue Dec  1 14:12:56 EST 2026
 
 use strict;
 require 5.006;
@@ -11,7 +11,7 @@ use warnings;
 use utf8;
 
 our($VERSION);
-$VERSION='3.91';
+$VERSION='3.92';
 
 $Locale::Codes::Retired{'language'}{'alpha-2'}{'code'} = {
    q(bh) => q(Bihari languages),
@@ -263,6 +263,7 @@ $Locale::Codes::Retired{'language'}{'alpha-2'}{'name'} = {
    q(greenlandic) => [ q(kl), q(Greenlandic) ],
    q(interlingua) => [ q(ia), q(Interlingua) ],
    q(interlingua (international auxiliary language association)) => [ q(ia), q(Interlingua (International Auxiliary Language Association)) ],
+   q(inuktitut) => [ q(iu), q(Inuktitut) ],
    q(inupiak) => [ q(ik), q(Inupiak) ],
    q(khmer) => [ q(km), q(Khmer) ],
    q(kirundi) => [ q(rn), q(Kirundi) ],
@@ -311,6 +312,7 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(=/hua) => [ q(huc), q(=/Hua) ],
    q(=/kx'au//'ein) => [ q(aue), q(=/Kx'au//'ein) ],
    q(a'tong) => [ q(aot), q(A'tong) ],
+   q(abaga) => [ q(abg), q(Abaga) ],
    q(adabe) => [ q(adb), q(Adabe) ],
    q(adap) => [ q(adp), q(Adap) ],
    q(aghu tharnggalu) => [ q(ggr), q(Aghu Tharnggalu) ],
@@ -324,7 +326,9 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(aromanian) => [ q(rup), q(Aromanian) ],
    q(asas) => [ q(asd), q(Asas) ],
    q(assan) => [ q(xss), q(Assan) ],
+   q(atemble) => [ q(ate), q(Atemble) ],
    q(atong) => [ q(ato), q(Atong) ],
+   q(australian aborigines sign language) => [ q(asw), q(Australian Aborigines Sign Language) ],
    q(australian sign language) => [ q(asf), q(Australian Sign Language) ],
    q(ayi (china)) => [ q(ayx), q(Ayi (China)) ],
    q(babalia creole arabic) => [ q(bbz), q(Babalia Creole Arabic) ],
@@ -386,6 +390,7 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(darling) => [ q(drl), q(Darling) ],
    q(daza) => [ q(dzd), q(Daza) ],
    q(degaru) => [ q(dgu), q(Degaru) ],
+   q(degenan) => [ q(dge), q(Degenan) ],
    q(dek) => [ q(dek), q(Dek) ],
    q(dhangu) => [ q(dhg), q(Dhangu) ],
    q(dhanwar (india)) => [ q(dha), q(Dhanwar (India)) ],
@@ -489,6 +494,7 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(kol) => [ q(ekl), q(Kol) ],
    q(kolum so dogon) => [ q(dkl), q(Kolum So Dogon) ],
    q(konkani) => [ q(kok), q(Konkani) ],
+   q(korak) => [ q(koz), q(Korak) ],
    q(korop) => [ q(krp), q(Korop) ],
    q(kota marudu tinagas) => [ q(ktr), q(Kota Marudu Tinagas) ],
    q(krim) => [ q(krm), q(Krim) ],
@@ -509,6 +515,7 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(lamam) => [ q(lmm), q(Lamam) ],
    q(lamet) => [ q(lbn), q(Lamet) ],
    q(lamu-lamu) => [ q(lby), q(Lamu-Lamu) ],
+   q(langam) => [ q(lnm), q(Langam) ],
    q(langi) => [ q(lag), q(Langi) ],
    q(lango (sudan)) => [ q(lno), q(Lango (Sudan)) ],
    q(lave) => [ q(brb), q(Lave) ],
@@ -558,6 +565,7 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(mirpur panjabi) => [ q(pmu), q(Mirpur Panjabi) ],
    q(misima-paneati) => [ q(mpx), q(Misima-Paneati) ],
    q(mixifore) => [ q(mfg), q(Mixifore) ],
+   q(mongol) => [ q(mgt), q(Mongol) ],
    q(montagnais) => [ q(moe), q(Montagnais) ],
    q(mosiro) => [ q(mwy), q(Mosiro) ],
    q(mpongmpong) => [ q(mgg), q(Mpongmpong) ],
@@ -630,6 +638,7 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(panang) => [ q(pcr), q(Panang) ],
    q(panytyima) => [ q(pnw), q(Panytyima) ],
    q(pao) => [ q(ppa), q(Pao) ],
+   q(papi) => [ q(ppe), q(Papi) ],
    q(papitalai) => [ q(pat), q(Papitalai) ],
    q(para naga) => [ q(pzn), q(Para Naga) ],
    q(parsi) => [ q(prp), q(Parsi) ],
@@ -638,6 +647,7 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(persian, old (ca.600-400 b.c.)) => [ q(peo), q(Persian, Old (ca.600-400 B.C.)) ],
    q(pini) => [ q(pii), q(Pini) ],
    q(pintiini) => [ q(pti), q(Pintiini) ],
+   q(pipil) => [ q(ppl), q(Pipil) ],
    q(piru) => [ q(ppr), q(Piru) ],
    q(polci) => [ q(plj), q(Polci) ],
    q(ponares) => [ q(pod), q(Ponares) ],
@@ -653,6 +663,7 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(riang (myanmar)) => [ q(ril), q(Riang (Myanmar)) ],
    q(rien) => [ q(rie), q(Rien) ],
    q(ritarungo) => [ q(rit), q(Ritarungo) ],
+   q(ronji) => [ q(roe), q(Ronji) ],
    q(runa) => [ q(rna), q(Runa) ],
    q(sakam) => [ q(skm), q(Sakam) ],
    q(salchuq) => [ q(slq), q(Salchuq) ],
@@ -663,6 +674,7 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(sara dunjo) => [ q(koj), q(Sara Dunjo) ],
    q(sarsi) => [ q(srs), q(Sarsi) ],
    q(sauk) => [ q(skc), q(Sauk) ],
+   q(sausi) => [ q(ssj), q(Sausi) ],
    q(savara) => [ q(svr), q(Savara) ],
    q(sebuyau) => [ q(snb), q(Sebuyau) ],
    q(sepen) => [ q(spm), q(Sepen) ],
@@ -688,6 +700,7 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(southern lorung) => [ q(lrr), q(Southern Lorung) ],
    q(southwest pashayi) => [ q(psh), q(Southwest Pashayi) ],
    q(southwestern tamang) => [ q(tsf), q(Southwestern Tamang) ],
+   q(suarmin) => [ q(seo), q(Suarmin) ],
    q(subi) => [ q(xsj), q(Subi) ],
    q(sulung) => [ q(suv), q(Sulung) ],
    q(suri) => [ q(suq), q(Suri) ],
@@ -719,10 +732,13 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(turkic khalaj) => [ q(klj), q(Turkic Khalaj) ],
    q(turkish, ottoman (1500-1928)) => [ q(ota), q(Turkish, Ottoman (1500-1928)) ],
    q(tyaraity) => [ q(woa), q(Tyaraity) ],
+   q(ulwa) => [ q(ulw), q(Ulwa) ],
+   q(uma) => [ q(ppk), q(Uma) ],
    q(umbuygamu) => [ q(umg), q(Umbuygamu) ],
    q(unggarranggu) => [ q(xun), q(Unggarranggu) ],
    q(uokha) => [ q(uok), q(Uokha) ],
    q(upper tanudan kalinga) => [ q(kgh), q(Upper Tanudan Kalinga) ],
+   q(urigina) => [ q(urg), q(Urigina) ],
    q(vaghat-ya-bijim-legeri) => [ q(bij), q(Vaghat-Ya-Bijim-Legeri) ],
    q(vasekela bushman) => [ q(vaj), q(Vasekela Bushman) ],
    q(wab) => [ q(wab), q(Wab) ],
@@ -747,11 +763,15 @@ $Locale::Codes::Retired{'language'}{'alpha-3'}{'name'} = {
    q(worora) => [ q(unp), q(Worora) ],
    q(xiandao) => [ q(xia), q(Xiandao) ],
    q(xipinawa) => [ q(xip), q(Xipinawa) ],
+   q(yagomi) => [ q(ygm), q(Yagomi) ],
    q(yamphe) => [ q(yma), q(Yamphe) ],
    q(yangbye) => [ q(ybd), q(Yangbye) ],
    q(yangho) => [ q(ynh), q(Yangho) ],
+   q(yapunda) => [ q(yev), q(Yapunda) ],
    q(yari) => [ q(yri), q(Yari) ],
    q(yasa) => [ q(yko), q(Yasa) ],
+   q(yaul) => [ q(yla), q(Yaul) ],
+   q(yele) => [ q(yle), q(Yele) ],
    q(yeskwa) => [ q(yes), q(Yeskwa) ],
    q(yiddish sign language) => [ q(yds), q(Yiddish Sign Language) ],
    q(yinchia) => [ q(yin), q(Yinchia) ],

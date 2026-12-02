@@ -1547,7 +1547,15 @@ EOF
     # Field: filter Type: 9 ()
     # Field: mute_state Type: 14 (.google.cloud.securitycenter.v2.BulkMuteFindingsRequest.MuteState)
 
-# Enum: BulkMuteFindingsRequest::MuteState
+# Enum: Google::Cloud::Securitycenter::V2::SecuritycenterService::BulkMuteFindingsRequest::MuteState
+{
+    package Google::Cloud::Securitycenter::V2::SecuritycenterService::BulkMuteFindingsRequest::MuteState;
+    use constant {
+        MUTE_STATE_UNSPECIFIED => 0,
+        MUTED => 1,
+        UNDEFINED => 2,
+    };
+}
 our $BulkMuteFindingsRequest_MUTE_STATE_UNSPECIFIED = 0;
 our $BulkMuteFindingsRequest_MUTED = 1;
 our $BulkMuteFindingsRequest_UNDEFINED = 2;
@@ -1812,22 +1820,6 @@ our $BulkMuteFindingsRequest_UNDEFINED = 2;
 
 # === Service Client: Google::Cloud::Securitycenter::V2::SecuritycenterService::SecurityCenterClient ===
 package Google::Cloud::Securitycenter::V2::SecuritycenterService::SecurityCenterClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Securitycenter::V2::SecuritycenterService::SecurityCenterClient
-
-Client stub representing the remote C<SecurityCenter> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<securitycenter.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2397,11 +2389,232 @@ Google::Cloud::Securitycenter::V2::SecuritycenterService - Compiled Protocol Buf
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Securitycenter::V2::SecuritycenterService::SecurityCenterClient->new();
+    my $resp   = $client->batch_create_resource_value_configs($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/securitycenter/v2/securitycenter_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Securitycenter::V2::SecuritycenterService::SecurityCenterClient
+
+gRPC client stub for C<google.cloud.securitycenter.v2.SecurityCenter> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Securitycenter::V2::SecuritycenterService::SecurityCenterClient->new(
+        target      => 'securitycenter.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<batch_create_resource_value_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.BatchCreateResourceValueConfigs>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::BatchCreateResourceValueConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::BatchCreateResourceValueConfigsResponse> object.
+
+=item * B<bulk_mute_findings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.BulkMuteFindings>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::BulkMuteFindingsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_big_query_export>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.CreateBigQueryExport>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::CreateBigQueryExportRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::BigqueryExport::BigQueryExport> object.
+
+=item * B<create_finding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.CreateFinding>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::CreateFindingRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::Finding::Finding> object.
+
+=item * B<create_mute_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.CreateMuteConfig>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::CreateMuteConfigRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::MuteConfig::MuteConfig> object.
+
+=item * B<create_notification_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.CreateNotificationConfig>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::CreateNotificationConfigRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::NotificationConfig::NotificationConfig> object.
+
+=item * B<create_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.CreateSource>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::CreateSourceRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::Source::Source> object.
+
+=item * B<delete_big_query_export>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.DeleteBigQueryExport>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::DeleteBigQueryExportRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<delete_mute_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.DeleteMuteConfig>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::DeleteMuteConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<delete_notification_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.DeleteNotificationConfig>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::DeleteNotificationConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<delete_resource_value_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.DeleteResourceValueConfig>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::DeleteResourceValueConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_big_query_export>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.GetBigQueryExport>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::GetBigQueryExportRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::BigqueryExport::BigQueryExport> object.
+
+=item * B<get_simulation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.GetSimulation>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::GetSimulationRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::Simulation::Simulation> object.
+
+=item * B<get_valued_resource>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.GetValuedResource>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::GetValuedResourceRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::ValuedResource::ValuedResource> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<get_mute_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.GetMuteConfig>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::GetMuteConfigRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::MuteConfig::MuteConfig> object.
+
+=item * B<get_notification_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.GetNotificationConfig>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::GetNotificationConfigRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::NotificationConfig::NotificationConfig> object.
+
+=item * B<get_resource_value_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.GetResourceValueConfig>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::GetResourceValueConfigRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::ResourceValueConfig::ResourceValueConfig> object.
+
+=item * B<get_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.GetSource>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::GetSourceRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::Source::Source> object.
+
+=item * B<group_findings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.GroupFindings>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::GroupFindingsRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::GroupFindingsResponse> object.
+
+=item * B<list_attack_paths>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.ListAttackPaths>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListAttackPathsRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListAttackPathsResponse> object.
+
+=item * B<list_big_query_exports>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.ListBigQueryExports>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListBigQueryExportsRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListBigQueryExportsResponse> object.
+
+=item * B<list_findings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.ListFindings>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListFindingsRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListFindingsResponse> object.
+
+=item * B<list_mute_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.ListMuteConfigs>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListMuteConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListMuteConfigsResponse> object.
+
+=item * B<list_notification_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.ListNotificationConfigs>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListNotificationConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListNotificationConfigsResponse> object.
+
+=item * B<list_resource_value_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.ListResourceValueConfigs>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListResourceValueConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListResourceValueConfigsResponse> object.
+
+=item * B<list_sources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.ListSources>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListSourcesRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListSourcesResponse> object.
+
+=item * B<list_valued_resources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.ListValuedResources>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListValuedResourcesRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::ListValuedResourcesResponse> object.
+
+=item * B<set_finding_state>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.SetFindingState>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::SetFindingStateRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::Finding::Finding> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_mute>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.SetMute>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::SetMuteRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::Finding::Finding> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<update_big_query_export>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.UpdateBigQueryExport>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::UpdateBigQueryExportRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::BigqueryExport::BigQueryExport> object.
+
+=item * B<update_external_system>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.UpdateExternalSystem>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::UpdateExternalSystemRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::ExternalSystem::ExternalSystem> object.
+
+=item * B<update_finding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.UpdateFinding>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::UpdateFindingRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::Finding::Finding> object.
+
+=item * B<update_mute_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.UpdateMuteConfig>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::UpdateMuteConfigRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::MuteConfig::MuteConfig> object.
+
+=item * B<update_notification_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.UpdateNotificationConfig>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::UpdateNotificationConfigRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::NotificationConfig::NotificationConfig> object.
+
+=item * B<update_resource_value_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.UpdateResourceValueConfig>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::UpdateResourceValueConfigRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::ResourceValueConfig::ResourceValueConfig> object.
+
+=item * B<update_security_marks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.UpdateSecurityMarks>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::UpdateSecurityMarksRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::SecurityMarks::SecurityMarks> object.
+
+=item * B<update_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securitycenter.v2.SecurityCenter.UpdateSource>.
+Accepts a C<Google::Cloud::Securitycenter::V2::SecuritycenterService::UpdateSourceRequest> object (or hashref) and returns a C<Google::Cloud::Securitycenter::V2::Source::Source> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2514,15 +2727,17 @@ set to this value. The default value is `MUTED`. Setting this to
 
 =back
 
-=head3 Enum: BulkMuteFindingsRequest::MuteState
+=head3 Enum: Google::Cloud::Securitycenter::V2::SecuritycenterService::BulkMuteFindingsRequest::MuteState
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::SecuritycenterService::BulkMuteFindingsRequest::MuteState> (e.g. C<Google::Cloud::Securitycenter::V2::SecuritycenterService::BulkMuteFindingsRequest::MuteState::MUTE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MUTE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::SecuritycenterService::BulkMuteFindingsRequest::MuteState::MUTE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<MUTED> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::SecuritycenterService::BulkMuteFindingsRequest::MuteState::MUTED> => C<1>
 
-=item * C<UNDEFINED> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::SecuritycenterService::BulkMuteFindingsRequest::MuteState::UNDEFINED> => C<2>
 
 =back
 

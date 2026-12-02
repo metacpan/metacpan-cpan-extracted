@@ -1,5 +1,17 @@
 Revision history for Web-VWF
 
+0.004.3	Tue Dec  1 10:33:09 AM EST 2026
+	[ Bug Fixes ]
+	- The CAPTCHA page died with "Can't call method "recaptcha" on unblessed reference",
+	so no client over the rate limit was ever shown it.
+	- A client over the rate limit is sent a 429 when the CAPTCHA page refuses to be
+	built, instead of the worker dying (hard limit) or sending nothing (soft limit).
+	- The rate-limit window starts with a client's first request and ends on time.
+	Each request used to restart it, so a client that never paused for that long
+	was eventually over the limit.  Retry-After is the time left in the window.
+	- Requests answered with the CAPTCHA are counted, so that the hard limit can be
+	reached when reCAPTCHA is enabled.
+
 0.004.2	Sun Nov 29 08:38:11 PM EST 2026
 	[ Bug Fixes ]
 	- The Content-Security-Policy blocked D3, leaving the meta_data charts empty, and

@@ -1329,22 +1329,6 @@ EOF
 # === Service Client: Google::Cloud::Apphub::V1::ApphubService::AppHubClient ===
 package Google::Cloud::Apphub::V1::ApphubService::AppHubClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Apphub::V1::ApphubService::AppHubClient
-
-Client stub representing the remote C<AppHub> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<apphub.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1795,11 +1779,187 @@ Google::Cloud::Apphub::V1::ApphubService - Compiled Protocol Buffers messages fo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Apphub::V1::ApphubService::AppHubClient->new();
+    my $resp   = $client->lookup_service_project_attachment($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/apphub/v1/apphub_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Apphub::V1::ApphubService::AppHubClient
+
+gRPC client stub for C<google.cloud.apphub.v1.AppHub> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Apphub::V1::ApphubService::AppHubClient->new(
+        target      => 'apphub.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<lookup_service_project_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.LookupServiceProjectAttachment>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::LookupServiceProjectAttachmentRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ApphubService::LookupServiceProjectAttachmentResponse> object.
+
+=item * B<list_service_project_attachments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.ListServiceProjectAttachments>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::ListServiceProjectAttachmentsRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ApphubService::ListServiceProjectAttachmentsResponse> object.
+
+=item * B<create_service_project_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.CreateServiceProjectAttachment>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::CreateServiceProjectAttachmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_service_project_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.GetServiceProjectAttachment>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::GetServiceProjectAttachmentRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ServiceProjectAttachment::ServiceProjectAttachment> object.
+
+=item * B<delete_service_project_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.DeleteServiceProjectAttachment>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::DeleteServiceProjectAttachmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<detach_service_project_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.DetachServiceProjectAttachment>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::DetachServiceProjectAttachmentRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ApphubService::DetachServiceProjectAttachmentResponse> object.
+
+=item * B<list_discovered_services>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.ListDiscoveredServices>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::ListDiscoveredServicesRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ApphubService::ListDiscoveredServicesResponse> object.
+
+=item * B<get_discovered_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.GetDiscoveredService>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::GetDiscoveredServiceRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::Service::DiscoveredService> object.
+
+=item * B<lookup_discovered_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.LookupDiscoveredService>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::LookupDiscoveredServiceRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ApphubService::LookupDiscoveredServiceResponse> object.
+
+=item * B<list_services>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.ListServices>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::ListServicesRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ApphubService::ListServicesResponse> object.
+
+=item * B<create_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.CreateService>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::CreateServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.GetService>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::GetServiceRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::Service::Service> object.
+
+=item * B<update_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.UpdateService>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::UpdateServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_service>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.DeleteService>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::DeleteServiceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_discovered_workloads>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.ListDiscoveredWorkloads>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::ListDiscoveredWorkloadsRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ApphubService::ListDiscoveredWorkloadsResponse> object.
+
+=item * B<get_discovered_workload>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.GetDiscoveredWorkload>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::GetDiscoveredWorkloadRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::Workload::DiscoveredWorkload> object.
+
+=item * B<lookup_discovered_workload>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.LookupDiscoveredWorkload>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::LookupDiscoveredWorkloadRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ApphubService::LookupDiscoveredWorkloadResponse> object.
+
+=item * B<list_workloads>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.ListWorkloads>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::ListWorkloadsRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ApphubService::ListWorkloadsResponse> object.
+
+=item * B<create_workload>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.CreateWorkload>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::CreateWorkloadRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_workload>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.GetWorkload>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::GetWorkloadRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::Workload::Workload> object.
+
+=item * B<update_workload>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.UpdateWorkload>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::UpdateWorkloadRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_workload>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.DeleteWorkload>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::DeleteWorkloadRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_applications>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.ListApplications>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::ListApplicationsRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ApphubService::ListApplicationsResponse> object.
+
+=item * B<create_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.CreateApplication>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::CreateApplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.GetApplication>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::GetApplicationRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::Application::Application> object.
+
+=item * B<update_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.UpdateApplication>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::UpdateApplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.DeleteApplication>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::DeleteApplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_boundary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.GetBoundary>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::GetBoundaryRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::Boundary::Boundary> object.
+
+=item * B<update_boundary>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.UpdateBoundary>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::UpdateBoundaryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_extended_metadata_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.GetExtendedMetadataSchema>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::GetExtendedMetadataSchemaRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ExtendedMetadataSchema::ExtendedMetadataSchema> object.
+
+=item * B<list_extended_metadata_schemas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.apphub.v1.AppHub.ListExtendedMetadataSchemas>.
+Accepts a C<Google::Cloud::Apphub::V1::ApphubService::ListExtendedMetadataSchemasRequest> object (or hashref) and returns a C<Google::Cloud::Apphub::V1::ApphubService::ListExtendedMetadataSchemasResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -238,22 +238,6 @@ EOF
 # === Service Client: Google::Cloud::Kms::V1::Autokey::AutokeyClient ===
 package Google::Cloud::Kms::V1::Autokey::AutokeyClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Kms::V1::Autokey::AutokeyClient
-
-Client stub representing the remote C<Autokey> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<kms.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -342,11 +326,47 @@ Google::Cloud::Kms::V1::Autokey - Compiled Protocol Buffers messages for google/
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Kms::V1::Autokey::AutokeyClient->new();
+    my $resp   = $client->create_key_handle($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/kms/v1/autokey.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Kms::V1::Autokey::AutokeyClient
+
+gRPC client stub for C<google.cloud.kms.v1.Autokey> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Kms::V1::Autokey::AutokeyClient->new(
+        target      => 'kms.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_key_handle>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.Autokey.CreateKeyHandle>.
+Accepts a C<Google::Cloud::Kms::V1::Autokey::CreateKeyHandleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_key_handle>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.Autokey.GetKeyHandle>.
+Accepts a C<Google::Cloud::Kms::V1::Autokey::GetKeyHandleRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Autokey::KeyHandle> object.
+
+=item * B<list_key_handles>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.kms.v1.Autokey.ListKeyHandles>.
+Accepts a C<Google::Cloud::Kms::V1::Autokey::ListKeyHandlesRequest> object (or hashref) and returns a C<Google::Cloud::Kms::V1::Autokey::ListKeyHandlesResponse> object.
+
+=back
 
 =head1 MESSAGES
 

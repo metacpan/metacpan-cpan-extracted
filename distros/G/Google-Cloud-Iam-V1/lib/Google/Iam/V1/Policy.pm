@@ -347,7 +347,16 @@ EOF
     # Field: log_type Type: 14 (.google.iam.v1.AuditLogConfig.LogType)
     # Field: exempted_members Type: 9 ()
 
-# Enum: AuditLogConfig::LogType
+# Enum: Google::Iam::V1::Policy::AuditLogConfig::LogType
+{
+    package Google::Iam::V1::Policy::AuditLogConfig::LogType;
+    use constant {
+        LOG_TYPE_UNSPECIFIED => 0,
+        ADMIN_READ => 1,
+        DATA_WRITE => 2,
+        DATA_READ => 3,
+    };
+}
 our $AuditLogConfig_LOG_TYPE_UNSPECIFIED = 0;
 our $AuditLogConfig_ADMIN_READ = 1;
 our $AuditLogConfig_DATA_WRITE = 2;
@@ -365,7 +374,15 @@ our $AuditLogConfig_DATA_READ = 3;
     # Field: member Type: 9 ()
     # Field: condition Type: 11 (.google.type.Expr)
 
-# Enum: BindingDelta::Action
+# Enum: Google::Iam::V1::Policy::BindingDelta::Action
+{
+    package Google::Iam::V1::Policy::BindingDelta::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        ADD => 1,
+        REMOVE => 2,
+    };
+}
 our $BindingDelta_ACTION_UNSPECIFIED = 0;
 our $BindingDelta_ADD = 1;
 our $BindingDelta_REMOVE = 2;
@@ -377,7 +394,15 @@ our $BindingDelta_REMOVE = 2;
     # Field: exempted_member Type: 9 ()
     # Field: log_type Type: 9 ()
 
-# Enum: AuditConfigDelta::Action
+# Enum: Google::Iam::V1::Policy::AuditConfigDelta::Action
+{
+    package Google::Iam::V1::Policy::AuditConfigDelta::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        ADD => 1,
+        REMOVE => 2,
+    };
+}
 our $AuditConfigDelta_ACTION_UNSPECIFIED = 0;
 our $AuditConfigDelta_ADD = 1;
 our $AuditConfigDelta_REMOVE = 2;
@@ -779,17 +804,19 @@ Follows the same format of
 
 =back
 
-=head3 Enum: AuditLogConfig::LogType
+=head3 Enum: Google::Iam::V1::Policy::AuditLogConfig::LogType
+
+Enum values are exposed as constants in C<Google::Iam::V1::Policy::AuditLogConfig::LogType> (e.g. C<Google::Iam::V1::Policy::AuditLogConfig::LogType::LOG_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOG_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Iam::V1::Policy::AuditLogConfig::LogType::LOG_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ADMIN_READ> => C<1>
+=item * C<Google::Iam::V1::Policy::AuditLogConfig::LogType::ADMIN_READ> => C<1>
 
-=item * C<DATA_WRITE> => C<2>
+=item * C<Google::Iam::V1::Policy::AuditLogConfig::LogType::DATA_WRITE> => C<2>
 
-=item * C<DATA_READ> => C<3>
+=item * C<Google::Iam::V1::Policy::AuditLogConfig::LogType::DATA_READ> => C<3>
 
 =back
 
@@ -859,15 +886,17 @@ The condition that is associated with this binding.
 
 =back
 
-=head3 Enum: BindingDelta::Action
+=head3 Enum: Google::Iam::V1::Policy::BindingDelta::Action
+
+Enum values are exposed as constants in C<Google::Iam::V1::Policy::BindingDelta::Action> (e.g. C<Google::Iam::V1::Policy::BindingDelta::Action::ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Iam::V1::Policy::BindingDelta::Action::ACTION_UNSPECIFIED> => C<0>
 
-=item * C<ADD> => C<1>
+=item * C<Google::Iam::V1::Policy::BindingDelta::Action::ADD> => C<1>
 
-=item * C<REMOVE> => C<2>
+=item * C<Google::Iam::V1::Policy::BindingDelta::Action::REMOVE> => C<2>
 
 =back
 
@@ -916,15 +945,17 @@ Required
 
 =back
 
-=head3 Enum: AuditConfigDelta::Action
+=head3 Enum: Google::Iam::V1::Policy::AuditConfigDelta::Action
+
+Enum values are exposed as constants in C<Google::Iam::V1::Policy::AuditConfigDelta::Action> (e.g. C<Google::Iam::V1::Policy::AuditConfigDelta::Action::ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Iam::V1::Policy::AuditConfigDelta::Action::ACTION_UNSPECIFIED> => C<0>
 
-=item * C<ADD> => C<1>
+=item * C<Google::Iam::V1::Policy::AuditConfigDelta::Action::ADD> => C<1>
 
-=item * C<REMOVE> => C<2>
+=item * C<Google::Iam::V1::Policy::AuditConfigDelta::Action::REMOVE> => C<2>
 
 =back
 

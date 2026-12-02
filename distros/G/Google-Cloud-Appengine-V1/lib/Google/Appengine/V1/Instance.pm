@@ -169,7 +169,15 @@ EOF
     # Field: vm_ip Type: 9 ()
     # Field: vm_liveness Type: 14 (.google.appengine.v1.Instance.Liveness.LivenessState)
 
-# Enum: Instance::Availability
+# Enum: Google::Appengine::V1::Instance::Instance::Availability
+{
+    package Google::Appengine::V1::Instance::Instance::Availability;
+    use constant {
+        UNSPECIFIED => 0,
+        RESIDENT => 1,
+        DYNAMIC => 2,
+    };
+}
 our $Instance_UNSPECIFIED = 0;
 our $Instance_RESIDENT = 1;
 our $Instance_DYNAMIC = 2;
@@ -339,15 +347,17 @@ in App Engine flexible environment.
 
 =back
 
-=head3 Enum: Instance::Availability
+=head3 Enum: Google::Appengine::V1::Instance::Instance::Availability
+
+Enum values are exposed as constants in C<Google::Appengine::V1::Instance::Instance::Availability> (e.g. C<Google::Appengine::V1::Instance::Instance::Availability::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Appengine::V1::Instance::Instance::Availability::UNSPECIFIED> => C<0>
 
-=item * C<RESIDENT> => C<1>
+=item * C<Google::Appengine::V1::Instance::Instance::Availability::RESIDENT> => C<1>
 
-=item * C<DYNAMIC> => C<2>
+=item * C<Google::Appengine::V1::Instance::Instance::Availability::DYNAMIC> => C<2>
 
 =back
 

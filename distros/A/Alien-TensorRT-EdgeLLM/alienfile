@@ -1,0 +1,37 @@
+use alienfile;
+use File::Spec;
+
+my @inc_dirs = (
+  '/usr/include',
+  '/usr/local/include',
+  '/usr/include/x86_64-linux-gnu',
+  '/usr/include/aarch64-linux-gnu',
+  '/usr/local/cuda/include',
+  '/usr/local/cuda/targets/sbsa-linux/include',
+);
+my @lib_dirs = (
+  '/usr/lib',
+  '/usr/local/lib',
+  '/usr/lib/x86_64-linux-gnu',
+  '/usr/lib/aarch64-linux-gnu',
+  '/usr/local/cuda/lib64',
+  '/usr/local/cuda/targets/sbsa-linux/lib',
+);
+
+probe sub {
+  for my $d (@inc_dirs) {
+    return 'system' if -f File::Spec->catfile($d, 'runtime/llmInferenceRuntime.h');
+  }
+  return 'share';
+};
+
+sys {
+  gather sub {
+    my ($build) = @_;
+    my $inc = join(' ', map { "-I$_" } grep { -d $_ } @inc_dirs);
+    my $lib = join(' ', map { "-L$_" } grep { -d $_ } @lib_dirs) . ' -ledgellmCore -ledgellmBuilder -ledgellmKernels -ledgellmTokenizer -lnvinfer -lcudart';
+    $build->runtime_prop->{cflags}  = $inc;
+    $build->runtime_prop->{libs}    = $lib;
+    $build->runtime_prop->{version} = 'system';
+  };
+};

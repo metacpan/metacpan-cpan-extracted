@@ -2201,6 +2201,74 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::PscConnectionStatus ===
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::PscConnectionStatus;
+    use constant {
+        PSC_CONNECTION_STATUS_UNSPECIFIED => 0,
+        PSC_CONNECTION_STATUS_ACTIVE => 1,
+        PSC_CONNECTION_STATUS_NOT_FOUND => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthorizationMode ===
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthorizationMode;
+    use constant {
+        AUTH_MODE_UNSPECIFIED => 0,
+        AUTH_MODE_IAM_AUTH => 1,
+        AUTH_MODE_DISABLED => 2,
+        AUTH_MODE_TOKEN_AUTH => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType ===
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType;
+    use constant {
+        NODE_TYPE_UNSPECIFIED => 0,
+        REDIS_SHARED_CORE_NANO => 1,
+        REDIS_HIGHMEM_MEDIUM => 2,
+        REDIS_HIGHMEM_XLARGE => 3,
+        REDIS_STANDARD_SMALL => 4,
+        REDIS_HIGHCPU_MEDIUM => 7,
+        REDIS_STANDARD_LARGE => 8,
+        REDIS_HIGHMEM_2XLARGE => 9,
+    };
+}
+
+# === Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TransitEncryptionMode ===
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TransitEncryptionMode;
+    use constant {
+        TRANSIT_ENCRYPTION_MODE_UNSPECIFIED => 0,
+        TRANSIT_ENCRYPTION_MODE_DISABLED => 1,
+        TRANSIT_ENCRYPTION_MODE_SERVER_AUTHENTICATION => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ServerCaMode ===
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ServerCaMode;
+    use constant {
+        SERVER_CA_MODE_UNSPECIFIED => 0,
+        SERVER_CA_MODE_GOOGLE_MANAGED_PER_INSTANCE_CA => 1,
+        SERVER_CA_MODE_GOOGLE_MANAGED_SHARED_CA => 2,
+        SERVER_CA_MODE_CUSTOMER_MANAGED_CAS_CA => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ConnectionType ===
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ConnectionType;
+    use constant {
+        CONNECTION_TYPE_UNSPECIFIED => 0,
+        CONNECTION_TYPE_DISCOVERY => 1,
+        CONNECTION_TYPE_PRIMARY => 2,
+        CONNECTION_TYPE_READER => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CreateClusterRequest ===
@@ -2435,7 +2503,17 @@ EOF
     # Field: acl_policy Type: 9 ()
     # Field: acl_policy_info Type: 11 (.google.cloud.redis.cluster.v1.AclPolicyInfo)
 
-# Enum: Cluster::State
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Cluster::State
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Cluster::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $Cluster_STATE_UNSPECIFIED = 0;
 our $Cluster_CREATING = 1;
 our $Cluster_ACTIVE = 2;
@@ -2459,7 +2537,16 @@ our $Cluster_DELETING = 4;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: AclPolicy::State
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicy::State
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicy::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        UPDATING => 2,
+        DELETING => 3,
+    };
+}
 our $AclPolicy_STATE_UNSPECIFIED = 0;
 our $AclPolicy_ACTIVE = 1;
 our $AclPolicy_UPDATING = 2;
@@ -2472,7 +2559,16 @@ our $AclPolicy_DELETING = 3;
     # Field: state Type: 14 (.google.cloud.redis.cluster.v1.AclPolicyRevisionStatus.State)
     # Field: error_message Type: 9 ()
 
-# Enum: AclPolicyRevisionStatus::State
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicyRevisionStatus::State
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicyRevisionStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        APPLYING => 1,
+        APPLIED => 2,
+        FAILED => 3,
+    };
+}
 our $AclPolicyRevisionStatus_STATE_UNSPECIFIED = 0;
 our $AclPolicyRevisionStatus_APPLYING = 1;
 our $AclPolicyRevisionStatus_APPLIED = 2;
@@ -2502,7 +2598,15 @@ our $AclPolicyRevisionStatus_FAILED = 3;
     # Field: automated_backup_mode Type: 14 (.google.cloud.redis.cluster.v1.AutomatedBackupConfig.AutomatedBackupMode)
     # Field: retention Type: 11 (.google.protobuf.Duration)
 
-# Enum: AutomatedBackupConfig::AutomatedBackupMode
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AutomatedBackupConfig::AutomatedBackupMode
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AutomatedBackupConfig::AutomatedBackupMode;
+    use constant {
+        AUTOMATED_BACKUP_MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        ENABLED => 2,
+    };
+}
 our $AutomatedBackupConfig_AUTOMATED_BACKUP_MODE_UNSPECIFIED = 0;
 our $AutomatedBackupConfig_DISABLED = 1;
 our $AutomatedBackupConfig_ENABLED = 2;
@@ -2533,12 +2637,30 @@ our $AutomatedBackupConfig_ENABLED = 2;
     # Field: encryption_info Type: 11 (.google.cloud.redis.cluster.v1.EncryptionInfo)
     # Field: uid Type: 9 ()
 
-# Enum: Backup::BackupType
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::BackupType
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::BackupType;
+    use constant {
+        BACKUP_TYPE_UNSPECIFIED => 0,
+        ON_DEMAND => 1,
+        AUTOMATED => 2,
+    };
+}
 our $Backup_BACKUP_TYPE_UNSPECIFIED = 0;
 our $Backup_ON_DEMAND = 1;
 our $Backup_AUTOMATED = 2;
 
-# Enum: Backup::State
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::State
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        SUSPENDED => 4,
+    };
+}
 our $Backup_STATE_UNSPECIFIED = 0;
 our $Backup_CREATING = 1;
 our $Backup_ACTIVE = 2;
@@ -2564,7 +2686,16 @@ our $Backup_SUSPENDED = 4;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: membership Type: 11 (.google.cloud.redis.cluster.v1.CrossClusterReplicationConfig.Membership)
 
-# Enum: CrossClusterReplicationConfig::ClusterRole
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CrossClusterReplicationConfig::ClusterRole
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CrossClusterReplicationConfig::ClusterRole;
+    use constant {
+        CLUSTER_ROLE_UNSPECIFIED => 0,
+        NONE => 1,
+        PRIMARY => 2,
+        SECONDARY => 3,
+    };
+}
 our $CrossClusterReplicationConfig_CLUSTER_ROLE_UNSPECIFIED = 0;
 our $CrossClusterReplicationConfig_NONE = 1;
 our $CrossClusterReplicationConfig_PRIMARY = 2;
@@ -2651,7 +2782,17 @@ our $CrossClusterReplicationConfig_SECONDARY = 3;
     # Field: name Type: 9 ()
     # Field: state Type: 14 (.google.cloud.redis.cluster.v1.TokenAuthUser.State)
 
-# Enum: TokenAuthUser::State
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TokenAuthUser::State
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TokenAuthUser::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $TokenAuthUser_STATE_UNSPECIFIED = 0;
 our $TokenAuthUser_ACTIVE = 1;
 our $TokenAuthUser_CREATING = 2;
@@ -2665,7 +2806,16 @@ our $TokenAuthUser_DELETING = 4;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: state Type: 14 (.google.cloud.redis.cluster.v1.AuthToken.State)
 
-# Enum: AuthToken::State
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthToken::State
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthToken::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        DELETING => 3,
+    };
+}
 our $AuthToken_STATE_UNSPECIFIED = 0;
 our $AuthToken_ACTIVE = 1;
 our $AuthToken_CREATING = 2;
@@ -2682,7 +2832,16 @@ our $AuthToken_DELETING = 3;
     # Field: rdb_config Type: 11 (.google.cloud.redis.cluster.v1.ClusterPersistenceConfig.RDBConfig)
     # Field: aof_config Type: 11 (.google.cloud.redis.cluster.v1.ClusterPersistenceConfig.AOFConfig)
 
-# Enum: ClusterPersistenceConfig::PersistenceMode
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ClusterPersistenceConfig::PersistenceMode
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ClusterPersistenceConfig::PersistenceMode;
+    use constant {
+        PERSISTENCE_MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        RDB => 2,
+        AOF => 3,
+    };
+}
 our $ClusterPersistenceConfig_PERSISTENCE_MODE_UNSPECIFIED = 0;
 our $ClusterPersistenceConfig_DISABLED = 1;
 our $ClusterPersistenceConfig_RDB = 2;
@@ -2695,7 +2854,15 @@ our $ClusterPersistenceConfig_AOF = 3;
     # Field: zones Type: 9 ()
     # Field: active_zones Type: 9 ()
 
-# Enum: ZoneDistributionConfig::ZoneDistributionMode
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ZoneDistributionConfig::ZoneDistributionMode
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ZoneDistributionConfig::ZoneDistributionMode;
+    use constant {
+        ZONE_DISTRIBUTION_MODE_UNSPECIFIED => 0,
+        MULTI_ZONE => 1,
+        SINGLE_ZONE => 2,
+    };
+}
 our $ZoneDistributionConfig_ZONE_DISTRIBUTION_MODE_UNSPECIFIED = 0;
 our $ZoneDistributionConfig_MULTI_ZONE = 1;
 our $ZoneDistributionConfig_SINGLE_ZONE = 2;
@@ -2706,7 +2873,15 @@ our $ZoneDistributionConfig_SINGLE_ZONE = 2;
     # Field: reschedule_type Type: 14 (.google.cloud.redis.cluster.v1.RescheduleClusterMaintenanceRequest.RescheduleType)
     # Field: schedule_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: RescheduleClusterMaintenanceRequest::RescheduleType
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::RescheduleClusterMaintenanceRequest::RescheduleType
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::RescheduleClusterMaintenanceRequest::RescheduleType;
+    use constant {
+        RESCHEDULE_TYPE_UNSPECIFIED => 0,
+        IMMEDIATE => 1,
+        SPECIFIC_TIME => 3,
+    };
+}
 our $RescheduleClusterMaintenanceRequest_RESCHEDULE_TYPE_UNSPECIFIED = 0;
 our $RescheduleClusterMaintenanceRequest_IMMEDIATE = 1;
 our $RescheduleClusterMaintenanceRequest_SPECIFIC_TIME = 3;
@@ -2718,12 +2893,34 @@ our $RescheduleClusterMaintenanceRequest_SPECIFIC_TIME = 3;
     # Field: kms_key_primary_state Type: 14 (.google.cloud.redis.cluster.v1.EncryptionInfo.KmsKeyState)
     # Field: last_update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: EncryptionInfo::Type
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::Type
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        GOOGLE_DEFAULT_ENCRYPTION => 1,
+        CUSTOMER_MANAGED_ENCRYPTION => 2,
+    };
+}
 our $EncryptionInfo_TYPE_UNSPECIFIED = 0;
 our $EncryptionInfo_GOOGLE_DEFAULT_ENCRYPTION = 1;
 our $EncryptionInfo_CUSTOMER_MANAGED_ENCRYPTION = 2;
 
-# Enum: EncryptionInfo::KmsKeyState
+# Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState
+{
+    package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState;
+    use constant {
+        KMS_KEY_STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        PERMISSION_DENIED => 2,
+        DISABLED => 3,
+        DESTROYED => 4,
+        DESTROY_SCHEDULED => 5,
+        EKM_KEY_UNREACHABLE_DETECTED => 6,
+        BILLING_DISABLED => 7,
+        UNKNOWN_FAILURE => 8,
+    };
+}
 our $EncryptionInfo_KMS_KEY_STATE_UNSPECIFIED = 0;
 our $EncryptionInfo_ENABLED = 1;
 our $EncryptionInfo_PERMISSION_DENIED = 2;
@@ -2736,22 +2933,6 @@ our $EncryptionInfo_UNKNOWN_FAILURE = 8;
 
 # === Service Client: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CloudRedisClusterClient ===
 package Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CloudRedisClusterClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CloudRedisClusterClient
-
-Client stub representing the remote C<CloudRedisCluster> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<redis.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3193,11 +3374,284 @@ Google::Cloud::Redis::Cluster::V1::CloudRedisCluster - Compiled Protocol Buffers
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CloudRedisClusterClient->new();
+    my $resp   = $client->list_clusters($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/redis/cluster/v1/cloud_redis_cluster.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CloudRedisClusterClient
+
+gRPC client stub for C<google.cloud.redis.cluster.v1.CloudRedisCluster> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CloudRedisClusterClient->new(
+        target      => 'redis.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.ListClusters>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListClustersRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListClustersResponse> object.
+
+=item * B<list_acl_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.ListAclPolicies>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListAclPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListAclPoliciesResponse> object.
+
+=item * B<get_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.GetCluster>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::GetClusterRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Cluster> object.
+
+=item * B<get_acl_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.GetAclPolicy>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::GetAclPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicy> object.
+
+=item * B<update_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.UpdateCluster>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::UpdateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_acl_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.UpdateAclPolicy>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::UpdateAclPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.DeleteCluster>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::DeleteClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_acl_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.DeleteAclPolicy>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::DeleteAclPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_acl_policy_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.GetAclPolicyRevision>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::GetAclPolicyRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicyRevision> object.
+
+=item * B<list_acl_policy_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.ListAclPolicyRevisions>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListAclPolicyRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListAclPolicyRevisionsResponse> object.
+
+=item * B<create_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.CreateCluster>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CreateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_acl_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.CreateAclPolicy>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CreateAclPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicy> object.
+
+=item * B<get_cluster_certificate_authority>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.GetClusterCertificateAuthority>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::GetClusterCertificateAuthorityRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CertificateAuthority> object.
+
+=item * B<get_shared_regional_certificate_authority>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.GetSharedRegionalCertificateAuthority>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::GetSharedRegionalCertificateAuthorityRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::SharedRegionalCertificateAuthority> object.
+
+=item * B<reschedule_cluster_maintenance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.RescheduleClusterMaintenance>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::RescheduleClusterMaintenanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backup_collections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.ListBackupCollections>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListBackupCollectionsRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListBackupCollectionsResponse> object.
+
+=item * B<get_backup_collection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.GetBackupCollection>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::GetBackupCollectionRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::BackupCollection> object.
+
+=item * B<list_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.ListBackups>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListBackupsRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListBackupsResponse> object.
+
+=item * B<get_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.GetBackup>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::GetBackupRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup> object.
+
+=item * B<delete_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.DeleteBackup>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::DeleteBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.ExportBackup>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ExportBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<backup_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.BackupCluster>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::BackupClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_token_auth_users>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.ListTokenAuthUsers>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListTokenAuthUsersRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListTokenAuthUsersResponse> object.
+
+=item * B<get_token_auth_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.GetTokenAuthUser>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::GetTokenAuthUserRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TokenAuthUser> object.
+
+=item * B<list_auth_tokens>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.ListAuthTokens>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListAuthTokensRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ListAuthTokensResponse> object.
+
+=item * B<get_auth_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.GetAuthToken>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::GetAuthTokenRequest> object (or hashref) and returns a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthToken> object.
+
+=item * B<add_token_auth_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.AddTokenAuthUser>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AddTokenAuthUserRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_token_auth_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.DeleteTokenAuthUser>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::DeleteTokenAuthUserRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<add_auth_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.AddAuthToken>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AddAuthTokenRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_auth_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.redis.cluster.v1.CloudRedisCluster.DeleteAuthToken>.
+Accepts a C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::DeleteAuthTokenRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::PscConnectionStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::PscConnectionStatus> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::PscConnectionStatus::PSC_CONNECTION_STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::PscConnectionStatus::PSC_CONNECTION_STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::PscConnectionStatus::PSC_CONNECTION_STATUS_ACTIVE> => C<1>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::PscConnectionStatus::PSC_CONNECTION_STATUS_NOT_FOUND> => C<2>
+
+=back
+
+=head2 Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthorizationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthorizationMode> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthorizationMode::AUTH_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthorizationMode::AUTH_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthorizationMode::AUTH_MODE_IAM_AUTH> => C<1>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthorizationMode::AUTH_MODE_DISABLED> => C<2>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthorizationMode::AUTH_MODE_TOKEN_AUTH> => C<3>
+
+=back
+
+=head2 Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType::NODE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType::NODE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType::REDIS_SHARED_CORE_NANO> => C<1>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType::REDIS_HIGHMEM_MEDIUM> => C<2>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType::REDIS_HIGHMEM_XLARGE> => C<3>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType::REDIS_STANDARD_SMALL> => C<4>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType::REDIS_HIGHCPU_MEDIUM> => C<7>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType::REDIS_STANDARD_LARGE> => C<8>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::NodeType::REDIS_HIGHMEM_2XLARGE> => C<9>
+
+=back
+
+=head2 Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TransitEncryptionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TransitEncryptionMode> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TransitEncryptionMode::TRANSIT_ENCRYPTION_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TransitEncryptionMode::TRANSIT_ENCRYPTION_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TransitEncryptionMode::TRANSIT_ENCRYPTION_MODE_DISABLED> => C<1>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TransitEncryptionMode::TRANSIT_ENCRYPTION_MODE_SERVER_AUTHENTICATION> => C<2>
+
+=back
+
+=head2 Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ServerCaMode
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ServerCaMode> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ServerCaMode::SERVER_CA_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ServerCaMode::SERVER_CA_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ServerCaMode::SERVER_CA_MODE_GOOGLE_MANAGED_PER_INSTANCE_CA> => C<1>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ServerCaMode::SERVER_CA_MODE_GOOGLE_MANAGED_SHARED_CA> => C<2>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ServerCaMode::SERVER_CA_MODE_CUSTOMER_MANAGED_CAS_CA> => C<3>
+
+=back
+
+=head2 Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ConnectionType
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ConnectionType> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ConnectionType::CONNECTION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ConnectionType::CONNECTION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ConnectionType::CONNECTION_TYPE_DISCOVERY> => C<1>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ConnectionType::CONNECTION_TYPE_PRIMARY> => C<2>
+
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ConnectionType::CONNECTION_TYPE_READER> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -4568,19 +5022,21 @@ Output only. Details of the applied ACL policy.
 
 =back
 
-=head3 Enum: Cluster::State
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Cluster::State
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Cluster::State> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Cluster::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Cluster::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Cluster::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Cluster::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Cluster::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Cluster::State::DELETING> => C<4>
 
 =back
 
@@ -4678,17 +5134,19 @@ Output only. The timestamp that the ACL policy was last updated.
 
 =back
 
-=head3 Enum: AclPolicy::State
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicy::State
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicy::State> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicy::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicy::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicy::State::ACTIVE> => C<1>
 
-=item * C<UPDATING> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicy::State::UPDATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicy::State::DELETING> => C<3>
 
 =back
 
@@ -4733,17 +5191,19 @@ states.
 
 =back
 
-=head3 Enum: AclPolicyRevisionStatus::State
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicyRevisionStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicyRevisionStatus::State> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicyRevisionStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicyRevisionStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<APPLYING> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicyRevisionStatus::State::APPLYING> => C<1>
 
-=item * C<APPLIED> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicyRevisionStatus::State::APPLIED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AclPolicyRevisionStatus::State::FAILED> => C<3>
 
 =back
 
@@ -4881,15 +5341,17 @@ the default value is 35 days.
 
 =back
 
-=head3 Enum: AutomatedBackupConfig::AutomatedBackupMode
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AutomatedBackupConfig::AutomatedBackupMode
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AutomatedBackupConfig::AutomatedBackupMode> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AutomatedBackupConfig::AutomatedBackupMode::AUTOMATED_BACKUP_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTOMATED_BACKUP_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AutomatedBackupConfig::AutomatedBackupMode::AUTOMATED_BACKUP_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AutomatedBackupConfig::AutomatedBackupMode::DISABLED> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AutomatedBackupConfig::AutomatedBackupMode::ENABLED> => C<2>
 
 =back
 
@@ -5043,31 +5505,35 @@ Output only. System assigned unique identifier of the backup.
 
 =back
 
-=head3 Enum: Backup::BackupType
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::BackupType
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::BackupType> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::BackupType::BACKUP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKUP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::BackupType::BACKUP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ON_DEMAND> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::BackupType::ON_DEMAND> => C<1>
 
-=item * C<AUTOMATED> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::BackupType::AUTOMATED> => C<2>
 
 =back
 
-=head3 Enum: Backup::State
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::State> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::State::DELETING> => C<3>
 
-=item * C<SUSPENDED> => C<4>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::Backup::State::SUSPENDED> => C<4>
 
 =back
 
@@ -5183,17 +5649,19 @@ all the member clusters participating in cross cluster replication.
 
 =back
 
-=head3 Enum: CrossClusterReplicationConfig::ClusterRole
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CrossClusterReplicationConfig::ClusterRole
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CrossClusterReplicationConfig::ClusterRole> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CrossClusterReplicationConfig::ClusterRole::CLUSTER_ROLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLUSTER_ROLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CrossClusterReplicationConfig::ClusterRole::CLUSTER_ROLE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CrossClusterReplicationConfig::ClusterRole::NONE> => C<1>
 
-=item * C<PRIMARY> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CrossClusterReplicationConfig::ClusterRole::PRIMARY> => C<2>
 
-=item * C<SECONDARY> => C<3>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::CrossClusterReplicationConfig::ClusterRole::SECONDARY> => C<3>
 
 =back
 
@@ -5651,19 +6119,21 @@ Output only. The state of the token based auth user.
 
 =back
 
-=head3 Enum: TokenAuthUser::State
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TokenAuthUser::State
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TokenAuthUser::State> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TokenAuthUser::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TokenAuthUser::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TokenAuthUser::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TokenAuthUser::State::CREATING> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TokenAuthUser::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::TokenAuthUser::State::DELETING> => C<4>
 
 =back
 
@@ -5706,17 +6176,19 @@ Output only. State of the auth token.
 
 =back
 
-=head3 Enum: AuthToken::State
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthToken::State
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthToken::State> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthToken::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthToken::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthToken::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthToken::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::AuthToken::State::DELETING> => C<3>
 
 =back
 
@@ -5774,17 +6246,19 @@ Optional. AOF configuration. This field will be ignored if mode is not AOF.
 
 =back
 
-=head3 Enum: ClusterPersistenceConfig::PersistenceMode
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ClusterPersistenceConfig::PersistenceMode
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ClusterPersistenceConfig::PersistenceMode> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ClusterPersistenceConfig::PersistenceMode::PERSISTENCE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PERSISTENCE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ClusterPersistenceConfig::PersistenceMode::PERSISTENCE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ClusterPersistenceConfig::PersistenceMode::DISABLED> => C<1>
 
-=item * C<RDB> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ClusterPersistenceConfig::PersistenceMode::RDB> => C<2>
 
-=item * C<AOF> => C<3>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ClusterPersistenceConfig::PersistenceMode::AOF> => C<3>
 
 =back
 
@@ -5829,15 +6303,17 @@ VMs.
 
 =back
 
-=head3 Enum: ZoneDistributionConfig::ZoneDistributionMode
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ZoneDistributionConfig::ZoneDistributionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ZoneDistributionConfig::ZoneDistributionMode> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ZoneDistributionConfig::ZoneDistributionMode::ZONE_DISTRIBUTION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ZONE_DISTRIBUTION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ZoneDistributionConfig::ZoneDistributionMode::ZONE_DISTRIBUTION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<MULTI_ZONE> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ZoneDistributionConfig::ZoneDistributionMode::MULTI_ZONE> => C<1>
 
-=item * C<SINGLE_ZONE> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::ZoneDistributionConfig::ZoneDistributionMode::SINGLE_ZONE> => C<2>
 
 =back
 
@@ -5876,15 +6352,17 @@ example `2012-11-15T16:19:00.094Z`.
 
 =back
 
-=head3 Enum: RescheduleClusterMaintenanceRequest::RescheduleType
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::RescheduleClusterMaintenanceRequest::RescheduleType
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::RescheduleClusterMaintenanceRequest::RescheduleType> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::RescheduleClusterMaintenanceRequest::RescheduleType::RESCHEDULE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESCHEDULE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::RescheduleClusterMaintenanceRequest::RescheduleType::RESCHEDULE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IMMEDIATE> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::RescheduleClusterMaintenanceRequest::RescheduleType::IMMEDIATE> => C<1>
 
-=item * C<SPECIFIC_TIME> => C<3>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::RescheduleClusterMaintenanceRequest::RescheduleType::SPECIFIC_TIME> => C<3>
 
 =back
 
@@ -5926,39 +6404,43 @@ Output only. The most recent time when the encryption info was updated.
 
 =back
 
-=head3 Enum: EncryptionInfo::Type
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::Type> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_DEFAULT_ENCRYPTION> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::Type::GOOGLE_DEFAULT_ENCRYPTION> => C<1>
 
-=item * C<CUSTOMER_MANAGED_ENCRYPTION> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::Type::CUSTOMER_MANAGED_ENCRYPTION> => C<2>
 
 =back
 
-=head3 Enum: EncryptionInfo::KmsKeyState
+=head3 Enum: Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState
+
+Enum values are exposed as constants in C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState> (e.g. C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState::KMS_KEY_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KMS_KEY_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState::KMS_KEY_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState::ENABLED> => C<1>
 
-=item * C<PERMISSION_DENIED> => C<2>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState::PERMISSION_DENIED> => C<2>
 
-=item * C<DISABLED> => C<3>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState::DISABLED> => C<3>
 
-=item * C<DESTROYED> => C<4>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState::DESTROYED> => C<4>
 
-=item * C<DESTROY_SCHEDULED> => C<5>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState::DESTROY_SCHEDULED> => C<5>
 
-=item * C<EKM_KEY_UNREACHABLE_DETECTED> => C<6>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState::EKM_KEY_UNREACHABLE_DETECTED> => C<6>
 
-=item * C<BILLING_DISABLED> => C<7>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState::BILLING_DISABLED> => C<7>
 
-=item * C<UNKNOWN_FAILURE> => C<8>
+=item * C<Google::Cloud::Redis::Cluster::V1::CloudRedisCluster::EncryptionInfo::KmsKeyState::UNKNOWN_FAILURE> => C<8>
 
 =back
 

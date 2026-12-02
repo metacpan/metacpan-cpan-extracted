@@ -11,14 +11,14 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Vectorsearch::V1::DataObject;
-use Google::Cloud::Vectorsearch::V1::Common;
-use Google::Cloud::Vectorsearch::V1::EncryptionSpec;
 use Google::Cloud::Vectorsearch::V1::EmbeddingConfig;
+use Google::Cloud::Vectorsearch::V1::EncryptionSpec;
+use Google::Cloud::Vectorsearch::V1::Common;
 use Google::Cloud::Vectorsearch::V1::DataObjectService;
-use Google::Cloud::Vectorsearch::V1::VectorsearchService;
 use Google::Cloud::Vectorsearch::V1::DataObjectSearchService;
+use Google::Cloud::Vectorsearch::V1::VectorsearchService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

@@ -16,7 +16,7 @@ use Google::Cloud::Notebooks::V2::Event;
 use Google::Cloud::Notebooks::V2::Instance;
 use Google::Cloud::Notebooks::V2::Service;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

@@ -2099,7 +2099,20 @@ EOF
     # Field: message Type: 9 ()
     # Field: cluster_upgrade_details Type: 11 (.google.cloud.alloydb.v1.UpgradeClusterResponse.ClusterUpgradeDetails)
 
-# Enum: UpgradeClusterResponse::Status
+# Enum: Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status
+{
+    package Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        NOT_STARTED => 4,
+        IN_PROGRESS => 5,
+        SUCCESS => 1,
+        FAILED => 2,
+        PARTIAL_SUCCESS => 3,
+        CANCEL_IN_PROGRESS => 6,
+        CANCELLED => 7,
+    };
+}
 our $UpgradeClusterResponse_STATUS_UNSPECIFIED = 0;
 our $UpgradeClusterResponse_NOT_STARTED = 4;
 our $UpgradeClusterResponse_IN_PROGRESS = 5;
@@ -2109,7 +2122,20 @@ our $UpgradeClusterResponse_PARTIAL_SUCCESS = 3;
 our $UpgradeClusterResponse_CANCEL_IN_PROGRESS = 6;
 our $UpgradeClusterResponse_CANCELLED = 7;
 
-# Enum: UpgradeClusterResponse::Stage
+# Enum: Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage
+{
+    package Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage;
+    use constant {
+        STAGE_UNSPECIFIED => 0,
+        ALLOYDB_PRECHECK => 1,
+        PG_UPGRADE_CHECK => 2,
+        PREPARE_FOR_UPGRADE => 5,
+        PRIMARY_INSTANCE_UPGRADE => 3,
+        READ_POOL_INSTANCES_UPGRADE => 4,
+        ROLLBACK => 6,
+        CLEANUP => 7,
+    };
+}
 our $UpgradeClusterResponse_STAGE_UNSPECIFIED = 0;
 our $UpgradeClusterResponse_ALLOYDB_PRECHECK = 1;
 our $UpgradeClusterResponse_PG_UPGRADE_CHECK = 2;
@@ -2211,7 +2237,19 @@ our $UpgradeClusterResponse_CLEANUP = 7;
     # Field: error Type: 11 (.google.rpc.Status)
     # Field: type Type: 14 (.google.cloud.alloydb.v1.Instance.InstanceType)
 
-# Enum: BatchCreateInstanceStatus::State
+# Enum: Google::Cloud::Alloydb::V1::Service::BatchCreateInstanceStatus::State
+{
+    package Google::Cloud::Alloydb::V1::Service::BatchCreateInstanceStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING_CREATE => 1,
+        READY => 2,
+        CREATING => 3,
+        DELETING => 4,
+        FAILED => 5,
+        ROLLED_BACK => 6,
+    };
+}
 our $BatchCreateInstanceStatus_STATE_UNSPECIFIED = 0;
 our $BatchCreateInstanceStatus_PENDING_CREATE = 1;
 our $BatchCreateInstanceStatus_READY = 2;
@@ -2248,7 +2286,14 @@ our $BatchCreateInstanceStatus_ROLLED_BACK = 6;
     # Field: request_id Type: 9 ()
     # Field: validate_only Type: 8 ()
 
-# Enum: InjectFaultRequest::FaultType
+# Enum: Google::Cloud::Alloydb::V1::Service::InjectFaultRequest::FaultType
+{
+    package Google::Cloud::Alloydb::V1::Service::InjectFaultRequest::FaultType;
+    use constant {
+        FAULT_TYPE_UNSPECIFIED => 0,
+        STOP_VM => 1,
+    };
+}
 our $InjectFaultRequest_FAULT_TYPE_UNSPECIFIED = 0;
 our $InjectFaultRequest_STOP_VM = 1;
 
@@ -2280,7 +2325,16 @@ our $InjectFaultRequest_STOP_VM = 1;
     # Field: sql_statement_execution_duration Type: 11 (.google.protobuf.Duration)
     # Field: status Type: 14 (.google.cloud.alloydb.v1.ExecuteSqlMetadata.Status)
 
-# Enum: ExecuteSqlMetadata::Status
+# Enum: Google::Cloud::Alloydb::V1::Service::ExecuteSqlMetadata::Status
+{
+    package Google::Cloud::Alloydb::V1::Service::ExecuteSqlMetadata::Status;
+    use constant {
+        STATUS_UNSPECIFIED => 0,
+        OK => 1,
+        PARTIAL => 2,
+        ERROR => 3,
+    };
+}
 our $ExecuteSqlMetadata_STATUS_UNSPECIFIED = 0;
 our $ExecuteSqlMetadata_OK = 1;
 our $ExecuteSqlMetadata_PARTIAL = 2;
@@ -2431,22 +2485,6 @@ our $ExecuteSqlMetadata_ERROR = 3;
 
 # === Service Client: Google::Cloud::Alloydb::V1::Service::AlloyDBAdminClient ===
 package Google::Cloud::Alloydb::V1::Service::AlloyDBAdminClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Alloydb::V1::Service::AlloyDBAdminClient
-
-Client stub representing the remote C<AlloyDBAdmin> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<alloydb.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2979,11 +3017,217 @@ Google::Cloud::Alloydb::V1::Service - Compiled Protocol Buffers messages for goo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Alloydb::V1::Service::AlloyDBAdminClient->new();
+    my $resp   = $client->list_clusters($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/alloydb/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Alloydb::V1::Service::AlloyDBAdminClient
+
+gRPC client stub for C<google.cloud.alloydb.v1.AlloyDBAdmin> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Alloydb::V1::Service::AlloyDBAdminClient->new(
+        target      => 'alloydb.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.ListClusters>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::ListClustersRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Service::ListClustersResponse> object.
+
+=item * B<get_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.GetCluster>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::GetClusterRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Resources::Cluster> object.
+
+=item * B<create_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.CreateCluster>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::CreateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.UpdateCluster>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::UpdateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.ExportCluster>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::ExportClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.ImportCluster>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::ImportClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<upgrade_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.UpgradeCluster>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.DeleteCluster>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::DeleteClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<promote_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.PromoteCluster>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::PromoteClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<switchover_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.SwitchoverCluster>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::SwitchoverClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restore_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.RestoreCluster>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::RestoreClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_secondary_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.CreateSecondaryCluster>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::CreateSecondaryClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.ListInstances>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Service::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.GetInstance>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Resources::Instance> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.CreateInstance>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_secondary_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.CreateSecondaryInstance>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::CreateSecondaryInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<batch_create_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.BatchCreateInstances>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::BatchCreateInstancesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.UpdateInstance>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.DeleteInstance>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<failover_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.FailoverInstance>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::FailoverInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<inject_fault>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.InjectFault>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::InjectFaultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restart_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.RestartInstance>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::RestartInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<execute_sql>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.ExecuteSql>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::ExecuteSqlRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Service::ExecuteSqlResponse> object.
+
+=item * B<list_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.ListBackups>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::ListBackupsRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Service::ListBackupsResponse> object.
+
+=item * B<get_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.GetBackup>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::GetBackupRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Resources::Backup> object.
+
+=item * B<create_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.CreateBackup>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::CreateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.UpdateBackup>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::UpdateBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.DeleteBackup>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::DeleteBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_supported_database_flags>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.ListSupportedDatabaseFlags>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::ListSupportedDatabaseFlagsRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Service::ListSupportedDatabaseFlagsResponse> object.
+
+=item * B<generate_client_certificate>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.GenerateClientCertificate>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::GenerateClientCertificateRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Service::GenerateClientCertificateResponse> object.
+
+=item * B<get_connection_info>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.GetConnectionInfo>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::GetConnectionInfoRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Resources::ConnectionInfo> object.
+
+=item * B<list_users>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.ListUsers>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::ListUsersRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Service::ListUsersResponse> object.
+
+=item * B<get_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.GetUser>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::GetUserRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Resources::User> object.
+
+=item * B<create_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.CreateUser>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::CreateUserRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Resources::User> object.
+
+=item * B<update_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.UpdateUser>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::UpdateUserRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Resources::User> object.
+
+=item * B<delete_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.DeleteUser>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::DeleteUserRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_databases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.alloydb.v1.AlloyDBAdmin.ListDatabases>.
+Accepts a C<Google::Cloud::Alloydb::V1::Service::ListDatabasesRequest> object (or hashref) and returns a C<Google::Cloud::Alloydb::V1::Service::ListDatabasesResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -3509,47 +3753,51 @@ clusters associated with this cluster.
 
 =back
 
-=head3 Enum: UpgradeClusterResponse::Status
+=head3 Enum: Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status> (e.g. C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<NOT_STARTED> => C<4>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status::NOT_STARTED> => C<4>
 
-=item * C<IN_PROGRESS> => C<5>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status::IN_PROGRESS> => C<5>
 
-=item * C<SUCCESS> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status::SUCCESS> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status::FAILED> => C<2>
 
-=item * C<PARTIAL_SUCCESS> => C<3>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status::PARTIAL_SUCCESS> => C<3>
 
-=item * C<CANCEL_IN_PROGRESS> => C<6>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status::CANCEL_IN_PROGRESS> => C<6>
 
-=item * C<CANCELLED> => C<7>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Status::CANCELLED> => C<7>
 
 =back
 
-=head3 Enum: UpgradeClusterResponse::Stage
+=head3 Enum: Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage> (e.g. C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage::STAGE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STAGE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage::STAGE_UNSPECIFIED> => C<0>
 
-=item * C<ALLOYDB_PRECHECK> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage::ALLOYDB_PRECHECK> => C<1>
 
-=item * C<PG_UPGRADE_CHECK> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage::PG_UPGRADE_CHECK> => C<2>
 
-=item * C<PREPARE_FOR_UPGRADE> => C<5>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage::PREPARE_FOR_UPGRADE> => C<5>
 
-=item * C<PRIMARY_INSTANCE_UPGRADE> => C<3>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage::PRIMARY_INSTANCE_UPGRADE> => C<3>
 
-=item * C<READ_POOL_INSTANCES_UPGRADE> => C<4>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage::READ_POOL_INSTANCES_UPGRADE> => C<4>
 
-=item * C<ROLLBACK> => C<6>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage::ROLLBACK> => C<6>
 
-=item * C<CLEANUP> => C<7>
+=item * C<Google::Cloud::Alloydb::V1::Service::UpgradeClusterResponse::Stage::CLEANUP> => C<7>
 
 =back
 
@@ -4168,23 +4416,25 @@ Type: C<Enum> (L<Google::Cloud::Alloydb::V1::Instance::InstanceType>)
 
 =back
 
-=head3 Enum: BatchCreateInstanceStatus::State
+=head3 Enum: Google::Cloud::Alloydb::V1::Service::BatchCreateInstanceStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Service::BatchCreateInstanceStatus::State> (e.g. C<Google::Cloud::Alloydb::V1::Service::BatchCreateInstanceStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Service::BatchCreateInstanceStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING_CREATE> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Service::BatchCreateInstanceStatus::State::PENDING_CREATE> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Service::BatchCreateInstanceStatus::State::READY> => C<2>
 
-=item * C<CREATING> => C<3>
+=item * C<Google::Cloud::Alloydb::V1::Service::BatchCreateInstanceStatus::State::CREATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Alloydb::V1::Service::BatchCreateInstanceStatus::State::DELETING> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Alloydb::V1::Service::BatchCreateInstanceStatus::State::FAILED> => C<5>
 
-=item * C<ROLLED_BACK> => C<6>
+=item * C<Google::Cloud::Alloydb::V1::Service::BatchCreateInstanceStatus::State::ROLLED_BACK> => C<6>
 
 =back
 
@@ -4398,13 +4648,15 @@ create request.
 
 =back
 
-=head3 Enum: InjectFaultRequest::FaultType
+=head3 Enum: Google::Cloud::Alloydb::V1::Service::InjectFaultRequest::FaultType
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Service::InjectFaultRequest::FaultType> (e.g. C<Google::Cloud::Alloydb::V1::Service::InjectFaultRequest::FaultType::FAULT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FAULT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Service::InjectFaultRequest::FaultType::FAULT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STOP_VM> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Service::InjectFaultRequest::FaultType::STOP_VM> => C<1>
 
 =back
 
@@ -4578,17 +4830,19 @@ Status of SQL execution.
 
 =back
 
-=head3 Enum: ExecuteSqlMetadata::Status
+=head3 Enum: Google::Cloud::Alloydb::V1::Service::ExecuteSqlMetadata::Status
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Service::ExecuteSqlMetadata::Status> (e.g. C<Google::Cloud::Alloydb::V1::Service::ExecuteSqlMetadata::Status::STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Service::ExecuteSqlMetadata::Status::STATUS_UNSPECIFIED> => C<0>
 
-=item * C<OK> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Service::ExecuteSqlMetadata::Status::OK> => C<1>
 
-=item * C<PARTIAL> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Service::ExecuteSqlMetadata::Status::PARTIAL> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Alloydb::V1::Service::ExecuteSqlMetadata::Status::ERROR> => C<3>
 
 =back
 

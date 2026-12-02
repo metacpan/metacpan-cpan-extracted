@@ -483,13 +483,30 @@ EOF
     # Field: grantees Type: 9 ()
     # Field: version Type: 14 (.google.cloud.bigquery.datapolicies.v2.DataPolicy.Version)
 
-# Enum: DataPolicy::DataPolicyType
+# Enum: Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::DataPolicyType
+{
+    package Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::DataPolicyType;
+    use constant {
+        DATA_POLICY_TYPE_UNSPECIFIED => 0,
+        DATA_MASKING_POLICY => 1,
+        RAW_DATA_ACCESS_POLICY => 2,
+        COLUMN_LEVEL_SECURITY_POLICY => 3,
+    };
+}
 our $DataPolicy_DATA_POLICY_TYPE_UNSPECIFIED = 0;
 our $DataPolicy_DATA_MASKING_POLICY = 1;
 our $DataPolicy_RAW_DATA_ACCESS_POLICY = 2;
 our $DataPolicy_COLUMN_LEVEL_SECURITY_POLICY = 3;
 
-# Enum: DataPolicy::Version
+# Enum: Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::Version
+{
+    package Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::Version;
+    use constant {
+        VERSION_UNSPECIFIED => 0,
+        V1 => 1,
+        V2 => 2,
+    };
+}
 our $DataPolicy_VERSION_UNSPECIFIED = 0;
 our $DataPolicy_V1 = 1;
 our $DataPolicy_V2 = 2;
@@ -499,7 +516,21 @@ our $DataPolicy_V2 = 2;
     # Field: predefined_expression Type: 14 (.google.cloud.bigquery.datapolicies.v2.DataMaskingPolicy.PredefinedExpression)
     # Field: routine Type: 9 ()
 
-# Enum: DataMaskingPolicy::PredefinedExpression
+# Enum: Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression
+{
+    package Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression;
+    use constant {
+        PREDEFINED_EXPRESSION_UNSPECIFIED => 0,
+        SHA256 => 1,
+        ALWAYS_NULL => 2,
+        DEFAULT_MASKING_VALUE => 3,
+        LAST_FOUR_CHARACTERS => 4,
+        FIRST_FOUR_CHARACTERS => 5,
+        EMAIL_MASK => 6,
+        DATE_YEAR_MASK => 7,
+        RANDOM_HASH => 8,
+    };
+}
 our $DataMaskingPolicy_PREDEFINED_EXPRESSION_UNSPECIFIED = 0;
 our $DataMaskingPolicy_SHA256 = 1;
 our $DataMaskingPolicy_ALWAYS_NULL = 2;
@@ -512,22 +543,6 @@ our $DataMaskingPolicy_RANDOM_HASH = 8;
 
 # === Service Client: Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicyServiceClient ===
 package Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicyServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicyServiceClient
-
-Client stub representing the remote C<DataPolicyService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -708,11 +723,82 @@ Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicyServiceClient->new();
+    my $resp   = $client->create_data_policy($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/datapolicies/v2/datapolicy.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicyServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.datapolicies.v2.DataPolicyService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicyServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_data_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datapolicies.v2.DataPolicyService.CreateDataPolicy>.
+Accepts a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::CreateDataPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy> object.
+
+=item * B<add_grantees>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datapolicies.v2.DataPolicyService.AddGrantees>.
+Accepts a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::AddGranteesRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy> object.
+
+=item * B<remove_grantees>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datapolicies.v2.DataPolicyService.RemoveGrantees>.
+Accepts a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::RemoveGranteesRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy> object.
+
+=item * B<update_data_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datapolicies.v2.DataPolicyService.UpdateDataPolicy>.
+Accepts a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::UpdateDataPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy> object.
+
+=item * B<delete_data_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datapolicies.v2.DataPolicyService.DeleteDataPolicy>.
+Accepts a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DeleteDataPolicyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_data_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datapolicies.v2.DataPolicyService.GetDataPolicy>.
+Accepts a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::GetDataPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy> object.
+
+=item * B<list_data_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datapolicies.v2.DataPolicyService.ListDataPolicies>.
+Accepts a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::ListDataPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::ListDataPoliciesResponse> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datapolicies.v2.DataPolicyService.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datapolicies.v2.DataPolicyService.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.datapolicies.v2.DataPolicyService.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1045,29 +1131,33 @@ Output only. The version of the Data Policy resource.
 
 =back
 
-=head3 Enum: DataPolicy::DataPolicyType
+=head3 Enum: Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::DataPolicyType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::DataPolicyType> (e.g. C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::DataPolicyType::DATA_POLICY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_POLICY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::DataPolicyType::DATA_POLICY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DATA_MASKING_POLICY> => C<1>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::DataPolicyType::DATA_MASKING_POLICY> => C<1>
 
-=item * C<RAW_DATA_ACCESS_POLICY> => C<2>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::DataPolicyType::RAW_DATA_ACCESS_POLICY> => C<2>
 
-=item * C<COLUMN_LEVEL_SECURITY_POLICY> => C<3>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::DataPolicyType::COLUMN_LEVEL_SECURITY_POLICY> => C<3>
 
 =back
 
-=head3 Enum: DataPolicy::Version
+=head3 Enum: Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::Version
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::Version> (e.g. C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::Version::VERSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VERSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::Version::VERSION_UNSPECIFIED> => C<0>
 
-=item * C<V1> => C<1>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::Version::V1> => C<1>
 
-=item * C<V2> => C<2>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataPolicy::Version::V2> => C<2>
 
 =back
 
@@ -1097,27 +1187,29 @@ masking routine, in the format of
 
 =back
 
-=head3 Enum: DataMaskingPolicy::PredefinedExpression
+=head3 Enum: Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression> (e.g. C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression::PREDEFINED_EXPRESSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PREDEFINED_EXPRESSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression::PREDEFINED_EXPRESSION_UNSPECIFIED> => C<0>
 
-=item * C<SHA256> => C<1>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression::SHA256> => C<1>
 
-=item * C<ALWAYS_NULL> => C<2>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression::ALWAYS_NULL> => C<2>
 
-=item * C<DEFAULT_MASKING_VALUE> => C<3>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression::DEFAULT_MASKING_VALUE> => C<3>
 
-=item * C<LAST_FOUR_CHARACTERS> => C<4>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression::LAST_FOUR_CHARACTERS> => C<4>
 
-=item * C<FIRST_FOUR_CHARACTERS> => C<5>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression::FIRST_FOUR_CHARACTERS> => C<5>
 
-=item * C<EMAIL_MASK> => C<6>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression::EMAIL_MASK> => C<6>
 
-=item * C<DATE_YEAR_MASK> => C<7>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression::DATE_YEAR_MASK> => C<7>
 
-=item * C<RANDOM_HASH> => C<8>
+=item * C<Google::Cloud::Bigquery::Datapolicies::V2::Datapolicy::DataMaskingPolicy::PredefinedExpression::RANDOM_HASH> => C<8>
 
 =back
 

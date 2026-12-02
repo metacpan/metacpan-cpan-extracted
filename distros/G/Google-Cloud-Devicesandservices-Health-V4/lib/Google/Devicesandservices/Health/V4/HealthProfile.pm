@@ -645,7 +645,15 @@ EOF
     # Field: mac_address Type: 9 ()
     # Field: features Type: 9 ()
 
-# Enum: PairedDevice::DeviceType
+# Enum: Google::Devicesandservices::Health::V4::HealthProfile::PairedDevice::DeviceType
+{
+    package Google::Devicesandservices::Health::V4::HealthProfile::PairedDevice::DeviceType;
+    use constant {
+        DEVICE_TYPE_UNSPECIFIED => 0,
+        TRACKER => 1,
+        SCALE => 2,
+    };
+}
 our $PairedDevice_DEVICE_TYPE_UNSPECIFIED = 0;
 our $PairedDevice_TRACKER = 1;
 our $PairedDevice_SCALE = 2;
@@ -675,44 +683,111 @@ our $PairedDevice_SCALE = 2;
     # Field: water_unit Type: 14 (.google.devicesandservices.health.v4.Settings.WaterUnit)
     # Field: food_language_code Type: 9 ()
 
-# Enum: Settings::DistanceUnit
+# Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::DistanceUnit
+{
+    package Google::Devicesandservices::Health::V4::HealthProfile::Settings::DistanceUnit;
+    use constant {
+        DISTANCE_UNIT_UNSPECIFIED => 0,
+        DISTANCE_UNIT_MILES => 1,
+        DISTANCE_UNIT_KILOMETERS => 2,
+    };
+}
 our $Settings_DISTANCE_UNIT_UNSPECIFIED = 0;
 our $Settings_DISTANCE_UNIT_MILES = 1;
 our $Settings_DISTANCE_UNIT_KILOMETERS = 2;
 
-# Enum: Settings::GlucoseUnit
+# Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::GlucoseUnit
+{
+    package Google::Devicesandservices::Health::V4::HealthProfile::Settings::GlucoseUnit;
+    use constant {
+        GLUCOSE_UNIT_UNSPECIFIED => 0,
+        GLUCOSE_UNIT_MG_DL => 1,
+        GLUCOSE_UNIT_MMOL_L => 2,
+    };
+}
 our $Settings_GLUCOSE_UNIT_UNSPECIFIED = 0;
 our $Settings_GLUCOSE_UNIT_MG_DL = 1;
 our $Settings_GLUCOSE_UNIT_MMOL_L = 2;
 
-# Enum: Settings::HeightUnit
+# Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::HeightUnit
+{
+    package Google::Devicesandservices::Health::V4::HealthProfile::Settings::HeightUnit;
+    use constant {
+        HEIGHT_UNIT_UNSPECIFIED => 0,
+        HEIGHT_UNIT_INCHES => 1,
+        HEIGHT_UNIT_CENTIMETERS => 2,
+    };
+}
 our $Settings_HEIGHT_UNIT_UNSPECIFIED = 0;
 our $Settings_HEIGHT_UNIT_INCHES = 1;
 our $Settings_HEIGHT_UNIT_CENTIMETERS = 2;
 
-# Enum: Settings::StrideLengthType
+# Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::StrideLengthType
+{
+    package Google::Devicesandservices::Health::V4::HealthProfile::Settings::StrideLengthType;
+    use constant {
+        STRIDE_LENGTH_TYPE_UNSPECIFIED => 0,
+        STRIDE_LENGTH_TYPE_DEFAULT => 1,
+        STRIDE_LENGTH_TYPE_MANUAL => 2,
+        STRIDE_LENGTH_TYPE_AUTO => 3,
+    };
+}
 our $Settings_STRIDE_LENGTH_TYPE_UNSPECIFIED = 0;
 our $Settings_STRIDE_LENGTH_TYPE_DEFAULT = 1;
 our $Settings_STRIDE_LENGTH_TYPE_MANUAL = 2;
 our $Settings_STRIDE_LENGTH_TYPE_AUTO = 3;
 
-# Enum: Settings::SwimUnit
+# Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::SwimUnit
+{
+    package Google::Devicesandservices::Health::V4::HealthProfile::Settings::SwimUnit;
+    use constant {
+        SWIM_UNIT_UNSPECIFIED => 0,
+        SWIM_UNIT_METERS => 1,
+        SWIM_UNIT_YARDS => 2,
+    };
+}
 our $Settings_SWIM_UNIT_UNSPECIFIED = 0;
 our $Settings_SWIM_UNIT_METERS = 1;
 our $Settings_SWIM_UNIT_YARDS = 2;
 
-# Enum: Settings::TemperatureUnit
+# Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::TemperatureUnit
+{
+    package Google::Devicesandservices::Health::V4::HealthProfile::Settings::TemperatureUnit;
+    use constant {
+        TEMPERATURE_UNIT_UNSPECIFIED => 0,
+        TEMPERATURE_UNIT_CELSIUS => 1,
+        TEMPERATURE_UNIT_FAHRENHEIT => 2,
+    };
+}
 our $Settings_TEMPERATURE_UNIT_UNSPECIFIED = 0;
 our $Settings_TEMPERATURE_UNIT_CELSIUS = 1;
 our $Settings_TEMPERATURE_UNIT_FAHRENHEIT = 2;
 
-# Enum: Settings::WeightUnit
+# Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::WeightUnit
+{
+    package Google::Devicesandservices::Health::V4::HealthProfile::Settings::WeightUnit;
+    use constant {
+        WEIGHT_UNIT_UNSPECIFIED => 0,
+        WEIGHT_UNIT_POUNDS => 1,
+        WEIGHT_UNIT_STONE => 2,
+        WEIGHT_UNIT_KILOGRAMS => 3,
+    };
+}
 our $Settings_WEIGHT_UNIT_UNSPECIFIED = 0;
 our $Settings_WEIGHT_UNIT_POUNDS = 1;
 our $Settings_WEIGHT_UNIT_STONE = 2;
 our $Settings_WEIGHT_UNIT_KILOGRAMS = 3;
 
-# Enum: Settings::WaterUnit
+# Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::WaterUnit
+{
+    package Google::Devicesandservices::Health::V4::HealthProfile::Settings::WaterUnit;
+    use constant {
+        WATER_UNIT_UNSPECIFIED => 0,
+        WATER_UNIT_ML => 1,
+        WATER_UNIT_FL_OZ => 2,
+        WATER_UNIT_CUP => 3,
+    };
+}
 our $Settings_WATER_UNIT_UNSPECIFIED = 0;
 our $Settings_WATER_UNIT_ML = 1;
 our $Settings_WATER_UNIT_FL_OZ = 2;
@@ -767,22 +842,6 @@ our $Settings_WATER_UNIT_CUP = 3;
 
 # === Service Client: Google::Devicesandservices::Health::V4::HealthProfile::HealthProfileServiceClient ===
 package Google::Devicesandservices::Health::V4::HealthProfile::HealthProfileServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Devicesandservices::Health::V4::HealthProfile::HealthProfileServiceClient
-
-Client stub representing the remote C<HealthProfileService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devicesandservices.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -935,11 +994,72 @@ Google::Devicesandservices::Health::V4::HealthProfile - Compiled Protocol Buffer
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devicesandservices::Health::V4::HealthProfile::HealthProfileServiceClient->new();
+    my $resp   = $client->get_profile($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devicesandservices/health/v4/health_profile.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devicesandservices::Health::V4::HealthProfile::HealthProfileServiceClient
+
+gRPC client stub for C<google.devicesandservices.health.v4.HealthProfileService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devicesandservices::Health::V4::HealthProfile::HealthProfileServiceClient->new(
+        target      => 'devicesandservices.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.HealthProfileService.GetProfile>.
+Accepts a C<Google::Devicesandservices::Health::V4::HealthProfile::GetProfileRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::HealthProfile::Profile> object.
+
+=item * B<update_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.HealthProfileService.UpdateProfile>.
+Accepts a C<Google::Devicesandservices::Health::V4::HealthProfile::UpdateProfileRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::HealthProfile::Profile> object.
+
+=item * B<get_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.HealthProfileService.GetSettings>.
+Accepts a C<Google::Devicesandservices::Health::V4::HealthProfile::GetSettingsRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::HealthProfile::Settings> object.
+
+=item * B<update_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.HealthProfileService.UpdateSettings>.
+Accepts a C<Google::Devicesandservices::Health::V4::HealthProfile::UpdateSettingsRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::HealthProfile::Settings> object.
+
+=item * B<get_identity>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.HealthProfileService.GetIdentity>.
+Accepts a C<Google::Devicesandservices::Health::V4::HealthProfile::GetIdentityRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::HealthProfile::Identity> object.
+
+=item * B<get_irn_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.HealthProfileService.GetIrnProfile>.
+Accepts a C<Google::Devicesandservices::Health::V4::HealthProfile::GetIrnProfileRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::HealthProfile::IrnProfile> object.
+
+=item * B<get_paired_device>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.HealthProfileService.GetPairedDevice>.
+Accepts a C<Google::Devicesandservices::Health::V4::HealthProfile::GetPairedDeviceRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::HealthProfile::PairedDevice> object.
+
+=item * B<list_paired_devices>( $request | \%args )
+
+Invokes gRPC RPC C<google.devicesandservices.health.v4.HealthProfileService.ListPairedDevices>.
+Accepts a C<Google::Devicesandservices::Health::V4::HealthProfile::ListPairedDevicesRequest> object (or hashref) and returns a C<Google::Devicesandservices::Health::V4::HealthProfile::ListPairedDevicesResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1244,15 +1364,17 @@ B<Google Integrations>
 
 =back
 
-=head3 Enum: PairedDevice::DeviceType
+=head3 Enum: Google::Devicesandservices::Health::V4::HealthProfile::PairedDevice::DeviceType
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::HealthProfile::PairedDevice::DeviceType> (e.g. C<Google::Devicesandservices::Health::V4::HealthProfile::PairedDevice::DeviceType::DEVICE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEVICE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::PairedDevice::DeviceType::DEVICE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TRACKER> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::PairedDevice::DeviceType::TRACKER> => C<1>
 
-=item * C<SCALE> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::PairedDevice::DeviceType::SCALE> => C<2>
 
 =back
 
@@ -1438,105 +1560,121 @@ Updates to this field are currently not supported.
 
 =back
 
-=head3 Enum: Settings::DistanceUnit
+=head3 Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::DistanceUnit
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::DistanceUnit> (e.g. C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::DistanceUnit::DISTANCE_UNIT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISTANCE_UNIT_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::DistanceUnit::DISTANCE_UNIT_UNSPECIFIED> => C<0>
 
-=item * C<DISTANCE_UNIT_MILES> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::DistanceUnit::DISTANCE_UNIT_MILES> => C<1>
 
-=item * C<DISTANCE_UNIT_KILOMETERS> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::DistanceUnit::DISTANCE_UNIT_KILOMETERS> => C<2>
 
 =back
 
-=head3 Enum: Settings::GlucoseUnit
+=head3 Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::GlucoseUnit
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::GlucoseUnit> (e.g. C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::GlucoseUnit::GLUCOSE_UNIT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GLUCOSE_UNIT_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::GlucoseUnit::GLUCOSE_UNIT_UNSPECIFIED> => C<0>
 
-=item * C<GLUCOSE_UNIT_MG_DL> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::GlucoseUnit::GLUCOSE_UNIT_MG_DL> => C<1>
 
-=item * C<GLUCOSE_UNIT_MMOL_L> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::GlucoseUnit::GLUCOSE_UNIT_MMOL_L> => C<2>
 
 =back
 
-=head3 Enum: Settings::HeightUnit
+=head3 Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::HeightUnit
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::HeightUnit> (e.g. C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::HeightUnit::HEIGHT_UNIT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HEIGHT_UNIT_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::HeightUnit::HEIGHT_UNIT_UNSPECIFIED> => C<0>
 
-=item * C<HEIGHT_UNIT_INCHES> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::HeightUnit::HEIGHT_UNIT_INCHES> => C<1>
 
-=item * C<HEIGHT_UNIT_CENTIMETERS> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::HeightUnit::HEIGHT_UNIT_CENTIMETERS> => C<2>
 
 =back
 
-=head3 Enum: Settings::StrideLengthType
+=head3 Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::StrideLengthType
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::StrideLengthType> (e.g. C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::StrideLengthType::STRIDE_LENGTH_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STRIDE_LENGTH_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::StrideLengthType::STRIDE_LENGTH_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRIDE_LENGTH_TYPE_DEFAULT> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::StrideLengthType::STRIDE_LENGTH_TYPE_DEFAULT> => C<1>
 
-=item * C<STRIDE_LENGTH_TYPE_MANUAL> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::StrideLengthType::STRIDE_LENGTH_TYPE_MANUAL> => C<2>
 
-=item * C<STRIDE_LENGTH_TYPE_AUTO> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::StrideLengthType::STRIDE_LENGTH_TYPE_AUTO> => C<3>
 
 =back
 
-=head3 Enum: Settings::SwimUnit
+=head3 Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::SwimUnit
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::SwimUnit> (e.g. C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::SwimUnit::SWIM_UNIT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SWIM_UNIT_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::SwimUnit::SWIM_UNIT_UNSPECIFIED> => C<0>
 
-=item * C<SWIM_UNIT_METERS> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::SwimUnit::SWIM_UNIT_METERS> => C<1>
 
-=item * C<SWIM_UNIT_YARDS> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::SwimUnit::SWIM_UNIT_YARDS> => C<2>
 
 =back
 
-=head3 Enum: Settings::TemperatureUnit
+=head3 Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::TemperatureUnit
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::TemperatureUnit> (e.g. C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::TemperatureUnit::TEMPERATURE_UNIT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TEMPERATURE_UNIT_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::TemperatureUnit::TEMPERATURE_UNIT_UNSPECIFIED> => C<0>
 
-=item * C<TEMPERATURE_UNIT_CELSIUS> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::TemperatureUnit::TEMPERATURE_UNIT_CELSIUS> => C<1>
 
-=item * C<TEMPERATURE_UNIT_FAHRENHEIT> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::TemperatureUnit::TEMPERATURE_UNIT_FAHRENHEIT> => C<2>
 
 =back
 
-=head3 Enum: Settings::WeightUnit
+=head3 Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::WeightUnit
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::WeightUnit> (e.g. C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::WeightUnit::WEIGHT_UNIT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WEIGHT_UNIT_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::WeightUnit::WEIGHT_UNIT_UNSPECIFIED> => C<0>
 
-=item * C<WEIGHT_UNIT_POUNDS> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::WeightUnit::WEIGHT_UNIT_POUNDS> => C<1>
 
-=item * C<WEIGHT_UNIT_STONE> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::WeightUnit::WEIGHT_UNIT_STONE> => C<2>
 
-=item * C<WEIGHT_UNIT_KILOGRAMS> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::WeightUnit::WEIGHT_UNIT_KILOGRAMS> => C<3>
 
 =back
 
-=head3 Enum: Settings::WaterUnit
+=head3 Enum: Google::Devicesandservices::Health::V4::HealthProfile::Settings::WaterUnit
+
+Enum values are exposed as constants in C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::WaterUnit> (e.g. C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::WaterUnit::WATER_UNIT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WATER_UNIT_UNSPECIFIED> => C<0>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::WaterUnit::WATER_UNIT_UNSPECIFIED> => C<0>
 
-=item * C<WATER_UNIT_ML> => C<1>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::WaterUnit::WATER_UNIT_ML> => C<1>
 
-=item * C<WATER_UNIT_FL_OZ> => C<2>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::WaterUnit::WATER_UNIT_FL_OZ> => C<2>
 
-=item * C<WATER_UNIT_CUP> => C<3>
+=item * C<Google::Devicesandservices::Health::V4::HealthProfile::Settings::WaterUnit::WATER_UNIT_CUP> => C<3>
 
 =back
 

@@ -96,10 +96,9 @@ sub read_report
 
 	# A DMARC report is a <feedback> document.  Saying so is clearer than
 	# letting the XML parser complain about a CSV or a tarball.
-	die "not a DMARC report\n" unless(index($xml, '<feedback') >= 0);
+	die "not a DMARC report\n" unless($xml =~ /<(?:[A-Za-z_][\w.-]*:)?feedback[\s\/>]/);
 
-	# XML::PP is pure Perl, so it installs where XML::PP does not (Windows).
-	# It returns the root element; wrap it so that, as with a document, the root
+	# XML::PP returns the root element; wrap it so that, as with a document, the root
 	# is itself something to search for.
 	my $root = XML::PP->new()->parse($xml);
 	die "not a DMARC report\n" unless(ref($root) eq 'HASH' && defined($root->{'name'}));
@@ -198,10 +197,25 @@ sub text_in
 		my $text = text_content($found);
 		$text =~ s/\A\s+//;
 		$text =~ s/\s+\z//;
-		return $text if(length($text));
+		return _clean($text) if(length($text));
 	}
 
 	return '';
+}
+
+# Text from a report, or from whois, is somebody else's: control characters in
+# it must not reach a terminal or a mail.
+sub _clean
+{
+	my $text = shift;
+
+	if(utf8::is_utf8($text)) {
+		$text =~ s/[\x00-\x1f\x7f-\x9f]/ /g;
+	} else {
+		$text =~ s/[\x00-\x1f\x7f]|\xc2[\x80-\x9f]/ /g;
+	}
+
+	return $text;
 }
 
 sub when
@@ -222,6 +236,7 @@ my %by_domain;
 my @read_files;
 my ($total_messages, $total_records, $reports_read) = (0, 0, 0);
 my $unexpected_messages = 0;
+my $unreadable = 0;
 # Messages the policy quarantined or rejected that should not have been:
 # either they authenticated, or they came from an expected host.
 my $misfiled_messages = 0;
@@ -233,7 +248,9 @@ foreach my $path (@files) {
 		my ($why) = split(/\n/, "$@");
 		# "not a report" is the normal case in a downloads directory, so it is
 		# passed over; anything else means a report we could not read.
-		warn 'Skipping ', basename($path), ": $why\n" unless($why =~ /not a (DMARC )?report|too large|expands beyond/);
+		warn 'Skipping ', _clean(basename($path)), ': ', _clean($why), "\n" unless($why =~ /not a (DMARC )?report|too large|expands beyond/);
+		# A zip of something else is not a report that went unread.
+		$unreadable++ unless($why =~ /not a (DMARC )?report|too large|expands beyond|No XML inside/);
 		next;
 	}
 	$reports_read++;
@@ -247,7 +264,7 @@ foreach my $path (@files) {
 	my $end = text_in($date_range, 'end');
 
 	print '=' x 78, "\n";
-	print basename($path), "\n";
+	print _clean(basename($path)), "\n";
 	printf "  reporter : %s   report_id: %s\n", text_in($meta, 'org_name'), text_in($meta, 'report_id');
 	printf "  period   : %s -> %s\n", when($begin), when($end);
 	printf "  domain   : %s   p=%s sp=%s adkim=%s aspf=%s pct=%s\n",
@@ -356,6 +373,15 @@ if(defined($file_list)) {
 	open(my $fh, '>', $file_list) or die "Cannot write $file_list: $!\n";
 	print $fh map { "$_\n" } @read_files;
 	close($fh) or die "Cannot close $file_list: $!\n";
+}
+
+# Nothing read is not a clean result.  The wording of the first case is what
+# dmarc-weekly.sh takes for a quiet week, so the second must not use it.
+if(!$reports_read) {
+	print STDERR $unreadable
+		? "$unreadable file(s) could not be read, and no report was, in: @dirs\n"
+		: "No reports found in: @dirs\n";
+	exit(1);
 }
 
 print '=' x 78, "\n";
@@ -563,7 +589,10 @@ C<2> on a usage error, so it is safe in a cron job:
 C<expected, failing auth> does not by itself make it exit 1: it is a delivery
 problem on our side, not a foreign sender.  A quarantine or rejection does,
 since by then the mail is being filed rather than delivered.  Errors (no reports found, a
-missing directory) exit non-zero with the reason on stderr.
+missing directory) exit non-zero with the reason on stderr.  A run that reads
+no report at all is one of them: it exits non-zero even when there are files in
+the directory, saying C<No reports found> when none of them is a report, and how
+many could not be read when some are damaged.
 
 =head1 OPTIONS
 
@@ -829,7 +858,7 @@ C<t/readme.t> runs pod2github over L<Mail::Send::DKIM> - the module this
 distribution is named after - and fails if the committed README.md is not what
 it produces, so the two cannot drift apart.  Regenerate it with:
 
-	pod2github lib/Mail/Send/DKIM.pm > README.md
+	PERL_UNICODE=S pod2github lib/Mail/Send/DKIM.pm > README.md
 
 The title in that output comes from C<.pod2github-header.md>, named by
 C<.pod2github.yml>: the generator shifts the POD headings down a level, which
@@ -849,5 +878,15 @@ C<mail-dkim> is the sendmail front end for the module and has a page of its own
 (C<perldoc mail-dkim>); F<dmarc-weekly.sh> runs this programme from cron, and
 F<dmarc-check-mail.pl> sends one test message so that its signature can be read
 at the far end.
+
+=head1 AUTHOR
+
+Nigel Horne, C<< <njh at nigelhorne.com> >>
+
+=head1 LICENCE
+
+Copyright 2026 Nigel Horne.
+
+GNU General Public License, version 2, as in the F<LICENSE> file.
 
 =cut

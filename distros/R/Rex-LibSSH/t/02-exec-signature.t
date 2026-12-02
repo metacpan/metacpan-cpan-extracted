@@ -70,14 +70,17 @@ is $?, 7 << 8, '$? captures remote exit status after run';
 # Exercising is_file / stat here is the contract: if exec() crashes on the
 # 1-arg path the test never reaches the assertion.
 # ---------------------------------------------------------------------------
-ok is_file('/etc/hostname'),       'is_file via 1-arg exec path';
+my $present = "/tmp/rex-libssh-sig-$$";
+file $present, content => "present\n";
+ok is_file($present),              'is_file via 1-arg exec path';
 ok is_dir('/tmp'),                 'is_dir via 1-arg exec path';
 ok !is_file('/nonexistent/path/x'), 'is_file negative via 1-arg exec path';
 
-my %st = stat('/etc/hostname');
+my %st = stat($present);
 ok $st{size} > 0,     'stat returns size > 0 via 1-arg exec path';
 ok defined $st{uid},  'stat returns uid via 1-arg exec path';
 ok defined $st{mode}, 'stat returns mode via 1-arg exec path';
+run "rm -f '$present'";
 
 # ---------------------------------------------------------------------------
 # Behavioural changes that came along with d2a197d (not asserted here):

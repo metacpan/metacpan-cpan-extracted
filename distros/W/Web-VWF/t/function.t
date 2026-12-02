@@ -2046,11 +2046,32 @@ subtest 'Web::VWF::Display' => sub {
 };
 
 # ===========================================================================
+subtest 'rate-limit window' => sub {
+	fresh();
+
+	my $cache = Local::Cache->new();
+	my $window = Web::VWF::_rate_window($cache, 'key', 60);
+	is($window->{'count'}, 0, 'a new client starts at nothing');
+	my $expires = $window->{'expires'};
+	cmp_ok($expires, '>', time(), 'and its window ends later');
+
+	$cache->set('key', { count => 5, expires => $expires });
+	is_deeply(Web::VWF::_rate_window($cache, 'key', 3600), { count => 5, expires => $expires }, 'a running window is not put off');
+
+	$cache->set('key', { count => 5, expires => time() });
+	is(Web::VWF::_rate_window($cache, 'key', 60)->{'count'}, 0, 'an ended window is replaced');
+
+	$cache->set('key', 99);
+	is(Web::VWF::_rate_window($cache, 'key', 60)->{'count'}, 0, 'a count left by an old release is ignored');
+};
+
+# ===========================================================================
 subtest 'Web::VWF::Display::captcha' => sub {
 	fresh();
 	local $ENV{'SCRIPT_NAME'};
 
-	my $config = sub { bless({ recaptcha => { enabled => 1, site_key => 'site' }, @_ }, 'Web::VWF::Config') };
+	# A plain hash, because that is what Web::VWF::Display->new() stores
+	my $config = sub { return { recaptcha => { enabled => 1, site_key => 'site' }, @_ } };
 	my %seen;
 	my $mock_parent = sub { mock 'Web::VWF::Display::html' => sub { %seen = %{$_[1]}; return 'page' } };
 

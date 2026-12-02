@@ -79,6 +79,7 @@ t/11-threads.t
 t/12-shell-dialog.t
 t/13-algorithm-options.t
 t/14-exit-status-unknown.t
+t/15-error-after-connect.t
 t/author-pod-syntax.t
 t/lib/FakeSSHD.pm
 t/lib/TestSSHD.pm

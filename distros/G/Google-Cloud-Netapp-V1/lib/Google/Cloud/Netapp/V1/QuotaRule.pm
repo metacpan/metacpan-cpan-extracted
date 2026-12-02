@@ -229,14 +229,35 @@ EOF
     # Field: description Type: 9 ()
     # Field: labels Type: 11 (.google.cloud.netapp.v1.QuotaRule.LabelsEntry)
 
-# Enum: QuotaRule::Type
+# Enum: Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::Type
+{
+    package Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        INDIVIDUAL_USER_QUOTA => 1,
+        INDIVIDUAL_GROUP_QUOTA => 2,
+        DEFAULT_USER_QUOTA => 3,
+        DEFAULT_GROUP_QUOTA => 4,
+    };
+}
 our $QuotaRule_TYPE_UNSPECIFIED = 0;
 our $QuotaRule_INDIVIDUAL_USER_QUOTA = 1;
 our $QuotaRule_INDIVIDUAL_GROUP_QUOTA = 2;
 our $QuotaRule_DEFAULT_USER_QUOTA = 3;
 our $QuotaRule_DEFAULT_GROUP_QUOTA = 4;
 
-# Enum: QuotaRule::State
+# Enum: Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::State
+{
+    package Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        UPDATING => 2,
+        DELETING => 3,
+        READY => 4,
+        ERROR => 5,
+    };
+}
 our $QuotaRule_STATE_UNSPECIFIED = 0;
 our $QuotaRule_CREATING = 1;
 our $QuotaRule_UPDATING = 2;
@@ -523,37 +544,41 @@ Optional. Labels of the quota rule
 
 =back
 
-=head3 Enum: QuotaRule::Type
+=head3 Enum: Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::Type> (e.g. C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INDIVIDUAL_USER_QUOTA> => C<1>
+=item * C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::Type::INDIVIDUAL_USER_QUOTA> => C<1>
 
-=item * C<INDIVIDUAL_GROUP_QUOTA> => C<2>
+=item * C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::Type::INDIVIDUAL_GROUP_QUOTA> => C<2>
 
-=item * C<DEFAULT_USER_QUOTA> => C<3>
+=item * C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::Type::DEFAULT_USER_QUOTA> => C<3>
 
-=item * C<DEFAULT_GROUP_QUOTA> => C<4>
+=item * C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::Type::DEFAULT_GROUP_QUOTA> => C<4>
 
 =back
 
-=head3 Enum: QuotaRule::State
+=head3 Enum: Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::State
+
+Enum values are exposed as constants in C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::State> (e.g. C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::State::CREATING> => C<1>
 
-=item * C<UPDATING> => C<2>
+=item * C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::State::UPDATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::State::DELETING> => C<3>
 
-=item * C<READY> => C<4>
+=item * C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::State::READY> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Netapp::V1::QuotaRule::QuotaRule::State::ERROR> => C<5>
 
 =back
 

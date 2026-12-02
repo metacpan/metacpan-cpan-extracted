@@ -1259,22 +1259,6 @@ EOF
 # === Service Client: Google::Cloud::Datastream::V1::Datastream::DatastreamClient ===
 package Google::Cloud::Datastream::V1::Datastream::DatastreamClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Datastream::V1::Datastream::DatastreamClient
-
-Client stub representing the remote C<Datastream> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<datastream.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1663,11 +1647,162 @@ Google::Cloud::Datastream::V1::Datastream - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Datastream::V1::Datastream::DatastreamClient->new();
+    my $resp   = $client->list_connection_profiles($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/datastream/v1/datastream.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Datastream::V1::Datastream::DatastreamClient
+
+gRPC client stub for C<google.cloud.datastream.v1.Datastream> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Datastream::V1::Datastream::DatastreamClient->new(
+        target      => 'datastream.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_connection_profiles>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.ListConnectionProfiles>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::ListConnectionProfilesRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::Datastream::ListConnectionProfilesResponse> object.
+
+=item * B<get_connection_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.GetConnectionProfile>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::GetConnectionProfileRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::DatastreamResources::ConnectionProfile> object.
+
+=item * B<create_connection_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.CreateConnectionProfile>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::CreateConnectionProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_connection_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.UpdateConnectionProfile>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::UpdateConnectionProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_connection_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.DeleteConnectionProfile>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::DeleteConnectionProfileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<discover_connection_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.DiscoverConnectionProfile>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::DiscoverConnectionProfileRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::Datastream::DiscoverConnectionProfileResponse> object.
+
+=item * B<list_streams>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.ListStreams>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::ListStreamsRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::Datastream::ListStreamsResponse> object.
+
+=item * B<get_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.GetStream>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::GetStreamRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::DatastreamResources::Stream> object.
+
+=item * B<create_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.CreateStream>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::CreateStreamRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.UpdateStream>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::UpdateStreamRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.DeleteStream>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::DeleteStreamRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<run_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.RunStream>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::RunStreamRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_stream_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.GetStreamObject>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::GetStreamObjectRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::DatastreamResources::StreamObject> object.
+
+=item * B<lookup_stream_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.LookupStreamObject>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::LookupStreamObjectRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::DatastreamResources::StreamObject> object.
+
+=item * B<list_stream_objects>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.ListStreamObjects>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::ListStreamObjectsRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::Datastream::ListStreamObjectsResponse> object.
+
+=item * B<start_backfill_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.StartBackfillJob>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::StartBackfillJobRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::Datastream::StartBackfillJobResponse> object.
+
+=item * B<stop_backfill_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.StopBackfillJob>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::StopBackfillJobRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::Datastream::StopBackfillJobResponse> object.
+
+=item * B<fetch_static_ips>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.FetchStaticIps>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::FetchStaticIpsRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::Datastream::FetchStaticIpsResponse> object.
+
+=item * B<create_private_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.CreatePrivateConnection>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::CreatePrivateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_private_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.GetPrivateConnection>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::GetPrivateConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::DatastreamResources::PrivateConnection> object.
+
+=item * B<list_private_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.ListPrivateConnections>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::ListPrivateConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::Datastream::ListPrivateConnectionsResponse> object.
+
+=item * B<delete_private_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.DeletePrivateConnection>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::DeletePrivateConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.CreateRoute>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::CreateRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.GetRoute>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::GetRouteRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::DatastreamResources::Route> object.
+
+=item * B<list_routes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.ListRoutes>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::ListRoutesRequest> object (or hashref) and returns a C<Google::Cloud::Datastream::V1::Datastream::ListRoutesResponse> object.
+
+=item * B<delete_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datastream.v1.Datastream.DeleteRoute>.
+Accepts a C<Google::Cloud::Datastream::V1::Datastream::DeleteRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

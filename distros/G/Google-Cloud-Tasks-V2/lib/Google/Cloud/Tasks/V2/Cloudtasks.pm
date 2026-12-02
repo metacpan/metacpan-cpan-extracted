@@ -842,7 +842,17 @@ EOF
     # Field: state Type: 14 (.google.cloud.tasks.v2.BatchDeleteTasksMetadata.State)
     # Field: failed_requests Type: 11 (.google.cloud.tasks.v2.BatchDeleteTasksMetadata.FailedRequestsEntry)
 
-# Enum: BatchDeleteTasksMetadata::State
+# Enum: Google::Cloud::Tasks::V2::Cloudtasks::BatchDeleteTasksMetadata::State
+{
+    package Google::Cloud::Tasks::V2::Cloudtasks::BatchDeleteTasksMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        PARTIALLY_SUCCEEDED => 3,
+        FAILED => 4,
+    };
+}
 our $BatchDeleteTasksMetadata_STATE_UNSPECIFIED = 0;
 our $BatchDeleteTasksMetadata_RUNNING = 1;
 our $BatchDeleteTasksMetadata_SUCCEEDED = 2;
@@ -874,7 +884,18 @@ our $BatchDeleteTasksMetadata_FAILED = 4;
     # Field: state Type: 14 (.google.cloud.tasks.v2.BatchCreateTasksMetadata.State)
     # Field: failed_requests Type: 11 (.google.cloud.tasks.v2.BatchCreateTasksMetadata.FailedRequestsEntry)
 
-# Enum: BatchCreateTasksMetadata::State
+# Enum: Google::Cloud::Tasks::V2::Cloudtasks::BatchCreateTasksMetadata::State
+{
+    package Google::Cloud::Tasks::V2::Cloudtasks::BatchCreateTasksMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        PARTIALLY_SUCCEEDED => 5,
+        FAILED => 3,
+        CANCELLED => 4,
+    };
+}
 our $BatchCreateTasksMetadata_STATE_UNSPECIFIED = 0;
 our $BatchCreateTasksMetadata_RUNNING = 1;
 our $BatchCreateTasksMetadata_SUCCEEDED = 2;
@@ -884,22 +905,6 @@ our $BatchCreateTasksMetadata_CANCELLED = 4;
 
 # === Service Client: Google::Cloud::Tasks::V2::Cloudtasks::CloudTasksClient ===
 package Google::Cloud::Tasks::V2::Cloudtasks::CloudTasksClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Tasks::V2::Cloudtasks::CloudTasksClient
-
-Client stub representing the remote C<CloudTasks> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<tasks.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1211,11 +1216,132 @@ Google::Cloud::Tasks::V2::Cloudtasks - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Tasks::V2::Cloudtasks::CloudTasksClient->new();
+    my $resp   = $client->list_queues($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/tasks/v2/cloudtasks.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Tasks::V2::Cloudtasks::CloudTasksClient
+
+gRPC client stub for C<google.cloud.tasks.v2.CloudTasks> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Tasks::V2::Cloudtasks::CloudTasksClient->new(
+        target      => 'tasks.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_queues>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.ListQueues>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::ListQueuesRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::Cloudtasks::ListQueuesResponse> object.
+
+=item * B<get_queue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.GetQueue>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::GetQueueRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::Queue::Queue> object.
+
+=item * B<create_queue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.CreateQueue>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::CreateQueueRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::Queue::Queue> object.
+
+=item * B<update_queue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.UpdateQueue>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::UpdateQueueRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::Queue::Queue> object.
+
+=item * B<delete_queue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.DeleteQueue>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::DeleteQueueRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<purge_queue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.PurgeQueue>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::PurgeQueueRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::Queue::Queue> object.
+
+=item * B<pause_queue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.PauseQueue>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::PauseQueueRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::Queue::Queue> object.
+
+=item * B<resume_queue>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.ResumeQueue>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::ResumeQueueRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::Queue::Queue> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<list_tasks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.ListTasks>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::ListTasksRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::Cloudtasks::ListTasksResponse> object.
+
+=item * B<get_task>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.GetTask>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::GetTaskRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::Task::Task> object.
+
+=item * B<create_task>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.CreateTask>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::CreateTaskRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::Task::Task> object.
+
+=item * B<batch_create_tasks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.BatchCreateTasks>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::BatchCreateTasksRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_task>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.DeleteTask>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::DeleteTaskRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<batch_delete_tasks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.BatchDeleteTasks>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::BatchDeleteTasksRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<run_task>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.RunTask>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::RunTaskRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::Task::Task> object.
+
+=item * B<update_cmek_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.UpdateCmekConfig>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::UpdateCmekConfigRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::CmekConfig::CmekConfig> object.
+
+=item * B<get_cmek_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tasks.v2.CloudTasks.GetCmekConfig>.
+Accepts a C<Google::Cloud::Tasks::V2::Cloudtasks::GetCmekConfigRequest> object (or hashref) and returns a C<Google::Cloud::Tasks::V2::CmekConfig::CmekConfig> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1827,19 +1953,21 @@ request in BatchDeleteTasksRequest.names and the value is the error status.
 
 =back
 
-=head3 Enum: BatchDeleteTasksMetadata::State
+=head3 Enum: Google::Cloud::Tasks::V2::Cloudtasks::BatchDeleteTasksMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Tasks::V2::Cloudtasks::BatchDeleteTasksMetadata::State> (e.g. C<Google::Cloud::Tasks::V2::Cloudtasks::BatchDeleteTasksMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tasks::V2::Cloudtasks::BatchDeleteTasksMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Tasks::V2::Cloudtasks::BatchDeleteTasksMetadata::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Tasks::V2::Cloudtasks::BatchDeleteTasksMetadata::State::SUCCEEDED> => C<2>
 
-=item * C<PARTIALLY_SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Tasks::V2::Cloudtasks::BatchDeleteTasksMetadata::State::PARTIALLY_SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Tasks::V2::Cloudtasks::BatchDeleteTasksMetadata::State::FAILED> => C<4>
 
 =back
 
@@ -1980,21 +2108,23 @@ BatchCreateTasksRequest.requests and the value is the error status.
 
 =back
 
-=head3 Enum: BatchCreateTasksMetadata::State
+=head3 Enum: Google::Cloud::Tasks::V2::Cloudtasks::BatchCreateTasksMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Tasks::V2::Cloudtasks::BatchCreateTasksMetadata::State> (e.g. C<Google::Cloud::Tasks::V2::Cloudtasks::BatchCreateTasksMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tasks::V2::Cloudtasks::BatchCreateTasksMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Tasks::V2::Cloudtasks::BatchCreateTasksMetadata::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Tasks::V2::Cloudtasks::BatchCreateTasksMetadata::State::SUCCEEDED> => C<2>
 
-=item * C<PARTIALLY_SUCCEEDED> => C<5>
+=item * C<Google::Cloud::Tasks::V2::Cloudtasks::BatchCreateTasksMetadata::State::PARTIALLY_SUCCEEDED> => C<5>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Tasks::V2::Cloudtasks::BatchCreateTasksMetadata::State::FAILED> => C<3>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Cloud::Tasks::V2::Cloudtasks::BatchCreateTasksMetadata::State::CANCELLED> => C<4>
 
 =back
 

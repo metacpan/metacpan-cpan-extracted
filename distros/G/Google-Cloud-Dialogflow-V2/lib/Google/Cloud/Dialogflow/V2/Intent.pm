@@ -1101,6 +1101,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dialogflow::V2::Intent::IntentView ===
+{
+    package Google::Cloud::Dialogflow::V2::Intent::IntentView;
+    use constant {
+        INTENT_VIEW_UNSPECIFIED => 0,
+        INTENT_VIEW_FULL => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dialogflow::V2::Intent::Intent ===
@@ -1126,7 +1135,15 @@ EOF
     # Field: parent_followup_intent_name Type: 9 ()
     # Field: followup_intent_info Type: 11 (.google.cloud.dialogflow.v2.Intent.FollowupIntentInfo)
 
-# Enum: Intent::WebhookState
+# Enum: Google::Cloud::Dialogflow::V2::Intent::Intent::WebhookState
+{
+    package Google::Cloud::Dialogflow::V2::Intent::Intent::WebhookState;
+    use constant {
+        WEBHOOK_STATE_UNSPECIFIED => 0,
+        WEBHOOK_STATE_ENABLED => 1,
+        WEBHOOK_STATE_ENABLED_FOR_SLOT_FILLING => 2,
+    };
+}
 our $Intent_WEBHOOK_STATE_UNSPECIFIED = 0;
 our $Intent_WEBHOOK_STATE_ENABLED = 1;
 our $Intent_WEBHOOK_STATE_ENABLED_FOR_SLOT_FILLING = 2;
@@ -1192,22 +1209,6 @@ our $Intent_WEBHOOK_STATE_ENABLED_FOR_SLOT_FILLING = 2;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::Intent::IntentsClient ===
 package Google::Cloud::Dialogflow::V2::Intent::IntentsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::Intent::IntentsClient
-
-Client stub representing the remote C<Intents> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1350,11 +1351,81 @@ Google::Cloud::Dialogflow::V2::Intent - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::Intent::IntentsClient->new();
+    my $resp   = $client->list_intents($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/intent.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::Intent::IntentsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.Intents> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::Intent::IntentsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_intents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Intents.ListIntents>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Intent::ListIntentsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Intent::ListIntentsResponse> object.
+
+=item * B<get_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Intents.GetIntent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Intent::GetIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Intent::Intent> object.
+
+=item * B<create_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Intents.CreateIntent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Intent::CreateIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Intent::Intent> object.
+
+=item * B<update_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Intents.UpdateIntent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Intent::UpdateIntentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::Intent::Intent> object.
+
+=item * B<delete_intent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Intents.DeleteIntent>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Intent::DeleteIntentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<batch_update_intents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Intents.BatchUpdateIntents>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Intent::BatchUpdateIntentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<batch_delete_intents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.Intents.BatchDeleteIntents>.
+Accepts a C<Google::Cloud::Dialogflow::V2::Intent::BatchDeleteIntentsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dialogflow::V2::Intent::IntentView
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Intent::IntentView> (e.g. C<Google::Cloud::Dialogflow::V2::Intent::IntentView::INTENT_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::V2::Intent::IntentView::INTENT_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::V2::Intent::IntentView::INTENT_VIEW_FULL> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -1547,15 +1618,17 @@ the output.
 
 =back
 
-=head3 Enum: Intent::WebhookState
+=head3 Enum: Google::Cloud::Dialogflow::V2::Intent::Intent::WebhookState
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::Intent::Intent::WebhookState> (e.g. C<Google::Cloud::Dialogflow::V2::Intent::Intent::WebhookState::WEBHOOK_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WEBHOOK_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::Intent::Intent::WebhookState::WEBHOOK_STATE_UNSPECIFIED> => C<0>
 
-=item * C<WEBHOOK_STATE_ENABLED> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::Intent::Intent::WebhookState::WEBHOOK_STATE_ENABLED> => C<1>
 
-=item * C<WEBHOOK_STATE_ENABLED_FOR_SLOT_FILLING> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::Intent::Intent::WebhookState::WEBHOOK_STATE_ENABLED_FOR_SLOT_FILLING> => C<2>
 
 =back
 

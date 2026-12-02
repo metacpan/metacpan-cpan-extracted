@@ -105,7 +105,15 @@ EOF
     # Field: enforcement_scope Type: 14 (.google.cloud.ces.v1.EndpointControlPolicy.EnforcementScope)
     # Field: allowed_origins Type: 9 ()
 
-# Enum: EndpointControlPolicy::EnforcementScope
+# Enum: Google::Cloud::Ces::V1::SecuritySettings::EndpointControlPolicy::EnforcementScope
+{
+    package Google::Cloud::Ces::V1::SecuritySettings::EndpointControlPolicy::EnforcementScope;
+    use constant {
+        ENFORCEMENT_SCOPE_UNSPECIFIED => 0,
+        VPCSC_ONLY => 1,
+        ALWAYS => 2,
+    };
+}
 our $EndpointControlPolicy_ENFORCEMENT_SCOPE_UNSPECIFIED = 0;
 our $EndpointControlPolicy_VPCSC_ONLY = 1;
 our $EndpointControlPolicy_ALWAYS = 2;
@@ -223,15 +231,17 @@ will match "https://example.com:443" and any other port.
 
 =back
 
-=head3 Enum: EndpointControlPolicy::EnforcementScope
+=head3 Enum: Google::Cloud::Ces::V1::SecuritySettings::EndpointControlPolicy::EnforcementScope
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::SecuritySettings::EndpointControlPolicy::EnforcementScope> (e.g. C<Google::Cloud::Ces::V1::SecuritySettings::EndpointControlPolicy::EnforcementScope::ENFORCEMENT_SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENFORCEMENT_SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::SecuritySettings::EndpointControlPolicy::EnforcementScope::ENFORCEMENT_SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<VPCSC_ONLY> => C<1>
+=item * C<Google::Cloud::Ces::V1::SecuritySettings::EndpointControlPolicy::EnforcementScope::VPCSC_ONLY> => C<1>
 
-=item * C<ALWAYS> => C<2>
+=item * C<Google::Cloud::Ces::V1::SecuritySettings::EndpointControlPolicy::EnforcementScope::ALWAYS> => C<2>
 
 =back
 

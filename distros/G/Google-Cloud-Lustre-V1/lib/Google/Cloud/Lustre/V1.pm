@@ -10,13 +10,13 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Cloud::Lustre::V1::DirectoryPolicy;
 use Google::Cloud::Lustre::V1::Instance;
+use Google::Cloud::Lustre::V1::DirectoryPolicy;
 use Google::Cloud::Lustre::V1::Transfer;
 use Google::Cloud::Lustre::V1::Mirror;
 use Google::Cloud::Lustre::V1::Lustre;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

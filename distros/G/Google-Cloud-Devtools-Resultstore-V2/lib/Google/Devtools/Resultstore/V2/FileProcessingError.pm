@@ -69,6 +69,22 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType ===
+{
+    package Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType;
+    use constant {
+        FILE_PROCESSING_ERROR_TYPE_UNSPECIFIED => 0,
+        GENERIC_READ_ERROR => 1,
+        GENERIC_PARSE_ERROR => 2,
+        FILE_TOO_LARGE => 3,
+        OUTPUT_TOO_LARGE => 4,
+        ACCESS_DENIED => 5,
+        DEADLINE_EXCEEDED => 6,
+        NOT_FOUND => 7,
+        FILE_EMPTY => 8,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrors ===
@@ -115,6 +131,34 @@ Google::Devtools::Resultstore::V2::FileProcessingError - Compiled Protocol Buffe
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/resultstore/v2/file_processing_error.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType
+
+Enum values are exposed as constants in C<Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType> (e.g. C<Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType::FILE_PROCESSING_ERROR_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType::FILE_PROCESSING_ERROR_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType::GENERIC_READ_ERROR> => C<1>
+
+=item * C<Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType::GENERIC_PARSE_ERROR> => C<2>
+
+=item * C<Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType::FILE_TOO_LARGE> => C<3>
+
+=item * C<Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType::OUTPUT_TOO_LARGE> => C<4>
+
+=item * C<Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType::ACCESS_DENIED> => C<5>
+
+=item * C<Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType::DEADLINE_EXCEEDED> => C<6>
+
+=item * C<Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType::NOT_FOUND> => C<7>
+
+=item * C<Google::Devtools::Resultstore::V2::FileProcessingError::FileProcessingErrorType::FILE_EMPTY> => C<8>
+
+=back
 
 =head1 MESSAGES
 

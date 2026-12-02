@@ -808,7 +808,20 @@ EOF
     # Field: key_field_name Type: 9 ()
     # Field: families Type: 11 (.google.cloud.discoveryengine.v1.BigtableOptions.FamiliesEntry)
 
-# Enum: BigtableOptions::Type
+# Enum: Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type
+{
+    package Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        STRING => 1,
+        NUMBER => 2,
+        INTEGER => 3,
+        VAR_INTEGER => 4,
+        BIG_NUMERIC => 5,
+        BOOLEAN => 6,
+        JSON => 7,
+    };
+}
 our $BigtableOptions_TYPE_UNSPECIFIED = 0;
 our $BigtableOptions_STRING = 1;
 our $BigtableOptions_NUMBER = 2;
@@ -818,7 +831,15 @@ our $BigtableOptions_BIG_NUMERIC = 5;
 our $BigtableOptions_BOOLEAN = 6;
 our $BigtableOptions_JSON = 7;
 
-# Enum: BigtableOptions::Encoding
+# Enum: Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Encoding
+{
+    package Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Encoding;
+    use constant {
+        ENCODING_UNSPECIFIED => 0,
+        TEXT => 1,
+        BINARY => 2,
+    };
+}
 our $BigtableOptions_ENCODING_UNSPECIFIED = 0;
 our $BigtableOptions_TEXT = 1;
 our $BigtableOptions_BINARY = 2;
@@ -915,7 +936,15 @@ our $BigtableOptions_BINARY = 2;
     # Field: id_field Type: 9 ()
     # Field: force_refresh_content Type: 8 ()
 
-# Enum: ImportDocumentsRequest::ReconciliationMode
+# Enum: Google::Cloud::Discoveryengine::V1::ImportConfig::ImportDocumentsRequest::ReconciliationMode
+{
+    package Google::Cloud::Discoveryengine::V1::ImportConfig::ImportDocumentsRequest::ReconciliationMode;
+    use constant {
+        RECONCILIATION_MODE_UNSPECIFIED => 0,
+        INCREMENTAL => 1,
+        FULL => 2,
+    };
+}
 our $ImportDocumentsRequest_RECONCILIATION_MODE_UNSPECIFIED = 0;
 our $ImportDocumentsRequest_INCREMENTAL = 1;
 our $ImportDocumentsRequest_FULL = 2;
@@ -1198,37 +1227,41 @@ in this map it will be ignored.
 
 =back
 
-=head3 Enum: BigtableOptions::Type
+=head3 Enum: Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type> (e.g. C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type::STRING> => C<1>
 
-=item * C<NUMBER> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type::NUMBER> => C<2>
 
-=item * C<INTEGER> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type::INTEGER> => C<3>
 
-=item * C<VAR_INTEGER> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type::VAR_INTEGER> => C<4>
 
-=item * C<BIG_NUMERIC> => C<5>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type::BIG_NUMERIC> => C<5>
 
-=item * C<BOOLEAN> => C<6>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type::BOOLEAN> => C<6>
 
-=item * C<JSON> => C<7>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Type::JSON> => C<7>
 
 =back
 
-=head3 Enum: BigtableOptions::Encoding
+=head3 Enum: Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Encoding
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Encoding> (e.g. C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Encoding::ENCODING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENCODING_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Encoding::ENCODING_UNSPECIFIED> => C<0>
 
-=item * C<TEXT> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Encoding::TEXT> => C<1>
 
-=item * C<BINARY> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::BigtableOptions::Encoding::BINARY> => C<2>
 
 =back
 
@@ -1846,15 +1879,17 @@ regardless of the update status of the referencing content.
 
 =back
 
-=head3 Enum: ImportDocumentsRequest::ReconciliationMode
+=head3 Enum: Google::Cloud::Discoveryengine::V1::ImportConfig::ImportDocumentsRequest::ReconciliationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::ImportConfig::ImportDocumentsRequest::ReconciliationMode> (e.g. C<Google::Cloud::Discoveryengine::V1::ImportConfig::ImportDocumentsRequest::ReconciliationMode::RECONCILIATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RECONCILIATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::ImportDocumentsRequest::ReconciliationMode::RECONCILIATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<INCREMENTAL> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::ImportDocumentsRequest::ReconciliationMode::INCREMENTAL> => C<1>
 
-=item * C<FULL> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::ImportConfig::ImportDocumentsRequest::ReconciliationMode::FULL> => C<2>
 
 =back
 

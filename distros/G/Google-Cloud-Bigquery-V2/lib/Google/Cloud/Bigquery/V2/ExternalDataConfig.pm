@@ -728,12 +728,28 @@ EOF
     # Field: timestamp_format Type: 9 ()
     # Field: timestamp_target_precision Type: 5 ()
 
-# Enum: ExternalDataConfiguration::ObjectMetadata
+# Enum: Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::ObjectMetadata
+{
+    package Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::ObjectMetadata;
+    use constant {
+        OBJECT_METADATA_UNSPECIFIED => 0,
+        DIRECTORY => 1,
+        SIMPLE => 2,
+    };
+}
 our $ExternalDataConfiguration_OBJECT_METADATA_UNSPECIFIED = 0;
 our $ExternalDataConfiguration_DIRECTORY = 1;
 our $ExternalDataConfiguration_SIMPLE = 2;
 
-# Enum: ExternalDataConfiguration::MetadataCacheMode
+# Enum: Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::MetadataCacheMode
+{
+    package Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::MetadataCacheMode;
+    use constant {
+        METADATA_CACHE_MODE_UNSPECIFIED => 0,
+        AUTOMATIC => 1,
+        MANUAL => 2,
+    };
+}
 our $ExternalDataConfiguration_METADATA_CACHE_MODE_UNSPECIFIED = 0;
 our $ExternalDataConfiguration_AUTOMATIC = 1;
 our $ExternalDataConfiguration_MANUAL = 2;
@@ -1561,27 +1577,31 @@ array will be truncated.
 
 =back
 
-=head3 Enum: ExternalDataConfiguration::ObjectMetadata
+=head3 Enum: Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::ObjectMetadata
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::ObjectMetadata> (e.g. C<Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::ObjectMetadata::OBJECT_METADATA_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OBJECT_METADATA_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::ObjectMetadata::OBJECT_METADATA_UNSPECIFIED> => C<0>
 
-=item * C<DIRECTORY> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::ObjectMetadata::DIRECTORY> => C<1>
 
-=item * C<SIMPLE> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::ObjectMetadata::SIMPLE> => C<2>
 
 =back
 
-=head3 Enum: ExternalDataConfiguration::MetadataCacheMode
+=head3 Enum: Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::MetadataCacheMode
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::MetadataCacheMode> (e.g. C<Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::MetadataCacheMode::METADATA_CACHE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<METADATA_CACHE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::MetadataCacheMode::METADATA_CACHE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATIC> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::MetadataCacheMode::AUTOMATIC> => C<1>
 
-=item * C<MANUAL> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::ExternalDataConfig::ExternalDataConfiguration::MetadataCacheMode::MANUAL> => C<2>
 
 =back
 

@@ -626,12 +626,28 @@ EOF
     # Field: classification_threshold Type: 2 ()
     # Field: model_training_mode Type: 14 (.google.cloud.dialogflow.cx.v3.NluSettings.ModelTrainingMode)
 
-# Enum: NluSettings::ModelType
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelType
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelType;
+    use constant {
+        MODEL_TYPE_UNSPECIFIED => 0,
+        MODEL_TYPE_STANDARD => 1,
+        MODEL_TYPE_ADVANCED => 3,
+    };
+}
 our $NluSettings_MODEL_TYPE_UNSPECIFIED = 0;
 our $NluSettings_MODEL_TYPE_STANDARD = 1;
 our $NluSettings_MODEL_TYPE_ADVANCED = 3;
 
-# Enum: NluSettings::ModelTrainingMode
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelTrainingMode
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelTrainingMode;
+    use constant {
+        MODEL_TRAINING_MODE_UNSPECIFIED => 0,
+        MODEL_TRAINING_MODE_AUTOMATIC => 1,
+        MODEL_TRAINING_MODE_MANUAL => 2,
+    };
+}
 our $NluSettings_MODEL_TRAINING_MODE_UNSPECIFIED = 0;
 our $NluSettings_MODEL_TRAINING_MODE_AUTOMATIC = 1;
 our $NluSettings_MODEL_TRAINING_MODE_MANUAL = 2;
@@ -714,7 +730,15 @@ our $NluSettings_MODEL_TRAINING_MODE_MANUAL = 2;
     # Field: import_option Type: 14 (.google.cloud.dialogflow.cx.v3.ImportFlowRequest.ImportOption)
     # Field: flow_import_strategy Type: 11 (.google.cloud.dialogflow.cx.v3.FlowImportStrategy)
 
-# Enum: ImportFlowRequest::ImportOption
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Flow::ImportFlowRequest::ImportOption
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Flow::ImportFlowRequest::ImportOption;
+    use constant {
+        IMPORT_OPTION_UNSPECIFIED => 0,
+        KEEP => 1,
+        FALLBACK => 2,
+    };
+}
 our $ImportFlowRequest_IMPORT_OPTION_UNSPECIFIED = 0;
 our $ImportFlowRequest_KEEP = 1;
 our $ImportFlowRequest_FALLBACK = 2;
@@ -740,22 +764,6 @@ our $ImportFlowRequest_FALLBACK = 2;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Flow::FlowsClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Flow::FlowsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Flow::FlowsClient
-
-Client stub representing the remote C<Flows> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -936,11 +944,82 @@ Google::Cloud::Dialogflow::Cx::V3::Flow - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Flow::FlowsClient->new();
+    my $resp   = $client->create_flow($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/flow.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Flow::FlowsClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Flows> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Flow::FlowsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_flow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Flows.CreateFlow>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Flow::CreateFlowRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Flow::Flow> object.
+
+=item * B<delete_flow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Flows.DeleteFlow>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Flow::DeleteFlowRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_flows>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Flows.ListFlows>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Flow::ListFlowsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Flow::ListFlowsResponse> object.
+
+=item * B<get_flow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Flows.GetFlow>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Flow::GetFlowRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Flow::Flow> object.
+
+=item * B<update_flow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Flows.UpdateFlow>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Flow::UpdateFlowRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Flow::Flow> object.
+
+=item * B<train_flow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Flows.TrainFlow>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Flow::TrainFlowRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<validate_flow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Flows.ValidateFlow>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Flow::ValidateFlowRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Flow::FlowValidationResult> object.
+
+=item * B<get_flow_validation_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Flows.GetFlowValidationResult>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Flow::GetFlowValidationResultRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Flow::FlowValidationResult> object.
+
+=item * B<import_flow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Flows.ImportFlow>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Flow::ImportFlowRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_flow>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Flows.ExportFlow>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Flow::ExportFlowRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -980,27 +1059,31 @@ Indicates NLU model training mode.
 
 =back
 
-=head3 Enum: NluSettings::ModelType
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelType::MODEL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODEL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelType::MODEL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MODEL_TYPE_STANDARD> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelType::MODEL_TYPE_STANDARD> => C<1>
 
-=item * C<MODEL_TYPE_ADVANCED> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelType::MODEL_TYPE_ADVANCED> => C<3>
 
 =back
 
-=head3 Enum: NluSettings::ModelTrainingMode
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelTrainingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelTrainingMode> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelTrainingMode::MODEL_TRAINING_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODEL_TRAINING_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelTrainingMode::MODEL_TRAINING_MODE_UNSPECIFIED> => C<0>
 
-=item * C<MODEL_TRAINING_MODE_AUTOMATIC> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelTrainingMode::MODEL_TRAINING_MODE_AUTOMATIC> => C<1>
 
-=item * C<MODEL_TRAINING_MODE_MANUAL> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Flow::NluSettings::ModelTrainingMode::MODEL_TRAINING_MODE_MANUAL> => C<2>
 
 =back
 
@@ -1551,15 +1634,17 @@ conflicts.
 
 =back
 
-=head3 Enum: ImportFlowRequest::ImportOption
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Flow::ImportFlowRequest::ImportOption
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Flow::ImportFlowRequest::ImportOption> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Flow::ImportFlowRequest::ImportOption::IMPORT_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IMPORT_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Flow::ImportFlowRequest::ImportOption::IMPORT_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<KEEP> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Flow::ImportFlowRequest::ImportOption::KEEP> => C<1>
 
-=item * C<FALLBACK> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Flow::ImportFlowRequest::ImportOption::FALLBACK> => C<2>
 
 =back
 

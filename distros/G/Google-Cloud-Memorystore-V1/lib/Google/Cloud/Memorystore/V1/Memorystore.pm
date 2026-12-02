@@ -2440,6 +2440,37 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Memorystore::V1::Memorystore::PscConnectionStatus ===
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::PscConnectionStatus;
+    use constant {
+        PSC_CONNECTION_STATUS_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        NOT_FOUND => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Memorystore::V1::Memorystore::ConnectionType ===
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::ConnectionType;
+    use constant {
+        CONNECTION_TYPE_UNSPECIFIED => 0,
+        CONNECTION_TYPE_DISCOVERY => 1,
+        CONNECTION_TYPE_PRIMARY => 2,
+        CONNECTION_TYPE_READER => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Memorystore::V1::Memorystore::IpVersion ===
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::IpVersion;
+    use constant {
+        IP_VERSION_UNSPECIFIED => 0,
+        IPV4 => 1,
+        IPV6 => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Memorystore::V1::Memorystore::Instance ===
@@ -2492,7 +2523,18 @@ EOF
     # Field: acl_policy Type: 9 ()
     # Field: acl_policy_info Type: 11 (.google.cloud.memorystore.v1.AclPolicyInfo)
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::Instance::State
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        MIGRATING => 6,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_CREATING = 1;
 our $Instance_ACTIVE = 2;
@@ -2500,18 +2542,51 @@ our $Instance_UPDATING = 3;
 our $Instance_DELETING = 4;
 our $Instance_MIGRATING = 6;
 
-# Enum: Instance::AuthorizationMode
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::Instance::AuthorizationMode
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::Instance::AuthorizationMode;
+    use constant {
+        AUTHORIZATION_MODE_UNSPECIFIED => 0,
+        AUTH_DISABLED => 1,
+        IAM_AUTH => 2,
+        TOKEN_AUTH => 3,
+    };
+}
 our $Instance_AUTHORIZATION_MODE_UNSPECIFIED = 0;
 our $Instance_AUTH_DISABLED = 1;
 our $Instance_IAM_AUTH = 2;
 our $Instance_TOKEN_AUTH = 3;
 
-# Enum: Instance::TransitEncryptionMode
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::Instance::TransitEncryptionMode
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::Instance::TransitEncryptionMode;
+    use constant {
+        TRANSIT_ENCRYPTION_MODE_UNSPECIFIED => 0,
+        TRANSIT_ENCRYPTION_DISABLED => 1,
+        SERVER_AUTHENTICATION => 2,
+    };
+}
 our $Instance_TRANSIT_ENCRYPTION_MODE_UNSPECIFIED = 0;
 our $Instance_TRANSIT_ENCRYPTION_DISABLED = 1;
 our $Instance_SERVER_AUTHENTICATION = 2;
 
-# Enum: Instance::NodeType
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType;
+    use constant {
+        NODE_TYPE_UNSPECIFIED => 0,
+        SHARED_CORE_NANO => 1,
+        HIGHMEM_MEDIUM => 2,
+        HIGHMEM_XLARGE => 3,
+        STANDARD_SMALL => 4,
+        CUSTOM_MICRO => 5,
+        CUSTOM_MINI => 6,
+        HIGHCPU_MEDIUM => 7,
+        STANDARD_LARGE => 8,
+        HIGHMEM_2XLARGE => 9,
+        CUSTOM_PICO => 10,
+    };
+}
 our $Instance_NODE_TYPE_UNSPECIFIED = 0;
 our $Instance_SHARED_CORE_NANO = 1;
 our $Instance_HIGHMEM_MEDIUM = 2;
@@ -2524,13 +2599,34 @@ our $Instance_STANDARD_LARGE = 8;
 our $Instance_HIGHMEM_2XLARGE = 9;
 our $Instance_CUSTOM_PICO = 10;
 
-# Enum: Instance::Mode
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::Instance::Mode
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::Instance::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        STANDALONE => 1,
+        CLUSTER => 2,
+        CLUSTER_DISABLED => 4,
+    };
+}
 our $Instance_MODE_UNSPECIFIED = 0;
 our $Instance_STANDALONE = 1;
 our $Instance_CLUSTER = 2;
 our $Instance_CLUSTER_DISABLED = 4;
 
-# Enum: Instance::ServerCaMode
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::Instance::ServerCaMode
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::Instance::ServerCaMode;
+    use constant {
+        SERVER_CA_MODE_UNSPECIFIED => 0,
+        GOOGLE_MANAGED_PER_INSTANCE_CA => 1,
+        GOOGLE_MANAGED_SHARED_CA => 2,
+        CUSTOMER_MANAGED_CAS_CA => 3,
+        SERVER_CA_MODE_GOOGLE_MANAGED_PER_INSTANCE_CA => 1,
+        SERVER_CA_MODE_GOOGLE_MANAGED_SHARED_CA => 2,
+        SERVER_CA_MODE_CUSTOMER_MANAGED_CAS_CA => 3,
+    };
+}
 our $Instance_SERVER_CA_MODE_UNSPECIFIED = 0;
 our $Instance_GOOGLE_MANAGED_PER_INSTANCE_CA = 1;
 our $Instance_GOOGLE_MANAGED_SHARED_CA = 2;
@@ -2568,7 +2664,17 @@ our $Instance_SERVER_CA_MODE_CUSTOMER_MANAGED_CAS_CA = 3;
     # Field: state Type: 14 (.google.cloud.memorystore.v1.MigrationConfig.State)
     # Field: force_finish_migration Type: 8 ()
 
-# Enum: MigrationConfig::State
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::MigrationConfig::State
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::MigrationConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ROLLED_BACK => 1,
+        ROLLING_BACK => 5,
+        REPLICATION_ESTABLISHED => 6,
+        MIGRATED => 4,
+    };
+}
 our $MigrationConfig_STATE_UNSPECIFIED = 0;
 our $MigrationConfig_ROLLED_BACK = 1;
 our $MigrationConfig_ROLLING_BACK = 5;
@@ -2585,7 +2691,16 @@ our $MigrationConfig_MIGRATED = 4;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: AclPolicy::State
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::AclPolicy::State
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::AclPolicy::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        UPDATING => 2,
+        DELETING => 3,
+    };
+}
 our $AclPolicy_STATE_UNSPECIFIED = 0;
 our $AclPolicy_ACTIVE = 1;
 our $AclPolicy_UPDATING = 2;
@@ -2606,7 +2721,16 @@ our $AclPolicy_DELETING = 3;
     # Field: state Type: 14 (.google.cloud.memorystore.v1.AclPolicyRevisionStatus.State)
     # Field: error_message Type: 9 ()
 
-# Enum: AclPolicyRevisionStatus::State
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::AclPolicyRevisionStatus::State
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::AclPolicyRevisionStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        APPLYING => 1,
+        APPLIED => 2,
+        FAILED => 3,
+    };
+}
 our $AclPolicyRevisionStatus_STATE_UNSPECIFIED = 0;
 our $AclPolicyRevisionStatus_APPLYING = 1;
 our $AclPolicyRevisionStatus_APPLIED = 2;
@@ -2628,7 +2752,15 @@ our $AclPolicyRevisionStatus_FAILED = 3;
     # Field: automated_backup_mode Type: 14 (.google.cloud.memorystore.v1.AutomatedBackupConfig.AutomatedBackupMode)
     # Field: retention Type: 11 (.google.protobuf.Duration)
 
-# Enum: AutomatedBackupConfig::AutomatedBackupMode
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::AutomatedBackupConfig::AutomatedBackupMode
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::AutomatedBackupConfig::AutomatedBackupMode;
+    use constant {
+        AUTOMATED_BACKUP_MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        ENABLED => 2,
+    };
+}
 our $AutomatedBackupConfig_AUTOMATED_BACKUP_MODE_UNSPECIFIED = 0;
 our $AutomatedBackupConfig_DISABLED = 1;
 our $AutomatedBackupConfig_ENABLED = 2;
@@ -2663,12 +2795,30 @@ our $AutomatedBackupConfig_ENABLED = 2;
     # Field: encryption_info Type: 11 (.google.cloud.memorystore.v1.EncryptionInfo)
     # Field: uid Type: 9 ()
 
-# Enum: Backup::BackupType
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::Backup::BackupType
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::Backup::BackupType;
+    use constant {
+        BACKUP_TYPE_UNSPECIFIED => 0,
+        ON_DEMAND => 1,
+        AUTOMATED => 2,
+    };
+}
 our $Backup_BACKUP_TYPE_UNSPECIFIED = 0;
 our $Backup_ON_DEMAND = 1;
 our $Backup_AUTOMATED = 2;
 
-# Enum: Backup::State
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::Backup::State
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::Backup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        SUSPENDED => 4,
+    };
+}
 our $Backup_STATE_UNSPECIFIED = 0;
 our $Backup_CREATING = 1;
 our $Backup_ACTIVE = 2;
@@ -2689,7 +2839,16 @@ our $Backup_SUSPENDED = 4;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: membership Type: 11 (.google.cloud.memorystore.v1.CrossInstanceReplicationConfig.Membership)
 
-# Enum: CrossInstanceReplicationConfig::InstanceRole
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::CrossInstanceReplicationConfig::InstanceRole
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::CrossInstanceReplicationConfig::InstanceRole;
+    use constant {
+        INSTANCE_ROLE_UNSPECIFIED => 0,
+        NONE => 1,
+        PRIMARY => 2,
+        SECONDARY => 3,
+    };
+}
 our $CrossInstanceReplicationConfig_INSTANCE_ROLE_UNSPECIFIED = 0;
 our $CrossInstanceReplicationConfig_NONE = 1;
 our $CrossInstanceReplicationConfig_PRIMARY = 2;
@@ -2700,7 +2859,17 @@ our $CrossInstanceReplicationConfig_SECONDARY = 3;
     # Field: name Type: 9 ()
     # Field: state Type: 14 (.google.cloud.memorystore.v1.TokenAuthUser.State)
 
-# Enum: TokenAuthUser::State
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::TokenAuthUser::State
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::TokenAuthUser::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $TokenAuthUser_STATE_UNSPECIFIED = 0;
 our $TokenAuthUser_ACTIVE = 1;
 our $TokenAuthUser_CREATING = 2;
@@ -2714,7 +2883,16 @@ our $TokenAuthUser_DELETING = 4;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: state Type: 14 (.google.cloud.memorystore.v1.AuthToken.State)
 
-# Enum: AuthToken::State
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::AuthToken::State
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::AuthToken::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        DELETING => 3,
+    };
+}
 our $AuthToken_STATE_UNSPECIFIED = 0;
 our $AuthToken_ACTIVE = 1;
 our $AuthToken_CREATING = 2;
@@ -2778,7 +2956,16 @@ our $AuthToken_DELETING = 3;
     # Field: rdb_config Type: 11 (.google.cloud.memorystore.v1.PersistenceConfig.RDBConfig)
     # Field: aof_config Type: 11 (.google.cloud.memorystore.v1.PersistenceConfig.AOFConfig)
 
-# Enum: PersistenceConfig::PersistenceMode
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::PersistenceConfig::PersistenceMode
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::PersistenceConfig::PersistenceMode;
+    use constant {
+        PERSISTENCE_MODE_UNSPECIFIED => 0,
+        DISABLED => 1,
+        RDB => 2,
+        AOF => 3,
+    };
+}
 our $PersistenceConfig_PERSISTENCE_MODE_UNSPECIFIED = 0;
 our $PersistenceConfig_DISABLED = 1;
 our $PersistenceConfig_RDB = 2;
@@ -2795,7 +2982,15 @@ our $PersistenceConfig_AOF = 3;
     # Field: active_zones Type: 9 ()
     # Field: mode Type: 14 (.google.cloud.memorystore.v1.ZoneDistributionConfig.ZoneDistributionMode)
 
-# Enum: ZoneDistributionConfig::ZoneDistributionMode
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::ZoneDistributionConfig::ZoneDistributionMode
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::ZoneDistributionConfig::ZoneDistributionMode;
+    use constant {
+        ZONE_DISTRIBUTION_MODE_UNSPECIFIED => 0,
+        MULTI_ZONE => 1,
+        SINGLE_ZONE => 2,
+    };
+}
 our $ZoneDistributionConfig_ZONE_DISTRIBUTION_MODE_UNSPECIFIED = 0;
 our $ZoneDistributionConfig_MULTI_ZONE = 1;
 our $ZoneDistributionConfig_SINGLE_ZONE = 2;
@@ -2806,7 +3001,15 @@ our $ZoneDistributionConfig_SINGLE_ZONE = 2;
     # Field: reschedule_type Type: 14 (.google.cloud.memorystore.v1.RescheduleMaintenanceRequest.RescheduleType)
     # Field: schedule_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: RescheduleMaintenanceRequest::RescheduleType
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::RescheduleMaintenanceRequest::RescheduleType
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::RescheduleMaintenanceRequest::RescheduleType;
+    use constant {
+        RESCHEDULE_TYPE_UNSPECIFIED => 0,
+        IMMEDIATE => 1,
+        SPECIFIC_TIME => 3,
+    };
+}
 our $RescheduleMaintenanceRequest_RESCHEDULE_TYPE_UNSPECIFIED = 0;
 our $RescheduleMaintenanceRequest_IMMEDIATE = 1;
 our $RescheduleMaintenanceRequest_SPECIFIC_TIME = 3;
@@ -3037,12 +3240,34 @@ our $RescheduleMaintenanceRequest_SPECIFIC_TIME = 3;
     # Field: kms_key_primary_state Type: 14 (.google.cloud.memorystore.v1.EncryptionInfo.KmsKeyState)
     # Field: last_update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: EncryptionInfo::Type
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::Type
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        GOOGLE_DEFAULT_ENCRYPTION => 1,
+        CUSTOMER_MANAGED_ENCRYPTION => 2,
+    };
+}
 our $EncryptionInfo_TYPE_UNSPECIFIED = 0;
 our $EncryptionInfo_GOOGLE_DEFAULT_ENCRYPTION = 1;
 our $EncryptionInfo_CUSTOMER_MANAGED_ENCRYPTION = 2;
 
-# Enum: EncryptionInfo::KmsKeyState
+# Enum: Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState
+{
+    package Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState;
+    use constant {
+        KMS_KEY_STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        PERMISSION_DENIED => 2,
+        DISABLED => 3,
+        DESTROYED => 4,
+        DESTROY_SCHEDULED => 5,
+        EKM_KEY_UNREACHABLE_DETECTED => 6,
+        BILLING_DISABLED => 7,
+        UNKNOWN_FAILURE => 8,
+    };
+}
 our $EncryptionInfo_KMS_KEY_STATE_UNSPECIFIED = 0;
 our $EncryptionInfo_ENABLED = 1;
 our $EncryptionInfo_PERMISSION_DENIED = 2;
@@ -3055,22 +3280,6 @@ our $EncryptionInfo_UNKNOWN_FAILURE = 8;
 
 # === Service Client: Google::Cloud::Memorystore::V1::Memorystore::MemorystoreClient ===
 package Google::Cloud::Memorystore::V1::Memorystore::MemorystoreClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Memorystore::V1::Memorystore::MemorystoreClient
-
-Client stub representing the remote C<Memorystore> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<memorystore.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -3538,11 +3747,238 @@ Google::Cloud::Memorystore::V1::Memorystore - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Memorystore::V1::Memorystore::MemorystoreClient->new();
+    my $resp   = $client->list_acl_policies($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/memorystore/v1/memorystore.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Memorystore::V1::Memorystore::MemorystoreClient
+
+gRPC client stub for C<google.cloud.memorystore.v1.Memorystore> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Memorystore::V1::Memorystore::MemorystoreClient->new(
+        target      => 'memorystore.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_acl_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.ListAclPolicies>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::ListAclPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::ListAclPoliciesResponse> object.
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.ListInstances>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::ListInstancesResponse> object.
+
+=item * B<get_acl_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.GetAclPolicy>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::GetAclPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicy> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.GetInstance>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::Instance> object.
+
+=item * B<create_acl_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.CreateAclPolicy>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::CreateAclPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicy> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.CreateInstance>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_acl_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.UpdateAclPolicy>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::UpdateAclPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.UpdateInstance>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_acl_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.DeleteAclPolicy>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::DeleteAclPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_acl_policy_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.GetAclPolicyRevision>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::GetAclPolicyRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicyRevision> object.
+
+=item * B<list_acl_policy_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.ListAclPolicyRevisions>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::ListAclPolicyRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::ListAclPolicyRevisionsResponse> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.DeleteInstance>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_certificate_authority>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.GetCertificateAuthority>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::GetCertificateAuthorityRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::CertificateAuthority> object.
+
+=item * B<get_shared_regional_certificate_authority>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.GetSharedRegionalCertificateAuthority>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::GetSharedRegionalCertificateAuthorityRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::SharedRegionalCertificateAuthority> object.
+
+=item * B<reschedule_maintenance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.RescheduleMaintenance>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::RescheduleMaintenanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_backup_collections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.ListBackupCollections>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::ListBackupCollectionsRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::ListBackupCollectionsResponse> object.
+
+=item * B<get_backup_collection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.GetBackupCollection>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::GetBackupCollectionRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::BackupCollection> object.
+
+=item * B<list_backups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.ListBackups>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::ListBackupsRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::ListBackupsResponse> object.
+
+=item * B<get_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.GetBackup>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::GetBackupRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::Backup> object.
+
+=item * B<delete_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.DeleteBackup>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::DeleteBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_backup>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.ExportBackup>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::ExportBackupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<backup_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.BackupInstance>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::BackupInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_migration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.StartMigration>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::StartMigrationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<finish_migration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.FinishMigration>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::FinishMigrationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_token_auth_users>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.ListTokenAuthUsers>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::ListTokenAuthUsersRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::ListTokenAuthUsersResponse> object.
+
+=item * B<get_token_auth_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.GetTokenAuthUser>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::GetTokenAuthUserRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::TokenAuthUser> object.
+
+=item * B<list_auth_tokens>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.ListAuthTokens>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::ListAuthTokensRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::ListAuthTokensResponse> object.
+
+=item * B<get_auth_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.GetAuthToken>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::GetAuthTokenRequest> object (or hashref) and returns a C<Google::Cloud::Memorystore::V1::Memorystore::AuthToken> object.
+
+=item * B<add_token_auth_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.AddTokenAuthUser>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::AddTokenAuthUserRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_token_auth_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.DeleteTokenAuthUser>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::DeleteTokenAuthUserRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<add_auth_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.AddAuthToken>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::AddAuthTokenRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_auth_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.memorystore.v1.Memorystore.DeleteAuthToken>.
+Accepts a C<Google::Cloud::Memorystore::V1::Memorystore::DeleteAuthTokenRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Memorystore::V1::Memorystore::PscConnectionStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::PscConnectionStatus> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::PscConnectionStatus::PSC_CONNECTION_STATUS_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::PscConnectionStatus::PSC_CONNECTION_STATUS_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::PscConnectionStatus::ACTIVE> => C<1>
+
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::PscConnectionStatus::NOT_FOUND> => C<2>
+
+=back
+
+=head2 Google::Cloud::Memorystore::V1::Memorystore::ConnectionType
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::ConnectionType> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::ConnectionType::CONNECTION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::ConnectionType::CONNECTION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::ConnectionType::CONNECTION_TYPE_DISCOVERY> => C<1>
+
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::ConnectionType::CONNECTION_TYPE_PRIMARY> => C<2>
+
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::ConnectionType::CONNECTION_TYPE_READER> => C<3>
+
+=back
+
+=head2 Google::Cloud::Memorystore::V1::Memorystore::IpVersion
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::IpVersion> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::IpVersion::IP_VERSION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::IpVersion::IP_VERSION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::IpVersion::IPV4> => C<1>
+
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::IpVersion::IPV6> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -3866,109 +4302,121 @@ Output only. Details of the applied ACL policy.
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::Instance::State> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::State::DELETING> => C<4>
 
-=item * C<MIGRATING> => C<6>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::State::MIGRATING> => C<6>
 
 =back
 
-=head3 Enum: Instance::AuthorizationMode
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::Instance::AuthorizationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::Instance::AuthorizationMode> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::Instance::AuthorizationMode::AUTHORIZATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTHORIZATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::AuthorizationMode::AUTHORIZATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<AUTH_DISABLED> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::AuthorizationMode::AUTH_DISABLED> => C<1>
 
-=item * C<IAM_AUTH> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::AuthorizationMode::IAM_AUTH> => C<2>
 
-=item * C<TOKEN_AUTH> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::AuthorizationMode::TOKEN_AUTH> => C<3>
 
 =back
 
-=head3 Enum: Instance::TransitEncryptionMode
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::Instance::TransitEncryptionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::Instance::TransitEncryptionMode> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::Instance::TransitEncryptionMode::TRANSIT_ENCRYPTION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRANSIT_ENCRYPTION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::TransitEncryptionMode::TRANSIT_ENCRYPTION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<TRANSIT_ENCRYPTION_DISABLED> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::TransitEncryptionMode::TRANSIT_ENCRYPTION_DISABLED> => C<1>
 
-=item * C<SERVER_AUTHENTICATION> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::TransitEncryptionMode::SERVER_AUTHENTICATION> => C<2>
 
 =back
 
-=head3 Enum: Instance::NodeType
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType::NODE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NODE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType::NODE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SHARED_CORE_NANO> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType::SHARED_CORE_NANO> => C<1>
 
-=item * C<HIGHMEM_MEDIUM> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType::HIGHMEM_MEDIUM> => C<2>
 
-=item * C<HIGHMEM_XLARGE> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType::HIGHMEM_XLARGE> => C<3>
 
-=item * C<STANDARD_SMALL> => C<4>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType::STANDARD_SMALL> => C<4>
 
-=item * C<CUSTOM_MICRO> => C<5>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType::CUSTOM_MICRO> => C<5>
 
-=item * C<CUSTOM_MINI> => C<6>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType::CUSTOM_MINI> => C<6>
 
-=item * C<HIGHCPU_MEDIUM> => C<7>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType::HIGHCPU_MEDIUM> => C<7>
 
-=item * C<STANDARD_LARGE> => C<8>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType::STANDARD_LARGE> => C<8>
 
-=item * C<HIGHMEM_2XLARGE> => C<9>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType::HIGHMEM_2XLARGE> => C<9>
 
-=item * C<CUSTOM_PICO> => C<10>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::NodeType::CUSTOM_PICO> => C<10>
 
 =back
 
-=head3 Enum: Instance::Mode
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::Instance::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::Instance::Mode> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::Instance::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<STANDALONE> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::Mode::STANDALONE> => C<1>
 
-=item * C<CLUSTER> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::Mode::CLUSTER> => C<2>
 
-=item * C<CLUSTER_DISABLED> => C<4>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::Mode::CLUSTER_DISABLED> => C<4>
 
 =back
 
-=head3 Enum: Instance::ServerCaMode
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::Instance::ServerCaMode
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::Instance::ServerCaMode> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::Instance::ServerCaMode::SERVER_CA_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SERVER_CA_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::ServerCaMode::SERVER_CA_MODE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_MANAGED_PER_INSTANCE_CA> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::ServerCaMode::GOOGLE_MANAGED_PER_INSTANCE_CA> => C<1>
 
-=item * C<GOOGLE_MANAGED_SHARED_CA> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::ServerCaMode::GOOGLE_MANAGED_SHARED_CA> => C<2>
 
-=item * C<CUSTOMER_MANAGED_CAS_CA> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::ServerCaMode::CUSTOMER_MANAGED_CAS_CA> => C<3>
 
-=item * C<SERVER_CA_MODE_GOOGLE_MANAGED_PER_INSTANCE_CA> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::ServerCaMode::SERVER_CA_MODE_GOOGLE_MANAGED_PER_INSTANCE_CA> => C<1>
 
-=item * C<SERVER_CA_MODE_GOOGLE_MANAGED_SHARED_CA> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::ServerCaMode::SERVER_CA_MODE_GOOGLE_MANAGED_SHARED_CA> => C<2>
 
-=item * C<SERVER_CA_MODE_CUSTOMER_MANAGED_CAS_CA> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Instance::ServerCaMode::SERVER_CA_MODE_CUSTOMER_MANAGED_CAS_CA> => C<3>
 
 =back
 
@@ -4142,19 +4590,21 @@ stopping replication.
 
 =back
 
-=head3 Enum: MigrationConfig::State
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::MigrationConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::MigrationConfig::State> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::MigrationConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::MigrationConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ROLLED_BACK> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::MigrationConfig::State::ROLLED_BACK> => C<1>
 
-=item * C<ROLLING_BACK> => C<5>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::MigrationConfig::State::ROLLING_BACK> => C<5>
 
-=item * C<REPLICATION_ESTABLISHED> => C<6>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::MigrationConfig::State::REPLICATION_ESTABLISHED> => C<6>
 
-=item * C<MIGRATED> => C<4>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::MigrationConfig::State::MIGRATED> => C<4>
 
 =back
 
@@ -4212,17 +4662,19 @@ Output only. The timestamp that the ACL policy was last updated.
 
 =back
 
-=head3 Enum: AclPolicy::State
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::AclPolicy::State
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicy::State> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicy::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicy::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicy::State::ACTIVE> => C<1>
 
-=item * C<UPDATING> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicy::State::UPDATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicy::State::DELETING> => C<3>
 
 =back
 
@@ -4313,17 +4765,19 @@ states.
 
 =back
 
-=head3 Enum: AclPolicyRevisionStatus::State
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::AclPolicyRevisionStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicyRevisionStatus::State> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicyRevisionStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicyRevisionStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<APPLYING> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicyRevisionStatus::State::APPLYING> => C<1>
 
-=item * C<APPLIED> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicyRevisionStatus::State::APPLIED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AclPolicyRevisionStatus::State::FAILED> => C<3>
 
 =back
 
@@ -4415,15 +4869,17 @@ the default value is 35 days.
 
 =back
 
-=head3 Enum: AutomatedBackupConfig::AutomatedBackupMode
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::AutomatedBackupConfig::AutomatedBackupMode
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::AutomatedBackupConfig::AutomatedBackupMode> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::AutomatedBackupConfig::AutomatedBackupMode::AUTOMATED_BACKUP_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUTOMATED_BACKUP_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AutomatedBackupConfig::AutomatedBackupMode::AUTOMATED_BACKUP_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AutomatedBackupConfig::AutomatedBackupMode::DISABLED> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AutomatedBackupConfig::AutomatedBackupMode::ENABLED> => C<2>
 
 =back
 
@@ -4601,31 +5057,35 @@ Output only. System assigned unique identifier of the backup.
 
 =back
 
-=head3 Enum: Backup::BackupType
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::Backup::BackupType
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::Backup::BackupType> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::Backup::BackupType::BACKUP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKUP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Backup::BackupType::BACKUP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ON_DEMAND> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Backup::BackupType::ON_DEMAND> => C<1>
 
-=item * C<AUTOMATED> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Backup::BackupType::AUTOMATED> => C<2>
 
 =back
 
-=head3 Enum: Backup::State
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::Backup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::Backup::State> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::Backup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Backup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Backup::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Backup::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Backup::State::DELETING> => C<3>
 
-=item * C<SUSPENDED> => C<4>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::Backup::State::SUSPENDED> => C<4>
 
 =back
 
@@ -4717,17 +5177,19 @@ replication.
 
 =back
 
-=head3 Enum: CrossInstanceReplicationConfig::InstanceRole
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::CrossInstanceReplicationConfig::InstanceRole
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::CrossInstanceReplicationConfig::InstanceRole> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::CrossInstanceReplicationConfig::InstanceRole::INSTANCE_ROLE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INSTANCE_ROLE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::CrossInstanceReplicationConfig::InstanceRole::INSTANCE_ROLE_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::CrossInstanceReplicationConfig::InstanceRole::NONE> => C<1>
 
-=item * C<PRIMARY> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::CrossInstanceReplicationConfig::InstanceRole::PRIMARY> => C<2>
 
-=item * C<SECONDARY> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::CrossInstanceReplicationConfig::InstanceRole::SECONDARY> => C<3>
 
 =back
 
@@ -4755,19 +5217,21 @@ Output only. The state of the token based auth user.
 
 =back
 
-=head3 Enum: TokenAuthUser::State
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::TokenAuthUser::State
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::TokenAuthUser::State> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::TokenAuthUser::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::TokenAuthUser::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::TokenAuthUser::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::TokenAuthUser::State::CREATING> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::TokenAuthUser::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::TokenAuthUser::State::DELETING> => C<4>
 
 =back
 
@@ -4807,17 +5271,19 @@ Output only. The state of the auth token.
 
 =back
 
-=head3 Enum: AuthToken::State
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::AuthToken::State
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::AuthToken::State> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::AuthToken::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AuthToken::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AuthToken::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AuthToken::State::CREATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::AuthToken::State::DELETING> => C<3>
 
 =back
 
@@ -5152,17 +5618,19 @@ Optional. AOF configuration. This field will be ignored if mode is not AOF.
 
 =back
 
-=head3 Enum: PersistenceConfig::PersistenceMode
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::PersistenceConfig::PersistenceMode
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::PersistenceConfig::PersistenceMode> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::PersistenceConfig::PersistenceMode::PERSISTENCE_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PERSISTENCE_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::PersistenceConfig::PersistenceMode::PERSISTENCE_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DISABLED> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::PersistenceConfig::PersistenceMode::DISABLED> => C<1>
 
-=item * C<RDB> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::PersistenceConfig::PersistenceMode::RDB> => C<2>
 
-=item * C<AOF> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::PersistenceConfig::PersistenceMode::AOF> => C<3>
 
 =back
 
@@ -5224,15 +5692,17 @@ Optional. Current zone distribution mode. Defaults to MULTI_ZONE.
 
 =back
 
-=head3 Enum: ZoneDistributionConfig::ZoneDistributionMode
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::ZoneDistributionConfig::ZoneDistributionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::ZoneDistributionConfig::ZoneDistributionMode> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::ZoneDistributionConfig::ZoneDistributionMode::ZONE_DISTRIBUTION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ZONE_DISTRIBUTION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::ZoneDistributionConfig::ZoneDistributionMode::ZONE_DISTRIBUTION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<MULTI_ZONE> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::ZoneDistributionConfig::ZoneDistributionMode::MULTI_ZONE> => C<1>
 
-=item * C<SINGLE_ZONE> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::ZoneDistributionConfig::ZoneDistributionMode::SINGLE_ZONE> => C<2>
 
 =back
 
@@ -5269,15 +5739,17 @@ Example: `2012-11-15T16:19:00.094Z`.
 
 =back
 
-=head3 Enum: RescheduleMaintenanceRequest::RescheduleType
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::RescheduleMaintenanceRequest::RescheduleType
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::RescheduleMaintenanceRequest::RescheduleType> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::RescheduleMaintenanceRequest::RescheduleType::RESCHEDULE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESCHEDULE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::RescheduleMaintenanceRequest::RescheduleType::RESCHEDULE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IMMEDIATE> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::RescheduleMaintenanceRequest::RescheduleType::IMMEDIATE> => C<1>
 
-=item * C<SPECIFIC_TIME> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::RescheduleMaintenanceRequest::RescheduleType::SPECIFIC_TIME> => C<3>
 
 =back
 
@@ -6587,39 +7059,43 @@ Output only. The most recent time when the encryption info was updated.
 
 =back
 
-=head3 Enum: EncryptionInfo::Type
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::Type> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_DEFAULT_ENCRYPTION> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::Type::GOOGLE_DEFAULT_ENCRYPTION> => C<1>
 
-=item * C<CUSTOMER_MANAGED_ENCRYPTION> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::Type::CUSTOMER_MANAGED_ENCRYPTION> => C<2>
 
 =back
 
-=head3 Enum: EncryptionInfo::KmsKeyState
+=head3 Enum: Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState
+
+Enum values are exposed as constants in C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState> (e.g. C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState::KMS_KEY_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KMS_KEY_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState::KMS_KEY_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState::ENABLED> => C<1>
 
-=item * C<PERMISSION_DENIED> => C<2>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState::PERMISSION_DENIED> => C<2>
 
-=item * C<DISABLED> => C<3>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState::DISABLED> => C<3>
 
-=item * C<DESTROYED> => C<4>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState::DESTROYED> => C<4>
 
-=item * C<DESTROY_SCHEDULED> => C<5>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState::DESTROY_SCHEDULED> => C<5>
 
-=item * C<EKM_KEY_UNREACHABLE_DETECTED> => C<6>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState::EKM_KEY_UNREACHABLE_DETECTED> => C<6>
 
-=item * C<BILLING_DISABLED> => C<7>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState::BILLING_DISABLED> => C<7>
 
-=item * C<UNKNOWN_FAILURE> => C<8>
+=item * C<Google::Cloud::Memorystore::V1::Memorystore::EncryptionInfo::KmsKeyState::UNKNOWN_FAILURE> => C<8>
 
 =back
 

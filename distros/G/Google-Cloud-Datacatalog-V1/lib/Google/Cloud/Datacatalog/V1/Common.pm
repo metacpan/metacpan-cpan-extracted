@@ -68,6 +68,33 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Datacatalog::V1::Common::IntegratedSystem ===
+{
+    package Google::Cloud::Datacatalog::V1::Common::IntegratedSystem;
+    use constant {
+        INTEGRATED_SYSTEM_UNSPECIFIED => 0,
+        BIGQUERY => 1,
+        CLOUD_PUBSUB => 2,
+        DATAPROC_METASTORE => 3,
+        DATAPLEX => 4,
+        CLOUD_SPANNER => 6,
+        CLOUD_BIGTABLE => 7,
+        CLOUD_SQL => 8,
+        LOOKER => 9,
+        VERTEX_AI => 10,
+    };
+}
+
+# === Enum: Google::Cloud::Datacatalog::V1::Common::ManagingSystem ===
+{
+    package Google::Cloud::Datacatalog::V1::Common::ManagingSystem;
+    use constant {
+        MANAGING_SYSTEM_UNSPECIFIED => 0,
+        MANAGING_SYSTEM_DATAPLEX => 1,
+        MANAGING_SYSTEM_OTHER => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Datacatalog::V1::Common::PersonalDetails ===
@@ -109,6 +136,50 @@ Google::Cloud::Datacatalog::V1::Common - Compiled Protocol Buffers messages for 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/datacatalog/v1/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Datacatalog::V1::Common::IntegratedSystem
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Common::IntegratedSystem> (e.g. C<Google::Cloud::Datacatalog::V1::Common::IntegratedSystem::INTEGRATED_SYSTEM_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::IntegratedSystem::INTEGRATED_SYSTEM_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::IntegratedSystem::BIGQUERY> => C<1>
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::IntegratedSystem::CLOUD_PUBSUB> => C<2>
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::IntegratedSystem::DATAPROC_METASTORE> => C<3>
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::IntegratedSystem::DATAPLEX> => C<4>
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::IntegratedSystem::CLOUD_SPANNER> => C<6>
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::IntegratedSystem::CLOUD_BIGTABLE> => C<7>
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::IntegratedSystem::CLOUD_SQL> => C<8>
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::IntegratedSystem::LOOKER> => C<9>
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::IntegratedSystem::VERTEX_AI> => C<10>
+
+=back
+
+=head2 Google::Cloud::Datacatalog::V1::Common::ManagingSystem
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Common::ManagingSystem> (e.g. C<Google::Cloud::Datacatalog::V1::Common::ManagingSystem::MANAGING_SYSTEM_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::ManagingSystem::MANAGING_SYSTEM_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::ManagingSystem::MANAGING_SYSTEM_DATAPLEX> => C<1>
+
+=item * C<Google::Cloud::Datacatalog::V1::Common::ManagingSystem::MANAGING_SYSTEM_OTHER> => C<2>
+
+=back
 
 =head1 MESSAGES
 

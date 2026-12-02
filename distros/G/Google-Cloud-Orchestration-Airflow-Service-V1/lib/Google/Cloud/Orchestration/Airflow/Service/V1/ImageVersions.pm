@@ -121,22 +121,6 @@ EOF
 # === Service Client: Google::Cloud::Orchestration::Airflow::Service::V1::ImageVersions::ImageVersionsClient ===
 package Google::Cloud::Orchestration::Airflow::Service::V1::ImageVersions::ImageVersionsClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Orchestration::Airflow::Service::V1::ImageVersions::ImageVersionsClient
-
-Client stub representing the remote C<ImageVersions> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<orchestration.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -200,11 +184,37 @@ Google::Cloud::Orchestration::Airflow::Service::V1::ImageVersions - Compiled Pro
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Orchestration::Airflow::Service::V1::ImageVersions::ImageVersionsClient->new();
+    my $resp   = $client->list_image_versions($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/orchestration/airflow/service/v1/image_versions.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Orchestration::Airflow::Service::V1::ImageVersions::ImageVersionsClient
+
+gRPC client stub for C<google.cloud.orchestration.airflow.service.v1.ImageVersions> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Orchestration::Airflow::Service::V1::ImageVersions::ImageVersionsClient->new(
+        target      => 'orchestration.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_image_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.orchestration.airflow.service.v1.ImageVersions.ListImageVersions>.
+Accepts a C<Google::Cloud::Orchestration::Airflow::Service::V1::ImageVersions::ListImageVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Orchestration::Airflow::Service::V1::ImageVersions::ListImageVersionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -1712,6 +1712,50 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Alloydb::V1::Resources::InstanceView ===
+{
+    package Google::Cloud::Alloydb::V1::Resources::InstanceView;
+    use constant {
+        INSTANCE_VIEW_UNSPECIFIED => 0,
+        INSTANCE_VIEW_BASIC => 1,
+        INSTANCE_VIEW_FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Alloydb::V1::Resources::ClusterView ===
+{
+    package Google::Cloud::Alloydb::V1::Resources::ClusterView;
+    use constant {
+        CLUSTER_VIEW_UNSPECIFIED => 0,
+        CLUSTER_VIEW_BASIC => 1,
+        CLUSTER_VIEW_CONTINUOUS_BACKUP => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Alloydb::V1::Resources::DatabaseVersion ===
+{
+    package Google::Cloud::Alloydb::V1::Resources::DatabaseVersion;
+    use constant {
+        DATABASE_VERSION_UNSPECIFIED => 0,
+        POSTGRES_13 => 1,
+        POSTGRES_14 => 2,
+        POSTGRES_15 => 3,
+        POSTGRES_16 => 4,
+        POSTGRES_17 => 5,
+        POSTGRES_18 => 6,
+    };
+}
+
+# === Enum: Google::Cloud::Alloydb::V1::Resources::SubscriptionType ===
+{
+    package Google::Cloud::Alloydb::V1::Resources::SubscriptionType;
+    use constant {
+        SUBSCRIPTION_TYPE_UNSPECIFIED => 0,
+        STANDARD => 1,
+        TRIAL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Alloydb::V1::Resources::UserPassword ===
@@ -1725,7 +1769,14 @@ EOF
     # Field: reference_id Type: 9 ()
     # Field: source_type Type: 14 (.google.cloud.alloydb.v1.MigrationSource.MigrationSourceType)
 
-# Enum: MigrationSource::MigrationSourceType
+# Enum: Google::Cloud::Alloydb::V1::Resources::MigrationSource::MigrationSourceType
+{
+    package Google::Cloud::Alloydb::V1::Resources::MigrationSource::MigrationSourceType;
+    use constant {
+        MIGRATION_SOURCE_TYPE_UNSPECIFIED => 0,
+        DMS => 1,
+    };
+}
 our $MigrationSource_MIGRATION_SOURCE_TYPE_UNSPECIFIED = 0;
 our $MigrationSource_DMS = 1;
 
@@ -1738,7 +1789,15 @@ our $MigrationSource_DMS = 1;
     # Field: encryption_type Type: 14 (.google.cloud.alloydb.v1.EncryptionInfo.Type)
     # Field: kms_key_versions Type: 9 ()
 
-# Enum: EncryptionInfo::Type
+# Enum: Google::Cloud::Alloydb::V1::Resources::EncryptionInfo::Type
+{
+    package Google::Cloud::Alloydb::V1::Resources::EncryptionInfo::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        GOOGLE_DEFAULT_ENCRYPTION => 1,
+        CUSTOMER_MANAGED_ENCRYPTION => 2,
+    };
+}
 our $EncryptionInfo_TYPE_UNSPECIFIED = 0;
 our $EncryptionInfo_GOOGLE_DEFAULT_ENCRYPTION = 1;
 our $EncryptionInfo_CUSTOMER_MANAGED_ENCRYPTION = 2;
@@ -1748,7 +1807,18 @@ our $EncryptionInfo_CUSTOMER_MANAGED_ENCRYPTION = 2;
     # Field: ssl_mode Type: 14 (.google.cloud.alloydb.v1.SslConfig.SslMode)
     # Field: ca_source Type: 14 (.google.cloud.alloydb.v1.SslConfig.CaSource)
 
-# Enum: SslConfig::SslMode
+# Enum: Google::Cloud::Alloydb::V1::Resources::SslConfig::SslMode
+{
+    package Google::Cloud::Alloydb::V1::Resources::SslConfig::SslMode;
+    use constant {
+        SSL_MODE_UNSPECIFIED => 0,
+        SSL_MODE_ALLOW => 1,
+        SSL_MODE_REQUIRE => 2,
+        SSL_MODE_VERIFY_CA => 3,
+        ALLOW_UNENCRYPTED_AND_ENCRYPTED => 4,
+        ENCRYPTED_ONLY => 5,
+    };
+}
 our $SslConfig_SSL_MODE_UNSPECIFIED = 0;
 our $SslConfig_SSL_MODE_ALLOW = 1;
 our $SslConfig_SSL_MODE_REQUIRE = 2;
@@ -1756,7 +1826,14 @@ our $SslConfig_SSL_MODE_VERIFY_CA = 3;
 our $SslConfig_ALLOW_UNENCRYPTED_AND_ENCRYPTED = 4;
 our $SslConfig_ENCRYPTED_ONLY = 5;
 
-# Enum: SslConfig::CaSource
+# Enum: Google::Cloud::Alloydb::V1::Resources::SslConfig::CaSource
+{
+    package Google::Cloud::Alloydb::V1::Resources::SslConfig::CaSource;
+    use constant {
+        CA_SOURCE_UNSPECIFIED => 0,
+        CA_SOURCE_MANAGED => 1,
+    };
+}
 our $SslConfig_CA_SOURCE_UNSPECIFIED = 0;
 our $SslConfig_CA_SOURCE_MANAGED = 1;
 
@@ -1841,7 +1918,22 @@ our $SslConfig_CA_SOURCE_MANAGED = 1;
     # Field: tags Type: 11 (.google.cloud.alloydb.v1.Cluster.TagsEntry)
     # Field: dataplex_config Type: 11 (.google.cloud.alloydb.v1.Cluster.DataplexConfig)
 
-# Enum: Cluster::State
+# Enum: Google::Cloud::Alloydb::V1::Resources::Cluster::State
+{
+    package Google::Cloud::Alloydb::V1::Resources::Cluster::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        READY => 1,
+        STOPPED => 2,
+        EMPTY => 3,
+        CREATING => 4,
+        DELETING => 5,
+        FAILED => 6,
+        BOOTSTRAPPING => 7,
+        MAINTENANCE => 8,
+        PROMOTING => 9,
+    };
+}
 our $Cluster_STATE_UNSPECIFIED = 0;
 our $Cluster_READY = 1;
 our $Cluster_STOPPED = 2;
@@ -1853,7 +1945,15 @@ our $Cluster_BOOTSTRAPPING = 7;
 our $Cluster_MAINTENANCE = 8;
 our $Cluster_PROMOTING = 9;
 
-# Enum: Cluster::ClusterType
+# Enum: Google::Cloud::Alloydb::V1::Resources::Cluster::ClusterType
+{
+    package Google::Cloud::Alloydb::V1::Resources::Cluster::ClusterType;
+    use constant {
+        CLUSTER_TYPE_UNSPECIFIED => 0,
+        PRIMARY => 1,
+        SECONDARY => 2,
+    };
+}
 our $Cluster_CLUSTER_TYPE_UNSPECIFIED = 0;
 our $Cluster_PRIMARY = 1;
 our $Cluster_SECONDARY = 2;
@@ -1893,7 +1993,21 @@ our $Cluster_SECONDARY = 2;
     # Field: activation_policy Type: 14 (.google.cloud.alloydb.v1.Instance.ActivationPolicy)
     # Field: connection_pool_config Type: 11 (.google.cloud.alloydb.v1.Instance.ConnectionPoolConfig)
 
-# Enum: Instance::State
+# Enum: Google::Cloud::Alloydb::V1::Resources::Instance::State
+{
+    package Google::Cloud::Alloydb::V1::Resources::Instance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        READY => 1,
+        STOPPED => 2,
+        CREATING => 3,
+        DELETING => 4,
+        MAINTENANCE => 5,
+        FAILED => 6,
+        BOOTSTRAPPING => 8,
+        PROMOTING => 9,
+    };
+}
 our $Instance_STATE_UNSPECIFIED = 0;
 our $Instance_READY = 1;
 our $Instance_STOPPED = 2;
@@ -1904,18 +2018,43 @@ our $Instance_FAILED = 6;
 our $Instance_BOOTSTRAPPING = 8;
 our $Instance_PROMOTING = 9;
 
-# Enum: Instance::InstanceType
+# Enum: Google::Cloud::Alloydb::V1::Resources::Instance::InstanceType
+{
+    package Google::Cloud::Alloydb::V1::Resources::Instance::InstanceType;
+    use constant {
+        INSTANCE_TYPE_UNSPECIFIED => 0,
+        PRIMARY => 1,
+        READ_POOL => 2,
+        SECONDARY => 3,
+    };
+}
 our $Instance_INSTANCE_TYPE_UNSPECIFIED = 0;
 our $Instance_PRIMARY = 1;
 our $Instance_READ_POOL = 2;
 our $Instance_SECONDARY = 3;
 
-# Enum: Instance::AvailabilityType
+# Enum: Google::Cloud::Alloydb::V1::Resources::Instance::AvailabilityType
+{
+    package Google::Cloud::Alloydb::V1::Resources::Instance::AvailabilityType;
+    use constant {
+        AVAILABILITY_TYPE_UNSPECIFIED => 0,
+        ZONAL => 1,
+        REGIONAL => 2,
+    };
+}
 our $Instance_AVAILABILITY_TYPE_UNSPECIFIED = 0;
 our $Instance_ZONAL = 1;
 our $Instance_REGIONAL = 2;
 
-# Enum: Instance::ActivationPolicy
+# Enum: Google::Cloud::Alloydb::V1::Resources::Instance::ActivationPolicy
+{
+    package Google::Cloud::Alloydb::V1::Resources::Instance::ActivationPolicy;
+    use constant {
+        ACTIVATION_POLICY_UNSPECIFIED => 0,
+        ALWAYS => 1,
+        NEVER => 2,
+    };
+}
 our $Instance_ACTIVATION_POLICY_UNSPECIFIED = 0;
 our $Instance_ALWAYS = 1;
 our $Instance_NEVER = 2;
@@ -1954,14 +2093,33 @@ our $Instance_NEVER = 2;
     # Field: database_version Type: 14 (.google.cloud.alloydb.v1.DatabaseVersion)
     # Field: tags Type: 11 (.google.cloud.alloydb.v1.Backup.TagsEntry)
 
-# Enum: Backup::State
+# Enum: Google::Cloud::Alloydb::V1::Resources::Backup::State
+{
+    package Google::Cloud::Alloydb::V1::Resources::Backup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        READY => 1,
+        CREATING => 2,
+        FAILED => 3,
+        DELETING => 4,
+    };
+}
 our $Backup_STATE_UNSPECIFIED = 0;
 our $Backup_READY = 1;
 our $Backup_CREATING = 2;
 our $Backup_FAILED = 3;
 our $Backup_DELETING = 4;
 
-# Enum: Backup::Type
+# Enum: Google::Cloud::Alloydb::V1::Resources::Backup::Type
+{
+    package Google::Cloud::Alloydb::V1::Resources::Backup::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        ON_DEMAND => 1,
+        AUTOMATED => 2,
+        CONTINUOUS => 3,
+    };
+}
 our $Backup_TYPE_UNSPECIFIED = 0;
 our $Backup_ON_DEMAND = 1;
 our $Backup_AUTOMATED = 2;
@@ -1981,14 +2139,32 @@ our $Backup_CONTINUOUS = 3;
     # Field: requires_db_restart Type: 8 ()
     # Field: scope Type: 14 (.google.cloud.alloydb.v1.SupportedDatabaseFlag.Scope)
 
-# Enum: SupportedDatabaseFlag::ValueType
+# Enum: Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::ValueType
+{
+    package Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::ValueType;
+    use constant {
+        VALUE_TYPE_UNSPECIFIED => 0,
+        STRING => 1,
+        INTEGER => 2,
+        FLOAT => 3,
+        NONE => 4,
+    };
+}
 our $SupportedDatabaseFlag_VALUE_TYPE_UNSPECIFIED = 0;
 our $SupportedDatabaseFlag_STRING = 1;
 our $SupportedDatabaseFlag_INTEGER = 2;
 our $SupportedDatabaseFlag_FLOAT = 3;
 our $SupportedDatabaseFlag_NONE = 4;
 
-# Enum: SupportedDatabaseFlag::Scope
+# Enum: Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::Scope
+{
+    package Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::Scope;
+    use constant {
+        SCOPE_UNSPECIFIED => 0,
+        DATABASE => 1,
+        CONNECTION_POOL => 2,
+    };
+}
 our $SupportedDatabaseFlag_SCOPE_UNSPECIFIED = 0;
 our $SupportedDatabaseFlag_DATABASE = 1;
 our $SupportedDatabaseFlag_CONNECTION_POOL = 2;
@@ -2001,7 +2177,15 @@ our $SupportedDatabaseFlag_CONNECTION_POOL = 2;
     # Field: user_type Type: 14 (.google.cloud.alloydb.v1.User.UserType)
     # Field: keep_extra_roles Type: 8 ()
 
-# Enum: User::UserType
+# Enum: Google::Cloud::Alloydb::V1::Resources::User::UserType
+{
+    package Google::Cloud::Alloydb::V1::Resources::User::UserType;
+    use constant {
+        USER_TYPE_UNSPECIFIED => 0,
+        ALLOYDB_BUILT_IN => 1,
+        ALLOYDB_IAM_USER => 2,
+    };
+}
 our $User_USER_TYPE_UNSPECIFIED = 0;
 our $User_ALLOYDB_BUILT_IN = 1;
 our $User_ALLOYDB_IAM_USER = 2;
@@ -2049,6 +2233,72 @@ Google::Cloud::Alloydb::V1::Resources - Compiled Protocol Buffers messages for g
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/alloydb/v1/resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Alloydb::V1::Resources::InstanceView
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::InstanceView> (e.g. C<Google::Cloud::Alloydb::V1::Resources::InstanceView::INSTANCE_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::InstanceView::INSTANCE_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::InstanceView::INSTANCE_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::InstanceView::INSTANCE_VIEW_FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Alloydb::V1::Resources::ClusterView
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::ClusterView> (e.g. C<Google::Cloud::Alloydb::V1::Resources::ClusterView::CLUSTER_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::ClusterView::CLUSTER_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::ClusterView::CLUSTER_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::ClusterView::CLUSTER_VIEW_CONTINUOUS_BACKUP> => C<2>
+
+=back
+
+=head2 Google::Cloud::Alloydb::V1::Resources::DatabaseVersion
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::DatabaseVersion> (e.g. C<Google::Cloud::Alloydb::V1::Resources::DatabaseVersion::DATABASE_VERSION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::DatabaseVersion::DATABASE_VERSION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::DatabaseVersion::POSTGRES_13> => C<1>
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::DatabaseVersion::POSTGRES_14> => C<2>
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::DatabaseVersion::POSTGRES_15> => C<3>
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::DatabaseVersion::POSTGRES_16> => C<4>
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::DatabaseVersion::POSTGRES_17> => C<5>
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::DatabaseVersion::POSTGRES_18> => C<6>
+
+=back
+
+=head2 Google::Cloud::Alloydb::V1::Resources::SubscriptionType
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::SubscriptionType> (e.g. C<Google::Cloud::Alloydb::V1::Resources::SubscriptionType::SUBSCRIPTION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::SubscriptionType::SUBSCRIPTION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::SubscriptionType::STANDARD> => C<1>
+
+=item * C<Google::Cloud::Alloydb::V1::Resources::SubscriptionType::TRIAL> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -2110,13 +2360,15 @@ Output only. Type of migration source.
 
 =back
 
-=head3 Enum: MigrationSource::MigrationSourceType
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::MigrationSource::MigrationSourceType
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::MigrationSource::MigrationSourceType> (e.g. C<Google::Cloud::Alloydb::V1::Resources::MigrationSource::MigrationSourceType::MIGRATION_SOURCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MIGRATION_SOURCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::MigrationSource::MigrationSourceType::MIGRATION_SOURCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DMS> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::MigrationSource::MigrationSourceType::DMS> => C<1>
 
 =back
 
@@ -2166,15 +2418,17 @@ database or the backup.
 
 =back
 
-=head3 Enum: EncryptionInfo::Type
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::EncryptionInfo::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::EncryptionInfo::Type> (e.g. C<Google::Cloud::Alloydb::V1::Resources::EncryptionInfo::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::EncryptionInfo::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GOOGLE_DEFAULT_ENCRYPTION> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::EncryptionInfo::Type::GOOGLE_DEFAULT_ENCRYPTION> => C<1>
 
-=item * C<CUSTOMER_MANAGED_ENCRYPTION> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::EncryptionInfo::Type::CUSTOMER_MANAGED_ENCRYPTION> => C<2>
 
 =back
 
@@ -2203,31 +2457,35 @@ supported currently, and is the default value.
 
 =back
 
-=head3 Enum: SslConfig::SslMode
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::SslConfig::SslMode
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::SslConfig::SslMode> (e.g. C<Google::Cloud::Alloydb::V1::Resources::SslConfig::SslMode::SSL_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SSL_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SslConfig::SslMode::SSL_MODE_UNSPECIFIED> => C<0>
 
-=item * C<SSL_MODE_ALLOW> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SslConfig::SslMode::SSL_MODE_ALLOW> => C<1>
 
-=item * C<SSL_MODE_REQUIRE> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SslConfig::SslMode::SSL_MODE_REQUIRE> => C<2>
 
-=item * C<SSL_MODE_VERIFY_CA> => C<3>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SslConfig::SslMode::SSL_MODE_VERIFY_CA> => C<3>
 
-=item * C<ALLOW_UNENCRYPTED_AND_ENCRYPTED> => C<4>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SslConfig::SslMode::ALLOW_UNENCRYPTED_AND_ENCRYPTED> => C<4>
 
-=item * C<ENCRYPTED_ONLY> => C<5>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SslConfig::SslMode::ENCRYPTED_ONLY> => C<5>
 
 =back
 
-=head3 Enum: SslConfig::CaSource
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::SslConfig::CaSource
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::SslConfig::CaSource> (e.g. C<Google::Cloud::Alloydb::V1::Resources::SslConfig::CaSource::CA_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CA_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SslConfig::CaSource::CA_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<CA_SOURCE_MANAGED> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SslConfig::CaSource::CA_SOURCE_MANAGED> => C<1>
 
 =back
 
@@ -2750,41 +3008,45 @@ Optional. Configuration for Dataplex integration.
 
 =back
 
-=head3 Enum: Cluster::State
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::Cluster::State
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::Cluster::State> (e.g. C<Google::Cloud::Alloydb::V1::Resources::Cluster::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::State::READY> => C<1>
 
-=item * C<STOPPED> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::State::STOPPED> => C<2>
 
-=item * C<EMPTY> => C<3>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::State::EMPTY> => C<3>
 
-=item * C<CREATING> => C<4>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::State::CREATING> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::State::DELETING> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::State::FAILED> => C<6>
 
-=item * C<BOOTSTRAPPING> => C<7>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::State::BOOTSTRAPPING> => C<7>
 
-=item * C<MAINTENANCE> => C<8>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::State::MAINTENANCE> => C<8>
 
-=item * C<PROMOTING> => C<9>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::State::PROMOTING> => C<9>
 
 =back
 
-=head3 Enum: Cluster::ClusterType
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::Cluster::ClusterType
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::Cluster::ClusterType> (e.g. C<Google::Cloud::Alloydb::V1::Resources::Cluster::ClusterType::CLUSTER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CLUSTER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::ClusterType::CLUSTER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PRIMARY> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::ClusterType::PRIMARY> => C<1>
 
-=item * C<SECONDARY> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Cluster::ClusterType::SECONDARY> => C<2>
 
 =back
 
@@ -3053,65 +3315,73 @@ Optional. The configuration for Managed Connection Pool (MCP).
 
 =back
 
-=head3 Enum: Instance::State
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::Instance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::Instance::State> (e.g. C<Google::Cloud::Alloydb::V1::Resources::Instance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::State::READY> => C<1>
 
-=item * C<STOPPED> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::State::STOPPED> => C<2>
 
-=item * C<CREATING> => C<3>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::State::CREATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::State::DELETING> => C<4>
 
-=item * C<MAINTENANCE> => C<5>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::State::MAINTENANCE> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::State::FAILED> => C<6>
 
-=item * C<BOOTSTRAPPING> => C<8>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::State::BOOTSTRAPPING> => C<8>
 
-=item * C<PROMOTING> => C<9>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::State::PROMOTING> => C<9>
 
 =back
 
-=head3 Enum: Instance::InstanceType
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::Instance::InstanceType
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::Instance::InstanceType> (e.g. C<Google::Cloud::Alloydb::V1::Resources::Instance::InstanceType::INSTANCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INSTANCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::InstanceType::INSTANCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PRIMARY> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::InstanceType::PRIMARY> => C<1>
 
-=item * C<READ_POOL> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::InstanceType::READ_POOL> => C<2>
 
-=item * C<SECONDARY> => C<3>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::InstanceType::SECONDARY> => C<3>
 
 =back
 
-=head3 Enum: Instance::AvailabilityType
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::Instance::AvailabilityType
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::Instance::AvailabilityType> (e.g. C<Google::Cloud::Alloydb::V1::Resources::Instance::AvailabilityType::AVAILABILITY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AVAILABILITY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::AvailabilityType::AVAILABILITY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ZONAL> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::AvailabilityType::ZONAL> => C<1>
 
-=item * C<REGIONAL> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::AvailabilityType::REGIONAL> => C<2>
 
 =back
 
-=head3 Enum: Instance::ActivationPolicy
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::Instance::ActivationPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::Instance::ActivationPolicy> (e.g. C<Google::Cloud::Alloydb::V1::Resources::Instance::ActivationPolicy::ACTIVATION_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTIVATION_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::ActivationPolicy::ACTIVATION_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<ALWAYS> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::ActivationPolicy::ALWAYS> => C<1>
 
-=item * C<NEVER> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Instance::ActivationPolicy::NEVER> => C<2>
 
 =back
 
@@ -3347,33 +3617,37 @@ resource. For example:
 
 =back
 
-=head3 Enum: Backup::State
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::Backup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::Backup::State> (e.g. C<Google::Cloud::Alloydb::V1::Resources::Backup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Backup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<READY> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Backup::State::READY> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Backup::State::CREATING> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Backup::State::FAILED> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Backup::State::DELETING> => C<4>
 
 =back
 
-=head3 Enum: Backup::Type
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::Backup::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::Backup::Type> (e.g. C<Google::Cloud::Alloydb::V1::Resources::Backup::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Backup::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ON_DEMAND> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Backup::Type::ON_DEMAND> => C<1>
 
-=item * C<AUTOMATED> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Backup::Type::AUTOMATED> => C<2>
 
-=item * C<CONTINUOUS> => C<3>
+=item * C<Google::Cloud::Alloydb::V1::Resources::Backup::Type::CONTINUOUS> => C<3>
 
 =back
 
@@ -3464,31 +3738,35 @@ The scope of the flag.
 
 =back
 
-=head3 Enum: SupportedDatabaseFlag::ValueType
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::ValueType
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::ValueType> (e.g. C<Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::ValueType::VALUE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VALUE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::ValueType::VALUE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::ValueType::STRING> => C<1>
 
-=item * C<INTEGER> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::ValueType::INTEGER> => C<2>
 
-=item * C<FLOAT> => C<3>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::ValueType::FLOAT> => C<3>
 
-=item * C<NONE> => C<4>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::ValueType::NONE> => C<4>
 
 =back
 
-=head3 Enum: SupportedDatabaseFlag::Scope
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::Scope
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::Scope> (e.g. C<Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::Scope::SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::Scope::SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<DATABASE> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::Scope::DATABASE> => C<1>
 
-=item * C<CONNECTION_POOL> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::SupportedDatabaseFlag::Scope::CONNECTION_POOL> => C<2>
 
 =back
 
@@ -3537,15 +3815,17 @@ them granted.
 
 =back
 
-=head3 Enum: User::UserType
+=head3 Enum: Google::Cloud::Alloydb::V1::Resources::User::UserType
+
+Enum values are exposed as constants in C<Google::Cloud::Alloydb::V1::Resources::User::UserType> (e.g. C<Google::Cloud::Alloydb::V1::Resources::User::UserType::USER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<USER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Alloydb::V1::Resources::User::UserType::USER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ALLOYDB_BUILT_IN> => C<1>
+=item * C<Google::Cloud::Alloydb::V1::Resources::User::UserType::ALLOYDB_BUILT_IN> => C<1>
 
-=item * C<ALLOYDB_IAM_USER> => C<2>
+=item * C<Google::Cloud::Alloydb::V1::Resources::User::UserType::ALLOYDB_IAM_USER> => C<2>
 
 =back
 

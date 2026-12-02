@@ -677,6 +677,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dataplex::V1::Datascans::DataScanType ===
+{
+    package Google::Cloud::Dataplex::V1::Datascans::DataScanType;
+    use constant {
+        DATA_SCAN_TYPE_UNSPECIFIED => 0,
+        DATA_QUALITY => 1,
+        DATA_PROFILE => 2,
+        DATA_DISCOVERY => 3,
+        DATA_DOCUMENTATION => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dataplex::V1::Datascans::CreateDataScanRequest ===
@@ -702,7 +714,15 @@ EOF
     # Field: name Type: 9 ()
     # Field: view Type: 14 (.google.cloud.dataplex.v1.GetDataScanRequest.DataScanView)
 
-# Enum: GetDataScanRequest::DataScanView
+# Enum: Google::Cloud::Dataplex::V1::Datascans::GetDataScanRequest::DataScanView
+{
+    package Google::Cloud::Dataplex::V1::Datascans::GetDataScanRequest::DataScanView;
+    use constant {
+        DATA_SCAN_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 10,
+    };
+}
 our $GetDataScanRequest_DATA_SCAN_VIEW_UNSPECIFIED = 0;
 our $GetDataScanRequest_BASIC = 1;
 our $GetDataScanRequest_FULL = 10;
@@ -734,7 +754,15 @@ our $GetDataScanRequest_FULL = 10;
     # Field: name Type: 9 ()
     # Field: view Type: 14 (.google.cloud.dataplex.v1.GetDataScanJobRequest.DataScanJobView)
 
-# Enum: GetDataScanJobRequest::DataScanJobView
+# Enum: Google::Cloud::Dataplex::V1::Datascans::GetDataScanJobRequest::DataScanJobView
+{
+    package Google::Cloud::Dataplex::V1::Datascans::GetDataScanJobRequest::DataScanJobView;
+    use constant {
+        DATA_SCAN_JOB_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 10,
+    };
+}
 our $GetDataScanJobRequest_DATA_SCAN_JOB_VIEW_UNSPECIFIED = 0;
 our $GetDataScanJobRequest_BASIC = 1;
 our $GetDataScanJobRequest_FULL = 10;
@@ -816,7 +844,20 @@ our $GetDataScanJobRequest_FULL = 10;
     # Field: data_discovery_result Type: 11 (.google.cloud.dataplex.v1.DataDiscoveryResult)
     # Field: data_documentation_result Type: 11 (.google.cloud.dataplex.v1.DataDocumentationResult)
 
-# Enum: DataScanJob::State
+# Enum: Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State
+{
+    package Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        CANCELING => 2,
+        CANCELLED => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+        PENDING => 7,
+        SUCCEEDED_WITH_ERRORS => 8,
+    };
+}
 our $DataScanJob_STATE_UNSPECIFIED = 0;
 our $DataScanJob_RUNNING = 1;
 our $DataScanJob_CANCELING = 2;
@@ -828,22 +869,6 @@ our $DataScanJob_SUCCEEDED_WITH_ERRORS = 8;
 
 # === Service Client: Google::Cloud::Dataplex::V1::Datascans::DataScanServiceClient ===
 package Google::Cloud::Dataplex::V1::Datascans::DataScanServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dataplex::V1::Datascans::DataScanServiceClient
-
-Client stub representing the remote C<DataScanService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataplex.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1025,11 +1050,102 @@ Google::Cloud::Dataplex::V1::Datascans - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataplex::V1::Datascans::DataScanServiceClient->new();
+    my $resp   = $client->create_data_scan($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataplex/v1/datascans.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataplex::V1::Datascans::DataScanServiceClient
+
+gRPC client stub for C<google.cloud.dataplex.v1.DataScanService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataplex::V1::Datascans::DataScanServiceClient->new(
+        target      => 'dataplex.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_data_scan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataScanService.CreateDataScan>.
+Accepts a C<Google::Cloud::Dataplex::V1::Datascans::CreateDataScanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_data_scan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataScanService.UpdateDataScan>.
+Accepts a C<Google::Cloud::Dataplex::V1::Datascans::UpdateDataScanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_data_scan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataScanService.DeleteDataScan>.
+Accepts a C<Google::Cloud::Dataplex::V1::Datascans::DeleteDataScanRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_data_scan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataScanService.GetDataScan>.
+Accepts a C<Google::Cloud::Dataplex::V1::Datascans::GetDataScanRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Datascans::DataScan> object.
+
+=item * B<list_data_scans>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataScanService.ListDataScans>.
+Accepts a C<Google::Cloud::Dataplex::V1::Datascans::ListDataScansRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Datascans::ListDataScansResponse> object.
+
+=item * B<run_data_scan>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataScanService.RunDataScan>.
+Accepts a C<Google::Cloud::Dataplex::V1::Datascans::RunDataScanRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Datascans::RunDataScanResponse> object.
+
+=item * B<get_data_scan_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataScanService.GetDataScanJob>.
+Accepts a C<Google::Cloud::Dataplex::V1::Datascans::GetDataScanJobRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Datascans::DataScanJob> object.
+
+=item * B<list_data_scan_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataScanService.ListDataScanJobs>.
+Accepts a C<Google::Cloud::Dataplex::V1::Datascans::ListDataScanJobsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Datascans::ListDataScanJobsResponse> object.
+
+=item * B<cancel_data_scan_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataScanService.CancelDataScanJob>.
+Accepts a C<Google::Cloud::Dataplex::V1::Datascans::CancelDataScanJobRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Datascans::CancelDataScanJobResponse> object.
+
+=item * B<generate_data_quality_rules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataScanService.GenerateDataQualityRules>.
+Accepts a C<Google::Cloud::Dataplex::V1::Datascans::GenerateDataQualityRulesRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Datascans::GenerateDataQualityRulesResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dataplex::V1::Datascans::DataScanType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Datascans::DataScanType> (e.g. C<Google::Cloud::Dataplex::V1::Datascans::DataScanType::DATA_SCAN_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanType::DATA_SCAN_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanType::DATA_QUALITY> => C<1>
+
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanType::DATA_PROFILE> => C<2>
+
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanType::DATA_DISCOVERY> => C<3>
+
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanType::DATA_DOCUMENTATION> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -1169,15 +1285,17 @@ Optional. Select the DataScan view to return. Defaults to `BASIC`.
 
 =back
 
-=head3 Enum: GetDataScanRequest::DataScanView
+=head3 Enum: Google::Cloud::Dataplex::V1::Datascans::GetDataScanRequest::DataScanView
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Datascans::GetDataScanRequest::DataScanView> (e.g. C<Google::Cloud::Dataplex::V1::Datascans::GetDataScanRequest::DataScanView::DATA_SCAN_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_SCAN_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::GetDataScanRequest::DataScanView::DATA_SCAN_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::GetDataScanRequest::DataScanView::BASIC> => C<1>
 
-=item * C<FULL> => C<10>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::GetDataScanRequest::DataScanView::FULL> => C<10>
 
 =back
 
@@ -1331,15 +1449,17 @@ Optional. Select the DataScanJob view to return. Defaults to `BASIC`.
 
 =back
 
-=head3 Enum: GetDataScanJobRequest::DataScanJobView
+=head3 Enum: Google::Cloud::Dataplex::V1::Datascans::GetDataScanJobRequest::DataScanJobView
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Datascans::GetDataScanJobRequest::DataScanJobView> (e.g. C<Google::Cloud::Dataplex::V1::Datascans::GetDataScanJobRequest::DataScanJobView::DATA_SCAN_JOB_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_SCAN_JOB_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::GetDataScanJobRequest::DataScanJobView::DATA_SCAN_JOB_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::GetDataScanJobRequest::DataScanJobView::BASIC> => C<1>
 
-=item * C<FULL> => C<10>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::GetDataScanJobRequest::DataScanJobView::FULL> => C<10>
 
 =back
 
@@ -1816,25 +1936,27 @@ Output only. The result of a data documentation scan.
 
 =back
 
-=head3 Enum: DataScanJob::State
+=head3 Enum: Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State> (e.g. C<Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State::RUNNING> => C<1>
 
-=item * C<CANCELING> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State::CANCELING> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State::CANCELLED> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State::FAILED> => C<5>
 
-=item * C<PENDING> => C<7>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State::PENDING> => C<7>
 
-=item * C<SUCCEEDED_WITH_ERRORS> => C<8>
+=item * C<Google::Cloud::Dataplex::V1::Datascans::DataScanJob::State::SUCCEEDED_WITH_ERRORS> => C<8>
 
 =back
 

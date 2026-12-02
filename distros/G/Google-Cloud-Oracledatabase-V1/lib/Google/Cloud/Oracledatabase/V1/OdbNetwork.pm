@@ -278,7 +278,17 @@ EOF
     # Field: service_connectivity_config Type: 11 (.google.cloud.oracledatabase.v1.ServiceConnectivityConfig)
     # Field: reconciling Type: 8 ()
 
-# Enum: OdbNetwork::State
+# Enum: Google::Cloud::Oracledatabase::V1::OdbNetwork::OdbNetwork::State
+{
+    package Google::Cloud::Oracledatabase::V1::OdbNetwork::OdbNetwork::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        AVAILABLE => 2,
+        TERMINATING => 3,
+        FAILED => 4,
+    };
+}
 our $OdbNetwork_STATE_UNSPECIFIED = 0;
 our $OdbNetwork_PROVISIONING = 1;
 our $OdbNetwork_AVAILABLE = 2;
@@ -447,19 +457,21 @@ changes.
 
 =back
 
-=head3 Enum: OdbNetwork::State
+=head3 Enum: Google::Cloud::Oracledatabase::V1::OdbNetwork::OdbNetwork::State
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::OdbNetwork::OdbNetwork::State> (e.g. C<Google::Cloud::Oracledatabase::V1::OdbNetwork::OdbNetwork::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbNetwork::OdbNetwork::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbNetwork::OdbNetwork::State::PROVISIONING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbNetwork::OdbNetwork::State::AVAILABLE> => C<2>
 
-=item * C<TERMINATING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbNetwork::OdbNetwork::State::TERMINATING> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::OdbNetwork::OdbNetwork::State::FAILED> => C<4>
 
 =back
 

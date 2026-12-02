@@ -143,7 +143,15 @@ EOF
     # Field: etag Type: 9 ()
     # Field: labels Type: 11 (.google.cloud.automl.v1.Model.LabelsEntry)
 
-# Enum: Model::DeploymentState
+# Enum: Google::Cloud::Automl::V1::Model::Model::DeploymentState
+{
+    package Google::Cloud::Automl::V1::Model::Model::DeploymentState;
+    use constant {
+        DEPLOYMENT_STATE_UNSPECIFIED => 0,
+        DEPLOYED => 1,
+        UNDEPLOYED => 2,
+    };
+}
 our $Model_DEPLOYMENT_STATE_UNSPECIFIED = 0;
 our $Model_DEPLOYED = 1;
 our $Model_UNDEPLOYED = 2;
@@ -297,15 +305,17 @@ See https://goo.gl/xmQnxf for more information on and examples of labels.
 
 =back
 
-=head3 Enum: Model::DeploymentState
+=head3 Enum: Google::Cloud::Automl::V1::Model::Model::DeploymentState
+
+Enum values are exposed as constants in C<Google::Cloud::Automl::V1::Model::Model::DeploymentState> (e.g. C<Google::Cloud::Automl::V1::Model::Model::DeploymentState::DEPLOYMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Automl::V1::Model::Model::DeploymentState::DEPLOYMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<DEPLOYED> => C<1>
+=item * C<Google::Cloud::Automl::V1::Model::Model::DeploymentState::DEPLOYED> => C<1>
 
-=item * C<UNDEPLOYED> => C<2>
+=item * C<Google::Cloud::Automl::V1::Model::Model::DeploymentState::UNDEPLOYED> => C<2>
 
 =back
 

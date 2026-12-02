@@ -842,6 +842,46 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Retail::V2::Common::AttributeConfigLevel ===
+{
+    package Google::Cloud::Retail::V2::Common::AttributeConfigLevel;
+    use constant {
+        ATTRIBUTE_CONFIG_LEVEL_UNSPECIFIED => 0,
+        PRODUCT_LEVEL_ATTRIBUTE_CONFIG => 1,
+        CATALOG_LEVEL_ATTRIBUTE_CONFIG => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Retail::V2::Common::SolutionType ===
+{
+    package Google::Cloud::Retail::V2::Common::SolutionType;
+    use constant {
+        SOLUTION_TYPE_UNSPECIFIED => 0,
+        SOLUTION_TYPE_RECOMMENDATION => 1,
+        SOLUTION_TYPE_SEARCH => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Retail::V2::Common::RecommendationsFilteringOption ===
+{
+    package Google::Cloud::Retail::V2::Common::RecommendationsFilteringOption;
+    use constant {
+        RECOMMENDATIONS_FILTERING_OPTION_UNSPECIFIED => 0,
+        RECOMMENDATIONS_FILTERING_DISABLED => 1,
+        RECOMMENDATIONS_FILTERING_ENABLED => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Retail::V2::Common::SearchSolutionUseCase ===
+{
+    package Google::Cloud::Retail::V2::Common::SearchSolutionUseCase;
+    use constant {
+        SEARCH_SOLUTION_USE_CASE_UNSPECIFIED => 0,
+        SEARCH_SOLUTION_USE_CASE_SEARCH => 1,
+        SEARCH_SOLUTION_USE_CASE_BROWSE => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Retail::V2::Common::Condition ===
@@ -978,6 +1018,64 @@ Google::Cloud::Retail::V2::Common - Compiled Protocol Buffers messages for googl
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/retail/v2/common.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Retail::V2::Common::AttributeConfigLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Common::AttributeConfigLevel> (e.g. C<Google::Cloud::Retail::V2::Common::AttributeConfigLevel::ATTRIBUTE_CONFIG_LEVEL_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Retail::V2::Common::AttributeConfigLevel::ATTRIBUTE_CONFIG_LEVEL_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Retail::V2::Common::AttributeConfigLevel::PRODUCT_LEVEL_ATTRIBUTE_CONFIG> => C<1>
+
+=item * C<Google::Cloud::Retail::V2::Common::AttributeConfigLevel::CATALOG_LEVEL_ATTRIBUTE_CONFIG> => C<2>
+
+=back
+
+=head2 Google::Cloud::Retail::V2::Common::SolutionType
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Common::SolutionType> (e.g. C<Google::Cloud::Retail::V2::Common::SolutionType::SOLUTION_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Retail::V2::Common::SolutionType::SOLUTION_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Retail::V2::Common::SolutionType::SOLUTION_TYPE_RECOMMENDATION> => C<1>
+
+=item * C<Google::Cloud::Retail::V2::Common::SolutionType::SOLUTION_TYPE_SEARCH> => C<2>
+
+=back
+
+=head2 Google::Cloud::Retail::V2::Common::RecommendationsFilteringOption
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Common::RecommendationsFilteringOption> (e.g. C<Google::Cloud::Retail::V2::Common::RecommendationsFilteringOption::RECOMMENDATIONS_FILTERING_OPTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Retail::V2::Common::RecommendationsFilteringOption::RECOMMENDATIONS_FILTERING_OPTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Retail::V2::Common::RecommendationsFilteringOption::RECOMMENDATIONS_FILTERING_DISABLED> => C<1>
+
+=item * C<Google::Cloud::Retail::V2::Common::RecommendationsFilteringOption::RECOMMENDATIONS_FILTERING_ENABLED> => C<3>
+
+=back
+
+=head2 Google::Cloud::Retail::V2::Common::SearchSolutionUseCase
+
+Enum values are exposed as constants in C<Google::Cloud::Retail::V2::Common::SearchSolutionUseCase> (e.g. C<Google::Cloud::Retail::V2::Common::SearchSolutionUseCase::SEARCH_SOLUTION_USE_CASE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Retail::V2::Common::SearchSolutionUseCase::SEARCH_SOLUTION_USE_CASE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Retail::V2::Common::SearchSolutionUseCase::SEARCH_SOLUTION_USE_CASE_SEARCH> => C<1>
+
+=item * C<Google::Cloud::Retail::V2::Common::SearchSolutionUseCase::SEARCH_SOLUTION_USE_CASE_BROWSE> => C<2>
+
+=back
 
 =head1 MESSAGES
 

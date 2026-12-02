@@ -1,6 +1,6 @@
 package Kubernetes::Comb::Role::Static;
 # ABSTRACT: Comb manifests loaded from .pk8s and YAML files
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 use Moo::Role;
 
@@ -57,7 +57,7 @@ Kubernetes::Comb::Role::Static - Comb manifests loaded from .pk8s and YAML files
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

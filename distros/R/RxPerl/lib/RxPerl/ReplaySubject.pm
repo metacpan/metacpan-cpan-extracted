@@ -8,18 +8,16 @@ use base 'RxPerl::Subject';
 use Scalar::Util 'weaken';
 use Time::HiRes 'time';
 
-our $VERSION = "v6.29.8";
+our $VERSION = "v6.30.0";
 
 sub _on_subscribe {
     my ($self, $subscriber) = @_;
 
-    my $now; $now = time if defined $self->{_window_time};
+    $self->_remove_expired;
 
     if (defined $subscriber->{next}) {
-        foreach my $replay_value (@{ $self->{_replay_values} }) {
-            my ($value, $time) = @$replay_value;
-            $subscriber->{next}->($value) if ! defined $self->{_window_time} or $time + $self->{_window_time} >= $now;
-        }
+        # copy the list, in case the subscriber emits into this subject
+        $subscriber->{next}->($_->[0]) foreach @{[ @{ $self->{_replay_values} } ]};
     }
 }
 
@@ -29,6 +27,8 @@ sub _on_subscribe_closed {
 
 sub new {
     my ($class, $replay_size, $window_time) = @_;
+
+    $replay_size = 1 if defined $replay_size and $replay_size < 1;
 
     my $self = $class->SUPER::new();
 
@@ -40,10 +40,21 @@ sub new {
     $self->{next} = sub {
         push @{$w_self->{_replay_values}}, [$_[0], time] unless $w_self->{_closed};
         splice @{$w_self->{_replay_values}}, 0, -$replay_size if defined $replay_size;
+        $w_self->_remove_expired;
         $next_orig->($_[0]);
     };
 
     bless $self, $class;
+}
+
+sub _remove_expired {
+    my ($self) = @_;
+
+    defined $self->{_window_time} or return;
+
+    my $oldest_allowed = time - $self->{_window_time};
+    my $values = $self->{_replay_values};
+    shift @$values while @$values and $values->[0][1] < $oldest_allowed;
 }
 
 1;

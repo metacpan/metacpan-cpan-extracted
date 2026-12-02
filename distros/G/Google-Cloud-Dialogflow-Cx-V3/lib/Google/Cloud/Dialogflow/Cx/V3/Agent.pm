@@ -730,7 +730,15 @@ EOF
     # Field: git_destination Type: 11 (.google.cloud.dialogflow.cx.v3.ExportAgentRequest.GitDestination)
     # Field: include_bigquery_export_settings Type: 8 ()
 
-# Enum: ExportAgentRequest::DataFormat
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Agent::ExportAgentRequest::DataFormat
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Agent::ExportAgentRequest::DataFormat;
+    use constant {
+        DATA_FORMAT_UNSPECIFIED => 0,
+        BLOB => 1,
+        JSON_PACKAGE => 4,
+    };
+}
 our $ExportAgentRequest_DATA_FORMAT_UNSPECIFIED = 0;
 our $ExportAgentRequest_BLOB = 1;
 our $ExportAgentRequest_JSON_PACKAGE = 4;
@@ -749,7 +757,15 @@ our $ExportAgentRequest_JSON_PACKAGE = 4;
     # Field: git_source Type: 11 (.google.cloud.dialogflow.cx.v3.RestoreAgentRequest.GitSource)
     # Field: restore_option Type: 14 (.google.cloud.dialogflow.cx.v3.RestoreAgentRequest.RestoreOption)
 
-# Enum: RestoreAgentRequest::RestoreOption
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Agent::RestoreAgentRequest::RestoreOption
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Agent::RestoreAgentRequest::RestoreOption;
+    use constant {
+        RESTORE_OPTION_UNSPECIFIED => 0,
+        KEEP => 1,
+        FALLBACK => 2,
+    };
+}
 our $RestoreAgentRequest_RESTORE_OPTION_UNSPECIFIED = 0;
 our $RestoreAgentRequest_KEEP = 1;
 our $RestoreAgentRequest_FALLBACK = 2;
@@ -781,22 +797,6 @@ our $RestoreAgentRequest_FALLBACK = 2;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Agent::AgentsClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Agent::AgentsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Agent::AgentsClient
-
-Client stub representing the remote C<Agents> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -988,11 +988,87 @@ Google::Cloud::Dialogflow::Cx::V3::Agent - Compiled Protocol Buffers messages fo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Agent::AgentsClient->new();
+    my $resp   = $client->list_agents($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/agent.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Agent::AgentsClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Agents> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Agent::AgentsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_agents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Agents.ListAgents>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Agent::ListAgentsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Agent::ListAgentsResponse> object.
+
+=item * B<get_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Agents.GetAgent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Agent::GetAgentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Agent::Agent> object.
+
+=item * B<create_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Agents.CreateAgent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Agent::CreateAgentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Agent::Agent> object.
+
+=item * B<update_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Agents.UpdateAgent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Agent::UpdateAgentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Agent::Agent> object.
+
+=item * B<delete_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Agents.DeleteAgent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Agent::DeleteAgentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<export_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Agents.ExportAgent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Agent::ExportAgentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<restore_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Agents.RestoreAgent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Agent::RestoreAgentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<validate_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Agents.ValidateAgent>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Agent::ValidateAgentRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Agent::AgentValidationResult> object.
+
+=item * B<get_agent_validation_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Agents.GetAgentValidationResult>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Agent::GetAgentValidationResultRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Agent::AgentValidationResult> object.
+
+=item * B<get_generative_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Agents.GetGenerativeSettings>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Agent::GetGenerativeSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::GenerativeSettings::GenerativeSettings> object.
+
+=item * B<update_generative_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Agents.UpdateGenerativeSettings>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Agent::UpdateGenerativeSettingsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::GenerativeSettings::GenerativeSettings> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1441,15 +1517,17 @@ Optional. Whether to include BigQuery Export setting.
 
 =back
 
-=head3 Enum: ExportAgentRequest::DataFormat
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Agent::ExportAgentRequest::DataFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Agent::ExportAgentRequest::DataFormat> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Agent::ExportAgentRequest::DataFormat::DATA_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Agent::ExportAgentRequest::DataFormat::DATA_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<BLOB> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Agent::ExportAgentRequest::DataFormat::BLOB> => C<1>
 
-=item * C<JSON_PACKAGE> => C<4>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Agent::ExportAgentRequest::DataFormat::JSON_PACKAGE> => C<4>
 
 =back
 
@@ -1542,15 +1620,17 @@ Agent restore mode. If not specified, `KEEP` is assumed.
 
 =back
 
-=head3 Enum: RestoreAgentRequest::RestoreOption
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Agent::RestoreAgentRequest::RestoreOption
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Agent::RestoreAgentRequest::RestoreOption> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Agent::RestoreAgentRequest::RestoreOption::RESTORE_OPTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESTORE_OPTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Agent::RestoreAgentRequest::RestoreOption::RESTORE_OPTION_UNSPECIFIED> => C<0>
 
-=item * C<KEEP> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Agent::RestoreAgentRequest::RestoreOption::KEEP> => C<1>
 
-=item * C<FALLBACK> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Agent::RestoreAgentRequest::RestoreOption::FALLBACK> => C<2>
 
 =back
 

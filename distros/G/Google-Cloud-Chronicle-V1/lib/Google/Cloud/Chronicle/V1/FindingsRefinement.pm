@@ -525,6 +525,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementType ===
+{
+    package Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementType;
+    use constant {
+        FINDINGS_REFINEMENT_TYPE_UNSPECIFIED => 0,
+        DETECTION_EXCLUSION => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinement ===
@@ -613,7 +622,17 @@ EOF
     # Field: outcome_value Type: 9 ()
     # Field: outcome_filter_operator Type: 14 (.google.cloud.chronicle.v1.OutcomeFilter.Operator)
 
-# Enum: OutcomeFilter::Operator
+# Enum: Google::Cloud::Chronicle::V1::FindingsRefinement::OutcomeFilter::Operator
+{
+    package Google::Cloud::Chronicle::V1::FindingsRefinement::OutcomeFilter::Operator;
+    use constant {
+        OPERATOR_UNSPECIFIED => 0,
+        EQUAL => 1,
+        CONTAINS => 2,
+        MATCHES_REGEX => 3,
+        MATCHES_CIDR => 4,
+    };
+}
 our $OutcomeFilter_OPERATOR_UNSPECIFIED = 0;
 our $OutcomeFilter_EQUAL = 1;
 our $OutcomeFilter_CONTAINS = 2;
@@ -640,22 +659,6 @@ our $OutcomeFilter_MATCHES_CIDR = 4;
 
 # === Service Client: Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementServiceClient ===
 package Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementServiceClient
-
-Client stub representing the remote C<FindingsRefinementService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -824,11 +827,91 @@ Google::Cloud::Chronicle::V1::FindingsRefinement - Compiled Protocol Buffers mes
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementServiceClient->new();
+    my $resp   = $client->get_findings_refinement($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/findings_refinement.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.FindingsRefinementService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_findings_refinement>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FindingsRefinementService.GetFindingsRefinement>.
+Accepts a C<Google::Cloud::Chronicle::V1::FindingsRefinement::GetFindingsRefinementRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinement> object.
+
+=item * B<list_findings_refinements>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FindingsRefinementService.ListFindingsRefinements>.
+Accepts a C<Google::Cloud::Chronicle::V1::FindingsRefinement::ListFindingsRefinementsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::FindingsRefinement::ListFindingsRefinementsResponse> object.
+
+=item * B<create_findings_refinement>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FindingsRefinementService.CreateFindingsRefinement>.
+Accepts a C<Google::Cloud::Chronicle::V1::FindingsRefinement::CreateFindingsRefinementRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinement> object.
+
+=item * B<update_findings_refinement>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FindingsRefinementService.UpdateFindingsRefinement>.
+Accepts a C<Google::Cloud::Chronicle::V1::FindingsRefinement::UpdateFindingsRefinementRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinement> object.
+
+=item * B<get_findings_refinement_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FindingsRefinementService.GetFindingsRefinementDeployment>.
+Accepts a C<Google::Cloud::Chronicle::V1::FindingsRefinement::GetFindingsRefinementDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementDeployment> object.
+
+=item * B<update_findings_refinement_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FindingsRefinementService.UpdateFindingsRefinementDeployment>.
+Accepts a C<Google::Cloud::Chronicle::V1::FindingsRefinement::UpdateFindingsRefinementDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementDeployment> object.
+
+=item * B<list_all_findings_refinement_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FindingsRefinementService.ListAllFindingsRefinementDeployments>.
+Accepts a C<Google::Cloud::Chronicle::V1::FindingsRefinement::ListAllFindingsRefinementDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::FindingsRefinement::ListAllFindingsRefinementDeploymentsResponse> object.
+
+=item * B<compute_findings_refinement_activity>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FindingsRefinementService.ComputeFindingsRefinementActivity>.
+Accepts a C<Google::Cloud::Chronicle::V1::FindingsRefinement::ComputeFindingsRefinementActivityRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::FindingsRefinement::ComputeFindingsRefinementActivityResponse> object.
+
+=item * B<compute_all_findings_refinement_activities>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.FindingsRefinementService.ComputeAllFindingsRefinementActivities>.
+Accepts a C<Google::Cloud::Chronicle::V1::FindingsRefinement::ComputeAllFindingsRefinementActivitiesRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::FindingsRefinement::ComputeAllFindingsRefinementActivitiesResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementType> (e.g. C<Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementType::FINDINGS_REFINEMENT_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementType::FINDINGS_REFINEMENT_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::FindingsRefinement::FindingsRefinementType::DETECTION_EXCLUSION> => C<1>
+
+=back
 
 =head1 MESSAGES
 
@@ -1331,19 +1414,21 @@ Required. The operator to be applied to the outcome variable.
 
 =back
 
-=head3 Enum: OutcomeFilter::Operator
+=head3 Enum: Google::Cloud::Chronicle::V1::FindingsRefinement::OutcomeFilter::Operator
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::FindingsRefinement::OutcomeFilter::Operator> (e.g. C<Google::Cloud::Chronicle::V1::FindingsRefinement::OutcomeFilter::Operator::OPERATOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::FindingsRefinement::OutcomeFilter::Operator::OPERATOR_UNSPECIFIED> => C<0>
 
-=item * C<EQUAL> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::FindingsRefinement::OutcomeFilter::Operator::EQUAL> => C<1>
 
-=item * C<CONTAINS> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::FindingsRefinement::OutcomeFilter::Operator::CONTAINS> => C<2>
 
-=item * C<MATCHES_REGEX> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::FindingsRefinement::OutcomeFilter::Operator::MATCHES_REGEX> => C<3>
 
-=item * C<MATCHES_CIDR> => C<4>
+=item * C<Google::Cloud::Chronicle::V1::FindingsRefinement::OutcomeFilter::Operator::MATCHES_CIDR> => C<4>
 
 =back
 

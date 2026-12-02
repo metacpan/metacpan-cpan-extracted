@@ -848,6 +848,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dialogflow::Cx::V3::TestCase::TestResult ===
+{
+    package Google::Cloud::Dialogflow::Cx::V3::TestCase::TestResult;
+    use constant {
+        TEST_RESULT_UNSPECIFIED => 0,
+        PASSED => 1,
+        FAILED => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dialogflow::Cx::V3::TestCase::TestCase ===
@@ -885,7 +895,18 @@ EOF
     # Field: type Type: 14 (.google.cloud.dialogflow.cx.v3.TestRunDifference.DiffType)
     # Field: description Type: 9 ()
 
-# Enum: TestRunDifference::DiffType
+# Enum: Google::Cloud::Dialogflow::Cx::V3::TestCase::TestRunDifference::DiffType
+{
+    package Google::Cloud::Dialogflow::Cx::V3::TestCase::TestRunDifference::DiffType;
+    use constant {
+        DIFF_TYPE_UNSPECIFIED => 0,
+        INTENT => 1,
+        PAGE => 2,
+        PARAMETERS => 3,
+        UTTERANCE => 4,
+        FLOW => 5,
+    };
+}
 our $TestRunDifference_DIFF_TYPE_UNSPECIFIED = 0;
 our $TestRunDifference_INTENT = 1;
 our $TestRunDifference_PAGE = 2;
@@ -913,7 +934,16 @@ our $TestRunDifference_FLOW = 5;
     # Field: agent Type: 9 ()
     # Field: type Type: 14 (.google.cloud.dialogflow.cx.v3.CalculateCoverageRequest.CoverageType)
 
-# Enum: CalculateCoverageRequest::CoverageType
+# Enum: Google::Cloud::Dialogflow::Cx::V3::TestCase::CalculateCoverageRequest::CoverageType
+{
+    package Google::Cloud::Dialogflow::Cx::V3::TestCase::CalculateCoverageRequest::CoverageType;
+    use constant {
+        COVERAGE_TYPE_UNSPECIFIED => 0,
+        INTENT => 1,
+        PAGE_TRANSITION => 2,
+        TRANSITION_ROUTE_GROUP => 3,
+    };
+}
 our $CalculateCoverageRequest_COVERAGE_TYPE_UNSPECIFIED = 0;
 our $CalculateCoverageRequest_INTENT = 1;
 our $CalculateCoverageRequest_PAGE_TRANSITION = 2;
@@ -933,7 +963,15 @@ our $CalculateCoverageRequest_TRANSITION_ROUTE_GROUP = 3;
     # Field: page_token Type: 9 ()
     # Field: view Type: 14 (.google.cloud.dialogflow.cx.v3.ListTestCasesRequest.TestCaseView)
 
-# Enum: ListTestCasesRequest::TestCaseView
+# Enum: Google::Cloud::Dialogflow::Cx::V3::TestCase::ListTestCasesRequest::TestCaseView
+{
+    package Google::Cloud::Dialogflow::Cx::V3::TestCase::ListTestCasesRequest::TestCaseView;
+    use constant {
+        TEST_CASE_VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
 our $ListTestCasesRequest_TEST_CASE_VIEW_UNSPECIFIED = 0;
 our $ListTestCasesRequest_BASIC = 1;
 our $ListTestCasesRequest_FULL = 2;
@@ -1020,7 +1058,15 @@ our $ListTestCasesRequest_FULL = 2;
     # Field: data_format Type: 14 (.google.cloud.dialogflow.cx.v3.ExportTestCasesRequest.DataFormat)
     # Field: filter Type: 9 ()
 
-# Enum: ExportTestCasesRequest::DataFormat
+# Enum: Google::Cloud::Dialogflow::Cx::V3::TestCase::ExportTestCasesRequest::DataFormat
+{
+    package Google::Cloud::Dialogflow::Cx::V3::TestCase::ExportTestCasesRequest::DataFormat;
+    use constant {
+        DATA_FORMAT_UNSPECIFIED => 0,
+        BLOB => 1,
+        JSON => 2,
+    };
+}
 our $ExportTestCasesRequest_DATA_FORMAT_UNSPECIFIED = 0;
 our $ExportTestCasesRequest_BLOB = 1;
 our $ExportTestCasesRequest_JSON = 2;
@@ -1051,22 +1097,6 @@ our $ExportTestCasesRequest_JSON = 2;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::TestCase::TestCasesClient ===
 package Google::Cloud::Dialogflow::Cx::V3::TestCase::TestCasesClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::TestCase::TestCasesClient
-
-Client stub representing the remote C<TestCases> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1274,11 +1304,108 @@ Google::Cloud::Dialogflow::Cx::V3::TestCase - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::TestCase::TestCasesClient->new();
+    my $resp   = $client->list_test_cases($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/test_case.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::TestCase::TestCasesClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.TestCases> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::TestCase::TestCasesClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_test_cases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TestCases.ListTestCases>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ListTestCasesRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ListTestCasesResponse> object.
+
+=item * B<batch_delete_test_cases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TestCases.BatchDeleteTestCases>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::BatchDeleteTestCasesRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_test_case>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TestCases.GetTestCase>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::GetTestCaseRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestCase> object.
+
+=item * B<create_test_case>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TestCases.CreateTestCase>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::CreateTestCaseRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestCase> object.
+
+=item * B<update_test_case>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TestCases.UpdateTestCase>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::UpdateTestCaseRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestCase> object.
+
+=item * B<run_test_case>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TestCases.RunTestCase>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::RunTestCaseRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<batch_run_test_cases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TestCases.BatchRunTestCases>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::BatchRunTestCasesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<calculate_coverage>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TestCases.CalculateCoverage>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::CalculateCoverageRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::CalculateCoverageResponse> object.
+
+=item * B<import_test_cases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TestCases.ImportTestCases>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ImportTestCasesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_test_cases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TestCases.ExportTestCases>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ExportTestCasesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_test_case_results>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TestCases.ListTestCaseResults>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ListTestCaseResultsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ListTestCaseResultsResponse> object.
+
+=item * B<get_test_case_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.TestCases.GetTestCaseResult>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::GetTestCaseResultRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestCaseResult> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::TestCase::TestResult
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestResult> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestResult::TEST_RESULT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestResult::TEST_RESULT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestResult::PASSED> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestResult::FAILED> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1487,21 +1614,23 @@ expected output.
 
 =back
 
-=head3 Enum: TestRunDifference::DiffType
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::TestCase::TestRunDifference::DiffType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestRunDifference::DiffType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestRunDifference::DiffType::DIFF_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DIFF_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestRunDifference::DiffType::DIFF_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INTENT> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestRunDifference::DiffType::INTENT> => C<1>
 
-=item * C<PAGE> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestRunDifference::DiffType::PAGE> => C<2>
 
-=item * C<PARAMETERS> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestRunDifference::DiffType::PARAMETERS> => C<3>
 
-=item * C<UTTERANCE> => C<4>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestRunDifference::DiffType::UTTERANCE> => C<4>
 
-=item * C<FLOW> => C<5>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::TestRunDifference::DiffType::FLOW> => C<5>
 
 =back
 
@@ -1609,17 +1738,19 @@ Required. The type of coverage requested.
 
 =back
 
-=head3 Enum: CalculateCoverageRequest::CoverageType
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::TestCase::CalculateCoverageRequest::CoverageType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::TestCase::CalculateCoverageRequest::CoverageType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::TestCase::CalculateCoverageRequest::CoverageType::COVERAGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COVERAGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::CalculateCoverageRequest::CoverageType::COVERAGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INTENT> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::CalculateCoverageRequest::CoverageType::INTENT> => C<1>
 
-=item * C<PAGE_TRANSITION> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::CalculateCoverageRequest::CoverageType::PAGE_TRANSITION> => C<2>
 
-=item * C<TRANSITION_ROUTE_GROUP> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::CalculateCoverageRequest::CoverageType::TRANSITION_ROUTE_GROUP> => C<3>
 
 =back
 
@@ -1701,15 +1832,17 @@ Specifies whether response should include all fields or just the metadata.
 
 =back
 
-=head3 Enum: ListTestCasesRequest::TestCaseView
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::TestCase::ListTestCasesRequest::TestCaseView
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ListTestCasesRequest::TestCaseView> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ListTestCasesRequest::TestCaseView::TEST_CASE_VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TEST_CASE_VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ListTestCasesRequest::TestCaseView::TEST_CASE_VIEW_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ListTestCasesRequest::TestCaseView::BASIC> => C<1>
 
-=item * C<FULL> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ListTestCasesRequest::TestCaseView::FULL> => C<2>
 
 =back
 
@@ -2165,15 +2298,17 @@ For example:
 
 =back
 
-=head3 Enum: ExportTestCasesRequest::DataFormat
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::TestCase::ExportTestCasesRequest::DataFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ExportTestCasesRequest::DataFormat> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ExportTestCasesRequest::DataFormat::DATA_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ExportTestCasesRequest::DataFormat::DATA_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<BLOB> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ExportTestCasesRequest::DataFormat::BLOB> => C<1>
 
-=item * C<JSON> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::TestCase::ExportTestCasesRequest::DataFormat::JSON> => C<2>
 
 =back
 

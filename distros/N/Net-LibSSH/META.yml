@@ -5,7 +5,7 @@ author:
 build_requires:
   Test::More: '0.98'
 configure_requires:
-  Alien::libssh: '0.003'
+  Alien::libssh: '0.004'
   ExtUtils::MakeMaker: '0'
 dynamic_config: 0
 generated_by: 'Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150010'
@@ -17,20 +17,21 @@ name: Net-LibSSH
 provides:
   Net::LibSSH:
     file: lib/Net/LibSSH.pm
-    version: '0.005'
+    version: '0.006'
   Net::LibSSH::Channel:
     file: lib/Net/LibSSH/Channel.pm
-    version: '0.005'
+    version: '0.006'
   Net::LibSSH::SFTP:
     file: lib/Net/LibSSH/SFTP.pm
-    version: '0.005'
+    version: '0.006'
 requires:
-  Alien::libssh: '0.003'
+  Alien::libssh: '0.004'
+  perl: '5.010'
 resources:
   bugtracker: https://github.com/Getty/p5-net-libssh/issues
   homepage: https://github.com/Getty/p5-net-libssh
   repository: https://github.com/Getty/p5-net-libssh.git
-version: '0.005'
+version: '0.006'
 x_Dist_Zilla:
   perl:
     version: '5.040001'
@@ -54,7 +55,7 @@ x_Dist_Zilla:
     -
       class: Dist::Zilla::Plugin::GatherAgentContext
       name: '@Author::GETTY/GatherAgentContext'
-      version: '0.002'
+      version: '0.003'
     -
       class: Dist::Zilla::Plugin::ManifestSkip
       name: '@Author::GETTY/@Filter/ManifestSkip'
@@ -102,7 +103,7 @@ x_Dist_Zilla:
     -
       class: Dist::Zilla::Plugin::LicenseFile
       name: '@Author::GETTY/LicenseFile'
-      version: '0.002'
+      version: '0.003'
     -
       class: Dist::Zilla::Plugin::MakeMaker::Awesome
       config:
@@ -318,7 +319,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: '0.005'
+          tag: '0.006'
           tag_format: '%v'
           tag_message: v%V
         Dist::Zilla::Role::Git::Repo:

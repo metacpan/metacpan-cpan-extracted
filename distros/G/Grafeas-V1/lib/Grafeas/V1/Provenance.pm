@@ -305,7 +305,16 @@ EOF
     # Field: kind Type: 14 (.grafeas.v1.AliasContext.Kind)
     # Field: name Type: 9 ()
 
-# Enum: AliasContext::Kind
+# Enum: Grafeas::V1::Provenance::AliasContext::Kind
+{
+    package Grafeas::V1::Provenance::AliasContext::Kind;
+    use constant {
+        KIND_UNSPECIFIED => 0,
+        FIXED => 1,
+        MOVABLE => 2,
+        OTHER => 4,
+    };
+}
 our $AliasContext_KIND_UNSPECIFIED = 0;
 our $AliasContext_FIXED = 1;
 our $AliasContext_MOVABLE = 2;
@@ -710,17 +719,19 @@ The alias name.
 
 =back
 
-=head3 Enum: AliasContext::Kind
+=head3 Enum: Grafeas::V1::Provenance::AliasContext::Kind
+
+Enum values are exposed as constants in C<Grafeas::V1::Provenance::AliasContext::Kind> (e.g. C<Grafeas::V1::Provenance::AliasContext::Kind::KIND_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KIND_UNSPECIFIED> => C<0>
+=item * C<Grafeas::V1::Provenance::AliasContext::Kind::KIND_UNSPECIFIED> => C<0>
 
-=item * C<FIXED> => C<1>
+=item * C<Grafeas::V1::Provenance::AliasContext::Kind::FIXED> => C<1>
 
-=item * C<MOVABLE> => C<2>
+=item * C<Grafeas::V1::Provenance::AliasContext::Kind::MOVABLE> => C<2>
 
-=item * C<OTHER> => C<4>
+=item * C<Grafeas::V1::Provenance::AliasContext::Kind::OTHER> => C<4>
 
 =back
 

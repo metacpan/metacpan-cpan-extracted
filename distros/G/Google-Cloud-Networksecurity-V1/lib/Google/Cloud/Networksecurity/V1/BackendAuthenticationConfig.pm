@@ -245,7 +245,15 @@ EOF
     # Field: well_known_roots Type: 14 (.google.cloud.networksecurity.v1.BackendAuthenticationConfig.WellKnownRoots)
     # Field: etag Type: 9 ()
 
-# Enum: BackendAuthenticationConfig::WellKnownRoots
+# Enum: Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::BackendAuthenticationConfig::WellKnownRoots
+{
+    package Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::BackendAuthenticationConfig::WellKnownRoots;
+    use constant {
+        WELL_KNOWN_ROOTS_UNSPECIFIED => 0,
+        NONE => 1,
+        PUBLIC_ROOTS => 2,
+    };
+}
 our $BackendAuthenticationConfig_WELL_KNOWN_ROOTS_UNSPECIFIED = 0;
 our $BackendAuthenticationConfig_NONE = 1;
 our $BackendAuthenticationConfig_PUBLIC_ROOTS = 2;
@@ -417,15 +425,17 @@ Output only. Etag of the resource.
 
 =back
 
-=head3 Enum: BackendAuthenticationConfig::WellKnownRoots
+=head3 Enum: Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::BackendAuthenticationConfig::WellKnownRoots
+
+Enum values are exposed as constants in C<Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::BackendAuthenticationConfig::WellKnownRoots> (e.g. C<Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::BackendAuthenticationConfig::WellKnownRoots::WELL_KNOWN_ROOTS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WELL_KNOWN_ROOTS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::BackendAuthenticationConfig::WellKnownRoots::WELL_KNOWN_ROOTS_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::BackendAuthenticationConfig::WellKnownRoots::NONE> => C<1>
 
-=item * C<PUBLIC_ROOTS> => C<2>
+=item * C<Google::Cloud::Networksecurity::V1::BackendAuthenticationConfig::BackendAuthenticationConfig::WellKnownRoots::PUBLIC_ROOTS> => C<2>
 
 =back
 

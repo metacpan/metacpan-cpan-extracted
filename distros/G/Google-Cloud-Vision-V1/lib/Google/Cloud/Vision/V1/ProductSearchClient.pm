@@ -10,14 +10,14 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Cloud::Vision::V1::WebDetection;
 use Google::Cloud::Vision::V1::Geometry;
+use Google::Cloud::Vision::V1::WebDetection;
 use Google::Cloud::Vision::V1::TextAnnotation;
 use Google::Cloud::Vision::V1::ProductSearchService;
 use Google::Cloud::Vision::V1::ProductSearch;
 use Google::Cloud::Vision::V1::ImageAnnotator;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

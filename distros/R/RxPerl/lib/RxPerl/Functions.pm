@@ -14,7 +14,7 @@ our @EXPORT_OK = qw/
 /;
 our %EXPORT_TAGS = (all => \@EXPORT_OK);
 
-our $VERSION = "v6.29.8";
+our $VERSION = "v6.30.0";
 
 sub _promise_class {
     my $fn = (caller(1))[3];

@@ -197,7 +197,17 @@ EOF
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: OperationMetadata::State
+# Enum: Google::Monitoring::Metricsscope::V1::MetricsScopes::OperationMetadata::State
+{
+    package Google::Monitoring::Metricsscope::V1::MetricsScopes::OperationMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATED => 1,
+        RUNNING => 2,
+        DONE => 3,
+        CANCELLED => 4,
+    };
+}
 our $OperationMetadata_STATE_UNSPECIFIED = 0;
 our $OperationMetadata_CREATED = 1;
 our $OperationMetadata_RUNNING = 2;
@@ -206,22 +216,6 @@ our $OperationMetadata_CANCELLED = 4;
 
 # === Service Client: Google::Monitoring::Metricsscope::V1::MetricsScopes::MetricsScopesClient ===
 package Google::Monitoring::Metricsscope::V1::MetricsScopes::MetricsScopesClient;
-
-=pod
-
-=head2 Service Client: Google::Monitoring::Metricsscope::V1::MetricsScopes::MetricsScopesClient
-
-Client stub representing the remote C<MetricsScopes> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<monitoring.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -322,11 +316,52 @@ Google::Monitoring::Metricsscope::V1::MetricsScopes - Compiled Protocol Buffers 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Monitoring::Metricsscope::V1::MetricsScopes::MetricsScopesClient->new();
+    my $resp   = $client->get_metrics_scope($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/monitoring/metricsscope/v1/metrics_scopes.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Monitoring::Metricsscope::V1::MetricsScopes::MetricsScopesClient
+
+gRPC client stub for C<google.monitoring.metricsscope.v1.MetricsScopes> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Monitoring::Metricsscope::V1::MetricsScopes::MetricsScopesClient->new(
+        target      => 'monitoring.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_metrics_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.metricsscope.v1.MetricsScopes.GetMetricsScope>.
+Accepts a C<Google::Monitoring::Metricsscope::V1::MetricsScopes::GetMetricsScopeRequest> object (or hashref) and returns a C<Google::Monitoring::Metricsscope::V1::MetricsScope::MetricsScope> object.
+
+=item * B<list_metrics_scopes_by_monitored_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.metricsscope.v1.MetricsScopes.ListMetricsScopesByMonitoredProject>.
+Accepts a C<Google::Monitoring::Metricsscope::V1::MetricsScopes::ListMetricsScopesByMonitoredProjectRequest> object (or hashref) and returns a C<Google::Monitoring::Metricsscope::V1::MetricsScopes::ListMetricsScopesByMonitoredProjectResponse> object.
+
+=item * B<create_monitored_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.metricsscope.v1.MetricsScopes.CreateMonitoredProject>.
+Accepts a C<Google::Monitoring::Metricsscope::V1::MetricsScopes::CreateMonitoredProjectRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_monitored_project>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.metricsscope.v1.MetricsScopes.DeleteMonitoredProject>.
+Accepts a C<Google::Monitoring::Metricsscope::V1::MetricsScopes::DeleteMonitoredProjectRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -474,19 +509,21 @@ The time when the operation result was last updated.
 
 =back
 
-=head3 Enum: OperationMetadata::State
+=head3 Enum: Google::Monitoring::Metricsscope::V1::MetricsScopes::OperationMetadata::State
+
+Enum values are exposed as constants in C<Google::Monitoring::Metricsscope::V1::MetricsScopes::OperationMetadata::State> (e.g. C<Google::Monitoring::Metricsscope::V1::MetricsScopes::OperationMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::Metricsscope::V1::MetricsScopes::OperationMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATED> => C<1>
+=item * C<Google::Monitoring::Metricsscope::V1::MetricsScopes::OperationMetadata::State::CREATED> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Monitoring::Metricsscope::V1::MetricsScopes::OperationMetadata::State::RUNNING> => C<2>
 
-=item * C<DONE> => C<3>
+=item * C<Google::Monitoring::Metricsscope::V1::MetricsScopes::OperationMetadata::State::DONE> => C<3>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Monitoring::Metricsscope::V1::MetricsScopes::OperationMetadata::State::CANCELLED> => C<4>
 
 =back
 

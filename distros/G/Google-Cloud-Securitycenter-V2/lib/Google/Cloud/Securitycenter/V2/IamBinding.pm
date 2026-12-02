@@ -63,7 +63,15 @@ EOF
     # Field: role Type: 9 ()
     # Field: member Type: 9 ()
 
-# Enum: IamBinding::Action
+# Enum: Google::Cloud::Securitycenter::V2::IamBinding::IamBinding::Action
+{
+    package Google::Cloud::Securitycenter::V2::IamBinding::IamBinding::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        ADD => 1,
+        REMOVE => 2,
+    };
+}
 our $IamBinding_ACTION_UNSPECIFIED = 0;
 our $IamBinding_ADD = 1;
 our $IamBinding_REMOVE = 2;
@@ -139,15 +147,17 @@ example, "foo@google.com".
 
 =back
 
-=head3 Enum: IamBinding::Action
+=head3 Enum: Google::Cloud::Securitycenter::V2::IamBinding::IamBinding::Action
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::IamBinding::IamBinding::Action> (e.g. C<Google::Cloud::Securitycenter::V2::IamBinding::IamBinding::Action::ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::IamBinding::IamBinding::Action::ACTION_UNSPECIFIED> => C<0>
 
-=item * C<ADD> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::IamBinding::IamBinding::Action::ADD> => C<1>
 
-=item * C<REMOVE> => C<2>
+=item * C<Google::Cloud::Securitycenter::V2::IamBinding::IamBinding::Action::REMOVE> => C<2>
 
 =back
 

@@ -12,16 +12,16 @@ use Protobuf;
 use Google::Api::Common;
 use Google::Firestore::V1::BloomFilter;
 use Google::Firestore::V1::ExplainStats;
-use Google::Firestore::V1::Common;
-use Google::Firestore::V1::QueryProfile;
 use Google::Firestore::V1::Document;
-use Google::Firestore::V1::AggregationResult;
+use Google::Firestore::V1::QueryProfile;
+use Google::Firestore::V1::Common;
 use Google::Firestore::V1::Query;
 use Google::Firestore::V1::Pipeline;
+use Google::Firestore::V1::AggregationResult;
 use Google::Firestore::V1::Write;
 use Google::Firestore::V1::Firestore;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

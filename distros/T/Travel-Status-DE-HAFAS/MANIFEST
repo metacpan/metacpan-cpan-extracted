@@ -24,6 +24,7 @@ ext/transport-apis/data/at/vvt-hafas-mgate.json
 ext/transport-apis/data/at/vvv-hafas-mgate.json
 ext/transport-apis/data/au/transportnsw-efa.json
 ext/transport-apis/data/be/nmbs-sncb-hafas-mgate.json
+ext/transport-apis/data/bo/trufi-cochabamba-2-otp.json
 ext/transport-apis/data/ch/bls-hafas-mgate.json
 ext/transport-apis/data/ch/sbb-cff-ffs-hafas-mgate.json
 ext/transport-apis/data/ch/tpg-hafas-mgate.json
@@ -122,6 +123,8 @@ README.md
 scripts/check-hafas-urls
 scripts/makedeb-docker
 scripts/makedeb-docker-helper
+scripts/publish-deb
+scripts/publish-docker
 scripts/update-readme
 t/20-db.t
 t/21-db-journeymatch.t

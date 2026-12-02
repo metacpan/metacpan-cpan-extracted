@@ -97,22 +97,6 @@ EOF
 # === Service Client: Google::Cloud::Servicehealth::V1::EventService::ServiceHealthClient ===
 package Google::Cloud::Servicehealth::V1::EventService::ServiceHealthClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Servicehealth::V1::EventService::ServiceHealthClient
-
-Client stub representing the remote C<ServiceHealth> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<servicehealth.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -225,6 +209,53 @@ Google::Cloud::Servicehealth::V1::EventService - Compiled Protocol Buffers messa
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/servicehealth/v1/event_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Servicehealth::V1::EventService::ServiceHealthClient
+
+gRPC client stub for C<google.cloud.servicehealth.v1.ServiceHealth> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Servicehealth::V1::EventService::ServiceHealthClient->new(
+        target      => 'servicehealth.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_events>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.servicehealth.v1.ServiceHealth.ListEvents>.
+Accepts a C<Google::Cloud::Servicehealth::V1::EventResources::ListEventsRequest> object (or hashref) and returns a C<Google::Cloud::Servicehealth::V1::EventResources::ListEventsResponse> object.
+
+=item * B<get_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.servicehealth.v1.ServiceHealth.GetEvent>.
+Accepts a C<Google::Cloud::Servicehealth::V1::EventResources::GetEventRequest> object (or hashref) and returns a C<Google::Cloud::Servicehealth::V1::EventResources::Event> object.
+
+=item * B<list_organization_events>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.servicehealth.v1.ServiceHealth.ListOrganizationEvents>.
+Accepts a C<Google::Cloud::Servicehealth::V1::EventResources::ListOrganizationEventsRequest> object (or hashref) and returns a C<Google::Cloud::Servicehealth::V1::EventResources::ListOrganizationEventsResponse> object.
+
+=item * B<get_organization_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.servicehealth.v1.ServiceHealth.GetOrganizationEvent>.
+Accepts a C<Google::Cloud::Servicehealth::V1::EventResources::GetOrganizationEventRequest> object (or hashref) and returns a C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationEvent> object.
+
+=item * B<list_organization_impacts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.servicehealth.v1.ServiceHealth.ListOrganizationImpacts>.
+Accepts a C<Google::Cloud::Servicehealth::V1::EventResources::ListOrganizationImpactsRequest> object (or hashref) and returns a C<Google::Cloud::Servicehealth::V1::EventResources::ListOrganizationImpactsResponse> object.
+
+=item * B<get_organization_impact>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.servicehealth.v1.ServiceHealth.GetOrganizationImpact>.
+Accepts a C<Google::Cloud::Servicehealth::V1::EventResources::GetOrganizationImpactRequest> object (or hashref) and returns a C<Google::Cloud::Servicehealth::V1::EventResources::OrganizationImpact> object.
+
+=back
 
 =head1 SEE ALSO
 

@@ -104,6 +104,28 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkView ===
+{
+    package Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkView;
+    use constant {
+        UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkState ===
+{
+    package Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkState;
+    use constant {
+        CHANNEL_PARTNER_LINK_STATE_UNSPECIFIED => 0,
+        INVITED => 1,
+        ACTIVE => 2,
+        REVOKED => 3,
+        SUSPENDED => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLink ===
@@ -153,6 +175,40 @@ Google::Cloud::Channel::V1::ChannelPartnerLinks - Compiled Protocol Buffers mess
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/channel/v1/channel_partner_links.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkView
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkView> (e.g. C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkView::UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkView::UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkView::BASIC> => C<1>
+
+=item * C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkView::FULL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkState
+
+Enum values are exposed as constants in C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkState> (e.g. C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkState::CHANNEL_PARTNER_LINK_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkState::CHANNEL_PARTNER_LINK_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkState::INVITED> => C<1>
+
+=item * C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkState::ACTIVE> => C<2>
+
+=item * C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkState::REVOKED> => C<3>
+
+=item * C<Google::Cloud::Channel::V1::ChannelPartnerLinks::ChannelPartnerLinkState::SUSPENDED> => C<4>
+
+=back
 
 =head1 MESSAGES
 

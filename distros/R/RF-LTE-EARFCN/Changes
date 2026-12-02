@@ -1,5 +1,11 @@
 Revision history for Perl extension RF::LTE::EARFCN.
 
+0.04 2026-12-01
+  - Added RF::LTE::EARFCN::Entry object
+  - Added band24 option property to support FCC Region
+  - Updated _row function to use new entry object
+  - Updated tests to support band24 property
+
 0.03 2026-11-13
   - Dropped use of Scalar::Util::dualvar instead of undef - API BREAK
   - Dropped FS_TABLE in favor of calculating fs from BAND_TABLE

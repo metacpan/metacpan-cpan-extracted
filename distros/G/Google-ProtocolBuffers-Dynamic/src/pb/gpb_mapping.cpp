@@ -3,13 +3,19 @@
 
 #include <google/protobuf/descriptor.h>
 
+#include "string_view.h"
+
 namespace gpdp = gpd::pb;
 namespace gp = google::protobuf;
 using namespace std;
 
 namespace {
     void populate_field(gpdp::DescriptorSet *descriptor_set, gpdp::Descriptor *gpd_descriptor, const gp::FieldDescriptor *field, const gp::DescriptorPool *descriptor_pool) {
+#if GOOGLE_PROTOBUF_VERSION >= 6031000
+        bool repeated = field->is_repeated();
+#else
         bool repeated = field->label() == gp::FieldDescriptor::LABEL_REPEATED;
+#endif
 
         if (field->type() == gp::FieldDescriptor::TYPE_MESSAGE) {
             const gpdp::Descriptor *field_message = map_pb_descriptor(descriptor_set, field->message_type(), descriptor_pool);
@@ -36,7 +42,7 @@ namespace {
 }
 
 const gpdp::Descriptor *gpdp::map_pb_descriptor(gpdp::DescriptorSet *descriptor_set, const gp::Descriptor *descriptor, const gp::DescriptorPool *descriptor_pool) {
-    string message_name = descriptor->full_name();
+    string message_name = gpd::view_to_string(descriptor->full_name());
     const gpdp::Descriptor *gpd_descriptor = descriptor_set->get_descriptor(message_name);
     if (!gpd_descriptor) {
         gpdp::Descriptor *new_gpd_descriptor = new gpdp::Descriptor();

@@ -664,7 +664,21 @@ EOF
     # Field: satisfies_pzs Type: 8 ()
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: ConversationModel::State
+# Enum: Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State
+{
+    package Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        UNDEPLOYED => 2,
+        DEPLOYING => 3,
+        DEPLOYED => 4,
+        UNDEPLOYING => 5,
+        DELETING => 6,
+        FAILED => 7,
+        PENDING => 8,
+    };
+}
 our $ConversationModel_STATE_UNSPECIFIED = 0;
 our $ConversationModel_CREATING = 1;
 our $ConversationModel_UNDEPLOYED = 2;
@@ -675,7 +689,15 @@ our $ConversationModel_DELETING = 6;
 our $ConversationModel_FAILED = 7;
 our $ConversationModel_PENDING = 8;
 
-# Enum: ConversationModel::ModelType
+# Enum: Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::ModelType
+{
+    package Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::ModelType;
+    use constant {
+        MODEL_TYPE_UNSPECIFIED => 0,
+        SMART_REPLY_DUAL_ENCODER_MODEL => 2,
+        SMART_REPLY_BERT_MODEL => 6,
+    };
+}
 our $ConversationModel_MODEL_TYPE_UNSPECIFIED = 0;
 our $ConversationModel_SMART_REPLY_DUAL_ENCODER_MODEL = 2;
 our $ConversationModel_SMART_REPLY_BERT_MODEL = 6;
@@ -772,7 +794,19 @@ our $ConversationModel_SMART_REPLY_BERT_MODEL = 6;
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
     # Field: done_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: CreateConversationModelOperationMetadata::State
+# Enum: Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelOperationMetadata::State
+{
+    package Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelOperationMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        CANCELLED => 4,
+        CANCELLING => 5,
+        TRAINING => 6,
+    };
+}
 our $CreateConversationModelOperationMetadata_STATE_UNSPECIFIED = 0;
 our $CreateConversationModelOperationMetadata_PENDING = 1;
 our $CreateConversationModelOperationMetadata_SUCCEEDED = 2;
@@ -806,7 +840,18 @@ our $CreateConversationModelOperationMetadata_TRAINING = 6;
     # Field: state Type: 14 (.google.cloud.dialogflow.v2.CreateConversationModelEvaluationOperationMetadata.State)
     # Field: create_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: CreateConversationModelEvaluationOperationMetadata::State
+# Enum: Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelEvaluationOperationMetadata::State
+{
+    package Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelEvaluationOperationMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        INITIALIZING => 1,
+        RUNNING => 2,
+        CANCELLED => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+    };
+}
 our $CreateConversationModelEvaluationOperationMetadata_STATE_UNSPECIFIED = 0;
 our $CreateConversationModelEvaluationOperationMetadata_INITIALIZING = 1;
 our $CreateConversationModelEvaluationOperationMetadata_RUNNING = 2;
@@ -816,22 +861,6 @@ our $CreateConversationModelEvaluationOperationMetadata_FAILED = 5;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModelsClient ===
 package Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModelsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModelsClient
-
-Client stub representing the remote C<ConversationModels> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1000,11 +1029,77 @@ Google::Cloud::Dialogflow::V2::ConversationModel - Compiled Protocol Buffers mes
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModelsClient->new();
+    my $resp   = $client->create_conversation_model($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/conversation_model.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModelsClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.ConversationModels> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModelsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_conversation_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationModels.CreateConversationModel>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_conversation_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationModels.GetConversationModel>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationModel::GetConversationModelRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel> object.
+
+=item * B<list_conversation_models>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationModels.ListConversationModels>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationModel::ListConversationModelsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::ConversationModel::ListConversationModelsResponse> object.
+
+=item * B<delete_conversation_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationModels.DeleteConversationModel>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationModel::DeleteConversationModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<deploy_conversation_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationModels.DeployConversationModel>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationModel::DeployConversationModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<undeploy_conversation_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationModels.UndeployConversationModel>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationModel::UndeployConversationModelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_conversation_model_evaluation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationModels.GetConversationModelEvaluation>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationModel::GetConversationModelEvaluationRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModelEvaluation> object.
+
+=item * B<list_conversation_model_evaluations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationModels.ListConversationModelEvaluations>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationModel::ListConversationModelEvaluationsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::ConversationModel::ListConversationModelEvaluationsResponse> object.
+
+=item * B<create_conversation_model_evaluation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.ConversationModels.CreateConversationModelEvaluation>.
+Accepts a C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelEvaluationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1088,39 +1183,43 @@ of the model.
 
 =back
 
-=head3 Enum: ConversationModel::State
+=head3 Enum: Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State> (e.g. C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State::CREATING> => C<1>
 
-=item * C<UNDEPLOYED> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State::UNDEPLOYED> => C<2>
 
-=item * C<DEPLOYING> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State::DEPLOYING> => C<3>
 
-=item * C<DEPLOYED> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State::DEPLOYED> => C<4>
 
-=item * C<UNDEPLOYING> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State::UNDEPLOYING> => C<5>
 
-=item * C<DELETING> => C<6>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State::DELETING> => C<6>
 
-=item * C<FAILED> => C<7>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State::FAILED> => C<7>
 
-=item * C<PENDING> => C<8>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::State::PENDING> => C<8>
 
 =back
 
-=head3 Enum: ConversationModel::ModelType
+=head3 Enum: Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::ModelType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::ModelType> (e.g. C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::ModelType::MODEL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODEL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::ModelType::MODEL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SMART_REPLY_DUAL_ENCODER_MODEL> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::ModelType::SMART_REPLY_DUAL_ENCODER_MODEL> => C<2>
 
-=item * C<SMART_REPLY_BERT_MODEL> => C<6>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::ConversationModel::ModelType::SMART_REPLY_BERT_MODEL> => C<6>
 
 =back
 
@@ -1621,23 +1720,25 @@ The time when the operation finished.
 
 =back
 
-=head3 Enum: CreateConversationModelOperationMetadata::State
+=head3 Enum: Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelOperationMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelOperationMetadata::State> (e.g. C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelOperationMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelOperationMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelOperationMetadata::State::PENDING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelOperationMetadata::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelOperationMetadata::State::FAILED> => C<3>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelOperationMetadata::State::CANCELLED> => C<4>
 
-=item * C<CANCELLING> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelOperationMetadata::State::CANCELLING> => C<5>
 
-=item * C<TRAINING> => C<6>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelOperationMetadata::State::TRAINING> => C<6>
 
 =back
 
@@ -1786,21 +1887,23 @@ time is measured on server side.
 
 =back
 
-=head3 Enum: CreateConversationModelEvaluationOperationMetadata::State
+=head3 Enum: Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelEvaluationOperationMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelEvaluationOperationMetadata::State> (e.g. C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelEvaluationOperationMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelEvaluationOperationMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<INITIALIZING> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelEvaluationOperationMetadata::State::INITIALIZING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelEvaluationOperationMetadata::State::RUNNING> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelEvaluationOperationMetadata::State::CANCELLED> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelEvaluationOperationMetadata::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::ConversationModel::CreateConversationModelEvaluationOperationMetadata::State::FAILED> => C<5>
 
 =back
 

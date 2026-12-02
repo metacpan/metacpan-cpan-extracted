@@ -262,22 +262,6 @@ EOF
 # === Service Client: Google::Cloud::Dialogflow::V2::KnowledgeBase::KnowledgeBasesClient ===
 package Google::Cloud::Dialogflow::V2::KnowledgeBase::KnowledgeBasesClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::KnowledgeBase::KnowledgeBasesClient
-
-Client stub representing the remote C<KnowledgeBases> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -392,11 +376,57 @@ Google::Cloud::Dialogflow::V2::KnowledgeBase - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::KnowledgeBase::KnowledgeBasesClient->new();
+    my $resp   = $client->list_knowledge_bases($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/knowledge_base.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::KnowledgeBase::KnowledgeBasesClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.KnowledgeBases> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::KnowledgeBase::KnowledgeBasesClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_knowledge_bases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.KnowledgeBases.ListKnowledgeBases>.
+Accepts a C<Google::Cloud::Dialogflow::V2::KnowledgeBase::ListKnowledgeBasesRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::KnowledgeBase::ListKnowledgeBasesResponse> object.
+
+=item * B<get_knowledge_base>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.KnowledgeBases.GetKnowledgeBase>.
+Accepts a C<Google::Cloud::Dialogflow::V2::KnowledgeBase::GetKnowledgeBaseRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::KnowledgeBase::KnowledgeBase> object.
+
+=item * B<create_knowledge_base>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.KnowledgeBases.CreateKnowledgeBase>.
+Accepts a C<Google::Cloud::Dialogflow::V2::KnowledgeBase::CreateKnowledgeBaseRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::KnowledgeBase::KnowledgeBase> object.
+
+=item * B<delete_knowledge_base>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.KnowledgeBases.DeleteKnowledgeBase>.
+Accepts a C<Google::Cloud::Dialogflow::V2::KnowledgeBase::DeleteKnowledgeBaseRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_knowledge_base>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.KnowledgeBases.UpdateKnowledgeBase>.
+Accepts a C<Google::Cloud::Dialogflow::V2::KnowledgeBase::UpdateKnowledgeBaseRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::KnowledgeBase::KnowledgeBase> object.
+
+=back
 
 =head1 MESSAGES
 

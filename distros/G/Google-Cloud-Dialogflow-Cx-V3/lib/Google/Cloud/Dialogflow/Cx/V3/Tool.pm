@@ -662,7 +662,15 @@ EOF
     # Field: function_spec Type: 11 (.google.cloud.dialogflow.cx.v3.Tool.FunctionTool)
     # Field: tool_type Type: 14 (.google.cloud.dialogflow.cx.v3.Tool.ToolType)
 
-# Enum: Tool::ToolType
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Tool::Tool::ToolType
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Tool::Tool::ToolType;
+    use constant {
+        TOOL_TYPE_UNSPECIFIED => 0,
+        CUSTOMIZED_TOOL => 1,
+        BUILTIN_TOOL => 2,
+    };
+}
 our $Tool_TOOL_TYPE_UNSPECIFIED = 0;
 our $Tool_CUSTOMIZED_TOOL = 1;
 our $Tool_BUILTIN_TOOL = 2;
@@ -710,22 +718,6 @@ our $Tool_BUILTIN_TOOL = 2;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Tool::ToolsClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Tool::ToolsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Tool::ToolsClient
-
-Client stub representing the remote C<Tools> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -905,11 +897,82 @@ Google::Cloud::Dialogflow::Cx::V3::Tool - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Tool::ToolsClient->new();
+    my $resp   = $client->create_tool($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/tool.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Tool::ToolsClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Tools> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Tool::ToolsClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Tools.CreateTool>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Tool::CreateToolRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Tool::Tool> object.
+
+=item * B<list_tools>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Tools.ListTools>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Tool::ListToolsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Tool::ListToolsResponse> object.
+
+=item * B<get_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Tools.GetTool>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Tool::GetToolRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Tool::Tool> object.
+
+=item * B<update_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Tools.UpdateTool>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Tool::UpdateToolRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Tool::Tool> object.
+
+=item * B<delete_tool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Tools.DeleteTool>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Tool::DeleteToolRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_tool_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Tools.ListToolVersions>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Tool::ListToolVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Tool::ListToolVersionsResponse> object.
+
+=item * B<create_tool_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Tools.CreateToolVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Tool::CreateToolVersionRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Tool::ToolVersion> object.
+
+=item * B<get_tool_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Tools.GetToolVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Tool::GetToolVersionRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Tool::ToolVersion> object.
+
+=item * B<delete_tool_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Tools.DeleteToolVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Tool::DeleteToolVersionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<restore_tool_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Tools.RestoreToolVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Tool::RestoreToolVersionRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Tool::RestoreToolVersionResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1138,15 +1201,17 @@ Output only. The tool type.
 
 =back
 
-=head3 Enum: Tool::ToolType
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Tool::Tool::ToolType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Tool::Tool::ToolType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Tool::Tool::ToolType::TOOL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TOOL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Tool::Tool::ToolType::TOOL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CUSTOMIZED_TOOL> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Tool::Tool::ToolType::CUSTOMIZED_TOOL> => C<1>
 
-=item * C<BUILTIN_TOOL> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Tool::Tool::ToolType::BUILTIN_TOOL> => C<2>
 
 =back
 

@@ -283,7 +283,19 @@ EOF
     # Field: id Type: 9 ()
     # Field: client_connector_service Type: 9 ()
 
-# Enum: ClientGateway::State
+# Enum: Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway::State
+{
+    package Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        UPDATING => 2,
+        DELETING => 3,
+        RUNNING => 4,
+        DOWN => 5,
+        ERROR => 6,
+    };
+}
 our $ClientGateway_STATE_UNSPECIFIED = 0;
 our $ClientGateway_CREATING = 1;
 our $ClientGateway_UPDATING = 2;
@@ -336,22 +348,6 @@ our $ClientGateway_ERROR = 6;
 
 # === Service Client: Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGatewaysServiceClient ===
 package Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGatewaysServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGatewaysServiceClient
-
-Client stub representing the remote C<ClientGatewaysService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<beyondcorp.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -455,11 +451,52 @@ Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService - Compiled 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGatewaysServiceClient->new();
+    my $resp   = $client->list_client_gateways($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/beyondcorp/clientgateways/v1/client_gateways_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGatewaysServiceClient
+
+gRPC client stub for C<google.cloud.beyondcorp.clientgateways.v1.ClientGatewaysService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGatewaysServiceClient->new(
+        target      => 'beyondcorp.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_client_gateways>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.clientgateways.v1.ClientGatewaysService.ListClientGateways>.
+Accepts a C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ListClientGatewaysRequest> object (or hashref) and returns a C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ListClientGatewaysResponse> object.
+
+=item * B<get_client_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.clientgateways.v1.ClientGatewaysService.GetClientGateway>.
+Accepts a C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::GetClientGatewayRequest> object (or hashref) and returns a C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway> object.
+
+=item * B<create_client_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.clientgateways.v1.ClientGatewaysService.CreateClientGateway>.
+Accepts a C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::CreateClientGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_client_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.clientgateways.v1.ClientGatewaysService.DeleteClientGateway>.
+Accepts a C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::DeleteClientGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -513,23 +550,25 @@ associated to. Client Connector Services, named as follows:
 
 =back
 
-=head3 Enum: ClientGateway::State
+=head3 Enum: Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway::State
+
+Enum values are exposed as constants in C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway::State> (e.g. C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway::State::CREATING> => C<1>
 
-=item * C<UPDATING> => C<2>
+=item * C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway::State::UPDATING> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway::State::DELETING> => C<3>
 
-=item * C<RUNNING> => C<4>
+=item * C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway::State::RUNNING> => C<4>
 
-=item * C<DOWN> => C<5>
+=item * C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway::State::DOWN> => C<5>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Cloud::Beyondcorp::Clientgateways::V1::ClientGatewaysService::ClientGateway::State::ERROR> => C<6>
 
 =back
 

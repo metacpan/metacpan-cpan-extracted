@@ -2042,7 +2042,17 @@ EOF
     # Field: remote_model_version Type: 9 ()
     # Field: speech_recognizer Type: 9 ()
 
-# Enum: RemoteModelInfo::RemoteServiceType
+# Enum: Google::Cloud::Bigquery::V2::Model::RemoteModelInfo::RemoteServiceType
+{
+    package Google::Cloud::Bigquery::V2::Model::RemoteModelInfo::RemoteServiceType;
+    use constant {
+        REMOTE_SERVICE_TYPE_UNSPECIFIED => 0,
+        CLOUD_AI_TRANSLATE_V3 => 1,
+        CLOUD_AI_VISION_V1 => 2,
+        CLOUD_AI_NATURAL_LANGUAGE_V1 => 3,
+        CLOUD_AI_SPEECH_TO_TEXT_V2 => 7,
+    };
+}
 our $RemoteModelInfo_REMOTE_SERVICE_TYPE_UNSPECIFIED = 0;
 our $RemoteModelInfo_CLOUD_AI_TRANSLATE_V3 = 1;
 our $RemoteModelInfo_CLOUD_AI_VISION_V1 = 2;
@@ -2078,7 +2088,38 @@ our $RemoteModelInfo_CLOUD_AI_SPEECH_TO_TEXT_V2 = 7;
     # Field: optimal_trial_ids Type: 3 ()
     # Field: remote_model_info Type: 11 (.google.cloud.bigquery.v2.RemoteModelInfo)
 
-# Enum: Model::ModelType
+# Enum: Google::Cloud::Bigquery::V2::Model::Model::ModelType
+{
+    package Google::Cloud::Bigquery::V2::Model::Model::ModelType;
+    use constant {
+        MODEL_TYPE_UNSPECIFIED => 0,
+        LINEAR_REGRESSION => 1,
+        LOGISTIC_REGRESSION => 2,
+        KMEANS => 3,
+        MATRIX_FACTORIZATION => 4,
+        DNN_CLASSIFIER => 5,
+        TENSORFLOW => 6,
+        DNN_REGRESSOR => 7,
+        XGBOOST => 8,
+        BOOSTED_TREE_REGRESSOR => 9,
+        BOOSTED_TREE_CLASSIFIER => 10,
+        ARIMA => 11,
+        AUTOML_REGRESSOR => 12,
+        AUTOML_CLASSIFIER => 13,
+        PCA => 14,
+        DNN_LINEAR_COMBINED_CLASSIFIER => 16,
+        DNN_LINEAR_COMBINED_REGRESSOR => 17,
+        AUTOENCODER => 18,
+        ARIMA_PLUS => 19,
+        ARIMA_PLUS_XREG => 23,
+        RANDOM_FOREST_REGRESSOR => 24,
+        RANDOM_FOREST_CLASSIFIER => 25,
+        TENSORFLOW_LITE => 26,
+        ONNX => 28,
+        TRANSFORM_ONLY => 29,
+        CONTRIBUTION_ANALYSIS => 37,
+    };
+}
 our $Model_MODEL_TYPE_UNSPECIFIED = 0;
 our $Model_LINEAR_REGRESSION = 1;
 our $Model_LOGISTIC_REGRESSION = 2;
@@ -2106,17 +2147,44 @@ our $Model_ONNX = 28;
 our $Model_TRANSFORM_ONLY = 29;
 our $Model_CONTRIBUTION_ANALYSIS = 37;
 
-# Enum: Model::LossType
+# Enum: Google::Cloud::Bigquery::V2::Model::Model::LossType
+{
+    package Google::Cloud::Bigquery::V2::Model::Model::LossType;
+    use constant {
+        LOSS_TYPE_UNSPECIFIED => 0,
+        MEAN_SQUARED_LOSS => 1,
+        MEAN_LOG_LOSS => 2,
+    };
+}
 our $Model_LOSS_TYPE_UNSPECIFIED = 0;
 our $Model_MEAN_SQUARED_LOSS = 1;
 our $Model_MEAN_LOG_LOSS = 2;
 
-# Enum: Model::DistanceType
+# Enum: Google::Cloud::Bigquery::V2::Model::Model::DistanceType
+{
+    package Google::Cloud::Bigquery::V2::Model::Model::DistanceType;
+    use constant {
+        DISTANCE_TYPE_UNSPECIFIED => 0,
+        EUCLIDEAN => 1,
+        COSINE => 2,
+    };
+}
 our $Model_DISTANCE_TYPE_UNSPECIFIED = 0;
 our $Model_EUCLIDEAN = 1;
 our $Model_COSINE = 2;
 
-# Enum: Model::DataSplitMethod
+# Enum: Google::Cloud::Bigquery::V2::Model::Model::DataSplitMethod
+{
+    package Google::Cloud::Bigquery::V2::Model::Model::DataSplitMethod;
+    use constant {
+        DATA_SPLIT_METHOD_UNSPECIFIED => 0,
+        RANDOM => 1,
+        CUSTOM => 2,
+        SEQUENTIAL => 3,
+        NO_SPLIT => 4,
+        AUTO_SPLIT => 5,
+    };
+}
 our $Model_DATA_SPLIT_METHOD_UNSPECIFIED = 0;
 our $Model_RANDOM = 1;
 our $Model_CUSTOM = 2;
@@ -2124,7 +2192,21 @@ our $Model_SEQUENTIAL = 3;
 our $Model_NO_SPLIT = 4;
 our $Model_AUTO_SPLIT = 5;
 
-# Enum: Model::DataFrequency
+# Enum: Google::Cloud::Bigquery::V2::Model::Model::DataFrequency
+{
+    package Google::Cloud::Bigquery::V2::Model::Model::DataFrequency;
+    use constant {
+        DATA_FREQUENCY_UNSPECIFIED => 0,
+        AUTO_FREQUENCY => 1,
+        YEARLY => 2,
+        QUARTERLY => 3,
+        MONTHLY => 4,
+        WEEKLY => 5,
+        DAILY => 6,
+        HOURLY => 7,
+        PER_MINUTE => 8,
+    };
+}
 our $Model_DATA_FREQUENCY_UNSPECIFIED = 0;
 our $Model_AUTO_FREQUENCY = 1;
 our $Model_YEARLY = 2;
@@ -2135,7 +2217,81 @@ our $Model_DAILY = 6;
 our $Model_HOURLY = 7;
 our $Model_PER_MINUTE = 8;
 
-# Enum: Model::HolidayRegion
+# Enum: Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion
+{
+    package Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion;
+    use constant {
+        HOLIDAY_REGION_UNSPECIFIED => 0,
+        GLOBAL => 1,
+        NA => 2,
+        JAPAC => 3,
+        EMEA => 4,
+        LAC => 5,
+        AE => 6,
+        AR => 7,
+        AT => 8,
+        AU => 9,
+        BE => 10,
+        BR => 11,
+        CA => 12,
+        CH => 13,
+        CL => 14,
+        CN => 15,
+        CO => 16,
+        CS => 17,
+        CZ => 18,
+        DE => 19,
+        DK => 20,
+        DZ => 21,
+        EC => 22,
+        EE => 23,
+        EG => 24,
+        ES => 25,
+        FI => 26,
+        FR => 27,
+        GB => 28,
+        GR => 29,
+        HK => 30,
+        HU => 31,
+        ID => 32,
+        IE => 33,
+        IL => 34,
+        IN => 35,
+        IR => 36,
+        IT => 37,
+        JP => 38,
+        KR => 39,
+        LV => 40,
+        MA => 41,
+        MX => 42,
+        MY => 43,
+        NG => 44,
+        NL => 45,
+        NO => 46,
+        NZ => 47,
+        PE => 48,
+        PH => 49,
+        PK => 50,
+        PL => 51,
+        PT => 52,
+        RO => 53,
+        RS => 54,
+        RU => 55,
+        SA => 56,
+        SE => 57,
+        SG => 58,
+        SI => 59,
+        SK => 60,
+        TH => 61,
+        TR => 62,
+        TW => 63,
+        UA => 64,
+        US => 65,
+        VE => 66,
+        VN => 67,
+        ZA => 68,
+    };
+}
 our $Model_HOLIDAY_REGION_UNSPECIFIED = 0;
 our $Model_GLOBAL = 1;
 our $Model_NA = 2;
@@ -2206,7 +2362,18 @@ our $Model_VE = 66;
 our $Model_VN = 67;
 our $Model_ZA = 68;
 
-# Enum: Model::ColorSpace
+# Enum: Google::Cloud::Bigquery::V2::Model::Model::ColorSpace
+{
+    package Google::Cloud::Bigquery::V2::Model::Model::ColorSpace;
+    use constant {
+        COLOR_SPACE_UNSPECIFIED => 0,
+        RGB => 1,
+        HSV => 2,
+        YIQ => 3,
+        YUV => 4,
+        GRAYSCALE => 5,
+    };
+}
 our $Model_COLOR_SPACE_UNSPECIFIED = 0;
 our $Model_RGB = 1;
 our $Model_HSV = 2;
@@ -2214,17 +2381,41 @@ our $Model_YIQ = 3;
 our $Model_YUV = 4;
 our $Model_GRAYSCALE = 5;
 
-# Enum: Model::LearnRateStrategy
+# Enum: Google::Cloud::Bigquery::V2::Model::Model::LearnRateStrategy
+{
+    package Google::Cloud::Bigquery::V2::Model::Model::LearnRateStrategy;
+    use constant {
+        LEARN_RATE_STRATEGY_UNSPECIFIED => 0,
+        LINE_SEARCH => 1,
+        CONSTANT => 2,
+    };
+}
 our $Model_LEARN_RATE_STRATEGY_UNSPECIFIED = 0;
 our $Model_LINE_SEARCH = 1;
 our $Model_CONSTANT = 2;
 
-# Enum: Model::OptimizationStrategy
+# Enum: Google::Cloud::Bigquery::V2::Model::Model::OptimizationStrategy
+{
+    package Google::Cloud::Bigquery::V2::Model::Model::OptimizationStrategy;
+    use constant {
+        OPTIMIZATION_STRATEGY_UNSPECIFIED => 0,
+        BATCH_GRADIENT_DESCENT => 1,
+        NORMAL_EQUATION => 2,
+    };
+}
 our $Model_OPTIMIZATION_STRATEGY_UNSPECIFIED = 0;
 our $Model_BATCH_GRADIENT_DESCENT = 1;
 our $Model_NORMAL_EQUATION = 2;
 
-# Enum: Model::FeedbackType
+# Enum: Google::Cloud::Bigquery::V2::Model::Model::FeedbackType
+{
+    package Google::Cloud::Bigquery::V2::Model::Model::FeedbackType;
+    use constant {
+        FEEDBACK_TYPE_UNSPECIFIED => 0,
+        IMPLICIT => 1,
+        EXPLICIT => 2,
+    };
+}
 our $Model_FEEDBACK_TYPE_UNSPECIFIED = 0;
 our $Model_IMPLICIT = 1;
 our $Model_EXPLICIT = 2;
@@ -2262,22 +2453,6 @@ our $Model_EXPLICIT = 2;
 
 # === Service Client: Google::Cloud::Bigquery::V2::Model::ModelServiceClient ===
 package Google::Cloud::Bigquery::V2::Model::ModelServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Bigquery::V2::Model::ModelServiceClient
-
-Client stub representing the remote C<ModelService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<bigquery.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2381,11 +2556,52 @@ Google::Cloud::Bigquery::V2::Model - Compiled Protocol Buffers messages for goog
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Bigquery::V2::Model::ModelServiceClient->new();
+    my $resp   = $client->get_model($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/v2/model.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Bigquery::V2::Model::ModelServiceClient
+
+gRPC client stub for C<google.cloud.bigquery.v2.ModelService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Bigquery::V2::Model::ModelServiceClient->new(
+        target      => 'bigquery.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.ModelService.GetModel>.
+Accepts a C<Google::Cloud::Bigquery::V2::Model::GetModelRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Model::Model> object.
+
+=item * B<list_models>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.ModelService.ListModels>.
+Accepts a C<Google::Cloud::Bigquery::V2::Model::ListModelsRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Model::ListModelsResponse> object.
+
+=item * B<patch_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.ModelService.PatchModel>.
+Accepts a C<Google::Cloud::Bigquery::V2::Model::PatchModelRequest> object (or hashref) and returns a C<Google::Cloud::Bigquery::V2::Model::Model> object.
+
+=item * B<delete_model>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.bigquery.v2.ModelService.DeleteModel>.
+Accepts a C<Google::Cloud::Bigquery::V2::Model::DeleteModelRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2446,19 +2662,21 @@ project}/locations/global/recognizers/_` will be used. See more details at
 
 =back
 
-=head3 Enum: RemoteModelInfo::RemoteServiceType
+=head3 Enum: Google::Cloud::Bigquery::V2::Model::RemoteModelInfo::RemoteServiceType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Model::RemoteModelInfo::RemoteServiceType> (e.g. C<Google::Cloud::Bigquery::V2::Model::RemoteModelInfo::RemoteServiceType::REMOTE_SERVICE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REMOTE_SERVICE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Model::RemoteModelInfo::RemoteServiceType::REMOTE_SERVICE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_AI_TRANSLATE_V3> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Model::RemoteModelInfo::RemoteServiceType::CLOUD_AI_TRANSLATE_V3> => C<1>
 
-=item * C<CLOUD_AI_VISION_V1> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Model::RemoteModelInfo::RemoteServiceType::CLOUD_AI_VISION_V1> => C<2>
 
-=item * C<CLOUD_AI_NATURAL_LANGUAGE_V1> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Model::RemoteModelInfo::RemoteServiceType::CLOUD_AI_NATURAL_LANGUAGE_V1> => C<3>
 
-=item * C<CLOUD_AI_SPEECH_TO_TEXT_V2> => C<7>
+=item * C<Google::Cloud::Bigquery::V2::Model::RemoteModelInfo::RemoteServiceType::CLOUD_AI_SPEECH_TO_TEXT_V2> => C<7>
 
 =back
 
@@ -2654,325 +2872,345 @@ Output only. Remote model info
 
 =back
 
-=head3 Enum: Model::ModelType
+=head3 Enum: Google::Cloud::Bigquery::V2::Model::Model::ModelType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Model::Model::ModelType> (e.g. C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::MODEL_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODEL_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::MODEL_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<LINEAR_REGRESSION> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::LINEAR_REGRESSION> => C<1>
 
-=item * C<LOGISTIC_REGRESSION> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::LOGISTIC_REGRESSION> => C<2>
 
-=item * C<KMEANS> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::KMEANS> => C<3>
 
-=item * C<MATRIX_FACTORIZATION> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::MATRIX_FACTORIZATION> => C<4>
 
-=item * C<DNN_CLASSIFIER> => C<5>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::DNN_CLASSIFIER> => C<5>
 
-=item * C<TENSORFLOW> => C<6>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::TENSORFLOW> => C<6>
 
-=item * C<DNN_REGRESSOR> => C<7>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::DNN_REGRESSOR> => C<7>
 
-=item * C<XGBOOST> => C<8>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::XGBOOST> => C<8>
 
-=item * C<BOOSTED_TREE_REGRESSOR> => C<9>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::BOOSTED_TREE_REGRESSOR> => C<9>
 
-=item * C<BOOSTED_TREE_CLASSIFIER> => C<10>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::BOOSTED_TREE_CLASSIFIER> => C<10>
 
-=item * C<ARIMA> => C<11>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::ARIMA> => C<11>
 
-=item * C<AUTOML_REGRESSOR> => C<12>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::AUTOML_REGRESSOR> => C<12>
 
-=item * C<AUTOML_CLASSIFIER> => C<13>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::AUTOML_CLASSIFIER> => C<13>
 
-=item * C<PCA> => C<14>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::PCA> => C<14>
 
-=item * C<DNN_LINEAR_COMBINED_CLASSIFIER> => C<16>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::DNN_LINEAR_COMBINED_CLASSIFIER> => C<16>
 
-=item * C<DNN_LINEAR_COMBINED_REGRESSOR> => C<17>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::DNN_LINEAR_COMBINED_REGRESSOR> => C<17>
 
-=item * C<AUTOENCODER> => C<18>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::AUTOENCODER> => C<18>
 
-=item * C<ARIMA_PLUS> => C<19>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::ARIMA_PLUS> => C<19>
 
-=item * C<ARIMA_PLUS_XREG> => C<23>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::ARIMA_PLUS_XREG> => C<23>
 
-=item * C<RANDOM_FOREST_REGRESSOR> => C<24>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::RANDOM_FOREST_REGRESSOR> => C<24>
 
-=item * C<RANDOM_FOREST_CLASSIFIER> => C<25>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::RANDOM_FOREST_CLASSIFIER> => C<25>
 
-=item * C<TENSORFLOW_LITE> => C<26>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::TENSORFLOW_LITE> => C<26>
 
-=item * C<ONNX> => C<28>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::ONNX> => C<28>
 
-=item * C<TRANSFORM_ONLY> => C<29>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::TRANSFORM_ONLY> => C<29>
 
-=item * C<CONTRIBUTION_ANALYSIS> => C<37>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ModelType::CONTRIBUTION_ANALYSIS> => C<37>
 
 =back
 
-=head3 Enum: Model::LossType
+=head3 Enum: Google::Cloud::Bigquery::V2::Model::Model::LossType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Model::Model::LossType> (e.g. C<Google::Cloud::Bigquery::V2::Model::Model::LossType::LOSS_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOSS_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::LossType::LOSS_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<MEAN_SQUARED_LOSS> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::LossType::MEAN_SQUARED_LOSS> => C<1>
 
-=item * C<MEAN_LOG_LOSS> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::LossType::MEAN_LOG_LOSS> => C<2>
 
 =back
 
-=head3 Enum: Model::DistanceType
+=head3 Enum: Google::Cloud::Bigquery::V2::Model::Model::DistanceType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Model::Model::DistanceType> (e.g. C<Google::Cloud::Bigquery::V2::Model::Model::DistanceType::DISTANCE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISTANCE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DistanceType::DISTANCE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<EUCLIDEAN> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DistanceType::EUCLIDEAN> => C<1>
 
-=item * C<COSINE> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DistanceType::COSINE> => C<2>
 
 =back
 
-=head3 Enum: Model::DataSplitMethod
+=head3 Enum: Google::Cloud::Bigquery::V2::Model::Model::DataSplitMethod
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Model::Model::DataSplitMethod> (e.g. C<Google::Cloud::Bigquery::V2::Model::Model::DataSplitMethod::DATA_SPLIT_METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_SPLIT_METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataSplitMethod::DATA_SPLIT_METHOD_UNSPECIFIED> => C<0>
 
-=item * C<RANDOM> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataSplitMethod::RANDOM> => C<1>
 
-=item * C<CUSTOM> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataSplitMethod::CUSTOM> => C<2>
 
-=item * C<SEQUENTIAL> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataSplitMethod::SEQUENTIAL> => C<3>
 
-=item * C<NO_SPLIT> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataSplitMethod::NO_SPLIT> => C<4>
 
-=item * C<AUTO_SPLIT> => C<5>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataSplitMethod::AUTO_SPLIT> => C<5>
 
 =back
 
-=head3 Enum: Model::DataFrequency
+=head3 Enum: Google::Cloud::Bigquery::V2::Model::Model::DataFrequency
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Model::Model::DataFrequency> (e.g. C<Google::Cloud::Bigquery::V2::Model::Model::DataFrequency::DATA_FREQUENCY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_FREQUENCY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataFrequency::DATA_FREQUENCY_UNSPECIFIED> => C<0>
 
-=item * C<AUTO_FREQUENCY> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataFrequency::AUTO_FREQUENCY> => C<1>
 
-=item * C<YEARLY> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataFrequency::YEARLY> => C<2>
 
-=item * C<QUARTERLY> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataFrequency::QUARTERLY> => C<3>
 
-=item * C<MONTHLY> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataFrequency::MONTHLY> => C<4>
 
-=item * C<WEEKLY> => C<5>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataFrequency::WEEKLY> => C<5>
 
-=item * C<DAILY> => C<6>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataFrequency::DAILY> => C<6>
 
-=item * C<HOURLY> => C<7>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataFrequency::HOURLY> => C<7>
 
-=item * C<PER_MINUTE> => C<8>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::DataFrequency::PER_MINUTE> => C<8>
 
 =back
 
-=head3 Enum: Model::HolidayRegion
+=head3 Enum: Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion> (e.g. C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::HOLIDAY_REGION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HOLIDAY_REGION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::HOLIDAY_REGION_UNSPECIFIED> => C<0>
 
-=item * C<GLOBAL> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::GLOBAL> => C<1>
 
-=item * C<NA> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::NA> => C<2>
 
-=item * C<JAPAC> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::JAPAC> => C<3>
 
-=item * C<EMEA> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::EMEA> => C<4>
 
-=item * C<LAC> => C<5>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::LAC> => C<5>
 
-=item * C<AE> => C<6>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::AE> => C<6>
 
-=item * C<AR> => C<7>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::AR> => C<7>
 
-=item * C<AT> => C<8>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::AT> => C<8>
 
-=item * C<AU> => C<9>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::AU> => C<9>
 
-=item * C<BE> => C<10>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::BE> => C<10>
 
-=item * C<BR> => C<11>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::BR> => C<11>
 
-=item * C<CA> => C<12>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::CA> => C<12>
 
-=item * C<CH> => C<13>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::CH> => C<13>
 
-=item * C<CL> => C<14>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::CL> => C<14>
 
-=item * C<CN> => C<15>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::CN> => C<15>
 
-=item * C<CO> => C<16>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::CO> => C<16>
 
-=item * C<CS> => C<17>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::CS> => C<17>
 
-=item * C<CZ> => C<18>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::CZ> => C<18>
 
-=item * C<DE> => C<19>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::DE> => C<19>
 
-=item * C<DK> => C<20>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::DK> => C<20>
 
-=item * C<DZ> => C<21>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::DZ> => C<21>
 
-=item * C<EC> => C<22>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::EC> => C<22>
 
-=item * C<EE> => C<23>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::EE> => C<23>
 
-=item * C<EG> => C<24>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::EG> => C<24>
 
-=item * C<ES> => C<25>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::ES> => C<25>
 
-=item * C<FI> => C<26>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::FI> => C<26>
 
-=item * C<FR> => C<27>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::FR> => C<27>
 
-=item * C<GB> => C<28>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::GB> => C<28>
 
-=item * C<GR> => C<29>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::GR> => C<29>
 
-=item * C<HK> => C<30>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::HK> => C<30>
 
-=item * C<HU> => C<31>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::HU> => C<31>
 
-=item * C<ID> => C<32>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::ID> => C<32>
 
-=item * C<IE> => C<33>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::IE> => C<33>
 
-=item * C<IL> => C<34>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::IL> => C<34>
 
-=item * C<IN> => C<35>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::IN> => C<35>
 
-=item * C<IR> => C<36>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::IR> => C<36>
 
-=item * C<IT> => C<37>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::IT> => C<37>
 
-=item * C<JP> => C<38>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::JP> => C<38>
 
-=item * C<KR> => C<39>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::KR> => C<39>
 
-=item * C<LV> => C<40>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::LV> => C<40>
 
-=item * C<MA> => C<41>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::MA> => C<41>
 
-=item * C<MX> => C<42>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::MX> => C<42>
 
-=item * C<MY> => C<43>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::MY> => C<43>
 
-=item * C<NG> => C<44>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::NG> => C<44>
 
-=item * C<NL> => C<45>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::NL> => C<45>
 
-=item * C<NO> => C<46>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::NO> => C<46>
 
-=item * C<NZ> => C<47>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::NZ> => C<47>
 
-=item * C<PE> => C<48>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::PE> => C<48>
 
-=item * C<PH> => C<49>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::PH> => C<49>
 
-=item * C<PK> => C<50>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::PK> => C<50>
 
-=item * C<PL> => C<51>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::PL> => C<51>
 
-=item * C<PT> => C<52>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::PT> => C<52>
 
-=item * C<RO> => C<53>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::RO> => C<53>
 
-=item * C<RS> => C<54>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::RS> => C<54>
 
-=item * C<RU> => C<55>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::RU> => C<55>
 
-=item * C<SA> => C<56>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::SA> => C<56>
 
-=item * C<SE> => C<57>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::SE> => C<57>
 
-=item * C<SG> => C<58>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::SG> => C<58>
 
-=item * C<SI> => C<59>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::SI> => C<59>
 
-=item * C<SK> => C<60>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::SK> => C<60>
 
-=item * C<TH> => C<61>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::TH> => C<61>
 
-=item * C<TR> => C<62>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::TR> => C<62>
 
-=item * C<TW> => C<63>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::TW> => C<63>
 
-=item * C<UA> => C<64>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::UA> => C<64>
 
-=item * C<US> => C<65>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::US> => C<65>
 
-=item * C<VE> => C<66>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::VE> => C<66>
 
-=item * C<VN> => C<67>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::VN> => C<67>
 
-=item * C<ZA> => C<68>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::HolidayRegion::ZA> => C<68>
 
 =back
 
-=head3 Enum: Model::ColorSpace
+=head3 Enum: Google::Cloud::Bigquery::V2::Model::Model::ColorSpace
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Model::Model::ColorSpace> (e.g. C<Google::Cloud::Bigquery::V2::Model::Model::ColorSpace::COLOR_SPACE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COLOR_SPACE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ColorSpace::COLOR_SPACE_UNSPECIFIED> => C<0>
 
-=item * C<RGB> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ColorSpace::RGB> => C<1>
 
-=item * C<HSV> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ColorSpace::HSV> => C<2>
 
-=item * C<YIQ> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ColorSpace::YIQ> => C<3>
 
-=item * C<YUV> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ColorSpace::YUV> => C<4>
 
-=item * C<GRAYSCALE> => C<5>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::ColorSpace::GRAYSCALE> => C<5>
 
 =back
 
-=head3 Enum: Model::LearnRateStrategy
+=head3 Enum: Google::Cloud::Bigquery::V2::Model::Model::LearnRateStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Model::Model::LearnRateStrategy> (e.g. C<Google::Cloud::Bigquery::V2::Model::Model::LearnRateStrategy::LEARN_RATE_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LEARN_RATE_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::LearnRateStrategy::LEARN_RATE_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<LINE_SEARCH> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::LearnRateStrategy::LINE_SEARCH> => C<1>
 
-=item * C<CONSTANT> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::LearnRateStrategy::CONSTANT> => C<2>
 
 =back
 
-=head3 Enum: Model::OptimizationStrategy
+=head3 Enum: Google::Cloud::Bigquery::V2::Model::Model::OptimizationStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Model::Model::OptimizationStrategy> (e.g. C<Google::Cloud::Bigquery::V2::Model::Model::OptimizationStrategy::OPTIMIZATION_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPTIMIZATION_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::OptimizationStrategy::OPTIMIZATION_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<BATCH_GRADIENT_DESCENT> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::OptimizationStrategy::BATCH_GRADIENT_DESCENT> => C<1>
 
-=item * C<NORMAL_EQUATION> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::OptimizationStrategy::NORMAL_EQUATION> => C<2>
 
 =back
 
-=head3 Enum: Model::FeedbackType
+=head3 Enum: Google::Cloud::Bigquery::V2::Model::Model::FeedbackType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::Model::Model::FeedbackType> (e.g. C<Google::Cloud::Bigquery::V2::Model::Model::FeedbackType::FEEDBACK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FEEDBACK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::FeedbackType::FEEDBACK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IMPLICIT> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::FeedbackType::IMPLICIT> => C<1>
 
-=item * C<EXPLICIT> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::Model::Model::FeedbackType::EXPLICIT> => C<2>
 
 =back
 

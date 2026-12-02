@@ -26,7 +26,7 @@ Google::Auth::EnvironmentVars - Environment variables used by Google::Auth
 
 =head1 VERSION
 
-Version 0.15
+Version 0.151
 
 =head1 SYNOPSIS
 

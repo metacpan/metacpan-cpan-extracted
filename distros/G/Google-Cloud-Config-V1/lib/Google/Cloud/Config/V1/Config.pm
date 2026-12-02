@@ -2746,6 +2746,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Config::V1::Config::QuotaValidation ===
+{
+    package Google::Cloud::Config::V1::Config::QuotaValidation;
+    use constant {
+        QUOTA_VALIDATION_UNSPECIFIED => 0,
+        ENABLED => 1,
+        ENFORCED => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Config::V1::Config::Deployment ===
@@ -2775,7 +2785,20 @@ EOF
     # Field: annotations Type: 11 (.google.cloud.config.v1.Deployment.AnnotationsEntry)
     # Field: provider_config Type: 11 (.google.cloud.config.v1.ProviderConfig)
 
-# Enum: Deployment::State
+# Enum: Google::Cloud::Config::V1::Config::Deployment::State
+{
+    package Google::Cloud::Config::V1::Config::Deployment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        FAILED => 5,
+        SUSPENDED => 6,
+        DELETED => 7,
+    };
+}
 our $Deployment_STATE_UNSPECIFIED = 0;
 our $Deployment_CREATING = 1;
 our $Deployment_ACTIVE = 2;
@@ -2785,7 +2808,20 @@ our $Deployment_FAILED = 5;
 our $Deployment_SUSPENDED = 6;
 our $Deployment_DELETED = 7;
 
-# Enum: Deployment::ErrorCode
+# Enum: Google::Cloud::Config::V1::Config::Deployment::ErrorCode
+{
+    package Google::Cloud::Config::V1::Config::Deployment::ErrorCode;
+    use constant {
+        ERROR_CODE_UNSPECIFIED => 0,
+        REVISION_FAILED => 1,
+        CLOUD_BUILD_PERMISSION_DENIED => 3,
+        DELETE_BUILD_API_FAILED => 5,
+        DELETE_BUILD_RUN_FAILED => 6,
+        BUCKET_CREATION_PERMISSION_DENIED => 7,
+        BUCKET_CREATION_FAILED => 8,
+        EXTERNAL_VALUE_SOURCE_IMPORT_FAILED => 10,
+    };
+}
 our $Deployment_ERROR_CODE_UNSPECIFIED = 0;
 our $Deployment_REVISION_FAILED = 1;
 our $Deployment_CLOUD_BUILD_PERMISSION_DENIED = 3;
@@ -2795,7 +2831,19 @@ our $Deployment_BUCKET_CREATION_PERMISSION_DENIED = 7;
 our $Deployment_BUCKET_CREATION_FAILED = 8;
 our $Deployment_EXTERNAL_VALUE_SOURCE_IMPORT_FAILED = 10;
 
-# Enum: Deployment::LockState
+# Enum: Google::Cloud::Config::V1::Config::Deployment::LockState
+{
+    package Google::Cloud::Config::V1::Config::Deployment::LockState;
+    use constant {
+        LOCK_STATE_UNSPECIFIED => 0,
+        LOCKED => 1,
+        UNLOCKED => 2,
+        LOCKING => 3,
+        UNLOCKING => 4,
+        LOCK_FAILED => 5,
+        UNLOCK_FAILED => 6,
+    };
+}
 our $Deployment_LOCK_STATE_UNSPECIFIED = 0;
 our $Deployment_LOCKED = 1;
 our $Deployment_UNLOCKED = 2;
@@ -2898,7 +2946,16 @@ our $Deployment_UNLOCK_FAILED = 6;
     # Field: force Type: 8 ()
     # Field: deployment_reference_policy Type: 14 (.google.cloud.config.v1.DeleteDeploymentGroupRequest.DeploymentReferencePolicy)
 
-# Enum: DeleteDeploymentGroupRequest::DeploymentReferencePolicy
+# Enum: Google::Cloud::Config::V1::Config::DeleteDeploymentGroupRequest::DeploymentReferencePolicy
+{
+    package Google::Cloud::Config::V1::Config::DeleteDeploymentGroupRequest::DeploymentReferencePolicy;
+    use constant {
+        DEPLOYMENT_REFERENCE_POLICY_UNSPECIFIED => 0,
+        FAIL_IF_ANY_REFERENCES_EXIST => 1,
+        FAIL_IF_METADATA_REFERENCES_EXIST => 2,
+        IGNORE_DEPLOYMENT_REFERENCES => 3,
+    };
+}
 our $DeleteDeploymentGroupRequest_DEPLOYMENT_REFERENCE_POLICY_UNSPECIFIED = 0;
 our $DeleteDeploymentGroupRequest_FAIL_IF_ANY_REFERENCES_EXIST = 1;
 our $DeleteDeploymentGroupRequest_FAIL_IF_METADATA_REFERENCES_EXIST = 2;
@@ -2917,7 +2974,15 @@ our $DeleteDeploymentGroupRequest_IGNORE_DEPLOYMENT_REFERENCES = 3;
     # Field: force Type: 8 ()
     # Field: delete_policy Type: 14 (.google.cloud.config.v1.DeleteDeploymentRequest.DeletePolicy)
 
-# Enum: DeleteDeploymentRequest::DeletePolicy
+# Enum: Google::Cloud::Config::V1::Config::DeleteDeploymentRequest::DeletePolicy
+{
+    package Google::Cloud::Config::V1::Config::DeleteDeploymentRequest::DeletePolicy;
+    use constant {
+        DELETE_POLICY_UNSPECIFIED => 0,
+        DELETE => 1,
+        ABANDON => 2,
+    };
+}
 our $DeleteDeploymentRequest_DELETE_POLICY_UNSPECIFIED = 0;
 our $DeleteDeploymentRequest_DELETE = 1;
 our $DeleteDeploymentRequest_ABANDON = 2;
@@ -2959,19 +3024,48 @@ our $DeleteDeploymentRequest_ABANDON = 2;
     # Field: quota_validation Type: 14 (.google.cloud.config.v1.QuotaValidation)
     # Field: provider_config Type: 11 (.google.cloud.config.v1.ProviderConfig)
 
-# Enum: Revision::Action
+# Enum: Google::Cloud::Config::V1::Config::Revision::Action
+{
+    package Google::Cloud::Config::V1::Config::Revision::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        CREATE => 1,
+        UPDATE => 2,
+        DELETE => 3,
+    };
+}
 our $Revision_ACTION_UNSPECIFIED = 0;
 our $Revision_CREATE = 1;
 our $Revision_UPDATE = 2;
 our $Revision_DELETE = 3;
 
-# Enum: Revision::State
+# Enum: Google::Cloud::Config::V1::Config::Revision::State
+{
+    package Google::Cloud::Config::V1::Config::Revision::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        APPLYING => 1,
+        APPLIED => 2,
+        FAILED => 3,
+    };
+}
 our $Revision_STATE_UNSPECIFIED = 0;
 our $Revision_APPLYING = 1;
 our $Revision_APPLIED = 2;
 our $Revision_FAILED = 3;
 
-# Enum: Revision::ErrorCode
+# Enum: Google::Cloud::Config::V1::Config::Revision::ErrorCode
+{
+    package Google::Cloud::Config::V1::Config::Revision::ErrorCode;
+    use constant {
+        ERROR_CODE_UNSPECIFIED => 0,
+        CLOUD_BUILD_PERMISSION_DENIED => 1,
+        APPLY_BUILD_API_FAILED => 4,
+        APPLY_BUILD_RUN_FAILED => 5,
+        QUOTA_VALIDATION_FAILED => 7,
+        EXTERNAL_VALUE_SOURCE_IMPORT_FAILED => 8,
+    };
+}
 our $Revision_ERROR_CODE_UNSPECIFIED = 0;
 our $Revision_CLOUD_BUILD_PERMISSION_DENIED = 1;
 our $Revision_APPLY_BUILD_API_FAILED = 4;
@@ -3000,7 +3094,25 @@ our $Revision_EXTERNAL_VALUE_SOURCE_IMPORT_FAILED = 8;
     # Field: logs Type: 9 ()
     # Field: apply_results_available Type: 8 ()
 
-# Enum: DeploymentOperationMetadata::DeploymentStep
+# Enum: Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep
+{
+    package Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep;
+    use constant {
+        DEPLOYMENT_STEP_UNSPECIFIED => 0,
+        PREPARING_STORAGE_BUCKET => 1,
+        DOWNLOADING_BLUEPRINT => 2,
+        RUNNING_TF_INIT => 3,
+        RUNNING_TF_PLAN => 4,
+        RUNNING_TF_APPLY => 5,
+        RUNNING_TF_DESTROY => 6,
+        RUNNING_TF_VALIDATE => 7,
+        UNLOCKING_DEPLOYMENT => 8,
+        SUCCEEDED => 9,
+        FAILED => 10,
+        VALIDATING_REPOSITORY => 11,
+        RUNNING_QUOTA_VALIDATION => 12,
+    };
+}
 our $DeploymentOperationMetadata_DEPLOYMENT_STEP_UNSPECIFIED = 0;
 our $DeploymentOperationMetadata_PREPARING_STORAGE_BUCKET = 1;
 our $DeploymentOperationMetadata_DOWNLOADING_BLUEPRINT = 2;
@@ -3023,7 +3135,18 @@ our $DeploymentOperationMetadata_RUNNING_QUOTA_VALIDATION = 12;
     # Field: intent Type: 14 (.google.cloud.config.v1.Resource.Intent)
     # Field: state Type: 14 (.google.cloud.config.v1.Resource.State)
 
-# Enum: Resource::Intent
+# Enum: Google::Cloud::Config::V1::Config::Resource::Intent
+{
+    package Google::Cloud::Config::V1::Config::Resource::Intent;
+    use constant {
+        INTENT_UNSPECIFIED => 0,
+        CREATE => 1,
+        UPDATE => 2,
+        DELETE => 3,
+        RECREATE => 4,
+        UNCHANGED => 5,
+    };
+}
 our $Resource_INTENT_UNSPECIFIED = 0;
 our $Resource_CREATE = 1;
 our $Resource_UPDATE = 2;
@@ -3031,7 +3154,17 @@ our $Resource_DELETE = 3;
 our $Resource_RECREATE = 4;
 our $Resource_UNCHANGED = 5;
 
-# Enum: Resource::State
+# Enum: Google::Cloud::Config::V1::Config::Resource::State
+{
+    package Google::Cloud::Config::V1::Config::Resource::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PLANNED => 1,
+        IN_PROGRESS => 2,
+        RECONCILED => 3,
+        FAILED => 4,
+    };
+}
 our $Resource_STATE_UNSPECIFIED = 0;
 our $Resource_PLANNED = 1;
 our $Resource_IN_PROGRESS = 2;
@@ -3136,7 +3269,20 @@ our $Resource_FAILED = 4;
     # Field: annotations Type: 11 (.google.cloud.config.v1.Preview.AnnotationsEntry)
     # Field: provider_config Type: 11 (.google.cloud.config.v1.ProviderConfig)
 
-# Enum: Preview::State
+# Enum: Google::Cloud::Config::V1::Config::Preview::State
+{
+    package Google::Cloud::Config::V1::Config::Preview::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        SUCCEEDED => 2,
+        APPLYING => 3,
+        STALE => 4,
+        DELETING => 5,
+        FAILED => 6,
+        DELETED => 7,
+    };
+}
 our $Preview_STATE_UNSPECIFIED = 0;
 our $Preview_CREATING = 1;
 our $Preview_SUCCEEDED = 2;
@@ -3146,12 +3292,33 @@ our $Preview_DELETING = 5;
 our $Preview_FAILED = 6;
 our $Preview_DELETED = 7;
 
-# Enum: Preview::PreviewMode
+# Enum: Google::Cloud::Config::V1::Config::Preview::PreviewMode
+{
+    package Google::Cloud::Config::V1::Config::Preview::PreviewMode;
+    use constant {
+        PREVIEW_MODE_UNSPECIFIED => 0,
+        DEFAULT => 1,
+        DELETE => 2,
+    };
+}
 our $Preview_PREVIEW_MODE_UNSPECIFIED = 0;
 our $Preview_DEFAULT = 1;
 our $Preview_DELETE = 2;
 
-# Enum: Preview::ErrorCode
+# Enum: Google::Cloud::Config::V1::Config::Preview::ErrorCode
+{
+    package Google::Cloud::Config::V1::Config::Preview::ErrorCode;
+    use constant {
+        ERROR_CODE_UNSPECIFIED => 0,
+        CLOUD_BUILD_PERMISSION_DENIED => 1,
+        BUCKET_CREATION_PERMISSION_DENIED => 2,
+        BUCKET_CREATION_FAILED => 3,
+        DEPLOYMENT_LOCK_ACQUIRE_FAILED => 4,
+        PREVIEW_BUILD_API_FAILED => 5,
+        PREVIEW_BUILD_RUN_FAILED => 6,
+        EXTERNAL_VALUE_SOURCE_IMPORT_FAILED => 7,
+    };
+}
 our $Preview_ERROR_CODE_UNSPECIFIED = 0;
 our $Preview_CLOUD_BUILD_PERMISSION_DENIED = 1;
 our $Preview_BUCKET_CREATION_PERMISSION_DENIED = 2;
@@ -3168,7 +3335,23 @@ our $Preview_EXTERNAL_VALUE_SOURCE_IMPORT_FAILED = 7;
     # Field: logs Type: 9 ()
     # Field: build Type: 9 ()
 
-# Enum: PreviewOperationMetadata::PreviewStep
+# Enum: Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep
+{
+    package Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep;
+    use constant {
+        PREVIEW_STEP_UNSPECIFIED => 0,
+        PREPARING_STORAGE_BUCKET => 1,
+        DOWNLOADING_BLUEPRINT => 2,
+        RUNNING_TF_INIT => 3,
+        RUNNING_TF_PLAN => 4,
+        FETCHING_DEPLOYMENT => 5,
+        LOCKING_DEPLOYMENT => 6,
+        UNLOCKING_DEPLOYMENT => 7,
+        SUCCEEDED => 8,
+        FAILED => 9,
+        VALIDATING_REPOSITORY => 10,
+    };
+}
 our $PreviewOperationMetadata_PREVIEW_STEP_UNSPECIFIED = 0;
 our $PreviewOperationMetadata_PREPARING_STORAGE_BUCKET = 1;
 our $PreviewOperationMetadata_DOWNLOADING_BLUEPRINT = 2;
@@ -3255,7 +3438,16 @@ our $PreviewOperationMetadata_VALIDATING_REPOSITORY = 10;
     # Field: deprecate_time Type: 11 (.google.protobuf.Timestamp)
     # Field: obsolete_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: TerraformVersion::State
+# Enum: Google::Cloud::Config::V1::Config::TerraformVersion::State
+{
+    package Google::Cloud::Config::V1::Config::TerraformVersion::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        DEPRECATED => 2,
+        OBSOLETE => 3,
+    };
+}
 our $TerraformVersion_STATE_UNSPECIFIED = 0;
 our $TerraformVersion_ACTIVE = 1;
 our $TerraformVersion_DEPRECATED = 2;
@@ -3276,7 +3468,18 @@ our $TerraformVersion_OBSOLETE = 3;
     # Field: intent Type: 14 (.google.cloud.config.v1.ResourceChange.Intent)
     # Field: property_changes Type: 11 (.google.cloud.config.v1.PropertyChange)
 
-# Enum: ResourceChange::Intent
+# Enum: Google::Cloud::Config::V1::Config::ResourceChange::Intent
+{
+    package Google::Cloud::Config::V1::Config::ResourceChange::Intent;
+    use constant {
+        INTENT_UNSPECIFIED => 0,
+        CREATE => 1,
+        UPDATE => 2,
+        DELETE => 3,
+        RECREATE => 4,
+        UNCHANGED => 5,
+    };
+}
 our $ResourceChange_INTENT_UNSPECIFIED = 0;
 our $ResourceChange_CREATE = 1;
 our $ResourceChange_UPDATE = 2;
@@ -3353,7 +3556,14 @@ our $ResourceChange_UNCHANGED = 5;
     # Fields for ProviderConfig
     # Field: source_type Type: 14 (.google.cloud.config.v1.ProviderConfig.ProviderSource)
 
-# Enum: ProviderConfig::ProviderSource
+# Enum: Google::Cloud::Config::V1::Config::ProviderConfig::ProviderSource
+{
+    package Google::Cloud::Config::V1::Config::ProviderConfig::ProviderSource;
+    use constant {
+        PROVIDER_SOURCE_UNSPECIFIED => 0,
+        SERVICE_MAINTAINED => 1,
+    };
+}
 our $ProviderConfig_PROVIDER_SOURCE_UNSPECIFIED = 0;
 our $ProviderConfig_SERVICE_MAINTAINED = 1;
 
@@ -3386,7 +3596,20 @@ our $ProviderConfig_SERVICE_MAINTAINED = 1;
     # Field: provisioning_state_description Type: 9 ()
     # Field: provisioning_error Type: 11 (.google.rpc.Status)
 
-# Enum: DeploymentGroup::State
+# Enum: Google::Cloud::Config::V1::Config::DeploymentGroup::State
+{
+    package Google::Cloud::Config::V1::Config::DeploymentGroup::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        FAILED => 5,
+        SUSPENDED => 6,
+        DELETED => 7,
+    };
+}
 our $DeploymentGroup_STATE_UNSPECIFIED = 0;
 our $DeploymentGroup_CREATING = 1;
 our $DeploymentGroup_ACTIVE = 2;
@@ -3396,7 +3619,19 @@ our $DeploymentGroup_FAILED = 5;
 our $DeploymentGroup_SUSPENDED = 6;
 our $DeploymentGroup_DELETED = 7;
 
-# Enum: DeploymentGroup::ProvisioningState
+# Enum: Google::Cloud::Config::V1::Config::DeploymentGroup::ProvisioningState
+{
+    package Google::Cloud::Config::V1::Config::DeploymentGroup::ProvisioningState;
+    use constant {
+        PROVISIONING_STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        PROVISIONED => 2,
+        FAILED_TO_PROVISION => 3,
+        DEPROVISIONING => 4,
+        DEPROVISIONED => 5,
+        FAILED_TO_DEPROVISION => 6,
+    };
+}
 our $DeploymentGroup_PROVISIONING_STATE_UNSPECIFIED = 0;
 our $DeploymentGroup_PROVISIONING = 1;
 our $DeploymentGroup_PROVISIONED = 2;
@@ -3463,7 +3698,21 @@ our $DeploymentGroup_FAILED_TO_DEPROVISION = 6;
     # Field: error Type: 11 (.google.rpc.Status)
     # Field: intent Type: 14 (.google.cloud.config.v1.DeploymentUnitProgress.Intent)
 
-# Enum: DeploymentUnitProgress::State
+# Enum: Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State
+{
+    package Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        QUEUED => 1,
+        APPLYING_DEPLOYMENT => 2,
+        SUCCEEDED => 4,
+        FAILED => 5,
+        ABORTED => 6,
+        SKIPPED => 7,
+        DELETING_DEPLOYMENT => 8,
+        PREVIEWING_DEPLOYMENT => 9,
+    };
+}
 our $DeploymentUnitProgress_STATE_UNSPECIFIED = 0;
 our $DeploymentUnitProgress_QUEUED = 1;
 our $DeploymentUnitProgress_APPLYING_DEPLOYMENT = 2;
@@ -3474,7 +3723,19 @@ our $DeploymentUnitProgress_SKIPPED = 7;
 our $DeploymentUnitProgress_DELETING_DEPLOYMENT = 8;
 our $DeploymentUnitProgress_PREVIEWING_DEPLOYMENT = 9;
 
-# Enum: DeploymentUnitProgress::Intent
+# Enum: Google::Cloud::Config::V1::Config::DeploymentUnitProgress::Intent
+{
+    package Google::Cloud::Config::V1::Config::DeploymentUnitProgress::Intent;
+    use constant {
+        INTENT_UNSPECIFIED => 0,
+        CREATE_DEPLOYMENT => 1,
+        UPDATE_DEPLOYMENT => 2,
+        DELETE_DEPLOYMENT => 3,
+        RECREATE_DEPLOYMENT => 4,
+        CLEAN_UP => 5,
+        UNCHANGED => 6,
+    };
+}
 our $DeploymentUnitProgress_INTENT_UNSPECIFIED = 0;
 our $DeploymentUnitProgress_CREATE_DEPLOYMENT = 1;
 our $DeploymentUnitProgress_UPDATE_DEPLOYMENT = 2;
@@ -3488,7 +3749,20 @@ our $DeploymentUnitProgress_UNCHANGED = 6;
     # Field: step Type: 14 (.google.cloud.config.v1.ProvisionDeploymentGroupOperationMetadata.ProvisionDeploymentGroupStep)
     # Field: deployment_unit_progresses Type: 11 (.google.cloud.config.v1.DeploymentUnitProgress)
 
-# Enum: ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep
+# Enum: Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep
+{
+    package Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep;
+    use constant {
+        PROVISION_DEPLOYMENT_GROUP_STEP_UNSPECIFIED => 0,
+        VALIDATING_DEPLOYMENT_GROUP => 1,
+        ASSOCIATING_DEPLOYMENTS_TO_DEPLOYMENT_GROUP => 2,
+        PROVISIONING_DEPLOYMENT_UNITS => 3,
+        DISASSOCIATING_DEPLOYMENTS_FROM_DEPLOYMENT_GROUP => 4,
+        SUCCEEDED => 5,
+        FAILED => 6,
+        DEPROVISIONING_DEPLOYMENT_UNITS => 7,
+    };
+}
 our $ProvisionDeploymentGroupOperationMetadata_PROVISION_DEPLOYMENT_GROUP_STEP_UNSPECIFIED = 0;
 our $ProvisionDeploymentGroupOperationMetadata_VALIDATING_DEPLOYMENT_GROUP = 1;
 our $ProvisionDeploymentGroupOperationMetadata_ASSOCIATING_DEPLOYMENTS_TO_DEPLOYMENT_GROUP = 2;
@@ -3523,22 +3797,6 @@ our $ProvisionDeploymentGroupOperationMetadata_DEPROVISIONING_DEPLOYMENT_UNITS =
 
 # === Service Client: Google::Cloud::Config::V1::Config::ConfigClient ===
 package Google::Cloud::Config::V1::Config::ConfigClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Config::V1::Config::ConfigClient
-
-Client stub representing the remote C<Config> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<config.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -4084,11 +4342,238 @@ Google::Cloud::Config::V1::Config - Compiled Protocol Buffers messages for googl
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Config::V1::Config::ConfigClient->new();
+    my $resp   = $client->list_deployments($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/config/v1/config.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Config::V1::Config::ConfigClient
+
+gRPC client stub for C<google.cloud.config.v1.Config> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Config::V1::Config::ConfigClient->new(
+        target      => 'config.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ListDeployments>.
+Accepts a C<Google::Cloud::Config::V1::Config::ListDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::ListDeploymentsResponse> object.
+
+=item * B<get_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.GetDeployment>.
+Accepts a C<Google::Cloud::Config::V1::Config::GetDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::Deployment> object.
+
+=item * B<create_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.CreateDeployment>.
+Accepts a C<Google::Cloud::Config::V1::Config::CreateDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.UpdateDeployment>.
+Accepts a C<Google::Cloud::Config::V1::Config::UpdateDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.DeleteDeployment>.
+Accepts a C<Google::Cloud::Config::V1::Config::DeleteDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ListRevisions>.
+Accepts a C<Google::Cloud::Config::V1::Config::ListRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::ListRevisionsResponse> object.
+
+=item * B<get_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.GetRevision>.
+Accepts a C<Google::Cloud::Config::V1::Config::GetRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::Revision> object.
+
+=item * B<get_resource>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.GetResource>.
+Accepts a C<Google::Cloud::Config::V1::Config::GetResourceRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::Resource> object.
+
+=item * B<list_resources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ListResources>.
+Accepts a C<Google::Cloud::Config::V1::Config::ListResourcesRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::ListResourcesResponse> object.
+
+=item * B<export_deployment_statefile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ExportDeploymentStatefile>.
+Accepts a C<Google::Cloud::Config::V1::Config::ExportDeploymentStatefileRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::Statefile> object.
+
+=item * B<export_revision_statefile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ExportRevisionStatefile>.
+Accepts a C<Google::Cloud::Config::V1::Config::ExportRevisionStatefileRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::Statefile> object.
+
+=item * B<import_statefile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ImportStatefile>.
+Accepts a C<Google::Cloud::Config::V1::Config::ImportStatefileRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::Statefile> object.
+
+=item * B<delete_statefile>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.DeleteStatefile>.
+Accepts a C<Google::Cloud::Config::V1::Config::DeleteStatefileRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<lock_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.LockDeployment>.
+Accepts a C<Google::Cloud::Config::V1::Config::LockDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<unlock_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.UnlockDeployment>.
+Accepts a C<Google::Cloud::Config::V1::Config::UnlockDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_lock_info>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ExportLockInfo>.
+Accepts a C<Google::Cloud::Config::V1::Config::ExportLockInfoRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::LockInfo> object.
+
+=item * B<create_preview>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.CreatePreview>.
+Accepts a C<Google::Cloud::Config::V1::Config::CreatePreviewRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_preview>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.GetPreview>.
+Accepts a C<Google::Cloud::Config::V1::Config::GetPreviewRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::Preview> object.
+
+=item * B<list_previews>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ListPreviews>.
+Accepts a C<Google::Cloud::Config::V1::Config::ListPreviewsRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::ListPreviewsResponse> object.
+
+=item * B<delete_preview>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.DeletePreview>.
+Accepts a C<Google::Cloud::Config::V1::Config::DeletePreviewRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_preview_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ExportPreviewResult>.
+Accepts a C<Google::Cloud::Config::V1::Config::ExportPreviewResultRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::ExportPreviewResultResponse> object.
+
+=item * B<list_terraform_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ListTerraformVersions>.
+Accepts a C<Google::Cloud::Config::V1::Config::ListTerraformVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::ListTerraformVersionsResponse> object.
+
+=item * B<get_terraform_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.GetTerraformVersion>.
+Accepts a C<Google::Cloud::Config::V1::Config::GetTerraformVersionRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::TerraformVersion> object.
+
+=item * B<list_resource_changes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ListResourceChanges>.
+Accepts a C<Google::Cloud::Config::V1::Config::ListResourceChangesRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::ListResourceChangesResponse> object.
+
+=item * B<get_resource_change>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.GetResourceChange>.
+Accepts a C<Google::Cloud::Config::V1::Config::GetResourceChangeRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::ResourceChange> object.
+
+=item * B<list_resource_drifts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ListResourceDrifts>.
+Accepts a C<Google::Cloud::Config::V1::Config::ListResourceDriftsRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::ListResourceDriftsResponse> object.
+
+=item * B<get_resource_drift>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.GetResourceDrift>.
+Accepts a C<Google::Cloud::Config::V1::Config::GetResourceDriftRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::ResourceDrift> object.
+
+=item * B<get_auto_migration_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.GetAutoMigrationConfig>.
+Accepts a C<Google::Cloud::Config::V1::Config::GetAutoMigrationConfigRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::AutoMigrationConfig> object.
+
+=item * B<update_auto_migration_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.UpdateAutoMigrationConfig>.
+Accepts a C<Google::Cloud::Config::V1::Config::UpdateAutoMigrationConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.GetDeploymentGroup>.
+Accepts a C<Google::Cloud::Config::V1::Config::GetDeploymentGroupRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::DeploymentGroup> object.
+
+=item * B<create_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.CreateDeploymentGroup>.
+Accepts a C<Google::Cloud::Config::V1::Config::CreateDeploymentGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.UpdateDeploymentGroup>.
+Accepts a C<Google::Cloud::Config::V1::Config::UpdateDeploymentGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.DeleteDeploymentGroup>.
+Accepts a C<Google::Cloud::Config::V1::Config::DeleteDeploymentGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_deployment_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ListDeploymentGroups>.
+Accepts a C<Google::Cloud::Config::V1::Config::ListDeploymentGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::ListDeploymentGroupsResponse> object.
+
+=item * B<provision_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ProvisionDeploymentGroup>.
+Accepts a C<Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<deprovision_deployment_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.DeprovisionDeploymentGroup>.
+Accepts a C<Google::Cloud::Config::V1::Config::DeprovisionDeploymentGroupRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_deployment_group_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.GetDeploymentGroupRevision>.
+Accepts a C<Google::Cloud::Config::V1::Config::GetDeploymentGroupRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::DeploymentGroupRevision> object.
+
+=item * B<list_deployment_group_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.config.v1.Config.ListDeploymentGroupRevisions>.
+Accepts a C<Google::Cloud::Config::V1::Config::ListDeploymentGroupRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Config::V1::Config::ListDeploymentGroupRevisionsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Config::V1::Config::QuotaValidation
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::QuotaValidation> (e.g. C<Google::Cloud::Config::V1::Config::QuotaValidation::QUOTA_VALIDATION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Config::V1::Config::QuotaValidation::QUOTA_VALIDATION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Config::V1::Config::QuotaValidation::ENABLED> => C<1>
+
+=item * C<Google::Cloud::Config::V1::Config::QuotaValidation::ENFORCED> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -4285,67 +4770,73 @@ Optional. This field specifies the provider configurations.
 
 =back
 
-=head3 Enum: Deployment::State
+=head3 Enum: Google::Cloud::Config::V1::Config::Deployment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::Deployment::State> (e.g. C<Google::Cloud::Config::V1::Config::Deployment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::State::DELETING> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::State::FAILED> => C<5>
 
-=item * C<SUSPENDED> => C<6>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::State::SUSPENDED> => C<6>
 
-=item * C<DELETED> => C<7>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::State::DELETED> => C<7>
 
 =back
 
-=head3 Enum: Deployment::ErrorCode
+=head3 Enum: Google::Cloud::Config::V1::Config::Deployment::ErrorCode
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::Deployment::ErrorCode> (e.g. C<Google::Cloud::Config::V1::Config::Deployment::ErrorCode::ERROR_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::ErrorCode::ERROR_CODE_UNSPECIFIED> => C<0>
 
-=item * C<REVISION_FAILED> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::ErrorCode::REVISION_FAILED> => C<1>
 
-=item * C<CLOUD_BUILD_PERMISSION_DENIED> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::ErrorCode::CLOUD_BUILD_PERMISSION_DENIED> => C<3>
 
-=item * C<DELETE_BUILD_API_FAILED> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::ErrorCode::DELETE_BUILD_API_FAILED> => C<5>
 
-=item * C<DELETE_BUILD_RUN_FAILED> => C<6>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::ErrorCode::DELETE_BUILD_RUN_FAILED> => C<6>
 
-=item * C<BUCKET_CREATION_PERMISSION_DENIED> => C<7>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::ErrorCode::BUCKET_CREATION_PERMISSION_DENIED> => C<7>
 
-=item * C<BUCKET_CREATION_FAILED> => C<8>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::ErrorCode::BUCKET_CREATION_FAILED> => C<8>
 
-=item * C<EXTERNAL_VALUE_SOURCE_IMPORT_FAILED> => C<10>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::ErrorCode::EXTERNAL_VALUE_SOURCE_IMPORT_FAILED> => C<10>
 
 =back
 
-=head3 Enum: Deployment::LockState
+=head3 Enum: Google::Cloud::Config::V1::Config::Deployment::LockState
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::Deployment::LockState> (e.g. C<Google::Cloud::Config::V1::Config::Deployment::LockState::LOCK_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOCK_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::LockState::LOCK_STATE_UNSPECIFIED> => C<0>
 
-=item * C<LOCKED> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::LockState::LOCKED> => C<1>
 
-=item * C<UNLOCKED> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::LockState::UNLOCKED> => C<2>
 
-=item * C<LOCKING> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::LockState::LOCKING> => C<3>
 
-=item * C<UNLOCKING> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::LockState::UNLOCKING> => C<4>
 
-=item * C<LOCK_FAILED> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::LockState::LOCK_FAILED> => C<5>
 
-=item * C<UNLOCK_FAILED> => C<6>
+=item * C<Google::Cloud::Config::V1::Config::Deployment::LockState::UNLOCK_FAILED> => C<6>
 
 =back
 
@@ -4945,17 +5436,19 @@ DeploymentGroup or in the latest revision are not deleted.
 
 =back
 
-=head3 Enum: DeleteDeploymentGroupRequest::DeploymentReferencePolicy
+=head3 Enum: Google::Cloud::Config::V1::Config::DeleteDeploymentGroupRequest::DeploymentReferencePolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::DeleteDeploymentGroupRequest::DeploymentReferencePolicy> (e.g. C<Google::Cloud::Config::V1::Config::DeleteDeploymentGroupRequest::DeploymentReferencePolicy::DEPLOYMENT_REFERENCE_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_REFERENCE_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::DeleteDeploymentGroupRequest::DeploymentReferencePolicy::DEPLOYMENT_REFERENCE_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<FAIL_IF_ANY_REFERENCES_EXIST> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::DeleteDeploymentGroupRequest::DeploymentReferencePolicy::FAIL_IF_ANY_REFERENCES_EXIST> => C<1>
 
-=item * C<FAIL_IF_METADATA_REFERENCES_EXIST> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::DeleteDeploymentGroupRequest::DeploymentReferencePolicy::FAIL_IF_METADATA_REFERENCES_EXIST> => C<2>
 
-=item * C<IGNORE_DEPLOYMENT_REFERENCES> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::DeleteDeploymentGroupRequest::DeploymentReferencePolicy::IGNORE_DEPLOYMENT_REFERENCES> => C<3>
 
 =back
 
@@ -5059,15 +5552,17 @@ resources.
 
 =back
 
-=head3 Enum: DeleteDeploymentRequest::DeletePolicy
+=head3 Enum: Google::Cloud::Config::V1::Config::DeleteDeploymentRequest::DeletePolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::DeleteDeploymentRequest::DeletePolicy> (e.g. C<Google::Cloud::Config::V1::Config::DeleteDeploymentRequest::DeletePolicy::DELETE_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DELETE_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::DeleteDeploymentRequest::DeletePolicy::DELETE_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<DELETE> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::DeleteDeploymentRequest::DeletePolicy::DELETE> => C<1>
 
-=item * C<ABANDON> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::DeleteDeploymentRequest::DeletePolicy::ABANDON> => C<2>
 
 =back
 
@@ -5312,49 +5807,55 @@ Output only. This field specifies the provider configurations.
 
 =back
 
-=head3 Enum: Revision::Action
+=head3 Enum: Google::Cloud::Config::V1::Config::Revision::Action
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::Revision::Action> (e.g. C<Google::Cloud::Config::V1::Config::Revision::Action::ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::Revision::Action::ACTION_UNSPECIFIED> => C<0>
 
-=item * C<CREATE> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::Revision::Action::CREATE> => C<1>
 
-=item * C<UPDATE> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::Revision::Action::UPDATE> => C<2>
 
-=item * C<DELETE> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::Revision::Action::DELETE> => C<3>
 
 =back
 
-=head3 Enum: Revision::State
+=head3 Enum: Google::Cloud::Config::V1::Config::Revision::State
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::Revision::State> (e.g. C<Google::Cloud::Config::V1::Config::Revision::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::Revision::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<APPLYING> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::Revision::State::APPLYING> => C<1>
 
-=item * C<APPLIED> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::Revision::State::APPLIED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::Revision::State::FAILED> => C<3>
 
 =back
 
-=head3 Enum: Revision::ErrorCode
+=head3 Enum: Google::Cloud::Config::V1::Config::Revision::ErrorCode
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::Revision::ErrorCode> (e.g. C<Google::Cloud::Config::V1::Config::Revision::ErrorCode::ERROR_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::Revision::ErrorCode::ERROR_CODE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_BUILD_PERMISSION_DENIED> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::Revision::ErrorCode::CLOUD_BUILD_PERMISSION_DENIED> => C<1>
 
-=item * C<APPLY_BUILD_API_FAILED> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::Revision::ErrorCode::APPLY_BUILD_API_FAILED> => C<4>
 
-=item * C<APPLY_BUILD_RUN_FAILED> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::Revision::ErrorCode::APPLY_BUILD_RUN_FAILED> => C<5>
 
-=item * C<QUOTA_VALIDATION_FAILED> => C<7>
+=item * C<Google::Cloud::Config::V1::Config::Revision::ErrorCode::QUOTA_VALIDATION_FAILED> => C<7>
 
-=item * C<EXTERNAL_VALUE_SOURCE_IMPORT_FAILED> => C<8>
+=item * C<Google::Cloud::Config::V1::Config::Revision::ErrorCode::EXTERNAL_VALUE_SOURCE_IMPORT_FAILED> => C<8>
 
 =back
 
@@ -5473,35 +5974,37 @@ Output only. Indicating if early apply results are available.
 
 =back
 
-=head3 Enum: DeploymentOperationMetadata::DeploymentStep
+=head3 Enum: Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep> (e.g. C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::DEPLOYMENT_STEP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_STEP_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::DEPLOYMENT_STEP_UNSPECIFIED> => C<0>
 
-=item * C<PREPARING_STORAGE_BUCKET> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::PREPARING_STORAGE_BUCKET> => C<1>
 
-=item * C<DOWNLOADING_BLUEPRINT> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::DOWNLOADING_BLUEPRINT> => C<2>
 
-=item * C<RUNNING_TF_INIT> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::RUNNING_TF_INIT> => C<3>
 
-=item * C<RUNNING_TF_PLAN> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::RUNNING_TF_PLAN> => C<4>
 
-=item * C<RUNNING_TF_APPLY> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::RUNNING_TF_APPLY> => C<5>
 
-=item * C<RUNNING_TF_DESTROY> => C<6>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::RUNNING_TF_DESTROY> => C<6>
 
-=item * C<RUNNING_TF_VALIDATE> => C<7>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::RUNNING_TF_VALIDATE> => C<7>
 
-=item * C<UNLOCKING_DEPLOYMENT> => C<8>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::UNLOCKING_DEPLOYMENT> => C<8>
 
-=item * C<SUCCEEDED> => C<9>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::SUCCEEDED> => C<9>
 
-=item * C<FAILED> => C<10>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::FAILED> => C<10>
 
-=item * C<VALIDATING_REPOSITORY> => C<11>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::VALIDATING_REPOSITORY> => C<11>
 
-=item * C<RUNNING_QUOTA_VALIDATION> => C<12>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentOperationMetadata::DeploymentStep::RUNNING_QUOTA_VALIDATION> => C<12>
 
 =back
 
@@ -5553,37 +6056,41 @@ Output only. Current state of the resource.
 
 =back
 
-=head3 Enum: Resource::Intent
+=head3 Enum: Google::Cloud::Config::V1::Config::Resource::Intent
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::Resource::Intent> (e.g. C<Google::Cloud::Config::V1::Config::Resource::Intent::INTENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INTENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::Resource::Intent::INTENT_UNSPECIFIED> => C<0>
 
-=item * C<CREATE> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::Resource::Intent::CREATE> => C<1>
 
-=item * C<UPDATE> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::Resource::Intent::UPDATE> => C<2>
 
-=item * C<DELETE> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::Resource::Intent::DELETE> => C<3>
 
-=item * C<RECREATE> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::Resource::Intent::RECREATE> => C<4>
 
-=item * C<UNCHANGED> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::Resource::Intent::UNCHANGED> => C<5>
 
 =back
 
-=head3 Enum: Resource::State
+=head3 Enum: Google::Cloud::Config::V1::Config::Resource::State
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::Resource::State> (e.g. C<Google::Cloud::Config::V1::Config::Resource::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::Resource::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PLANNED> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::Resource::State::PLANNED> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::Resource::State::IN_PROGRESS> => C<2>
 
-=item * C<RECONCILED> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::Resource::State::RECONCILED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::Resource::State::FAILED> => C<4>
 
 =back
 
@@ -6155,59 +6662,65 @@ Optional. This field specifies the provider configurations.
 
 =back
 
-=head3 Enum: Preview::State
+=head3 Enum: Google::Cloud::Config::V1::Config::Preview::State
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::Preview::State> (e.g. C<Google::Cloud::Config::V1::Config::Preview::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::Preview::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::Preview::State::CREATING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::Preview::State::SUCCEEDED> => C<2>
 
-=item * C<APPLYING> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::Preview::State::APPLYING> => C<3>
 
-=item * C<STALE> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::Preview::State::STALE> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::Preview::State::DELETING> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Config::V1::Config::Preview::State::FAILED> => C<6>
 
-=item * C<DELETED> => C<7>
+=item * C<Google::Cloud::Config::V1::Config::Preview::State::DELETED> => C<7>
 
 =back
 
-=head3 Enum: Preview::PreviewMode
+=head3 Enum: Google::Cloud::Config::V1::Config::Preview::PreviewMode
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::Preview::PreviewMode> (e.g. C<Google::Cloud::Config::V1::Config::Preview::PreviewMode::PREVIEW_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PREVIEW_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::Preview::PreviewMode::PREVIEW_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DEFAULT> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::Preview::PreviewMode::DEFAULT> => C<1>
 
-=item * C<DELETE> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::Preview::PreviewMode::DELETE> => C<2>
 
 =back
 
-=head3 Enum: Preview::ErrorCode
+=head3 Enum: Google::Cloud::Config::V1::Config::Preview::ErrorCode
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::Preview::ErrorCode> (e.g. C<Google::Cloud::Config::V1::Config::Preview::ErrorCode::ERROR_CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::Preview::ErrorCode::ERROR_CODE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_BUILD_PERMISSION_DENIED> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::Preview::ErrorCode::CLOUD_BUILD_PERMISSION_DENIED> => C<1>
 
-=item * C<BUCKET_CREATION_PERMISSION_DENIED> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::Preview::ErrorCode::BUCKET_CREATION_PERMISSION_DENIED> => C<2>
 
-=item * C<BUCKET_CREATION_FAILED> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::Preview::ErrorCode::BUCKET_CREATION_FAILED> => C<3>
 
-=item * C<DEPLOYMENT_LOCK_ACQUIRE_FAILED> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::Preview::ErrorCode::DEPLOYMENT_LOCK_ACQUIRE_FAILED> => C<4>
 
-=item * C<PREVIEW_BUILD_API_FAILED> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::Preview::ErrorCode::PREVIEW_BUILD_API_FAILED> => C<5>
 
-=item * C<PREVIEW_BUILD_RUN_FAILED> => C<6>
+=item * C<Google::Cloud::Config::V1::Config::Preview::ErrorCode::PREVIEW_BUILD_RUN_FAILED> => C<6>
 
-=item * C<EXTERNAL_VALUE_SOURCE_IMPORT_FAILED> => C<7>
+=item * C<Google::Cloud::Config::V1::Config::Preview::ErrorCode::EXTERNAL_VALUE_SOURCE_IMPORT_FAILED> => C<7>
 
 =back
 
@@ -6247,31 +6760,33 @@ Output only. Cloud Build instance UUID associated with this preview.
 
 =back
 
-=head3 Enum: PreviewOperationMetadata::PreviewStep
+=head3 Enum: Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep> (e.g. C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep::PREVIEW_STEP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PREVIEW_STEP_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep::PREVIEW_STEP_UNSPECIFIED> => C<0>
 
-=item * C<PREPARING_STORAGE_BUCKET> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep::PREPARING_STORAGE_BUCKET> => C<1>
 
-=item * C<DOWNLOADING_BLUEPRINT> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep::DOWNLOADING_BLUEPRINT> => C<2>
 
-=item * C<RUNNING_TF_INIT> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep::RUNNING_TF_INIT> => C<3>
 
-=item * C<RUNNING_TF_PLAN> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep::RUNNING_TF_PLAN> => C<4>
 
-=item * C<FETCHING_DEPLOYMENT> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep::FETCHING_DEPLOYMENT> => C<5>
 
-=item * C<LOCKING_DEPLOYMENT> => C<6>
+=item * C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep::LOCKING_DEPLOYMENT> => C<6>
 
-=item * C<UNLOCKING_DEPLOYMENT> => C<7>
+=item * C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep::UNLOCKING_DEPLOYMENT> => C<7>
 
-=item * C<SUCCEEDED> => C<8>
+=item * C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep::SUCCEEDED> => C<8>
 
-=item * C<FAILED> => C<9>
+=item * C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep::FAILED> => C<9>
 
-=item * C<VALIDATING_REPOSITORY> => C<10>
+=item * C<Google::Cloud::Config::V1::Config::PreviewOperationMetadata::PreviewStep::VALIDATING_REPOSITORY> => C<10>
 
 =back
 
@@ -6715,17 +7230,19 @@ Output only. When the version is obsolete.
 
 =back
 
-=head3 Enum: TerraformVersion::State
+=head3 Enum: Google::Cloud::Config::V1::Config::TerraformVersion::State
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::TerraformVersion::State> (e.g. C<Google::Cloud::Config::V1::Config::TerraformVersion::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::TerraformVersion::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::TerraformVersion::State::ACTIVE> => C<1>
 
-=item * C<DEPRECATED> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::TerraformVersion::State::DEPRECATED> => C<2>
 
-=item * C<OBSOLETE> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::TerraformVersion::State::OBSOLETE> => C<3>
 
 =back
 
@@ -6809,21 +7326,23 @@ Output only. The property changes of the resource change.
 
 =back
 
-=head3 Enum: ResourceChange::Intent
+=head3 Enum: Google::Cloud::Config::V1::Config::ResourceChange::Intent
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::ResourceChange::Intent> (e.g. C<Google::Cloud::Config::V1::Config::ResourceChange::Intent::INTENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INTENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::ResourceChange::Intent::INTENT_UNSPECIFIED> => C<0>
 
-=item * C<CREATE> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::ResourceChange::Intent::CREATE> => C<1>
 
-=item * C<UPDATE> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::ResourceChange::Intent::UPDATE> => C<2>
 
-=item * C<DELETE> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::ResourceChange::Intent::DELETE> => C<3>
 
-=item * C<RECREATE> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::ResourceChange::Intent::RECREATE> => C<4>
 
-=item * C<UNCHANGED> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::ResourceChange::Intent::UNCHANGED> => C<5>
 
 =back
 
@@ -7228,13 +7747,15 @@ Optional. ProviderSource specifies the source type of the provider.
 
 =back
 
-=head3 Enum: ProviderConfig::ProviderSource
+=head3 Enum: Google::Cloud::Config::V1::Config::ProviderConfig::ProviderSource
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::ProviderConfig::ProviderSource> (e.g. C<Google::Cloud::Config::V1::Config::ProviderConfig::ProviderSource::PROVIDER_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROVIDER_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::ProviderConfig::ProviderSource::PROVIDER_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<SERVICE_MAINTAINED> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::ProviderConfig::ProviderSource::SERVICE_MAINTAINED> => C<1>
 
 =back
 
@@ -7405,45 +7926,49 @@ deprovisioning.
 
 =back
 
-=head3 Enum: DeploymentGroup::State
+=head3 Enum: Google::Cloud::Config::V1::Config::DeploymentGroup::State
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::DeploymentGroup::State> (e.g. C<Google::Cloud::Config::V1::Config::DeploymentGroup::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::State::DELETING> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::State::FAILED> => C<5>
 
-=item * C<SUSPENDED> => C<6>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::State::SUSPENDED> => C<6>
 
-=item * C<DELETED> => C<7>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::State::DELETED> => C<7>
 
 =back
 
-=head3 Enum: DeploymentGroup::ProvisioningState
+=head3 Enum: Google::Cloud::Config::V1::Config::DeploymentGroup::ProvisioningState
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::DeploymentGroup::ProvisioningState> (e.g. C<Google::Cloud::Config::V1::Config::DeploymentGroup::ProvisioningState::PROVISIONING_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROVISIONING_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::ProvisioningState::PROVISIONING_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::ProvisioningState::PROVISIONING> => C<1>
 
-=item * C<PROVISIONED> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::ProvisioningState::PROVISIONED> => C<2>
 
-=item * C<FAILED_TO_PROVISION> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::ProvisioningState::FAILED_TO_PROVISION> => C<3>
 
-=item * C<DEPROVISIONING> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::ProvisioningState::DEPROVISIONING> => C<4>
 
-=item * C<DEPROVISIONED> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::ProvisioningState::DEPROVISIONED> => C<5>
 
-=item * C<FAILED_TO_DEPROVISION> => C<6>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentGroup::ProvisioningState::FAILED_TO_DEPROVISION> => C<6>
 
 =back
 
@@ -7797,47 +8322,51 @@ Output only. The intent of the deployment unit.
 
 =back
 
-=head3 Enum: DeploymentUnitProgress::State
+=head3 Enum: Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State> (e.g. C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<QUEUED> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State::QUEUED> => C<1>
 
-=item * C<APPLYING_DEPLOYMENT> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State::APPLYING_DEPLOYMENT> => C<2>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State::FAILED> => C<5>
 
-=item * C<ABORTED> => C<6>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State::ABORTED> => C<6>
 
-=item * C<SKIPPED> => C<7>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State::SKIPPED> => C<7>
 
-=item * C<DELETING_DEPLOYMENT> => C<8>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State::DELETING_DEPLOYMENT> => C<8>
 
-=item * C<PREVIEWING_DEPLOYMENT> => C<9>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::State::PREVIEWING_DEPLOYMENT> => C<9>
 
 =back
 
-=head3 Enum: DeploymentUnitProgress::Intent
+=head3 Enum: Google::Cloud::Config::V1::Config::DeploymentUnitProgress::Intent
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::Intent> (e.g. C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::Intent::INTENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INTENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::Intent::INTENT_UNSPECIFIED> => C<0>
 
-=item * C<CREATE_DEPLOYMENT> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::Intent::CREATE_DEPLOYMENT> => C<1>
 
-=item * C<UPDATE_DEPLOYMENT> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::Intent::UPDATE_DEPLOYMENT> => C<2>
 
-=item * C<DELETE_DEPLOYMENT> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::Intent::DELETE_DEPLOYMENT> => C<3>
 
-=item * C<RECREATE_DEPLOYMENT> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::Intent::RECREATE_DEPLOYMENT> => C<4>
 
-=item * C<CLEAN_UP> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::Intent::CLEAN_UP> => C<5>
 
-=item * C<UNCHANGED> => C<6>
+=item * C<Google::Cloud::Config::V1::Config::DeploymentUnitProgress::Intent::UNCHANGED> => C<6>
 
 =back
 
@@ -7867,25 +8396,27 @@ operation.
 
 =back
 
-=head3 Enum: ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep
+=head3 Enum: Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep
+
+Enum values are exposed as constants in C<Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep> (e.g. C<Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep::PROVISION_DEPLOYMENT_GROUP_STEP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROVISION_DEPLOYMENT_GROUP_STEP_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep::PROVISION_DEPLOYMENT_GROUP_STEP_UNSPECIFIED> => C<0>
 
-=item * C<VALIDATING_DEPLOYMENT_GROUP> => C<1>
+=item * C<Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep::VALIDATING_DEPLOYMENT_GROUP> => C<1>
 
-=item * C<ASSOCIATING_DEPLOYMENTS_TO_DEPLOYMENT_GROUP> => C<2>
+=item * C<Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep::ASSOCIATING_DEPLOYMENTS_TO_DEPLOYMENT_GROUP> => C<2>
 
-=item * C<PROVISIONING_DEPLOYMENT_UNITS> => C<3>
+=item * C<Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep::PROVISIONING_DEPLOYMENT_UNITS> => C<3>
 
-=item * C<DISASSOCIATING_DEPLOYMENTS_FROM_DEPLOYMENT_GROUP> => C<4>
+=item * C<Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep::DISASSOCIATING_DEPLOYMENTS_FROM_DEPLOYMENT_GROUP> => C<4>
 
-=item * C<SUCCEEDED> => C<5>
+=item * C<Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep::SUCCEEDED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep::FAILED> => C<6>
 
-=item * C<DEPROVISIONING_DEPLOYMENT_UNITS> => C<7>
+=item * C<Google::Cloud::Config::V1::Config::ProvisionDeploymentGroupOperationMetadata::ProvisionDeploymentGroupStep::DEPROVISIONING_DEPLOYMENT_UNITS> => C<7>
 
 =back
 

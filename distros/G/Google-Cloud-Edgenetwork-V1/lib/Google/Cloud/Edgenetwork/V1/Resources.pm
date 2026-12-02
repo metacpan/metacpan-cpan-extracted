@@ -598,6 +598,29 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Edgenetwork::V1::Resources::ResourceState ===
+{
+    package Google::Cloud::Edgenetwork::V1::Resources::ResourceState;
+    use constant {
+        STATE_UNKNOWN => 0,
+        STATE_PENDING => 1,
+        STATE_PROVISIONING => 2,
+        STATE_RUNNING => 3,
+        STATE_SUSPENDED => 4,
+        STATE_DELETING => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Edgenetwork::V1::Resources::RemotePeeringNetworkType ===
+{
+    package Google::Cloud::Edgenetwork::V1::Resources::RemotePeeringNetworkType;
+    use constant {
+        REMOTE_PEERING_NETWORK_TYPE_UNSPECIFIED => 0,
+        REMOTE_PEERING_NETWORK_TYPE_CUSTOMER_INTERNAL => 1,
+        REMOTE_PEERING_NETWORK_TYPE_CUSTOMER_INTERNET => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Edgenetwork::V1::Resources::Zone ===
@@ -631,7 +654,15 @@ EOF
     # Field: bonding_type Type: 14 (.google.cloud.edgenetwork.v1.Subnet.BondingType)
     # Field: state Type: 14 (.google.cloud.edgenetwork.v1.ResourceState)
 
-# Enum: Subnet::BondingType
+# Enum: Google::Cloud::Edgenetwork::V1::Resources::Subnet::BondingType
+{
+    package Google::Cloud::Edgenetwork::V1::Resources::Subnet::BondingType;
+    use constant {
+        BONDING_TYPE_UNSPECIFIED => 0,
+        BONDED => 1,
+        NON_BONDED => 2,
+    };
+}
 our $Subnet_BONDING_TYPE_UNSPECIFIED = 0;
 our $Subnet_BONDED = 1;
 our $Subnet_NON_BONDED = 2;
@@ -649,7 +680,14 @@ our $Subnet_NON_BONDED = 2;
     # Field: physical_ports Type: 9 ()
     # Field: remote_peering_network_type Type: 14 (.google.cloud.edgenetwork.v1.RemotePeeringNetworkType)
 
-# Enum: Interconnect::InterconnectType
+# Enum: Google::Cloud::Edgenetwork::V1::Resources::Interconnect::InterconnectType
+{
+    package Google::Cloud::Edgenetwork::V1::Resources::Interconnect::InterconnectType;
+    use constant {
+        INTERCONNECT_TYPE_UNSPECIFIED => 0,
+        DEDICATED => 1,
+    };
+}
 our $Interconnect_INTERCONNECT_TYPE_UNSPECIFIED = 0;
 our $Interconnect_DEDICATED = 1;
 
@@ -739,6 +777,42 @@ Google::Cloud::Edgenetwork::V1::Resources - Compiled Protocol Buffers messages f
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/edgenetwork/v1/resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Edgenetwork::V1::Resources::ResourceState
+
+Enum values are exposed as constants in C<Google::Cloud::Edgenetwork::V1::Resources::ResourceState> (e.g. C<Google::Cloud::Edgenetwork::V1::Resources::ResourceState::STATE_UNKNOWN>).
+
+=over 4
+
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::ResourceState::STATE_UNKNOWN> => C<0>
+
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::ResourceState::STATE_PENDING> => C<1>
+
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::ResourceState::STATE_PROVISIONING> => C<2>
+
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::ResourceState::STATE_RUNNING> => C<3>
+
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::ResourceState::STATE_SUSPENDED> => C<4>
+
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::ResourceState::STATE_DELETING> => C<5>
+
+=back
+
+=head2 Google::Cloud::Edgenetwork::V1::Resources::RemotePeeringNetworkType
+
+Enum values are exposed as constants in C<Google::Cloud::Edgenetwork::V1::Resources::RemotePeeringNetworkType> (e.g. C<Google::Cloud::Edgenetwork::V1::Resources::RemotePeeringNetworkType::REMOTE_PEERING_NETWORK_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::RemotePeeringNetworkType::REMOTE_PEERING_NETWORK_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::RemotePeeringNetworkType::REMOTE_PEERING_NETWORK_TYPE_CUSTOMER_INTERNAL> => C<1>
+
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::RemotePeeringNetworkType::REMOTE_PEERING_NETWORK_TYPE_CUSTOMER_INTERNET> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -921,15 +995,17 @@ Output only. Current stage of the resource to the device by config push.
 
 =back
 
-=head3 Enum: Subnet::BondingType
+=head3 Enum: Google::Cloud::Edgenetwork::V1::Resources::Subnet::BondingType
+
+Enum values are exposed as constants in C<Google::Cloud::Edgenetwork::V1::Resources::Subnet::BondingType> (e.g. C<Google::Cloud::Edgenetwork::V1::Resources::Subnet::BondingType::BONDING_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BONDING_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::Subnet::BondingType::BONDING_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<BONDED> => C<1>
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::Subnet::BondingType::BONDED> => C<1>
 
-=item * C<NON_BONDED> => C<2>
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::Subnet::BondingType::NON_BONDED> => C<2>
 
 =back
 
@@ -1009,13 +1085,15 @@ required when peering separation is enabled.
 
 =back
 
-=head3 Enum: Interconnect::InterconnectType
+=head3 Enum: Google::Cloud::Edgenetwork::V1::Resources::Interconnect::InterconnectType
+
+Enum values are exposed as constants in C<Google::Cloud::Edgenetwork::V1::Resources::Interconnect::InterconnectType> (e.g. C<Google::Cloud::Edgenetwork::V1::Resources::Interconnect::InterconnectType::INTERCONNECT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INTERCONNECT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::Interconnect::InterconnectType::INTERCONNECT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DEDICATED> => C<1>
+=item * C<Google::Cloud::Edgenetwork::V1::Resources::Interconnect::InterconnectType::DEDICATED> => C<1>
 
 =back
 

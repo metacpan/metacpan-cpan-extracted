@@ -1514,22 +1514,6 @@ EOF
 # === Service Client: Google::Cloud::Video::Livestream::V1::Service::LivestreamServiceClient ===
 package Google::Cloud::Video::Livestream::V1::Service::LivestreamServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Video::Livestream::V1::Service::LivestreamServiceClient
-
-Client stub representing the remote C<LivestreamService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<video.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -2022,11 +2006,202 @@ Google::Cloud::Video::Livestream::V1::Service - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Video::Livestream::V1::Service::LivestreamServiceClient->new();
+    my $resp   = $client->create_channel($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/video/livestream/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Video::Livestream::V1::Service::LivestreamServiceClient
+
+gRPC client stub for C<google.cloud.video.livestream.v1.LivestreamService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Video::Livestream::V1::Service::LivestreamServiceClient->new(
+        target      => 'video.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.CreateChannel>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::CreateChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_channels>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.ListChannels>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::ListChannelsRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Service::ListChannelsResponse> object.
+
+=item * B<get_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.GetChannel>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::GetChannelRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Resources::Channel> object.
+
+=item * B<delete_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.DeleteChannel>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::DeleteChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.UpdateChannel>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::UpdateChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.StartChannel>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::StartChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<stop_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.StopChannel>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::StopChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_distribution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.StartDistribution>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::StartDistributionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<stop_distribution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.StopDistribution>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::StopDistributionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_input>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.CreateInput>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::CreateInputRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_inputs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.ListInputs>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::ListInputsRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Service::ListInputsResponse> object.
+
+=item * B<get_input>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.GetInput>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::GetInputRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Resources::Input> object.
+
+=item * B<delete_input>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.DeleteInput>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::DeleteInputRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_input>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.UpdateInput>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::UpdateInputRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<preview_input>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.PreviewInput>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::PreviewInputRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Service::PreviewInputResponse> object.
+
+=item * B<create_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.CreateEvent>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::CreateEventRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Resources::Event> object.
+
+=item * B<list_events>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.ListEvents>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::ListEventsRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Service::ListEventsResponse> object.
+
+=item * B<get_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.GetEvent>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::GetEventRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Resources::Event> object.
+
+=item * B<delete_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.DeleteEvent>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::DeleteEventRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_clips>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.ListClips>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::ListClipsRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Service::ListClipsResponse> object.
+
+=item * B<get_clip>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.GetClip>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::GetClipRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Resources::Clip> object.
+
+=item * B<create_clip>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.CreateClip>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::CreateClipRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_clip>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.DeleteClip>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::DeleteClipRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_dvr_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.CreateDvrSession>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::CreateDvrSessionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_dvr_sessions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.ListDvrSessions>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::ListDvrSessionsRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Service::ListDvrSessionsResponse> object.
+
+=item * B<get_dvr_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.GetDvrSession>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::GetDvrSessionRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Resources::DvrSession> object.
+
+=item * B<delete_dvr_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.DeleteDvrSession>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::DeleteDvrSessionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_dvr_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.UpdateDvrSession>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::UpdateDvrSessionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.CreateAsset>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::CreateAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.DeleteAsset>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::DeleteAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.GetAsset>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::GetAssetRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Resources::Asset> object.
+
+=item * B<list_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.ListAssets>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::ListAssetsRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Service::ListAssetsResponse> object.
+
+=item * B<get_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.GetPool>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::GetPoolRequest> object (or hashref) and returns a C<Google::Cloud::Video::Livestream::V1::Resources::Pool> object.
+
+=item * B<update_pool>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.video.livestream.v1.LivestreamService.UpdatePool>.
+Accepts a C<Google::Cloud::Video::Livestream::V1::Service::UpdatePoolRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -692,7 +692,15 @@ EOF
     # Field: handlers Type: 11 (.google.cloud.dialogflow.cx.v3.Handler)
     # Field: playbook_type Type: 14 (.google.cloud.dialogflow.cx.v3.Playbook.PlaybookType)
 
-# Enum: Playbook::PlaybookType
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Playbook::Playbook::PlaybookType
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Playbook::Playbook::PlaybookType;
+    use constant {
+        PLAYBOOK_TYPE_UNSPECIFIED => 0,
+        TASK => 1,
+        ROUTINE => 3,
+    };
+}
 our $Playbook_PLAYBOOK_TYPE_UNSPECIFIED = 0;
 our $Playbook_TASK = 1;
 our $Playbook_ROUTINE = 3;
@@ -743,7 +751,15 @@ our $Playbook_ROUTINE = 3;
     # Field: playbook_uri Type: 9 ()
     # Field: data_format Type: 14 (.google.cloud.dialogflow.cx.v3.ExportPlaybookRequest.DataFormat)
 
-# Enum: ExportPlaybookRequest::DataFormat
+# Enum: Google::Cloud::Dialogflow::Cx::V3::Playbook::ExportPlaybookRequest::DataFormat
+{
+    package Google::Cloud::Dialogflow::Cx::V3::Playbook::ExportPlaybookRequest::DataFormat;
+    use constant {
+        DATA_FORMAT_UNSPECIFIED => 0,
+        BLOB => 1,
+        JSON => 2,
+    };
+}
 our $ExportPlaybookRequest_DATA_FORMAT_UNSPECIFIED = 0;
 our $ExportPlaybookRequest_BLOB = 1;
 our $ExportPlaybookRequest_JSON = 2;
@@ -778,22 +794,6 @@ our $ExportPlaybookRequest_JSON = 2;
 
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Playbook::PlaybooksClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Playbook::PlaybooksClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Playbook::PlaybooksClient
-
-Client stub representing the remote C<Playbooks> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -999,11 +999,92 @@ Google::Cloud::Dialogflow::Cx::V3::Playbook - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Playbook::PlaybooksClient->new();
+    my $resp   = $client->create_playbook($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/playbook.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Playbook::PlaybooksClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Playbooks> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Playbook::PlaybooksClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_playbook>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Playbooks.CreatePlaybook>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::CreatePlaybookRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::Playbook> object.
+
+=item * B<delete_playbook>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Playbooks.DeletePlaybook>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::DeletePlaybookRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_playbooks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Playbooks.ListPlaybooks>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::ListPlaybooksRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::ListPlaybooksResponse> object.
+
+=item * B<get_playbook>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Playbooks.GetPlaybook>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::GetPlaybookRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::Playbook> object.
+
+=item * B<export_playbook>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Playbooks.ExportPlaybook>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::ExportPlaybookRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_playbook>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Playbooks.ImportPlaybook>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::ImportPlaybookRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_playbook>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Playbooks.UpdatePlaybook>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::UpdatePlaybookRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::Playbook> object.
+
+=item * B<create_playbook_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Playbooks.CreatePlaybookVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::CreatePlaybookVersionRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::PlaybookVersion> object.
+
+=item * B<get_playbook_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Playbooks.GetPlaybookVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::GetPlaybookVersionRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::PlaybookVersion> object.
+
+=item * B<restore_playbook_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Playbooks.RestorePlaybookVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::RestorePlaybookVersionRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::RestorePlaybookVersionResponse> object.
+
+=item * B<list_playbook_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Playbooks.ListPlaybookVersions>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::ListPlaybookVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::ListPlaybookVersionsResponse> object.
+
+=item * B<delete_playbook_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Playbooks.DeletePlaybookVersion>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Playbook::DeletePlaybookVersionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1296,15 +1377,17 @@ Optional. Type of the playbook.
 
 =back
 
-=head3 Enum: Playbook::PlaybookType
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Playbook::Playbook::PlaybookType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Playbook::Playbook::PlaybookType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Playbook::Playbook::PlaybookType::PLAYBOOK_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PLAYBOOK_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Playbook::Playbook::PlaybookType::PLAYBOOK_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TASK> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Playbook::Playbook::PlaybookType::TASK> => C<1>
 
-=item * C<ROUTINE> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Playbook::Playbook::PlaybookType::ROUTINE> => C<3>
 
 =back
 
@@ -1566,15 +1649,17 @@ is assumed.
 
 =back
 
-=head3 Enum: ExportPlaybookRequest::DataFormat
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::Playbook::ExportPlaybookRequest::DataFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::Playbook::ExportPlaybookRequest::DataFormat> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::Playbook::ExportPlaybookRequest::DataFormat::DATA_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Playbook::ExportPlaybookRequest::DataFormat::DATA_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<BLOB> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Playbook::ExportPlaybookRequest::DataFormat::BLOB> => C<1>
 
-=item * C<JSON> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::Playbook::ExportPlaybookRequest::DataFormat::JSON> => C<2>
 
 =back
 

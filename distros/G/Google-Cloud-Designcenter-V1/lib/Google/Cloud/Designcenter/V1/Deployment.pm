@@ -456,7 +456,24 @@ EOF
     # Field: deployment_failure_resolution_info Type: 11 (.google.cloud.designcenter.v1.DeploymentFailureResolutionInfo)
     # Field: error_message Type: 9 ()
 
-# Enum: DeploymentError::ErrorType
+# Enum: Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType
+{
+    package Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType;
+    use constant {
+        ERROR_TYPE_UNSPECIFIED => 0,
+        PERMISSION => 1,
+        QUOTA => 2,
+        ALREADY_EXISTS => 3,
+        RESOURCE_UNAVAILABLE => 4,
+        BILLING => 5,
+        GENERIC => 6,
+        TERRAFORM => 7,
+        BAD_INPUT => 8,
+        PLATFORM => 9,
+        API_ENABLEMENT => 10,
+        BAD_REQUEST => 11,
+    };
+}
 our $DeploymentError_ERROR_TYPE_UNSPECIFIED = 0;
 our $DeploymentError_PERMISSION = 1;
 our $DeploymentError_QUOTA = 2;
@@ -552,7 +569,20 @@ our $DeploymentError_BAD_REQUEST = 11;
     # Field: application_info Type: 11 (.google.cloud.designcenter.v1.ComponentApplicationInfo)
     # Field: effective_application_info Type: 11 (.google.cloud.designcenter.v1.ComponentApplicationInfo)
 
-# Enum: ComponentParameters::State
+# Enum: Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State
+{
+    package Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        DRAFT => 1,
+        CREATING_DEPLOYMENT => 2,
+        UPDATING_DEPLOYMENT => 3,
+        DELETING => 4,
+        DEPLOYED => 5,
+        DELETED => 6,
+        FAILED => 7,
+    };
+}
 our $ComponentParameters_STATE_UNSPECIFIED = 0;
 our $ComponentParameters_DRAFT = 1;
 our $ComponentParameters_CREATING_DEPLOYMENT = 2;
@@ -700,33 +730,35 @@ initiating the deployment.
 
 =back
 
-=head3 Enum: DeploymentError::ErrorType
+=head3 Enum: Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType> (e.g. C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::ERROR_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ERROR_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::ERROR_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PERMISSION> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::PERMISSION> => C<1>
 
-=item * C<QUOTA> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::QUOTA> => C<2>
 
-=item * C<ALREADY_EXISTS> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::ALREADY_EXISTS> => C<3>
 
-=item * C<RESOURCE_UNAVAILABLE> => C<4>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::RESOURCE_UNAVAILABLE> => C<4>
 
-=item * C<BILLING> => C<5>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::BILLING> => C<5>
 
-=item * C<GENERIC> => C<6>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::GENERIC> => C<6>
 
-=item * C<TERRAFORM> => C<7>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::TERRAFORM> => C<7>
 
-=item * C<BAD_INPUT> => C<8>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::BAD_INPUT> => C<8>
 
-=item * C<PLATFORM> => C<9>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::PLATFORM> => C<9>
 
-=item * C<API_ENABLEMENT> => C<10>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::API_ENABLEMENT> => C<10>
 
-=item * C<BAD_REQUEST> => C<11>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::DeploymentError::ErrorType::BAD_REQUEST> => C<11>
 
 =back
 
@@ -1165,25 +1197,27 @@ is the server set application field.
 
 =back
 
-=head3 Enum: ComponentParameters::State
+=head3 Enum: Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State> (e.g. C<Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<DRAFT> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State::DRAFT> => C<1>
 
-=item * C<CREATING_DEPLOYMENT> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State::CREATING_DEPLOYMENT> => C<2>
 
-=item * C<UPDATING_DEPLOYMENT> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State::UPDATING_DEPLOYMENT> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State::DELETING> => C<4>
 
-=item * C<DEPLOYED> => C<5>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State::DEPLOYED> => C<5>
 
-=item * C<DELETED> => C<6>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State::DELETED> => C<6>
 
-=item * C<FAILED> => C<7>
+=item * C<Google::Cloud::Designcenter::V1::Deployment::ComponentParameters::State::FAILED> => C<7>
 
 =back
 

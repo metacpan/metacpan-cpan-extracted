@@ -344,22 +344,6 @@ EOF
 # === Service Client: Google::Cloud::Batch::V1::Batch::BatchServiceClient ===
 package Google::Cloud::Batch::V1::Batch::BatchServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Batch::V1::Batch::BatchServiceClient
-
-Client stub representing the remote C<BatchService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<batch.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -501,11 +485,67 @@ Google::Cloud::Batch::V1::Batch - Compiled Protocol Buffers messages for google/
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Batch::V1::Batch::BatchServiceClient->new();
+    my $resp   = $client->create_job($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/batch/v1/batch.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Batch::V1::Batch::BatchServiceClient
+
+gRPC client stub for C<google.cloud.batch.v1.BatchService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Batch::V1::Batch::BatchServiceClient->new(
+        target      => 'batch.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.batch.v1.BatchService.CreateJob>.
+Accepts a C<Google::Cloud::Batch::V1::Batch::CreateJobRequest> object (or hashref) and returns a C<Google::Cloud::Batch::V1::Job::Job> object.
+
+=item * B<get_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.batch.v1.BatchService.GetJob>.
+Accepts a C<Google::Cloud::Batch::V1::Batch::GetJobRequest> object (or hashref) and returns a C<Google::Cloud::Batch::V1::Job::Job> object.
+
+=item * B<delete_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.batch.v1.BatchService.DeleteJob>.
+Accepts a C<Google::Cloud::Batch::V1::Batch::DeleteJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<cancel_job>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.batch.v1.BatchService.CancelJob>.
+Accepts a C<Google::Cloud::Batch::V1::Batch::CancelJobRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_jobs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.batch.v1.BatchService.ListJobs>.
+Accepts a C<Google::Cloud::Batch::V1::Batch::ListJobsRequest> object (or hashref) and returns a C<Google::Cloud::Batch::V1::Batch::ListJobsResponse> object.
+
+=item * B<get_task>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.batch.v1.BatchService.GetTask>.
+Accepts a C<Google::Cloud::Batch::V1::Batch::GetTaskRequest> object (or hashref) and returns a C<Google::Cloud::Batch::V1::Task::Task> object.
+
+=item * B<list_tasks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.batch.v1.BatchService.ListTasks>.
+Accepts a C<Google::Cloud::Batch::V1::Batch::ListTasksRequest> object (or hashref) and returns a C<Google::Cloud::Batch::V1::Batch::ListTasksResponse> object.
+
+=back
 
 =head1 MESSAGES
 

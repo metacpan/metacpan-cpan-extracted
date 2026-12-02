@@ -295,6 +295,21 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType ===
+{
+    package Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType;
+    use constant {
+        PROFILE_TYPE_UNSPECIFIED => 0,
+        CPU => 1,
+        WALL => 2,
+        HEAP => 3,
+        THREADS => 4,
+        CONTENTION => 5,
+        PEAK_HEAP => 6,
+        HEAP_ALLOC => 7,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Devtools::Cloudprofiler::V2::Profiler::CreateProfileRequest ===
@@ -343,22 +358,6 @@ EOF
 
 # === Service Client: Google::Devtools::Cloudprofiler::V2::Profiler::ProfilerServiceClient ===
 package Google::Devtools::Cloudprofiler::V2::Profiler::ProfilerServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Devtools::Cloudprofiler::V2::Profiler::ProfilerServiceClient
-
-Client stub representing the remote C<ProfilerService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devtools.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -420,22 +419,6 @@ sub update_profile {
 
 # === Service Client: Google::Devtools::Cloudprofiler::V2::Profiler::ExportServiceClient ===
 package Google::Devtools::Cloudprofiler::V2::Profiler::ExportServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Devtools::Cloudprofiler::V2::Profiler::ExportServiceClient
-
-Client stub representing the remote C<ExportService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devtools.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -499,11 +482,93 @@ Google::Devtools::Cloudprofiler::V2::Profiler - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devtools::Cloudprofiler::V2::Profiler::ProfilerServiceClient->new();
+    my $resp   = $client->create_profile($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/cloudprofiler/v2/profiler.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devtools::Cloudprofiler::V2::Profiler::ProfilerServiceClient
+
+gRPC client stub for C<google.devtools.cloudprofiler.v2.ProfilerService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devtools::Cloudprofiler::V2::Profiler::ProfilerServiceClient->new(
+        target      => 'devtools.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudprofiler.v2.ProfilerService.CreateProfile>.
+Accepts a C<Google::Devtools::Cloudprofiler::V2::Profiler::CreateProfileRequest> object (or hashref) and returns a C<Google::Devtools::Cloudprofiler::V2::Profiler::Profile> object.
+
+=item * B<create_offline_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudprofiler.v2.ProfilerService.CreateOfflineProfile>.
+Accepts a C<Google::Devtools::Cloudprofiler::V2::Profiler::CreateOfflineProfileRequest> object (or hashref) and returns a C<Google::Devtools::Cloudprofiler::V2::Profiler::Profile> object.
+
+=item * B<update_profile>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudprofiler.v2.ProfilerService.UpdateProfile>.
+Accepts a C<Google::Devtools::Cloudprofiler::V2::Profiler::UpdateProfileRequest> object (or hashref) and returns a C<Google::Devtools::Cloudprofiler::V2::Profiler::Profile> object.
+
+=back
+
+=head2 Google::Devtools::Cloudprofiler::V2::Profiler::ExportServiceClient
+
+gRPC client stub for C<google.devtools.cloudprofiler.v2.ExportService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devtools::Cloudprofiler::V2::Profiler::ExportServiceClient->new(
+        target      => 'devtools.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_profiles>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.cloudprofiler.v2.ExportService.ListProfiles>.
+Accepts a C<Google::Devtools::Cloudprofiler::V2::Profiler::ListProfilesRequest> object (or hashref) and returns a C<Google::Devtools::Cloudprofiler::V2::Profiler::ListProfilesResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType
+
+Enum values are exposed as constants in C<Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType> (e.g. C<Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType::PROFILE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType::PROFILE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType::CPU> => C<1>
+
+=item * C<Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType::WALL> => C<2>
+
+=item * C<Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType::HEAP> => C<3>
+
+=item * C<Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType::THREADS> => C<4>
+
+=item * C<Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType::CONTENTION> => C<5>
+
+=item * C<Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType::PEAK_HEAP> => C<6>
+
+=item * C<Google::Devtools::Cloudprofiler::V2::Profiler::ProfileType::HEAP_ALLOC> => C<7>
+
+=back
 
 =head1 MESSAGES
 

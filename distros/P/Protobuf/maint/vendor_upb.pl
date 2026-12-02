@@ -4,9 +4,11 @@ use strict;
 use warnings;
 use File::Spec;
 use File::Path qw(make_path);
+use File::Temp qw(tempdir);
 use File::Copy qw(copy);
 use File::Find;
 use Cwd qw(abs_path);
+use Digest::SHA qw(sha256_hex);
 use HTTP::Tiny;
 use JSON::PP qw(decode_json);
 
@@ -19,50 +21,45 @@ my $vendor_dir = File::Spec->catdir($perl_dir, 'vendor');
 # Check if we are in a Google3 dev environment
 my $is_google3 = ($perl_dir =~ m{^/google/src/cloud/});
 
-my $latest_tag;
-{
-    my $http = HTTP::Tiny->new();
-    my $url = 'https://api.github.com/repos/protocolbuffers/protobuf/tags';
-    my $response = $http->get($url);
+my $DEFAULT_PROTOBUF_TAG    = 'v29.3';
+my $DEFAULT_PROTOBUF_SHA256 = '008a11cc56f9b96679b4c285fd05f46d317d685be3ab524b2a310be0fbad987e';
 
-    die "Failed to fetch tags: $response->{status} $response->{reason}" unless $response->{success};
+my $latest_tag = $ENV{PROTOBUF_TAG} || $DEFAULT_PROTOBUF_TAG;
+die 'Invalid pinned PROTOBUF_TAG ' . $latest_tag
+    unless $latest_tag =~ /\Av\d+\.\d+(?:\.\d+)?\z/;
 
-    my $tags = decode_json($response->{content});
+my $expected_pb_sha256 = $ENV{PROTOBUF_TARBALL_SHA256}
+    || ($latest_tag eq $DEFAULT_PROTOBUF_TAG ? $DEFAULT_PROTOBUF_SHA256 : '');
+die 'PROTOBUF_TARBALL_SHA256 must be set when overriding PROTOBUF_TAG'
+    unless $expected_pb_sha256 =~ /\A[0-9a-f]{64}\z/i;
 
-    foreach my $tag (@$tags) {
-        my $name = $tag->{name};
-        # Exclude -rc, -dev, and any other non-standard suffixes
-        next if $name =~ /-(rc|dev)/;
-        # Ensure it looks like vX.Y or vX.Y.Z
-        next unless $name =~ /^v\d+\.\d+(\.\d+)?$/;
-        
-        $latest_tag = $name;
-        last;
-    }
-}
-
-die "No valid tag found" unless $latest_tag;
-
-print "Selected latest valid tag: $latest_tag\n";
+print 'Using pinned protobuf tag: ' . $latest_tag . "\n";
 
 my $version = $latest_tag;
 $version =~ s/^v//; # Remove 'v' prefix for directory name
 
-my $tarball_url = "https://github.com/protocolbuffers/protobuf/archive/refs/tags/$latest_tag.tar.gz";
-my $download_dir = '/tmp/upb_vendor_download';
-make_path($download_dir);
+my $tarball_url = 'https://github.com/protocolbuffers/protobuf/archive/refs/tags/' . $latest_tag . '.tar.gz';
+my $download_dir = tempdir('upb_vendor_download_XXXXXX', TMPDIR => 1, CLEANUP => 1);
 
-my $tarball_path = File::Spec->catfile($download_dir, "$latest_tag.tar.gz");
+my $tarball_path = File::Spec->catfile($download_dir, $latest_tag . '.tar.gz');
 
-print "Downloading $tarball_url to $tarball_path...\n";
+print 'Downloading ' . $tarball_url . ' to ' . $tarball_path . "...\n";
 my $http_dl = HTTP::Tiny->new();
 my $dl_response = $http_dl->mirror($tarball_url, $tarball_path);
 
-die "Download failed: $dl_response->{status} $dl_response->{reason}" unless $dl_response->{success};
+die 'Download failed: ' . $dl_response->{status} . ' ' . $dl_response->{reason}
+    unless $dl_response->{success};
+
+my $actual_pb_sha256 = Digest::SHA->new(256)->addfile($tarball_path, 'b')->hexdigest;
+if (lc($actual_pb_sha256) ne lc($expected_pb_sha256)) {
+    die 'SHA-256 mismatch for ' . $tarball_path
+        . ': expected ' . $expected_pb_sha256
+        . ', got ' . $actual_pb_sha256 . "\n";
+}
 
 print "Extracting...\n";
-my $cmd = "tar -xzf $tarball_path -C $download_dir";
-system($cmd) == 0 or die "Extraction failed: $!";
+system('tar', '-xzf', $tarball_path, '-C', $download_dir) == 0
+    or die 'Extraction failed: ' . $!;
 
 my $downloaded_root = File::Spec->catdir($download_dir, "protobuf-$version");
 
@@ -528,23 +525,37 @@ print "JIT fetching libcoro into $libcoro_vendor_dir...\n";
 make_path($libcoro_vendor_dir);
 
 my $http = HTTP::Tiny->new();
+my $LIBCORO_COMMIT = '64aba8099a692f4809a11af3b6ea67e18b7d942c';
+my %LIBCORO_SHA256 = (
+    'coro.c'  => '62607d4a9df1abe34806e5b57cb3eb228bb8c6f3b6b8b8b9309c5429a5d9fbea',
+    'coro.h'  => 'ecebd7c52a70ef6cc1acdd28c2cf67521f124de9d63b77d662983d5593e25ccb',
+    'LICENSE' => '8feaa38ed35b6fe70c36ed1aa578e85b79d6c56b3311fc4e11ad65ca36c619e4',
+);
 my @coro_files = ('coro.c', 'coro.h', 'LICENSE');
-my $coro_base_url = 'https://raw.githubusercontent.com/semistrict/libcoro/master/';
+my $coro_base_url = 'https://raw.githubusercontent.com/semistrict/libcoro/' . $LIBCORO_COMMIT . '/';
 
 foreach my $file (@coro_files) {
     my $url = $coro_base_url . $file;
     my $dest_path = File::Spec->catfile($libcoro_vendor_dir, $file);
 
-    print "  Downloading $url -> $dest_path...\n";
+    print '  Downloading ' . $url . ' -> ' . $dest_path . "...\n";
     my $response = $http->get($url);
 
     if ($response->{success}) {
-        open(my $fh, '>', $dest_path) or die "Cannot open for writing: $dest_path: $!";
+        my $actual_sha = sha256_hex($response->{content});
+        my $expected_sha = $LIBCORO_SHA256{$file};
+        if (lc($actual_sha) ne lc($expected_sha)) {
+            die 'SHA-256 mismatch for libcoro ' . $file
+                . ': expected ' . $expected_sha
+                . ', got ' . $actual_sha . "\n";
+        }
+        open(my $fh, '>', $dest_path) or die 'Cannot open for writing: ' . $dest_path . ': ' . $!;
         print $fh $response->{content};
         close($fh);
     } else {
-        warn "WARNING: Failed to download $file from $url: $response->{status} $response->{reason}\n" .
-             "C-level coroutine safety tests will be skipped or fail to compile.\n";
+        warn 'WARNING: Failed to download ' . $file . ' from ' . $url . ': '
+             . $response->{status} . ' ' . $response->{reason} . "\n"
+             . "C-level coroutine safety tests will be skipped or fail to compile.\n";
     }
 }
 

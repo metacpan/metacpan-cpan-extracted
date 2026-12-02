@@ -73,22 +73,6 @@ EOF
 # === Service Client: Google::Cloud::Cloudcontrolspartner::V1::Monitoring::CloudControlsPartnerMonitoringClient ===
 package Google::Cloud::Cloudcontrolspartner::V1::Monitoring::CloudControlsPartnerMonitoringClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Cloudcontrolspartner::V1::Monitoring::CloudControlsPartnerMonitoringClient
-
-Client stub representing the remote C<CloudControlsPartnerMonitoring> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<cloudcontrolspartner.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -149,6 +133,33 @@ Google::Cloud::Cloudcontrolspartner::V1::Monitoring - Compiled Protocol Buffers 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/cloudcontrolspartner/v1/monitoring.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Cloudcontrolspartner::V1::Monitoring::CloudControlsPartnerMonitoringClient
+
+gRPC client stub for C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerMonitoring> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Cloudcontrolspartner::V1::Monitoring::CloudControlsPartnerMonitoringClient->new(
+        target      => 'cloudcontrolspartner.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_violations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerMonitoring.ListViolations>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::Violations::ListViolationsRequest> object (or hashref) and returns a C<Google::Cloud::Cloudcontrolspartner::V1::Violations::ListViolationsResponse> object.
+
+=item * B<get_violation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerMonitoring.GetViolation>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::Violations::GetViolationRequest> object (or hashref) and returns a C<Google::Cloud::Cloudcontrolspartner::V1::Violations::Violation> object.
+
+=back
 
 =head1 SEE ALSO
 

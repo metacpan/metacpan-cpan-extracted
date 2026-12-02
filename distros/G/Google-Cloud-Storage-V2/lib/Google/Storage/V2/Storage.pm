@@ -3548,7 +3548,30 @@ EOF
 # === Message: Google::Storage::V2::Storage::ServiceConstants ===
     # Fields for ServiceConstants
 
-# Enum: ServiceConstants::Values
+# Enum: Google::Storage::V2::Storage::ServiceConstants::Values
+{
+    package Google::Storage::V2::Storage::ServiceConstants::Values;
+    use constant {
+        VALUES_UNSPECIFIED => 0,
+        MAX_READ_CHUNK_BYTES => 2097152,
+        MAX_WRITE_CHUNK_BYTES => 2097152,
+        MAX_OBJECT_SIZE_MB => 5242880,
+        MAX_CUSTOM_METADATA_FIELD_NAME_BYTES => 1024,
+        MAX_CUSTOM_METADATA_FIELD_VALUE_BYTES => 4096,
+        MAX_CUSTOM_METADATA_TOTAL_SIZE_BYTES => 8192,
+        MAX_BUCKET_METADATA_TOTAL_SIZE_BYTES => 20480,
+        MAX_NOTIFICATION_CONFIGS_PER_BUCKET => 100,
+        MAX_LIFECYCLE_RULES_PER_BUCKET => 100,
+        MAX_NOTIFICATION_CUSTOM_ATTRIBUTES => 5,
+        MAX_NOTIFICATION_CUSTOM_ATTRIBUTE_KEY_LENGTH => 256,
+        MAX_NOTIFICATION_CUSTOM_ATTRIBUTE_VALUE_LENGTH => 1024,
+        MAX_LABELS_ENTRIES_COUNT => 64,
+        MAX_LABELS_KEY_VALUE_LENGTH => 63,
+        MAX_LABELS_KEY_VALUE_BYTES => 128,
+        MAX_OBJECT_IDS_PER_DELETE_OBJECTS_REQUEST => 1000,
+        SPLIT_TOKEN_MAX_VALID_DAYS => 14,
+    };
+}
 our $ServiceConstants_VALUES_UNSPECIFIED = 0;
 our $ServiceConstants_MAX_READ_CHUNK_BYTES = 2097152;
 our $ServiceConstants_MAX_WRITE_CHUNK_BYTES = 2097152;
@@ -3712,22 +3735,6 @@ our $ServiceConstants_SPLIT_TOKEN_MAX_VALID_DAYS = 14;
 
 # === Service Client: Google::Storage::V2::Storage::StorageClient ===
 package Google::Storage::V2::Storage::StorageClient;
-
-=pod
-
-=head2 Service Client: Google::Storage::V2::Storage::StorageClient
-
-Client stub representing the remote C<Storage> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<storage.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -4090,11 +4097,152 @@ Google::Storage::V2::Storage - Compiled Protocol Buffers messages for google/sto
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Storage::V2::Storage::StorageClient->new();
+    my $resp   = $client->delete_bucket($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/storage/v2/storage.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Storage::V2::Storage::StorageClient
+
+gRPC client stub for C<google.storage.v2.Storage> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Storage::V2::Storage::StorageClient->new(
+        target      => 'storage.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<delete_bucket>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.DeleteBucket>.
+Accepts a C<Google::Storage::V2::Storage::DeleteBucketRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_bucket>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.GetBucket>.
+Accepts a C<Google::Storage::V2::Storage::GetBucketRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::Bucket> object.
+
+=item * B<create_bucket>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.CreateBucket>.
+Accepts a C<Google::Storage::V2::Storage::CreateBucketRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::Bucket> object.
+
+=item * B<list_buckets>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.ListBuckets>.
+Accepts a C<Google::Storage::V2::Storage::ListBucketsRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::ListBucketsResponse> object.
+
+=item * B<lock_bucket_retention_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.LockBucketRetentionPolicy>.
+Accepts a C<Google::Storage::V2::Storage::LockBucketRetentionPolicyRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::Bucket> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<update_bucket>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.UpdateBucket>.
+Accepts a C<Google::Storage::V2::Storage::UpdateBucketRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::Bucket> object.
+
+=item * B<compose_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.ComposeObject>.
+Accepts a C<Google::Storage::V2::Storage::ComposeObjectRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::Object> object.
+
+=item * B<delete_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.DeleteObject>.
+Accepts a C<Google::Storage::V2::Storage::DeleteObjectRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<restore_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.RestoreObject>.
+Accepts a C<Google::Storage::V2::Storage::RestoreObjectRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::Object> object.
+
+=item * B<cancel_resumable_write>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.CancelResumableWrite>.
+Accepts a C<Google::Storage::V2::Storage::CancelResumableWriteRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::CancelResumableWriteResponse> object.
+
+=item * B<get_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.GetObject>.
+Accepts a C<Google::Storage::V2::Storage::GetObjectRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::Object> object.
+
+=item * B<read_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.ReadObject>.
+Accepts a C<Google::Storage::V2::Storage::ReadObjectRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::ReadObjectResponse> object.
+
+=item * B<bidi_read_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.BidiReadObject>.
+Accepts a C<Google::Storage::V2::Storage::BidiReadObjectRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::BidiReadObjectResponse> object.
+
+=item * B<update_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.UpdateObject>.
+Accepts a C<Google::Storage::V2::Storage::UpdateObjectRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::Object> object.
+
+=item * B<write_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.WriteObject>.
+Accepts a C<Google::Storage::V2::Storage::WriteObjectRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::WriteObjectResponse> object.
+
+=item * B<bidi_write_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.BidiWriteObject>.
+Accepts a C<Google::Storage::V2::Storage::BidiWriteObjectRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::BidiWriteObjectResponse> object.
+
+=item * B<list_objects>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.ListObjects>.
+Accepts a C<Google::Storage::V2::Storage::ListObjectsRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::ListObjectsResponse> object.
+
+=item * B<rewrite_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.RewriteObject>.
+Accepts a C<Google::Storage::V2::Storage::RewriteObjectRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::RewriteResponse> object.
+
+=item * B<start_resumable_write>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.StartResumableWrite>.
+Accepts a C<Google::Storage::V2::Storage::StartResumableWriteRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::StartResumableWriteResponse> object.
+
+=item * B<query_write_status>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.QueryWriteStatus>.
+Accepts a C<Google::Storage::V2::Storage::QueryWriteStatusRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::QueryWriteStatusResponse> object.
+
+=item * B<move_object>( $request | \%args )
+
+Invokes gRPC RPC C<google.storage.v2.Storage.MoveObject>.
+Accepts a C<Google::Storage::V2::Storage::MoveObjectRequest> object (or hashref) and returns a C<Google::Storage::V2::Storage::Object> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -6458,45 +6606,47 @@ Shared constants.
 
 Inherits from L<Protobuf::Message>.
 
-=head3 Enum: ServiceConstants::Values
+=head3 Enum: Google::Storage::V2::Storage::ServiceConstants::Values
+
+Enum values are exposed as constants in C<Google::Storage::V2::Storage::ServiceConstants::Values> (e.g. C<Google::Storage::V2::Storage::ServiceConstants::Values::VALUES_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VALUES_UNSPECIFIED> => C<0>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::VALUES_UNSPECIFIED> => C<0>
 
-=item * C<MAX_READ_CHUNK_BYTES> => C<2097152>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_READ_CHUNK_BYTES> => C<2097152>
 
-=item * C<MAX_WRITE_CHUNK_BYTES> => C<2097152>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_WRITE_CHUNK_BYTES> => C<2097152>
 
-=item * C<MAX_OBJECT_SIZE_MB> => C<5242880>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_OBJECT_SIZE_MB> => C<5242880>
 
-=item * C<MAX_CUSTOM_METADATA_FIELD_NAME_BYTES> => C<1024>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_CUSTOM_METADATA_FIELD_NAME_BYTES> => C<1024>
 
-=item * C<MAX_CUSTOM_METADATA_FIELD_VALUE_BYTES> => C<4096>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_CUSTOM_METADATA_FIELD_VALUE_BYTES> => C<4096>
 
-=item * C<MAX_CUSTOM_METADATA_TOTAL_SIZE_BYTES> => C<8192>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_CUSTOM_METADATA_TOTAL_SIZE_BYTES> => C<8192>
 
-=item * C<MAX_BUCKET_METADATA_TOTAL_SIZE_BYTES> => C<20480>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_BUCKET_METADATA_TOTAL_SIZE_BYTES> => C<20480>
 
-=item * C<MAX_NOTIFICATION_CONFIGS_PER_BUCKET> => C<100>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_NOTIFICATION_CONFIGS_PER_BUCKET> => C<100>
 
-=item * C<MAX_LIFECYCLE_RULES_PER_BUCKET> => C<100>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_LIFECYCLE_RULES_PER_BUCKET> => C<100>
 
-=item * C<MAX_NOTIFICATION_CUSTOM_ATTRIBUTES> => C<5>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_NOTIFICATION_CUSTOM_ATTRIBUTES> => C<5>
 
-=item * C<MAX_NOTIFICATION_CUSTOM_ATTRIBUTE_KEY_LENGTH> => C<256>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_NOTIFICATION_CUSTOM_ATTRIBUTE_KEY_LENGTH> => C<256>
 
-=item * C<MAX_NOTIFICATION_CUSTOM_ATTRIBUTE_VALUE_LENGTH> => C<1024>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_NOTIFICATION_CUSTOM_ATTRIBUTE_VALUE_LENGTH> => C<1024>
 
-=item * C<MAX_LABELS_ENTRIES_COUNT> => C<64>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_LABELS_ENTRIES_COUNT> => C<64>
 
-=item * C<MAX_LABELS_KEY_VALUE_LENGTH> => C<63>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_LABELS_KEY_VALUE_LENGTH> => C<63>
 
-=item * C<MAX_LABELS_KEY_VALUE_BYTES> => C<128>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_LABELS_KEY_VALUE_BYTES> => C<128>
 
-=item * C<MAX_OBJECT_IDS_PER_DELETE_OBJECTS_REQUEST> => C<1000>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::MAX_OBJECT_IDS_PER_DELETE_OBJECTS_REQUEST> => C<1000>
 
-=item * C<SPLIT_TOKEN_MAX_VALID_DAYS> => C<14>
+=item * C<Google::Storage::V2::Storage::ServiceConstants::Values::SPLIT_TOKEN_MAX_VALID_DAYS> => C<14>
 
 =back
 

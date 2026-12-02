@@ -3,7 +3,9 @@ abstract: 'Merge and manage configuration data from different sources'
 author:
   - 'Nigel Horne <njh@nigelhorne.com>'
 build_requires:
+  Errno: '0'
   ExtUtils::MakeMaker: '0'
+  Fcntl: '0'
   File::Glob: '0'
   File::Path: '0'
   File::stat: '0'
@@ -69,5 +71,5 @@ resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Config-Abstraction
   homepage: https://metacpan.org/pod/Config::Abstraction
   repository: git://github.com/nigelhorne/Config-Abstraction.git
-version: '0.43'
+version: '0.44'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

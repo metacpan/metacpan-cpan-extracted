@@ -11,13 +11,13 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Kms::V1::Resources;
-use Google::Cloud::Kms::V1::EkmService;
 use Google::Cloud::Kms::V1::AutokeyAdmin;
-use Google::Cloud::Kms::V1::HsmManagement;
 use Google::Cloud::Kms::V1::Autokey;
+use Google::Cloud::Kms::V1::EkmService;
+use Google::Cloud::Kms::V1::HsmManagement;
 use Google::Cloud::Kms::V1::Service;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

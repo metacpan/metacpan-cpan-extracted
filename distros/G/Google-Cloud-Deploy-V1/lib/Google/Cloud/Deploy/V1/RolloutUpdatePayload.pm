@@ -102,7 +102,26 @@ EOF
     # Field: type Type: 14 (.google.cloud.deploy.v1.Type)
     # Field: rollout_update_type Type: 14 (.google.cloud.deploy.v1.RolloutUpdateEvent.RolloutUpdateType)
 
-# Enum: RolloutUpdateEvent::RolloutUpdateType
+# Enum: Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType
+{
+    package Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType;
+    use constant {
+        ROLLOUT_UPDATE_TYPE_UNSPECIFIED => 0,
+        PENDING => 1,
+        PENDING_RELEASE => 2,
+        IN_PROGRESS => 3,
+        CANCELLING => 4,
+        CANCELLED => 5,
+        HALTED => 6,
+        SUCCEEDED => 7,
+        FAILED => 8,
+        APPROVAL_REQUIRED => 9,
+        APPROVED => 10,
+        REJECTED => 11,
+        ADVANCE_REQUIRED => 12,
+        ADVANCED => 13,
+    };
+}
 our $RolloutUpdateEvent_ROLLOUT_UPDATE_TYPE_UNSPECIFIED = 0;
 our $RolloutUpdateEvent_PENDING = 1;
 our $RolloutUpdateEvent_PENDING_RELEASE = 2;
@@ -220,37 +239,39 @@ The type of the rollout update.
 
 =back
 
-=head3 Enum: RolloutUpdateEvent::RolloutUpdateType
+=head3 Enum: Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType
+
+Enum values are exposed as constants in C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType> (e.g. C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::ROLLOUT_UPDATE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLLOUT_UPDATE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::ROLLOUT_UPDATE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::PENDING> => C<1>
 
-=item * C<PENDING_RELEASE> => C<2>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::PENDING_RELEASE> => C<2>
 
-=item * C<IN_PROGRESS> => C<3>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::IN_PROGRESS> => C<3>
 
-=item * C<CANCELLING> => C<4>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::CANCELLING> => C<4>
 
-=item * C<CANCELLED> => C<5>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::CANCELLED> => C<5>
 
-=item * C<HALTED> => C<6>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::HALTED> => C<6>
 
-=item * C<SUCCEEDED> => C<7>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::SUCCEEDED> => C<7>
 
-=item * C<FAILED> => C<8>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::FAILED> => C<8>
 
-=item * C<APPROVAL_REQUIRED> => C<9>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::APPROVAL_REQUIRED> => C<9>
 
-=item * C<APPROVED> => C<10>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::APPROVED> => C<10>
 
-=item * C<REJECTED> => C<11>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::REJECTED> => C<11>
 
-=item * C<ADVANCE_REQUIRED> => C<12>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::ADVANCE_REQUIRED> => C<12>
 
-=item * C<ADVANCED> => C<13>
+=item * C<Google::Cloud::Deploy::V1::RolloutUpdatePayload::RolloutUpdateEvent::RolloutUpdateType::ADVANCED> => C<13>
 
 =back
 

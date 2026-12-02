@@ -24,8 +24,10 @@ lib/RxPerl/Test.pm
 lib/RxPerl/Utils.pm
 minil.toml
 t/finalize.t
+t/former-bugs.t
 t/marble.t
 t/promises.t
+t/share.t
 t/simple.t
 t/subject_order.t
 META.yml

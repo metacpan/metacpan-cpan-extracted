@@ -516,7 +516,18 @@ EOF
     # Field: principal_info Type: 11 (.google.cloud.beyondcorp.appconnectors.v1.AppConnector.PrincipalInfo)
     # Field: resource_info Type: 11 (.google.cloud.beyondcorp.appconnectors.v1.ResourceInfo)
 
-# Enum: AppConnector::State
+# Enum: Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnector::State
+{
+    package Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnector::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        CREATED => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        DOWN => 5,
+    };
+}
 our $AppConnector_STATE_UNSPECIFIED = 0;
 our $AppConnector_CREATING = 1;
 our $AppConnector_CREATED = 2;
@@ -536,22 +547,6 @@ our $AppConnector_DOWN = 5;
 
 # === Service Client: Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnectorsServiceClient ===
 package Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnectorsServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnectorsServiceClient
-
-Client stub representing the remote C<AppConnectorsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<beyondcorp.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -694,11 +689,67 @@ Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService - Compiled Pr
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnectorsServiceClient->new();
+    my $resp   = $client->list_app_connectors($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/beyondcorp/appconnectors/v1/app_connectors_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnectorsServiceClient
+
+gRPC client stub for C<google.cloud.beyondcorp.appconnectors.v1.AppConnectorsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnectorsServiceClient->new(
+        target      => 'beyondcorp.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_app_connectors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnectors.v1.AppConnectorsService.ListAppConnectors>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::ListAppConnectorsRequest> object (or hashref) and returns a C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::ListAppConnectorsResponse> object.
+
+=item * B<get_app_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnectors.v1.AppConnectorsService.GetAppConnector>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::GetAppConnectorRequest> object (or hashref) and returns a C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnector> object.
+
+=item * B<create_app_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnectors.v1.AppConnectorsService.CreateAppConnector>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::CreateAppConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_app_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnectors.v1.AppConnectorsService.UpdateAppConnector>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::UpdateAppConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_app_connector>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnectors.v1.AppConnectorsService.DeleteAppConnector>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::DeleteAppConnectorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<resolve_instance_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnectors.v1.AppConnectorsService.ResolveInstanceConfig>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::ResolveInstanceConfigRequest> object (or hashref) and returns a C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::ResolveInstanceConfigResponse> object.
+
+=item * B<report_status>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appconnectors.v1.AppConnectorsService.ReportStatus>.
+Accepts a C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::ReportStatusRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1122,21 +1173,23 @@ Optional. Resource info of the connector.
 
 =back
 
-=head3 Enum: AppConnector::State
+=head3 Enum: Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnector::State
+
+Enum values are exposed as constants in C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnector::State> (e.g. C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnector::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnector::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnector::State::CREATING> => C<1>
 
-=item * C<CREATED> => C<2>
+=item * C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnector::State::CREATED> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnector::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnector::State::DELETING> => C<4>
 
-=item * C<DOWN> => C<5>
+=item * C<Google::Cloud::Beyondcorp::Appconnectors::V1::AppConnectorsService::AppConnector::State::DOWN> => C<5>
 
 =back
 

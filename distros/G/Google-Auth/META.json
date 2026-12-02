@@ -64,6 +64,6 @@
          "web" : "https://github.com/GoogleCloudPlatform/google-auth-library-perl"
       }
    },
-   "version" : "0.15",
+   "version" : "0.151",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

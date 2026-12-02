@@ -4,26 +4,35 @@ use warnings;
 use App::Saisons ();
 use JSON::PP ();
 use POSIX qw();
+use File::Spec ();
 use App::Saisons::Launcher ();
+use App::Saisons::Transfer ();
 sub new { bless {}, shift }
 sub name      { 'Codex' }
+sub key       { 'codex' }
 sub tag       { "\x{2601} Cdx" }
 sub tag_color { 'bold cyan' }
 sub find_sessions {
     my ($self) = @_;
-    my $root = $ENV{CODEX_HOME} // "$ENV{HOME}/.codex";
-    my $sessions_dir = "$root/sessions";
+    my $sessions_dir = _sessions_dir();
     return () unless -d $sessions_dir;
     my @files = _find_session_files($sessions_dir);
     my @sessions;
     for my $file (@files) {
-        my $s = _parse_session($file, $self) or next;
+        my ($s) = App::Saisons::cached_parse($file, sub { _parse_session($file, $self) });
+        next unless $s;
         push @sessions, $s;
     }
     return @sessions;
 }
 sub running {
-    return ();
+    my %running;
+    for my $args (`ps -eo args 2>/dev/null`) {
+        next unless $args =~ /\bcodex\s+resume\s+(\S+)/;
+        my ($id) = $1 =~ /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.jsonl)?$/i;
+        $running{$id} = 1 if $id;
+    }
+    return %running;
 }
 sub launch {
     my ($self, $sessions, $launcher) = @_;
@@ -41,7 +50,7 @@ sub load_messages {
     my @messages;
     open my $fh, '<:utf8', $session->{_file} or return @messages;
     while (my $line = <$fh>) {
-        my $obj     = eval { JSON::PP::decode_json($line) } or next;
+        my $obj     = eval { App::Saisons::decode_json_line($line) } or next;
         my $type    = $obj->{type}    // '';
         my $payload = $obj->{payload} // {};
         if ($type eq 'event_msg' && ($payload->{type} // '') eq 'user_message') {
@@ -99,7 +108,7 @@ sub _parse_session {
     open my $fh, '<:utf8', $file or return undef;
     my ($id, $cwd, $title);
     while (my $line = <$fh>) {
-        my $obj = eval { JSON::PP::decode_json($line) } or next;
+        my $obj = eval { App::Saisons::decode_json_line($line) } or next;
         my $type    = $obj->{type}    // '';
         my $payload = $obj->{payload} // {};
         if ($type eq 'session_meta') {
@@ -136,7 +145,31 @@ sub _extract_text {
     my ($content) = @_;
     return '' unless defined $content;
     return $content unless ref $content;
-    return join '', map { ref $_ eq 'HASH' && ($_->{type}//'') eq 'text' ? $_->{text} : '' }
+    # assistant replies are output_text blocks; older sessions used text
+    return join '', map { ref $_ eq 'HASH' && ($_->{type}//'') =~ /^(?:output_)?text$/ ? $_->{text} : '' }
                     ref $content eq 'ARRAY' ? @$content : ();
+}
+sub _sessions_dir { ($ENV{CODEX_HOME} // "$ENV{HOME}/.codex") . "/sessions" }
+# Session files keep their place under sessions/ (date folders, archive).
+sub export_sessions {
+    my ($self, $sessions, $dir) = @_;
+    my $root = _sessions_dir();
+    return map {
+        my $rel = File::Spec->abs2rel($_->{_file}, $root);
+        App::Saisons::Transfer::copy_file($_->{_file}, "$dir/$rel");
+        App::Saisons::Transfer::entry($_, file => $rel);
+    } @$sessions;
+}
+sub import_sessions {
+    my ($self, $entries, $dir, $map) = @_;
+    my $rewrite = App::Saisons::Transfer::json_path_rewriter($map, "cwd");
+    return App::Saisons::Transfer::import_each($entries, sub {
+        my ($e) = @_;
+        my $rel = App::Saisons::Transfer::safe_rel($e->{file});
+        my $dst = _sessions_dir() . "/$rel";
+        return "exists" if -e $dst;
+        App::Saisons::Transfer::copy_file("$dir/$rel", $dst, rewrite => $rewrite);
+        return "imported";
+    });
 }
 1;

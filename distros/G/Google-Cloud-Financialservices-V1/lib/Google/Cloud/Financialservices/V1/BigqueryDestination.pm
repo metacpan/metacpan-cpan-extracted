@@ -71,7 +71,15 @@ EOF
     # Field: table_uri Type: 9 ()
     # Field: write_disposition Type: 14 (.google.cloud.financialservices.v1.BigQueryDestination.WriteDisposition)
 
-# Enum: BigQueryDestination::WriteDisposition
+# Enum: Google::Cloud::Financialservices::V1::BigqueryDestination::BigQueryDestination::WriteDisposition
+{
+    package Google::Cloud::Financialservices::V1::BigqueryDestination::BigQueryDestination::WriteDisposition;
+    use constant {
+        WRITE_DISPOSITION_UNSPECIFIED => 0,
+        WRITE_EMPTY => 1,
+        WRITE_TRUNCATE => 2,
+    };
+}
 our $BigQueryDestination_WRITE_DISPOSITION_UNSPECIFIED = 0;
 our $BigQueryDestination_WRITE_EMPTY = 1;
 our $BigQueryDestination_WRITE_TRUNCATE = 2;
@@ -142,15 +150,17 @@ exists and contains data.
 
 =back
 
-=head3 Enum: BigQueryDestination::WriteDisposition
+=head3 Enum: Google::Cloud::Financialservices::V1::BigqueryDestination::BigQueryDestination::WriteDisposition
+
+Enum values are exposed as constants in C<Google::Cloud::Financialservices::V1::BigqueryDestination::BigQueryDestination::WriteDisposition> (e.g. C<Google::Cloud::Financialservices::V1::BigqueryDestination::BigQueryDestination::WriteDisposition::WRITE_DISPOSITION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<WRITE_DISPOSITION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Financialservices::V1::BigqueryDestination::BigQueryDestination::WriteDisposition::WRITE_DISPOSITION_UNSPECIFIED> => C<0>
 
-=item * C<WRITE_EMPTY> => C<1>
+=item * C<Google::Cloud::Financialservices::V1::BigqueryDestination::BigQueryDestination::WriteDisposition::WRITE_EMPTY> => C<1>
 
-=item * C<WRITE_TRUNCATE> => C<2>
+=item * C<Google::Cloud::Financialservices::V1::BigqueryDestination::BigQueryDestination::WriteDisposition::WRITE_TRUNCATE> => C<2>
 
 =back
 

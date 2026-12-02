@@ -601,7 +601,16 @@ EOF
     # Field: satisfies_pzs Type: 8 ()
     # Field: tls_config Type: 11 (.google.cloud.managedkafka.v1.TlsConfig)
 
-# Enum: Cluster::State
+# Enum: Google::Cloud::Managedkafka::V1::Resources::Cluster::State
+{
+    package Google::Cloud::Managedkafka::V1::Resources::Cluster::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+    };
+}
 our $Cluster_STATE_UNSPECIFIED = 0;
 our $Cluster_CREATING = 1;
 our $Cluster_ACTIVE = 2;
@@ -616,7 +625,15 @@ our $Cluster_DELETING = 3;
     # Fields for RebalanceConfig
     # Field: mode Type: 14 (.google.cloud.managedkafka.v1.RebalanceConfig.Mode)
 
-# Enum: RebalanceConfig::Mode
+# Enum: Google::Cloud::Managedkafka::V1::Resources::RebalanceConfig::Mode
+{
+    package Google::Cloud::Managedkafka::V1::Resources::RebalanceConfig::Mode;
+    use constant {
+        MODE_UNSPECIFIED => 0,
+        NO_REBALANCE => 1,
+        AUTO_REBALANCE_ON_SCALE_UP => 2,
+    };
+}
 our $RebalanceConfig_MODE_UNSPECIFIED = 0;
 our $RebalanceConfig_NO_REBALANCE = 1;
 our $RebalanceConfig_AUTO_REBALANCE_ON_SCALE_UP = 2;
@@ -686,7 +703,16 @@ our $RebalanceConfig_AUTO_REBALANCE_ON_SCALE_UP = 2;
     # Field: state Type: 14 (.google.cloud.managedkafka.v1.ConnectCluster.State)
     # Field: config Type: 11 (.google.cloud.managedkafka.v1.ConnectCluster.ConfigEntry)
 
-# Enum: ConnectCluster::State
+# Enum: Google::Cloud::Managedkafka::V1::Resources::ConnectCluster::State
+{
+    package Google::Cloud::Managedkafka::V1::Resources::ConnectCluster::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+    };
+}
 our $ConnectCluster_STATE_UNSPECIFIED = 0;
 our $ConnectCluster_CREATING = 1;
 our $ConnectCluster_ACTIVE = 2;
@@ -714,7 +740,19 @@ our $ConnectCluster_DELETING = 3;
     # Field: configs Type: 11 (.google.cloud.managedkafka.v1.Connector.ConfigsEntry)
     # Field: state Type: 14 (.google.cloud.managedkafka.v1.Connector.State)
 
-# Enum: Connector::State
+# Enum: Google::Cloud::Managedkafka::V1::Resources::Connector::State
+{
+    package Google::Cloud::Managedkafka::V1::Resources::Connector::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        UNASSIGNED => 1,
+        RUNNING => 2,
+        PAUSED => 3,
+        FAILED => 4,
+        RESTARTING => 5,
+        STOPPED => 6,
+    };
+}
 our $Connector_STATE_UNSPECIFIED = 0;
 our $Connector_UNASSIGNED = 1;
 our $Connector_RUNNING = 2;
@@ -863,17 +901,19 @@ Optional. TLS configuration for the Kafka cluster.
 
 =back
 
-=head3 Enum: Cluster::State
+=head3 Enum: Google::Cloud::Managedkafka::V1::Resources::Cluster::State
+
+Enum values are exposed as constants in C<Google::Cloud::Managedkafka::V1::Resources::Cluster::State> (e.g. C<Google::Cloud::Managedkafka::V1::Resources::Cluster::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::Cluster::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::Cluster::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::Cluster::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::Cluster::State::DELETING> => C<3>
 
 =back
 
@@ -922,15 +962,17 @@ When not specified, defaults to `NO_REBALANCE`.
 
 =back
 
-=head3 Enum: RebalanceConfig::Mode
+=head3 Enum: Google::Cloud::Managedkafka::V1::Resources::RebalanceConfig::Mode
+
+Enum values are exposed as constants in C<Google::Cloud::Managedkafka::V1::Resources::RebalanceConfig::Mode> (e.g. C<Google::Cloud::Managedkafka::V1::Resources::RebalanceConfig::Mode::MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::RebalanceConfig::Mode::MODE_UNSPECIFIED> => C<0>
 
-=item * C<NO_REBALANCE> => C<1>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::RebalanceConfig::Mode::NO_REBALANCE> => C<1>
 
-=item * C<AUTO_REBALANCE_ON_SCALE_UP> => C<2>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::RebalanceConfig::Mode::AUTO_REBALANCE_ON_SCALE_UP> => C<2>
 
 =back
 
@@ -1306,17 +1348,19 @@ example: `exactly.once.source.support`.
 
 =back
 
-=head3 Enum: ConnectCluster::State
+=head3 Enum: Google::Cloud::Managedkafka::V1::Resources::ConnectCluster::State
+
+Enum values are exposed as constants in C<Google::Cloud::Managedkafka::V1::Resources::ConnectCluster::State> (e.g. C<Google::Cloud::Managedkafka::V1::Resources::ConnectCluster::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::ConnectCluster::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::ConnectCluster::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::ConnectCluster::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::ConnectCluster::State::DELETING> => C<3>
 
 =back
 
@@ -1457,23 +1501,25 @@ Output only. The current state of the connector.
 
 =back
 
-=head3 Enum: Connector::State
+=head3 Enum: Google::Cloud::Managedkafka::V1::Resources::Connector::State
+
+Enum values are exposed as constants in C<Google::Cloud::Managedkafka::V1::Resources::Connector::State> (e.g. C<Google::Cloud::Managedkafka::V1::Resources::Connector::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::Connector::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<UNASSIGNED> => C<1>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::Connector::State::UNASSIGNED> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::Connector::State::RUNNING> => C<2>
 
-=item * C<PAUSED> => C<3>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::Connector::State::PAUSED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::Connector::State::FAILED> => C<4>
 
-=item * C<RESTARTING> => C<5>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::Connector::State::RESTARTING> => C<5>
 
-=item * C<STOPPED> => C<6>
+=item * C<Google::Cloud::Managedkafka::V1::Resources::Connector::State::STOPPED> => C<6>
 
 =back
 

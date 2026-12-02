@@ -421,7 +421,17 @@ EOF
     # Field: config Type: 11 (.google.cloud.policysimulator.v1.ReplayConfig)
     # Field: results_summary Type: 11 (.google.cloud.policysimulator.v1.Replay.ResultsSummary)
 
-# Enum: Replay::State
+# Enum: Google::Cloud::Policysimulator::V1::Simulator::Replay::State
+{
+    package Google::Cloud::Policysimulator::V1::Simulator::Replay::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PENDING => 1,
+        RUNNING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+    };
+}
 our $Replay_STATE_UNSPECIFIED = 0;
 our $Replay_PENDING = 1;
 our $Replay_RUNNING = 2;
@@ -466,7 +476,14 @@ our $Replay_FAILED = 4;
     # Field: policy_overlay Type: 11 (.google.cloud.policysimulator.v1.ReplayConfig.PolicyOverlayEntry)
     # Field: log_source Type: 14 (.google.cloud.policysimulator.v1.ReplayConfig.LogSource)
 
-# Enum: ReplayConfig::LogSource
+# Enum: Google::Cloud::Policysimulator::V1::Simulator::ReplayConfig::LogSource
+{
+    package Google::Cloud::Policysimulator::V1::Simulator::ReplayConfig::LogSource;
+    use constant {
+        LOG_SOURCE_UNSPECIFIED => 0,
+        RECENT_ACCESSES => 1,
+    };
+}
 our $ReplayConfig_LOG_SOURCE_UNSPECIFIED = 0;
 our $ReplayConfig_RECENT_ACCESSES = 1;
 
@@ -480,7 +497,19 @@ our $ReplayConfig_RECENT_ACCESSES = 1;
     # Field: simulated Type: 11 (.google.cloud.policysimulator.v1.ExplainedAccess)
     # Field: access_change Type: 14 (.google.cloud.policysimulator.v1.AccessStateDiff.AccessChangeType)
 
-# Enum: AccessStateDiff::AccessChangeType
+# Enum: Google::Cloud::Policysimulator::V1::Simulator::AccessStateDiff::AccessChangeType
+{
+    package Google::Cloud::Policysimulator::V1::Simulator::AccessStateDiff::AccessChangeType;
+    use constant {
+        ACCESS_CHANGE_TYPE_UNSPECIFIED => 0,
+        NO_CHANGE => 1,
+        UNKNOWN_CHANGE => 2,
+        ACCESS_REVOKED => 3,
+        ACCESS_GAINED => 4,
+        ACCESS_MAYBE_REVOKED => 5,
+        ACCESS_MAYBE_GAINED => 6,
+    };
+}
 our $AccessStateDiff_ACCESS_CHANGE_TYPE_UNSPECIFIED = 0;
 our $AccessStateDiff_NO_CHANGE = 1;
 our $AccessStateDiff_UNKNOWN_CHANGE = 2;
@@ -497,22 +526,6 @@ our $AccessStateDiff_ACCESS_MAYBE_GAINED = 6;
 
 # === Service Client: Google::Cloud::Policysimulator::V1::Simulator::SimulatorClient ===
 package Google::Cloud::Policysimulator::V1::Simulator::SimulatorClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Policysimulator::V1::Simulator::SimulatorClient
-
-Client stub representing the remote C<Simulator> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<policysimulator.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -603,11 +616,47 @@ Google::Cloud::Policysimulator::V1::Simulator - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Policysimulator::V1::Simulator::SimulatorClient->new();
+    my $resp   = $client->get_replay($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/policysimulator/v1/simulator.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Policysimulator::V1::Simulator::SimulatorClient
+
+gRPC client stub for C<google.cloud.policysimulator.v1.Simulator> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Policysimulator::V1::Simulator::SimulatorClient->new(
+        target      => 'policysimulator.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_replay>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.policysimulator.v1.Simulator.GetReplay>.
+Accepts a C<Google::Cloud::Policysimulator::V1::Simulator::GetReplayRequest> object (or hashref) and returns a C<Google::Cloud::Policysimulator::V1::Simulator::Replay> object.
+
+=item * B<create_replay>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.policysimulator.v1.Simulator.CreateReplay>.
+Accepts a C<Google::Cloud::Policysimulator::V1::Simulator::CreateReplayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_replay_results>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.policysimulator.v1.Simulator.ListReplayResults>.
+Accepts a C<Google::Cloud::Policysimulator::V1::Simulator::ListReplayResultsRequest> object (or hashref) and returns a C<Google::Cloud::Policysimulator::V1::Simulator::ListReplayResultsResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -655,19 +704,21 @@ Output only. Summary statistics about the replayed log entries.
 
 =back
 
-=head3 Enum: Replay::State
+=head3 Enum: Google::Cloud::Policysimulator::V1::Simulator::Replay::State
+
+Enum values are exposed as constants in C<Google::Cloud::Policysimulator::V1::Simulator::Replay::State> (e.g. C<Google::Cloud::Policysimulator::V1::Simulator::Replay::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::Replay::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::Replay::State::PENDING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::Replay::State::RUNNING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::Replay::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::Replay::State::FAILED> => C<4>
 
 =back
 
@@ -926,13 +977,15 @@ The logs to use as input for the
 
 =back
 
-=head3 Enum: ReplayConfig::LogSource
+=head3 Enum: Google::Cloud::Policysimulator::V1::Simulator::ReplayConfig::LogSource
+
+Enum values are exposed as constants in C<Google::Cloud::Policysimulator::V1::Simulator::ReplayConfig::LogSource> (e.g. C<Google::Cloud::Policysimulator::V1::Simulator::ReplayConfig::LogSource::LOG_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<LOG_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::ReplayConfig::LogSource::LOG_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<RECENT_ACCESSES> => C<1>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::ReplayConfig::LogSource::RECENT_ACCESSES> => C<1>
 
 =back
 
@@ -1002,23 +1055,25 @@ between the current (baseline) policies and proposed (simulated) policies.
 
 =back
 
-=head3 Enum: AccessStateDiff::AccessChangeType
+=head3 Enum: Google::Cloud::Policysimulator::V1::Simulator::AccessStateDiff::AccessChangeType
+
+Enum values are exposed as constants in C<Google::Cloud::Policysimulator::V1::Simulator::AccessStateDiff::AccessChangeType> (e.g. C<Google::Cloud::Policysimulator::V1::Simulator::AccessStateDiff::AccessChangeType::ACCESS_CHANGE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCESS_CHANGE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::AccessStateDiff::AccessChangeType::ACCESS_CHANGE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NO_CHANGE> => C<1>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::AccessStateDiff::AccessChangeType::NO_CHANGE> => C<1>
 
-=item * C<UNKNOWN_CHANGE> => C<2>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::AccessStateDiff::AccessChangeType::UNKNOWN_CHANGE> => C<2>
 
-=item * C<ACCESS_REVOKED> => C<3>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::AccessStateDiff::AccessChangeType::ACCESS_REVOKED> => C<3>
 
-=item * C<ACCESS_GAINED> => C<4>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::AccessStateDiff::AccessChangeType::ACCESS_GAINED> => C<4>
 
-=item * C<ACCESS_MAYBE_REVOKED> => C<5>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::AccessStateDiff::AccessChangeType::ACCESS_MAYBE_REVOKED> => C<5>
 
-=item * C<ACCESS_MAYBE_GAINED> => C<6>
+=item * C<Google::Cloud::Policysimulator::V1::Simulator::AccessStateDiff::AccessChangeType::ACCESS_MAYBE_GAINED> => C<6>
 
 =back
 

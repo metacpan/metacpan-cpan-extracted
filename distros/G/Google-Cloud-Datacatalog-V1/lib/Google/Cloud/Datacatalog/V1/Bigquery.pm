@@ -86,7 +86,14 @@ EOF
     # Field: cloud_sql Type: 11 (.google.cloud.datacatalog.v1.CloudSqlBigQueryConnectionSpec)
     # Field: has_credential Type: 8 ()
 
-# Enum: BigQueryConnectionSpec::ConnectionType
+# Enum: Google::Cloud::Datacatalog::V1::Bigquery::BigQueryConnectionSpec::ConnectionType
+{
+    package Google::Cloud::Datacatalog::V1::Bigquery::BigQueryConnectionSpec::ConnectionType;
+    use constant {
+        CONNECTION_TYPE_UNSPECIFIED => 0,
+        CLOUD_SQL => 1,
+    };
+}
 our $BigQueryConnectionSpec_CONNECTION_TYPE_UNSPECIFIED = 0;
 our $BigQueryConnectionSpec_CLOUD_SQL = 1;
 
@@ -96,7 +103,15 @@ our $BigQueryConnectionSpec_CLOUD_SQL = 1;
     # Field: database Type: 9 ()
     # Field: type Type: 14 (.google.cloud.datacatalog.v1.CloudSqlBigQueryConnectionSpec.DatabaseType)
 
-# Enum: CloudSqlBigQueryConnectionSpec::DatabaseType
+# Enum: Google::Cloud::Datacatalog::V1::Bigquery::CloudSqlBigQueryConnectionSpec::DatabaseType
+{
+    package Google::Cloud::Datacatalog::V1::Bigquery::CloudSqlBigQueryConnectionSpec::DatabaseType;
+    use constant {
+        DATABASE_TYPE_UNSPECIFIED => 0,
+        POSTGRES => 1,
+        MYSQL => 2,
+    };
+}
 our $CloudSqlBigQueryConnectionSpec_DATABASE_TYPE_UNSPECIFIED = 0;
 our $CloudSqlBigQueryConnectionSpec_POSTGRES = 1;
 our $CloudSqlBigQueryConnectionSpec_MYSQL = 2;
@@ -174,13 +189,15 @@ otherwise.
 
 =back
 
-=head3 Enum: BigQueryConnectionSpec::ConnectionType
+=head3 Enum: Google::Cloud::Datacatalog::V1::Bigquery::BigQueryConnectionSpec::ConnectionType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Bigquery::BigQueryConnectionSpec::ConnectionType> (e.g. C<Google::Cloud::Datacatalog::V1::Bigquery::BigQueryConnectionSpec::ConnectionType::CONNECTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Bigquery::BigQueryConnectionSpec::ConnectionType::CONNECTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CLOUD_SQL> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Bigquery::BigQueryConnectionSpec::ConnectionType::CLOUD_SQL> => C<1>
 
 =back
 
@@ -214,15 +231,17 @@ Type of the Cloud SQL database.
 
 =back
 
-=head3 Enum: CloudSqlBigQueryConnectionSpec::DatabaseType
+=head3 Enum: Google::Cloud::Datacatalog::V1::Bigquery::CloudSqlBigQueryConnectionSpec::DatabaseType
+
+Enum values are exposed as constants in C<Google::Cloud::Datacatalog::V1::Bigquery::CloudSqlBigQueryConnectionSpec::DatabaseType> (e.g. C<Google::Cloud::Datacatalog::V1::Bigquery::CloudSqlBigQueryConnectionSpec::DatabaseType::DATABASE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABASE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Datacatalog::V1::Bigquery::CloudSqlBigQueryConnectionSpec::DatabaseType::DATABASE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<POSTGRES> => C<1>
+=item * C<Google::Cloud::Datacatalog::V1::Bigquery::CloudSqlBigQueryConnectionSpec::DatabaseType::POSTGRES> => C<1>
 
-=item * C<MYSQL> => C<2>
+=item * C<Google::Cloud::Datacatalog::V1::Bigquery::CloudSqlBigQueryConnectionSpec::DatabaseType::MYSQL> => C<2>
 
 =back
 

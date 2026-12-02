@@ -60,7 +60,16 @@ EOF
     # Fields for NetworkSettings
     # Field: ingress_traffic_allowed Type: 14 (.google.appengine.v1.NetworkSettings.IngressTrafficAllowed)
 
-# Enum: NetworkSettings::IngressTrafficAllowed
+# Enum: Google::Appengine::V1::NetworkSettings::NetworkSettings::IngressTrafficAllowed
+{
+    package Google::Appengine::V1::NetworkSettings::NetworkSettings::IngressTrafficAllowed;
+    use constant {
+        INGRESS_TRAFFIC_ALLOWED_UNSPECIFIED => 0,
+        INGRESS_TRAFFIC_ALLOWED_ALL => 1,
+        INGRESS_TRAFFIC_ALLOWED_INTERNAL_ONLY => 2,
+        INGRESS_TRAFFIC_ALLOWED_INTERNAL_AND_LB => 3,
+    };
+}
 our $NetworkSettings_INGRESS_TRAFFIC_ALLOWED_UNSPECIFIED = 0;
 our $NetworkSettings_INGRESS_TRAFFIC_ALLOWED_ALL = 1;
 our $NetworkSettings_INGRESS_TRAFFIC_ALLOWED_INTERNAL_ONLY = 2;
@@ -121,17 +130,19 @@ The ingress settings for version or service.
 
 =back
 
-=head3 Enum: NetworkSettings::IngressTrafficAllowed
+=head3 Enum: Google::Appengine::V1::NetworkSettings::NetworkSettings::IngressTrafficAllowed
+
+Enum values are exposed as constants in C<Google::Appengine::V1::NetworkSettings::NetworkSettings::IngressTrafficAllowed> (e.g. C<Google::Appengine::V1::NetworkSettings::NetworkSettings::IngressTrafficAllowed::INGRESS_TRAFFIC_ALLOWED_UNSPECIFIED>).
 
 =over 4
 
-=item * C<INGRESS_TRAFFIC_ALLOWED_UNSPECIFIED> => C<0>
+=item * C<Google::Appengine::V1::NetworkSettings::NetworkSettings::IngressTrafficAllowed::INGRESS_TRAFFIC_ALLOWED_UNSPECIFIED> => C<0>
 
-=item * C<INGRESS_TRAFFIC_ALLOWED_ALL> => C<1>
+=item * C<Google::Appengine::V1::NetworkSettings::NetworkSettings::IngressTrafficAllowed::INGRESS_TRAFFIC_ALLOWED_ALL> => C<1>
 
-=item * C<INGRESS_TRAFFIC_ALLOWED_INTERNAL_ONLY> => C<2>
+=item * C<Google::Appengine::V1::NetworkSettings::NetworkSettings::IngressTrafficAllowed::INGRESS_TRAFFIC_ALLOWED_INTERNAL_ONLY> => C<2>
 
-=item * C<INGRESS_TRAFFIC_ALLOWED_INTERNAL_AND_LB> => C<3>
+=item * C<Google::Appengine::V1::NetworkSettings::NetworkSettings::IngressTrafficAllowed::INGRESS_TRAFFIC_ALLOWED_INTERNAL_AND_LB> => C<3>
 
 =back
 

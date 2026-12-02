@@ -53,6 +53,15 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Actions::Sdk::V2::Conversation::Link::UrlHint ===
+{
+    package Google::Actions::Sdk::V2::Conversation::Link::UrlHint;
+    use constant {
+        LINK_UNSPECIFIED => 0,
+        AMP => 1,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Actions::Sdk::V2::Conversation::Link::Link ===
@@ -99,6 +108,20 @@ Google::Actions::Sdk::V2::Conversation::Link - Compiled Protocol Buffers message
 Auto-generated L<Protobuf> message classes compiled from C<google/actions/sdk/v2/conversation/prompt/content/link.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Actions::Sdk::V2::Conversation::Link::UrlHint
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Conversation::Link::UrlHint> (e.g. C<Google::Actions::Sdk::V2::Conversation::Link::UrlHint::LINK_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Actions::Sdk::V2::Conversation::Link::UrlHint::LINK_UNSPECIFIED> => C<0>
+
+=item * C<Google::Actions::Sdk::V2::Conversation::Link::UrlHint::AMP> => C<1>
+
+=back
 
 =head1 MESSAGES
 

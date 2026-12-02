@@ -21,7 +21,20 @@ if ($^O eq 'darwin') {
     unshift @inc_dirs, "$brew/include", "$brew/include/onnxruntime";
     unshift @lib_dirs, "$brew/lib";
   }
+} elsif ($^O eq 'MSWin32') {
+  my @win_prefixes = (
+    ($ENV{VCPKG_INSTALLATION_ROOT} ? File::Spec->catdir($ENV{VCPKG_INSTALLATION_ROOT}, 'installed', 'x64-windows') : ()),
+    'C:/vcpkg/installed/x64-windows',
+    'C:/msys64/ucrt64',
+    'C:/msys64/mingw64',
+  );
+  for my $p (@win_prefixes) {
+    next unless defined $p && -d $p;
+    unshift @inc_dirs, File::Spec->catdir($p, 'include');
+    unshift @lib_dirs, File::Spec->catdir($p, 'lib');
+  }
 }
+
 
 
 probe sub {

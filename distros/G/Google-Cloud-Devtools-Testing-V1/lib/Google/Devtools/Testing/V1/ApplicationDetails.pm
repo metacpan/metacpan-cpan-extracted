@@ -215,22 +215,6 @@ EOF
 # === Service Client: Google::Devtools::Testing::V1::ApplicationDetails::ApplicationDetailServiceClient ===
 package Google::Devtools::Testing::V1::ApplicationDetails::ApplicationDetailServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Devtools::Testing::V1::ApplicationDetails::ApplicationDetailServiceClient
-
-Client stub representing the remote C<ApplicationDetailService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devtools.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -291,11 +275,37 @@ Google::Devtools::Testing::V1::ApplicationDetails - Compiled Protocol Buffers me
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devtools::Testing::V1::ApplicationDetails::ApplicationDetailServiceClient->new();
+    my $resp   = $client->get_apk_details($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/testing/v1/application_details.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devtools::Testing::V1::ApplicationDetails::ApplicationDetailServiceClient
+
+gRPC client stub for C<google.devtools.testing.v1.ApplicationDetailService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devtools::Testing::V1::ApplicationDetails::ApplicationDetailServiceClient->new(
+        target      => 'devtools.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_apk_details>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.testing.v1.ApplicationDetailService.GetApkDetails>.
+Accepts a C<Google::Devtools::Testing::V1::ApplicationDetails::GetApkDetailsRequest> object (or hashref) and returns a C<Google::Devtools::Testing::V1::ApplicationDetails::GetApkDetailsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -2173,7 +2173,15 @@ EOF
     # Field: kms_key_name Type: 9 ()
     # Field: kms_key_version_name Type: 9 ()
 
-# Enum: Recognizer::State
+# Enum: Google::Cloud::Speech::V2::CloudSpeech::Recognizer::State
+{
+    package Google::Cloud::Speech::V2::CloudSpeech::Recognizer::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 2,
+        DELETED => 4,
+    };
+}
 our $Recognizer_STATE_UNSPECIFIED = 0;
 our $Recognizer_ACTIVE = 2;
 our $Recognizer_DELETED = 4;
@@ -2187,7 +2195,25 @@ our $Recognizer_DELETED = 4;
     # Field: sample_rate_hertz Type: 5 ()
     # Field: audio_channel_count Type: 5 ()
 
-# Enum: ExplicitDecodingConfig::AudioEncoding
+# Enum: Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding
+{
+    package Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding;
+    use constant {
+        AUDIO_ENCODING_UNSPECIFIED => 0,
+        LINEAR16 => 1,
+        MULAW => 2,
+        ALAW => 3,
+        AMR => 4,
+        AMR_WB => 5,
+        FLAC => 6,
+        MP3 => 7,
+        OGG_OPUS => 8,
+        WEBM_OPUS => 9,
+        MP4_AAC => 10,
+        M4A_AAC => 11,
+        MOV_AAC => 12,
+    };
+}
 our $ExplicitDecodingConfig_AUDIO_ENCODING_UNSPECIFIED = 0;
 our $ExplicitDecodingConfig_LINEAR16 = 1;
 our $ExplicitDecodingConfig_MULAW = 2;
@@ -2224,7 +2250,14 @@ our $ExplicitDecodingConfig_MOV_AAC = 12;
     # Field: max_alternatives Type: 5 ()
     # Field: custom_prompt_config Type: 11 (.google.cloud.speech.v2.CustomPromptConfig)
 
-# Enum: RecognitionFeatures::MultiChannelMode
+# Enum: Google::Cloud::Speech::V2::CloudSpeech::RecognitionFeatures::MultiChannelMode
+{
+    package Google::Cloud::Speech::V2::CloudSpeech::RecognitionFeatures::MultiChannelMode;
+    use constant {
+        MULTI_CHANNEL_MODE_UNSPECIFIED => 0,
+        SEPARATE_RECOGNITION_PER_CHANNEL => 1,
+    };
+}
 our $RecognitionFeatures_MULTI_CHANNEL_MODE_UNSPECIFIED = 0;
 our $RecognitionFeatures_SEPARATE_RECOGNITION_PER_CHANNEL = 1;
 
@@ -2305,7 +2338,16 @@ our $RecognitionFeatures_SEPARATE_RECOGNITION_PER_CHANNEL = 1;
     # Field: voice_activity_timeout Type: 11 (.google.cloud.speech.v2.StreamingRecognitionFeatures.VoiceActivityTimeout)
     # Field: endpointing_sensitivity Type: 14 (.google.cloud.speech.v2.StreamingRecognitionFeatures.EndpointingSensitivity)
 
-# Enum: StreamingRecognitionFeatures::EndpointingSensitivity
+# Enum: Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognitionFeatures::EndpointingSensitivity
+{
+    package Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognitionFeatures::EndpointingSensitivity;
+    use constant {
+        ENDPOINTING_SENSITIVITY_UNSPECIFIED => 0,
+        ENDPOINTING_SENSITIVITY_STANDARD => 1,
+        ENDPOINTING_SENSITIVITY_SUPERSHORT => 2,
+        ENDPOINTING_SENSITIVITY_SHORT => 3,
+    };
+}
 our $StreamingRecognitionFeatures_ENDPOINTING_SENSITIVITY_UNSPECIFIED = 0;
 our $StreamingRecognitionFeatures_ENDPOINTING_SENSITIVITY_STANDARD = 1;
 our $StreamingRecognitionFeatures_ENDPOINTING_SENSITIVITY_SUPERSHORT = 2;
@@ -2332,7 +2374,14 @@ our $StreamingRecognitionFeatures_ENDPOINTING_SENSITIVITY_SHORT = 3;
     # Field: recognition_output_config Type: 11 (.google.cloud.speech.v2.RecognitionOutputConfig)
     # Field: processing_strategy Type: 14 (.google.cloud.speech.v2.BatchRecognizeRequest.ProcessingStrategy)
 
-# Enum: BatchRecognizeRequest::ProcessingStrategy
+# Enum: Google::Cloud::Speech::V2::CloudSpeech::BatchRecognizeRequest::ProcessingStrategy
+{
+    package Google::Cloud::Speech::V2::CloudSpeech::BatchRecognizeRequest::ProcessingStrategy;
+    use constant {
+        PROCESSING_STRATEGY_UNSPECIFIED => 0,
+        DYNAMIC_BATCHING => 1,
+    };
+}
 our $BatchRecognizeRequest_PROCESSING_STRATEGY_UNSPECIFIED = 0;
 our $BatchRecognizeRequest_DYNAMIC_BATCHING = 1;
 
@@ -2427,7 +2476,16 @@ our $BatchRecognizeRequest_DYNAMIC_BATCHING = 1;
     # Field: speech_event_offset Type: 11 (.google.protobuf.Duration)
     # Field: metadata Type: 11 (.google.cloud.speech.v2.RecognitionResponseMetadata)
 
-# Enum: StreamingRecognizeResponse::SpeechEventType
+# Enum: Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognizeResponse::SpeechEventType
+{
+    package Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognizeResponse::SpeechEventType;
+    use constant {
+        SPEECH_EVENT_TYPE_UNSPECIFIED => 0,
+        END_OF_SINGLE_UTTERANCE => 1,
+        SPEECH_ACTIVITY_BEGIN => 2,
+        SPEECH_ACTIVITY_END => 3,
+    };
+}
 our $StreamingRecognizeResponse_SPEECH_EVENT_TYPE_UNSPECIFIED = 0;
 our $StreamingRecognizeResponse_END_OF_SINGLE_UTTERANCE = 1;
 our $StreamingRecognizeResponse_SPEECH_ACTIVITY_BEGIN = 2;
@@ -2465,7 +2523,15 @@ our $StreamingRecognizeResponse_SPEECH_ACTIVITY_END = 3;
     # Field: kms_key_name Type: 9 ()
     # Field: kms_key_version_name Type: 9 ()
 
-# Enum: CustomClass::State
+# Enum: Google::Cloud::Speech::V2::CloudSpeech::CustomClass::State
+{
+    package Google::Cloud::Speech::V2::CloudSpeech::CustomClass::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 2,
+        DELETED => 4,
+    };
+}
 our $CustomClass_STATE_UNSPECIFIED = 0;
 our $CustomClass_ACTIVE = 2;
 our $CustomClass_DELETED = 4;
@@ -2488,7 +2554,15 @@ our $CustomClass_DELETED = 4;
     # Field: kms_key_name Type: 9 ()
     # Field: kms_key_version_name Type: 9 ()
 
-# Enum: PhraseSet::State
+# Enum: Google::Cloud::Speech::V2::CloudSpeech::PhraseSet::State
+{
+    package Google::Cloud::Speech::V2::CloudSpeech::PhraseSet::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 2,
+        DELETED => 4,
+    };
+}
 our $PhraseSet_STATE_UNSPECIFIED = 0;
 our $PhraseSet_ACTIVE = 2;
 our $PhraseSet_DELETED = 4;
@@ -2579,22 +2653,6 @@ our $PhraseSet_DELETED = 4;
 
 # === Service Client: Google::Cloud::Speech::V2::CloudSpeech::SpeechClient ===
 package Google::Cloud::Speech::V2::CloudSpeech::SpeechClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Speech::V2::CloudSpeech::SpeechClient
-
-Client stub representing the remote C<Speech> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<speech.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2945,11 +3003,147 @@ Google::Cloud::Speech::V2::CloudSpeech - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Speech::V2::CloudSpeech::SpeechClient->new();
+    my $resp   = $client->create_recognizer($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/speech/v2/cloud_speech.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Speech::V2::CloudSpeech::SpeechClient
+
+gRPC client stub for C<google.cloud.speech.v2.Speech> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Speech::V2::CloudSpeech::SpeechClient->new(
+        target      => 'speech.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_recognizer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.CreateRecognizer>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::CreateRecognizerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_recognizers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.ListRecognizers>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::ListRecognizersRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V2::CloudSpeech::ListRecognizersResponse> object.
+
+=item * B<get_recognizer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.GetRecognizer>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::GetRecognizerRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V2::CloudSpeech::Recognizer> object.
+
+=item * B<update_recognizer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.UpdateRecognizer>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::UpdateRecognizerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_recognizer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.DeleteRecognizer>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::DeleteRecognizerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<undelete_recognizer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.UndeleteRecognizer>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::UndeleteRecognizerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<recognize>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.Recognize>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::RecognizeRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V2::CloudSpeech::RecognizeResponse> object.
+
+=item * B<streaming_recognize>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.StreamingRecognize>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognizeRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognizeResponse> object.
+
+=item * B<batch_recognize>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.BatchRecognize>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::BatchRecognizeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.GetConfig>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::GetConfigRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V2::CloudSpeech::Config> object.
+
+=item * B<update_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.UpdateConfig>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::UpdateConfigRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V2::CloudSpeech::Config> object.
+
+=item * B<create_custom_class>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.CreateCustomClass>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::CreateCustomClassRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_custom_classes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.ListCustomClasses>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::ListCustomClassesRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V2::CloudSpeech::ListCustomClassesResponse> object.
+
+=item * B<get_custom_class>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.GetCustomClass>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::GetCustomClassRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V2::CloudSpeech::CustomClass> object.
+
+=item * B<update_custom_class>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.UpdateCustomClass>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::UpdateCustomClassRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_custom_class>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.DeleteCustomClass>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::DeleteCustomClassRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<undelete_custom_class>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.UndeleteCustomClass>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::UndeleteCustomClassRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_phrase_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.CreatePhraseSet>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::CreatePhraseSetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_phrase_sets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.ListPhraseSets>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::ListPhraseSetsRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V2::CloudSpeech::ListPhraseSetsResponse> object.
+
+=item * B<get_phrase_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.GetPhraseSet>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::GetPhraseSetRequest> object (or hashref) and returns a C<Google::Cloud::Speech::V2::CloudSpeech::PhraseSet> object.
+
+=item * B<update_phrase_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.UpdatePhraseSet>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::UpdatePhraseSetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_phrase_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.DeletePhraseSet>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::DeletePhraseSetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<undelete_phrase_set>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.speech.v2.Speech.UndeletePhraseSet>.
+Accepts a C<Google::Cloud::Speech::V2::CloudSpeech::UndeletePhraseSetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -3507,15 +3701,17 @@ with which the Recognizer is encrypted. The expected format is
 
 =back
 
-=head3 Enum: Recognizer::State
+=head3 Enum: Google::Cloud::Speech::V2::CloudSpeech::Recognizer::State
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V2::CloudSpeech::Recognizer::State> (e.g. C<Google::Cloud::Speech::V2::CloudSpeech::Recognizer::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::Recognizer::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::Recognizer::State::ACTIVE> => C<2>
 
-=item * C<DELETED> => C<4>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::Recognizer::State::DELETED> => C<4>
 
 =back
 
@@ -3589,35 +3785,37 @@ The maximum allowed value is 8.
 
 =back
 
-=head3 Enum: ExplicitDecodingConfig::AudioEncoding
+=head3 Enum: Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding> (e.g. C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::AUDIO_ENCODING_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUDIO_ENCODING_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::AUDIO_ENCODING_UNSPECIFIED> => C<0>
 
-=item * C<LINEAR16> => C<1>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::LINEAR16> => C<1>
 
-=item * C<MULAW> => C<2>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::MULAW> => C<2>
 
-=item * C<ALAW> => C<3>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::ALAW> => C<3>
 
-=item * C<AMR> => C<4>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::AMR> => C<4>
 
-=item * C<AMR_WB> => C<5>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::AMR_WB> => C<5>
 
-=item * C<FLAC> => C<6>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::FLAC> => C<6>
 
-=item * C<MP3> => C<7>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::MP3> => C<7>
 
-=item * C<OGG_OPUS> => C<8>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::OGG_OPUS> => C<8>
 
-=item * C<WEBM_OPUS> => C<9>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::WEBM_OPUS> => C<9>
 
-=item * C<MP4_AAC> => C<10>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::MP4_AAC> => C<10>
 
-=item * C<M4A_AAC> => C<11>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::M4A_AAC> => C<11>
 
-=item * C<MOV_AAC> => C<12>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::ExplicitDecodingConfig::AudioEncoding::MOV_AAC> => C<12>
 
 =back
 
@@ -3758,13 +3956,15 @@ Optional. Configuration to enable custom prompt for chirp3.
 
 =back
 
-=head3 Enum: RecognitionFeatures::MultiChannelMode
+=head3 Enum: Google::Cloud::Speech::V2::CloudSpeech::RecognitionFeatures::MultiChannelMode
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V2::CloudSpeech::RecognitionFeatures::MultiChannelMode> (e.g. C<Google::Cloud::Speech::V2::CloudSpeech::RecognitionFeatures::MultiChannelMode::MULTI_CHANNEL_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MULTI_CHANNEL_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::RecognitionFeatures::MultiChannelMode::MULTI_CHANNEL_MODE_UNSPECIFIED> => C<0>
 
-=item * C<SEPARATE_RECOGNITION_PER_CHANNEL> => C<1>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::RecognitionFeatures::MultiChannelMode::SEPARATE_RECOGNITION_PER_CHANNEL> => C<1>
 
 =back
 
@@ -4282,17 +4482,19 @@ Optional. Endpointing sensitivity for this stream.
 
 =back
 
-=head3 Enum: StreamingRecognitionFeatures::EndpointingSensitivity
+=head3 Enum: Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognitionFeatures::EndpointingSensitivity
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognitionFeatures::EndpointingSensitivity> (e.g. C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognitionFeatures::EndpointingSensitivity::ENDPOINTING_SENSITIVITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENDPOINTING_SENSITIVITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognitionFeatures::EndpointingSensitivity::ENDPOINTING_SENSITIVITY_UNSPECIFIED> => C<0>
 
-=item * C<ENDPOINTING_SENSITIVITY_STANDARD> => C<1>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognitionFeatures::EndpointingSensitivity::ENDPOINTING_SENSITIVITY_STANDARD> => C<1>
 
-=item * C<ENDPOINTING_SENSITIVITY_SUPERSHORT> => C<2>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognitionFeatures::EndpointingSensitivity::ENDPOINTING_SENSITIVITY_SUPERSHORT> => C<2>
 
-=item * C<ENDPOINTING_SENSITIVITY_SHORT> => C<3>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognitionFeatures::EndpointingSensitivity::ENDPOINTING_SENSITIVITY_SHORT> => C<3>
 
 =back
 
@@ -4470,13 +4672,15 @@ Processing strategy to use for this request.
 
 =back
 
-=head3 Enum: BatchRecognizeRequest::ProcessingStrategy
+=head3 Enum: Google::Cloud::Speech::V2::CloudSpeech::BatchRecognizeRequest::ProcessingStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V2::CloudSpeech::BatchRecognizeRequest::ProcessingStrategy> (e.g. C<Google::Cloud::Speech::V2::CloudSpeech::BatchRecognizeRequest::ProcessingStrategy::PROCESSING_STRATEGY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROCESSING_STRATEGY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::BatchRecognizeRequest::ProcessingStrategy::PROCESSING_STRATEGY_UNSPECIFIED> => C<0>
 
-=item * C<DYNAMIC_BATCHING> => C<1>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::BatchRecognizeRequest::ProcessingStrategy::DYNAMIC_BATCHING> => C<1>
 
 =back
 
@@ -5021,17 +5225,19 @@ Metadata about the recognition.
 
 =back
 
-=head3 Enum: StreamingRecognizeResponse::SpeechEventType
+=head3 Enum: Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognizeResponse::SpeechEventType
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognizeResponse::SpeechEventType> (e.g. C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognizeResponse::SpeechEventType::SPEECH_EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SPEECH_EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognizeResponse::SpeechEventType::SPEECH_EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<END_OF_SINGLE_UTTERANCE> => C<1>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognizeResponse::SpeechEventType::END_OF_SINGLE_UTTERANCE> => C<1>
 
-=item * C<SPEECH_ACTIVITY_BEGIN> => C<2>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognizeResponse::SpeechEventType::SPEECH_ACTIVITY_BEGIN> => C<2>
 
-=item * C<SPEECH_ACTIVITY_END> => C<3>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::StreamingRecognizeResponse::SpeechEventType::SPEECH_ACTIVITY_END> => C<3>
 
 =back
 
@@ -5235,15 +5441,17 @@ with which the CustomClass is encrypted. The expected format is
 
 =back
 
-=head3 Enum: CustomClass::State
+=head3 Enum: Google::Cloud::Speech::V2::CloudSpeech::CustomClass::State
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V2::CloudSpeech::CustomClass::State> (e.g. C<Google::Cloud::Speech::V2::CloudSpeech::CustomClass::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::CustomClass::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::CustomClass::State::ACTIVE> => C<2>
 
-=item * C<DELETED> => C<4>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::CustomClass::State::DELETED> => C<4>
 
 =back
 
@@ -5369,15 +5577,17 @@ with which the PhraseSet is encrypted. The expected format is
 
 =back
 
-=head3 Enum: PhraseSet::State
+=head3 Enum: Google::Cloud::Speech::V2::CloudSpeech::PhraseSet::State
+
+Enum values are exposed as constants in C<Google::Cloud::Speech::V2::CloudSpeech::PhraseSet::State> (e.g. C<Google::Cloud::Speech::V2::CloudSpeech::PhraseSet::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::PhraseSet::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::PhraseSet::State::ACTIVE> => C<2>
 
-=item * C<DELETED> => C<4>
+=item * C<Google::Cloud::Speech::V2::CloudSpeech::PhraseSet::State::DELETED> => C<4>
 
 =back
 

@@ -612,25 +612,65 @@ EOF
     # Field: procurement_contact_emails Type: 9 ()
     # Field: associated_agent_registry Type: 9 ()
 
-# Enum: Engine::AppType
+# Enum: Google::Cloud::Discoveryengine::V1::Engine::Engine::AppType
+{
+    package Google::Cloud::Discoveryengine::V1::Engine::Engine::AppType;
+    use constant {
+        APP_TYPE_UNSPECIFIED => 0,
+        APP_TYPE_INTRANET => 1,
+    };
+}
 our $Engine_APP_TYPE_UNSPECIFIED = 0;
 our $Engine_APP_TYPE_INTRANET = 1;
 
-# Enum: Engine::FeatureState
+# Enum: Google::Cloud::Discoveryengine::V1::Engine::Engine::FeatureState
+{
+    package Google::Cloud::Discoveryengine::V1::Engine::Engine::FeatureState;
+    use constant {
+        FEATURE_STATE_UNSPECIFIED => 0,
+        FEATURE_STATE_ON => 1,
+        FEATURE_STATE_OFF => 2,
+    };
+}
 our $Engine_FEATURE_STATE_UNSPECIFIED = 0;
 our $Engine_FEATURE_STATE_ON = 1;
 our $Engine_FEATURE_STATE_OFF = 2;
 
-# Enum: Engine::ConfigurableBillingApproach
+# Enum: Google::Cloud::Discoveryengine::V1::Engine::Engine::ConfigurableBillingApproach
+{
+    package Google::Cloud::Discoveryengine::V1::Engine::Engine::ConfigurableBillingApproach;
+    use constant {
+        CONFIGURABLE_BILLING_APPROACH_UNSPECIFIED => 0,
+        CONFIGURABLE_BILLING_APPROACH_ENABLED => 1,
+    };
+}
 our $Engine_CONFIGURABLE_BILLING_APPROACH_UNSPECIFIED = 0;
 our $Engine_CONFIGURABLE_BILLING_APPROACH_ENABLED = 1;
 
-# Enum: Engine::ModelState
+# Enum: Google::Cloud::Discoveryengine::V1::Engine::Engine::ModelState
+{
+    package Google::Cloud::Discoveryengine::V1::Engine::Engine::ModelState;
+    use constant {
+        MODEL_STATE_UNSPECIFIED => 0,
+        MODEL_ENABLED => 1,
+        MODEL_DISABLED => 2,
+    };
+}
 our $Engine_MODEL_STATE_UNSPECIFIED = 0;
 our $Engine_MODEL_ENABLED = 1;
 our $Engine_MODEL_DISABLED = 2;
 
-# Enum: Engine::MarketplaceAgentVisibility
+# Enum: Google::Cloud::Discoveryengine::V1::Engine::Engine::MarketplaceAgentVisibility
+{
+    package Google::Cloud::Discoveryengine::V1::Engine::Engine::MarketplaceAgentVisibility;
+    use constant {
+        MARKETPLACE_AGENT_VISIBILITY_UNSPECIFIED => 0,
+        SHOW_AVAILABLE_AGENTS_ONLY => 1,
+        SHOW_AGENTS_ALREADY_INTEGRATED => 2,
+        SHOW_AGENTS_ALREADY_PURCHASED => 3,
+        SHOW_ALL_AGENTS => 4,
+    };
+}
 our $Engine_MARKETPLACE_AGENT_VISIBILITY_UNSPECIFIED = 0;
 our $Engine_SHOW_AVAILABLE_AGENTS_ONLY = 1;
 our $Engine_SHOW_AGENTS_ALREADY_INTEGRATED = 2;
@@ -943,63 +983,73 @@ Agent Gateway's registry.
 
 =back
 
-=head3 Enum: Engine::AppType
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Engine::Engine::AppType
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Engine::Engine::AppType> (e.g. C<Google::Cloud::Discoveryengine::V1::Engine::Engine::AppType::APP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<APP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::AppType::APP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<APP_TYPE_INTRANET> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::AppType::APP_TYPE_INTRANET> => C<1>
 
 =back
 
-=head3 Enum: Engine::FeatureState
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Engine::Engine::FeatureState
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Engine::Engine::FeatureState> (e.g. C<Google::Cloud::Discoveryengine::V1::Engine::Engine::FeatureState::FEATURE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FEATURE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::FeatureState::FEATURE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<FEATURE_STATE_ON> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::FeatureState::FEATURE_STATE_ON> => C<1>
 
-=item * C<FEATURE_STATE_OFF> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::FeatureState::FEATURE_STATE_OFF> => C<2>
 
 =back
 
-=head3 Enum: Engine::ConfigurableBillingApproach
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Engine::Engine::ConfigurableBillingApproach
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Engine::Engine::ConfigurableBillingApproach> (e.g. C<Google::Cloud::Discoveryengine::V1::Engine::Engine::ConfigurableBillingApproach::CONFIGURABLE_BILLING_APPROACH_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONFIGURABLE_BILLING_APPROACH_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::ConfigurableBillingApproach::CONFIGURABLE_BILLING_APPROACH_UNSPECIFIED> => C<0>
 
-=item * C<CONFIGURABLE_BILLING_APPROACH_ENABLED> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::ConfigurableBillingApproach::CONFIGURABLE_BILLING_APPROACH_ENABLED> => C<1>
 
 =back
 
-=head3 Enum: Engine::ModelState
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Engine::Engine::ModelState
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Engine::Engine::ModelState> (e.g. C<Google::Cloud::Discoveryengine::V1::Engine::Engine::ModelState::MODEL_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODEL_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::ModelState::MODEL_STATE_UNSPECIFIED> => C<0>
 
-=item * C<MODEL_ENABLED> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::ModelState::MODEL_ENABLED> => C<1>
 
-=item * C<MODEL_DISABLED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::ModelState::MODEL_DISABLED> => C<2>
 
 =back
 
-=head3 Enum: Engine::MarketplaceAgentVisibility
+=head3 Enum: Google::Cloud::Discoveryengine::V1::Engine::Engine::MarketplaceAgentVisibility
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::Engine::Engine::MarketplaceAgentVisibility> (e.g. C<Google::Cloud::Discoveryengine::V1::Engine::Engine::MarketplaceAgentVisibility::MARKETPLACE_AGENT_VISIBILITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MARKETPLACE_AGENT_VISIBILITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::MarketplaceAgentVisibility::MARKETPLACE_AGENT_VISIBILITY_UNSPECIFIED> => C<0>
 
-=item * C<SHOW_AVAILABLE_AGENTS_ONLY> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::MarketplaceAgentVisibility::SHOW_AVAILABLE_AGENTS_ONLY> => C<1>
 
-=item * C<SHOW_AGENTS_ALREADY_INTEGRATED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::MarketplaceAgentVisibility::SHOW_AGENTS_ALREADY_INTEGRATED> => C<2>
 
-=item * C<SHOW_AGENTS_ALREADY_PURCHASED> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::MarketplaceAgentVisibility::SHOW_AGENTS_ALREADY_PURCHASED> => C<3>
 
-=item * C<SHOW_ALL_AGENTS> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::Engine::Engine::MarketplaceAgentVisibility::SHOW_ALL_AGENTS> => C<4>
 
 =back
 

@@ -824,6 +824,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Notebooks::V1::Service::UpgradeType ===
+{
+    package Google::Cloud::Notebooks::V1::Service::UpgradeType;
+    use constant {
+        UPGRADE_TYPE_UNSPECIFIED => 0,
+        UPGRADE_FRAMEWORK => 1,
+        UPGRADE_OS => 2,
+        UPGRADE_CUDA => 3,
+        UPGRADE_ALL => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Notebooks::V1::Service::OperationMetadata ===
@@ -942,7 +954,17 @@ EOF
     # Field: health_state Type: 14 (.google.cloud.notebooks.v1.GetInstanceHealthResponse.HealthState)
     # Field: health_info Type: 11 (.google.cloud.notebooks.v1.GetInstanceHealthResponse.HealthInfoEntry)
 
-# Enum: GetInstanceHealthResponse::HealthState
+# Enum: Google::Cloud::Notebooks::V1::Service::GetInstanceHealthResponse::HealthState
+{
+    package Google::Cloud::Notebooks::V1::Service::GetInstanceHealthResponse::HealthState;
+    use constant {
+        HEALTH_STATE_UNSPECIFIED => 0,
+        HEALTHY => 1,
+        UNHEALTHY => 2,
+        AGENT_NOT_INSTALLED => 3,
+        AGENT_NOT_RUNNING => 4,
+    };
+}
 our $GetInstanceHealthResponse_HEALTH_STATE_UNSPECIFIED = 0;
 our $GetInstanceHealthResponse_HEALTHY = 1;
 our $GetInstanceHealthResponse_UNHEALTHY = 2;
@@ -1058,22 +1080,6 @@ our $GetInstanceHealthResponse_AGENT_NOT_RUNNING = 4;
 
 # === Service Client: Google::Cloud::Notebooks::V1::Service::NotebookServiceClient ===
 package Google::Cloud::Notebooks::V1::Service::NotebookServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Notebooks::V1::Service::NotebookServiceClient
-
-Client stub representing the remote C<NotebookService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<notebooks.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1567,11 +1573,222 @@ Google::Cloud::Notebooks::V1::Service - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Notebooks::V1::Service::NotebookServiceClient->new();
+    my $resp   = $client->list_instances($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/notebooks/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Notebooks::V1::Service::NotebookServiceClient
+
+gRPC client stub for C<google.cloud.notebooks.v1.NotebookService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Notebooks::V1::Service::NotebookServiceClient->new(
+        target      => 'notebooks.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.ListInstances>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V1::Service::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.GetInstance>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V1::Instance::Instance> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.CreateInstance>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<register_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.RegisterInstance>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::RegisterInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<set_instance_accelerator>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.SetInstanceAccelerator>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::SetInstanceAcceleratorRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<set_instance_machine_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.SetInstanceMachineType>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::SetInstanceMachineTypeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.UpdateInstanceConfig>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::UpdateInstanceConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_shielded_instance_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.UpdateShieldedInstanceConfig>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::UpdateShieldedInstanceConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<set_instance_labels>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.SetInstanceLabels>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::SetInstanceLabelsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance_metadata_items>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.UpdateInstanceMetadataItems>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::UpdateInstanceMetadataItemsRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V1::Service::UpdateInstanceMetadataItemsResponse> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.DeleteInstance>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.StartInstance>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::StartInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<stop_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.StopInstance>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::StopInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reset_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.ResetInstance>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::ResetInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<report_instance_info>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.ReportInstanceInfo>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::ReportInstanceInfoRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<is_instance_upgradeable>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.IsInstanceUpgradeable>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::IsInstanceUpgradeableRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V1::Service::IsInstanceUpgradeableResponse> object.
+
+=item * B<get_instance_health>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.GetInstanceHealth>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::GetInstanceHealthRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V1::Service::GetInstanceHealthResponse> object.
+
+=item * B<upgrade_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.UpgradeInstance>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::UpgradeInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<rollback_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.RollbackInstance>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::RollbackInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<diagnose_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.DiagnoseInstance>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::DiagnoseInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<upgrade_instance_internal>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.UpgradeInstanceInternal>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::UpgradeInstanceInternalRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_environments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.ListEnvironments>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::ListEnvironmentsRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V1::Service::ListEnvironmentsResponse> object.
+
+=item * B<get_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.GetEnvironment>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::GetEnvironmentRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V1::Environment::Environment> object.
+
+=item * B<create_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.CreateEnvironment>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::CreateEnvironmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_environment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.DeleteEnvironment>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::DeleteEnvironmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_schedules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.ListSchedules>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::ListSchedulesRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V1::Service::ListSchedulesResponse> object.
+
+=item * B<get_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.GetSchedule>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::GetScheduleRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V1::Schedule::Schedule> object.
+
+=item * B<delete_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.DeleteSchedule>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::DeleteScheduleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.CreateSchedule>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::CreateScheduleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<trigger_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.TriggerSchedule>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::TriggerScheduleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_executions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.ListExecutions>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::ListExecutionsRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V1::Service::ListExecutionsResponse> object.
+
+=item * B<get_execution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.GetExecution>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::GetExecutionRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V1::Execution::Execution> object.
+
+=item * B<delete_execution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.DeleteExecution>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::DeleteExecutionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_execution>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v1.NotebookService.CreateExecution>.
+Accepts a C<Google::Cloud::Notebooks::V1::Service::CreateExecutionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Notebooks::V1::Service::UpgradeType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Service::UpgradeType> (e.g. C<Google::Cloud::Notebooks::V1::Service::UpgradeType::UPGRADE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Notebooks::V1::Service::UpgradeType::UPGRADE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Notebooks::V1::Service::UpgradeType::UPGRADE_FRAMEWORK> => C<1>
+
+=item * C<Google::Cloud::Notebooks::V1::Service::UpgradeType::UPGRADE_OS> => C<2>
+
+=item * C<Google::Cloud::Notebooks::V1::Service::UpgradeType::UPGRADE_CUDA> => C<3>
+
+=item * C<Google::Cloud::Notebooks::V1::Service::UpgradeType::UPGRADE_ALL> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -2186,19 +2403,21 @@ Example:
 
 =back
 
-=head3 Enum: GetInstanceHealthResponse::HealthState
+=head3 Enum: Google::Cloud::Notebooks::V1::Service::GetInstanceHealthResponse::HealthState
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V1::Service::GetInstanceHealthResponse::HealthState> (e.g. C<Google::Cloud::Notebooks::V1::Service::GetInstanceHealthResponse::HealthState::HEALTH_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HEALTH_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V1::Service::GetInstanceHealthResponse::HealthState::HEALTH_STATE_UNSPECIFIED> => C<0>
 
-=item * C<HEALTHY> => C<1>
+=item * C<Google::Cloud::Notebooks::V1::Service::GetInstanceHealthResponse::HealthState::HEALTHY> => C<1>
 
-=item * C<UNHEALTHY> => C<2>
+=item * C<Google::Cloud::Notebooks::V1::Service::GetInstanceHealthResponse::HealthState::UNHEALTHY> => C<2>
 
-=item * C<AGENT_NOT_INSTALLED> => C<3>
+=item * C<Google::Cloud::Notebooks::V1::Service::GetInstanceHealthResponse::HealthState::AGENT_NOT_INSTALLED> => C<3>
 
-=item * C<AGENT_NOT_RUNNING> => C<4>
+=item * C<Google::Cloud::Notebooks::V1::Service::GetInstanceHealthResponse::HealthState::AGENT_NOT_RUNNING> => C<4>
 
 =back
 

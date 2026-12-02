@@ -131,7 +131,16 @@ EOF
     # Field: custom_headers Type: 11 (.google.cloud.ces.v1.McpTool.CustomHeadersEntry)
     # Field: state Type: 14 (.google.cloud.ces.v1.McpTool.State)
 
-# Enum: McpTool::State
+# Enum: Google::Cloud::Ces::V1::McpTool::McpTool::State
+{
+    package Google::Cloud::Ces::V1::McpTool::McpTool::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        INACTIVE => 2,
+        STALE => 3,
+    };
+}
 our $McpTool_STATE_UNSPECIFIED = 0;
 our $McpTool_ACTIVE = 1;
 our $McpTool_INACTIVE = 2;
@@ -273,17 +282,19 @@ server.
 
 =back
 
-=head3 Enum: McpTool::State
+=head3 Enum: Google::Cloud::Ces::V1::McpTool::McpTool::State
+
+Enum values are exposed as constants in C<Google::Cloud::Ces::V1::McpTool::McpTool::State> (e.g. C<Google::Cloud::Ces::V1::McpTool::McpTool::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Ces::V1::McpTool::McpTool::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Ces::V1::McpTool::McpTool::State::ACTIVE> => C<1>
 
-=item * C<INACTIVE> => C<2>
+=item * C<Google::Cloud::Ces::V1::McpTool::McpTool::State::INACTIVE> => C<2>
 
-=item * C<STALE> => C<3>
+=item * C<Google::Cloud::Ces::V1::McpTool::McpTool::State::STALE> => C<3>
 
 =back
 

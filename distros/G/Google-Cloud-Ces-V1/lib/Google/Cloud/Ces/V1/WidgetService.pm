@@ -101,22 +101,6 @@ EOF
 # === Service Client: Google::Cloud::Ces::V1::WidgetService::WidgetServiceClient ===
 package Google::Cloud::Ces::V1::WidgetService::WidgetServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Ces::V1::WidgetService::WidgetServiceClient
-
-Client stub representing the remote C<WidgetService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<ces.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -180,11 +164,37 @@ Google::Cloud::Ces::V1::WidgetService - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Ces::V1::WidgetService::WidgetServiceClient->new();
+    my $resp   = $client->generate_chat_token($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/ces/v1/widget_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Ces::V1::WidgetService::WidgetServiceClient
+
+gRPC client stub for C<google.cloud.ces.v1.WidgetService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Ces::V1::WidgetService::WidgetServiceClient->new(
+        target      => 'ces.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<generate_chat_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.ces.v1.WidgetService.GenerateChatToken>.
+Accepts a C<Google::Cloud::Ces::V1::WidgetService::GenerateChatTokenRequest> object (or hashref) and returns a C<Google::Cloud::Ces::V1::WidgetService::GenerateChatTokenResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -837,7 +837,19 @@ EOF
     # Field: monitoring_config Type: 11 (.google.cloud.gkemulticloud.v1.MonitoringConfig)
     # Field: binary_authorization Type: 11 (.google.cloud.gkemulticloud.v1.BinaryAuthorization)
 
-# Enum: AwsCluster::State
+# Enum: Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster::State
+{
+    package Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        RUNNING => 2,
+        RECONCILING => 3,
+        STOPPING => 4,
+        ERROR => 5,
+        DEGRADED => 6,
+    };
+}
 our $AwsCluster_STATE_UNSPECIFIED = 0;
 our $AwsCluster_PROVISIONING = 1;
 our $AwsCluster_RUNNING = 2;
@@ -893,7 +905,15 @@ our $AwsCluster_DEGRADED = 6;
     # Field: throughput Type: 5 ()
     # Field: kms_key_arn Type: 9 ()
 
-# Enum: AwsVolumeTemplate::VolumeType
+# Enum: Google::Cloud::Gkemulticloud::V1::AwsResources::AwsVolumeTemplate::VolumeType
+{
+    package Google::Cloud::Gkemulticloud::V1::AwsResources::AwsVolumeTemplate::VolumeType;
+    use constant {
+        VOLUME_TYPE_UNSPECIFIED => 0,
+        GP2 => 1,
+        GP3 => 2,
+    };
+}
 our $AwsVolumeTemplate_VOLUME_TYPE_UNSPECIFIED = 0;
 our $AwsVolumeTemplate_GP2 = 1;
 our $AwsVolumeTemplate_GP3 = 2;
@@ -925,7 +945,19 @@ our $AwsVolumeTemplate_GP3 = 2;
     # Field: kubelet_config Type: 11 (.google.cloud.gkemulticloud.v1.NodeKubeletConfig)
     # Field: update_settings Type: 11 (.google.cloud.gkemulticloud.v1.UpdateSettings)
 
-# Enum: AwsNodePool::State
+# Enum: Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool::State
+{
+    package Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        RUNNING => 2,
+        RECONCILING => 3,
+        STOPPING => 4,
+        ERROR => 5,
+        DEGRADED => 6,
+    };
+}
 our $AwsNodePool_STATE_UNSPECIFIED = 0;
 our $AwsNodePool_PROVISIONING = 1;
 our $AwsNodePool_RUNNING = 2;
@@ -1014,7 +1046,16 @@ our $AwsNodePool_DEGRADED = 6;
     # Fields for AwsInstancePlacement
     # Field: tenancy Type: 14 (.google.cloud.gkemulticloud.v1.AwsInstancePlacement.Tenancy)
 
-# Enum: AwsInstancePlacement::Tenancy
+# Enum: Google::Cloud::Gkemulticloud::V1::AwsResources::AwsInstancePlacement::Tenancy
+{
+    package Google::Cloud::Gkemulticloud::V1::AwsResources::AwsInstancePlacement::Tenancy;
+    use constant {
+        TENANCY_UNSPECIFIED => 0,
+        DEFAULT => 1,
+        DEDICATED => 2,
+        HOST => 3,
+    };
+}
 our $AwsInstancePlacement_TENANCY_UNSPECIFIED = 0;
 our $AwsInstancePlacement_DEFAULT = 1;
 our $AwsInstancePlacement_DEDICATED = 2;
@@ -1238,23 +1279,25 @@ Optional. Binary Authorization configuration for this cluster.
 
 =back
 
-=head3 Enum: AwsCluster::State
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster::State> (e.g. C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster::State::PROVISIONING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster::State::RUNNING> => C<2>
 
-=item * C<RECONCILING> => C<3>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster::State::RECONCILING> => C<3>
 
-=item * C<STOPPING> => C<4>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster::State::STOPPING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster::State::ERROR> => C<5>
 
-=item * C<DEGRADED> => C<6>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsCluster::State::DEGRADED> => C<6>
 
 =back
 
@@ -1557,15 +1600,17 @@ the AWS region where this cluster runs will be used.
 
 =back
 
-=head3 Enum: AwsVolumeTemplate::VolumeType
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::AwsResources::AwsVolumeTemplate::VolumeType
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsVolumeTemplate::VolumeType> (e.g. C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsVolumeTemplate::VolumeType::VOLUME_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VOLUME_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsVolumeTemplate::VolumeType::VOLUME_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GP2> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsVolumeTemplate::VolumeType::GP2> => C<1>
 
-=item * C<GP3> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsVolumeTemplate::VolumeType::GP3> => C<2>
 
 =back
 
@@ -1758,23 +1803,25 @@ Optional. Update settings control the speed and disruption of the update.
 
 =back
 
-=head3 Enum: AwsNodePool::State
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool::State> (e.g. C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool::State::PROVISIONING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool::State::RUNNING> => C<2>
 
-=item * C<RECONCILING> => C<3>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool::State::RECONCILING> => C<3>
 
-=item * C<STOPPING> => C<4>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool::State::STOPPING> => C<4>
 
-=item * C<ERROR> => C<5>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool::State::ERROR> => C<5>
 
-=item * C<DEGRADED> => C<6>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsNodePool::State::DEGRADED> => C<6>
 
 =back
 
@@ -2261,17 +2308,19 @@ Required. The tenancy for instance.
 
 =back
 
-=head3 Enum: AwsInstancePlacement::Tenancy
+=head3 Enum: Google::Cloud::Gkemulticloud::V1::AwsResources::AwsInstancePlacement::Tenancy
+
+Enum values are exposed as constants in C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsInstancePlacement::Tenancy> (e.g. C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsInstancePlacement::Tenancy::TENANCY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TENANCY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsInstancePlacement::Tenancy::TENANCY_UNSPECIFIED> => C<0>
 
-=item * C<DEFAULT> => C<1>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsInstancePlacement::Tenancy::DEFAULT> => C<1>
 
-=item * C<DEDICATED> => C<2>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsInstancePlacement::Tenancy::DEDICATED> => C<2>
 
-=item * C<HOST> => C<3>
+=item * C<Google::Cloud::Gkemulticloud::V1::AwsResources::AwsInstancePlacement::Tenancy::HOST> => C<3>
 
 =back
 

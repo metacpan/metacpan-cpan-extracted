@@ -10,25 +10,25 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Devtools::Artifactregistry::V1::Artifact;
-use Google::Devtools::Artifactregistry::V1::Generic;
-use Google::Devtools::Artifactregistry::V1::Go;
-use Google::Devtools::Artifactregistry::V1::Attachment;
-use Google::Devtools::Artifactregistry::V1::KfpArtifact;
-use Google::Devtools::Artifactregistry::V1::YumArtifact;
-use Google::Devtools::Artifactregistry::V1::AptArtifact;
-use Google::Devtools::Artifactregistry::V1::Rule;
-use Google::Devtools::Artifactregistry::V1::Repository;
-use Google::Devtools::Artifactregistry::V1::VpcscConfig;
-use Google::Devtools::Artifactregistry::V1::Tag;
 use Google::Devtools::Artifactregistry::V1::Settings;
-use Google::Devtools::Artifactregistry::V1::File;
 use Google::Devtools::Artifactregistry::V1::Package;
+use Google::Devtools::Artifactregistry::V1::VpcscConfig;
+use Google::Devtools::Artifactregistry::V1::Artifact;
+use Google::Devtools::Artifactregistry::V1::Go;
+use Google::Devtools::Artifactregistry::V1::AptArtifact;
+use Google::Devtools::Artifactregistry::V1::YumArtifact;
+use Google::Devtools::Artifactregistry::V1::File;
+use Google::Devtools::Artifactregistry::V1::KfpArtifact;
+use Google::Devtools::Artifactregistry::V1::Rule;
+use Google::Devtools::Artifactregistry::V1::Tag;
+use Google::Devtools::Artifactregistry::V1::Generic;
+use Google::Devtools::Artifactregistry::V1::Attachment;
+use Google::Devtools::Artifactregistry::V1::Repository;
 use Google::Devtools::Artifactregistry::V1::Version;
 use Google::Devtools::Artifactregistry::V1::Export;
 use Google::Devtools::Artifactregistry::V1::Service;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

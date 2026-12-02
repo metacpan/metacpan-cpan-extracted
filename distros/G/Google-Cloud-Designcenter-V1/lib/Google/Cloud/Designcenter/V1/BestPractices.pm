@@ -165,7 +165,14 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: cloud_control_configs Type: 11 (.google.cloud.designcenter.v1.CloudControlConfig)
 
-# Enum: Policy::PolicyType
+# Enum: Google::Cloud::Designcenter::V1::BestPractices::Policy::PolicyType
+{
+    package Google::Cloud::Designcenter::V1::BestPractices::Policy::PolicyType;
+    use constant {
+        POLICY_TYPE_UNSPECIFIED => 0,
+        COMPLIANCE_FRAMEWORK => 1,
+    };
+}
 our $Policy_POLICY_TYPE_UNSPECIFIED = 0;
 our $Policy_COMPLIANCE_FRAMEWORK = 1;
 
@@ -347,13 +354,15 @@ framework changes.
 
 =back
 
-=head3 Enum: Policy::PolicyType
+=head3 Enum: Google::Cloud::Designcenter::V1::BestPractices::Policy::PolicyType
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::BestPractices::Policy::PolicyType> (e.g. C<Google::Cloud::Designcenter::V1::BestPractices::Policy::PolicyType::POLICY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<POLICY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::BestPractices::Policy::PolicyType::POLICY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<COMPLIANCE_FRAMEWORK> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::BestPractices::Policy::PolicyType::COMPLIANCE_FRAMEWORK> => C<1>
 
 =back
 

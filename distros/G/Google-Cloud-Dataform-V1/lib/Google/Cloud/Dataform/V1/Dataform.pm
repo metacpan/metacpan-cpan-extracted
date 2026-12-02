@@ -3783,6 +3783,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dataform::V1::Dataform::DirectoryContentsView ===
+{
+    package Google::Cloud::Dataform::V1::Dataform::DirectoryContentsView;
+    use constant {
+        DIRECTORY_CONTENTS_VIEW_UNSPECIFIED => 0,
+        DIRECTORY_CONTENTS_VIEW_BASIC => 1,
+        DIRECTORY_CONTENTS_VIEW_METADATA => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dataform::V1::Dataform::DataEncryptionState ===
@@ -3919,7 +3929,17 @@ EOF
     # Fields for ComputeRepositoryAccessTokenStatusResponse
     # Field: token_status Type: 14 (.google.cloud.dataform.v1.ComputeRepositoryAccessTokenStatusResponse.TokenStatus)
 
-# Enum: ComputeRepositoryAccessTokenStatusResponse::TokenStatus
+# Enum: Google::Cloud::Dataform::V1::Dataform::ComputeRepositoryAccessTokenStatusResponse::TokenStatus
+{
+    package Google::Cloud::Dataform::V1::Dataform::ComputeRepositoryAccessTokenStatusResponse::TokenStatus;
+    use constant {
+        TOKEN_STATUS_UNSPECIFIED => 0,
+        NOT_FOUND => 1,
+        INVALID => 2,
+        VALID => 3,
+        PERMISSION_DENIED => 4,
+    };
+}
 our $ComputeRepositoryAccessTokenStatusResponse_TOKEN_STATUS_UNSPECIFIED = 0;
 our $ComputeRepositoryAccessTokenStatusResponse_NOT_FOUND = 1;
 our $ComputeRepositoryAccessTokenStatusResponse_INVALID = 2;
@@ -3974,7 +3994,18 @@ our $ComputeRepositoryAccessTokenStatusResponse_PERMISSION_DENIED = 4;
     # Field: target Type: 9 ()
     # Field: state Type: 14 (.google.cloud.dataform.v1.CreateWorkspaceMetadata.State)
 
-# Enum: CreateWorkspaceMetadata::State
+# Enum: Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceMetadata::State
+{
+    package Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATED => 1,
+        RUNNING => 2,
+        FINISHED => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+    };
+}
 our $CreateWorkspaceMetadata_STATE_UNSPECIFIED = 0;
 our $CreateWorkspaceMetadata_CREATED = 1;
 our $CreateWorkspaceMetadata_RUNNING = 2;
@@ -4267,7 +4298,16 @@ our $CreateWorkspaceMetadata_FAILED = 5;
     # Field: pipeline_type Type: 14 (.google.cloud.dataform.v1.PipelineConfig.PipelineType)
     # Field: path Type: 9 ()
 
-# Enum: PipelineConfig::PipelineType
+# Enum: Google::Cloud::Dataform::V1::Dataform::PipelineConfig::PipelineType
+{
+    package Google::Cloud::Dataform::V1::Dataform::PipelineConfig::PipelineType;
+    use constant {
+        PIPELINE_TYPE_UNSPECIFIED => 0,
+        DATAFORM => 1,
+        SQL => 3,
+        NOTEBOOK => 4,
+    };
+}
 our $PipelineConfig_PIPELINE_TYPE_UNSPECIFIED = 0;
 our $PipelineConfig_DATAFORM = 1;
 our $PipelineConfig_SQL = 3;
@@ -4303,7 +4343,18 @@ our $PipelineConfig_NOTEBOOK = 4;
     # Field: state Type: 14 (.google.cloud.dataform.v1.CreateCompilationResultMetadata.State)
     # Field: create_compilation_result_request Type: 11 (.google.cloud.dataform.v1.CreateCompilationResultRequest)
 
-# Enum: CreateCompilationResultMetadata::State
+# Enum: Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultMetadata::State
+{
+    package Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATED => 1,
+        RUNNING => 2,
+        FINISHED => 3,
+        SUCCEEDED => 4,
+        FAILED => 5,
+    };
+}
 our $CreateCompilationResultMetadata_STATE_UNSPECIFIED = 0;
 our $CreateCompilationResultMetadata_CREATED = 1;
 our $CreateCompilationResultMetadata_RUNNING = 2;
@@ -4375,12 +4426,29 @@ our $CreateCompilationResultMetadata_FAILED = 5;
     # Field: concurrent_actions_limit Type: 5 ()
     # Field: execution_mode Type: 14 (.google.cloud.dataform.v1.InvocationConfig.ExecutionMode)
 
-# Enum: InvocationConfig::QueryPriority
+# Enum: Google::Cloud::Dataform::V1::Dataform::InvocationConfig::QueryPriority
+{
+    package Google::Cloud::Dataform::V1::Dataform::InvocationConfig::QueryPriority;
+    use constant {
+        QUERY_PRIORITY_UNSPECIFIED => 0,
+        INTERACTIVE => 1,
+        BATCH => 2,
+    };
+}
 our $InvocationConfig_QUERY_PRIORITY_UNSPECIFIED = 0;
 our $InvocationConfig_INTERACTIVE = 1;
 our $InvocationConfig_BATCH = 2;
 
-# Enum: InvocationConfig::ExecutionMode
+# Enum: Google::Cloud::Dataform::V1::Dataform::InvocationConfig::ExecutionMode
+{
+    package Google::Cloud::Dataform::V1::Dataform::InvocationConfig::ExecutionMode;
+    use constant {
+        EXECUTION_MODE_UNSPECIFIED => 0,
+        DEFAULT => 1,
+        ALL_EXCEPT_UNIT_TESTS => 2,
+        UNIT_TESTS_ONLY => 3,
+    };
+}
 our $InvocationConfig_EXECUTION_MODE_UNSPECIFIED = 0;
 our $InvocationConfig_DEFAULT = 1;
 our $InvocationConfig_ALL_EXCEPT_UNIT_TESTS = 2;
@@ -4431,7 +4499,18 @@ our $InvocationConfig_UNIT_TESTS_ONLY = 3;
     # Field: private_resource_metadata Type: 11 (.google.cloud.dataform.v1.PrivateResourceMetadata)
     # Field: pipeline_config Type: 11 (.google.cloud.dataform.v1.PipelineConfig)
 
-# Enum: WorkflowInvocation::State
+# Enum: Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation::State
+{
+    package Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        CANCELLED => 3,
+        FAILED => 4,
+        CANCELING => 5,
+    };
+}
 our $WorkflowInvocation_STATE_UNSPECIFIED = 0;
 our $WorkflowInvocation_RUNNING = 1;
 our $WorkflowInvocation_SUCCEEDED = 2;
@@ -4486,7 +4565,20 @@ our $WorkflowInvocation_CANCELING = 5;
     # Field: invocation_timing Type: 11 (.google.type.Interval)
     # Field: internal_metadata Type: 9 ()
 
-# Enum: WorkflowInvocationAction::State
+# Enum: Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State
+{
+    package Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State;
+    use constant {
+        PENDING => 0,
+        RUNNING => 1,
+        SKIPPED => 2,
+        DISABLED => 3,
+        SUCCEEDED => 4,
+        CANCELLED => 5,
+        FAILED => 6,
+        QUEUED => 7,
+    };
+}
 our $WorkflowInvocationAction_PENDING = 0;
 our $WorkflowInvocationAction_RUNNING = 1;
 our $WorkflowInvocationAction_SKIPPED = 2;
@@ -4574,7 +4666,17 @@ our $WorkflowInvocationAction_QUEUED = 7;
     # Field: state Type: 14 (.google.cloud.dataform.v1.DeleteFolderTreeMetadata.State)
     # Field: percent_complete Type: 5 ()
 
-# Enum: DeleteFolderTreeMetadata::State
+# Enum: Google::Cloud::Dataform::V1::Dataform::DeleteFolderTreeMetadata::State
+{
+    package Google::Cloud::Dataform::V1::Dataform::DeleteFolderTreeMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        INITIALIZED => 1,
+        IN_PROGRESS => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+    };
+}
 our $DeleteFolderTreeMetadata_STATE_UNSPECIFIED = 0;
 our $DeleteFolderTreeMetadata_INITIALIZED = 1;
 our $DeleteFolderTreeMetadata_IN_PROGRESS = 2;
@@ -4668,7 +4770,17 @@ our $DeleteFolderTreeMetadata_FAILED = 4;
     # Field: state Type: 14 (.google.cloud.dataform.v1.MoveFolderMetadata.State)
     # Field: percent_complete Type: 5 ()
 
-# Enum: MoveFolderMetadata::State
+# Enum: Google::Cloud::Dataform::V1::Dataform::MoveFolderMetadata::State
+{
+    package Google::Cloud::Dataform::V1::Dataform::MoveFolderMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        INITIALIZED => 1,
+        IN_PROGRESS => 2,
+        SUCCESS => 3,
+        FAILED => 4,
+    };
+}
 our $MoveFolderMetadata_STATE_UNSPECIFIED = 0;
 our $MoveFolderMetadata_INITIALIZED = 1;
 our $MoveFolderMetadata_IN_PROGRESS = 2;
@@ -4683,7 +4795,17 @@ our $MoveFolderMetadata_FAILED = 4;
     # Field: state Type: 14 (.google.cloud.dataform.v1.MoveRepositoryMetadata.State)
     # Field: percent_complete Type: 5 ()
 
-# Enum: MoveRepositoryMetadata::State
+# Enum: Google::Cloud::Dataform::V1::Dataform::MoveRepositoryMetadata::State
+{
+    package Google::Cloud::Dataform::V1::Dataform::MoveRepositoryMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        INITIALIZED => 1,
+        IN_PROGRESS => 2,
+        SUCCESS => 3,
+        FAILED => 4,
+    };
+}
 our $MoveRepositoryMetadata_STATE_UNSPECIFIED = 0;
 our $MoveRepositoryMetadata_INITIALIZED = 1;
 our $MoveRepositoryMetadata_IN_PROGRESS = 2;
@@ -4692,22 +4814,6 @@ our $MoveRepositoryMetadata_FAILED = 4;
 
 # === Service Client: Google::Cloud::Dataform::V1::Dataform::DataformClient ===
 package Google::Cloud::Dataform::V1::Dataform::DataformClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dataform::V1::Dataform::DataformClient
-
-Client stub representing the remote C<Dataform> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataform.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -5731,11 +5837,423 @@ Google::Cloud::Dataform::V1::Dataform - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataform::V1::Dataform::DataformClient->new();
+    my $resp   = $client->get_team_folder($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataform/v1/dataform.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataform::V1::Dataform::DataformClient
+
+gRPC client stub for C<google.cloud.dataform.v1.Dataform> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataform::V1::Dataform::DataformClient->new(
+        target      => 'dataform.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_team_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.GetTeamFolder>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::GetTeamFolderRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::TeamFolder> object.
+
+=item * B<create_team_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CreateTeamFolder>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CreateTeamFolderRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::TeamFolder> object.
+
+=item * B<update_team_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.UpdateTeamFolder>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::UpdateTeamFolderRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::TeamFolder> object.
+
+=item * B<delete_team_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.DeleteTeamFolder>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::DeleteTeamFolderRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<delete_team_folder_tree>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.DeleteTeamFolderTree>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::DeleteTeamFolderTreeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<query_team_folder_contents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.QueryTeamFolderContents>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::QueryTeamFolderContentsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::QueryTeamFolderContentsResponse> object.
+
+=item * B<search_team_folders>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.SearchTeamFolders>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::SearchTeamFoldersRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::SearchTeamFoldersResponse> object.
+
+=item * B<get_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.GetFolder>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::GetFolderRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::Folder> object.
+
+=item * B<create_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CreateFolder>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CreateFolderRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::Folder> object.
+
+=item * B<update_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.UpdateFolder>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::UpdateFolderRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::Folder> object.
+
+=item * B<delete_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.DeleteFolder>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::DeleteFolderRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<delete_folder_tree>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.DeleteFolderTree>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::DeleteFolderTreeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<query_folder_contents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.QueryFolderContents>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::QueryFolderContentsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::QueryFolderContentsResponse> object.
+
+=item * B<query_user_root_contents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.QueryUserRootContents>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::QueryUserRootContentsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::QueryUserRootContentsResponse> object.
+
+=item * B<move_folder>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.MoveFolder>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::MoveFolderRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_repositories>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.ListRepositories>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::ListRepositoriesRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ListRepositoriesResponse> object.
+
+=item * B<get_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.GetRepository>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::GetRepositoryRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::Repository> object.
+
+=item * B<create_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CreateRepository>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CreateRepositoryRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::Repository> object.
+
+=item * B<update_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.UpdateRepository>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::UpdateRepositoryRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::Repository> object.
+
+=item * B<delete_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.DeleteRepository>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::DeleteRepositoryRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<move_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.MoveRepository>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::MoveRepositoryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<commit_repository_changes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CommitRepositoryChanges>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CommitRepositoryChangesRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::CommitRepositoryChangesResponse> object.
+
+=item * B<read_repository_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.ReadRepositoryFile>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::ReadRepositoryFileRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ReadRepositoryFileResponse> object.
+
+=item * B<query_repository_directory_contents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.QueryRepositoryDirectoryContents>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::QueryRepositoryDirectoryContentsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::QueryRepositoryDirectoryContentsResponse> object.
+
+=item * B<fetch_repository_history>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.FetchRepositoryHistory>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::FetchRepositoryHistoryRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::FetchRepositoryHistoryResponse> object.
+
+=item * B<compute_repository_access_token_status>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.ComputeRepositoryAccessTokenStatus>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::ComputeRepositoryAccessTokenStatusRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ComputeRepositoryAccessTokenStatusResponse> object.
+
+=item * B<fetch_remote_branches>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.FetchRemoteBranches>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::FetchRemoteBranchesRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::FetchRemoteBranchesResponse> object.
+
+=item * B<list_workspaces>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.ListWorkspaces>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::ListWorkspacesRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ListWorkspacesResponse> object.
+
+=item * B<get_workspace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.GetWorkspace>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::GetWorkspaceRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::Workspace> object.
+
+=item * B<create_workspace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CreateWorkspace>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::Workspace> object.
+
+=item * B<create_workspace_long_running>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CreateWorkspaceLongRunning>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_workspace>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.DeleteWorkspace>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::DeleteWorkspaceRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<install_npm_packages>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.InstallNpmPackages>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::InstallNpmPackagesRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::InstallNpmPackagesResponse> object.
+
+=item * B<pull_git_commits>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.PullGitCommits>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::PullGitCommitsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::PullGitCommitsResponse> object.
+
+=item * B<push_git_commits>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.PushGitCommits>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::PushGitCommitsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::PushGitCommitsResponse> object.
+
+=item * B<fetch_file_git_statuses>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.FetchFileGitStatuses>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::FetchFileGitStatusesRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::FetchFileGitStatusesResponse> object.
+
+=item * B<fetch_git_ahead_behind>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.FetchGitAheadBehind>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::FetchGitAheadBehindRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::FetchGitAheadBehindResponse> object.
+
+=item * B<commit_workspace_changes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CommitWorkspaceChanges>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CommitWorkspaceChangesRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::CommitWorkspaceChangesResponse> object.
+
+=item * B<reset_workspace_changes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.ResetWorkspaceChanges>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::ResetWorkspaceChangesRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ResetWorkspaceChangesResponse> object.
+
+=item * B<fetch_file_diff>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.FetchFileDiff>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::FetchFileDiffRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::FetchFileDiffResponse> object.
+
+=item * B<query_directory_contents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.QueryDirectoryContents>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::QueryDirectoryContentsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::QueryDirectoryContentsResponse> object.
+
+=item * B<search_files>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.SearchFiles>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::SearchFilesRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::SearchFilesResponse> object.
+
+=item * B<make_directory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.MakeDirectory>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::MakeDirectoryRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::MakeDirectoryResponse> object.
+
+=item * B<remove_directory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.RemoveDirectory>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::RemoveDirectoryRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::RemoveDirectoryResponse> object.
+
+=item * B<move_directory>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.MoveDirectory>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::MoveDirectoryRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::MoveDirectoryResponse> object.
+
+=item * B<read_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.ReadFile>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::ReadFileRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ReadFileResponse> object.
+
+=item * B<remove_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.RemoveFile>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::RemoveFileRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::RemoveFileResponse> object.
+
+=item * B<move_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.MoveFile>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::MoveFileRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::MoveFileResponse> object.
+
+=item * B<write_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.WriteFile>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::WriteFileRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::WriteFileResponse> object.
+
+=item * B<list_release_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.ListReleaseConfigs>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::ListReleaseConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ListReleaseConfigsResponse> object.
+
+=item * B<get_release_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.GetReleaseConfig>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::GetReleaseConfigRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ReleaseConfig> object.
+
+=item * B<create_release_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CreateReleaseConfig>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CreateReleaseConfigRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ReleaseConfig> object.
+
+=item * B<update_release_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.UpdateReleaseConfig>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::UpdateReleaseConfigRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ReleaseConfig> object.
+
+=item * B<delete_release_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.DeleteReleaseConfig>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::DeleteReleaseConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_compilation_results>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.ListCompilationResults>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::ListCompilationResultsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ListCompilationResultsResponse> object.
+
+=item * B<get_compilation_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.GetCompilationResult>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::GetCompilationResultRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::CompilationResult> object.
+
+=item * B<create_compilation_result>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CreateCompilationResult>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::CompilationResult> object.
+
+=item * B<create_compilation_result_long_running>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CreateCompilationResultLongRunning>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<query_compilation_result_actions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.QueryCompilationResultActions>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::QueryCompilationResultActionsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::QueryCompilationResultActionsResponse> object.
+
+=item * B<list_workflow_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.ListWorkflowConfigs>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::ListWorkflowConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ListWorkflowConfigsResponse> object.
+
+=item * B<get_workflow_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.GetWorkflowConfig>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::GetWorkflowConfigRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::WorkflowConfig> object.
+
+=item * B<create_workflow_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CreateWorkflowConfig>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CreateWorkflowConfigRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::WorkflowConfig> object.
+
+=item * B<update_workflow_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.UpdateWorkflowConfig>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::UpdateWorkflowConfigRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::WorkflowConfig> object.
+
+=item * B<delete_workflow_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.DeleteWorkflowConfig>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::DeleteWorkflowConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_workflow_invocations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.ListWorkflowInvocations>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::ListWorkflowInvocationsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::ListWorkflowInvocationsResponse> object.
+
+=item * B<get_workflow_invocation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.GetWorkflowInvocation>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::GetWorkflowInvocationRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation> object.
+
+=item * B<create_workflow_invocation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CreateWorkflowInvocation>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CreateWorkflowInvocationRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation> object.
+
+=item * B<delete_workflow_invocation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.DeleteWorkflowInvocation>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::DeleteWorkflowInvocationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<cancel_workflow_invocation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.CancelWorkflowInvocation>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::CancelWorkflowInvocationRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::CancelWorkflowInvocationResponse> object.
+
+=item * B<query_workflow_invocation_actions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.QueryWorkflowInvocationActions>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::QueryWorkflowInvocationActionsRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::QueryWorkflowInvocationActionsResponse> object.
+
+=item * B<get_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.GetConfig>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::GetConfigRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::Config> object.
+
+=item * B<update_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.UpdateConfig>.
+Accepts a C<Google::Cloud::Dataform::V1::Dataform::UpdateConfigRequest> object (or hashref) and returns a C<Google::Cloud::Dataform::V1::Dataform::Config> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataform.v1.Dataform.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Dataform::V1::Dataform::DirectoryContentsView
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::V1::Dataform::DirectoryContentsView> (e.g. C<Google::Cloud::Dataform::V1::Dataform::DirectoryContentsView::DIRECTORY_CONTENTS_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dataform::V1::Dataform::DirectoryContentsView::DIRECTORY_CONTENTS_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dataform::V1::Dataform::DirectoryContentsView::DIRECTORY_CONTENTS_VIEW_BASIC> => C<1>
+
+=item * C<Google::Cloud::Dataform::V1::Dataform::DirectoryContentsView::DIRECTORY_CONTENTS_VIEW_METADATA> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -6476,19 +6994,21 @@ Indicates the status of the Git access token.
 
 =back
 
-=head3 Enum: ComputeRepositoryAccessTokenStatusResponse::TokenStatus
+=head3 Enum: Google::Cloud::Dataform::V1::Dataform::ComputeRepositoryAccessTokenStatusResponse::TokenStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::V1::Dataform::ComputeRepositoryAccessTokenStatusResponse::TokenStatus> (e.g. C<Google::Cloud::Dataform::V1::Dataform::ComputeRepositoryAccessTokenStatusResponse::TokenStatus::TOKEN_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TOKEN_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataform::V1::Dataform::ComputeRepositoryAccessTokenStatusResponse::TokenStatus::TOKEN_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<NOT_FOUND> => C<1>
+=item * C<Google::Cloud::Dataform::V1::Dataform::ComputeRepositoryAccessTokenStatusResponse::TokenStatus::NOT_FOUND> => C<1>
 
-=item * C<INVALID> => C<2>
+=item * C<Google::Cloud::Dataform::V1::Dataform::ComputeRepositoryAccessTokenStatusResponse::TokenStatus::INVALID> => C<2>
 
-=item * C<VALID> => C<3>
+=item * C<Google::Cloud::Dataform::V1::Dataform::ComputeRepositoryAccessTokenStatusResponse::TokenStatus::VALID> => C<3>
 
-=item * C<PERMISSION_DENIED> => C<4>
+=item * C<Google::Cloud::Dataform::V1::Dataform::ComputeRepositoryAccessTokenStatusResponse::TokenStatus::PERMISSION_DENIED> => C<4>
 
 =back
 
@@ -6750,21 +7270,23 @@ Output only. The state of the LRO.
 
 =back
 
-=head3 Enum: CreateWorkspaceMetadata::State
+=head3 Enum: Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceMetadata::State> (e.g. C<Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATED> => C<1>
+=item * C<Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceMetadata::State::CREATED> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceMetadata::State::RUNNING> => C<2>
 
-=item * C<FINISHED> => C<3>
+=item * C<Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceMetadata::State::FINISHED> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceMetadata::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Dataform::V1::Dataform::CreateWorkspaceMetadata::State::FAILED> => C<5>
 
 =back
 
@@ -8196,17 +8718,19 @@ where `workflow_settings.yaml` or `dataform.json` is located.
 
 =back
 
-=head3 Enum: PipelineConfig::PipelineType
+=head3 Enum: Google::Cloud::Dataform::V1::Dataform::PipelineConfig::PipelineType
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::V1::Dataform::PipelineConfig::PipelineType> (e.g. C<Google::Cloud::Dataform::V1::Dataform::PipelineConfig::PipelineType::PIPELINE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PIPELINE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataform::V1::Dataform::PipelineConfig::PipelineType::PIPELINE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<DATAFORM> => C<1>
+=item * C<Google::Cloud::Dataform::V1::Dataform::PipelineConfig::PipelineType::DATAFORM> => C<1>
 
-=item * C<SQL> => C<3>
+=item * C<Google::Cloud::Dataform::V1::Dataform::PipelineConfig::PipelineType::SQL> => C<3>
 
-=item * C<NOTEBOOK> => C<4>
+=item * C<Google::Cloud::Dataform::V1::Dataform::PipelineConfig::PipelineType::NOTEBOOK> => C<4>
 
 =back
 
@@ -8373,21 +8897,23 @@ Output only. The CreateCompilationResult requested.
 
 =back
 
-=head3 Enum: CreateCompilationResultMetadata::State
+=head3 Enum: Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultMetadata::State> (e.g. C<Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATED> => C<1>
+=item * C<Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultMetadata::State::CREATED> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultMetadata::State::RUNNING> => C<2>
 
-=item * C<FINISHED> => C<3>
+=item * C<Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultMetadata::State::FINISHED> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultMetadata::State::SUCCEEDED> => C<4>
 
-=item * C<FAILED> => C<5>
+=item * C<Google::Cloud::Dataform::V1::Dataform::CreateCompilationResultMetadata::State::FAILED> => C<5>
 
 =back
 
@@ -8765,29 +9291,33 @@ Optional. Specifies the execution mode for the workflow invocation.
 
 =back
 
-=head3 Enum: InvocationConfig::QueryPriority
+=head3 Enum: Google::Cloud::Dataform::V1::Dataform::InvocationConfig::QueryPriority
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::V1::Dataform::InvocationConfig::QueryPriority> (e.g. C<Google::Cloud::Dataform::V1::Dataform::InvocationConfig::QueryPriority::QUERY_PRIORITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<QUERY_PRIORITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataform::V1::Dataform::InvocationConfig::QueryPriority::QUERY_PRIORITY_UNSPECIFIED> => C<0>
 
-=item * C<INTERACTIVE> => C<1>
+=item * C<Google::Cloud::Dataform::V1::Dataform::InvocationConfig::QueryPriority::INTERACTIVE> => C<1>
 
-=item * C<BATCH> => C<2>
+=item * C<Google::Cloud::Dataform::V1::Dataform::InvocationConfig::QueryPriority::BATCH> => C<2>
 
 =back
 
-=head3 Enum: InvocationConfig::ExecutionMode
+=head3 Enum: Google::Cloud::Dataform::V1::Dataform::InvocationConfig::ExecutionMode
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::V1::Dataform::InvocationConfig::ExecutionMode> (e.g. C<Google::Cloud::Dataform::V1::Dataform::InvocationConfig::ExecutionMode::EXECUTION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXECUTION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataform::V1::Dataform::InvocationConfig::ExecutionMode::EXECUTION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<DEFAULT> => C<1>
+=item * C<Google::Cloud::Dataform::V1::Dataform::InvocationConfig::ExecutionMode::DEFAULT> => C<1>
 
-=item * C<ALL_EXCEPT_UNIT_TESTS> => C<2>
+=item * C<Google::Cloud::Dataform::V1::Dataform::InvocationConfig::ExecutionMode::ALL_EXCEPT_UNIT_TESTS> => C<2>
 
-=item * C<UNIT_TESTS_ONLY> => C<3>
+=item * C<Google::Cloud::Dataform::V1::Dataform::InvocationConfig::ExecutionMode::UNIT_TESTS_ONLY> => C<3>
 
 =back
 
@@ -9041,21 +9571,23 @@ within the Git repository.
 
 =back
 
-=head3 Enum: WorkflowInvocation::State
+=head3 Enum: Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation::State> (e.g. C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation::State::SUCCEEDED> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation::State::CANCELLED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation::State::FAILED> => C<4>
 
-=item * C<CANCELING> => C<5>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocation::State::CANCELING> => C<5>
 
 =back
 
@@ -9308,25 +9840,27 @@ format of this field is a JSON string.
 
 =back
 
-=head3 Enum: WorkflowInvocationAction::State
+=head3 Enum: Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State> (e.g. C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State::PENDING>).
 
 =over 4
 
-=item * C<PENDING> => C<0>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State::PENDING> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State::RUNNING> => C<1>
 
-=item * C<SKIPPED> => C<2>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State::SKIPPED> => C<2>
 
-=item * C<DISABLED> => C<3>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State::DISABLED> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State::SUCCEEDED> => C<4>
 
-=item * C<CANCELLED> => C<5>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State::CANCELLED> => C<5>
 
-=item * C<FAILED> => C<6>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State::FAILED> => C<6>
 
-=item * C<QUEUED> => C<7>
+=item * C<Google::Cloud::Dataform::V1::Dataform::WorkflowInvocationAction::State::QUEUED> => C<7>
 
 =back
 
@@ -9760,19 +10294,21 @@ Output only. Percent complete of the operation [0, 100].
 
 =back
 
-=head3 Enum: DeleteFolderTreeMetadata::State
+=head3 Enum: Google::Cloud::Dataform::V1::Dataform::DeleteFolderTreeMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::V1::Dataform::DeleteFolderTreeMetadata::State> (e.g. C<Google::Cloud::Dataform::V1::Dataform::DeleteFolderTreeMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataform::V1::Dataform::DeleteFolderTreeMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<INITIALIZED> => C<1>
+=item * C<Google::Cloud::Dataform::V1::Dataform::DeleteFolderTreeMetadata::State::INITIALIZED> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Dataform::V1::Dataform::DeleteFolderTreeMetadata::State::IN_PROGRESS> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Dataform::V1::Dataform::DeleteFolderTreeMetadata::State::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Dataform::V1::Dataform::DeleteFolderTreeMetadata::State::FAILED> => C<4>
 
 =back
 
@@ -10302,19 +10838,21 @@ Percent complete of the move [0, 100].
 
 =back
 
-=head3 Enum: MoveFolderMetadata::State
+=head3 Enum: Google::Cloud::Dataform::V1::Dataform::MoveFolderMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::V1::Dataform::MoveFolderMetadata::State> (e.g. C<Google::Cloud::Dataform::V1::Dataform::MoveFolderMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataform::V1::Dataform::MoveFolderMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<INITIALIZED> => C<1>
+=item * C<Google::Cloud::Dataform::V1::Dataform::MoveFolderMetadata::State::INITIALIZED> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Dataform::V1::Dataform::MoveFolderMetadata::State::IN_PROGRESS> => C<2>
 
-=item * C<SUCCESS> => C<3>
+=item * C<Google::Cloud::Dataform::V1::Dataform::MoveFolderMetadata::State::SUCCESS> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Dataform::V1::Dataform::MoveFolderMetadata::State::FAILED> => C<4>
 
 =back
 
@@ -10361,19 +10899,21 @@ Percent complete of the move [0, 100].
 
 =back
 
-=head3 Enum: MoveRepositoryMetadata::State
+=head3 Enum: Google::Cloud::Dataform::V1::Dataform::MoveRepositoryMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dataform::V1::Dataform::MoveRepositoryMetadata::State> (e.g. C<Google::Cloud::Dataform::V1::Dataform::MoveRepositoryMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataform::V1::Dataform::MoveRepositoryMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<INITIALIZED> => C<1>
+=item * C<Google::Cloud::Dataform::V1::Dataform::MoveRepositoryMetadata::State::INITIALIZED> => C<1>
 
-=item * C<IN_PROGRESS> => C<2>
+=item * C<Google::Cloud::Dataform::V1::Dataform::MoveRepositoryMetadata::State::IN_PROGRESS> => C<2>
 
-=item * C<SUCCESS> => C<3>
+=item * C<Google::Cloud::Dataform::V1::Dataform::MoveRepositoryMetadata::State::SUCCESS> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Dataform::V1::Dataform::MoveRepositoryMetadata::State::FAILED> => C<4>
 
 =back
 

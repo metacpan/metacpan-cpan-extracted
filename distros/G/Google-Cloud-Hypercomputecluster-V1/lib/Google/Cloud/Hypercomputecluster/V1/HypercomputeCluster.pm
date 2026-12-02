@@ -1153,12 +1153,28 @@ EOF
     # Field: tier Type: 14 (.google.cloud.hypercomputecluster.v1.NewFilestoreConfig.Tier)
     # Field: protocol Type: 14 (.google.cloud.hypercomputecluster.v1.NewFilestoreConfig.Protocol)
 
-# Enum: NewFilestoreConfig::Tier
+# Enum: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Tier
+{
+    package Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Tier;
+    use constant {
+        TIER_UNSPECIFIED => 0,
+        ZONAL => 4,
+        REGIONAL => 6,
+    };
+}
 our $NewFilestoreConfig_TIER_UNSPECIFIED = 0;
 our $NewFilestoreConfig_ZONAL = 4;
 our $NewFilestoreConfig_REGIONAL = 6;
 
-# Enum: NewFilestoreConfig::Protocol
+# Enum: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Protocol
+{
+    package Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Protocol;
+    use constant {
+        PROTOCOL_UNSPECIFIED => 0,
+        NFSV3 => 1,
+        NFSV41 => 2,
+    };
+}
 our $NewFilestoreConfig_PROTOCOL_UNSPECIFIED = 0;
 our $NewFilestoreConfig_NFSV3 = 1;
 our $NewFilestoreConfig_NFSV41 = 2;
@@ -1179,7 +1195,17 @@ our $NewFilestoreConfig_NFSV41 = 2;
     # Field: bucket Type: 9 ()
     # Field: hierarchical_namespace Type: 11 (.google.cloud.hypercomputecluster.v1.GcsHierarchicalNamespaceConfig)
 
-# Enum: NewBucketConfig::StorageClass
+# Enum: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewBucketConfig::StorageClass
+{
+    package Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewBucketConfig::StorageClass;
+    use constant {
+        STORAGE_CLASS_UNSPECIFIED => 0,
+        STANDARD => 1,
+        NEARLINE => 2,
+        COLDLINE => 3,
+        ARCHIVE => 4,
+    };
+}
 our $NewBucketConfig_STORAGE_CLASS_UNSPECIFIED = 0;
 our $NewBucketConfig_STANDARD = 1;
 our $NewBucketConfig_NEARLINE = 2;
@@ -1191,7 +1217,13 @@ our $NewBucketConfig_ARCHIVE = 4;
     # Field: enabled Type: 8 ()
     # Field: terminal_storage_class Type: 14 (.google.cloud.hypercomputecluster.v1.GcsAutoclassConfig.TerminalStorageClass)
 
-# Enum: GcsAutoclassConfig::TerminalStorageClass
+# Enum: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::GcsAutoclassConfig::TerminalStorageClass
+{
+    package Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::GcsAutoclassConfig::TerminalStorageClass;
+    use constant {
+        TERMINAL_STORAGE_CLASS_UNSPECIFIED => 0,
+    };
+}
 our $GcsAutoclassConfig_TERMINAL_STORAGE_CLASS_UNSPECIFIED = 0;
 
 # === Message: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::GcsHierarchicalNamespaceConfig ===
@@ -1235,7 +1267,15 @@ our $GcsAutoclassConfig_TERMINAL_STORAGE_CLASS_UNSPECIFIED = 0;
     # Field: machine_type Type: 9 ()
     # Field: termination_action Type: 14 (.google.cloud.hypercomputecluster.v1.NewSpotInstancesConfig.TerminationAction)
 
-# Enum: NewSpotInstancesConfig::TerminationAction
+# Enum: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewSpotInstancesConfig::TerminationAction
+{
+    package Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewSpotInstancesConfig::TerminationAction;
+    use constant {
+        TERMINATION_ACTION_UNSPECIFIED => 0,
+        STOP => 1,
+        DELETE => 2,
+    };
+}
 our $NewSpotInstancesConfig_TERMINATION_ACTION_UNSPECIFIED = 0;
 our $NewSpotInstancesConfig_STOP = 1;
 our $NewSpotInstancesConfig_DELETE = 2;
@@ -1312,22 +1352,6 @@ our $NewSpotInstancesConfig_DELETE = 2;
 
 # === Service Client: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::HypercomputeClusterClient ===
 package Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::HypercomputeClusterClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::HypercomputeClusterClient
-
-Client stub representing the remote C<HypercomputeCluster> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<hypercomputecluster.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1444,11 +1468,57 @@ Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster - Compiled Protocol 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::HypercomputeClusterClient->new();
+    my $resp   = $client->list_clusters($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/hypercomputecluster/v1/hypercompute_cluster.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::HypercomputeClusterClient
+
+gRPC client stub for C<google.cloud.hypercomputecluster.v1.HypercomputeCluster> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::HypercomputeClusterClient->new(
+        target      => 'hypercomputecluster.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.hypercomputecluster.v1.HypercomputeCluster.ListClusters>.
+Accepts a C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::ListClustersRequest> object (or hashref) and returns a C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::ListClustersResponse> object.
+
+=item * B<get_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.hypercomputecluster.v1.HypercomputeCluster.GetCluster>.
+Accepts a C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::GetClusterRequest> object (or hashref) and returns a C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::Cluster> object.
+
+=item * B<create_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.hypercomputecluster.v1.HypercomputeCluster.CreateCluster>.
+Accepts a C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::CreateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.hypercomputecluster.v1.HypercomputeCluster.UpdateCluster>.
+Accepts a C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::UpdateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.hypercomputecluster.v1.HypercomputeCluster.DeleteCluster>.
+Accepts a C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::DeleteClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2109,27 +2179,31 @@ instance. Defaults to NFS V3 if not set.
 
 =back
 
-=head3 Enum: NewFilestoreConfig::Tier
+=head3 Enum: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Tier
+
+Enum values are exposed as constants in C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Tier> (e.g. C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Tier::TIER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Tier::TIER_UNSPECIFIED> => C<0>
 
-=item * C<ZONAL> => C<4>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Tier::ZONAL> => C<4>
 
-=item * C<REGIONAL> => C<6>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Tier::REGIONAL> => C<6>
 
 =back
 
-=head3 Enum: NewFilestoreConfig::Protocol
+=head3 Enum: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Protocol
+
+Enum values are exposed as constants in C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Protocol> (e.g. C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Protocol::PROTOCOL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROTOCOL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Protocol::PROTOCOL_UNSPECIFIED> => C<0>
 
-=item * C<NFSV3> => C<1>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Protocol::NFSV3> => C<1>
 
-=item * C<NFSV41> => C<2>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewFilestoreConfig::Protocol::NFSV41> => C<2>
 
 =back
 
@@ -2224,19 +2298,21 @@ namespaces](https://cloud.google.com/storage/docs/hns-overview).
 
 =back
 
-=head3 Enum: NewBucketConfig::StorageClass
+=head3 Enum: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewBucketConfig::StorageClass
+
+Enum values are exposed as constants in C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewBucketConfig::StorageClass> (e.g. C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewBucketConfig::StorageClass::STORAGE_CLASS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STORAGE_CLASS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewBucketConfig::StorageClass::STORAGE_CLASS_UNSPECIFIED> => C<0>
 
-=item * C<STANDARD> => C<1>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewBucketConfig::StorageClass::STANDARD> => C<1>
 
-=item * C<NEARLINE> => C<2>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewBucketConfig::StorageClass::NEARLINE> => C<2>
 
-=item * C<COLDLINE> => C<3>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewBucketConfig::StorageClass::COLDLINE> => C<3>
 
-=item * C<ARCHIVE> => C<4>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewBucketConfig::StorageClass::ARCHIVE> => C<4>
 
 =back
 
@@ -2264,11 +2340,13 @@ Optional. Terminal storage class of the autoclass bucket
 
 =back
 
-=head3 Enum: GcsAutoclassConfig::TerminalStorageClass
+=head3 Enum: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::GcsAutoclassConfig::TerminalStorageClass
+
+Enum values are exposed as constants in C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::GcsAutoclassConfig::TerminalStorageClass> (e.g. C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::GcsAutoclassConfig::TerminalStorageClass::TERMINAL_STORAGE_CLASS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TERMINAL_STORAGE_CLASS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::GcsAutoclassConfig::TerminalStorageClass::TERMINAL_STORAGE_CLASS_UNSPECIFIED> => C<0>
 
 =back
 
@@ -2509,15 +2587,17 @@ Engine sets the termination action to DELETE.
 
 =back
 
-=head3 Enum: NewSpotInstancesConfig::TerminationAction
+=head3 Enum: Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewSpotInstancesConfig::TerminationAction
+
+Enum values are exposed as constants in C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewSpotInstancesConfig::TerminationAction> (e.g. C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewSpotInstancesConfig::TerminationAction::TERMINATION_ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TERMINATION_ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewSpotInstancesConfig::TerminationAction::TERMINATION_ACTION_UNSPECIFIED> => C<0>
 
-=item * C<STOP> => C<1>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewSpotInstancesConfig::TerminationAction::STOP> => C<1>
 
-=item * C<DELETE> => C<2>
+=item * C<Google::Cloud::Hypercomputecluster::V1::HypercomputeCluster::NewSpotInstancesConfig::TerminationAction::DELETE> => C<2>
 
 =back
 

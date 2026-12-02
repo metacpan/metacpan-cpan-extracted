@@ -2947,6 +2947,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Visionai::V1::Warehouse::FacetBucketType ===
+{
+    package Google::Cloud::Visionai::V1::Warehouse::FacetBucketType;
+    use constant {
+        FACET_BUCKET_TYPE_UNSPECIFIED => 0,
+        FACET_BUCKET_TYPE_VALUE => 1,
+        FACET_BUCKET_TYPE_DATETIME => 2,
+        FACET_BUCKET_TYPE_FIXED_RANGE => 3,
+        FACET_BUCKET_TYPE_CUSTOM_RANGE => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Visionai::V1::Warehouse::CreateAssetRequest ===
@@ -3030,7 +3042,16 @@ EOF
     # Field: state Type: 14 (.google.cloud.visionai.v1.IndexingStatus.State)
     # Field: status_message Type: 9 ()
 
-# Enum: IndexingStatus::State
+# Enum: Google::Cloud::Visionai::V1::Warehouse::IndexingStatus::State
+{
+    package Google::Cloud::Visionai::V1::Warehouse::IndexingStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+    };
+}
 our $IndexingStatus_STATE_UNSPECIFIED = 0;
 our $IndexingStatus_IN_PROGRESS = 1;
 our $IndexingStatus_SUCCEEDED = 2;
@@ -3097,7 +3118,14 @@ our $IndexingStatus_FAILED = 3;
     # Fields for SearchCapability
     # Field: type Type: 14 (.google.cloud.visionai.v1.SearchCapability.Type)
 
-# Enum: SearchCapability::Type
+# Enum: Google::Cloud::Visionai::V1::Warehouse::SearchCapability::Type
+{
+    package Google::Cloud::Visionai::V1::Warehouse::SearchCapability::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        EMBEDDING_SEARCH => 1,
+    };
+}
 our $SearchCapability_TYPE_UNSPECIFIED = 0;
 our $SearchCapability_EMBEDDING_SEARCH = 1;
 
@@ -3182,7 +3210,14 @@ our $SearchCapability_EMBEDDING_SEARCH = 1;
     # Field: type Type: 14 (.google.cloud.visionai.v1.CollectionItem.Type)
     # Field: item_resource Type: 9 ()
 
-# Enum: CollectionItem::Type
+# Enum: Google::Cloud::Visionai::V1::Warehouse::CollectionItem::Type
+{
+    package Google::Cloud::Visionai::V1::Warehouse::CollectionItem::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        ASSET => 1,
+    };
+}
 our $CollectionItem_TYPE_UNSPECIFIED = 0;
 our $CollectionItem_ASSET = 1;
 
@@ -3240,7 +3275,16 @@ our $CollectionItem_ASSET = 1;
     # Field: satisfies_pzs Type: 8 ()
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: Index::State
+# Enum: Google::Cloud::Visionai::V1::Warehouse::Index::State
+{
+    package Google::Cloud::Visionai::V1::Warehouse::Index::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        CREATED => 2,
+        UPDATING => 3,
+    };
+}
 our $Index_STATE_UNSPECIFIED = 0;
 our $Index_CREATING = 1;
 our $Index_CREATED = 2;
@@ -3261,7 +3305,16 @@ our $Index_UPDATING = 3;
     # Field: satisfies_pzs Type: 8 ()
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: Corpus::Type
+# Enum: Google::Cloud::Visionai::V1::Warehouse::Corpus::Type
+{
+    package Google::Cloud::Visionai::V1::Warehouse::Corpus::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        STREAM_VIDEO => 1,
+        IMAGE => 2,
+        VIDEO_ON_DEMAND => 3,
+    };
+}
 our $Corpus_TYPE_UNSPECIFIED = 0;
 our $Corpus_STREAM_VIDEO = 1;
 our $Corpus_IMAGE = 2;
@@ -3323,7 +3376,22 @@ our $Corpus_VIDEO_ON_DEMAND = 3;
     # Field: granularity Type: 14 (.google.cloud.visionai.v1.DataSchemaDetails.Granularity)
     # Field: search_strategy Type: 11 (.google.cloud.visionai.v1.DataSchemaDetails.SearchStrategy)
 
-# Enum: DataSchemaDetails::DataType
+# Enum: Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType
+{
+    package Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType;
+    use constant {
+        DATA_TYPE_UNSPECIFIED => 0,
+        INTEGER => 1,
+        FLOAT => 2,
+        STRING => 3,
+        DATETIME => 5,
+        GEO_COORDINATE => 7,
+        PROTO_ANY => 8,
+        BOOLEAN => 9,
+        LIST => 10,
+        CUSTOMIZED_STRUCT => 6,
+    };
+}
 our $DataSchemaDetails_DATA_TYPE_UNSPECIFIED = 0;
 our $DataSchemaDetails_INTEGER = 1;
 our $DataSchemaDetails_FLOAT = 2;
@@ -3335,7 +3403,15 @@ our $DataSchemaDetails_BOOLEAN = 9;
 our $DataSchemaDetails_LIST = 10;
 our $DataSchemaDetails_CUSTOMIZED_STRUCT = 6;
 
-# Enum: DataSchemaDetails::Granularity
+# Enum: Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::Granularity
+{
+    package Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::Granularity;
+    use constant {
+        GRANULARITY_UNSPECIFIED => 0,
+        GRANULARITY_ASSET_LEVEL => 1,
+        GRANULARITY_PARTITION_LEVEL => 2,
+    };
+}
 our $DataSchemaDetails_GRANULARITY_UNSPECIFIED = 0;
 our $DataSchemaDetails_GRANULARITY_ASSET_LEVEL = 1;
 our $DataSchemaDetails_GRANULARITY_PARTITION_LEVEL = 2;
@@ -3499,7 +3575,17 @@ our $DataSchemaDetails_GRANULARITY_PARTITION_LEVEL = 2;
     # Field: satisfies_pzs Type: 8 ()
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: IndexEndpoint::State
+# Enum: Google::Cloud::Visionai::V1::Warehouse::IndexEndpoint::State
+{
+    package Google::Cloud::Visionai::V1::Warehouse::IndexEndpoint::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        CREATED => 2,
+        UPDATING => 3,
+        FAILED => 4,
+    };
+}
 our $IndexEndpoint_STATE_UNSPECIFIED = 0;
 our $IndexEndpoint_CREATING = 1;
 our $IndexEndpoint_CREATED = 2;
@@ -3801,22 +3887,6 @@ our $IndexEndpoint_FAILED = 4;
 
 # === Service Client: Google::Cloud::Visionai::V1::Warehouse::WarehouseClient ===
 package Google::Cloud::Visionai::V1::Warehouse::WarehouseClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Visionai::V1::Warehouse::WarehouseClient
-
-Client stub representing the remote C<Warehouse> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<visionai.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -4686,11 +4756,367 @@ Google::Cloud::Visionai::V1::Warehouse - Compiled Protocol Buffers messages for 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Visionai::V1::Warehouse::WarehouseClient->new();
+    my $resp   = $client->create_asset($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/visionai/v1/warehouse.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Visionai::V1::Warehouse::WarehouseClient
+
+gRPC client stub for C<google.cloud.visionai.v1.Warehouse> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Visionai::V1::Warehouse::WarehouseClient->new(
+        target      => 'visionai.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.CreateAsset>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::CreateAssetRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::Asset> object.
+
+=item * B<update_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.UpdateAsset>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::UpdateAssetRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::Asset> object.
+
+=item * B<get_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.GetAsset>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::GetAssetRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::Asset> object.
+
+=item * B<list_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ListAssets>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ListAssetsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::ListAssetsResponse> object.
+
+=item * B<delete_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.DeleteAsset>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::DeleteAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<upload_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.UploadAsset>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::UploadAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_retrieval_url>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.GenerateRetrievalUrl>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::GenerateRetrievalUrlRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::GenerateRetrievalUrlResponse> object.
+
+=item * B<analyze_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.AnalyzeAsset>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::AnalyzeAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<index_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.IndexAsset>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::IndexAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<remove_index_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.RemoveIndexAsset>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::RemoveIndexAssetRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<view_indexed_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ViewIndexedAssets>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ViewIndexedAssetsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::ViewIndexedAssetsResponse> object.
+
+=item * B<create_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.CreateIndex>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::CreateIndexRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.UpdateIndex>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::UpdateIndexRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.GetIndex>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::GetIndexRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::Index> object.
+
+=item * B<list_indexes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ListIndexes>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ListIndexesRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::ListIndexesResponse> object.
+
+=item * B<delete_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.DeleteIndex>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::DeleteIndexRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_corpus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.CreateCorpus>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::CreateCorpusRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_corpus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.GetCorpus>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::GetCorpusRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::Corpus> object.
+
+=item * B<update_corpus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.UpdateCorpus>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::UpdateCorpusRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::Corpus> object.
+
+=item * B<list_corpora>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ListCorpora>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ListCorporaRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::ListCorporaResponse> object.
+
+=item * B<delete_corpus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.DeleteCorpus>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::DeleteCorpusRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<analyze_corpus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.AnalyzeCorpus>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::AnalyzeCorpusRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_data_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.CreateDataSchema>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::CreateDataSchemaRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::DataSchema> object.
+
+=item * B<update_data_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.UpdateDataSchema>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::UpdateDataSchemaRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::DataSchema> object.
+
+=item * B<get_data_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.GetDataSchema>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::GetDataSchemaRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::DataSchema> object.
+
+=item * B<delete_data_schema>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.DeleteDataSchema>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::DeleteDataSchemaRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_data_schemas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ListDataSchemas>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ListDataSchemasRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::ListDataSchemasResponse> object.
+
+=item * B<create_annotation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.CreateAnnotation>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::CreateAnnotationRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::Annotation> object.
+
+=item * B<get_annotation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.GetAnnotation>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::GetAnnotationRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::Annotation> object.
+
+=item * B<list_annotations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ListAnnotations>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ListAnnotationsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::ListAnnotationsResponse> object.
+
+=item * B<update_annotation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.UpdateAnnotation>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::UpdateAnnotationRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::Annotation> object.
+
+=item * B<delete_annotation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.DeleteAnnotation>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::DeleteAnnotationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<ingest_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.IngestAsset>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::IngestAssetRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::IngestAssetResponse> object.
+
+=item * B<clip_asset>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ClipAsset>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ClipAssetRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::ClipAssetResponse> object.
+
+=item * B<generate_hls_uri>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.GenerateHlsUri>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::GenerateHlsUriRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::GenerateHlsUriResponse> object.
+
+=item * B<import_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ImportAssets>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ImportAssetsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_search_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.CreateSearchConfig>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::CreateSearchConfigRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::SearchConfig> object.
+
+=item * B<update_search_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.UpdateSearchConfig>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::UpdateSearchConfigRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::SearchConfig> object.
+
+=item * B<get_search_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.GetSearchConfig>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::GetSearchConfigRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::SearchConfig> object.
+
+=item * B<delete_search_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.DeleteSearchConfig>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::DeleteSearchConfigRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_search_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ListSearchConfigs>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ListSearchConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::ListSearchConfigsResponse> object.
+
+=item * B<create_search_hypernym>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.CreateSearchHypernym>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::CreateSearchHypernymRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::SearchHypernym> object.
+
+=item * B<update_search_hypernym>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.UpdateSearchHypernym>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::UpdateSearchHypernymRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::SearchHypernym> object.
+
+=item * B<get_search_hypernym>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.GetSearchHypernym>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::GetSearchHypernymRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::SearchHypernym> object.
+
+=item * B<delete_search_hypernym>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.DeleteSearchHypernym>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::DeleteSearchHypernymRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_search_hypernyms>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ListSearchHypernyms>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ListSearchHypernymsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::ListSearchHypernymsResponse> object.
+
+=item * B<search_assets>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.SearchAssets>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::SearchAssetsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::SearchAssetsResponse> object.
+
+=item * B<search_index_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.SearchIndexEndpoint>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::SearchIndexEndpointRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::SearchIndexEndpointResponse> object.
+
+=item * B<create_index_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.CreateIndexEndpoint>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::CreateIndexEndpointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_index_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.GetIndexEndpoint>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::GetIndexEndpointRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::IndexEndpoint> object.
+
+=item * B<list_index_endpoints>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ListIndexEndpoints>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ListIndexEndpointsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::ListIndexEndpointsResponse> object.
+
+=item * B<update_index_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.UpdateIndexEndpoint>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::UpdateIndexEndpointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_index_endpoint>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.DeleteIndexEndpoint>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::DeleteIndexEndpointRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<deploy_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.DeployIndex>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::DeployIndexRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<undeploy_index>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.UndeployIndex>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::UndeployIndexRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_collection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.CreateCollection>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::CreateCollectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_collection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.DeleteCollection>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::DeleteCollectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_collection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.GetCollection>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::GetCollectionRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::Collection> object.
+
+=item * B<update_collection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.UpdateCollection>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::UpdateCollectionRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::Collection> object.
+
+=item * B<list_collections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ListCollections>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ListCollectionsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::ListCollectionsResponse> object.
+
+=item * B<add_collection_item>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.AddCollectionItem>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::AddCollectionItemRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::AddCollectionItemResponse> object.
+
+=item * B<remove_collection_item>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.RemoveCollectionItem>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::RemoveCollectionItemRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::RemoveCollectionItemResponse> object.
+
+=item * B<view_collection_items>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.Warehouse.ViewCollectionItems>.
+Accepts a C<Google::Cloud::Visionai::V1::Warehouse::ViewCollectionItemsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Warehouse::ViewCollectionItemsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Visionai::V1::Warehouse::FacetBucketType
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Warehouse::FacetBucketType> (e.g. C<Google::Cloud::Visionai::V1::Warehouse::FacetBucketType::FACET_BUCKET_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Visionai::V1::Warehouse::FacetBucketType::FACET_BUCKET_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Visionai::V1::Warehouse::FacetBucketType::FACET_BUCKET_TYPE_VALUE> => C<1>
+
+=item * C<Google::Cloud::Visionai::V1::Warehouse::FacetBucketType::FACET_BUCKET_TYPE_DATETIME> => C<2>
+
+=item * C<Google::Cloud::Visionai::V1::Warehouse::FacetBucketType::FACET_BUCKET_TYPE_FIXED_RANGE> => C<3>
+
+=item * C<Google::Cloud::Visionai::V1::Warehouse::FacetBucketType::FACET_BUCKET_TYPE_CUSTOM_RANGE> => C<4>
+
+=back
 
 =head1 MESSAGES
 
@@ -5109,17 +5535,19 @@ Detailed message describing the state.
 
 =back
 
-=head3 Enum: IndexingStatus::State
+=head3 Enum: Google::Cloud::Visionai::V1::Warehouse::IndexingStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Warehouse::IndexingStatus::State> (e.g. C<Google::Cloud::Visionai::V1::Warehouse::IndexingStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::IndexingStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::IndexingStatus::State::IN_PROGRESS> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::IndexingStatus::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::IndexingStatus::State::FAILED> => C<3>
 
 =back
 
@@ -5430,13 +5858,15 @@ The search capability to enable.
 
 =back
 
-=head3 Enum: SearchCapability::Type
+=head3 Enum: Google::Cloud::Visionai::V1::Warehouse::SearchCapability::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Warehouse::SearchCapability::Type> (e.g. C<Google::Cloud::Visionai::V1::Warehouse::SearchCapability::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::SearchCapability::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<EMBEDDING_SEARCH> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::SearchCapability::Type::EMBEDDING_SEARCH> => C<1>
 
 =back
 
@@ -5868,13 +6298,15 @@ above. For ASSET:
 
 =back
 
-=head3 Enum: CollectionItem::Type
+=head3 Enum: Google::Cloud::Visionai::V1::Warehouse::CollectionItem::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Warehouse::CollectionItem::Type> (e.g. C<Google::Cloud::Visionai::V1::Warehouse::CollectionItem::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::CollectionItem::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ASSET> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::CollectionItem::Type::ASSET> => C<1>
 
 =back
 
@@ -6173,17 +6605,19 @@ the index is a valid zone isolated index and false if it isn't.
 
 =back
 
-=head3 Enum: Index::State
+=head3 Enum: Google::Cloud::Visionai::V1::Warehouse::Index::State
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Warehouse::Index::State> (e.g. C<Google::Cloud::Visionai::V1::Warehouse::Index::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::Index::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::Index::State::CREATING> => C<1>
 
-=item * C<CREATED> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::Index::State::CREATED> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::Index::State::UPDATING> => C<3>
 
 =back
 
@@ -6277,17 +6711,19 @@ the corpus is a valid zone isolated corpus and false if it isn't.
 
 =back
 
-=head3 Enum: Corpus::Type
+=head3 Enum: Google::Cloud::Visionai::V1::Warehouse::Corpus::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Warehouse::Corpus::Type> (e.g. C<Google::Cloud::Visionai::V1::Warehouse::Corpus::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::Corpus::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STREAM_VIDEO> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::Corpus::Type::STREAM_VIDEO> => C<1>
 
-=item * C<IMAGE> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::Corpus::Type::IMAGE> => C<2>
 
-=item * C<VIDEO_ON_DEMAND> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::Corpus::Type::VIDEO_ON_DEMAND> => C<3>
 
 =back
 
@@ -6581,41 +7017,45 @@ The search strategy to be applied on the `key` above.
 
 =back
 
-=head3 Enum: DataSchemaDetails::DataType
+=head3 Enum: Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType> (e.g. C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType::DATA_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType::DATA_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<INTEGER> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType::INTEGER> => C<1>
 
-=item * C<FLOAT> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType::FLOAT> => C<2>
 
-=item * C<STRING> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType::STRING> => C<3>
 
-=item * C<DATETIME> => C<5>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType::DATETIME> => C<5>
 
-=item * C<GEO_COORDINATE> => C<7>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType::GEO_COORDINATE> => C<7>
 
-=item * C<PROTO_ANY> => C<8>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType::PROTO_ANY> => C<8>
 
-=item * C<BOOLEAN> => C<9>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType::BOOLEAN> => C<9>
 
-=item * C<LIST> => C<10>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType::LIST> => C<10>
 
-=item * C<CUSTOMIZED_STRUCT> => C<6>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::DataType::CUSTOMIZED_STRUCT> => C<6>
 
 =back
 
-=head3 Enum: DataSchemaDetails::Granularity
+=head3 Enum: Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::Granularity
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::Granularity> (e.g. C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::Granularity::GRANULARITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GRANULARITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::Granularity::GRANULARITY_UNSPECIFIED> => C<0>
 
-=item * C<GRANULARITY_ASSET_LEVEL> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::Granularity::GRANULARITY_ASSET_LEVEL> => C<1>
 
-=item * C<GRANULARITY_PARTITION_LEVEL> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::DataSchemaDetails::Granularity::GRANULARITY_PARTITION_LEVEL> => C<2>
 
 =back
 
@@ -7517,19 +7957,21 @@ isn't.
 
 =back
 
-=head3 Enum: IndexEndpoint::State
+=head3 Enum: Google::Cloud::Visionai::V1::Warehouse::IndexEndpoint::State
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Warehouse::IndexEndpoint::State> (e.g. C<Google::Cloud::Visionai::V1::Warehouse::IndexEndpoint::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::IndexEndpoint::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::IndexEndpoint::State::CREATING> => C<1>
 
-=item * C<CREATED> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::IndexEndpoint::State::CREATED> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::IndexEndpoint::State::UPDATING> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Visionai::V1::Warehouse::IndexEndpoint::State::FAILED> => C<4>
 
 =back
 

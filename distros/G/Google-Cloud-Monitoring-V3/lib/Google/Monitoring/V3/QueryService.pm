@@ -64,22 +64,6 @@ EOF
 # === Service Client: Google::Monitoring::V3::QueryService::QueryServiceClient ===
 package Google::Monitoring::V3::QueryService::QueryServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Monitoring::V3::QueryService::QueryServiceClient
-
-Client stub representing the remote C<QueryService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<monitoring.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -127,6 +111,28 @@ Google::Monitoring::V3::QueryService - Compiled Protocol Buffers messages for go
 Auto-generated L<Protobuf> message classes compiled from C<google/monitoring/v3/query_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Monitoring::V3::QueryService::QueryServiceClient
+
+gRPC client stub for C<google.monitoring.v3.QueryService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Monitoring::V3::QueryService::QueryServiceClient->new(
+        target      => 'monitoring.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<query_time_series>( $request | \%args )
+
+Invokes gRPC RPC C<google.monitoring.v3.QueryService.QueryTimeSeries>.
+Accepts a C<Google::Monitoring::V3::MetricService::QueryTimeSeriesRequest> object (or hashref) and returns a C<Google::Monitoring::V3::MetricService::QueryTimeSeriesResponse> object.
+
+=back
 
 =head1 SEE ALSO
 

@@ -5,9 +5,9 @@ package Date::Manip::Zones;
 
 # This file was automatically generated.  Any changes to this file will
 # be lost the next time 'tzdata' is run.
-#    Generated on: Tue Sep  1 12:20:39 EDT 2026
-#    Data version: tzdata2026c
-#    Code version: tzcode2026c
+#    Generated on: Tue Dec  1 14:24:19 EST 2026
+#    Data version: tzdata2026f
+#    Code version: tzcode2026f
 
 # This module contains data from the zoneinfo time zone database.  The original
 # data was obtained from the URL:
@@ -18,7 +18,7 @@ use warnings;
 require 5.010000;
 
 our ($VERSION);
-$VERSION='7.00';
+$VERSION='7.01';
 END { undef $VERSION; }
 
 our ($TzdataVersion,$TzcodeVersion,
@@ -37,8 +37,8 @@ END {
    undef %Offmod;
 }
 
-$TzdataVersion = 'tzdata2026c';
-$TzcodeVersion = 'tzcode2026c';
+$TzdataVersion = 'tzdata2026f';
+$TzcodeVersion = 'tzcode2026f';
 $FirstDate     = '0001010200:00:00';
 $LastDate      = '9999123100:00:00';
 $LastYear      = '2096';
@@ -1283,7 +1283,6 @@ $LastYear      = '2096';
   'brazil/east'                        => 'america/sao_paulo',
   'brazil/west'                        => 'america/manaus',
   'cet'                                => 'europe/brussels',
-  'cst6cdt'                            => 'america/chicago',
   'canada/atlantic'                    => 'america/halifax',
   'canada/central'                     => 'america/winnipeg',
   'canada/eastern'                     => 'america/toronto',
@@ -1297,7 +1296,6 @@ $LastYear      = '2096';
   'cuba'                               => 'america/havana',
   'eet'                                => 'europe/athens',
   'est'                                => 'america/panama',
-  'est5edt'                            => 'america/new_york',
   'egypt'                              => 'africa/cairo',
   'eire'                               => 'europe/dublin',
   'europe/amsterdam'                   => 'europe/brussels',
@@ -1347,7 +1345,6 @@ $LastYear      = '2096';
   'libya'                              => 'africa/tripoli',
   'met'                                => 'europe/brussels',
   'mst'                                => 'america/phoenix',
-  'mst7mdt'                            => 'america/denver',
   'mexico/bajanorte'                   => 'america/tijuana',
   'mexico/bajasur'                     => 'america/mazatlan',
   'mexico/general'                     => 'america/mexico_city',
@@ -1355,7 +1352,6 @@ $LastYear      = '2096';
   'nz-chat'                            => 'pacific/chatham',
   'navajo'                             => 'america/denver',
   'prc'                                => 'asia/shanghai',
-  'pst8pdt'                            => 'america/los_angeles',
   'pacific/chuuk'                      => 'pacific/port_moresby',
   'pacific/enderbury'                  => 'pacific/kanton',
   'pacific/funafuti'                   => 'pacific/tarawa',
@@ -1476,6 +1472,7 @@ $LastYear      = '2096';
   'africa/porto-novo'                  => 'africa/lagos',
   'africa/timbuktu'                    => 'africa/abidjan',
   'alaskan standard time'              => 'america/anchorage',
+  'alberta standard time'              => 'america/edmonton',
   'aleutian standard time'             => 'america/adak',
   'altai standard time'                => 'asia/barnaul',
   'america/anguilla'                   => 'america/puerto_rico',
@@ -1591,10 +1588,10 @@ $LastYear      = '2096';
   'brazil/denoronha'                   => 'america/noronha',
   'brazil/east'                        => 'america/sao_paulo',
   'brazil/west'                        => 'america/manaus',
+  'british columbia standard time'     => 'america/vancouver',
   'cet'                                => 'europe/brussels',
   'csm6cdm'                            => 'america/mexico_city',
   'cst-9:30cdt'                        => 'australia/adelaide',
-  'cst6cdt'                            => 'america/chicago',
   'cst6cdt#canada'                     => 'america/winnipeg',
   'cst6cdt#indiana'                    => 'america/indiana/indianapolis',
   'cst6cdt#mexico'                     => 'america/mexico_city',
@@ -1637,7 +1634,6 @@ $LastYear      = '2096';
   'est-10edt#tasmania'                 => 'australia/hobart',
   'est-10edt#vic'                      => 'australia/melbourne',
   'est5cdt'                            => 'america/indiana/indianapolis',
-  'est5edt'                            => 'america/new_york',
   'est5edt#canada'                     => 'america/toronto',
   'est5edt#indiana'                    => 'america/indiana/indianapolis',
   'est5est'                            => 'america/indiana/indianapolis',
@@ -1729,13 +1725,13 @@ $LastYear      = '2096';
   'mez-1mesz'                          => 'europe/brussels',
   'msm7mdm'                            => 'america/chihuahua',
   'mst'                                => 'america/phoenix',
-  'mst7mdt'                            => 'america/denver',
   'mst7mdt#canada'                     => 'america/edmonton',
   'mst7mdt#mexico'                     => 'america/chihuahua',
   'mxst6mxdt'                          => 'america/mexico_city',
   'mxst6mxdt#mexico'                   => 'america/mexico_city',
   'magadan standard time'              => 'asia/magadan',
   'magallanes standard time'           => 'america/punta_arenas',
+  'manitoba standard time'             => 'america/winnipeg',
   'marquesas standard time'            => 'pacific/marquesas',
   'mauritius standard time'            => 'indian/mauritius',
   'mexico/bajanorte'                   => 'america/tijuana',
@@ -1763,7 +1759,6 @@ $LastYear      = '2096';
   'north korea standard time'          => 'asia/pyongyang',
   'omsk standard time'                 => 'asia/omsk',
   'prc'                                => 'asia/shanghai',
-  'pst8pdt'                            => 'america/los_angeles',
   'pst8pdt#canada'                     => 'america/vancouver',
   'pwt0pst'                            => 'europe/lisbon',
   'pacific sa standard time'           => 'america/santiago',
@@ -1978,7 +1973,6 @@ $LastYear      = '2096';
                      'africa/khartoum',
                      'africa/windhoek' ],
   'cdt'         => [ 'america/chicago',
-                     'america/winnipeg',
                      'america/indiana/knox',
                      'america/indiana/tell_city',
                      'america/menominee',
@@ -1990,6 +1984,7 @@ $LastYear      = '2096';
                      'america/ojinaga',
                      'america/north_dakota/new_salem',
                      'america/north_dakota/beulah',
+                     'america/winnipeg',
                      'america/mexico_city',
                      'america/monterrey',
                      'america/merida',
@@ -2111,7 +2106,6 @@ $LastYear      = '2096';
                      'america/indiana/knox',
                      'america/indiana/tell_city',
                      'america/menominee',
-                     'america/winnipeg',
                      'asia/taipei',
                      'asia/shanghai',
                      'asia/macau',
@@ -2137,6 +2131,8 @@ $LastYear      = '2096';
                      'america/north_dakota/new_salem',
                      'america/north_dakota/beulah',
                      'america/edmonton',
+                     'america/inuvik',
+                     'america/winnipeg',
                      'america/ciudad_juarez',
                      'america/cancun',
                      'america/indiana/petersburg',
@@ -2261,6 +2257,7 @@ $LastYear      = '2096';
                      'america/indiana/petersburg',
                      'america/cancun',
                      'america/kentucky/monticello',
+                     'america/winnipeg',
                      'america/resolute',
                      'america/indiana/knox',
                      'america/indiana/tell_city',
@@ -2371,8 +2368,8 @@ $LastYear      = '2096';
                      'america/ciudad_juarez',
                      'america/boise',
                      'america/cambridge_bay',
-                     'america/inuvik',
                      'america/edmonton',
+                     'america/inuvik',
                      'america/chihuahua',
                      'america/mazatlan',
                      'america/ojinaga',
@@ -2434,12 +2431,12 @@ $LastYear      = '2096';
                      'america/mazatlan',
                      'america/boise',
                      'america/dawson_creek',
-                     'america/inuvik',
                      'america/fort_nelson',
                      'america/dawson',
                      'america/whitehorse',
                      'america/vancouver',
                      'america/edmonton',
+                     'america/inuvik',
                      'america/chihuahua',
                      'america/ojinaga',
                      'america/north_dakota/beulah',

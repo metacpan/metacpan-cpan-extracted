@@ -361,7 +361,17 @@ EOF
     # Field: reconciling Type: 8 ()
     # Field: uid Type: 9 ()
 
-# Enum: OSPolicyAssignment::RolloutState
+# Enum: Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignment::RolloutState
+{
+    package Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignment::RolloutState;
+    use constant {
+        ROLLOUT_STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        CANCELLING => 2,
+        CANCELLED => 3,
+        SUCCEEDED => 4,
+    };
+}
 our $OSPolicyAssignment_ROLLOUT_STATE_UNSPECIFIED = 0;
 our $OSPolicyAssignment_IN_PROGRESS = 1;
 our $OSPolicyAssignment_CANCELLING = 2;
@@ -376,13 +386,32 @@ our $OSPolicyAssignment_SUCCEEDED = 4;
     # Field: rollout_start_time Type: 11 (.google.protobuf.Timestamp)
     # Field: rollout_update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: OSPolicyAssignmentOperationMetadata::APIMethod
+# Enum: Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::APIMethod
+{
+    package Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::APIMethod;
+    use constant {
+        API_METHOD_UNSPECIFIED => 0,
+        CREATE => 1,
+        UPDATE => 2,
+        DELETE => 3,
+    };
+}
 our $OSPolicyAssignmentOperationMetadata_API_METHOD_UNSPECIFIED = 0;
 our $OSPolicyAssignmentOperationMetadata_CREATE = 1;
 our $OSPolicyAssignmentOperationMetadata_UPDATE = 2;
 our $OSPolicyAssignmentOperationMetadata_DELETE = 3;
 
-# Enum: OSPolicyAssignmentOperationMetadata::RolloutState
+# Enum: Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::RolloutState
+{
+    package Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::RolloutState;
+    use constant {
+        ROLLOUT_STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        CANCELLING => 2,
+        CANCELLED => 3,
+        SUCCEEDED => 4,
+    };
+}
 our $OSPolicyAssignmentOperationMetadata_ROLLOUT_STATE_UNSPECIFIED = 0;
 our $OSPolicyAssignmentOperationMetadata_IN_PROGRESS = 1;
 our $OSPolicyAssignmentOperationMetadata_CANCELLING = 2;
@@ -593,19 +622,21 @@ resource.
 
 =back
 
-=head3 Enum: OSPolicyAssignment::RolloutState
+=head3 Enum: Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignment::RolloutState
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignment::RolloutState> (e.g. C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignment::RolloutState::ROLLOUT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLLOUT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignment::RolloutState::ROLLOUT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignment::RolloutState::IN_PROGRESS> => C<1>
 
-=item * C<CANCELLING> => C<2>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignment::RolloutState::CANCELLING> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignment::RolloutState::CANCELLED> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignment::RolloutState::SUCCEEDED> => C<4>
 
 =back
 
@@ -655,33 +686,37 @@ Rollout update time
 
 =back
 
-=head3 Enum: OSPolicyAssignmentOperationMetadata::APIMethod
+=head3 Enum: Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::APIMethod
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::APIMethod> (e.g. C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::APIMethod::API_METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<API_METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::APIMethod::API_METHOD_UNSPECIFIED> => C<0>
 
-=item * C<CREATE> => C<1>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::APIMethod::CREATE> => C<1>
 
-=item * C<UPDATE> => C<2>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::APIMethod::UPDATE> => C<2>
 
-=item * C<DELETE> => C<3>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::APIMethod::DELETE> => C<3>
 
 =back
 
-=head3 Enum: OSPolicyAssignmentOperationMetadata::RolloutState
+=head3 Enum: Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::RolloutState
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::RolloutState> (e.g. C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::RolloutState::ROLLOUT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ROLLOUT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::RolloutState::ROLLOUT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::RolloutState::IN_PROGRESS> => C<1>
 
-=item * C<CANCELLING> => C<2>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::RolloutState::CANCELLING> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::RolloutState::CANCELLED> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Osconfig::V1::OsPolicyAssignments::OSPolicyAssignmentOperationMetadata::RolloutState::SUCCEEDED> => C<4>
 
 =back
 

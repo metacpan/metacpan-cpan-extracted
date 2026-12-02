@@ -10,16 +10,16 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Bigtable::V2::ResponseParams;
 use Google::Bigtable::V2::PeerInfo;
+use Google::Bigtable::V2::ResponseParams;
 use Google::Bigtable::V2::RequestStats;
-use Google::Bigtable::V2::FeatureFlags;
 use Google::Bigtable::V2::Types;
+use Google::Bigtable::V2::FeatureFlags;
 use Google::Bigtable::V2::Data;
 use Google::Bigtable::V2::Session;
 use Google::Bigtable::V2::Bigtable;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

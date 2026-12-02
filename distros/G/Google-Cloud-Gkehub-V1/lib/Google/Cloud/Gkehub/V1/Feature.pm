@@ -278,7 +278,18 @@ EOF
     # Fields for FeatureResourceState
     # Field: state Type: 14 (.google.cloud.gkehub.v1.FeatureResourceState.State)
 
-# Enum: FeatureResourceState::State
+# Enum: Google::Cloud::Gkehub::V1::Feature::FeatureResourceState::State
+{
+    package Google::Cloud::Gkehub::V1::Feature::FeatureResourceState::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLING => 1,
+        ACTIVE => 2,
+        DISABLING => 3,
+        UPDATING => 4,
+        SERVICE_UPDATING => 5,
+    };
+}
 our $FeatureResourceState_STATE_UNSPECIFIED = 0;
 our $FeatureResourceState_ENABLING = 1;
 our $FeatureResourceState_ACTIVE = 2;
@@ -292,7 +303,16 @@ our $FeatureResourceState_SERVICE_UPDATING = 5;
     # Field: description Type: 9 ()
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: FeatureState::Code
+# Enum: Google::Cloud::Gkehub::V1::Feature::FeatureState::Code
+{
+    package Google::Cloud::Gkehub::V1::Feature::FeatureState::Code;
+    use constant {
+        CODE_UNSPECIFIED => 0,
+        OK => 1,
+        WARNING => 2,
+        ERROR => 3,
+    };
+}
 our $FeatureState_CODE_UNSPECIFIED = 0;
 our $FeatureState_OK = 1;
 our $FeatureState_WARNING = 2;
@@ -524,21 +544,23 @@ The current state of the Feature resource in the Hub API.
 
 =back
 
-=head3 Enum: FeatureResourceState::State
+=head3 Enum: Google::Cloud::Gkehub::V1::Feature::FeatureResourceState::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::V1::Feature::FeatureResourceState::State> (e.g. C<Google::Cloud::Gkehub::V1::Feature::FeatureResourceState::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::V1::Feature::FeatureResourceState::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLING> => C<1>
+=item * C<Google::Cloud::Gkehub::V1::Feature::FeatureResourceState::State::ENABLING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Gkehub::V1::Feature::FeatureResourceState::State::ACTIVE> => C<2>
 
-=item * C<DISABLING> => C<3>
+=item * C<Google::Cloud::Gkehub::V1::Feature::FeatureResourceState::State::DISABLING> => C<3>
 
-=item * C<UPDATING> => C<4>
+=item * C<Google::Cloud::Gkehub::V1::Feature::FeatureResourceState::State::UPDATING> => C<4>
 
-=item * C<SERVICE_UPDATING> => C<5>
+=item * C<Google::Cloud::Gkehub::V1::Feature::FeatureResourceState::State::SERVICE_UPDATING> => C<5>
 
 =back
 
@@ -574,17 +596,19 @@ The time this status and any related Feature-specific details were updated.
 
 =back
 
-=head3 Enum: FeatureState::Code
+=head3 Enum: Google::Cloud::Gkehub::V1::Feature::FeatureState::Code
+
+Enum values are exposed as constants in C<Google::Cloud::Gkehub::V1::Feature::FeatureState::Code> (e.g. C<Google::Cloud::Gkehub::V1::Feature::FeatureState::Code::CODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkehub::V1::Feature::FeatureState::Code::CODE_UNSPECIFIED> => C<0>
 
-=item * C<OK> => C<1>
+=item * C<Google::Cloud::Gkehub::V1::Feature::FeatureState::Code::OK> => C<1>
 
-=item * C<WARNING> => C<2>
+=item * C<Google::Cloud::Gkehub::V1::Feature::FeatureState::Code::WARNING> => C<2>
 
-=item * C<ERROR> => C<3>
+=item * C<Google::Cloud::Gkehub::V1::Feature::FeatureState::Code::ERROR> => C<3>
 
 =back
 

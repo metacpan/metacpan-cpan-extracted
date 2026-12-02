@@ -161,12 +161,29 @@ EOF
     # Field: scope Type: 14 (.google.cloud.talent.v4.CompleteQueryRequest.CompletionScope)
     # Field: type Type: 14 (.google.cloud.talent.v4.CompleteQueryRequest.CompletionType)
 
-# Enum: CompleteQueryRequest::CompletionScope
+# Enum: Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionScope
+{
+    package Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionScope;
+    use constant {
+        COMPLETION_SCOPE_UNSPECIFIED => 0,
+        TENANT => 1,
+        PUBLIC => 2,
+    };
+}
 our $CompleteQueryRequest_COMPLETION_SCOPE_UNSPECIFIED = 0;
 our $CompleteQueryRequest_TENANT = 1;
 our $CompleteQueryRequest_PUBLIC = 2;
 
-# Enum: CompleteQueryRequest::CompletionType
+# Enum: Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionType
+{
+    package Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionType;
+    use constant {
+        COMPLETION_TYPE_UNSPECIFIED => 0,
+        JOB_TITLE => 1,
+        COMPANY_NAME => 2,
+        COMBINED => 3,
+    };
+}
 our $CompleteQueryRequest_COMPLETION_TYPE_UNSPECIFIED = 0;
 our $CompleteQueryRequest_JOB_TITLE = 1;
 our $CompleteQueryRequest_COMPANY_NAME = 2;
@@ -179,22 +196,6 @@ our $CompleteQueryRequest_COMBINED = 3;
 
 # === Service Client: Google::Cloud::Talent::V4::CompletionService::CompletionClient ===
 package Google::Cloud::Talent::V4::CompletionService::CompletionClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Talent::V4::CompletionService::CompletionClient
-
-Client stub representing the remote C<Completion> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<talent.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -259,11 +260,37 @@ Google::Cloud::Talent::V4::CompletionService - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Talent::V4::CompletionService::CompletionClient->new();
+    my $resp   = $client->complete_query($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/talent/v4/completion_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Talent::V4::CompletionService::CompletionClient
+
+gRPC client stub for C<google.cloud.talent.v4.Completion> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Talent::V4::CompletionService::CompletionClient->new(
+        target      => 'talent.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<complete_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.talent.v4.Completion.CompleteQuery>.
+Accepts a C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest> object (or hashref) and returns a C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -339,29 +366,33 @@ The completion topic. The default is
 
 =back
 
-=head3 Enum: CompleteQueryRequest::CompletionScope
+=head3 Enum: Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionScope
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionScope> (e.g. C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionScope::COMPLETION_SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPLETION_SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionScope::COMPLETION_SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<TENANT> => C<1>
+=item * C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionScope::TENANT> => C<1>
 
-=item * C<PUBLIC> => C<2>
+=item * C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionScope::PUBLIC> => C<2>
 
 =back
 
-=head3 Enum: CompleteQueryRequest::CompletionType
+=head3 Enum: Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionType
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionType> (e.g. C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionType::COMPLETION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COMPLETION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionType::COMPLETION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<JOB_TITLE> => C<1>
+=item * C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionType::JOB_TITLE> => C<1>
 
-=item * C<COMPANY_NAME> => C<2>
+=item * C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionType::COMPANY_NAME> => C<2>
 
-=item * C<COMBINED> => C<3>
+=item * C<Google::Cloud::Talent::V4::CompletionService::CompleteQueryRequest::CompletionType::COMBINED> => C<3>
 
 =back
 

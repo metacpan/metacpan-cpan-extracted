@@ -107,6 +107,18 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::DataType ===
+{
+    package Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::DataType;
+    use constant {
+        DATA_TYPE_UNSPECIFIED => 0,
+        STRING => 1,
+        NUMBER => 2,
+        BOOLEAN => 3,
+        ARRAY => 6,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition ===
@@ -116,7 +128,19 @@ EOF
     # Field: type_schema Type: 11 (.google.cloud.dialogflow.cx.v3.TypeSchema)
     # Field: description Type: 9 ()
 
-# Enum: ParameterDefinition::ParameterType
+# Enum: Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition::ParameterType
+{
+    package Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition::ParameterType;
+    use constant {
+        PARAMETER_TYPE_UNSPECIFIED => 0,
+        STRING => 1,
+        NUMBER => 2,
+        BOOLEAN => 3,
+        NULL => 4,
+        OBJECT => 5,
+        LIST => 6,
+    };
+}
 our $ParameterDefinition_PARAMETER_TYPE_UNSPECIFIED = 0;
 our $ParameterDefinition_STRING = 1;
 our $ParameterDefinition_NUMBER = 2;
@@ -172,6 +196,26 @@ Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogfl
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::DataType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::DataType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::DataType::DATA_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::DataType::DATA_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::DataType::STRING> => C<1>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::DataType::NUMBER> => C<2>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::DataType::BOOLEAN> => C<3>
+
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::DataType::ARRAY> => C<6>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition
@@ -212,23 +256,25 @@ Human-readable description of the parameter. Limited to 300 characters.
 
 =back
 
-=head3 Enum: ParameterDefinition::ParameterType
+=head3 Enum: Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition::ParameterType
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition::ParameterType> (e.g. C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition::ParameterType::PARAMETER_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PARAMETER_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition::ParameterType::PARAMETER_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<STRING> => C<1>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition::ParameterType::STRING> => C<1>
 
-=item * C<NUMBER> => C<2>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition::ParameterType::NUMBER> => C<2>
 
-=item * C<BOOLEAN> => C<3>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition::ParameterType::BOOLEAN> => C<3>
 
-=item * C<NULL> => C<4>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition::ParameterType::NULL> => C<4>
 
-=item * C<OBJECT> => C<5>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition::ParameterType::OBJECT> => C<5>
 
-=item * C<LIST> => C<6>
+=item * C<Google::Cloud::Dialogflow::Cx::V3::ParameterDefinition::ParameterDefinition::ParameterType::LIST> => C<6>
 
 =back
 

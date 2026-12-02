@@ -219,7 +219,15 @@ EOF
     # Field: view Type: 14 (.google.cloud.tasks.v2.Task.View)
     # Field: retry_config Type: 11 (.google.cloud.tasks.v2.RetryConfig)
 
-# Enum: Task::View
+# Enum: Google::Cloud::Tasks::V2::Task::Task::View
+{
+    package Google::Cloud::Tasks::V2::Task::Task::View;
+    use constant {
+        VIEW_UNSPECIFIED => 0,
+        BASIC => 1,
+        FULL => 2,
+    };
+}
 our $Task_VIEW_UNSPECIFIED = 0;
 our $Task_BASIC = 1;
 our $Task_FULL = 2;
@@ -433,15 +441,17 @@ task.
 
 =back
 
-=head3 Enum: Task::View
+=head3 Enum: Google::Cloud::Tasks::V2::Task::Task::View
+
+Enum values are exposed as constants in C<Google::Cloud::Tasks::V2::Task::Task::View> (e.g. C<Google::Cloud::Tasks::V2::Task::Task::View::VIEW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<VIEW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tasks::V2::Task::Task::View::VIEW_UNSPECIFIED> => C<0>
 
-=item * C<BASIC> => C<1>
+=item * C<Google::Cloud::Tasks::V2::Task::Task::View::BASIC> => C<1>
 
-=item * C<FULL> => C<2>
+=item * C<Google::Cloud::Tasks::V2::Task::Task::View::FULL> => C<2>
 
 =back
 

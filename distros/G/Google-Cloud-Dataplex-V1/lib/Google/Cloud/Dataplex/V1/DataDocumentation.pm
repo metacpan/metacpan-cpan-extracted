@@ -250,7 +250,16 @@ EOF
     # Field: catalog_publishing_enabled Type: 8 ()
     # Field: generation_scopes Type: 14 (.google.cloud.dataplex.v1.DataDocumentationSpec.GenerationScope)
 
-# Enum: DataDocumentationSpec::GenerationScope
+# Enum: Google::Cloud::Dataplex::V1::DataDocumentation::DataDocumentationSpec::GenerationScope
+{
+    package Google::Cloud::Dataplex::V1::DataDocumentation::DataDocumentationSpec::GenerationScope;
+    use constant {
+        GENERATION_SCOPE_UNSPECIFIED => 0,
+        ALL => 1,
+        TABLE_AND_COLUMN_DESCRIPTIONS => 2,
+        SQL_QUERIES => 3,
+    };
+}
 our $DataDocumentationSpec_GENERATION_SCOPE_UNSPECIFIED = 0;
 our $DataDocumentationSpec_ALL = 1;
 our $DataDocumentationSpec_TABLE_AND_COLUMN_DESCRIPTIONS = 2;
@@ -326,17 +335,19 @@ documentation components will be generated.
 
 =back
 
-=head3 Enum: DataDocumentationSpec::GenerationScope
+=head3 Enum: Google::Cloud::Dataplex::V1::DataDocumentation::DataDocumentationSpec::GenerationScope
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::DataDocumentation::DataDocumentationSpec::GenerationScope> (e.g. C<Google::Cloud::Dataplex::V1::DataDocumentation::DataDocumentationSpec::GenerationScope::GENERATION_SCOPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GENERATION_SCOPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::DataDocumentation::DataDocumentationSpec::GenerationScope::GENERATION_SCOPE_UNSPECIFIED> => C<0>
 
-=item * C<ALL> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::DataDocumentation::DataDocumentationSpec::GenerationScope::ALL> => C<1>
 
-=item * C<TABLE_AND_COLUMN_DESCRIPTIONS> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::DataDocumentation::DataDocumentationSpec::GenerationScope::TABLE_AND_COLUMN_DESCRIPTIONS> => C<2>
 
-=item * C<SQL_QUERIES> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::DataDocumentation::DataDocumentationSpec::GenerationScope::SQL_QUERIES> => C<3>
 
 =back
 

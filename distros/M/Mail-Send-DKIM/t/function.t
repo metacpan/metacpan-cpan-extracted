@@ -160,6 +160,12 @@ sub slurp
 	package Local::FakeSignature;
 	sub new { my ($class, $text) = @_; return bless({ 'text' => $text }, $class) }
 	sub as_string { return $_[0]->{'text'} }
+	# A signature that covers From:, made with a 2048 bit (256 byte) key,
+	# unless a test says otherwise.
+	our @HEADERS = qw(from from);
+	our $KEY_BYTES = 256;
+	sub headerlist { return @HEADERS }
+	sub data { return 'AAAA' x int($KEY_BYTES / 3) . ('', 'AA==', 'AAA=')[$KEY_BYTES % 3] }
 
 	package Local::FakeSigner;
 	our %Break;	# which method should die, and with what
@@ -408,8 +414,9 @@ scenario '_dkim_sign: signs the CRLF form and returns the local form behind the 
 	is($result, "DKIM-Signature: fake\na\nb\nc\n", 'the signature, a newline, then the message with LF endings');
 	is($signer->{'printed'}, "a\r\nb\r\nc\r\n", 'the signer saw every line ending as CRLF, none doubled');
 	is_deeply(\%new_args, {
-		'Algorithm' => 'rsa-sha256', 'Method' => 'relaxed', 'Domain' => 'example.org', 'Selector' => 'sel', 'KeyFile' => '/k/sel.private',
-	}, 'rsa-sha256 and relaxed, with the domain, selector and key given');
+		'Algorithm' => 'rsa-sha256', 'Method' => 'relaxed/relaxed', 'Domain' => 'example.org', 'Selector' => 'sel', 'KeyFile' => '/k/sel.private',
+		'ExtendedHeaders' => { 'from' => '+' },
+	}, 'rsa-sha256 and relaxed/relaxed, From: oversigned, with the domain, selector and key given');
 	returns_ok($result, { 'type' => 'string' }, 'a string');
 	memory_cycle_ok($signer, 'the signer is not kept alive by a cycle');
 
@@ -433,6 +440,19 @@ scenario '_dkim_sign: FAIL: the signer breaks at every step' => sub {
 		local %Local::FakeSigner::Break = ('signature' => undef);
 		is($dkim->_dkim_sign('example.org', 's', '/k', 'm'), undef, 'a signer with no signature: undef');
 		like($said->[-1][1]{'error'}, qr/\S/, 'and the reason is not empty');
+	}
+
+	{
+		local @Local::FakeSignature::HEADERS = ('from');
+		is($dkim->_dkim_sign('example.org', 's', '/k', 'm'), undef, 'only the extra From: name, so none was seen: undef');
+		is_deeply($said->[-1], ['from_unsigned', { 'domain' => 'example.org' }], 'and it says so');
+	}
+	{
+		local $Local::FakeSignature::KEY_BYTES = 127;
+		is($dkim->_dkim_sign('example.org', 's', '/k', 'm'), undef, 'a key of 1016 bits: undef');
+		is_deeply($said->[-1], ['key_too_small', { 'keyfile' => '/k', 'bits' => 1016, 'minimum' => 1024, 'domain' => 'example.org' }], 'naming the key and the sizes');
+		$Local::FakeSignature::KEY_BYTES = 128;
+		ok(defined($dkim->_dkim_sign('example.org', 's', '/k', 'm')), 'a key of 1024 bits is used');
 	}
 
 	mock 'Mail::DKIM::Signer::new' => sub { die "cannot load key\n" };
@@ -482,6 +502,18 @@ scenario 'send: FAIL: sendmail refuses, dies, or is not there' => sub {
 	mkdir($killed_dir);
 	my $killed = write_file(File::Spec->catfile($killed_dir, 'sendmail'), "#!/bin/sh\nkill -9 \$\$\n", $CONFIG{'MODE_RUNNABLE'});
 	is(new_dkim('sendmail' => $killed)->send("m\n"), 1, 'a sendmail killed by a signal is 1, never 0');
+
+	# Hold the write back until sendmail has gone: left to chance, this only
+	# happens on some machines.
+	my $early_dir = File::Spec->catdir($TMP, 'send-early');
+	mkdir($early_dir);
+	my $early = write_file(File::Spec->catfile($early_dir, 'sendmail'),
+		"#!/bin/sh\nexit $CONFIG{'REFUSED_STATUS'}\n", $CONFIG{'MODE_RUNNABLE'});
+	{
+		my $guard = mock_scoped 'Mail::Send::DKIM::_local' => sub { select(undef, undef, undef, 0.5); return "m\n" };
+		is(new_dkim('sendmail' => $early)->send("m\n"), $CONFIG{'REFUSED_STATUS'}, 'gone before the write: still its own status');
+		is(new_dkim('sendmail' => $killed)->send("m\n"), 1, 'killed before the write: 1');
+	}
 
 	my $absent = File::Spec->catfile($TMP, 'no-such', 'sendmail');
 	is(new_dkim('sendmail' => $absent)->send("m\n"), 1, 'a sendmail that is not there: 1');

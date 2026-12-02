@@ -480,22 +480,6 @@ EOF
 # === Service Client: Google::Cloud::Baremetalsolution::V2::Baremetalsolution::BareMetalSolutionClient ===
 package Google::Cloud::Baremetalsolution::V2::Baremetalsolution::BareMetalSolutionClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Baremetalsolution::V2::Baremetalsolution::BareMetalSolutionClient
-
-Client stub representing the remote C<BareMetalSolution> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<baremetalsolution.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1118,11 +1102,252 @@ Google::Cloud::Baremetalsolution::V2::Baremetalsolution - Compiled Protocol Buff
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Baremetalsolution::V2::Baremetalsolution::BareMetalSolutionClient->new();
+    my $resp   = $client->list_instances($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/baremetalsolution/v2/baremetalsolution.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Baremetalsolution::V2::Baremetalsolution::BareMetalSolutionClient
+
+gRPC client stub for C<google.cloud.baremetalsolution.v2.BareMetalSolution> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Baremetalsolution::V2::Baremetalsolution::BareMetalSolutionClient->new(
+        target      => 'baremetalsolution.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.ListInstances>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Instance::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Instance::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.GetInstance>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Instance::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Instance::Instance> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.UpdateInstance>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Instance::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<rename_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.RenameInstance>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Instance::RenameInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Instance::Instance> object.
+
+=item * B<reset_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.ResetInstance>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Instance::ResetInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.StartInstance>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Instance::StartInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<stop_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.StopInstance>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Instance::StopInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<enable_interactive_serial_console>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.EnableInteractiveSerialConsole>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Instance::EnableInteractiveSerialConsoleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<disable_interactive_serial_console>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.DisableInteractiveSerialConsole>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Instance::DisableInteractiveSerialConsoleRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<detach_lun>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.DetachLun>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Instance::DetachLunRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_s_s_h_keys>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.ListSSHKeys>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::SshKey::ListSSHKeysRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::SshKey::ListSSHKeysResponse> object.
+
+=item * B<create_s_s_h_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.CreateSSHKey>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::SshKey::CreateSSHKeyRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::SshKey::SSHKey> object.
+
+=item * B<delete_s_s_h_key>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.DeleteSSHKey>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::SshKey::DeleteSSHKeyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_volumes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.ListVolumes>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Volume::ListVolumesRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Volume::ListVolumesResponse> object.
+
+=item * B<get_volume>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.GetVolume>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Volume::GetVolumeRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Volume::Volume> object.
+
+=item * B<update_volume>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.UpdateVolume>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Volume::UpdateVolumeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<rename_volume>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.RenameVolume>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Volume::RenameVolumeRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Volume::Volume> object.
+
+=item * B<evict_volume>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.EvictVolume>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Volume::EvictVolumeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<resize_volume>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.ResizeVolume>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Volume::ResizeVolumeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_networks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.ListNetworks>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Network::ListNetworksRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Network::ListNetworksResponse> object.
+
+=item * B<list_network_usage>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.ListNetworkUsage>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Network::ListNetworkUsageRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Network::ListNetworkUsageResponse> object.
+
+=item * B<get_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.GetNetwork>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Network::GetNetworkRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Network::Network> object.
+
+=item * B<update_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.UpdateNetwork>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Network::UpdateNetworkRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_volume_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.CreateVolumeSnapshot>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::CreateVolumeSnapshotRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::VolumeSnapshot> object.
+
+=item * B<restore_volume_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.RestoreVolumeSnapshot>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::RestoreVolumeSnapshotRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_volume_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.DeleteVolumeSnapshot>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::DeleteVolumeSnapshotRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_volume_snapshot>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.GetVolumeSnapshot>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::GetVolumeSnapshotRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::VolumeSnapshot> object.
+
+=item * B<list_volume_snapshots>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.ListVolumeSnapshots>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::ListVolumeSnapshotsRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::ListVolumeSnapshotsResponse> object.
+
+=item * B<get_lun>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.GetLun>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Lun::GetLunRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Lun::Lun> object.
+
+=item * B<list_luns>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.ListLuns>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Lun::ListLunsRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Lun::ListLunsResponse> object.
+
+=item * B<evict_lun>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.EvictLun>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Lun::EvictLunRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_nfs_share>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.GetNfsShare>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::NfsShare::GetNfsShareRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare> object.
+
+=item * B<list_nfs_shares>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.ListNfsShares>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::NfsShare::ListNfsSharesRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::NfsShare::ListNfsSharesResponse> object.
+
+=item * B<update_nfs_share>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.UpdateNfsShare>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::NfsShare::UpdateNfsShareRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_nfs_share>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.CreateNfsShare>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::NfsShare::CreateNfsShareRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<rename_nfs_share>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.RenameNfsShare>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::NfsShare::RenameNfsShareRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::NfsShare::NfsShare> object.
+
+=item * B<delete_nfs_share>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.DeleteNfsShare>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::NfsShare::DeleteNfsShareRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_provisioning_quotas>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.ListProvisioningQuotas>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Provisioning::ListProvisioningQuotasRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Provisioning::ListProvisioningQuotasResponse> object.
+
+=item * B<submit_provisioning_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.SubmitProvisioningConfig>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Provisioning::SubmitProvisioningConfigRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Provisioning::SubmitProvisioningConfigResponse> object.
+
+=item * B<get_provisioning_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.GetProvisioningConfig>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Provisioning::GetProvisioningConfigRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig> object.
+
+=item * B<create_provisioning_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.CreateProvisioningConfig>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Provisioning::CreateProvisioningConfigRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig> object.
+
+=item * B<update_provisioning_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.UpdateProvisioningConfig>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Provisioning::UpdateProvisioningConfigRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Provisioning::ProvisioningConfig> object.
+
+=item * B<rename_network>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.RenameNetwork>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Network::RenameNetworkRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Network::Network> object.
+
+=item * B<list_o_s_images>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.baremetalsolution.v2.BareMetalSolution.ListOSImages>.
+Accepts a C<Google::Cloud::Baremetalsolution::V2::Osimage::ListOSImagesRequest> object (or hashref) and returns a C<Google::Cloud::Baremetalsolution::V2::Osimage::ListOSImagesResponse> object.
+
+=back
 
 =head1 MESSAGES
 

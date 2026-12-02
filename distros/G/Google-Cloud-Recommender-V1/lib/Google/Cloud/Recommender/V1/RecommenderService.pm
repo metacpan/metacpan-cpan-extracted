@@ -602,22 +602,6 @@ EOF
 # === Service Client: Google::Cloud::Recommender::V1::RecommenderService::RecommenderClient ===
 package Google::Cloud::Recommender::V1::RecommenderService::RecommenderClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Recommender::V1::RecommenderService::RecommenderClient
-
-Client stub representing the remote C<Recommender> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<recommender.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -837,11 +821,97 @@ Google::Cloud::Recommender::V1::RecommenderService - Compiled Protocol Buffers m
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Recommender::V1::RecommenderService::RecommenderClient->new();
+    my $resp   = $client->list_insights($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/recommender/v1/recommender_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Recommender::V1::RecommenderService::RecommenderClient
+
+gRPC client stub for C<google.cloud.recommender.v1.Recommender> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Recommender::V1::RecommenderService::RecommenderClient->new(
+        target      => 'recommender.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_insights>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.ListInsights>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::ListInsightsRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::RecommenderService::ListInsightsResponse> object.
+
+=item * B<get_insight>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.GetInsight>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::GetInsightRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::Insight::Insight> object.
+
+=item * B<mark_insight_accepted>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.MarkInsightAccepted>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::MarkInsightAcceptedRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::Insight::Insight> object.
+
+=item * B<list_recommendations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.ListRecommendations>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::ListRecommendationsRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::RecommenderService::ListRecommendationsResponse> object.
+
+=item * B<get_recommendation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.GetRecommendation>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::GetRecommendationRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::Recommendation::Recommendation> object.
+
+=item * B<mark_recommendation_dismissed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.MarkRecommendationDismissed>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::MarkRecommendationDismissedRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::Recommendation::Recommendation> object.
+
+=item * B<mark_recommendation_claimed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.MarkRecommendationClaimed>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::MarkRecommendationClaimedRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::Recommendation::Recommendation> object.
+
+=item * B<mark_recommendation_succeeded>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.MarkRecommendationSucceeded>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::MarkRecommendationSucceededRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::Recommendation::Recommendation> object.
+
+=item * B<mark_recommendation_failed>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.MarkRecommendationFailed>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::MarkRecommendationFailedRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::Recommendation::Recommendation> object.
+
+=item * B<get_recommender_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.GetRecommenderConfig>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::GetRecommenderConfigRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::RecommenderConfig::RecommenderConfig> object.
+
+=item * B<update_recommender_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.UpdateRecommenderConfig>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::UpdateRecommenderConfigRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::RecommenderConfig::RecommenderConfig> object.
+
+=item * B<get_insight_type_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.GetInsightTypeConfig>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::GetInsightTypeConfigRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::InsightTypeConfig::InsightTypeConfig> object.
+
+=item * B<update_insight_type_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.recommender.v1.Recommender.UpdateInsightTypeConfig>.
+Accepts a C<Google::Cloud::Recommender::V1::RecommenderService::UpdateInsightTypeConfigRequest> object (or hashref) and returns a C<Google::Cloud::Recommender::V1::InsightTypeConfig::InsightTypeConfig> object.
+
+=back
 
 =head1 MESSAGES
 

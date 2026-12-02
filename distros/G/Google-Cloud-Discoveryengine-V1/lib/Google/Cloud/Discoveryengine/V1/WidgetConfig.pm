@@ -1083,6 +1083,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Discoveryengine::V1::WidgetConfig::ModelInfoView ===
+{
+    package Google::Cloud::Discoveryengine::V1::WidgetConfig::ModelInfoView;
+    use constant {
+        MODEL_INFO_VIEW_UNSPECIFIED => 0,
+        END_USER_WEB => 1,
+        ADMIN => 2,
+        END_USER_MOBILE => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig ===
@@ -1110,14 +1121,32 @@ EOF
     # Field: batch_auth_statuses Type: 11 (.google.cloud.discoveryengine.v1.WidgetConfig.BatchAuthStatus)
     # Field: nodes Type: 11 (.google.cloud.discoveryengine.v1.WidgetConfig.Node)
 
-# Enum: WidgetConfig::DataStoreType
+# Enum: Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::DataStoreType
+{
+    package Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::DataStoreType;
+    use constant {
+        DATA_STORE_TYPE_UNSPECIFIED => 0,
+        SITE_SEARCH => 1,
+        STRUCTURED => 2,
+        UNSTRUCTURED => 3,
+        BLENDED => 4,
+    };
+}
 our $WidgetConfig_DATA_STORE_TYPE_UNSPECIFIED = 0;
 our $WidgetConfig_SITE_SEARCH = 1;
 our $WidgetConfig_STRUCTURED = 2;
 our $WidgetConfig_UNSTRUCTURED = 3;
 our $WidgetConfig_BLENDED = 4;
 
-# Enum: WidgetConfig::ResultDisplayType
+# Enum: Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::ResultDisplayType
+{
+    package Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::ResultDisplayType;
+    use constant {
+        RESULT_DISPLAY_TYPE_UNSPECIFIED => 0,
+        SNIPPET => 1,
+        EXTRACTIVE_ANSWER => 2,
+    };
+}
 our $WidgetConfig_RESULT_DISPLAY_TYPE_UNSPECIFIED = 0;
 our $WidgetConfig_SNIPPET = 1;
 our $WidgetConfig_EXTRACTIVE_ANSWER = 2;
@@ -1158,6 +1187,24 @@ Google::Cloud::Discoveryengine::V1::WidgetConfig - Compiled Protocol Buffers mes
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/widget_config.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Discoveryengine::V1::WidgetConfig::ModelInfoView
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::WidgetConfig::ModelInfoView> (e.g. C<Google::Cloud::Discoveryengine::V1::WidgetConfig::ModelInfoView::MODEL_INFO_VIEW_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Discoveryengine::V1::WidgetConfig::ModelInfoView::MODEL_INFO_VIEW_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Discoveryengine::V1::WidgetConfig::ModelInfoView::END_USER_WEB> => C<1>
+
+=item * C<Google::Cloud::Discoveryengine::V1::WidgetConfig::ModelInfoView::ADMIN> => C<2>
+
+=item * C<Google::Cloud::Discoveryengine::V1::WidgetConfig::ModelInfoView::END_USER_MOBILE> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -1337,31 +1384,35 @@ Output only. The nodes associated with the Widget Config.
 
 =back
 
-=head3 Enum: WidgetConfig::DataStoreType
+=head3 Enum: Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::DataStoreType
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::DataStoreType> (e.g. C<Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::DataStoreType::DATA_STORE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_STORE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::DataStoreType::DATA_STORE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SITE_SEARCH> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::DataStoreType::SITE_SEARCH> => C<1>
 
-=item * C<STRUCTURED> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::DataStoreType::STRUCTURED> => C<2>
 
-=item * C<UNSTRUCTURED> => C<3>
+=item * C<Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::DataStoreType::UNSTRUCTURED> => C<3>
 
-=item * C<BLENDED> => C<4>
+=item * C<Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::DataStoreType::BLENDED> => C<4>
 
 =back
 
-=head3 Enum: WidgetConfig::ResultDisplayType
+=head3 Enum: Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::ResultDisplayType
+
+Enum values are exposed as constants in C<Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::ResultDisplayType> (e.g. C<Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::ResultDisplayType::RESULT_DISPLAY_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESULT_DISPLAY_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::ResultDisplayType::RESULT_DISPLAY_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SNIPPET> => C<1>
+=item * C<Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::ResultDisplayType::SNIPPET> => C<1>
 
-=item * C<EXTRACTIVE_ANSWER> => C<2>
+=item * C<Google::Cloud::Discoveryengine::V1::WidgetConfig::WidgetConfig::ResultDisplayType::EXTRACTIVE_ANSWER> => C<2>
 
 =back
 

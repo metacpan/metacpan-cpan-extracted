@@ -182,7 +182,16 @@ EOF
     # Field: kind Type: 14 (.google.devtools.source.v1.AliasContext.Kind)
     # Field: name Type: 9 ()
 
-# Enum: AliasContext::Kind
+# Enum: Google::Devtools::Source::V1::SourceContext::AliasContext::Kind
+{
+    package Google::Devtools::Source::V1::SourceContext::AliasContext::Kind;
+    use constant {
+        ANY => 0,
+        FIXED => 1,
+        MOVABLE => 2,
+        OTHER => 4,
+    };
+}
 our $AliasContext_ANY = 0;
 our $AliasContext_FIXED = 1;
 our $AliasContext_MOVABLE = 2;
@@ -353,17 +362,19 @@ The alias name.
 
 =back
 
-=head3 Enum: AliasContext::Kind
+=head3 Enum: Google::Devtools::Source::V1::SourceContext::AliasContext::Kind
+
+Enum values are exposed as constants in C<Google::Devtools::Source::V1::SourceContext::AliasContext::Kind> (e.g. C<Google::Devtools::Source::V1::SourceContext::AliasContext::Kind::ANY>).
 
 =over 4
 
-=item * C<ANY> => C<0>
+=item * C<Google::Devtools::Source::V1::SourceContext::AliasContext::Kind::ANY> => C<0>
 
-=item * C<FIXED> => C<1>
+=item * C<Google::Devtools::Source::V1::SourceContext::AliasContext::Kind::FIXED> => C<1>
 
-=item * C<MOVABLE> => C<2>
+=item * C<Google::Devtools::Source::V1::SourceContext::AliasContext::Kind::MOVABLE> => C<2>
 
-=item * C<OTHER> => C<4>
+=item * C<Google::Devtools::Source::V1::SourceContext::AliasContext::Kind::OTHER> => C<4>
 
 =back
 

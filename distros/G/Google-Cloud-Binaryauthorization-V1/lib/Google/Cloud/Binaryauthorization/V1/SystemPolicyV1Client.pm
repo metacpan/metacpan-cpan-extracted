@@ -8,7 +8,7 @@ use Google::Api::Common;
 use Google::Cloud::Binaryauthorization::V1::Resources;
 use Google::Cloud::Binaryauthorization::V1::Service;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Binaryauthorization::V1::SystemPolicyV1Client
 
 __END__

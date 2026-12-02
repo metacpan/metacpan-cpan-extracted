@@ -1044,6 +1044,45 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Domains::V1::Domains::ContactPrivacy ===
+{
+    package Google::Cloud::Domains::V1::Domains::ContactPrivacy;
+    use constant {
+        CONTACT_PRIVACY_UNSPECIFIED => 0,
+        PUBLIC_CONTACT_DATA => 1,
+        PRIVATE_CONTACT_DATA => 2,
+        REDACTED_CONTACT_DATA => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Domains::V1::Domains::DomainNotice ===
+{
+    package Google::Cloud::Domains::V1::Domains::DomainNotice;
+    use constant {
+        DOMAIN_NOTICE_UNSPECIFIED => 0,
+        HSTS_PRELOADED => 1,
+    };
+}
+
+# === Enum: Google::Cloud::Domains::V1::Domains::ContactNotice ===
+{
+    package Google::Cloud::Domains::V1::Domains::ContactNotice;
+    use constant {
+        CONTACT_NOTICE_UNSPECIFIED => 0,
+        PUBLIC_CONTACT_DATA_ACKNOWLEDGEMENT => 1,
+    };
+}
+
+# === Enum: Google::Cloud::Domains::V1::Domains::TransferLockState ===
+{
+    package Google::Cloud::Domains::V1::Domains::TransferLockState;
+    use constant {
+        TRANSFER_LOCK_STATE_UNSPECIFIED => 0,
+        UNLOCKED => 1,
+        LOCKED => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Domains::V1::Domains::Registration ===
@@ -1061,7 +1100,20 @@ EOF
     # Field: pending_contact_settings Type: 11 (.google.cloud.domains.v1.ContactSettings)
     # Field: supported_privacy Type: 14 (.google.cloud.domains.v1.ContactPrivacy)
 
-# Enum: Registration::State
+# Enum: Google::Cloud::Domains::V1::Domains::Registration::State
+{
+    package Google::Cloud::Domains::V1::Domains::Registration::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        REGISTRATION_PENDING => 1,
+        REGISTRATION_FAILED => 2,
+        TRANSFER_PENDING => 3,
+        TRANSFER_FAILED => 4,
+        ACTIVE => 6,
+        SUSPENDED => 7,
+        EXPORTED => 8,
+    };
+}
 our $Registration_STATE_UNSPECIFIED = 0;
 our $Registration_REGISTRATION_PENDING = 1;
 our $Registration_REGISTRATION_FAILED = 2;
@@ -1071,7 +1123,15 @@ our $Registration_ACTIVE = 6;
 our $Registration_SUSPENDED = 7;
 our $Registration_EXPORTED = 8;
 
-# Enum: Registration::Issue
+# Enum: Google::Cloud::Domains::V1::Domains::Registration::Issue
+{
+    package Google::Cloud::Domains::V1::Domains::Registration::Issue;
+    use constant {
+        ISSUE_UNSPECIFIED => 0,
+        CONTACT_SUPPORT => 1,
+        UNVERIFIED_EMAIL => 2,
+    };
+}
 our $Registration_ISSUE_UNSPECIFIED = 0;
 our $Registration_CONTACT_SUPPORT = 1;
 our $Registration_UNVERIFIED_EMAIL = 2;
@@ -1081,7 +1141,15 @@ our $Registration_UNVERIFIED_EMAIL = 2;
     # Field: renewal_method Type: 14 (.google.cloud.domains.v1.ManagementSettings.RenewalMethod)
     # Field: transfer_lock_state Type: 14 (.google.cloud.domains.v1.TransferLockState)
 
-# Enum: ManagementSettings::RenewalMethod
+# Enum: Google::Cloud::Domains::V1::Domains::ManagementSettings::RenewalMethod
+{
+    package Google::Cloud::Domains::V1::Domains::ManagementSettings::RenewalMethod;
+    use constant {
+        RENEWAL_METHOD_UNSPECIFIED => 0,
+        AUTOMATIC_RENEWAL => 1,
+        MANUAL_RENEWAL => 2,
+    };
+}
 our $ManagementSettings_RENEWAL_METHOD_UNSPECIFIED = 0;
 our $ManagementSettings_AUTOMATIC_RENEWAL = 1;
 our $ManagementSettings_MANUAL_RENEWAL = 2;
@@ -1092,7 +1160,15 @@ our $ManagementSettings_MANUAL_RENEWAL = 2;
     # Field: google_domains_dns Type: 11 (.google.cloud.domains.v1.DnsSettings.GoogleDomainsDns)
     # Field: glue_records Type: 11 (.google.cloud.domains.v1.DnsSettings.GlueRecord)
 
-# Enum: DnsSettings::DsState
+# Enum: Google::Cloud::Domains::V1::Domains::DnsSettings::DsState
+{
+    package Google::Cloud::Domains::V1::Domains::DnsSettings::DsState;
+    use constant {
+        DS_STATE_UNSPECIFIED => 0,
+        DS_RECORDS_UNPUBLISHED => 1,
+        DS_RECORDS_PUBLISHED => 2,
+    };
+}
 our $DnsSettings_DS_STATE_UNSPECIFIED = 0;
 our $DnsSettings_DS_RECORDS_UNPUBLISHED = 1;
 our $DnsSettings_DS_RECORDS_PUBLISHED = 2;
@@ -1215,7 +1291,17 @@ our $DnsSettings_DS_RECORDS_PUBLISHED = 2;
     # Field: domain_notices Type: 14 (.google.cloud.domains.v1.DomainNotice)
     # Field: yearly_price Type: 11 (.google.type.Money)
 
-# Enum: RegisterParameters::Availability
+# Enum: Google::Cloud::Domains::V1::Domains::RegisterParameters::Availability
+{
+    package Google::Cloud::Domains::V1::Domains::RegisterParameters::Availability;
+    use constant {
+        AVAILABILITY_UNSPECIFIED => 0,
+        AVAILABLE => 1,
+        UNAVAILABLE => 2,
+        UNSUPPORTED => 3,
+        UNKNOWN => 4,
+    };
+}
 our $RegisterParameters_AVAILABILITY_UNSPECIFIED = 0;
 our $RegisterParameters_AVAILABLE = 1;
 our $RegisterParameters_UNAVAILABLE = 2;
@@ -1246,22 +1332,6 @@ our $RegisterParameters_UNKNOWN = 4;
 
 # === Service Client: Google::Cloud::Domains::V1::Domains::DomainsClient ===
 package Google::Cloud::Domains::V1::Domains::DomainsClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Domains::V1::Domains::DomainsClient
-
-Client stub representing the remote C<Domains> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<domains.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1508,11 +1578,163 @@ Google::Cloud::Domains::V1::Domains - Compiled Protocol Buffers messages for goo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Domains::V1::Domains::DomainsClient->new();
+    my $resp   = $client->search_domains($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/domains/v1/domains.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Domains::V1::Domains::DomainsClient
+
+gRPC client stub for C<google.cloud.domains.v1.Domains> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Domains::V1::Domains::DomainsClient->new(
+        target      => 'domains.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<search_domains>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.SearchDomains>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::SearchDomainsRequest> object (or hashref) and returns a C<Google::Cloud::Domains::V1::Domains::SearchDomainsResponse> object.
+
+=item * B<retrieve_register_parameters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.RetrieveRegisterParameters>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::RetrieveRegisterParametersRequest> object (or hashref) and returns a C<Google::Cloud::Domains::V1::Domains::RetrieveRegisterParametersResponse> object.
+
+=item * B<register_domain>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.RegisterDomain>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::RegisterDomainRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<retrieve_transfer_parameters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.RetrieveTransferParameters>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::RetrieveTransferParametersRequest> object (or hashref) and returns a C<Google::Cloud::Domains::V1::Domains::RetrieveTransferParametersResponse> object.
+
+=item * B<transfer_domain>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.TransferDomain>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::TransferDomainRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_registrations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.ListRegistrations>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::ListRegistrationsRequest> object (or hashref) and returns a C<Google::Cloud::Domains::V1::Domains::ListRegistrationsResponse> object.
+
+=item * B<get_registration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.GetRegistration>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::GetRegistrationRequest> object (or hashref) and returns a C<Google::Cloud::Domains::V1::Domains::Registration> object.
+
+=item * B<update_registration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.UpdateRegistration>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::UpdateRegistrationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<configure_management_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.ConfigureManagementSettings>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::ConfigureManagementSettingsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<configure_dns_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.ConfigureDnsSettings>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::ConfigureDnsSettingsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<configure_contact_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.ConfigureContactSettings>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::ConfigureContactSettingsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_registration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.ExportRegistration>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::ExportRegistrationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_registration>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.DeleteRegistration>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::DeleteRegistrationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<retrieve_authorization_code>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.RetrieveAuthorizationCode>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::RetrieveAuthorizationCodeRequest> object (or hashref) and returns a C<Google::Cloud::Domains::V1::Domains::AuthorizationCode> object.
+
+=item * B<reset_authorization_code>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.domains.v1.Domains.ResetAuthorizationCode>.
+Accepts a C<Google::Cloud::Domains::V1::Domains::ResetAuthorizationCodeRequest> object (or hashref) and returns a C<Google::Cloud::Domains::V1::Domains::AuthorizationCode> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Domains::V1::Domains::ContactPrivacy
+
+Enum values are exposed as constants in C<Google::Cloud::Domains::V1::Domains::ContactPrivacy> (e.g. C<Google::Cloud::Domains::V1::Domains::ContactPrivacy::CONTACT_PRIVACY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Domains::V1::Domains::ContactPrivacy::CONTACT_PRIVACY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Domains::V1::Domains::ContactPrivacy::PUBLIC_CONTACT_DATA> => C<1>
+
+=item * C<Google::Cloud::Domains::V1::Domains::ContactPrivacy::PRIVATE_CONTACT_DATA> => C<2>
+
+=item * C<Google::Cloud::Domains::V1::Domains::ContactPrivacy::REDACTED_CONTACT_DATA> => C<3>
+
+=back
+
+=head2 Google::Cloud::Domains::V1::Domains::DomainNotice
+
+Enum values are exposed as constants in C<Google::Cloud::Domains::V1::Domains::DomainNotice> (e.g. C<Google::Cloud::Domains::V1::Domains::DomainNotice::DOMAIN_NOTICE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Domains::V1::Domains::DomainNotice::DOMAIN_NOTICE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Domains::V1::Domains::DomainNotice::HSTS_PRELOADED> => C<1>
+
+=back
+
+=head2 Google::Cloud::Domains::V1::Domains::ContactNotice
+
+Enum values are exposed as constants in C<Google::Cloud::Domains::V1::Domains::ContactNotice> (e.g. C<Google::Cloud::Domains::V1::Domains::ContactNotice::CONTACT_NOTICE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Domains::V1::Domains::ContactNotice::CONTACT_NOTICE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Domains::V1::Domains::ContactNotice::PUBLIC_CONTACT_DATA_ACKNOWLEDGEMENT> => C<1>
+
+=back
+
+=head2 Google::Cloud::Domains::V1::Domains::TransferLockState
+
+Enum values are exposed as constants in C<Google::Cloud::Domains::V1::Domains::TransferLockState> (e.g. C<Google::Cloud::Domains::V1::Domains::TransferLockState::TRANSFER_LOCK_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Domains::V1::Domains::TransferLockState::TRANSFER_LOCK_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Domains::V1::Domains::TransferLockState::UNLOCKED> => C<1>
+
+=item * C<Google::Cloud::Domains::V1::Domains::TransferLockState::LOCKED> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1630,37 +1852,41 @@ Output only. Set of options for the `contact_settings.privacy` field that this
 
 =back
 
-=head3 Enum: Registration::State
+=head3 Enum: Google::Cloud::Domains::V1::Domains::Registration::State
+
+Enum values are exposed as constants in C<Google::Cloud::Domains::V1::Domains::Registration::State> (e.g. C<Google::Cloud::Domains::V1::Domains::Registration::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Domains::V1::Domains::Registration::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<REGISTRATION_PENDING> => C<1>
+=item * C<Google::Cloud::Domains::V1::Domains::Registration::State::REGISTRATION_PENDING> => C<1>
 
-=item * C<REGISTRATION_FAILED> => C<2>
+=item * C<Google::Cloud::Domains::V1::Domains::Registration::State::REGISTRATION_FAILED> => C<2>
 
-=item * C<TRANSFER_PENDING> => C<3>
+=item * C<Google::Cloud::Domains::V1::Domains::Registration::State::TRANSFER_PENDING> => C<3>
 
-=item * C<TRANSFER_FAILED> => C<4>
+=item * C<Google::Cloud::Domains::V1::Domains::Registration::State::TRANSFER_FAILED> => C<4>
 
-=item * C<ACTIVE> => C<6>
+=item * C<Google::Cloud::Domains::V1::Domains::Registration::State::ACTIVE> => C<6>
 
-=item * C<SUSPENDED> => C<7>
+=item * C<Google::Cloud::Domains::V1::Domains::Registration::State::SUSPENDED> => C<7>
 
-=item * C<EXPORTED> => C<8>
+=item * C<Google::Cloud::Domains::V1::Domains::Registration::State::EXPORTED> => C<8>
 
 =back
 
-=head3 Enum: Registration::Issue
+=head3 Enum: Google::Cloud::Domains::V1::Domains::Registration::Issue
+
+Enum values are exposed as constants in C<Google::Cloud::Domains::V1::Domains::Registration::Issue> (e.g. C<Google::Cloud::Domains::V1::Domains::Registration::Issue::ISSUE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ISSUE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Domains::V1::Domains::Registration::Issue::ISSUE_UNSPECIFIED> => C<0>
 
-=item * C<CONTACT_SUPPORT> => C<1>
+=item * C<Google::Cloud::Domains::V1::Domains::Registration::Issue::CONTACT_SUPPORT> => C<1>
 
-=item * C<UNVERIFIED_EMAIL> => C<2>
+=item * C<Google::Cloud::Domains::V1::Domains::Registration::Issue::UNVERIFIED_EMAIL> => C<2>
 
 =back
 
@@ -1688,15 +1914,17 @@ Controls whether the domain can be transferred to another registrar.
 
 =back
 
-=head3 Enum: ManagementSettings::RenewalMethod
+=head3 Enum: Google::Cloud::Domains::V1::Domains::ManagementSettings::RenewalMethod
+
+Enum values are exposed as constants in C<Google::Cloud::Domains::V1::Domains::ManagementSettings::RenewalMethod> (e.g. C<Google::Cloud::Domains::V1::Domains::ManagementSettings::RenewalMethod::RENEWAL_METHOD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RENEWAL_METHOD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Domains::V1::Domains::ManagementSettings::RenewalMethod::RENEWAL_METHOD_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATIC_RENEWAL> => C<1>
+=item * C<Google::Cloud::Domains::V1::Domains::ManagementSettings::RenewalMethod::AUTOMATIC_RENEWAL> => C<1>
 
-=item * C<MANUAL_RENEWAL> => C<2>
+=item * C<Google::Cloud::Domains::V1::Domains::ManagementSettings::RenewalMethod::MANUAL_RENEWAL> => C<2>
 
 =back
 
@@ -1732,15 +1960,17 @@ The list of glue records for this `Registration`. Commonly empty.
 
 =back
 
-=head3 Enum: DnsSettings::DsState
+=head3 Enum: Google::Cloud::Domains::V1::Domains::DnsSettings::DsState
+
+Enum values are exposed as constants in C<Google::Cloud::Domains::V1::Domains::DnsSettings::DsState> (e.g. C<Google::Cloud::Domains::V1::Domains::DnsSettings::DsState::DS_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DS_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Domains::V1::Domains::DnsSettings::DsState::DS_STATE_UNSPECIFIED> => C<0>
 
-=item * C<DS_RECORDS_UNPUBLISHED> => C<1>
+=item * C<Google::Cloud::Domains::V1::Domains::DnsSettings::DsState::DS_RECORDS_UNPUBLISHED> => C<1>
 
-=item * C<DS_RECORDS_PUBLISHED> => C<2>
+=item * C<Google::Cloud::Domains::V1::Domains::DnsSettings::DsState::DS_RECORDS_PUBLISHED> => C<2>
 
 =back
 
@@ -2400,19 +2630,21 @@ Price to register or renew the domain for one year.
 
 =back
 
-=head3 Enum: RegisterParameters::Availability
+=head3 Enum: Google::Cloud::Domains::V1::Domains::RegisterParameters::Availability
+
+Enum values are exposed as constants in C<Google::Cloud::Domains::V1::Domains::RegisterParameters::Availability> (e.g. C<Google::Cloud::Domains::V1::Domains::RegisterParameters::Availability::AVAILABILITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AVAILABILITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Domains::V1::Domains::RegisterParameters::Availability::AVAILABILITY_UNSPECIFIED> => C<0>
 
-=item * C<AVAILABLE> => C<1>
+=item * C<Google::Cloud::Domains::V1::Domains::RegisterParameters::Availability::AVAILABLE> => C<1>
 
-=item * C<UNAVAILABLE> => C<2>
+=item * C<Google::Cloud::Domains::V1::Domains::RegisterParameters::Availability::UNAVAILABLE> => C<2>
 
-=item * C<UNSUPPORTED> => C<3>
+=item * C<Google::Cloud::Domains::V1::Domains::RegisterParameters::Availability::UNSUPPORTED> => C<3>
 
-=item * C<UNKNOWN> => C<4>
+=item * C<Google::Cloud::Domains::V1::Domains::RegisterParameters::Availability::UNKNOWN> => C<4>
 
 =back
 

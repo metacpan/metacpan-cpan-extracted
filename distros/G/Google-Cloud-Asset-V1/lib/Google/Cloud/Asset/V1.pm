@@ -14,7 +14,7 @@ use Google::Cloud::Asset::V1::AssetEnrichmentResourceowners;
 use Google::Cloud::Asset::V1::Assets;
 use Google::Cloud::Asset::V1::AssetService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

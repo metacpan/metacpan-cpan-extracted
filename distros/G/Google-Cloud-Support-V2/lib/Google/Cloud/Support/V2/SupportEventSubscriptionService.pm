@@ -269,22 +269,6 @@ EOF
 # === Service Client: Google::Cloud::Support::V2::SupportEventSubscriptionService::SupportEventSubscriptionServiceClient ===
 package Google::Cloud::Support::V2::SupportEventSubscriptionService::SupportEventSubscriptionServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Support::V2::SupportEventSubscriptionService::SupportEventSubscriptionServiceClient
-
-Client stub representing the remote C<SupportEventSubscriptionService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<support.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -424,11 +408,67 @@ Google::Cloud::Support::V2::SupportEventSubscriptionService - Compiled Protocol 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Support::V2::SupportEventSubscriptionService::SupportEventSubscriptionServiceClient->new();
+    my $resp   = $client->create_support_event_subscription($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/support/v2/support_event_subscription_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Support::V2::SupportEventSubscriptionService::SupportEventSubscriptionServiceClient
+
+gRPC client stub for C<google.cloud.support.v2.SupportEventSubscriptionService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Support::V2::SupportEventSubscriptionService::SupportEventSubscriptionServiceClient->new(
+        target      => 'support.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_support_event_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.SupportEventSubscriptionService.CreateSupportEventSubscription>.
+Accepts a C<Google::Cloud::Support::V2::SupportEventSubscriptionService::CreateSupportEventSubscriptionRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription> object.
+
+=item * B<get_support_event_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.SupportEventSubscriptionService.GetSupportEventSubscription>.
+Accepts a C<Google::Cloud::Support::V2::SupportEventSubscriptionService::GetSupportEventSubscriptionRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription> object.
+
+=item * B<list_support_event_subscriptions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.SupportEventSubscriptionService.ListSupportEventSubscriptions>.
+Accepts a C<Google::Cloud::Support::V2::SupportEventSubscriptionService::ListSupportEventSubscriptionsRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::SupportEventSubscriptionService::ListSupportEventSubscriptionsResponse> object.
+
+=item * B<update_support_event_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.SupportEventSubscriptionService.UpdateSupportEventSubscription>.
+Accepts a C<Google::Cloud::Support::V2::SupportEventSubscriptionService::UpdateSupportEventSubscriptionRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription> object.
+
+=item * B<delete_support_event_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.SupportEventSubscriptionService.DeleteSupportEventSubscription>.
+Accepts a C<Google::Cloud::Support::V2::SupportEventSubscriptionService::DeleteSupportEventSubscriptionRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription> object.
+
+=item * B<undelete_support_event_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.SupportEventSubscriptionService.UndeleteSupportEventSubscription>.
+Accepts a C<Google::Cloud::Support::V2::SupportEventSubscriptionService::UndeleteSupportEventSubscriptionRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::SupportEventSubscription::SupportEventSubscription> object.
+
+=item * B<expunge_support_event_subscription>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.SupportEventSubscriptionService.ExpungeSupportEventSubscription>.
+Accepts a C<Google::Cloud::Support::V2::SupportEventSubscriptionService::ExpungeSupportEventSubscriptionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

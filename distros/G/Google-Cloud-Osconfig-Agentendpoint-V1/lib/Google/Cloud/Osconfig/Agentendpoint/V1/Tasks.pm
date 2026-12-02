@@ -259,6 +259,27 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskDirective ===
+{
+    package Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskDirective;
+    use constant {
+        TASK_DIRECTIVE_UNSPECIFIED => 0,
+        CONTINUE => 1,
+        STOP => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskType ===
+{
+    package Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskType;
+    use constant {
+        TASK_TYPE_UNSPECIFIED => 0,
+        APPLY_PATCHES => 1,
+        EXEC_STEP_TASK => 2,
+        APPLY_CONFIG_TASK => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::Task ===
@@ -280,7 +301,17 @@ EOF
     # Fields for ApplyPatchesTaskProgress
     # Field: state Type: 14 (.google.cloud.osconfig.agentendpoint.v1.ApplyPatchesTaskProgress.State)
 
-# Enum: ApplyPatchesTaskProgress::State
+# Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskProgress::State
+{
+    package Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskProgress::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STARTED => 4,
+        DOWNLOADING_PATCHES => 1,
+        APPLYING_PATCHES => 2,
+        REBOOTING => 3,
+    };
+}
 our $ApplyPatchesTaskProgress_STATE_UNSPECIFIED = 0;
 our $ApplyPatchesTaskProgress_STARTED = 4;
 our $ApplyPatchesTaskProgress_DOWNLOADING_PATCHES = 1;
@@ -291,7 +322,16 @@ our $ApplyPatchesTaskProgress_REBOOTING = 3;
     # Fields for ApplyPatchesTaskOutput
     # Field: state Type: 14 (.google.cloud.osconfig.agentendpoint.v1.ApplyPatchesTaskOutput.State)
 
-# Enum: ApplyPatchesTaskOutput::State
+# Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskOutput::State
+{
+    package Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskOutput::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        SUCCEEDED_REBOOT_REQUIRED => 2,
+        FAILED => 3,
+    };
+}
 our $ApplyPatchesTaskOutput_STATE_UNSPECIFIED = 0;
 our $ApplyPatchesTaskOutput_SUCCEEDED = 1;
 our $ApplyPatchesTaskOutput_SUCCEEDED_REBOOT_REQUIRED = 2;
@@ -305,7 +345,14 @@ our $ApplyPatchesTaskOutput_FAILED = 3;
     # Fields for ExecStepTaskProgress
     # Field: state Type: 14 (.google.cloud.osconfig.agentendpoint.v1.ExecStepTaskProgress.State)
 
-# Enum: ExecStepTaskProgress::State
+# Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskProgress::State
+{
+    package Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskProgress::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STARTED => 1,
+    };
+}
 our $ExecStepTaskProgress_STATE_UNSPECIFIED = 0;
 our $ExecStepTaskProgress_STARTED = 1;
 
@@ -314,7 +361,16 @@ our $ExecStepTaskProgress_STARTED = 1;
     # Field: state Type: 14 (.google.cloud.osconfig.agentendpoint.v1.ExecStepTaskOutput.State)
     # Field: exit_code Type: 5 ()
 
-# Enum: ExecStepTaskOutput::State
+# Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskOutput::State
+{
+    package Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskOutput::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        COMPLETED => 1,
+        TIMED_OUT => 2,
+        CANCELLED => 3,
+    };
+}
 our $ExecStepTaskOutput_STATE_UNSPECIFIED = 0;
 our $ExecStepTaskOutput_COMPLETED = 1;
 our $ExecStepTaskOutput_TIMED_OUT = 2;
@@ -328,7 +384,15 @@ our $ExecStepTaskOutput_CANCELLED = 3;
     # Fields for ApplyConfigTaskProgress
     # Field: state Type: 14 (.google.cloud.osconfig.agentendpoint.v1.ApplyConfigTaskProgress.State)
 
-# Enum: ApplyConfigTaskProgress::State
+# Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskProgress::State
+{
+    package Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskProgress::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        STARTED => 1,
+        APPLYING_CONFIG => 2,
+    };
+}
 our $ApplyConfigTaskProgress_STATE_UNSPECIFIED = 0;
 our $ApplyConfigTaskProgress_STARTED = 1;
 our $ApplyConfigTaskProgress_APPLYING_CONFIG = 2;
@@ -338,7 +402,16 @@ our $ApplyConfigTaskProgress_APPLYING_CONFIG = 2;
     # Field: state Type: 14 (.google.cloud.osconfig.agentendpoint.v1.ApplyConfigTaskOutput.State)
     # Field: os_policy_results Type: 11 (.google.cloud.osconfig.agentendpoint.v1.ApplyConfigTaskOutput.OSPolicyResult)
 
-# Enum: ApplyConfigTaskOutput::State
+# Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskOutput::State
+{
+    package Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskOutput::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+        CANCELLED => 3,
+    };
+}
 our $ApplyConfigTaskOutput_STATE_UNSPECIFIED = 0;
 our $ApplyConfigTaskOutput_SUCCEEDED = 1;
 our $ApplyConfigTaskOutput_FAILED = 2;
@@ -380,6 +453,38 @@ Google::Cloud::Osconfig::Agentendpoint::V1::Tasks - Compiled Protocol Buffers me
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/osconfig/agentendpoint/v1/tasks.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskDirective
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskDirective> (e.g. C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskDirective::TASK_DIRECTIVE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskDirective::TASK_DIRECTIVE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskDirective::CONTINUE> => C<1>
+
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskDirective::STOP> => C<2>
+
+=back
+
+=head2 Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskType
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskType> (e.g. C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskType::TASK_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskType::TASK_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskType::APPLY_PATCHES> => C<1>
+
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskType::EXEC_STEP_TASK> => C<2>
+
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::TaskType::APPLY_CONFIG_TASK> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -486,19 +591,21 @@ Required. The current state of this patch execution.
 
 =back
 
-=head3 Enum: ApplyPatchesTaskProgress::State
+=head3 Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskProgress::State
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskProgress::State> (e.g. C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskProgress::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskProgress::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STARTED> => C<4>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskProgress::State::STARTED> => C<4>
 
-=item * C<DOWNLOADING_PATCHES> => C<1>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskProgress::State::DOWNLOADING_PATCHES> => C<1>
 
-=item * C<APPLYING_PATCHES> => C<2>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskProgress::State::APPLYING_PATCHES> => C<2>
 
-=item * C<REBOOTING> => C<3>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskProgress::State::REBOOTING> => C<3>
 
 =back
 
@@ -520,17 +627,19 @@ Required. The final state of this task.
 
 =back
 
-=head3 Enum: ApplyPatchesTaskOutput::State
+=head3 Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskOutput::State
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskOutput::State> (e.g. C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskOutput::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskOutput::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskOutput::State::SUCCEEDED> => C<1>
 
-=item * C<SUCCEEDED_REBOOT_REQUIRED> => C<2>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskOutput::State::SUCCEEDED_REBOOT_REQUIRED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyPatchesTaskOutput::State::FAILED> => C<3>
 
 =back
 
@@ -570,13 +679,15 @@ Required. The current state of this exec step.
 
 =back
 
-=head3 Enum: ExecStepTaskProgress::State
+=head3 Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskProgress::State
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskProgress::State> (e.g. C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskProgress::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskProgress::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STARTED> => C<1>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskProgress::State::STARTED> => C<1>
 
 =back
 
@@ -605,17 +716,19 @@ exec step.
 
 =back
 
-=head3 Enum: ExecStepTaskOutput::State
+=head3 Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskOutput::State
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskOutput::State> (e.g. C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskOutput::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskOutput::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<COMPLETED> => C<1>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskOutput::State::COMPLETED> => C<1>
 
-=item * C<TIMED_OUT> => C<2>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskOutput::State::TIMED_OUT> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ExecStepTaskOutput::State::CANCELLED> => C<3>
 
 =back
 
@@ -657,15 +770,17 @@ The current state of this task.
 
 =back
 
-=head3 Enum: ApplyConfigTaskProgress::State
+=head3 Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskProgress::State
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskProgress::State> (e.g. C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskProgress::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskProgress::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<STARTED> => C<1>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskProgress::State::STARTED> => C<1>
 
-=item * C<APPLYING_CONFIG> => C<2>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskProgress::State::APPLYING_CONFIG> => C<2>
 
 =back
 
@@ -694,17 +809,19 @@ Results of applying desired state config for the OS policies.
 
 =back
 
-=head3 Enum: ApplyConfigTaskOutput::State
+=head3 Enum: Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskOutput::State
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskOutput::State> (e.g. C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskOutput::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskOutput::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskOutput::State::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskOutput::State::FAILED> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Osconfig::Agentendpoint::V1::Tasks::ApplyConfigTaskOutput::State::CANCELLED> => C<3>
 
 =back
 

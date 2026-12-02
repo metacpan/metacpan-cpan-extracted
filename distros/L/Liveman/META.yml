@@ -38,7 +38,7 @@ no_index:
 provides:
   Liveman:
     file: lib/Liveman.pm
-    version: '4.2'
+    version: '4.3'
   Liveman::App::liveman:
     file: lib/Liveman/App/liveman.pm
   Liveman::Append:
@@ -51,6 +51,8 @@ provides:
     file: lib/Liveman/MinillaPod2Markdown.pm
   Liveman::Project:
     file: lib/Liveman/Project.pm
+  Liveman::RC:
+    file: lib/Liveman/RC.pm
 requires:
   App::Prove: '0'
   App::Yath: '0'
@@ -83,7 +85,7 @@ resources:
   bugtracker: https://github.com/darviarush/perl-liveman/issues
   homepage: https://github.com/darviarush/perl-liveman
   repository: https://github.com/darviarush/perl-liveman.git
-version: '4.2'
+version: '4.3'
 x_authority: cpan:DART
 x_contributors:
   - 'Yaroslav O. Kosmina <dart@cpan.org>'

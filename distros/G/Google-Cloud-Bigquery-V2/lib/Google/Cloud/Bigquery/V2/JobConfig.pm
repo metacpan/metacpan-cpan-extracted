@@ -1051,7 +1051,15 @@ EOF
     # Field: statement_byte_budget Type: 11 (.google.protobuf.Int64Value)
     # Field: key_result_statement Type: 14 (.google.cloud.bigquery.v2.ScriptOptions.KeyResultStatementKind)
 
-# Enum: ScriptOptions::KeyResultStatementKind
+# Enum: Google::Cloud::Bigquery::V2::JobConfig::ScriptOptions::KeyResultStatementKind
+{
+    package Google::Cloud::Bigquery::V2::JobConfig::ScriptOptions::KeyResultStatementKind;
+    use constant {
+        KEY_RESULT_STATEMENT_KIND_UNSPECIFIED => 0,
+        LAST => 1,
+        FIRST_SELECT => 2,
+    };
+}
 our $ScriptOptions_KEY_RESULT_STATEMENT_KIND_UNSPECIFIED = 0;
 our $ScriptOptions_LAST = 1;
 our $ScriptOptions_FIRST_SELECT = 2;
@@ -1102,13 +1110,30 @@ our $ScriptOptions_FIRST_SELECT = 2;
     # Field: source_column_match Type: 14 (.google.cloud.bigquery.v2.JobConfigurationLoad.SourceColumnMatch)
     # Field: timestamp_target_precision Type: 5 ()
 
-# Enum: JobConfigurationLoad::ColumnNameCharacterMap
+# Enum: Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::ColumnNameCharacterMap
+{
+    package Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::ColumnNameCharacterMap;
+    use constant {
+        COLUMN_NAME_CHARACTER_MAP_UNSPECIFIED => 0,
+        STRICT => 1,
+        V1 => 2,
+        V2 => 3,
+    };
+}
 our $JobConfigurationLoad_COLUMN_NAME_CHARACTER_MAP_UNSPECIFIED = 0;
 our $JobConfigurationLoad_STRICT = 1;
 our $JobConfigurationLoad_V1 = 2;
 our $JobConfigurationLoad_V2 = 3;
 
-# Enum: JobConfigurationLoad::SourceColumnMatch
+# Enum: Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::SourceColumnMatch
+{
+    package Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::SourceColumnMatch;
+    use constant {
+        SOURCE_COLUMN_MATCH_UNSPECIFIED => 0,
+        POSITION => 1,
+        NAME => 2,
+    };
+}
 our $JobConfigurationLoad_SOURCE_COLUMN_MATCH_UNSPECIFIED = 0;
 our $JobConfigurationLoad_POSITION = 1;
 our $JobConfigurationLoad_NAME = 2;
@@ -1124,7 +1149,17 @@ our $JobConfigurationLoad_NAME = 2;
     # Field: operation_type Type: 14 (.google.cloud.bigquery.v2.JobConfigurationTableCopy.OperationType)
     # Field: destination_expiration_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: JobConfigurationTableCopy::OperationType
+# Enum: Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationTableCopy::OperationType
+{
+    package Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationTableCopy::OperationType;
+    use constant {
+        OPERATION_TYPE_UNSPECIFIED => 0,
+        COPY => 1,
+        SNAPSHOT => 2,
+        RESTORE => 3,
+        CLONE => 4,
+    };
+}
 our $JobConfigurationTableCopy_OPERATION_TYPE_UNSPECIFIED = 0;
 our $JobConfigurationTableCopy_COPY = 1;
 our $JobConfigurationTableCopy_SNAPSHOT = 2;
@@ -1572,15 +1607,17 @@ Default is LAST.
 
 =back
 
-=head3 Enum: ScriptOptions::KeyResultStatementKind
+=head3 Enum: Google::Cloud::Bigquery::V2::JobConfig::ScriptOptions::KeyResultStatementKind
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobConfig::ScriptOptions::KeyResultStatementKind> (e.g. C<Google::Cloud::Bigquery::V2::JobConfig::ScriptOptions::KeyResultStatementKind::KEY_RESULT_STATEMENT_KIND_UNSPECIFIED>).
 
 =over 4
 
-=item * C<KEY_RESULT_STATEMENT_KIND_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::ScriptOptions::KeyResultStatementKind::KEY_RESULT_STATEMENT_KIND_UNSPECIFIED> => C<0>
 
-=item * C<LAST> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::ScriptOptions::KeyResultStatementKind::LAST> => C<1>
 
-=item * C<FIRST_SELECT> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::ScriptOptions::KeyResultStatementKind::FIRST_SELECT> => C<2>
 
 =back
 
@@ -2091,29 +2128,33 @@ array will be truncated.
 
 =back
 
-=head3 Enum: JobConfigurationLoad::ColumnNameCharacterMap
+=head3 Enum: Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::ColumnNameCharacterMap
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::ColumnNameCharacterMap> (e.g. C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::ColumnNameCharacterMap::COLUMN_NAME_CHARACTER_MAP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<COLUMN_NAME_CHARACTER_MAP_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::ColumnNameCharacterMap::COLUMN_NAME_CHARACTER_MAP_UNSPECIFIED> => C<0>
 
-=item * C<STRICT> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::ColumnNameCharacterMap::STRICT> => C<1>
 
-=item * C<V1> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::ColumnNameCharacterMap::V1> => C<2>
 
-=item * C<V2> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::ColumnNameCharacterMap::V2> => C<3>
 
 =back
 
-=head3 Enum: JobConfigurationLoad::SourceColumnMatch
+=head3 Enum: Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::SourceColumnMatch
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::SourceColumnMatch> (e.g. C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::SourceColumnMatch::SOURCE_COLUMN_MATCH_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SOURCE_COLUMN_MATCH_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::SourceColumnMatch::SOURCE_COLUMN_MATCH_UNSPECIFIED> => C<0>
 
-=item * C<POSITION> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::SourceColumnMatch::POSITION> => C<1>
 
-=item * C<NAME> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationLoad::SourceColumnMatch::NAME> => C<2>
 
 =back
 
@@ -2203,19 +2244,21 @@ be deleted and their storage reclaimed.
 
 =back
 
-=head3 Enum: JobConfigurationTableCopy::OperationType
+=head3 Enum: Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationTableCopy::OperationType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationTableCopy::OperationType> (e.g. C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationTableCopy::OperationType::OPERATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationTableCopy::OperationType::OPERATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<COPY> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationTableCopy::OperationType::COPY> => C<1>
 
-=item * C<SNAPSHOT> => C<2>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationTableCopy::OperationType::SNAPSHOT> => C<2>
 
-=item * C<RESTORE> => C<3>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationTableCopy::OperationType::RESTORE> => C<3>
 
-=item * C<CLONE> => C<4>
+=item * C<Google::Cloud::Bigquery::V2::JobConfig::JobConfigurationTableCopy::OperationType::CLONE> => C<4>
 
 =back
 

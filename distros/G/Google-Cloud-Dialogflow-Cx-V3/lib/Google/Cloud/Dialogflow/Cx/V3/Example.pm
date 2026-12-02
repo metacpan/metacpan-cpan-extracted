@@ -274,22 +274,6 @@ EOF
 # === Service Client: Google::Cloud::Dialogflow::Cx::V3::Example::ExamplesClient ===
 package Google::Cloud::Dialogflow::Cx::V3::Example::ExamplesClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::Cx::V3::Example::ExamplesClient
-
-Client stub representing the remote C<Examples> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -403,11 +387,57 @@ Google::Cloud::Dialogflow::Cx::V3::Example - Compiled Protocol Buffers messages 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Example::ExamplesClient->new();
+    my $resp   = $client->create_example($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/cx/v3/example.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::Cx::V3::Example::ExamplesClient
+
+gRPC client stub for C<google.cloud.dialogflow.cx.v3.Examples> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::Cx::V3::Example::ExamplesClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_example>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Examples.CreateExample>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Example::CreateExampleRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Example::Example> object.
+
+=item * B<delete_example>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Examples.DeleteExample>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Example::DeleteExampleRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_examples>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Examples.ListExamples>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Example::ListExamplesRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Example::ListExamplesResponse> object.
+
+=item * B<get_example>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Examples.GetExample>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Example::GetExampleRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Example::Example> object.
+
+=item * B<update_example>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.cx.v3.Examples.UpdateExample>.
+Accepts a C<Google::Cloud::Dialogflow::Cx::V3::Example::UpdateExampleRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::Cx::V3::Example::Example> object.
+
+=back
 
 =head1 MESSAGES
 

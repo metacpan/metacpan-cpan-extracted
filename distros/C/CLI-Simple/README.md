@@ -35,6 +35,7 @@
 * [ADDING USAGE TO YOUR SCRIPTS](#adding-usage-to-your-scripts)
   * [Customizing Help Output](#customizing-help-output)
     * [Custom help() Method](#custom-help-method)
+    * [`usage_input`](#usageinput)
     * [`help_sections`](#helpsections)
 * [INTERNAL COMMANDS](#internal-commands)
   * [-generate-completion](#-generate-completion)
@@ -251,7 +252,7 @@ with application-ready values.
 
 # VERSION
 
-This documentation refers to version 2.7.0.
+This documentation refers to version 2.7.1.
 
 # FEATURES
 
@@ -1086,6 +1087,24 @@ If you need full control over the help output, you can define a custom
 
 This is useful if your module follows the modulino pattern and you want
 to present help information that differs from the embedded POD.
+
+### `usage_input`
+
+By default, help is read from the executable script's POD. If the CLI
+implementation and its documentation live in a module rather than the
+executable, pass `usage_input` to select that module's POD source:
+
+    my $cli = My::CLI->new(
+      usage_input => $INC{'My/CLI.pm'},
+      commands    => \%commands,
+      option_specs => \@option_specs,
+    );
+
+The named module must already have been loaded (for example, with
+`use My::CLI;`) so that its path is available in `%INC`. The value
+may also be an explicit filesystem path to a POD-containing file.
+If omitted, `CLI::Simple` retains the existing executable-based help
+behavior. Help section selection is still controlled by `help_sections`.
 
 ### `help_sections`
 

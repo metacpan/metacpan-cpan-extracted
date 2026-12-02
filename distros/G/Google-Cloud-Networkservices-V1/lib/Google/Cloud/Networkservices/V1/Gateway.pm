@@ -326,17 +326,40 @@ EOF
     # Field: routing_mode Type: 14 (.google.cloud.networkservices.v1.Gateway.RoutingMode)
     # Field: allow_global_access Type: 8 ()
 
-# Enum: Gateway::Type
+# Enum: Google::Cloud::Networkservices::V1::Gateway::Gateway::Type
+{
+    package Google::Cloud::Networkservices::V1::Gateway::Gateway::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        OPEN_MESH => 1,
+        SECURE_WEB_GATEWAY => 2,
+    };
+}
 our $Gateway_TYPE_UNSPECIFIED = 0;
 our $Gateway_OPEN_MESH = 1;
 our $Gateway_SECURE_WEB_GATEWAY = 2;
 
-# Enum: Gateway::IpVersion
+# Enum: Google::Cloud::Networkservices::V1::Gateway::Gateway::IpVersion
+{
+    package Google::Cloud::Networkservices::V1::Gateway::Gateway::IpVersion;
+    use constant {
+        IP_VERSION_UNSPECIFIED => 0,
+        IPV4 => 1,
+        IPV6 => 2,
+    };
+}
 our $Gateway_IP_VERSION_UNSPECIFIED = 0;
 our $Gateway_IPV4 = 1;
 our $Gateway_IPV6 = 2;
 
-# Enum: Gateway::RoutingMode
+# Enum: Google::Cloud::Networkservices::V1::Gateway::Gateway::RoutingMode
+{
+    package Google::Cloud::Networkservices::V1::Gateway::Gateway::RoutingMode;
+    use constant {
+        EXPLICIT_ROUTING_MODE => 0,
+        NEXT_HOP_ROUTING_MODE => 1,
+    };
+}
 our $Gateway_EXPLICIT_ROUTING_MODE = 0;
 our $Gateway_NEXT_HOP_ROUTING_MODE = 1;
 
@@ -591,37 +614,43 @@ This field is configurable only for gateways of type SECURE_WEB_GATEWAY.
 
 =back
 
-=head3 Enum: Gateway::Type
+=head3 Enum: Google::Cloud::Networkservices::V1::Gateway::Gateway::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Networkservices::V1::Gateway::Gateway::Type> (e.g. C<Google::Cloud::Networkservices::V1::Gateway::Gateway::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkservices::V1::Gateway::Gateway::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<OPEN_MESH> => C<1>
+=item * C<Google::Cloud::Networkservices::V1::Gateway::Gateway::Type::OPEN_MESH> => C<1>
 
-=item * C<SECURE_WEB_GATEWAY> => C<2>
+=item * C<Google::Cloud::Networkservices::V1::Gateway::Gateway::Type::SECURE_WEB_GATEWAY> => C<2>
 
 =back
 
-=head3 Enum: Gateway::IpVersion
+=head3 Enum: Google::Cloud::Networkservices::V1::Gateway::Gateway::IpVersion
+
+Enum values are exposed as constants in C<Google::Cloud::Networkservices::V1::Gateway::Gateway::IpVersion> (e.g. C<Google::Cloud::Networkservices::V1::Gateway::Gateway::IpVersion::IP_VERSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<IP_VERSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Networkservices::V1::Gateway::Gateway::IpVersion::IP_VERSION_UNSPECIFIED> => C<0>
 
-=item * C<IPV4> => C<1>
+=item * C<Google::Cloud::Networkservices::V1::Gateway::Gateway::IpVersion::IPV4> => C<1>
 
-=item * C<IPV6> => C<2>
+=item * C<Google::Cloud::Networkservices::V1::Gateway::Gateway::IpVersion::IPV6> => C<2>
 
 =back
 
-=head3 Enum: Gateway::RoutingMode
+=head3 Enum: Google::Cloud::Networkservices::V1::Gateway::Gateway::RoutingMode
+
+Enum values are exposed as constants in C<Google::Cloud::Networkservices::V1::Gateway::Gateway::RoutingMode> (e.g. C<Google::Cloud::Networkservices::V1::Gateway::Gateway::RoutingMode::EXPLICIT_ROUTING_MODE>).
 
 =over 4
 
-=item * C<EXPLICIT_ROUTING_MODE> => C<0>
+=item * C<Google::Cloud::Networkservices::V1::Gateway::Gateway::RoutingMode::EXPLICIT_ROUTING_MODE> => C<0>
 
-=item * C<NEXT_HOP_ROUTING_MODE> => C<1>
+=item * C<Google::Cloud::Networkservices::V1::Gateway::Gateway::RoutingMode::NEXT_HOP_ROUTING_MODE> => C<1>
 
 =back
 

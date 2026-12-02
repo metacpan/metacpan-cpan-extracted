@@ -962,7 +962,17 @@ EOF
     # Fields for GenerateAssessmentReportOperationMetadata
     # Field: step Type: 14 (.google.cloud.designcenter.v1.GenerateAssessmentReportOperationMetadata.AssessmentStep)
 
-# Enum: GenerateAssessmentReportOperationMetadata::AssessmentStep
+# Enum: Google::Cloud::Designcenter::V1::Designcenter::GenerateAssessmentReportOperationMetadata::AssessmentStep
+{
+    package Google::Cloud::Designcenter::V1::Designcenter::GenerateAssessmentReportOperationMetadata::AssessmentStep;
+    use constant {
+        ASSESSMENT_STEP_UNSPECIFIED => 0,
+        FAST_PLAN => 1,
+        ASSESSMENT_REPORT => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+    };
+}
 our $GenerateAssessmentReportOperationMetadata_ASSESSMENT_STEP_UNSPECIFIED = 0;
 our $GenerateAssessmentReportOperationMetadata_FAST_PLAN = 1;
 our $GenerateAssessmentReportOperationMetadata_ASSESSMENT_REPORT = 2;
@@ -979,7 +989,17 @@ our $GenerateAssessmentReportOperationMetadata_FAILED = 4;
     # Field: deployment_step Type: 14 (.google.cloud.designcenter.v1.ProvisionDeploymentGroupOperationMetadata.DeploymentStep)
     # Field: deployment_unit_progress Type: 11 (.google.cloud.designcenter.v1.DeploymentUnitProgress)
 
-# Enum: ProvisionDeploymentGroupOperationMetadata::DeploymentStep
+# Enum: Google::Cloud::Designcenter::V1::Designcenter::ProvisionDeploymentGroupOperationMetadata::DeploymentStep
+{
+    package Google::Cloud::Designcenter::V1::Designcenter::ProvisionDeploymentGroupOperationMetadata::DeploymentStep;
+    use constant {
+        DEPLOYMENT_STEP_UNSPECIFIED => 0,
+        GENERATING_TERRAFORM_CONTENT => 1,
+        DEPLOYING => 2,
+        SUCCEEDED => 3,
+        FAILED => 4,
+    };
+}
 our $ProvisionDeploymentGroupOperationMetadata_DEPLOYMENT_STEP_UNSPECIFIED = 0;
 our $ProvisionDeploymentGroupOperationMetadata_GENERATING_TERRAFORM_CONTENT = 1;
 our $ProvisionDeploymentGroupOperationMetadata_DEPLOYING = 2;
@@ -1011,22 +1031,6 @@ our $ProvisionDeploymentGroupOperationMetadata_FAILED = 4;
 
 # === Service Client: Google::Cloud::Designcenter::V1::Designcenter::DesignCenterClient ===
 package Google::Cloud::Designcenter::V1::Designcenter::DesignCenterClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Designcenter::V1::Designcenter::DesignCenterClient
-
-Client stub representing the remote C<DesignCenter> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<designcenter.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -2118,11 +2122,432 @@ Google::Cloud::Designcenter::V1::Designcenter - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Designcenter::V1::Designcenter::DesignCenterClient->new();
+    my $resp   = $client->get_space($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/designcenter/v1/designcenter.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Designcenter::V1::Designcenter::DesignCenterClient
+
+gRPC client stub for C<google.cloud.designcenter.v1.DesignCenter> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Designcenter::V1::Designcenter::DesignCenterClient->new(
+        target      => 'designcenter.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_space>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetSpace>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::GetSpaceRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagement::Space> object.
+
+=item * B<list_spaces>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListSpaces>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::ListSpacesRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::ListSpacesResponse> object.
+
+=item * B<create_space>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.CreateSpace>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::CreateSpaceRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagement::Space> object.
+
+=item * B<update_space>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.UpdateSpace>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::UpdateSpaceRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagement::Space> object.
+
+=item * B<delete_space>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.DeleteSpace>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::DeleteSpaceRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_application_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetApplicationTemplate>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::GetApplicationTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplate> object.
+
+=item * B<list_application_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListApplicationTemplates>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ListApplicationTemplatesRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ListApplicationTemplatesResponse> object.
+
+=item * B<create_application_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.CreateApplicationTemplate>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::CreateApplicationTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplate> object.
+
+=item * B<update_application_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.UpdateApplicationTemplate>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::UpdateApplicationTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplate> object.
+
+=item * B<import_application_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ImportApplicationTemplate>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ImportApplicationTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplate> object.
+
+=item * B<delete_application_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.DeleteApplicationTemplate>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::DeleteApplicationTemplateRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<commit_application_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.CommitApplicationTemplate>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::CommitApplicationTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplateRevision> object.
+
+=item * B<snapshot_application_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.SnapshotApplicationTemplate>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::SnapshotApplicationTemplateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_application_template_ia_c>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GenerateApplicationTemplateIaC>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateIaCRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateIaCResponse> object.
+
+=item * B<export_application_template_ia_c>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ExportApplicationTemplateIaC>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ExportApplicationTemplateIaCRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_application_template_revision_ia_c>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GenerateApplicationTemplateRevisionIaC>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateRevisionIaCRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::AuthoringMessages::GenerateApplicationTemplateRevisionIaCResponse> object.
+
+=item * B<export_application_template_revision_ia_c>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ExportApplicationTemplateRevisionIaC>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ExportApplicationTemplateRevisionIaCRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_component>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetComponent>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::GetComponentRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::Component> object.
+
+=item * B<list_components>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListComponents>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ListComponentsRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ListComponentsResponse> object.
+
+=item * B<create_component>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.CreateComponent>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::CreateComponentRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::Component> object.
+
+=item * B<update_component>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.UpdateComponent>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::UpdateComponentRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::Component> object.
+
+=item * B<delete_component>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.DeleteComponent>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::DeleteComponentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetConnection>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::GetConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::Connection> object.
+
+=item * B<list_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListConnections>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ListConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ListConnectionsResponse> object.
+
+=item * B<create_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.CreateConnection>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::CreateConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::Connection> object.
+
+=item * B<update_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.UpdateConnection>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::UpdateConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::Connection> object.
+
+=item * B<delete_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.DeleteConnection>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::DeleteConnectionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_application_template_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetApplicationTemplateRevision>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::GetApplicationTemplateRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplateRevision> object.
+
+=item * B<list_application_template_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListApplicationTemplateRevisions>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ListApplicationTemplateRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ListApplicationTemplateRevisionsResponse> object.
+
+=item * B<delete_application_template_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.DeleteApplicationTemplateRevision>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::DeleteApplicationTemplateRevisionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetCatalog>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::GetCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagement::Catalog> object.
+
+=item * B<list_catalogs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListCatalogs>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::ListCatalogsRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::ListCatalogsResponse> object.
+
+=item * B<create_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.CreateCatalog>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::CreateCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagement::Catalog> object.
+
+=item * B<update_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.UpdateCatalog>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::UpdateCatalogRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagement::Catalog> object.
+
+=item * B<delete_catalog>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.DeleteCatalog>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::DeleteCatalogRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_catalog_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.CreateCatalogTemplate>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::CreateCatalogTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplate> object.
+
+=item * B<get_catalog_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetCatalogTemplate>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::GetCatalogTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplate> object.
+
+=item * B<list_catalog_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListCatalogTemplates>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::ListCatalogTemplatesRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::ListCatalogTemplatesResponse> object.
+
+=item * B<update_catalog_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.UpdateCatalogTemplate>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::UpdateCatalogTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplate> object.
+
+=item * B<delete_catalog_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.DeleteCatalogTemplate>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::DeleteCatalogTemplateRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_share>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.CreateShare>.
+Accepts a C<Google::Cloud::Designcenter::V1::SharingMessages::CreateShareRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_shares>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListShares>.
+Accepts a C<Google::Cloud::Designcenter::V1::SharingMessages::ListSharesRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::SharingMessages::ListSharesResponse> object.
+
+=item * B<get_share>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetShare>.
+Accepts a C<Google::Cloud::Designcenter::V1::SharingMessages::GetShareRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Sharing::Share> object.
+
+=item * B<delete_share>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.DeleteShare>.
+Accepts a C<Google::Cloud::Designcenter::V1::SharingMessages::DeleteShareRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<sync_share>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.SyncShare>.
+Accepts a C<Google::Cloud::Designcenter::V1::SharingMessages::SyncShareRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_shared_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetSharedTemplate>.
+Accepts a C<Google::Cloud::Designcenter::V1::SharingMessages::GetSharedTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Sharing::SharedTemplate> object.
+
+=item * B<list_shared_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListSharedTemplates>.
+Accepts a C<Google::Cloud::Designcenter::V1::SharingMessages::ListSharedTemplatesRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::SharingMessages::ListSharedTemplatesResponse> object.
+
+=item * B<get_shared_template_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetSharedTemplateRevision>.
+Accepts a C<Google::Cloud::Designcenter::V1::SharingMessages::GetSharedTemplateRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Sharing::SharedTemplateRevision> object.
+
+=item * B<list_shared_template_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListSharedTemplateRevisions>.
+Accepts a C<Google::Cloud::Designcenter::V1::SharingMessages::ListSharedTemplateRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::SharingMessages::ListSharedTemplateRevisionsResponse> object.
+
+=item * B<create_catalog_template_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.CreateCatalogTemplateRevision>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::CreateCatalogTemplateRevisionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_catalog_template_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetCatalogTemplateRevision>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::GetCatalogTemplateRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagement::CatalogTemplateRevision> object.
+
+=item * B<list_catalog_template_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListCatalogTemplateRevisions>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::ListCatalogTemplateRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::ListCatalogTemplateRevisionsResponse> object.
+
+=item * B<delete_catalog_template_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.DeleteCatalogTemplateRevision>.
+Accepts a C<Google::Cloud::Designcenter::V1::CatalogManagementMessages::DeleteCatalogTemplateRevisionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.CreateApplication>.
+Accepts a C<Google::Cloud::Designcenter::V1::DeploymentMessages::CreateApplicationRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::DeploymentResources::Application> object.
+
+=item * B<get_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetApplication>.
+Accepts a C<Google::Cloud::Designcenter::V1::DeploymentMessages::GetApplicationRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::DeploymentResources::Application> object.
+
+=item * B<list_applications>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListApplications>.
+Accepts a C<Google::Cloud::Designcenter::V1::DeploymentMessages::ListApplicationsRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::DeploymentMessages::ListApplicationsResponse> object.
+
+=item * B<update_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.UpdateApplication>.
+Accepts a C<Google::Cloud::Designcenter::V1::DeploymentMessages::UpdateApplicationRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::DeploymentResources::Application> object.
+
+=item * B<delete_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.DeleteApplication>.
+Accepts a C<Google::Cloud::Designcenter::V1::DeploymentMessages::DeleteApplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<deploy_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.DeployApplication>.
+Accepts a C<Google::Cloud::Designcenter::V1::DeploymentMessages::DeployApplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<preview_application>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.PreviewApplication>.
+Accepts a C<Google::Cloud::Designcenter::V1::DeploymentMessages::PreviewApplicationRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<fetch_application_assessment_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.FetchApplicationAssessmentReport>.
+Accepts a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::FetchApplicationAssessmentReportRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::FetchApplicationAssessmentReportResponse> object.
+
+=item * B<generate_application_assessment_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GenerateApplicationAssessmentReport>.
+Accepts a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::GenerateApplicationAssessmentReportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_application_template_assessment_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GenerateApplicationTemplateAssessmentReport>.
+Accepts a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::GenerateApplicationTemplateAssessmentReportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_assessment_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GenerateAssessmentReport>.
+Accepts a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::GenerateAssessmentReportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_terraform_plan_assessment_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GenerateTerraformPlanAssessmentReport>.
+Accepts a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::GenerateTerraformPlanAssessmentReportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetPolicy>.
+Accepts a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::GetPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::BestPractices::Policy> object.
+
+=item * B<list_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListPolicies>.
+Accepts a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::ListPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::ListPoliciesResponse> object.
+
+=item * B<create_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.CreatePolicy>.
+Accepts a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::CreatePolicyRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::BestPractices::Policy> object.
+
+=item * B<update_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.UpdatePolicy>.
+Accepts a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::UpdatePolicyRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::BestPractices::Policy> object.
+
+=item * B<delete_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.DeletePolicy>.
+Accepts a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::DeletePolicyRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<fetch_frameworks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.FetchFrameworks>.
+Accepts a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::FetchFrameworksRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::BestPracticesMessages::FetchFrameworksResponse> object.
+
+=item * B<generate_application_ia_c>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GenerateApplicationIaC>.
+Accepts a C<Google::Cloud::Designcenter::V1::DeploymentMessages::GenerateApplicationIaCRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::DeploymentMessages::GenerateApplicationIaCResponse> object.
+
+=item * B<export_application_ia_c>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ExportApplicationIaC>.
+Accepts a C<Google::Cloud::Designcenter::V1::DeploymentMessages::ExportApplicationIaCRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_application_template_ia_c>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ImportApplicationTemplateIaC>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ImportApplicationTemplateIaCRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ImportApplicationTemplateIaCResponse> object.
+
+=item * B<ingest_application_template_ia_c>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.IngestApplicationTemplateIaC>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::IngestApplicationTemplateIaCRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_application_ia_c>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ImportApplicationIaC>.
+Accepts a C<Google::Cloud::Designcenter::V1::DeploymentMessages::ImportApplicationIaCRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::DeploymentMessages::ImportApplicationIaCResponse> object.
+
+=item * B<register_app_hub_application_resources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.RegisterAppHubApplicationResources>.
+Accepts a C<Google::Cloud::Designcenter::V1::ApphubIntegrationMessages::RegisterAppHubApplicationResourcesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_application_template_system_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.ListApplicationTemplateSystemRevisions>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ListApplicationTemplateSystemRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::AuthoringMessages::ListApplicationTemplateSystemRevisionsResponse> object.
+
+=item * B<get_application_template_system_revision>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.GetApplicationTemplateSystemRevision>.
+Accepts a C<Google::Cloud::Designcenter::V1::AuthoringMessages::GetApplicationTemplateSystemRevisionRequest> object (or hashref) and returns a C<Google::Cloud::Designcenter::V1::Authoring::ApplicationTemplateSystemRevision> object.
+
+=item * B<recommend_i_a_m_roles>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.designcenter.v1.DesignCenter.RecommendIAMRoles>.
+Accepts a C<Google::Cloud::Designcenter::V1::DeploymentMessages::RecommendIAMRolesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -2278,19 +2703,21 @@ Output only. The current step of the generate assessment report operation.
 
 =back
 
-=head3 Enum: GenerateAssessmentReportOperationMetadata::AssessmentStep
+=head3 Enum: Google::Cloud::Designcenter::V1::Designcenter::GenerateAssessmentReportOperationMetadata::AssessmentStep
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Designcenter::GenerateAssessmentReportOperationMetadata::AssessmentStep> (e.g. C<Google::Cloud::Designcenter::V1::Designcenter::GenerateAssessmentReportOperationMetadata::AssessmentStep::ASSESSMENT_STEP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ASSESSMENT_STEP_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Designcenter::GenerateAssessmentReportOperationMetadata::AssessmentStep::ASSESSMENT_STEP_UNSPECIFIED> => C<0>
 
-=item * C<FAST_PLAN> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Designcenter::GenerateAssessmentReportOperationMetadata::AssessmentStep::FAST_PLAN> => C<1>
 
-=item * C<ASSESSMENT_REPORT> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Designcenter::GenerateAssessmentReportOperationMetadata::AssessmentStep::ASSESSMENT_REPORT> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::Designcenter::GenerateAssessmentReportOperationMetadata::AssessmentStep::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Designcenter::V1::Designcenter::GenerateAssessmentReportOperationMetadata::AssessmentStep::FAILED> => C<4>
 
 =back
 
@@ -2344,19 +2771,21 @@ Output only. List of deployment unit deployment progress
 
 =back
 
-=head3 Enum: ProvisionDeploymentGroupOperationMetadata::DeploymentStep
+=head3 Enum: Google::Cloud::Designcenter::V1::Designcenter::ProvisionDeploymentGroupOperationMetadata::DeploymentStep
+
+Enum values are exposed as constants in C<Google::Cloud::Designcenter::V1::Designcenter::ProvisionDeploymentGroupOperationMetadata::DeploymentStep> (e.g. C<Google::Cloud::Designcenter::V1::Designcenter::ProvisionDeploymentGroupOperationMetadata::DeploymentStep::DEPLOYMENT_STEP_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DEPLOYMENT_STEP_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Designcenter::V1::Designcenter::ProvisionDeploymentGroupOperationMetadata::DeploymentStep::DEPLOYMENT_STEP_UNSPECIFIED> => C<0>
 
-=item * C<GENERATING_TERRAFORM_CONTENT> => C<1>
+=item * C<Google::Cloud::Designcenter::V1::Designcenter::ProvisionDeploymentGroupOperationMetadata::DeploymentStep::GENERATING_TERRAFORM_CONTENT> => C<1>
 
-=item * C<DEPLOYING> => C<2>
+=item * C<Google::Cloud::Designcenter::V1::Designcenter::ProvisionDeploymentGroupOperationMetadata::DeploymentStep::DEPLOYING> => C<2>
 
-=item * C<SUCCEEDED> => C<3>
+=item * C<Google::Cloud::Designcenter::V1::Designcenter::ProvisionDeploymentGroupOperationMetadata::DeploymentStep::SUCCEEDED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Designcenter::V1::Designcenter::ProvisionDeploymentGroupOperationMetadata::DeploymentStep::FAILED> => C<4>
 
 =back
 

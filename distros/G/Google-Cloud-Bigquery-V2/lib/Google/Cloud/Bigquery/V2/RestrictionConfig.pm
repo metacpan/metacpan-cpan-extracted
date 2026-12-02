@@ -54,7 +54,14 @@ EOF
     # Fields for RestrictionConfig
     # Field: type Type: 14 (.google.cloud.bigquery.v2.RestrictionConfig.RestrictionType)
 
-# Enum: RestrictionConfig::RestrictionType
+# Enum: Google::Cloud::Bigquery::V2::RestrictionConfig::RestrictionConfig::RestrictionType
+{
+    package Google::Cloud::Bigquery::V2::RestrictionConfig::RestrictionConfig::RestrictionType;
+    use constant {
+        RESTRICTION_TYPE_UNSPECIFIED => 0,
+        RESTRICTED_DATA_EGRESS => 1,
+    };
+}
 our $RestrictionConfig_RESTRICTION_TYPE_UNSPECIFIED = 0;
 our $RestrictionConfig_RESTRICTED_DATA_EGRESS = 1;
 
@@ -110,13 +117,15 @@ Output only. Specifies the type of dataset/table restriction.
 
 =back
 
-=head3 Enum: RestrictionConfig::RestrictionType
+=head3 Enum: Google::Cloud::Bigquery::V2::RestrictionConfig::RestrictionConfig::RestrictionType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::RestrictionConfig::RestrictionConfig::RestrictionType> (e.g. C<Google::Cloud::Bigquery::V2::RestrictionConfig::RestrictionConfig::RestrictionType::RESTRICTION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESTRICTION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::RestrictionConfig::RestrictionConfig::RestrictionType::RESTRICTION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<RESTRICTED_DATA_EGRESS> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::RestrictionConfig::RestrictionConfig::RestrictionType::RESTRICTED_DATA_EGRESS> => C<1>
 
 =back
 

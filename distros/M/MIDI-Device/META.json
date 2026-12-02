@@ -70,7 +70,7 @@
          "web" : "https://github.com/ology/MIDI-Device"
       }
    },
-   "version" : "0.0304",
+   "version" : "0.0305",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.044000"

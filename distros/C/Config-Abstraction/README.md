@@ -4,7 +4,7 @@ Config::Abstraction - Merge and manage configuration data from different sources
 
 ## Version
 
-Version 0.43
+Version 0.44
 
 ## Synopsis
 
@@ -118,6 +118,7 @@ source always determines the final value - including when that value is `undef`.
 Priority   Source                         Set with
 --------   ------                         --------
    1 (lo)  data constructor argument      data => { key => 'default' }
+   1b       __DATA__ section              data_handle => \*DATA
    2        base.*  config files          config/base.yaml, base.json, ...
    3        base.{env}.* config files     config/base.prod.yaml, ...
    4        local.* config files          config/local.yaml, local.json, ...
@@ -537,7 +538,20 @@ Options:
 
     If true, returns a flat hash structure like `{database.user}` (default: `0`) instead of `{database}{user}`.
     \`
-    &#x3d;item \* `allow_includes`
+    &#x3d;item \* `data_handle`
+
+    An open filehandle, normally `\*DATA`, whose text is read as configuration, so a
+    program can carry its own defaults after `__DATA__`.  The format is detected from
+    the content, as for `config_file` (XML, JSON, YAML, TOML, INI and so on).  It is
+    merged above `data` and below every file, environment variable and argument.
+    Includes are not followed.  The handle is read once and the text kept, so
+    `reload()` and `lazy` work.  A handle that is not open croaks; text that is not
+    a configuration hash carps and is ignored.
+
+    As with `config_file`, text that none of the strict parsers recognise falls through
+    to `Config::Auto`, which accepts nearly any `key value` text, so the carp is rare.
+
+- `allow_includes`
 
     If true, a top-level `include` key in any configuration file (YAML, JSON,
     XML, INI, TOML or Apache-style) names further file(s) to read and merge in.
@@ -583,6 +597,29 @@ Options:
 - `path`
 
     A synonym of `config_dirs`.
+
+- `required`
+
+    When true, `new()` croaks instead of returning `undef` if no configuration
+    is found.  The message names the configuration files it looked for and the
+    directories it searched, so a mistyped `config_dirs` entry or a file in the
+    wrong place is visible without adding debugging output:
+
+    ```perl
+    my $config = Config::Abstraction->new(
+        config_dirs => ['/etc/myapp'],
+        required    => 1,
+    );
+    # dies with: Config::Abstraction: no configuration found: searched for
+    #   base.yaml, base.yml, ... in /etc/myapp
+    ```
+
+    Configuration supplied by `data`, environment variables or command-line
+    arguments counts, so only a completely empty merge croaks.
+
+    False by default: `new()` returns `undef` when nothing is found, as described
+    under ["COMMON PITFALLS"](#common-pitfalls).  With `lazy => 1` the croak is deferred to the
+    first accessor call, in the same way as schema validation.
 
 - `sep_char`
 
@@ -710,7 +747,8 @@ Options:
         In lazy mode, `new()` always returns a blessed object.  If the configuration
         directories do not exist, the files are missing, or the prefix is wrong, you will
         not find out until the first accessor call - which may be deep inside your business
-        logic, far from where the object was created.
+        logic, far from where the object was created.  With `required => 1` that
+        first accessor call croaks, naming the files and directories that were searched.
 
         ```perl
         # Problem: the typo in config_dirs goes unnoticed until runtime
@@ -773,25 +811,32 @@ If just one argument is given, it is assumed to be the name of a file.
 A hash or hashref of the options above, or a single SCALAR (a file name).
 All are optional.
 
+data_handle         -- FILEHANDLE -- open handle (e.g. \*DATA) holding configuration text
 allow_includes      -- BOOLEAN  -- follow the include key (default 0)
 include_key         -- SCALAR   -- name of the include key (default 'include')
 include_dirs        -- SCALAR | ARRAYREF -- extra directories includes may read
 include_max_depth   -- INTEGER  -- deepest include nesting (default 10)
 interpolate         -- BOOLEAN  -- expand ${...} references (default 0)
 interpolate_strict  -- BOOLEAN  -- croak on an unresolved reference (default 1)
+required            -- BOOLEAN  -- croak when no configuration is found (default 0)
 ```
 
 ##### Output
 
 ```
 Config::Abstraction object, or undef when no configuration was found and
-lazy is not set.
+lazy is not set.  When required is true, a croak is raised instead of
+returning undef (in lazy mode the croak comes from the first accessor).
 ```
 
 #### Messages
 
 ```
 croaks   encryption_key_file does not exist
+croaks   data_handle is not an open filehandle
+carps    data_handle text that is not a configuration hash
+croaks   no configuration found: the files and directories searched
+         (when required is true)
 croaks   invalid environment name
 croaks   an include outside the permitted directories, a circular include,
          or includes nested more than include_max_depth deep
@@ -937,6 +982,180 @@ undef    -- when the merged config is empty and no data was supplied.
 
 ```
 (none) -- returns undef silently when empty.
+```
+
+### Share\_Dir()
+
+Returns the directory holding the last configuration file that was loaded - the
+last entry in `config_path` - so that a data file kept beside the configuration
+(templates, SQL, certificates) can be found without the caller knowing where the
+configuration came from.
+
+Returns `undef` when no configuration file was loaded, for example when the
+configuration came from `data`, environment variables or the command line only.
+
+#### Example
+
+```perl
+my $cfg = Config::Abstraction->new(config_dirs => ['/etc/myapp']);
+my $dir = $cfg->share_dir();    # /etc/myapp
+```
+
+#### Api Specification
+
+##### Input
+
+```
+(none)
+```
+
+##### Output
+
+```
+SCALAR  -- the directory of the last file in C<config_path>.
+undef   -- when no configuration file was loaded.
+```
+
+#### Messages
+
+```
+(none)
+```
+
+### Share\_File(path, ...)
+
+Returns the full path of a data file stored beside the configuration file, by
+joining the parts onto `share_dir()`.  An absolute first part is returned
+unchanged, in the same way that an absolute `config_file` is used as it is.
+
+#### Example
+
+```perl
+my $template = $cfg->share_file('templates', 'email.tt');
+# /etc/myapp/templates/email.tt
+```
+
+#### Api Specification
+
+##### Input
+
+```
+path    -- zero or more SCALAR parts of the path, joined under share_dir().
+           When the first part is absolute it is used as it is.
+(none)  -- returns share_dir() itself.
+```
+
+##### Output
+
+```
+SCALAR  -- the full path.
+```
+
+#### Messages
+
+```
+croaks   share_file() called with no configuration file loaded
+```
+
+### Found()
+
+Returns an arrayref of the configuration files read by the most recent
+successful load, in load order - the same list as `config_path`, but readable
+in flatten mode, where `config_path` itself is flattened.  Returns an empty
+arrayref when the configuration came from `data`, environment variables or the
+command line only.
+
+#### Example
+
+```perl
+for my $file (@{$cfg->found()}) {
+    say "read $file";
+}
+```
+
+#### Api Specification
+
+##### Input
+
+```
+(none)
+```
+
+##### Output
+
+```
+ARRAYREF  -- the files read by the last load, in load order.  Always
+             returns a new arrayref, so the caller cannot alter the object.
+```
+
+#### Messages
+
+```
+(none)
+```
+
+### Reload()
+
+Rebuilds the configuration from the original sources - files, environment
+variables and command-line arguments - on the same object, so that a long-running
+process can pick up a changed configuration without restarting:
+
+```perl
+$cfg->reload();
+my $port = $cfg->get('database.port');
+```
+
+Schema, validators, checker and the `required` check run again against the new
+configuration.  If loading or validation fails, the object keeps the
+configuration it had before the call and the error is rethrown, so a process can
+carry on with the settings it already has:
+
+```
+eval { $cfg->reload() };
+warn "still using the old configuration: $@" if $@;
+```
+
+Without `required => 1` a reload that finds no configuration at all is not
+an error: it leaves the object empty, just as `new()` would have returned
+`undef`.  Set `required => 1` when a process should treat a vanished
+configuration as an error and keep the one it already has.
+
+Each load starts a fresh audit trail, so `explain_sources()` reports one entry
+per source rather than one per load, and `found()` lists only the files read by
+the latest load.  The environment (including `{env_prefix}ENV`, `PLACK_ENV`
+and `NODE_ENV`), `@ARGV` and the encryption key file are read again, so a
+changed environment, a different environment name and a rotated key all take
+effect.  References already returned by `all()` or `get()` still point at the
+old data: ask the object again after reloading.  On a `lazy => 1` object
+that has not been loaded yet, `reload()` simply performs the first load.
+
+#### Example
+
+```perl
+my $cfg = Config::Abstraction->new(config_dirs => ['/etc/myapp']);
+# ... later, after editing /etc/myapp/local.yaml
+$cfg->reload();
+```
+
+#### Api Specification
+
+##### Input
+
+```
+(none)
+```
+
+##### Output
+
+```
+the object itself, so calls can be chained.
+```
+
+#### Messages
+
+```
+croaks   any error raised while loading or validating the new configuration;
+         the previous configuration has been restored when it does.
 ```
 
 ### Explain\_Sources()
@@ -1481,6 +1700,8 @@ my $host = $cfg->get('database.host');   # safe
 
 Forgetting the check leads to a cryptic "Can't call method on undef" error later,
 with a stack trace that points to `get()` rather than to the missing config file.
+Pass `required => 1` to have `new()` croak instead, naming the files and
+directories it searched (see ["new"](#new)).
 
 ### 2. Merge\_Defaults() Requires a Named Argument, Not a Bare Hashref
 
@@ -1702,7 +1923,7 @@ Notable changes by release.  Full details are in the `Changes` file.
 - **Data::Reuse fixation disabled**
 
     The `Data::Reuse::fixate()` call inside `get()` is currently a no-op because the
-    behaviour of `Crypt::Storable::dclone` differs between Linux and macOS in a way
+    behaviour of `Storable::dclone` differs between Linux and macOS in a way
     that cannot be resolved portably (RT#100461).  Hash values returned by `get()` are
     mutable references, not read-only copies.
 

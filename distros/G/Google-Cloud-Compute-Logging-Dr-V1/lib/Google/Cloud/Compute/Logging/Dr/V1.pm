@@ -7,7 +7,7 @@ use Protobuf;
 use Google::Api::Common;
 use Google::Compute::Logging::Dr::V1::DisasterRecoveryEvent;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Compute::Logging::Dr::V1
 
 __END__

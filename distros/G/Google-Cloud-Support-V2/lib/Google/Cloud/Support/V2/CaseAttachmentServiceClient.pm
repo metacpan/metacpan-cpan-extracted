@@ -10,18 +10,18 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Cloud::Support::V2::SupportEventSubscription;
 use Google::Cloud::Support::V2::Actor;
 use Google::Cloud::Support::V2::Escalation;
-use Google::Cloud::Support::V2::SupportEventSubscriptionService;
+use Google::Cloud::Support::V2::SupportEventSubscription;
 use Google::Cloud::Support::V2::Comment;
-use Google::Cloud::Support::V2::Case;
 use Google::Cloud::Support::V2::Attachment;
+use Google::Cloud::Support::V2::Case;
+use Google::Cloud::Support::V2::SupportEventSubscriptionService;
 use Google::Cloud::Support::V2::CommentService;
-use Google::Cloud::Support::V2::CaseService;
 use Google::Cloud::Support::V2::AttachmentService;
+use Google::Cloud::Support::V2::CaseService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

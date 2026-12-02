@@ -858,22 +858,6 @@ EOF
 # === Service Client: Google::Cloud::Dataplex::V1::DataTaxonomy::DataTaxonomyServiceClient ===
 package Google::Cloud::Dataplex::V1::DataTaxonomy::DataTaxonomyServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Dataplex::V1::DataTaxonomy::DataTaxonomyServiceClient
-
-Client stub representing the remote C<DataTaxonomyService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataplex.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1119,11 +1103,107 @@ Google::Cloud::Dataplex::V1::DataTaxonomy - Compiled Protocol Buffers messages f
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataplex::V1::DataTaxonomy::DataTaxonomyServiceClient->new();
+    my $resp   = $client->create_data_taxonomy($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataplex/v1/data_taxonomy.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataplex::V1::DataTaxonomy::DataTaxonomyServiceClient
+
+gRPC client stub for C<google.cloud.dataplex.v1.DataTaxonomyService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataplex::V1::DataTaxonomy::DataTaxonomyServiceClient->new(
+        target      => 'dataplex.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_data_taxonomy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.CreateDataTaxonomy>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::CreateDataTaxonomyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_data_taxonomy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.UpdateDataTaxonomy>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::UpdateDataTaxonomyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_data_taxonomy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.DeleteDataTaxonomy>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::DeleteDataTaxonomyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_data_taxonomies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.ListDataTaxonomies>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::ListDataTaxonomiesRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::DataTaxonomy::ListDataTaxonomiesResponse> object.
+
+=item * B<get_data_taxonomy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.GetDataTaxonomy>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::GetDataTaxonomyRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::DataTaxonomy::DataTaxonomy> object.
+
+=item * B<create_data_attribute_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.CreateDataAttributeBinding>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::CreateDataAttributeBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_data_attribute_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.UpdateDataAttributeBinding>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::UpdateDataAttributeBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_data_attribute_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.DeleteDataAttributeBinding>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::DeleteDataAttributeBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_data_attribute_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.ListDataAttributeBindings>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::ListDataAttributeBindingsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::DataTaxonomy::ListDataAttributeBindingsResponse> object.
+
+=item * B<get_data_attribute_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.GetDataAttributeBinding>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::GetDataAttributeBindingRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::DataTaxonomy::DataAttributeBinding> object.
+
+=item * B<create_data_attribute>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.CreateDataAttribute>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::CreateDataAttributeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_data_attribute>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.UpdateDataAttribute>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::UpdateDataAttributeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_data_attribute>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.DeleteDataAttribute>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::DeleteDataAttributeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_data_attributes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.ListDataAttributes>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::ListDataAttributesRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::DataTaxonomy::ListDataAttributesResponse> object.
+
+=item * B<get_data_attribute>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.DataTaxonomyService.GetDataAttribute>.
+Accepts a C<Google::Cloud::Dataplex::V1::DataTaxonomy::GetDataAttributeRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::DataTaxonomy::DataAttribute> object.
+
+=back
 
 =head1 MESSAGES
 

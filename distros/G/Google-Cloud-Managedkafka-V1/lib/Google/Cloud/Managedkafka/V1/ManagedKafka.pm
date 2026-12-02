@@ -764,22 +764,6 @@ EOF
 # === Service Client: Google::Cloud::Managedkafka::V1::ManagedKafka::ManagedKafkaClient ===
 package Google::Cloud::Managedkafka::V1::ManagedKafka::ManagedKafkaClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Managedkafka::V1::ManagedKafka::ManagedKafkaClient
-
-Client stub representing the remote C<ManagedKafka> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<managedkafka.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1103,11 +1087,137 @@ Google::Cloud::Managedkafka::V1::ManagedKafka - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Managedkafka::V1::ManagedKafka::ManagedKafkaClient->new();
+    my $resp   = $client->list_clusters($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/managedkafka/v1/managed_kafka.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Managedkafka::V1::ManagedKafka::ManagedKafkaClient
+
+gRPC client stub for C<google.cloud.managedkafka.v1.ManagedKafka> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Managedkafka::V1::ManagedKafka::ManagedKafkaClient->new(
+        target      => 'managedkafka.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.ListClusters>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::ListClustersRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::ManagedKafka::ListClustersResponse> object.
+
+=item * B<get_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.GetCluster>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::GetClusterRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::Cluster> object.
+
+=item * B<create_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.CreateCluster>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::CreateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.UpdateCluster>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::UpdateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.DeleteCluster>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::DeleteClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_topics>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.ListTopics>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::ListTopicsRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::ManagedKafka::ListTopicsResponse> object.
+
+=item * B<get_topic>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.GetTopic>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::GetTopicRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::Topic> object.
+
+=item * B<create_topic>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.CreateTopic>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::CreateTopicRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::Topic> object.
+
+=item * B<update_topic>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.UpdateTopic>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::UpdateTopicRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::Topic> object.
+
+=item * B<delete_topic>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.DeleteTopic>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::DeleteTopicRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_consumer_groups>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.ListConsumerGroups>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::ListConsumerGroupsRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::ManagedKafka::ListConsumerGroupsResponse> object.
+
+=item * B<get_consumer_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.GetConsumerGroup>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::GetConsumerGroupRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::ConsumerGroup> object.
+
+=item * B<update_consumer_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.UpdateConsumerGroup>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::UpdateConsumerGroupRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::ConsumerGroup> object.
+
+=item * B<delete_consumer_group>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.DeleteConsumerGroup>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::DeleteConsumerGroupRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_acls>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.ListAcls>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::ListAclsRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::ManagedKafka::ListAclsResponse> object.
+
+=item * B<get_acl>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.GetAcl>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::GetAclRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::Acl> object.
+
+=item * B<create_acl>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.CreateAcl>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::CreateAclRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::Acl> object.
+
+=item * B<update_acl>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.UpdateAcl>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::UpdateAclRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::Resources::Acl> object.
+
+=item * B<delete_acl>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.DeleteAcl>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::DeleteAclRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<add_acl_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.AddAclEntry>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::AddAclEntryRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::ManagedKafka::AddAclEntryResponse> object.
+
+=item * B<remove_acl_entry>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.managedkafka.v1.ManagedKafka.RemoveAclEntry>.
+Accepts a C<Google::Cloud::Managedkafka::V1::ManagedKafka::RemoveAclEntryRequest> object (or hashref) and returns a C<Google::Cloud::Managedkafka::V1::ManagedKafka::RemoveAclEntryResponse> object.
+
+=back
 
 =head1 MESSAGES
 

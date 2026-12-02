@@ -102,12 +102,28 @@ EOF
     # Field: optional_media_controls Type: 14 (.google.actions.sdk.v2.conversation.Media.OptionalMediaControls)
     # Field: media_objects Type: 11 (.google.actions.sdk.v2.conversation.MediaObject)
 
-# Enum: Media::MediaType
+# Enum: Google::Actions::Sdk::V2::Conversation::Media::Media::MediaType
+{
+    package Google::Actions::Sdk::V2::Conversation::Media::Media::MediaType;
+    use constant {
+        MEDIA_TYPE_UNSPECIFIED => 0,
+        AUDIO => 1,
+        MEDIA_STATUS_ACK => 2,
+    };
+}
 our $Media_MEDIA_TYPE_UNSPECIFIED = 0;
 our $Media_AUDIO = 1;
 our $Media_MEDIA_STATUS_ACK = 2;
 
-# Enum: Media::OptionalMediaControls
+# Enum: Google::Actions::Sdk::V2::Conversation::Media::Media::OptionalMediaControls
+{
+    package Google::Actions::Sdk::V2::Conversation::Media::Media::OptionalMediaControls;
+    use constant {
+        OPTIONAL_MEDIA_CONTROLS_UNSPECIFIED => 0,
+        PAUSED => 1,
+        STOPPED => 2,
+    };
+}
 our $Media_OPTIONAL_MEDIA_CONTROLS_UNSPECIFIED = 0;
 our $Media_PAUSED = 1;
 our $Media_STOPPED = 2;
@@ -203,27 +219,31 @@ List of Media Objects
 
 =back
 
-=head3 Enum: Media::MediaType
+=head3 Enum: Google::Actions::Sdk::V2::Conversation::Media::Media::MediaType
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Conversation::Media::Media::MediaType> (e.g. C<Google::Actions::Sdk::V2::Conversation::Media::Media::MediaType::MEDIA_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MEDIA_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Conversation::Media::Media::MediaType::MEDIA_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUDIO> => C<1>
+=item * C<Google::Actions::Sdk::V2::Conversation::Media::Media::MediaType::AUDIO> => C<1>
 
-=item * C<MEDIA_STATUS_ACK> => C<2>
+=item * C<Google::Actions::Sdk::V2::Conversation::Media::Media::MediaType::MEDIA_STATUS_ACK> => C<2>
 
 =back
 
-=head3 Enum: Media::OptionalMediaControls
+=head3 Enum: Google::Actions::Sdk::V2::Conversation::Media::Media::OptionalMediaControls
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Conversation::Media::Media::OptionalMediaControls> (e.g. C<Google::Actions::Sdk::V2::Conversation::Media::Media::OptionalMediaControls::OPTIONAL_MEDIA_CONTROLS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPTIONAL_MEDIA_CONTROLS_UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Conversation::Media::Media::OptionalMediaControls::OPTIONAL_MEDIA_CONTROLS_UNSPECIFIED> => C<0>
 
-=item * C<PAUSED> => C<1>
+=item * C<Google::Actions::Sdk::V2::Conversation::Media::Media::OptionalMediaControls::PAUSED> => C<1>
 
-=item * C<STOPPED> => C<2>
+=item * C<Google::Actions::Sdk::V2::Conversation::Media::Media::OptionalMediaControls::STOPPED> => C<2>
 
 =back
 

@@ -11,10 +11,10 @@ use Carp qw(croak);
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Speech::V1::Resource;
-use Google::Cloud::Speech::V1::CloudSpeech;
 use Google::Cloud::Speech::V1::CloudSpeechAdaptation;
+use Google::Cloud::Speech::V1::CloudSpeech;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

@@ -515,7 +515,16 @@ EOF
     # Field: show_deleted Type: 8 ()
     # Field: creator_filter Type: 14 (.google.cloud.geminidataanalytics.v1.ListAccessibleDataAgentsRequest.CreatorFilter)
 
-# Enum: ListAccessibleDataAgentsRequest::CreatorFilter
+# Enum: Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListAccessibleDataAgentsRequest::CreatorFilter
+{
+    package Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListAccessibleDataAgentsRequest::CreatorFilter;
+    use constant {
+        CREATOR_FILTER_UNSPECIFIED => 0,
+        NONE => 1,
+        CREATOR_ONLY => 2,
+        NOT_CREATOR_ONLY => 3,
+    };
+}
 our $ListAccessibleDataAgentsRequest_CREATOR_FILTER_UNSPECIFIED = 0;
 our $ListAccessibleDataAgentsRequest_NONE = 1;
 our $ListAccessibleDataAgentsRequest_CREATOR_ONLY = 2;
@@ -589,22 +598,6 @@ our $ListAccessibleDataAgentsRequest_NOT_CREATOR_ONLY = 3;
 
 # === Service Client: Google::Cloud::Geminidataanalytics::V1::DataAgentService::DataAgentServiceClient ===
 package Google::Cloud::Geminidataanalytics::V1::DataAgentService::DataAgentServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Geminidataanalytics::V1::DataAgentService::DataAgentServiceClient
-
-Client stub representing the remote C<DataAgentService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<geminidataanalytics.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -825,11 +818,97 @@ Google::Cloud::Geminidataanalytics::V1::DataAgentService - Compiled Protocol Buf
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Geminidataanalytics::V1::DataAgentService::DataAgentServiceClient->new();
+    my $resp   = $client->list_data_agents($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/geminidataanalytics/v1/data_agent_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Geminidataanalytics::V1::DataAgentService::DataAgentServiceClient
+
+gRPC client stub for C<google.cloud.geminidataanalytics.v1.DataAgentService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Geminidataanalytics::V1::DataAgentService::DataAgentServiceClient->new(
+        target      => 'geminidataanalytics.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_data_agents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.ListDataAgents>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListDataAgentsRequest> object (or hashref) and returns a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListDataAgentsResponse> object.
+
+=item * B<list_accessible_data_agents>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.ListAccessibleDataAgents>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListAccessibleDataAgentsRequest> object (or hashref) and returns a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListAccessibleDataAgentsResponse> object.
+
+=item * B<get_data_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.GetDataAgent>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::GetDataAgentRequest> object (or hashref) and returns a C<Google::Cloud::Geminidataanalytics::V1::DataAgent::DataAgent> object.
+
+=item * B<create_data_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.CreateDataAgent>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::CreateDataAgentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<create_data_agent_sync>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.CreateDataAgentSync>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::CreateDataAgentRequest> object (or hashref) and returns a C<Google::Cloud::Geminidataanalytics::V1::DataAgent::DataAgent> object.
+
+=item * B<update_data_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.UpdateDataAgent>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::UpdateDataAgentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_data_agent_sync>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.UpdateDataAgentSync>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::UpdateDataAgentRequest> object (or hashref) and returns a C<Google::Cloud::Geminidataanalytics::V1::DataAgent::DataAgent> object.
+
+=item * B<delete_data_agent>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.DeleteDataAgent>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::DeleteDataAgentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_data_agent_sync>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.DeleteDataAgentSync>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::DeleteDataAgentRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_agent_ops_observability>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.SetAgentOpsObservability>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::SetAgentOpsObservabilityRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<retrieve_agent_ops_observability>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.geminidataanalytics.v1.DataAgentService.RetrieveAgentOpsObservability>.
+Accepts a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::RetrieveAgentOpsObservabilityRequest> object (or hashref) and returns a C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::RetrieveAgentOpsObservabilityResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -987,17 +1066,19 @@ Optional. Filter for the creator of the agent.
 
 =back
 
-=head3 Enum: ListAccessibleDataAgentsRequest::CreatorFilter
+=head3 Enum: Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListAccessibleDataAgentsRequest::CreatorFilter
+
+Enum values are exposed as constants in C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListAccessibleDataAgentsRequest::CreatorFilter> (e.g. C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListAccessibleDataAgentsRequest::CreatorFilter::CREATOR_FILTER_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CREATOR_FILTER_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListAccessibleDataAgentsRequest::CreatorFilter::CREATOR_FILTER_UNSPECIFIED> => C<0>
 
-=item * C<NONE> => C<1>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListAccessibleDataAgentsRequest::CreatorFilter::NONE> => C<1>
 
-=item * C<CREATOR_ONLY> => C<2>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListAccessibleDataAgentsRequest::CreatorFilter::CREATOR_ONLY> => C<2>
 
-=item * C<NOT_CREATOR_ONLY> => C<3>
+=item * C<Google::Cloud::Geminidataanalytics::V1::DataAgentService::ListAccessibleDataAgentsRequest::CreatorFilter::NOT_CREATOR_ONLY> => C<3>
 
 =back
 

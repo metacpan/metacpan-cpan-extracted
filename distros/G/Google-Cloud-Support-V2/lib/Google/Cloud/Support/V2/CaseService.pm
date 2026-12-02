@@ -356,22 +356,6 @@ EOF
 # === Service Client: Google::Cloud::Support::V2::CaseService::CaseServiceClient ===
 package Google::Cloud::Support::V2::CaseService::CaseServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Support::V2::CaseService::CaseServiceClient
-
-Client stub representing the remote C<CaseService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<support.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -523,11 +507,72 @@ Google::Cloud::Support::V2::CaseService - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Support::V2::CaseService::CaseServiceClient->new();
+    my $resp   = $client->get_case($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/support/v2/case_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Support::V2::CaseService::CaseServiceClient
+
+gRPC client stub for C<google.cloud.support.v2.CaseService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Support::V2::CaseService::CaseServiceClient->new(
+        target      => 'support.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_case>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CaseService.GetCase>.
+Accepts a C<Google::Cloud::Support::V2::CaseService::GetCaseRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::Case::Case> object.
+
+=item * B<list_cases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CaseService.ListCases>.
+Accepts a C<Google::Cloud::Support::V2::CaseService::ListCasesRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::CaseService::ListCasesResponse> object.
+
+=item * B<search_cases>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CaseService.SearchCases>.
+Accepts a C<Google::Cloud::Support::V2::CaseService::SearchCasesRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::CaseService::SearchCasesResponse> object.
+
+=item * B<create_case>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CaseService.CreateCase>.
+Accepts a C<Google::Cloud::Support::V2::CaseService::CreateCaseRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::Case::Case> object.
+
+=item * B<update_case>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CaseService.UpdateCase>.
+Accepts a C<Google::Cloud::Support::V2::CaseService::UpdateCaseRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::Case::Case> object.
+
+=item * B<escalate_case>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CaseService.EscalateCase>.
+Accepts a C<Google::Cloud::Support::V2::CaseService::EscalateCaseRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::Case::Case> object.
+
+=item * B<close_case>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CaseService.CloseCase>.
+Accepts a C<Google::Cloud::Support::V2::CaseService::CloseCaseRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::Case::Case> object.
+
+=item * B<search_case_classifications>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CaseService.SearchCaseClassifications>.
+Accepts a C<Google::Cloud::Support::V2::CaseService::SearchCaseClassificationsRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::CaseService::SearchCaseClassificationsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -10,15 +10,15 @@ use Carp qw(croak);
 
 use Protobuf;
 use Google::Api::Common;
-use Google::Iam::V3::OperationMetadata;
-use Google::Iam::V3::PrincipalAccessBoundaryPolicyResources;
 use Google::Iam::V3::PolicyBindingResources;
 use Google::Iam::V3::AccessPolicyResources;
-use Google::Iam::V3::PolicyBindingsService;
-use Google::Iam::V3::PrincipalAccessBoundaryPoliciesService;
+use Google::Iam::V3::PrincipalAccessBoundaryPolicyResources;
+use Google::Iam::V3::OperationMetadata;
 use Google::Iam::V3::AccessPoliciesService;
+use Google::Iam::V3::PrincipalAccessBoundaryPoliciesService;
+use Google::Iam::V3::PolicyBindingsService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 
 has credentials => ( is => 'ro', required => 0 );
 has transport   => ( is => 'rw' );

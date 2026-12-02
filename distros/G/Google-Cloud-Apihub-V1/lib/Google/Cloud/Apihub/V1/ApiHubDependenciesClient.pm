@@ -6,17 +6,17 @@ use warnings;
 use Protobuf;
 use Google::Api::Common;
 use Google::Cloud::Apihub::V1::CommonFields;
-use Google::Cloud::Apihub::V1::CurateService;
 use Google::Cloud::Apihub::V1::RuntimeProjectAttachmentService;
 use Google::Cloud::Apihub::V1::HostProjectRegistrationService;
-use Google::Cloud::Apihub::V1::CollectService;
-use Google::Cloud::Apihub::V1::PluginService;
-use Google::Cloud::Apihub::V1::DiscoveryService;
+use Google::Cloud::Apihub::V1::CurateService;
 use Google::Cloud::Apihub::V1::ProvisioningService;
 use Google::Cloud::Apihub::V1::LintingService;
 use Google::Cloud::Apihub::V1::ApihubService;
+use Google::Cloud::Apihub::V1::PluginService;
+use Google::Cloud::Apihub::V1::CollectService;
+use Google::Cloud::Apihub::V1::DiscoveryService;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Apihub::V1::ApiHubDependenciesClient
 
 __END__

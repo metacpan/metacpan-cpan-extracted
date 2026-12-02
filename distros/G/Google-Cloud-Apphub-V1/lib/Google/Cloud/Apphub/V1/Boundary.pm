@@ -86,7 +86,16 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: type Type: 14 (.google.cloud.apphub.v1.Boundary.Type)
 
-# Enum: Boundary::Type
+# Enum: Google::Cloud::Apphub::V1::Boundary::Boundary::Type
+{
+    package Google::Cloud::Apphub::V1::Boundary::Boundary::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        AUTOMATIC => 1,
+        MANUAL => 2,
+        MANAGED_AUTOMATIC => 3,
+    };
+}
 our $Boundary_TYPE_UNSPECIFIED = 0;
 our $Boundary_AUTOMATIC = 1;
 our $Boundary_MANUAL = 2;
@@ -176,17 +185,19 @@ Output only. Boundary type.
 
 =back
 
-=head3 Enum: Boundary::Type
+=head3 Enum: Google::Cloud::Apphub::V1::Boundary::Boundary::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Apphub::V1::Boundary::Boundary::Type> (e.g. C<Google::Cloud::Apphub::V1::Boundary::Boundary::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Apphub::V1::Boundary::Boundary::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AUTOMATIC> => C<1>
+=item * C<Google::Cloud::Apphub::V1::Boundary::Boundary::Type::AUTOMATIC> => C<1>
 
-=item * C<MANUAL> => C<2>
+=item * C<Google::Cloud::Apphub::V1::Boundary::Boundary::Type::MANUAL> => C<2>
 
-=item * C<MANAGED_AUTOMATIC> => C<3>
+=item * C<Google::Cloud::Apphub::V1::Boundary::Boundary::Type::MANAGED_AUTOMATIC> => C<3>
 
 =back
 

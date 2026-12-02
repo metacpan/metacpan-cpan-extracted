@@ -422,6 +422,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceCategory ===
+{
+    package Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceCategory;
+    use constant {
+        MAINTENANCE_CATEGORY_UNSPECIFIED => 0,
+        INFRASTRUCTURE => 1,
+        SERVICE_UPDATE => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Maintenance::Api::V1::MaintenanceService::SummarizeMaintenancesRequest ===
@@ -472,7 +482,17 @@ EOF
     # Field: uid Type: 9 ()
     # Field: etag Type: 9 ()
 
-# Enum: ResourceMaintenance::State
+# Enum: Google::Cloud::Maintenance::Api::V1::MaintenanceService::ResourceMaintenance::State
+{
+    package Google::Cloud::Maintenance::Api::V1::MaintenanceService::ResourceMaintenance::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        SCHEDULED => 1,
+        RUNNING => 2,
+        CANCELLED => 3,
+        SUCCEEDED => 4,
+    };
+}
 our $ResourceMaintenance_STATE_UNSPECIFIED = 0;
 our $ResourceMaintenance_SCHEDULED = 1;
 our $ResourceMaintenance_RUNNING = 2;
@@ -485,7 +505,16 @@ our $ResourceMaintenance_SUCCEEDED = 4;
     # Field: is_custom Type: 8 ()
     # Field: documentation Type: 9 ()
 
-# Enum: MaintenanceControl::Control
+# Enum: Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceControl::Control
+{
+    package Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceControl::Control;
+    use constant {
+        CONTROL_UNSPECIFIED => 0,
+        APPLY => 1,
+        MANAGE_POLICY => 2,
+        RESCHEDULE => 3,
+    };
+}
 our $MaintenanceControl_CONTROL_UNSPECIFIED = 0;
 our $MaintenanceControl_APPLY = 1;
 our $MaintenanceControl_MANAGE_POLICY = 2;
@@ -511,22 +540,6 @@ our $MaintenanceControl_RESCHEDULE = 3;
 
 # === Service Client: Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceClient ===
 package Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceClient
-
-Client stub representing the remote C<Maintenance> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<maintenance.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -617,11 +630,63 @@ Google::Cloud::Maintenance::Api::V1::MaintenanceService - Compiled Protocol Buff
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceClient->new();
+    my $resp   = $client->summarize_maintenances($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/maintenance/api/v1/maintenance_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceClient
+
+gRPC client stub for C<google.cloud.maintenance.api.v1.Maintenance> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceClient->new(
+        target      => 'maintenance.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<summarize_maintenances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.maintenance.api.v1.Maintenance.SummarizeMaintenances>.
+Accepts a C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::SummarizeMaintenancesRequest> object (or hashref) and returns a C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::SummarizeMaintenancesResponse> object.
+
+=item * B<list_resource_maintenances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.maintenance.api.v1.Maintenance.ListResourceMaintenances>.
+Accepts a C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::ListResourceMaintenancesRequest> object (or hashref) and returns a C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::ListResourceMaintenancesResponse> object.
+
+=item * B<get_resource_maintenance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.maintenance.api.v1.Maintenance.GetResourceMaintenance>.
+Accepts a C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::GetResourceMaintenanceRequest> object (or hashref) and returns a C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::ResourceMaintenance> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceCategory
+
+Enum values are exposed as constants in C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceCategory> (e.g. C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceCategory::MAINTENANCE_CATEGORY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceCategory::MAINTENANCE_CATEGORY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceCategory::INFRASTRUCTURE> => C<1>
+
+=item * C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceCategory::SERVICE_UPDATE> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -929,19 +994,21 @@ and server agree on the ordering of a resource being written.
 
 =back
 
-=head3 Enum: ResourceMaintenance::State
+=head3 Enum: Google::Cloud::Maintenance::Api::V1::MaintenanceService::ResourceMaintenance::State
+
+Enum values are exposed as constants in C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::ResourceMaintenance::State> (e.g. C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::ResourceMaintenance::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::ResourceMaintenance::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<SCHEDULED> => C<1>
+=item * C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::ResourceMaintenance::State::SCHEDULED> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::ResourceMaintenance::State::RUNNING> => C<2>
 
-=item * C<CANCELLED> => C<3>
+=item * C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::ResourceMaintenance::State::CANCELLED> => C<3>
 
-=item * C<SUCCEEDED> => C<4>
+=item * C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::ResourceMaintenance::State::SUCCEEDED> => C<4>
 
 =back
 
@@ -977,17 +1044,19 @@ only when `isCustom` is `true`.
 
 =back
 
-=head3 Enum: MaintenanceControl::Control
+=head3 Enum: Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceControl::Control
+
+Enum values are exposed as constants in C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceControl::Control> (e.g. C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceControl::Control::CONTROL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONTROL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceControl::Control::CONTROL_UNSPECIFIED> => C<0>
 
-=item * C<APPLY> => C<1>
+=item * C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceControl::Control::APPLY> => C<1>
 
-=item * C<MANAGE_POLICY> => C<2>
+=item * C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceControl::Control::MANAGE_POLICY> => C<2>
 
-=item * C<RESCHEDULE> => C<3>
+=item * C<Google::Cloud::Maintenance::Api::V1::MaintenanceService::MaintenanceControl::Control::RESCHEDULE> => C<3>
 
 =back
 

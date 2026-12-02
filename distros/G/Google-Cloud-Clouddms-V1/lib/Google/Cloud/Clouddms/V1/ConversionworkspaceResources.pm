@@ -1243,6 +1243,96 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValuePresentInList ===
+{
+    package Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValuePresentInList;
+    use constant {
+        VALUE_PRESENT_IN_LIST_UNSPECIFIED => 0,
+        VALUE_PRESENT_IN_LIST_IF_VALUE_LIST => 1,
+        VALUE_PRESENT_IN_LIST_IF_VALUE_NOT_LIST => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType ===
+{
+    package Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType;
+    use constant {
+        DATABASE_ENTITY_TYPE_UNSPECIFIED => 0,
+        DATABASE_ENTITY_TYPE_SCHEMA => 1,
+        DATABASE_ENTITY_TYPE_TABLE => 2,
+        DATABASE_ENTITY_TYPE_COLUMN => 3,
+        DATABASE_ENTITY_TYPE_CONSTRAINT => 4,
+        DATABASE_ENTITY_TYPE_INDEX => 5,
+        DATABASE_ENTITY_TYPE_TRIGGER => 6,
+        DATABASE_ENTITY_TYPE_VIEW => 7,
+        DATABASE_ENTITY_TYPE_SEQUENCE => 8,
+        DATABASE_ENTITY_TYPE_STORED_PROCEDURE => 9,
+        DATABASE_ENTITY_TYPE_FUNCTION => 10,
+        DATABASE_ENTITY_TYPE_SYNONYM => 11,
+        DATABASE_ENTITY_TYPE_DATABASE_PACKAGE => 12,
+        DATABASE_ENTITY_TYPE_UDT => 13,
+        DATABASE_ENTITY_TYPE_MATERIALIZED_VIEW => 14,
+        DATABASE_ENTITY_TYPE_DATABASE => 15,
+    };
+}
+
+# === Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityNameTransformation ===
+{
+    package Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityNameTransformation;
+    use constant {
+        ENTITY_NAME_TRANSFORMATION_UNSPECIFIED => 0,
+        ENTITY_NAME_TRANSFORMATION_NO_TRANSFORMATION => 1,
+        ENTITY_NAME_TRANSFORMATION_LOWER_CASE => 2,
+        ENTITY_NAME_TRANSFORMATION_UPPER_CASE => 3,
+        ENTITY_NAME_TRANSFORMATION_CAPITALIZED_CASE => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobType ===
+{
+    package Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobType;
+    use constant {
+        BACKGROUND_JOB_TYPE_UNSPECIFIED => 0,
+        BACKGROUND_JOB_TYPE_SOURCE_SEED => 1,
+        BACKGROUND_JOB_TYPE_CONVERT => 2,
+        BACKGROUND_JOB_TYPE_APPLY_DESTINATION => 3,
+        BACKGROUND_JOB_TYPE_IMPORT_RULES_FILE => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ImportRulesFileFormat ===
+{
+    package Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ImportRulesFileFormat;
+    use constant {
+        IMPORT_RULES_FILE_FORMAT_UNSPECIFIED => 0,
+        IMPORT_RULES_FILE_FORMAT_HARBOUR_BRIDGE_SESSION_FILE => 1,
+        IMPORT_RULES_FILE_FORMAT_ORATOPG_CONFIG_FILE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValueComparison ===
+{
+    package Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValueComparison;
+    use constant {
+        VALUE_COMPARISON_UNSPECIFIED => 0,
+        VALUE_COMPARISON_IF_VALUE_SMALLER_THAN => 1,
+        VALUE_COMPARISON_IF_VALUE_SMALLER_EQUAL_THAN => 2,
+        VALUE_COMPARISON_IF_VALUE_LARGER_THAN => 3,
+        VALUE_COMPARISON_IF_VALUE_LARGER_EQUAL_THAN => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::NumericFilterOption ===
+{
+    package Google::Cloud::Clouddms::V1::ConversionworkspaceResources::NumericFilterOption;
+    use constant {
+        NUMERIC_FILTER_OPTION_UNSPECIFIED => 0,
+        NUMERIC_FILTER_OPTION_ALL => 1,
+        NUMERIC_FILTER_OPTION_LIMIT => 2,
+        NUMERIC_FILTER_OPTION_LIMITLESS => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEngineInfo ===
@@ -1277,7 +1367,15 @@ EOF
     # Field: convert_job_details Type: 11 (.google.cloud.clouddms.v1.BackgroundJobLogEntry.ConvertJobDetails)
     # Field: apply_job_details Type: 11 (.google.cloud.clouddms.v1.BackgroundJobLogEntry.ApplyJobDetails)
 
-# Enum: BackgroundJobLogEntry::JobCompletionState
+# Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobLogEntry::JobCompletionState
+{
+    package Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobLogEntry::JobCompletionState;
+    use constant {
+        JOB_COMPLETION_STATE_UNSPECIFIED => 0,
+        SUCCEEDED => 1,
+        FAILED => 2,
+    };
+}
 our $BackgroundJobLogEntry_JOB_COMPLETION_STATE_UNSPECIFIED = 0;
 our $BackgroundJobLogEntry_SUCCEEDED = 1;
 our $BackgroundJobLogEntry_FAILED = 2;
@@ -1312,7 +1410,16 @@ our $BackgroundJobLogEntry_FAILED = 2;
     # Field: source_sql_change Type: 11 (.google.cloud.clouddms.v1.SourceSqlChange)
     # Field: filter_table_columns Type: 11 (.google.cloud.clouddms.v1.FilterTableColumns)
 
-# Enum: MappingRule::State
+# Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::MappingRule::State
+{
+    package Google::Cloud::Clouddms::V1::ConversionworkspaceResources::MappingRule::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+        DELETED => 3,
+    };
+}
 our $MappingRule_STATE_UNSPECIFIED = 0;
 our $MappingRule_ENABLED = 1;
 our $MappingRule_DISABLED = 2;
@@ -1466,7 +1573,16 @@ our $MappingRule_DELETED = 3;
     # Field: udt Type: 11 (.google.cloud.clouddms.v1.UDTEntity)
     # Field: materialized_view Type: 11 (.google.cloud.clouddms.v1.MaterializedViewEntity)
 
-# Enum: DatabaseEntity::TreeType
+# Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntity::TreeType
+{
+    package Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntity::TreeType;
+    use constant {
+        TREE_TYPE_UNSPECIFIED => 0,
+        SOURCE => 1,
+        DRAFT => 2,
+        DESTINATION => 3,
+    };
+}
 our $DatabaseEntity_TREE_TYPE_UNSPECIFIED = 0;
 our $DatabaseEntity_SOURCE = 1;
 our $DatabaseEntity_DRAFT = 2;
@@ -1618,13 +1734,31 @@ our $DatabaseEntity_DESTINATION = 3;
     # Field: position Type: 11 (.google.cloud.clouddms.v1.EntityIssue.Position)
     # Field: entity_type Type: 14 (.google.cloud.clouddms.v1.DatabaseEntityType)
 
-# Enum: EntityIssue::IssueType
+# Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueType
+{
+    package Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueType;
+    use constant {
+        ISSUE_TYPE_UNSPECIFIED => 0,
+        ISSUE_TYPE_DDL => 1,
+        ISSUE_TYPE_APPLY => 2,
+        ISSUE_TYPE_CONVERT => 3,
+    };
+}
 our $EntityIssue_ISSUE_TYPE_UNSPECIFIED = 0;
 our $EntityIssue_ISSUE_TYPE_DDL = 1;
 our $EntityIssue_ISSUE_TYPE_APPLY = 2;
 our $EntityIssue_ISSUE_TYPE_CONVERT = 3;
 
-# Enum: EntityIssue::IssueSeverity
+# Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueSeverity
+{
+    package Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueSeverity;
+    use constant {
+        ISSUE_SEVERITY_UNSPECIFIED => 0,
+        ISSUE_SEVERITY_INFO => 1,
+        ISSUE_SEVERITY_WARNING => 2,
+        ISSUE_SEVERITY_ERROR => 3,
+    };
+}
 our $EntityIssue_ISSUE_SEVERITY_UNSPECIFIED = 0;
 our $EntityIssue_ISSUE_SEVERITY_INFO = 1;
 our $EntityIssue_ISSUE_SEVERITY_WARNING = 2;
@@ -1664,6 +1798,146 @@ Google::Cloud::Clouddms::V1::ConversionworkspaceResources - Compiled Protocol Bu
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/clouddms/v1/conversionworkspace_resources.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValuePresentInList
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValuePresentInList> (e.g. C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValuePresentInList::VALUE_PRESENT_IN_LIST_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValuePresentInList::VALUE_PRESENT_IN_LIST_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValuePresentInList::VALUE_PRESENT_IN_LIST_IF_VALUE_LIST> => C<1>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValuePresentInList::VALUE_PRESENT_IN_LIST_IF_VALUE_NOT_LIST> => C<2>
+
+=back
+
+=head2 Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType> (e.g. C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_SCHEMA> => C<1>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_TABLE> => C<2>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_COLUMN> => C<3>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_CONSTRAINT> => C<4>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_INDEX> => C<5>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_TRIGGER> => C<6>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_VIEW> => C<7>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_SEQUENCE> => C<8>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_STORED_PROCEDURE> => C<9>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_FUNCTION> => C<10>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_SYNONYM> => C<11>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_DATABASE_PACKAGE> => C<12>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_UDT> => C<13>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_MATERIALIZED_VIEW> => C<14>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntityType::DATABASE_ENTITY_TYPE_DATABASE> => C<15>
+
+=back
+
+=head2 Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityNameTransformation
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityNameTransformation> (e.g. C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityNameTransformation::ENTITY_NAME_TRANSFORMATION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityNameTransformation::ENTITY_NAME_TRANSFORMATION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityNameTransformation::ENTITY_NAME_TRANSFORMATION_NO_TRANSFORMATION> => C<1>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityNameTransformation::ENTITY_NAME_TRANSFORMATION_LOWER_CASE> => C<2>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityNameTransformation::ENTITY_NAME_TRANSFORMATION_UPPER_CASE> => C<3>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityNameTransformation::ENTITY_NAME_TRANSFORMATION_CAPITALIZED_CASE> => C<4>
+
+=back
+
+=head2 Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobType
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobType> (e.g. C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobType::BACKGROUND_JOB_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobType::BACKGROUND_JOB_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobType::BACKGROUND_JOB_TYPE_SOURCE_SEED> => C<1>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobType::BACKGROUND_JOB_TYPE_CONVERT> => C<2>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobType::BACKGROUND_JOB_TYPE_APPLY_DESTINATION> => C<3>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobType::BACKGROUND_JOB_TYPE_IMPORT_RULES_FILE> => C<5>
+
+=back
+
+=head2 Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ImportRulesFileFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ImportRulesFileFormat> (e.g. C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ImportRulesFileFormat::IMPORT_RULES_FILE_FORMAT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ImportRulesFileFormat::IMPORT_RULES_FILE_FORMAT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ImportRulesFileFormat::IMPORT_RULES_FILE_FORMAT_HARBOUR_BRIDGE_SESSION_FILE> => C<1>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ImportRulesFileFormat::IMPORT_RULES_FILE_FORMAT_ORATOPG_CONFIG_FILE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValueComparison
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValueComparison> (e.g. C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValueComparison::VALUE_COMPARISON_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValueComparison::VALUE_COMPARISON_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValueComparison::VALUE_COMPARISON_IF_VALUE_SMALLER_THAN> => C<1>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValueComparison::VALUE_COMPARISON_IF_VALUE_SMALLER_EQUAL_THAN> => C<2>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValueComparison::VALUE_COMPARISON_IF_VALUE_LARGER_THAN> => C<3>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::ValueComparison::VALUE_COMPARISON_IF_VALUE_LARGER_EQUAL_THAN> => C<4>
+
+=back
+
+=head2 Google::Cloud::Clouddms::V1::ConversionworkspaceResources::NumericFilterOption
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::NumericFilterOption> (e.g. C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::NumericFilterOption::NUMERIC_FILTER_OPTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::NumericFilterOption::NUMERIC_FILTER_OPTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::NumericFilterOption::NUMERIC_FILTER_OPTION_ALL> => C<1>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::NumericFilterOption::NUMERIC_FILTER_OPTION_LIMIT> => C<2>
+
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::NumericFilterOption::NUMERIC_FILTER_OPTION_LIMITLESS> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -1850,15 +2124,17 @@ Output only. Apply job details.
 
 =back
 
-=head3 Enum: BackgroundJobLogEntry::JobCompletionState
+=head3 Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobLogEntry::JobCompletionState
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobLogEntry::JobCompletionState> (e.g. C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobLogEntry::JobCompletionState::JOB_COMPLETION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<JOB_COMPLETION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobLogEntry::JobCompletionState::JOB_COMPLETION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobLogEntry::JobCompletionState::SUCCEEDED> => C<1>
 
-=item * C<FAILED> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::BackgroundJobLogEntry::JobCompletionState::FAILED> => C<2>
 
 =back
 
@@ -2054,17 +2330,19 @@ a table.
 
 =back
 
-=head3 Enum: MappingRule::State
+=head3 Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::MappingRule::State
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::MappingRule::State> (e.g. C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::MappingRule::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::MappingRule::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::MappingRule::State::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::MappingRule::State::DISABLED> => C<2>
 
-=item * C<DELETED> => C<3>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::MappingRule::State::DELETED> => C<3>
 
 =back
 
@@ -2953,17 +3231,19 @@ Materialized view.
 
 =back
 
-=head3 Enum: DatabaseEntity::TreeType
+=head3 Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntity::TreeType
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntity::TreeType> (e.g. C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntity::TreeType::TREE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TREE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntity::TreeType::TREE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<SOURCE> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntity::TreeType::SOURCE> => C<1>
 
-=item * C<DRAFT> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntity::TreeType::DRAFT> => C<2>
 
-=item * C<DESTINATION> => C<3>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::DatabaseEntity::TreeType::DESTINATION> => C<3>
 
 =back
 
@@ -3763,31 +4043,35 @@ The entity type (if the DDL is for a sub entity).
 
 =back
 
-=head3 Enum: EntityIssue::IssueType
+=head3 Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueType
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueType> (e.g. C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueType::ISSUE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ISSUE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueType::ISSUE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ISSUE_TYPE_DDL> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueType::ISSUE_TYPE_DDL> => C<1>
 
-=item * C<ISSUE_TYPE_APPLY> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueType::ISSUE_TYPE_APPLY> => C<2>
 
-=item * C<ISSUE_TYPE_CONVERT> => C<3>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueType::ISSUE_TYPE_CONVERT> => C<3>
 
 =back
 
-=head3 Enum: EntityIssue::IssueSeverity
+=head3 Enum: Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueSeverity
+
+Enum values are exposed as constants in C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueSeverity> (e.g. C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueSeverity::ISSUE_SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ISSUE_SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueSeverity::ISSUE_SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<ISSUE_SEVERITY_INFO> => C<1>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueSeverity::ISSUE_SEVERITY_INFO> => C<1>
 
-=item * C<ISSUE_SEVERITY_WARNING> => C<2>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueSeverity::ISSUE_SEVERITY_WARNING> => C<2>
 
-=item * C<ISSUE_SEVERITY_ERROR> => C<3>
+=item * C<Google::Cloud::Clouddms::V1::ConversionworkspaceResources::EntityIssue::IssueSeverity::ISSUE_SEVERITY_ERROR> => C<3>
 
 =back
 

@@ -1168,6 +1168,49 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Auditmanager::V1::Auditmanager::OperationState ===
+{
+    package Google::Cloud::Auditmanager::V1::Auditmanager::OperationState;
+    use constant {
+        OPERATION_STATE_UNSPECIFIED => 0,
+        OPERATION_STATE_NOT_STARTED => 10,
+        OPERATION_STATE_EVALUATION_IN_PROGRESS => 20,
+        OPERATION_STATE_EVALUATION_DONE => 21,
+        OPERATION_STATE_EVIDENCE_REPORT_GENERATION_IN_PROGRESS => 30,
+        OPERATION_STATE_EVIDENCE_REPORT_GENERATION_DONE => 31,
+        OPERATION_STATE_EVIDENCE_UPLOAD_IN_PROGRESS => 40,
+        OPERATION_STATE_DONE => 50,
+        OPERATION_STATE_FAILED => 60,
+    };
+}
+
+# === Enum: Google::Cloud::Auditmanager::V1::Auditmanager::ComplianceState ===
+{
+    package Google::Cloud::Auditmanager::V1::Auditmanager::ComplianceState;
+    use constant {
+        COMPLIANCE_STATE_UNSPECIFIED => 0,
+        COMPLIANT => 1,
+        VIOLATION => 2,
+        MANUAL_REVIEW_NEEDED => 3,
+        ERROR => 4,
+        AUDIT_NOT_SUPPORTED => 5,
+    };
+}
+
+# === Enum: Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleState ===
+{
+    package Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleState;
+    use constant {
+        SCHEDULE_STATE_UNSPECIFIED => 0,
+        SCHEDULE_STATE_ACTIVE => 1,
+        SCHEDULE_STATE_PAUSED => 2,
+        SCHEDULE_STATE_COMPLETED => 3,
+        SCHEDULE_STATE_FAILED_SETUP => 4,
+        SCHEDULE_STATE_ERROR => 5,
+        SCHEDULE_STATE_DELETED => 6,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Auditmanager::V1::Auditmanager::EnrollResourceRequest ===
@@ -1185,7 +1228,14 @@ EOF
     # Field: validate_only Type: 8 ()
     # Field: parameter_overrides Type: 11 (.google.cloud.auditmanager.v1.GenerateAuditScopeReportRequest.ParameterOverridesEntry)
 
-# Enum: GenerateAuditScopeReportRequest::AuditScopeReportFormat
+# Enum: Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditScopeReportRequest::AuditScopeReportFormat
+{
+    package Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditScopeReportRequest::AuditScopeReportFormat;
+    use constant {
+        AUDIT_SCOPE_REPORT_FORMAT_UNSPECIFIED => 0,
+        AUDIT_SCOPE_REPORT_FORMAT_ODF => 1,
+    };
+}
 our $GenerateAuditScopeReportRequest_AUDIT_SCOPE_REPORT_FORMAT_UNSPECIFIED = 0;
 our $GenerateAuditScopeReportRequest_AUDIT_SCOPE_REPORT_FORMAT_ODF = 1;
 
@@ -1199,7 +1249,14 @@ our $GenerateAuditScopeReportRequest_AUDIT_SCOPE_REPORT_FORMAT_ODF = 1;
     # Field: parameter_overrides Type: 11 (.google.cloud.auditmanager.v1.GenerateAuditReportRequest.ParameterOverridesEntry)
     # Field: validate_only Type: 8 ()
 
-# Enum: GenerateAuditReportRequest::AuditReportFormat
+# Enum: Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditReportRequest::AuditReportFormat
+{
+    package Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditReportRequest::AuditReportFormat;
+    use constant {
+        AUDIT_REPORT_FORMAT_UNSPECIFIED => 0,
+        AUDIT_REPORT_FORMAT_ODF => 1,
+    };
+}
 our $GenerateAuditReportRequest_AUDIT_REPORT_FORMAT_UNSPECIFIED = 0;
 our $GenerateAuditReportRequest_AUDIT_REPORT_FORMAT_ODF = 1;
 
@@ -1282,7 +1339,16 @@ our $GenerateAuditReportRequest_AUDIT_REPORT_FORMAT_ODF = 1;
     # Field: display_name Type: 9 ()
     # Field: enrollment_state Type: 14 (.google.cloud.auditmanager.v1.ResourceEnrollmentStatus.ResourceEnrollmentState)
 
-# Enum: ResourceEnrollmentStatus::ResourceEnrollmentState
+# Enum: Google::Cloud::Auditmanager::V1::Auditmanager::ResourceEnrollmentStatus::ResourceEnrollmentState
+{
+    package Google::Cloud::Auditmanager::V1::Auditmanager::ResourceEnrollmentStatus::ResourceEnrollmentState;
+    use constant {
+        RESOURCE_ENROLLMENT_STATE_UNSPECIFIED => 0,
+        NOT_ENROLLED => 1,
+        INHERITED => 2,
+        ENROLLED => 3,
+    };
+}
 our $ResourceEnrollmentStatus_RESOURCE_ENROLLMENT_STATE_UNSPECIFIED = 0;
 our $ResourceEnrollmentStatus_NOT_ENROLLED = 1;
 our $ResourceEnrollmentStatus_INHERITED = 2;
@@ -1303,7 +1369,17 @@ our $ResourceEnrollmentStatus_ENROLLED = 3;
     # Field: scope_id Type: 9 ()
     # Field: cloud_control_parameter_states Type: 11 (.google.cloud.auditmanager.v1.AuditReport.CloudControlParameterStatesEntry)
 
-# Enum: AuditReport::ReportGenerationState
+# Enum: Google::Cloud::Auditmanager::V1::Auditmanager::AuditReport::ReportGenerationState
+{
+    package Google::Cloud::Auditmanager::V1::Auditmanager::AuditReport::ReportGenerationState;
+    use constant {
+        REPORT_GENERATION_STATE_UNSPECIFIED => 0,
+        IN_PROGRESS => 1,
+        COMPLETED => 2,
+        FAILED => 3,
+        SUMMARY_UNKNOWN => 4,
+    };
+}
 our $AuditReport_REPORT_GENERATION_STATE_UNSPECIFIED = 0;
 our $AuditReport_IN_PROGRESS = 1;
 our $AuditReport_COMPLETED = 2;
@@ -1328,7 +1404,31 @@ our $AuditReport_SUMMARY_UNKNOWN = 4;
     # Field: customer_responsibility_description Type: 9 ()
     # Field: customer_responsibility_implementation Type: 9 ()
 
-# Enum: Control::Family
+# Enum: Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family
+{
+    package Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family;
+    use constant {
+        FAMILY_UNSPECIFIED => 0,
+        AC => 1,
+        AT => 2,
+        AU => 3,
+        CA => 4,
+        CM => 5,
+        CP => 6,
+        IA => 7,
+        IR => 8,
+        MA => 9,
+        MP => 10,
+        PE => 11,
+        PL => 12,
+        PS => 13,
+        RA => 14,
+        SA => 15,
+        SC => 16,
+        SI => 17,
+        SR => 18,
+    };
+}
 our $Control_FAMILY_UNSPECIFIED = 0;
 our $Control_AC = 1;
 our $Control_AT = 2;
@@ -1412,7 +1512,14 @@ our $Control_SR = 18;
     # Field: error_message Type: 9 ()
     # Field: parameter_overrides Type: 11 (.google.cloud.auditmanager.v1.AuditSchedule.ParameterOverridesEntry)
 
-# Enum: AuditSchedule::AuditReportFormat
+# Enum: Google::Cloud::Auditmanager::V1::Auditmanager::AuditSchedule::AuditReportFormat
+{
+    package Google::Cloud::Auditmanager::V1::Auditmanager::AuditSchedule::AuditReportFormat;
+    use constant {
+        AUDIT_REPORT_FORMAT_UNSPECIFIED => 0,
+        AUDIT_REPORT_FORMAT_ODF => 1,
+    };
+}
 our $AuditSchedule_AUDIT_REPORT_FORMAT_UNSPECIFIED = 0;
 our $AuditSchedule_AUDIT_REPORT_FORMAT_ODF = 1;
 
@@ -1423,7 +1530,18 @@ our $AuditSchedule_AUDIT_REPORT_FORMAT_ODF = 1;
     # Field: frequency Type: 14 (.google.cloud.auditmanager.v1.ScheduleConfig.Frequency)
     # Field: time_zone Type: 9 ()
 
-# Enum: ScheduleConfig::Frequency
+# Enum: Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleConfig::Frequency
+{
+    package Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleConfig::Frequency;
+    use constant {
+        FREQUENCY_UNSPECIFIED => 0,
+        DAILY => 1,
+        WEEKLY => 2,
+        MONTHLY => 3,
+        QUARTERLY => 4,
+        ANNUALLY => 5,
+    };
+}
 our $ScheduleConfig_FREQUENCY_UNSPECIFIED = 0;
 our $ScheduleConfig_DAILY = 1;
 our $ScheduleConfig_WEEKLY = 2;
@@ -1433,22 +1551,6 @@ our $ScheduleConfig_ANNUALLY = 5;
 
 # === Service Client: Google::Cloud::Auditmanager::V1::Auditmanager::AuditManagerClient ===
 package Google::Cloud::Auditmanager::V1::Auditmanager::AuditManagerClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Auditmanager::V1::Auditmanager::AuditManagerClient
-
-Client stub representing the remote C<AuditManager> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<auditmanager.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1655,11 +1757,162 @@ Google::Cloud::Auditmanager::V1::Auditmanager - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Auditmanager::V1::Auditmanager::AuditManagerClient->new();
+    my $resp   = $client->create_audit_schedule($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/auditmanager/v1/auditmanager.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Auditmanager::V1::Auditmanager::AuditManagerClient
+
+gRPC client stub for C<google.cloud.auditmanager.v1.AuditManager> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Auditmanager::V1::Auditmanager::AuditManagerClient->new(
+        target      => 'auditmanager.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_audit_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.auditmanager.v1.AuditManager.CreateAuditSchedule>.
+Accepts a C<Google::Cloud::Auditmanager::V1::Auditmanager::CreateAuditScheduleRequest> object (or hashref) and returns a C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditSchedule> object.
+
+=item * B<update_audit_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.auditmanager.v1.AuditManager.UpdateAuditSchedule>.
+Accepts a C<Google::Cloud::Auditmanager::V1::Auditmanager::UpdateAuditScheduleRequest> object (or hashref) and returns a C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditSchedule> object.
+
+=item * B<get_audit_schedule>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.auditmanager.v1.AuditManager.GetAuditSchedule>.
+Accepts a C<Google::Cloud::Auditmanager::V1::Auditmanager::GetAuditScheduleRequest> object (or hashref) and returns a C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditSchedule> object.
+
+=item * B<list_audit_schedules>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.auditmanager.v1.AuditManager.ListAuditSchedules>.
+Accepts a C<Google::Cloud::Auditmanager::V1::Auditmanager::ListAuditSchedulesRequest> object (or hashref) and returns a C<Google::Cloud::Auditmanager::V1::Auditmanager::ListAuditSchedulesResponse> object.
+
+=item * B<enroll_resource>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.auditmanager.v1.AuditManager.EnrollResource>.
+Accepts a C<Google::Cloud::Auditmanager::V1::Auditmanager::EnrollResourceRequest> object (or hashref) and returns a C<Google::Cloud::Auditmanager::V1::Auditmanager::Enrollment> object.
+
+=item * B<generate_audit_scope_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.auditmanager.v1.AuditManager.GenerateAuditScopeReport>.
+Accepts a C<Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditScopeReportRequest> object (or hashref) and returns a C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditScopeReport> object.
+
+=item * B<generate_audit_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.auditmanager.v1.AuditManager.GenerateAuditReport>.
+Accepts a C<Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditReportRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_audit_reports>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.auditmanager.v1.AuditManager.ListAuditReports>.
+Accepts a C<Google::Cloud::Auditmanager::V1::Auditmanager::ListAuditReportsRequest> object (or hashref) and returns a C<Google::Cloud::Auditmanager::V1::Auditmanager::ListAuditReportsResponse> object.
+
+=item * B<get_audit_report>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.auditmanager.v1.AuditManager.GetAuditReport>.
+Accepts a C<Google::Cloud::Auditmanager::V1::Auditmanager::GetAuditReportRequest> object (or hashref) and returns a C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditReport> object.
+
+=item * B<get_resource_enrollment_status>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.auditmanager.v1.AuditManager.GetResourceEnrollmentStatus>.
+Accepts a C<Google::Cloud::Auditmanager::V1::Auditmanager::GetResourceEnrollmentStatusRequest> object (or hashref) and returns a C<Google::Cloud::Auditmanager::V1::Auditmanager::ResourceEnrollmentStatus> object.
+
+=item * B<list_resource_enrollment_statuses>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.auditmanager.v1.AuditManager.ListResourceEnrollmentStatuses>.
+Accepts a C<Google::Cloud::Auditmanager::V1::Auditmanager::ListResourceEnrollmentStatusesRequest> object (or hashref) and returns a C<Google::Cloud::Auditmanager::V1::Auditmanager::ListResourceEnrollmentStatusesResponse> object.
+
+=item * B<list_controls>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.auditmanager.v1.AuditManager.ListControls>.
+Accepts a C<Google::Cloud::Auditmanager::V1::Auditmanager::ListControlsRequest> object (or hashref) and returns a C<Google::Cloud::Auditmanager::V1::Auditmanager::ListControlsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Auditmanager::V1::Auditmanager::OperationState
+
+Enum values are exposed as constants in C<Google::Cloud::Auditmanager::V1::Auditmanager::OperationState> (e.g. C<Google::Cloud::Auditmanager::V1::Auditmanager::OperationState::OPERATION_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::OperationState::OPERATION_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::OperationState::OPERATION_STATE_NOT_STARTED> => C<10>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::OperationState::OPERATION_STATE_EVALUATION_IN_PROGRESS> => C<20>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::OperationState::OPERATION_STATE_EVALUATION_DONE> => C<21>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::OperationState::OPERATION_STATE_EVIDENCE_REPORT_GENERATION_IN_PROGRESS> => C<30>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::OperationState::OPERATION_STATE_EVIDENCE_REPORT_GENERATION_DONE> => C<31>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::OperationState::OPERATION_STATE_EVIDENCE_UPLOAD_IN_PROGRESS> => C<40>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::OperationState::OPERATION_STATE_DONE> => C<50>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::OperationState::OPERATION_STATE_FAILED> => C<60>
+
+=back
+
+=head2 Google::Cloud::Auditmanager::V1::Auditmanager::ComplianceState
+
+Enum values are exposed as constants in C<Google::Cloud::Auditmanager::V1::Auditmanager::ComplianceState> (e.g. C<Google::Cloud::Auditmanager::V1::Auditmanager::ComplianceState::COMPLIANCE_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ComplianceState::COMPLIANCE_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ComplianceState::COMPLIANT> => C<1>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ComplianceState::VIOLATION> => C<2>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ComplianceState::MANUAL_REVIEW_NEEDED> => C<3>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ComplianceState::ERROR> => C<4>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ComplianceState::AUDIT_NOT_SUPPORTED> => C<5>
+
+=back
+
+=head2 Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleState
+
+Enum values are exposed as constants in C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleState> (e.g. C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleState::SCHEDULE_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleState::SCHEDULE_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleState::SCHEDULE_STATE_ACTIVE> => C<1>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleState::SCHEDULE_STATE_PAUSED> => C<2>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleState::SCHEDULE_STATE_COMPLETED> => C<3>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleState::SCHEDULE_STATE_FAILED_SETUP> => C<4>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleState::SCHEDULE_STATE_ERROR> => C<5>
+
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleState::SCHEDULE_STATE_DELETED> => C<6>
+
+=back
 
 =head1 MESSAGES
 
@@ -1790,13 +2043,15 @@ at execution time. For example,
 
 =back
 
-=head3 Enum: GenerateAuditScopeReportRequest::AuditScopeReportFormat
+=head3 Enum: Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditScopeReportRequest::AuditScopeReportFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditScopeReportRequest::AuditScopeReportFormat> (e.g. C<Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditScopeReportRequest::AuditScopeReportFormat::AUDIT_SCOPE_REPORT_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUDIT_SCOPE_REPORT_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditScopeReportRequest::AuditScopeReportFormat::AUDIT_SCOPE_REPORT_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<AUDIT_SCOPE_REPORT_FORMAT_ODF> => C<1>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditScopeReportRequest::AuditScopeReportFormat::AUDIT_SCOPE_REPORT_FORMAT_ODF> => C<1>
 
 =back
 
@@ -1880,13 +2135,15 @@ Use this field for the following purposes:
 
 =back
 
-=head3 Enum: GenerateAuditReportRequest::AuditReportFormat
+=head3 Enum: Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditReportRequest::AuditReportFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditReportRequest::AuditReportFormat> (e.g. C<Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditReportRequest::AuditReportFormat::AUDIT_REPORT_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUDIT_REPORT_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditReportRequest::AuditReportFormat::AUDIT_REPORT_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<AUDIT_REPORT_FORMAT_ODF> => C<1>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::GenerateAuditReportRequest::AuditReportFormat::AUDIT_REPORT_FORMAT_ODF> => C<1>
 
 =back
 
@@ -2364,17 +2621,19 @@ Output only. Enrollment state of the organization, folder, or project.
 
 =back
 
-=head3 Enum: ResourceEnrollmentStatus::ResourceEnrollmentState
+=head3 Enum: Google::Cloud::Auditmanager::V1::Auditmanager::ResourceEnrollmentStatus::ResourceEnrollmentState
+
+Enum values are exposed as constants in C<Google::Cloud::Auditmanager::V1::Auditmanager::ResourceEnrollmentStatus::ResourceEnrollmentState> (e.g. C<Google::Cloud::Auditmanager::V1::Auditmanager::ResourceEnrollmentStatus::ResourceEnrollmentState::RESOURCE_ENROLLMENT_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESOURCE_ENROLLMENT_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ResourceEnrollmentStatus::ResourceEnrollmentState::RESOURCE_ENROLLMENT_STATE_UNSPECIFIED> => C<0>
 
-=item * C<NOT_ENROLLED> => C<1>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ResourceEnrollmentStatus::ResourceEnrollmentState::NOT_ENROLLED> => C<1>
 
-=item * C<INHERITED> => C<2>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ResourceEnrollmentStatus::ResourceEnrollmentState::INHERITED> => C<2>
 
-=item * C<ENROLLED> => C<3>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ResourceEnrollmentStatus::ResourceEnrollmentState::ENROLLED> => C<3>
 
 =back
 
@@ -2477,19 +2736,21 @@ tunable parameters, stored in the DB, keyed by control name.
 
 =back
 
-=head3 Enum: AuditReport::ReportGenerationState
+=head3 Enum: Google::Cloud::Auditmanager::V1::Auditmanager::AuditReport::ReportGenerationState
+
+Enum values are exposed as constants in C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditReport::ReportGenerationState> (e.g. C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditReport::ReportGenerationState::REPORT_GENERATION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<REPORT_GENERATION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditReport::ReportGenerationState::REPORT_GENERATION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<IN_PROGRESS> => C<1>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditReport::ReportGenerationState::IN_PROGRESS> => C<1>
 
-=item * C<COMPLETED> => C<2>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditReport::ReportGenerationState::COMPLETED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditReport::ReportGenerationState::FAILED> => C<3>
 
-=item * C<SUMMARY_UNKNOWN> => C<4>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditReport::ReportGenerationState::SUMMARY_UNKNOWN> => C<4>
 
 =back
 
@@ -2596,47 +2857,49 @@ this control.
 
 =back
 
-=head3 Enum: Control::Family
+=head3 Enum: Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family
+
+Enum values are exposed as constants in C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family> (e.g. C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::FAMILY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FAMILY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::FAMILY_UNSPECIFIED> => C<0>
 
-=item * C<AC> => C<1>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::AC> => C<1>
 
-=item * C<AT> => C<2>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::AT> => C<2>
 
-=item * C<AU> => C<3>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::AU> => C<3>
 
-=item * C<CA> => C<4>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::CA> => C<4>
 
-=item * C<CM> => C<5>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::CM> => C<5>
 
-=item * C<CP> => C<6>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::CP> => C<6>
 
-=item * C<IA> => C<7>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::IA> => C<7>
 
-=item * C<IR> => C<8>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::IR> => C<8>
 
-=item * C<MA> => C<9>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::MA> => C<9>
 
-=item * C<MP> => C<10>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::MP> => C<10>
 
-=item * C<PE> => C<11>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::PE> => C<11>
 
-=item * C<PL> => C<12>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::PL> => C<12>
 
-=item * C<PS> => C<13>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::PS> => C<13>
 
-=item * C<RA> => C<14>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::RA> => C<14>
 
-=item * C<SA> => C<15>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::SA> => C<15>
 
-=item * C<SC> => C<16>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::SC> => C<16>
 
-=item * C<SI> => C<17>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::SI> => C<17>
 
-=item * C<SR> => C<18>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::Control::Family::SR> => C<18>
 
 =back
 
@@ -3031,13 +3294,15 @@ at execution time. For example,
 
 =back
 
-=head3 Enum: AuditSchedule::AuditReportFormat
+=head3 Enum: Google::Cloud::Auditmanager::V1::Auditmanager::AuditSchedule::AuditReportFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditSchedule::AuditReportFormat> (e.g. C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditSchedule::AuditReportFormat::AUDIT_REPORT_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AUDIT_REPORT_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditSchedule::AuditReportFormat::AUDIT_REPORT_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<AUDIT_REPORT_FORMAT_ODF> => C<1>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::AuditSchedule::AuditReportFormat::AUDIT_REPORT_FORMAT_ODF> => C<1>
 
 =back
 
@@ -3082,21 +3347,23 @@ If not specified, the time zone default is UTC.
 
 =back
 
-=head3 Enum: ScheduleConfig::Frequency
+=head3 Enum: Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleConfig::Frequency
+
+Enum values are exposed as constants in C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleConfig::Frequency> (e.g. C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleConfig::Frequency::FREQUENCY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FREQUENCY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleConfig::Frequency::FREQUENCY_UNSPECIFIED> => C<0>
 
-=item * C<DAILY> => C<1>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleConfig::Frequency::DAILY> => C<1>
 
-=item * C<WEEKLY> => C<2>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleConfig::Frequency::WEEKLY> => C<2>
 
-=item * C<MONTHLY> => C<3>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleConfig::Frequency::MONTHLY> => C<3>
 
-=item * C<QUARTERLY> => C<4>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleConfig::Frequency::QUARTERLY> => C<4>
 
-=item * C<ANNUALLY> => C<5>
+=item * C<Google::Cloud::Auditmanager::V1::Auditmanager::ScheduleConfig::Frequency::ANNUALLY> => C<5>
 
 =back
 

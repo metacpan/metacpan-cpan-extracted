@@ -396,7 +396,19 @@ EOF
     # Field: backup_channel Type: 9 ()
     # Field: last_successful_backup_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: BackupPlan::State
+# Enum: Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan::State
+{
+    package Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CLUSTER_PENDING => 1,
+        PROVISIONING => 2,
+        READY => 3,
+        FAILED => 4,
+        DEACTIVATED => 5,
+        DELETING => 6,
+    };
+}
 our $BackupPlan_STATE_UNSPECIFIED = 0;
 our $BackupPlan_CLUSTER_PENDING = 1;
 our $BackupPlan_PROVISIONING = 2;
@@ -620,23 +632,25 @@ backup time.
 
 =back
 
-=head3 Enum: BackupPlan::State
+=head3 Enum: Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan::State
+
+Enum values are exposed as constants in C<Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan::State> (e.g. C<Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CLUSTER_PENDING> => C<1>
+=item * C<Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan::State::CLUSTER_PENDING> => C<1>
 
-=item * C<PROVISIONING> => C<2>
+=item * C<Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan::State::PROVISIONING> => C<2>
 
-=item * C<READY> => C<3>
+=item * C<Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan::State::READY> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan::State::FAILED> => C<4>
 
-=item * C<DEACTIVATED> => C<5>
+=item * C<Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan::State::DEACTIVATED> => C<5>
 
-=item * C<DELETING> => C<6>
+=item * C<Google::Cloud::Gkebackup::V1::BackupPlan::BackupPlan::State::DELETING> => C<6>
 
 =back
 

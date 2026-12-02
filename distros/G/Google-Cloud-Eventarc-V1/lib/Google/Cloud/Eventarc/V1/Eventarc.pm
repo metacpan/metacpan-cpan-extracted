@@ -1481,22 +1481,6 @@ EOF
 # === Service Client: Google::Cloud::Eventarc::V1::Eventarc::EventarcClient ===
 package Google::Cloud::Eventarc::V1::Eventarc::EventarcClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Eventarc::V1::Eventarc::EventarcClient
-
-Client stub representing the remote C<Eventarc> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<eventarc.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -2051,11 +2035,227 @@ Google::Cloud::Eventarc::V1::Eventarc - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Eventarc::V1::Eventarc::EventarcClient->new();
+    my $resp   = $client->get_trigger($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/eventarc/v1/eventarc.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Eventarc::V1::Eventarc::EventarcClient
+
+gRPC client stub for C<google.cloud.eventarc.v1.Eventarc> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Eventarc::V1::Eventarc::EventarcClient->new(
+        target      => 'eventarc.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.GetTrigger>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::GetTriggerRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Trigger::Trigger> object.
+
+=item * B<list_triggers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.ListTriggers>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::ListTriggersRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Eventarc::ListTriggersResponse> object.
+
+=item * B<create_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.CreateTrigger>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::CreateTriggerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.UpdateTrigger>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::UpdateTriggerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_trigger>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.DeleteTrigger>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::DeleteTriggerRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.GetChannel>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::GetChannelRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Channel::Channel> object.
+
+=item * B<list_channels>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.ListChannels>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::ListChannelsRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Eventarc::ListChannelsResponse> object.
+
+=item * B<create_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.CreateChannel>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::CreateChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.UpdateChannel>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::UpdateChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.DeleteChannel>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::DeleteChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_provider>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.GetProvider>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::GetProviderRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Discovery::Provider> object.
+
+=item * B<list_providers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.ListProviders>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::ListProvidersRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Eventarc::ListProvidersResponse> object.
+
+=item * B<get_channel_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.GetChannelConnection>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::GetChannelConnectionRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::ChannelConnection::ChannelConnection> object.
+
+=item * B<list_channel_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.ListChannelConnections>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::ListChannelConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Eventarc::ListChannelConnectionsResponse> object.
+
+=item * B<create_channel_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.CreateChannelConnection>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::CreateChannelConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_channel_connection>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.DeleteChannelConnection>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::DeleteChannelConnectionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_google_channel_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.GetGoogleChannelConfig>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::GetGoogleChannelConfigRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::GoogleChannelConfig::GoogleChannelConfig> object.
+
+=item * B<update_google_channel_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.UpdateGoogleChannelConfig>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::UpdateGoogleChannelConfigRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::GoogleChannelConfig::GoogleChannelConfig> object.
+
+=item * B<get_message_bus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.GetMessageBus>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::GetMessageBusRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::MessageBus::MessageBus> object.
+
+=item * B<list_message_buses>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.ListMessageBuses>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::ListMessageBusesRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Eventarc::ListMessageBusesResponse> object.
+
+=item * B<list_message_bus_enrollments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.ListMessageBusEnrollments>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::ListMessageBusEnrollmentsRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Eventarc::ListMessageBusEnrollmentsResponse> object.
+
+=item * B<create_message_bus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.CreateMessageBus>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::CreateMessageBusRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_message_bus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.UpdateMessageBus>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::UpdateMessageBusRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_message_bus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.DeleteMessageBus>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::DeleteMessageBusRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_enrollment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.GetEnrollment>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::GetEnrollmentRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Enrollment::Enrollment> object.
+
+=item * B<list_enrollments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.ListEnrollments>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::ListEnrollmentsRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Eventarc::ListEnrollmentsResponse> object.
+
+=item * B<create_enrollment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.CreateEnrollment>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::CreateEnrollmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_enrollment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.UpdateEnrollment>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::UpdateEnrollmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_enrollment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.DeleteEnrollment>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::DeleteEnrollmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_pipeline>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.GetPipeline>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::GetPipelineRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Pipeline::Pipeline> object.
+
+=item * B<list_pipelines>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.ListPipelines>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::ListPipelinesRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Eventarc::ListPipelinesResponse> object.
+
+=item * B<create_pipeline>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.CreatePipeline>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::CreatePipelineRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_pipeline>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.UpdatePipeline>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::UpdatePipelineRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_pipeline>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.DeletePipeline>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::DeletePipelineRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_google_api_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.GetGoogleApiSource>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::GetGoogleApiSourceRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::GoogleApiSource::GoogleApiSource> object.
+
+=item * B<list_google_api_sources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.ListGoogleApiSources>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::ListGoogleApiSourcesRequest> object (or hashref) and returns a C<Google::Cloud::Eventarc::V1::Eventarc::ListGoogleApiSourcesResponse> object.
+
+=item * B<create_google_api_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.CreateGoogleApiSource>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::CreateGoogleApiSourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_google_api_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.UpdateGoogleApiSource>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::UpdateGoogleApiSourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_google_api_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.eventarc.v1.Eventarc.DeleteGoogleApiSource>.
+Accepts a C<Google::Cloud::Eventarc::V1::Eventarc::DeleteGoogleApiSourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

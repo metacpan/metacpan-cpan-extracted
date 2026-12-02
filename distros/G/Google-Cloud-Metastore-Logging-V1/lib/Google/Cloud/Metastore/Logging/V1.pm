@@ -8,7 +8,7 @@ use Google::Api::Common;
 use Google::Cloud::Metastore::Logging::V1::LogStreams;
 use Google::Cloud::Metastore::Logging::V1::ScheduledBackupsLog;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Metastore::Logging::V1
 
 __END__

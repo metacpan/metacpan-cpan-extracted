@@ -1,6 +1,6 @@
 package Kubernetes::Comb::CRD::CombResource;
 # ABSTRACT: Identity of one Kubernetes object a Comb manages
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 use IO::K8s::Resource;
 
@@ -31,7 +31,7 @@ Kubernetes::Comb::CRD::CombResource - Identity of one Kubernetes object a Comb m
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 DESCRIPTION
 

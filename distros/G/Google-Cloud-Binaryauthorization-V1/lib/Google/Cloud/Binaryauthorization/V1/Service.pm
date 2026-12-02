@@ -380,29 +380,21 @@ EOF
     # Field: result Type: 14 (.google.cloud.binaryauthorization.v1.ValidateAttestationOccurrenceResponse.Result)
     # Field: denial_reason Type: 9 ()
 
-# Enum: ValidateAttestationOccurrenceResponse::Result
+# Enum: Google::Cloud::Binaryauthorization::V1::Service::ValidateAttestationOccurrenceResponse::Result
+{
+    package Google::Cloud::Binaryauthorization::V1::Service::ValidateAttestationOccurrenceResponse::Result;
+    use constant {
+        RESULT_UNSPECIFIED => 0,
+        VERIFIED => 1,
+        ATTESTATION_NOT_VERIFIABLE => 2,
+    };
+}
 our $ValidateAttestationOccurrenceResponse_RESULT_UNSPECIFIED = 0;
 our $ValidateAttestationOccurrenceResponse_VERIFIED = 1;
 our $ValidateAttestationOccurrenceResponse_ATTESTATION_NOT_VERIFIABLE = 2;
 
 # === Service Client: Google::Cloud::Binaryauthorization::V1::Service::BinauthzManagementServiceV1Client ===
 package Google::Cloud::Binaryauthorization::V1::Service::BinauthzManagementServiceV1Client;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Binaryauthorization::V1::Service::BinauthzManagementServiceV1Client
-
-Client stub representing the remote C<BinauthzManagementServiceV1> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<binaryauthorization.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -517,22 +509,6 @@ sub delete_attestor {
 # === Service Client: Google::Cloud::Binaryauthorization::V1::Service::SystemPolicyV1Client ===
 package Google::Cloud::Binaryauthorization::V1::Service::SystemPolicyV1Client;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Binaryauthorization::V1::Service::SystemPolicyV1Client
-
-Client stub representing the remote C<SystemPolicyV1> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<binaryauthorization.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -567,22 +543,6 @@ sub get_system_policy {
 
 # === Service Client: Google::Cloud::Binaryauthorization::V1::Service::ValidationHelperV1Client ===
 package Google::Cloud::Binaryauthorization::V1::Service::ValidationHelperV1Client;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Binaryauthorization::V1::Service::ValidationHelperV1Client
-
-Client stub representing the remote C<ValidationHelperV1> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<binaryauthorization.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -644,11 +604,107 @@ Google::Cloud::Binaryauthorization::V1::Service - Compiled Protocol Buffers mess
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Binaryauthorization::V1::Service::BinauthzManagementServiceV1Client->new();
+    my $resp   = $client->get_policy($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/binaryauthorization/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Binaryauthorization::V1::Service::BinauthzManagementServiceV1Client
+
+gRPC client stub for C<google.cloud.binaryauthorization.v1.BinauthzManagementServiceV1> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Binaryauthorization::V1::Service::BinauthzManagementServiceV1Client->new(
+        target      => 'binaryauthorization.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.binaryauthorization.v1.BinauthzManagementServiceV1.GetPolicy>.
+Accepts a C<Google::Cloud::Binaryauthorization::V1::Service::GetPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Binaryauthorization::V1::Resources::Policy> object.
+
+=item * B<update_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.binaryauthorization.v1.BinauthzManagementServiceV1.UpdatePolicy>.
+Accepts a C<Google::Cloud::Binaryauthorization::V1::Service::UpdatePolicyRequest> object (or hashref) and returns a C<Google::Cloud::Binaryauthorization::V1::Resources::Policy> object.
+
+=item * B<create_attestor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.binaryauthorization.v1.BinauthzManagementServiceV1.CreateAttestor>.
+Accepts a C<Google::Cloud::Binaryauthorization::V1::Service::CreateAttestorRequest> object (or hashref) and returns a C<Google::Cloud::Binaryauthorization::V1::Resources::Attestor> object.
+
+=item * B<get_attestor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.binaryauthorization.v1.BinauthzManagementServiceV1.GetAttestor>.
+Accepts a C<Google::Cloud::Binaryauthorization::V1::Service::GetAttestorRequest> object (or hashref) and returns a C<Google::Cloud::Binaryauthorization::V1::Resources::Attestor> object.
+
+=item * B<update_attestor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.binaryauthorization.v1.BinauthzManagementServiceV1.UpdateAttestor>.
+Accepts a C<Google::Cloud::Binaryauthorization::V1::Service::UpdateAttestorRequest> object (or hashref) and returns a C<Google::Cloud::Binaryauthorization::V1::Resources::Attestor> object.
+
+=item * B<list_attestors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.binaryauthorization.v1.BinauthzManagementServiceV1.ListAttestors>.
+Accepts a C<Google::Cloud::Binaryauthorization::V1::Service::ListAttestorsRequest> object (or hashref) and returns a C<Google::Cloud::Binaryauthorization::V1::Service::ListAttestorsResponse> object.
+
+=item * B<delete_attestor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.binaryauthorization.v1.BinauthzManagementServiceV1.DeleteAttestor>.
+Accepts a C<Google::Cloud::Binaryauthorization::V1::Service::DeleteAttestorRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
+
+=head2 Google::Cloud::Binaryauthorization::V1::Service::SystemPolicyV1Client
+
+gRPC client stub for C<google.cloud.binaryauthorization.v1.SystemPolicyV1> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Binaryauthorization::V1::Service::SystemPolicyV1Client->new(
+        target      => 'binaryauthorization.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_system_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.binaryauthorization.v1.SystemPolicyV1.GetSystemPolicy>.
+Accepts a C<Google::Cloud::Binaryauthorization::V1::Service::GetSystemPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Binaryauthorization::V1::Resources::Policy> object.
+
+=back
+
+=head2 Google::Cloud::Binaryauthorization::V1::Service::ValidationHelperV1Client
+
+gRPC client stub for C<google.cloud.binaryauthorization.v1.ValidationHelperV1> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Binaryauthorization::V1::Service::ValidationHelperV1Client->new(
+        target      => 'binaryauthorization.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<validate_attestation_occurrence>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.binaryauthorization.v1.ValidationHelperV1.ValidateAttestationOccurrence>.
+Accepts a C<Google::Cloud::Binaryauthorization::V1::Service::ValidateAttestationOccurrenceRequest> object (or hashref) and returns a C<Google::Cloud::Binaryauthorization::V1::Service::ValidateAttestationOccurrenceResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -951,15 +1007,17 @@ The reason for denial if the Attestation couldn't be validated.
 
 =back
 
-=head3 Enum: ValidateAttestationOccurrenceResponse::Result
+=head3 Enum: Google::Cloud::Binaryauthorization::V1::Service::ValidateAttestationOccurrenceResponse::Result
+
+Enum values are exposed as constants in C<Google::Cloud::Binaryauthorization::V1::Service::ValidateAttestationOccurrenceResponse::Result> (e.g. C<Google::Cloud::Binaryauthorization::V1::Service::ValidateAttestationOccurrenceResponse::Result::RESULT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<RESULT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Binaryauthorization::V1::Service::ValidateAttestationOccurrenceResponse::Result::RESULT_UNSPECIFIED> => C<0>
 
-=item * C<VERIFIED> => C<1>
+=item * C<Google::Cloud::Binaryauthorization::V1::Service::ValidateAttestationOccurrenceResponse::Result::VERIFIED> => C<1>
 
-=item * C<ATTESTATION_NOT_VERIFIABLE> => C<2>
+=item * C<Google::Cloud::Binaryauthorization::V1::Service::ValidateAttestationOccurrenceResponse::Result::ATTESTATION_NOT_VERIFIABLE> => C<2>
 
 =back
 

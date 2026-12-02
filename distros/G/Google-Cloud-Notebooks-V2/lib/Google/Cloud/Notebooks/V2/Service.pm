@@ -419,22 +419,6 @@ EOF
 # === Service Client: Google::Cloud::Notebooks::V2::Service::NotebookServiceClient ===
 package Google::Cloud::Notebooks::V2::Service::NotebookServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Notebooks::V2::Service::NotebookServiceClient
-
-Client stub representing the remote C<NotebookService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<notebooks.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -641,11 +625,92 @@ Google::Cloud::Notebooks::V2::Service - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Notebooks::V2::Service::NotebookServiceClient->new();
+    my $resp   = $client->list_instances($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/notebooks/v2/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Notebooks::V2::Service::NotebookServiceClient
+
+gRPC client stub for C<google.cloud.notebooks.v2.NotebookService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Notebooks::V2::Service::NotebookServiceClient->new(
+        target      => 'notebooks.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_instances>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v2.NotebookService.ListInstances>.
+Accepts a C<Google::Cloud::Notebooks::V2::Service::ListInstancesRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V2::Service::ListInstancesResponse> object.
+
+=item * B<get_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v2.NotebookService.GetInstance>.
+Accepts a C<Google::Cloud::Notebooks::V2::Service::GetInstanceRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V2::Instance::Instance> object.
+
+=item * B<create_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v2.NotebookService.CreateInstance>.
+Accepts a C<Google::Cloud::Notebooks::V2::Service::CreateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v2.NotebookService.UpdateInstance>.
+Accepts a C<Google::Cloud::Notebooks::V2::Service::UpdateInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v2.NotebookService.DeleteInstance>.
+Accepts a C<Google::Cloud::Notebooks::V2::Service::DeleteInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v2.NotebookService.StartInstance>.
+Accepts a C<Google::Cloud::Notebooks::V2::Service::StartInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<stop_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v2.NotebookService.StopInstance>.
+Accepts a C<Google::Cloud::Notebooks::V2::Service::StopInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reset_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v2.NotebookService.ResetInstance>.
+Accepts a C<Google::Cloud::Notebooks::V2::Service::ResetInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<check_instance_upgradability>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v2.NotebookService.CheckInstanceUpgradability>.
+Accepts a C<Google::Cloud::Notebooks::V2::Service::CheckInstanceUpgradabilityRequest> object (or hashref) and returns a C<Google::Cloud::Notebooks::V2::Service::CheckInstanceUpgradabilityResponse> object.
+
+=item * B<upgrade_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v2.NotebookService.UpgradeInstance>.
+Accepts a C<Google::Cloud::Notebooks::V2::Service::UpgradeInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<rollback_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v2.NotebookService.RollbackInstance>.
+Accepts a C<Google::Cloud::Notebooks::V2::Service::RollbackInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<diagnose_instance>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.notebooks.v2.NotebookService.DiagnoseInstance>.
+Accepts a C<Google::Cloud::Notebooks::V2::Service::DiagnoseInstanceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

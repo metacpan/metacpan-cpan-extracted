@@ -261,7 +261,16 @@ EOF
     # Field: state Type: 14 (.google.spanner.auth.v1.User.State)
     # Field: roles Type: 9 ()
 
-# Enum: User::State
+# Enum: Google::Spanner::Auth::V1::SpannerUsers::User::State
+{
+    package Google::Spanner::Auth::V1::SpannerUsers::User::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        CREATING => 2,
+        DEACTIVATED => 3,
+    };
+}
 our $User_STATE_UNSPECIFIED = 0;
 our $User_ACTIVE = 1;
 our $User_CREATING = 2;
@@ -326,22 +335,6 @@ our $User_DEACTIVATED = 3;
 
 # === Service Client: Google::Spanner::Auth::V1::SpannerUsers::UsersServiceClient ===
 package Google::Spanner::Auth::V1::SpannerUsers::UsersServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Spanner::Auth::V1::SpannerUsers::UsersServiceClient
-
-Client stub representing the remote C<UsersService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<spanner.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -484,11 +477,67 @@ Google::Spanner::Auth::V1::SpannerUsers - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Spanner::Auth::V1::SpannerUsers::UsersServiceClient->new();
+    my $resp   = $client->create_user($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/spanner/auth/v1/spanner_users.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Spanner::Auth::V1::SpannerUsers::UsersServiceClient
+
+gRPC client stub for C<google.spanner.auth.v1.UsersService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Spanner::Auth::V1::SpannerUsers::UsersServiceClient->new(
+        target      => 'spanner.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.auth.v1.UsersService.CreateUser>.
+Accepts a C<Google::Spanner::Auth::V1::SpannerUsers::CreateUserRequest> object (or hashref) and returns a C<Google::Spanner::Auth::V1::SpannerUsers::CreateUserResponse> object.
+
+=item * B<update_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.auth.v1.UsersService.UpdateUser>.
+Accepts a C<Google::Spanner::Auth::V1::SpannerUsers::UpdateUserRequest> object (or hashref) and returns a C<Google::Spanner::Auth::V1::SpannerUsers::User> object.
+
+=item * B<get_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.auth.v1.UsersService.GetUser>.
+Accepts a C<Google::Spanner::Auth::V1::SpannerUsers::GetUserRequest> object (or hashref) and returns a C<Google::Spanner::Auth::V1::SpannerUsers::User> object.
+
+=item * B<list_users>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.auth.v1.UsersService.ListUsers>.
+Accepts a C<Google::Spanner::Auth::V1::SpannerUsers::ListUsersRequest> object (or hashref) and returns a C<Google::Spanner::Auth::V1::SpannerUsers::ListUsersResponse> object.
+
+=item * B<delete_user>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.auth.v1.UsersService.DeleteUser>.
+Accepts a C<Google::Spanner::Auth::V1::SpannerUsers::DeleteUserRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_roles>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.auth.v1.UsersService.ListRoles>.
+Accepts a C<Google::Spanner::Auth::V1::SpannerUsers::ListRolesRequest> object (or hashref) and returns a C<Google::Spanner::Auth::V1::SpannerUsers::ListRolesResponse> object.
+
+=item * B<get_role>( $request | \%args )
+
+Invokes gRPC RPC C<google.spanner.auth.v1.UsersService.GetRole>.
+Accepts a C<Google::Spanner::Auth::V1::SpannerUsers::GetRoleRequest> object (or hashref) and returns a C<Google::Spanner::Auth::V1::SpannerUsers::Role> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -532,17 +581,19 @@ roles/{role}.
 
 =back
 
-=head3 Enum: User::State
+=head3 Enum: Google::Spanner::Auth::V1::SpannerUsers::User::State
+
+Enum values are exposed as constants in C<Google::Spanner::Auth::V1::SpannerUsers::User::State> (e.g. C<Google::Spanner::Auth::V1::SpannerUsers::User::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::Auth::V1::SpannerUsers::User::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Spanner::Auth::V1::SpannerUsers::User::State::ACTIVE> => C<1>
 
-=item * C<CREATING> => C<2>
+=item * C<Google::Spanner::Auth::V1::SpannerUsers::User::State::CREATING> => C<2>
 
-=item * C<DEACTIVATED> => C<3>
+=item * C<Google::Spanner::Auth::V1::SpannerUsers::User::State::DEACTIVATED> => C<3>
 
 =back
 

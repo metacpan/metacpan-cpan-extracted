@@ -144,12 +144,27 @@ EOF
     # Field: condition Type: 11 (.google.type.Expr)
     # Field: package_id Type: 9 ()
 
-# Enum: Rule::Action
+# Enum: Google::Devtools::Artifactregistry::V1::Rule::Rule::Action
+{
+    package Google::Devtools::Artifactregistry::V1::Rule::Rule::Action;
+    use constant {
+        ACTION_UNSPECIFIED => 0,
+        ALLOW => 1,
+        DENY => 2,
+    };
+}
 our $Rule_ACTION_UNSPECIFIED = 0;
 our $Rule_ALLOW = 1;
 our $Rule_DENY = 2;
 
-# Enum: Rule::Operation
+# Enum: Google::Devtools::Artifactregistry::V1::Rule::Rule::Operation
+{
+    package Google::Devtools::Artifactregistry::V1::Rule::Rule::Operation;
+    use constant {
+        OPERATION_UNSPECIFIED => 0,
+        DOWNLOAD => 1,
+    };
+}
 our $Rule_OPERATION_UNSPECIFIED = 0;
 our $Rule_DOWNLOAD = 1;
 
@@ -267,25 +282,29 @@ If empty, this rule applies to all packages inside the repository.
 
 =back
 
-=head3 Enum: Rule::Action
+=head3 Enum: Google::Devtools::Artifactregistry::V1::Rule::Rule::Action
+
+Enum values are exposed as constants in C<Google::Devtools::Artifactregistry::V1::Rule::Rule::Action> (e.g. C<Google::Devtools::Artifactregistry::V1::Rule::Rule::Action::ACTION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACTION_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Artifactregistry::V1::Rule::Rule::Action::ACTION_UNSPECIFIED> => C<0>
 
-=item * C<ALLOW> => C<1>
+=item * C<Google::Devtools::Artifactregistry::V1::Rule::Rule::Action::ALLOW> => C<1>
 
-=item * C<DENY> => C<2>
+=item * C<Google::Devtools::Artifactregistry::V1::Rule::Rule::Action::DENY> => C<2>
 
 =back
 
-=head3 Enum: Rule::Operation
+=head3 Enum: Google::Devtools::Artifactregistry::V1::Rule::Rule::Operation
+
+Enum values are exposed as constants in C<Google::Devtools::Artifactregistry::V1::Rule::Rule::Operation> (e.g. C<Google::Devtools::Artifactregistry::V1::Rule::Rule::Operation::OPERATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATION_UNSPECIFIED> => C<0>
+=item * C<Google::Devtools::Artifactregistry::V1::Rule::Rule::Operation::OPERATION_UNSPECIFIED> => C<0>
 
-=item * C<DOWNLOAD> => C<1>
+=item * C<Google::Devtools::Artifactregistry::V1::Rule::Rule::Operation::DOWNLOAD> => C<1>
 
 =back
 

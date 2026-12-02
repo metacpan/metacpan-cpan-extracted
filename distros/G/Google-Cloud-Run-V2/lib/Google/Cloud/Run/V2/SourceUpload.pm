@@ -97,22 +97,6 @@ EOF
 # === Service Client: Google::Cloud::Run::V2::SourceUpload::SourceUploadClient ===
 package Google::Cloud::Run::V2::SourceUpload::SourceUploadClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Run::V2::SourceUpload::SourceUploadClient
-
-Client stub representing the remote C<SourceUpload> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<run.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -174,11 +158,37 @@ Google::Cloud::Run::V2::SourceUpload - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Run::V2::SourceUpload::SourceUploadClient->new();
+    my $resp   = $client->upload_source($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/run/v2/source_upload.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Run::V2::SourceUpload::SourceUploadClient
+
+gRPC client stub for C<google.cloud.run.v2.SourceUpload> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Run::V2::SourceUpload::SourceUploadClient->new(
+        target      => 'run.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<upload_source>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.run.v2.SourceUpload.UploadSource>.
+Accepts a C<Google::Cloud::Run::V2::SourceUpload::UploadSourceRequest> object (or hashref) and returns a C<Google::Cloud::Run::V2::SourceUpload::UploadSourceResponse> object.
+
+=back
 
 =head1 MESSAGES
 

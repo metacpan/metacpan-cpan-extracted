@@ -59,7 +59,15 @@ EOF
     # Field: group_type Type: 14 (.google.cloud.securitycenter.v2.GroupMembership.GroupType)
     # Field: group_id Type: 9 ()
 
-# Enum: GroupMembership::GroupType
+# Enum: Google::Cloud::Securitycenter::V2::GroupMembership::GroupMembership::GroupType
+{
+    package Google::Cloud::Securitycenter::V2::GroupMembership::GroupMembership::GroupType;
+    use constant {
+        GROUP_TYPE_UNSPECIFIED => 0,
+        GROUP_TYPE_TOXIC_COMBINATION => 1,
+        GROUP_TYPE_CHOKEPOINT => 3,
+    };
+}
 our $GroupMembership_GROUP_TYPE_UNSPECIFIED = 0;
 our $GroupMembership_GROUP_TYPE_TOXIC_COMBINATION = 1;
 our $GroupMembership_GROUP_TYPE_CHOKEPOINT = 3;
@@ -126,15 +134,17 @@ ID of the group.
 
 =back
 
-=head3 Enum: GroupMembership::GroupType
+=head3 Enum: Google::Cloud::Securitycenter::V2::GroupMembership::GroupMembership::GroupType
+
+Enum values are exposed as constants in C<Google::Cloud::Securitycenter::V2::GroupMembership::GroupMembership::GroupType> (e.g. C<Google::Cloud::Securitycenter::V2::GroupMembership::GroupMembership::GroupType::GROUP_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GROUP_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securitycenter::V2::GroupMembership::GroupMembership::GroupType::GROUP_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GROUP_TYPE_TOXIC_COMBINATION> => C<1>
+=item * C<Google::Cloud::Securitycenter::V2::GroupMembership::GroupMembership::GroupType::GROUP_TYPE_TOXIC_COMBINATION> => C<1>
 
-=item * C<GROUP_TYPE_CHOKEPOINT> => C<3>
+=item * C<Google::Cloud::Securitycenter::V2::GroupMembership::GroupMembership::GroupType::GROUP_TYPE_CHOKEPOINT> => C<3>
 
 =back
 

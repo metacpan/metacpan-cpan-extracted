@@ -57,6 +57,30 @@ subtest 'extensionless config_file falls through to Config::General' => sub {
 	is($c->get("flag"), "on");
 };
 
+subtest 'Apache blocks are not read as XML when XML::Simple is absent' => sub {
+	test_needs 'XML::PP';
+	test_needs 'Test::Without::Module';
+
+	my $dir = tempdir();
+	write_file("$dir/app", "<server>\n\tport 80\n</server>\nflag on\n");
+	write_file("$dir/real.xml", qq{<?xml version="1.0"?>\n<config><port>81</port></config>\n});
+
+	# XML::Simple may already be loaded by an earlier subtest; make it unloadable
+	local %INC = %INC;
+	delete $INC{'XML/Simple.pm'};
+	Test::Without::Module->import('XML::Simple');
+
+	my $apache = Config::Abstraction->new(config_dirs => [''], config_file => "$dir/app");
+	ok($apache, 'Apache-style file loaded through XML::PP path');
+	is($apache->get('server.port'), 80, 'block kept (XML::PP alone would drop it)');
+	is($apache->get('flag'), 'on', 'plain line outside the block kept');
+
+	my $xml = Config::Abstraction->new(config_dirs => [''], config_file => "$dir/real.xml");
+	is($xml->get('port'), 81, 'a real XML document still goes to XML::PP');
+
+	Test::Without::Module->unimport('XML::Simple');
+};
+
 subtest 'Config::General <<include>> is refused' => sub {
 	my $dir = tempdir();
 	write_file("$dir/secret.txt", "leak = 1\n");

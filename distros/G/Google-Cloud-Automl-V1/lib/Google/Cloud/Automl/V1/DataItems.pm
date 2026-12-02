@@ -200,7 +200,16 @@ EOF
     # Field: width Type: 2 ()
     # Field: height Type: 2 ()
 
-# Enum: DocumentDimensions::DocumentDimensionUnit
+# Enum: Google::Cloud::Automl::V1::DataItems::DocumentDimensions::DocumentDimensionUnit
+{
+    package Google::Cloud::Automl::V1::DataItems::DocumentDimensions::DocumentDimensionUnit;
+    use constant {
+        DOCUMENT_DIMENSION_UNIT_UNSPECIFIED => 0,
+        INCH => 1,
+        CENTIMETER => 2,
+        POINT => 3,
+    };
+}
 our $DocumentDimensions_DOCUMENT_DIMENSION_UNIT_UNSPECIFIED = 0;
 our $DocumentDimensions_INCH = 1;
 our $DocumentDimensions_CENTIMETER = 2;
@@ -347,17 +356,19 @@ Height value of the document, works together with the unit.
 
 =back
 
-=head3 Enum: DocumentDimensions::DocumentDimensionUnit
+=head3 Enum: Google::Cloud::Automl::V1::DataItems::DocumentDimensions::DocumentDimensionUnit
+
+Enum values are exposed as constants in C<Google::Cloud::Automl::V1::DataItems::DocumentDimensions::DocumentDimensionUnit> (e.g. C<Google::Cloud::Automl::V1::DataItems::DocumentDimensions::DocumentDimensionUnit::DOCUMENT_DIMENSION_UNIT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DOCUMENT_DIMENSION_UNIT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Automl::V1::DataItems::DocumentDimensions::DocumentDimensionUnit::DOCUMENT_DIMENSION_UNIT_UNSPECIFIED> => C<0>
 
-=item * C<INCH> => C<1>
+=item * C<Google::Cloud::Automl::V1::DataItems::DocumentDimensions::DocumentDimensionUnit::INCH> => C<1>
 
-=item * C<CENTIMETER> => C<2>
+=item * C<Google::Cloud::Automl::V1::DataItems::DocumentDimensions::DocumentDimensionUnit::CENTIMETER> => C<2>
 
-=item * C<POINT> => C<3>
+=item * C<Google::Cloud::Automl::V1::DataItems::DocumentDimensions::DocumentDimensionUnit::POINT> => C<3>
 
 =back
 

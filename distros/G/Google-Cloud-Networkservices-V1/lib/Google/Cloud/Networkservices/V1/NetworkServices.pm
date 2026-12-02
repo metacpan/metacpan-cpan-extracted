@@ -594,22 +594,6 @@ EOF
 # === Service Client: Google::Cloud::Networkservices::V1::NetworkServices::NetworkServicesClient ===
 package Google::Cloud::Networkservices::V1::NetworkServices::NetworkServicesClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Networkservices::V1::NetworkServices::NetworkServicesClient
-
-Client stub representing the remote C<NetworkServices> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<networkservices.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1463,6 +1447,338 @@ Google::Cloud::Networkservices::V1::NetworkServices - Compiled Protocol Buffers 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/networkservices/v1/network_services.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Networkservices::V1::NetworkServices::NetworkServicesClient
+
+gRPC client stub for C<google.cloud.networkservices.v1.NetworkServices> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Networkservices::V1::NetworkServices::NetworkServicesClient->new(
+        target      => 'networkservices.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_endpoint_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListEndpointPolicies>.
+Accepts a C<Google::Cloud::Networkservices::V1::EndpointPolicy::ListEndpointPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::EndpointPolicy::ListEndpointPoliciesResponse> object.
+
+=item * B<get_endpoint_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetEndpointPolicy>.
+Accepts a C<Google::Cloud::Networkservices::V1::EndpointPolicy::GetEndpointPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::EndpointPolicy::EndpointPolicy> object.
+
+=item * B<create_endpoint_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.CreateEndpointPolicy>.
+Accepts a C<Google::Cloud::Networkservices::V1::EndpointPolicy::CreateEndpointPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_endpoint_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.UpdateEndpointPolicy>.
+Accepts a C<Google::Cloud::Networkservices::V1::EndpointPolicy::UpdateEndpointPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_endpoint_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.DeleteEndpointPolicy>.
+Accepts a C<Google::Cloud::Networkservices::V1::EndpointPolicy::DeleteEndpointPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_wasm_plugin_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListWasmPluginVersions>.
+Accepts a C<Google::Cloud::Networkservices::V1::Extensibility::ListWasmPluginVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Extensibility::ListWasmPluginVersionsResponse> object.
+
+=item * B<get_wasm_plugin_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetWasmPluginVersion>.
+Accepts a C<Google::Cloud::Networkservices::V1::Extensibility::GetWasmPluginVersionRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Extensibility::WasmPluginVersion> object.
+
+=item * B<create_wasm_plugin_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.CreateWasmPluginVersion>.
+Accepts a C<Google::Cloud::Networkservices::V1::Extensibility::CreateWasmPluginVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_wasm_plugin_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.DeleteWasmPluginVersion>.
+Accepts a C<Google::Cloud::Networkservices::V1::Extensibility::DeleteWasmPluginVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_wasm_plugins>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListWasmPlugins>.
+Accepts a C<Google::Cloud::Networkservices::V1::Extensibility::ListWasmPluginsRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Extensibility::ListWasmPluginsResponse> object.
+
+=item * B<get_wasm_plugin>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetWasmPlugin>.
+Accepts a C<Google::Cloud::Networkservices::V1::Extensibility::GetWasmPluginRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Extensibility::WasmPlugin> object.
+
+=item * B<create_wasm_plugin>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.CreateWasmPlugin>.
+Accepts a C<Google::Cloud::Networkservices::V1::Extensibility::CreateWasmPluginRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_wasm_plugin>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.UpdateWasmPlugin>.
+Accepts a C<Google::Cloud::Networkservices::V1::Extensibility::UpdateWasmPluginRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_wasm_plugin>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.DeleteWasmPlugin>.
+Accepts a C<Google::Cloud::Networkservices::V1::Extensibility::DeleteWasmPluginRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_gateways>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListGateways>.
+Accepts a C<Google::Cloud::Networkservices::V1::Gateway::ListGatewaysRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Gateway::ListGatewaysResponse> object.
+
+=item * B<get_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetGateway>.
+Accepts a C<Google::Cloud::Networkservices::V1::Gateway::GetGatewayRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Gateway::Gateway> object.
+
+=item * B<create_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.CreateGateway>.
+Accepts a C<Google::Cloud::Networkservices::V1::Gateway::CreateGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.UpdateGateway>.
+Accepts a C<Google::Cloud::Networkservices::V1::Gateway::UpdateGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.DeleteGateway>.
+Accepts a C<Google::Cloud::Networkservices::V1::Gateway::DeleteGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_grpc_routes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListGrpcRoutes>.
+Accepts a C<Google::Cloud::Networkservices::V1::GrpcRoute::ListGrpcRoutesRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::GrpcRoute::ListGrpcRoutesResponse> object.
+
+=item * B<get_grpc_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetGrpcRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::GrpcRoute::GetGrpcRouteRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::GrpcRoute::GrpcRoute> object.
+
+=item * B<create_grpc_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.CreateGrpcRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::GrpcRoute::CreateGrpcRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_grpc_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.UpdateGrpcRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::GrpcRoute::UpdateGrpcRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_grpc_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.DeleteGrpcRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::GrpcRoute::DeleteGrpcRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_http_routes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListHttpRoutes>.
+Accepts a C<Google::Cloud::Networkservices::V1::HttpRoute::ListHttpRoutesRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::HttpRoute::ListHttpRoutesResponse> object.
+
+=item * B<get_http_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetHttpRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::HttpRoute::GetHttpRouteRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::HttpRoute::HttpRoute> object.
+
+=item * B<create_http_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.CreateHttpRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::HttpRoute::CreateHttpRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_http_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.UpdateHttpRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::HttpRoute::UpdateHttpRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_http_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.DeleteHttpRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::HttpRoute::DeleteHttpRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_tcp_routes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListTcpRoutes>.
+Accepts a C<Google::Cloud::Networkservices::V1::TcpRoute::ListTcpRoutesRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::TcpRoute::ListTcpRoutesResponse> object.
+
+=item * B<get_tcp_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetTcpRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::TcpRoute::GetTcpRouteRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::TcpRoute::TcpRoute> object.
+
+=item * B<create_tcp_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.CreateTcpRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::TcpRoute::CreateTcpRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_tcp_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.UpdateTcpRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::TcpRoute::UpdateTcpRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_tcp_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.DeleteTcpRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::TcpRoute::DeleteTcpRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_tls_routes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListTlsRoutes>.
+Accepts a C<Google::Cloud::Networkservices::V1::TlsRoute::ListTlsRoutesRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::TlsRoute::ListTlsRoutesResponse> object.
+
+=item * B<get_tls_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetTlsRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::TlsRoute::GetTlsRouteRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::TlsRoute::TlsRoute> object.
+
+=item * B<create_tls_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.CreateTlsRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::TlsRoute::CreateTlsRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_tls_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.UpdateTlsRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::TlsRoute::UpdateTlsRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_tls_route>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.DeleteTlsRoute>.
+Accepts a C<Google::Cloud::Networkservices::V1::TlsRoute::DeleteTlsRouteRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_service_bindings>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListServiceBindings>.
+Accepts a C<Google::Cloud::Networkservices::V1::ServiceBinding::ListServiceBindingsRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::ServiceBinding::ListServiceBindingsResponse> object.
+
+=item * B<get_service_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetServiceBinding>.
+Accepts a C<Google::Cloud::Networkservices::V1::ServiceBinding::GetServiceBindingRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::ServiceBinding::ServiceBinding> object.
+
+=item * B<create_service_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.CreateServiceBinding>.
+Accepts a C<Google::Cloud::Networkservices::V1::ServiceBinding::CreateServiceBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_service_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.UpdateServiceBinding>.
+Accepts a C<Google::Cloud::Networkservices::V1::ServiceBinding::UpdateServiceBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_service_binding>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.DeleteServiceBinding>.
+Accepts a C<Google::Cloud::Networkservices::V1::ServiceBinding::DeleteServiceBindingRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_meshes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListMeshes>.
+Accepts a C<Google::Cloud::Networkservices::V1::Mesh::ListMeshesRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Mesh::ListMeshesResponse> object.
+
+=item * B<get_mesh>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetMesh>.
+Accepts a C<Google::Cloud::Networkservices::V1::Mesh::GetMeshRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::Mesh::Mesh> object.
+
+=item * B<create_mesh>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.CreateMesh>.
+Accepts a C<Google::Cloud::Networkservices::V1::Mesh::CreateMeshRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_mesh>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.UpdateMesh>.
+Accepts a C<Google::Cloud::Networkservices::V1::Mesh::UpdateMeshRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_mesh>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.DeleteMesh>.
+Accepts a C<Google::Cloud::Networkservices::V1::Mesh::DeleteMeshRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_service_lb_policies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListServiceLbPolicies>.
+Accepts a C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ListServiceLbPoliciesRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ListServiceLbPoliciesResponse> object.
+
+=item * B<get_service_lb_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetServiceLbPolicy>.
+Accepts a C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::GetServiceLbPolicyRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::ServiceLbPolicy> object.
+
+=item * B<create_service_lb_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.CreateServiceLbPolicy>.
+Accepts a C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::CreateServiceLbPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_service_lb_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.UpdateServiceLbPolicy>.
+Accepts a C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::UpdateServiceLbPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_service_lb_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.DeleteServiceLbPolicy>.
+Accepts a C<Google::Cloud::Networkservices::V1::ServiceLbPolicy::DeleteServiceLbPolicyRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_gateway_route_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetGatewayRouteView>.
+Accepts a C<Google::Cloud::Networkservices::V1::RouteView::GetGatewayRouteViewRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::RouteView::GatewayRouteView> object.
+
+=item * B<get_mesh_route_view>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetMeshRouteView>.
+Accepts a C<Google::Cloud::Networkservices::V1::RouteView::GetMeshRouteViewRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::RouteView::MeshRouteView> object.
+
+=item * B<list_gateway_route_views>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListGatewayRouteViews>.
+Accepts a C<Google::Cloud::Networkservices::V1::RouteView::ListGatewayRouteViewsRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::RouteView::ListGatewayRouteViewsResponse> object.
+
+=item * B<list_mesh_route_views>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListMeshRouteViews>.
+Accepts a C<Google::Cloud::Networkservices::V1::RouteView::ListMeshRouteViewsRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::RouteView::ListMeshRouteViewsResponse> object.
+
+=item * B<list_agent_gateways>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.ListAgentGateways>.
+Accepts a C<Google::Cloud::Networkservices::V1::AgentGateway::ListAgentGatewaysRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::AgentGateway::ListAgentGatewaysResponse> object.
+
+=item * B<get_agent_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.GetAgentGateway>.
+Accepts a C<Google::Cloud::Networkservices::V1::AgentGateway::GetAgentGatewayRequest> object (or hashref) and returns a C<Google::Cloud::Networkservices::V1::AgentGateway::AgentGateway> object.
+
+=item * B<create_agent_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.CreateAgentGateway>.
+Accepts a C<Google::Cloud::Networkservices::V1::AgentGateway::CreateAgentGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_agent_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.UpdateAgentGateway>.
+Accepts a C<Google::Cloud::Networkservices::V1::AgentGateway::UpdateAgentGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_agent_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.networkservices.v1.NetworkServices.DeleteAgentGateway>.
+Accepts a C<Google::Cloud::Networkservices::V1::AgentGateway::DeleteAgentGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 SEE ALSO
 

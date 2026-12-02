@@ -10,16 +10,11 @@ class TestCase::UV {
   use UV::Constant as UV_C;
   use Sys::Signal::Constant as SIGNAL_C;
   
-  static method test : int () {
-    
-    return 1;
-  }
-  
   static method poll : int () {
     
     # $fd2 -> $fd1
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
       my $fd1 = -1;
       my $fd2 = -1;
@@ -33,29 +28,29 @@ class TestCase::UV {
       Sys::Socket::Util->set_blocking($fd1, 0);
       Sys::Socket::Util->set_blocking($fd2, 0);
       
-      my $poll = UV::Handle::Poll->new;
-      $loop->poll_init($poll, $fd1);
+      my $uv_poll = UV::Handle::Poll->new;
+      $uv_loop->poll_init($uv_poll, $fd1);
       
       my $read_data = new_string_len 5;
       my $read_length_ref = [-1];
       my $status_ref = [-1];
       
-      $poll->start([$fd1 : int, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($poll_handle : UV::Handle::Poll, $status : int, $events : int) {
+      $uv_poll->start([$fd1 : int, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($uv_poll_handle : UV::Handle::Poll, $status : int, $events : int) {
         $status_ref->[0] = $status;
         $read_length_ref->[0] = Sys::Socket->recv($fd1, $read_data, 5, 0);
-        $poll_handle->stop;
-        $poll_handle->close_safe;
+        $uv_poll_handle->stop;
+        $uv_poll_handle->close_safe;
       }, UV_C->UV_READABLE | UV_C->UV_WRITABLE);
       
       Sys::Socket->send($fd2, "hello", 5, 0);
       
-      unless ($loop->alive) {
+      unless ($uv_loop->alive) {
         return 0;
       }
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
-      if ($loop->alive) {
+      if ($uv_loop->alive) {
         return 0;
       }
       
@@ -70,7 +65,7 @@ class TestCase::UV {
     
     # $fd1 -> $fd2
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
       my $fd1 = -1;
       my $fd2 = -1;
@@ -84,23 +79,23 @@ class TestCase::UV {
       Sys::Socket::Util->set_blocking($fd1, 0);
       Sys::Socket::Util->set_blocking($fd2, 0);
       
-      my $poll = UV::Handle::Poll->new;
-      $loop->poll_init($poll, $fd1);
+      my $uv_poll = UV::Handle::Poll->new;
+      $uv_loop->poll_init($uv_poll, $fd1);
       
       my $read_data = new_string_len 5;
       my $read_length_ref = [-1];
       my $status_ref = [-1];
       
-      $poll->start([$fd2 : int, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($poll_handle : UV::Handle::Poll, $status : int, $events : int) {
+      $uv_poll->start([$fd2 : int, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($uv_poll_handle : UV::Handle::Poll, $status : int, $events : int) {
         $status_ref->[0] = $status;
         $read_length_ref->[0] = Sys::Socket->recv($fd2, $read_data, 5, 0);
-        $poll_handle->stop;
-        $poll_handle->close_safe;
+        $uv_poll_handle->stop;
+        $uv_poll_handle->close_safe;
       }, UV_C->UV_READABLE | UV_C->UV_WRITABLE);
       
       Sys::Socket->send($fd1, "hello", 5, 0);
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
       unless ($status_ref->[0] == 0) {
         return 0;
@@ -111,74 +106,39 @@ class TestCase::UV {
       }
     }
     
-    # close - Safetiness;
-    {
-      {
-        my $signal = UV::Handle::Signal->new;
-        $signal->close;
-      }
-
-      {
-        my $idle = UV::Handle::Idle->new;
-        $idle->close;
-      }
-
-      {
-        my $pipe = UV::Handle::Pipe->new;
-        $pipe->close;
-      }
-
-      {
-        my $tcp = UV::Handle::TCP->new;
-        $tcp->close;
-      }
-
-      {
-        my $async = UV::Handle::Async->new;
-        $async->close;
-      }
-
-      {
-        my $fs_event = UV::Handle::FsEvent->new;
-        $fs_event->close;
-      }
-
-      {
-        my $timer = UV::Handle::Timer->new;
-        $timer->close;
-      }
-
-      {
-        my $process = UV::Handle::Process->new;
-        $process->close;
-      }
-
-      {
-        my $poll = UV::Handle::Poll->new;
-        $poll->close;
-      }    
-    }
-    
     return 1;
   }
   
   static method timer : int () {
     
-    my $loop = UV::Loop->new;
+    my $uv_loop = UV::Loop->new;
     
-    my $timer = UV::Handle::Timer->new;
-    $loop->timer_init($timer);
+    my $uv_timer = UV::Handle::Timer->new;
+    $uv_loop->timer_init($uv_timer);
     
     my $called_count_ref = [0];
     
-    $timer->start([$called_count_ref : int[]] method : void ($timer_handle : UV::Handle::Timer) {
+    $uv_timer->start([$called_count_ref : int[]] method : void ($uv_timer_handle : UV::Handle::Timer) {
       $called_count_ref->[0]++;
-      $timer_handle->again;
-      $timer_handle->stop;
-      $timer_handle->close_safe;
+      $uv_timer_handle->again;
+      $uv_timer_handle->stop;
+      $uv_timer_handle->close_safe(method : void ($uv_handle : UV::Handle) {
+        unless ($uv_handle) {
+          die "\$uv_handle is not defined.";
+        }
+      });
+      
+      unless ($uv_timer_handle->close_cb) {
+        die "close_cb is not set";
+      }
     }, 10, 0);
     
-    $loop->run(UV_C->UV_RUN_DEFAULT);
+    $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    
+    if ($uv_timer->close_cb) {
+      diag;
+      return 0;
+    }
     
     unless ($called_count_ref->[0] == 1) {
       return 0;
@@ -189,20 +149,20 @@ class TestCase::UV {
   
   static method idle : int () {
     
-    my $loop = UV::Loop->new;
+    my $uv_loop = UV::Loop->new;
     
-    my $idle = UV::Handle::Idle->new;
-    $loop->idle_init($idle);
+    my $uv_idle = UV::Handle::Idle->new;
+    $uv_loop->idle_init($uv_idle);
     
     my $called_count_ref = [0];
     
-    $idle->start([$called_count_ref : int[]] method : void ($idle_handle : UV::Handle::Idle) {
+    $uv_idle->start([$called_count_ref : int[]] method : void ($uv_idle_handle : UV::Handle::Idle) {
       $called_count_ref->[0]++;
-      $idle_handle->stop;
-      $idle_handle->close_safe;
+      $uv_idle_handle->stop;
+      $uv_idle_handle->close_safe;
     });
     
-    $loop->run(UV_C->UV_RUN_DEFAULT);
+    $uv_loop->run(UV_C->UV_RUN_DEFAULT);
     
     unless ($called_count_ref->[0] == 1) {
       return 0;
@@ -213,31 +173,31 @@ class TestCase::UV {
   
   static method async : int () {
     
-    my $loop = UV::Loop->new;
+    my $uv_loop = UV::Loop->new;
     
-    my $async = UV::Handle::Async->new;
+    my $uv_async = UV::Handle::Async->new;
     
     my $called_count_ref = [0];
     
-    $loop->async_init($async, [$called_count_ref : int[]] method : void ($async_handle : UV::Handle::Async) {
+    $uv_loop->async_init($uv_async, [$called_count_ref : int[]] method : void ($uv_async_handle : UV::Handle::Async) {
       $called_count_ref->[0]++;
-      $async_handle->close_safe;
+      $uv_async_handle->close_safe;
     });
     
-    unless ($async->async_cb) {
+    unless ($uv_async->async_cb) {
       diag;
       return 0;
     }
     
-    $async->send;
+    $uv_async->send;
     
-    $loop->run(UV_C->UV_RUN_DEFAULT);
+    $uv_loop->run(UV_C->UV_RUN_DEFAULT);
     
     unless ($called_count_ref->[0] == 1) {
       return 0;
     }
     
-    if ($async->async_cb) {
+    if ($uv_async->async_cb) {
       diag;
       return 0;
     }
@@ -249,7 +209,7 @@ class TestCase::UV {
     
     # $fd2 -> $fd1
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
       my $fd1 = -1;
       my $fd2 = -1;
@@ -262,18 +222,18 @@ class TestCase::UV {
       });
       
       my $fd1_pipe = UV::Handle::Pipe->new;
-      $loop->pipe_init($fd1_pipe, 0);
+      $uv_loop->pipe_init($fd1_pipe, 0);
       $fd1_pipe->open(Sys::IO->dup($fd1));
       
       my $fd2_pipe = UV::Handle::Pipe->new;
-      $loop->pipe_init($fd2_pipe, 0);
+      $uv_loop->pipe_init($fd2_pipe, 0);
       $fd2_pipe->open(Sys::IO->dup($fd2));
       
       my $read_data = new_string_len 5;
       my $read_length_ref = [-1];
       my $status_ref = [-1];
       
-      my $read_cb = [$fd1_pipe : UV::Handle::Pipe, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $read_cb = [$fd1_pipe : UV::Handle::Pipe, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           my $copy_len = $nread > 5 ? 5 : (int)$nread;
           for (my $i = 0; $i < $copy_len; $i++) {
@@ -284,8 +244,8 @@ class TestCase::UV {
         else {
           $status_ref->[0] = (int)$nread;
         }
-        $stream->read_stop;
-        $stream->close_safe;
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
         $fd1_pipe->close_safe;
       };
       weaken $read_cb->{fd1_pipe};
@@ -297,7 +257,7 @@ class TestCase::UV {
         $fd2_pipe->close_safe;
       });
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
       unless ($read_length_ref->[0] == 5 && $read_data eq "hello") {
         return 0;
@@ -306,7 +266,7 @@ class TestCase::UV {
     
     # $fd1 -> $fd2
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
       my $fd1 = -1;
       my $fd2 = -1;
@@ -319,18 +279,18 @@ class TestCase::UV {
       });
       
       my $fd1_pipe = UV::Handle::Pipe->new;
-      $loop->pipe_init($fd1_pipe, 0);
+      $uv_loop->pipe_init($fd1_pipe, 0);
       $fd1_pipe->open(Sys::IO->dup($fd1));
       
       my $fd2_pipe = UV::Handle::Pipe->new;
-      $loop->pipe_init($fd2_pipe, 0);
+      $uv_loop->pipe_init($fd2_pipe, 0);
       $fd2_pipe->open(Sys::IO->dup($fd2));
       
       my $read_data = new_string_len 5;
       my $read_length_ref = [-1];
       my $status_ref = [-1];
       
-      my $read_cb = [$fd2_pipe : UV::Handle::Pipe, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $read_cb = [$fd2_pipe : UV::Handle::Pipe, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           my $copy_len = $nread > 5 ? 5 : (int)$nread;
           for (my $i = 0; $i < $copy_len; $i++) {
@@ -341,8 +301,8 @@ class TestCase::UV {
         else {
           $status_ref->[0] = (int)$nread;
         }
-        $stream->read_stop;
-        $stream->close_safe;
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
         $fd2_pipe->close_safe;
       };
       weaken $read_cb->{fd2_pipe};
@@ -354,7 +314,7 @@ class TestCase::UV {
         $fd1_pipe->close_safe;
       });
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
       unless ($read_length_ref->[0] == 5 && $read_data eq "hello") {
         return 0;
@@ -367,9 +327,9 @@ class TestCase::UV {
   static method spawn : int () {
     
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
-      my $process = UV::Handle::Process->new;
+      my $uv_process = UV::Handle::Process->new;
       
       my $exit_called_ref = [0];
       my $status_ref = [(long)-1];
@@ -379,16 +339,16 @@ class TestCase::UV {
       my $options = UV::ProcessOptions->new;
       $options->set_file("perl");
       $options->set_args(["perl", "-e", "print 'hello'"]);
-      $options->set_exit_cb([$exit_called_ref : , $status_ref : , $term_signal_ref : ] method : void ($process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
+      $options->set_exit_cb([$exit_called_ref : , $status_ref : , $term_signal_ref : ] method : void ($uv_process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
         $exit_called_ref->[0]++;
         $status_ref->[0] = $exit_status;
         $term_signal_ref->[0] = $term_signal;
-        $process_handle->close_safe;
+        $uv_process_handle->close_safe;
       });
       
-      $loop->spawn($process, $options);
+      $uv_loop->spawn($uv_process, $options);
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
       unless ($exit_called_ref->[0] == 1) {
         diag;
@@ -408,10 +368,10 @@ class TestCase::UV {
     
     # Pipe - Get stdout
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
       my $read_pipe = UV::Handle::Pipe->new;
-      $loop->pipe_init($read_pipe, 0);
+      $uv_loop->pipe_init($read_pipe, 0);
       
       my $container0 = UV::StdioContainer->new;
       $container0->set_flags(UV_C->UV_IGNORE);
@@ -422,14 +382,14 @@ class TestCase::UV {
       
       my $stdios = [$container0, $container1];
       
-      my $process = UV::Handle::Process->new;
+      my $uv_process = UV::Handle::Process->new;
       
       my $exit_called_ref = [0];
       my $status_ref = [(long)-1];
       my $read_data = new_string_len 10;
       my $read_length_ref = [-1];
       
-      my $read_cb = [$read_pipe : , $read_data : , $read_length_ref : ] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $read_cb = [$read_pipe : , $read_data : , $read_length_ref : ] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           my $copy_len = $nread > 10 ? 10 : (int)$nread;
           for (my $i = 0; $i < $copy_len; $i++) {
@@ -437,8 +397,8 @@ class TestCase::UV {
           }
           $read_length_ref->[0] = (int)$nread;
         }
-        $stream->read_stop;
-        $stream->close_safe;
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
         $read_pipe->close_safe;
       };
       weaken $read_cb->{read_pipe};
@@ -448,17 +408,17 @@ class TestCase::UV {
       $options->set_args(["perl", "-e", "print 'hello'"]);
       $options->set_stdios($stdios);
       
-      $options->set_exit_cb([$exit_called_ref : , $status_ref : ] method : void ($process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
+      $options->set_exit_cb([$exit_called_ref : , $status_ref : ] method : void ($uv_process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
         $exit_called_ref->[0]++;
         $status_ref->[0] = $exit_status;
-        $process_handle->close_safe;
+        $uv_process_handle->close_safe;
       });
       
-      $loop->spawn($process, $options);
+      $uv_loop->spawn($uv_process, $options);
       
       $read_pipe->read_start($read_data, 10, $read_cb);
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
       unless ($exit_called_ref->[0] == 1 && $status_ref->[0] == 0) {
         diag;
@@ -474,13 +434,13 @@ class TestCase::UV {
     
 # Pipe - stdout and stderr (without stdin)
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
       my $stdout_pipe = UV::Handle::Pipe->new;
-      $loop->pipe_init($stdout_pipe, 0);
+      $uv_loop->pipe_init($stdout_pipe, 0);
       
       my $stderr_pipe = UV::Handle::Pipe->new;
-      $loop->pipe_init($stderr_pipe, 0);
+      $uv_loop->pipe_init($stderr_pipe, 0);
       
       my $container0 = UV::StdioContainer->new;
       $container0->set_flags(UV_C->UV_IGNORE);
@@ -495,7 +455,7 @@ class TestCase::UV {
       
       my $stdios = [$container0, $container1, $container2];
       
-      my $process = UV::Handle::Process->new;
+      my $uv_process = UV::Handle::Process->new;
       
       my $exit_called_ref = [0];
       my $status_ref = [(long)-1];
@@ -503,7 +463,7 @@ class TestCase::UV {
       my $stdout_data = new_string_len 20;
       my $stdout_length_ref = [-1];
       
-      my $stdout_cb = [$stdout_pipe : , $stdout_data : , $stdout_length_ref : ] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $stdout_cb = [$stdout_pipe : , $stdout_data : , $stdout_length_ref : ] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           my $copy_len = $nread > 20 ? 20 : (int)$nread;
           for (my $i = 0; $i < $copy_len; $i++) {
@@ -511,8 +471,8 @@ class TestCase::UV {
           }
           $stdout_length_ref->[0] = (int)$nread;
         }
-        $stream->read_stop;
-        $stream->close_safe;
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
         $stdout_pipe->close_safe;
       };
       weaken $stdout_cb->{stdout_pipe};
@@ -520,7 +480,7 @@ class TestCase::UV {
       my $stderr_data = new_string_len 20;
       my $stderr_length_ref = [-1];
       
-      my $stderr_cb = [$stderr_pipe : , $stderr_data : , $stderr_length_ref : ] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $stderr_cb = [$stderr_pipe : , $stderr_data : , $stderr_length_ref : ] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           my $copy_len = $nread > 20 ? 20 : (int)$nread;
           for (my $i = 0; $i < $copy_len; $i++) {
@@ -528,8 +488,8 @@ class TestCase::UV {
           }
           $stderr_length_ref->[0] = (int)$nread;
         }
-        $stream->read_stop;
-        $stream->close_safe;
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
         $stderr_pipe->close_safe;
       };
       weaken $stderr_cb->{stderr_pipe};
@@ -539,18 +499,18 @@ class TestCase::UV {
       $options->set_args(["perl", "-e", q'print STDOUT "out:hello"; print STDERR "err:hello";']);
       $options->set_stdios($stdios);
       
-      $options->set_exit_cb([$exit_called_ref : , $status_ref : ] method : void ($process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
+      $options->set_exit_cb([$exit_called_ref : , $status_ref : ] method : void ($uv_process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
         $exit_called_ref->[0]++;
         $status_ref->[0] = $exit_status;
-        $process_handle->close_safe;
+        $uv_process_handle->close_safe;
       });
       
-      $loop->spawn($process, $options);
+      $uv_loop->spawn($uv_process, $options);
       
       $stdout_pipe->read_start($stdout_data, 20, $stdout_cb);
       $stderr_pipe->read_start($stderr_data, 20, $stderr_cb);
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
       unless ($exit_called_ref->[0] == 1 && $status_ref->[0] == 0) {
         return 0;
@@ -567,16 +527,16 @@ class TestCase::UV {
 
     # Pipe - Input, stdout, and stderr
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
       my $stdin_pipe = UV::Handle::Pipe->new;
-      $loop->pipe_init($stdin_pipe, 0);
+      $uv_loop->pipe_init($stdin_pipe, 0);
       
       my $stdout_pipe = UV::Handle::Pipe->new;
-      $loop->pipe_init($stdout_pipe, 0);
+      $uv_loop->pipe_init($stdout_pipe, 0);
       
       my $stderr_pipe = UV::Handle::Pipe->new;
-      $loop->pipe_init($stderr_pipe, 0);
+      $uv_loop->pipe_init($stderr_pipe, 0);
       
       my $container0 = UV::StdioContainer->new;
       $container0->set_flags(UV_C->UV_CREATE_PIPE | UV_C->UV_READABLE_PIPE);
@@ -592,7 +552,7 @@ class TestCase::UV {
       
       my $stdios = [$container0, $container1, $container2];
       
-      my $process = UV::Handle::Process->new;
+      my $uv_process = UV::Handle::Process->new;
       
       my $exit_called_ref = [0];
       my $status_ref = [(long)-1];
@@ -600,7 +560,7 @@ class TestCase::UV {
       my $stdout_data = new_string_len 20;
       my $stdout_length_ref = [-1];
       
-      my $stdout_cb = [$stdout_pipe : , $stdout_data : , $stdout_length_ref : ] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $stdout_cb = [$stdout_pipe : , $stdout_data : , $stdout_length_ref : ] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           my $copy_len = $nread > 20 ? 20 : (int)$nread;
           for (my $i = 0; $i < $copy_len; $i++) {
@@ -608,8 +568,8 @@ class TestCase::UV {
           }
           $stdout_length_ref->[0] = (int)$nread;
         }
-        $stream->read_stop;
-        $stream->close_safe;
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
         $stdout_pipe->close_safe;
       };
       weaken $stdout_cb->{stdout_pipe};
@@ -617,7 +577,7 @@ class TestCase::UV {
       my $stderr_data = new_string_len 20;
       my $stderr_length_ref = [-1];
       
-      my $stderr_cb = [$stderr_pipe : , $stderr_data : , $stderr_length_ref : ] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $stderr_cb = [$stderr_pipe : , $stderr_data : , $stderr_length_ref : ] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           my $copy_len = $nread > 20 ? 20 : (int)$nread;
           for (my $i = 0; $i < $copy_len; $i++) {
@@ -625,8 +585,8 @@ class TestCase::UV {
           }
           $stderr_length_ref->[0] = (int)$nread;
         }
-        $stream->read_stop;
-        $stream->close_safe;
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
         $stderr_pipe->close_safe;
       };
       weaken $stderr_cb->{stderr_pipe};
@@ -636,13 +596,13 @@ class TestCase::UV {
       $options->set_args(["perl", "-e", q'binmode STDOUT; binmode STDERR; my $in = <STDIN>; print STDOUT \'out:\' . $in; print STDERR \'err:\' . $in;']);
       $options->set_stdios($stdios);
       
-      $options->set_exit_cb([$exit_called_ref : , $status_ref : ] method : void ($process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
+      $options->set_exit_cb([$exit_called_ref : , $status_ref : ] method : void ($uv_process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
         $exit_called_ref->[0]++;
         $status_ref->[0] = $exit_status;
-        $process_handle->close_safe;
+        $uv_process_handle->close_safe;
       });
       
-      $loop->spawn($process, $options);
+      $uv_loop->spawn($uv_process, $options);
       
       $stdout_pipe->read_start($stdout_data, 20, $stdout_cb);
       $stderr_pipe->read_start($stderr_data, 20, $stderr_cb);
@@ -653,7 +613,7 @@ class TestCase::UV {
         $stdin_pipe->close_safe;
       });
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
       unless ($exit_called_ref->[0] == 1 && $status_ref->[0] == 0) {
         return 0;
@@ -670,10 +630,10 @@ class TestCase::UV {
     
     # Pipe - Custom FD 3 with syswrite
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
       my $pipe3 = UV::Handle::Pipe->new;
-      $loop->pipe_init($pipe3, 0);
+      $uv_loop->pipe_init($pipe3, 0);
       
       my $container0 = UV::StdioContainer->new;
       $container0->set_flags(UV_C->UV_IGNORE);
@@ -690,7 +650,7 @@ class TestCase::UV {
       
       my $stdios = [$container0, $container1, $container2, $container3];
       
-      my $process = UV::Handle::Process->new;
+      my $uv_process = UV::Handle::Process->new;
       
       my $exit_called_ref = [0];
       my $status_ref = [(long)-1];
@@ -698,7 +658,7 @@ class TestCase::UV {
       my $data = new_string_len 20;
       my $length_ref = [-1];
       
-      my $cb = [$pipe3 : UV::Handle::Pipe, $data : mutable string, $length_ref : ] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $cb = [$pipe3 : UV::Handle::Pipe, $data : mutable string, $length_ref : ] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           my $copy_len = $nread > 20 ? 20 : (int)$nread;
           for (my $i = 0; $i < $copy_len; $i++) {
@@ -706,8 +666,8 @@ class TestCase::UV {
           }
           $length_ref->[0] = (int)$nread;
         }
-        $stream->read_stop;
-        $stream->close_safe;
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
         $pipe3->close_safe;
       };
       weaken $cb->{pipe3};
@@ -717,17 +677,17 @@ class TestCase::UV {
       $options->set_args(["perl", "-e", q'open(my $fh, ">&=3") or die $!; syswrite($fh, "data:fd3");']);
       $options->set_stdios($stdios);
       
-      $options->set_exit_cb([$exit_called_ref : , $status_ref : ] method : void ($process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
+      $options->set_exit_cb([$exit_called_ref : , $status_ref : ] method : void ($uv_process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
         $exit_called_ref->[0]++;
         $status_ref->[0] = $exit_status;
-        $process_handle->close_safe;
+        $uv_process_handle->close_safe;
       });
       
-      $loop->spawn($process, $options);
+      $uv_loop->spawn($uv_process, $options);
       
       $pipe3->read_start($data, 20, $cb);
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
       unless ($exit_called_ref->[0] == 1 && $status_ref->[0] == 0) {
         return 0;
@@ -740,7 +700,7 @@ class TestCase::UV {
     
     # Pipe - forwarding
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
       my $fd1 = -1;
       my $fd2 = -1;
@@ -753,15 +713,15 @@ class TestCase::UV {
       });
       
       my $pipe_in = UV::Handle::Pipe->new;
-      $loop->pipe_init($pipe_in, 0);
+      $uv_loop->pipe_init($pipe_in, 0);
       $pipe_in->open(Sys::IO->dup($fd1));
       
       my $pipe_out = UV::Handle::Pipe->new;
-      $loop->pipe_init($pipe_out, 0);
+      $uv_loop->pipe_init($pipe_out, 0);
       $pipe_out->open(Sys::IO->dup($fd2));
       
       my $read_pipe = UV::Handle::Pipe->new;
-      $loop->pipe_init($read_pipe, 0);
+      $uv_loop->pipe_init($read_pipe, 0);
       
       my $container0 = UV::StdioContainer->new;
       $container0->set_flags(UV_C->UV_IGNORE);
@@ -772,7 +732,7 @@ class TestCase::UV {
       
       my $stdios = [$container0, $container1];
       
-      my $process = UV::Handle::Process->new;
+      my $uv_process = UV::Handle::Process->new;
       
       my $exit_called_ref = [0];
       my $status_ref = [(long)-1];
@@ -781,7 +741,7 @@ class TestCase::UV {
       my $pair_read_data = new_string_len 10;
       my $pair_read_length_ref = [-1];
       
-      my $pair_read_cb = [$pipe_out : , $pair_read_data : , $pair_read_length_ref : ] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $pair_read_cb = [$pipe_out : , $pair_read_data : , $pair_read_length_ref : ] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           my $copy_len = $nread > 10 ? 10 : (int)$nread;
           for (my $i = 0; $i < $copy_len; $i++) {
@@ -789,8 +749,8 @@ class TestCase::UV {
           }
           $pair_read_length_ref->[0] = (int)$nread;
         }
-        $stream->read_stop;
-        $stream->close_safe;
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
         $pipe_out->close_safe;
       };
       weaken $pair_read_cb->{pipe_out};
@@ -798,7 +758,7 @@ class TestCase::UV {
       # Hold write request reference to prevent premature GC/destruction
       my $write_req_ref = [(UV::Request::Write)undef];
       
-      my $read_cb = [$read_pipe : UV::Handle::Pipe, $pipe_in : UV::Handle::Pipe, $pipe_out : UV::Handle::Pipe, $pair_read_data : mutable string, $pair_read_length_ref : int[], $pair_read_cb : UV::Callback::Read, $write_req_ref : ] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $read_cb = [$read_pipe : UV::Handle::Pipe, $pipe_in : UV::Handle::Pipe, $pipe_out : UV::Handle::Pipe, $pair_read_data : mutable string, $pair_read_length_ref : int[], $pair_read_cb : UV::Callback::Read, $write_req_ref : ] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           $pipe_out->read_start($pair_read_data, 10, $pair_read_cb);
           
@@ -811,8 +771,8 @@ class TestCase::UV {
           });
         }
         else {
-          $stream->read_stop;
-          $stream->close_safe;
+          $uv_stream->read_stop;
+          $uv_stream->close_safe;
           $read_pipe->close_safe;
         }
       };
@@ -826,17 +786,17 @@ class TestCase::UV {
       $options->set_args(["perl", "-e", "print 'hello'"]);
       $options->set_stdios($stdios);
       
-      $options->set_exit_cb([$exit_called_ref : , $status_ref : ] method : void ($process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
+      $options->set_exit_cb([$exit_called_ref : , $status_ref : ] method : void ($uv_process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
         $exit_called_ref->[0]++;
         $status_ref->[0] = $exit_status;
-        $process_handle->close_safe;
+        $uv_process_handle->close_safe;
       });
       
-      $loop->spawn($process, $options);
+      $uv_loop->spawn($uv_process, $options);
       
       $read_pipe->read_start($read_data, 10, $read_cb);
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
       unless ($exit_called_ref->[0] == 1 && $status_ref->[0] == 0) {
         diag;
@@ -852,10 +812,10 @@ class TestCase::UV {
     
     # env
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
       my $read_pipe = UV::Handle::Pipe->new;
-      $loop->pipe_init($read_pipe, 0);
+      $uv_loop->pipe_init($read_pipe, 0);
       
       my $container0 = UV::StdioContainer->new;
       $container0->set_flags(UV_C->UV_IGNORE);
@@ -866,14 +826,14 @@ class TestCase::UV {
       
       my $stdios = [$container0, $container1];
       
-      my $process = UV::Handle::Process->new;
+      my $uv_process = UV::Handle::Process->new;
       
       my $exit_called_ref = [0];
       my $status_ref = [(long)-1];
       my $read_data = new_string_len 20;
       my $read_length_ref = [-1];
       
-      my $read_cb = [$read_pipe : , $read_data : , $read_length_ref : ] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $read_cb = [$read_pipe : , $read_data : , $read_length_ref : ] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           my $copy_len = $nread > 20 ? 20 : (int)$nread;
           for (my $i = 0; $i < $copy_len; $i++) {
@@ -881,8 +841,8 @@ class TestCase::UV {
           }
           $read_length_ref->[0] = (int)$nread;
         }
-        $stream->read_stop;
-        $stream->close_safe;
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
         $read_pipe->close_safe;
       };
       weaken $read_cb->{read_pipe};
@@ -893,17 +853,17 @@ class TestCase::UV {
       $options->set_env(["SPVM_UV_TEST_VAL=hello_env"]);
       $options->set_stdios($stdios);
       
-      $options->set_exit_cb([$exit_called_ref : , $status_ref : ] method : void ($process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
+      $options->set_exit_cb([$exit_called_ref : , $status_ref : ] method : void ($uv_process_handle : UV::Handle::Process, $exit_status : long, $term_signal : int) {
         $exit_called_ref->[0]++;
         $status_ref->[0] = $exit_status;
-        $process_handle->close_safe;
+        $uv_process_handle->close_safe;
       });
       
-      $loop->spawn($process, $options);
+      $uv_loop->spawn($uv_process, $options);
       
       $read_pipe->read_start($read_data, 20, $read_cb);
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
       unless ($exit_called_ref->[0] == 1 && $status_ref->[0] == 0) {
         diag;
@@ -928,25 +888,25 @@ class TestCase::UV {
     else {
       # SIGINT
       {
-        my $loop = UV::Loop->new;
+        my $uv_loop = UV::Loop->new;
         
-        my $signal = UV::Handle::Signal->new;
-        $loop->signal_init($signal);
+        my $uv_signal = UV::Handle::Signal->new;
+        $uv_loop->signal_init($uv_signal);
         
         my $called_count_ref = [0];
         my $received_signum_ref = [-1];
         
-        $signal->start([$called_count_ref : int[], $received_signum_ref : int[]] method : void ($signal_handle : UV::Handle::Signal, $signum : int) {
+        $uv_signal->start([$called_count_ref : int[], $received_signum_ref : int[]] method : void ($uv_signal_handle : UV::Handle::Signal, $signum : int) {
           $called_count_ref->[0]++;
           $received_signum_ref->[0] = $signum;
-          $signal_handle->stop;
-          $signal_handle->close_safe;
+          $uv_signal_handle->stop;
+          $uv_signal_handle->close_safe;
         }, SIGNAL_C->SIGINT);
         
         # Send SIGINT to self
         Sys::Signal->raise(SIGNAL_C->SIGINT);
         
-        $loop->run(UV_C->UV_RUN_DEFAULT);
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
         
         unless ($called_count_ref->[0] == 1) {
           return 0;
@@ -959,25 +919,25 @@ class TestCase::UV {
       
       # SIGTERM
       {
-        my $loop = UV::Loop->new;
+        my $uv_loop = UV::Loop->new;
         
-        my $signal = UV::Handle::Signal->new;
-        $loop->signal_init($signal);
+        my $uv_signal = UV::Handle::Signal->new;
+        $uv_loop->signal_init($uv_signal);
         
         my $called_count_ref = [0];
         my $received_signum_ref = [-1];
         
-        $signal->start([$called_count_ref : int[], $received_signum_ref : int[]] method : void ($signal_handle : UV::Handle::Signal, $signum : int) {
+        $uv_signal->start([$called_count_ref : int[], $received_signum_ref : int[]] method : void ($uv_signal_handle : UV::Handle::Signal, $signum : int) {
           $called_count_ref->[0]++;
           $received_signum_ref->[0] = $signum;
-          $signal_handle->stop;
-          $signal_handle->close_safe;
+          $uv_signal_handle->stop;
+          $uv_signal_handle->close_safe;
         }, SIGNAL_C->SIGTERM);
         
         # Send SIGTERM to self
         Sys::Signal->raise(SIGNAL_C->SIGTERM);
         
-        $loop->run(UV_C->UV_RUN_DEFAULT);
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
         
         unless ($called_count_ref->[0] == 1) {
           return 0;
@@ -990,25 +950,25 @@ class TestCase::UV {
       
       # SIGHUP
       {
-        my $loop = UV::Loop->new;
+        my $uv_loop = UV::Loop->new;
         
-        my $signal = UV::Handle::Signal->new;
-        $loop->signal_init($signal);
+        my $uv_signal = UV::Handle::Signal->new;
+        $uv_loop->signal_init($uv_signal);
         
         my $called_count_ref = [0];
         my $received_signum_ref = [-1];
         
-        $signal->start([$called_count_ref : int[], $received_signum_ref : int[]] method : void ($signal_handle : UV::Handle::Signal, $signum : int) {
+        $uv_signal->start([$called_count_ref : int[], $received_signum_ref : int[]] method : void ($uv_signal_handle : UV::Handle::Signal, $signum : int) {
           $called_count_ref->[0]++;
           $received_signum_ref->[0] = $signum;
-          $signal_handle->stop;
-          $signal_handle->close_safe;
+          $uv_signal_handle->stop;
+          $uv_signal_handle->close_safe;
         }, SIGNAL_C->SIGHUP);
         
         # Send SIGHUP to self
         Sys::Signal->raise(SIGNAL_C->SIGHUP);
         
-        $loop->run(UV_C->UV_RUN_DEFAULT);
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
         
         unless ($called_count_ref->[0] == 1) {
           return 0;
@@ -1021,25 +981,25 @@ class TestCase::UV {
 
       # SIGWINCH
       {
-        my $loop = UV::Loop->new;
+        my $uv_loop = UV::Loop->new;
         
-        my $signal = UV::Handle::Signal->new;
-        $loop->signal_init($signal);
+        my $uv_signal = UV::Handle::Signal->new;
+        $uv_loop->signal_init($uv_signal);
         
         my $called_count_ref = [0];
         my $received_signum_ref = [-1];
         
-        $signal->start([$called_count_ref : int[], $received_signum_ref : int[]] method : void ($signal_handle : UV::Handle::Signal, $signum : int) {
+        $uv_signal->start([$called_count_ref : int[], $received_signum_ref : int[]] method : void ($uv_signal_handle : UV::Handle::Signal, $signum : int) {
           $called_count_ref->[0]++;
           $received_signum_ref->[0] = $signum;
-          $signal_handle->stop;
-          $signal_handle->close_safe;
+          $uv_signal_handle->stop;
+          $uv_signal_handle->close_safe;
         }, SIGNAL_C->SIGWINCH);
         
         # Send SIGWINCH to self
         Sys::Signal->raise(SIGNAL_C->SIGWINCH);
         
-        $loop->run(UV_C->UV_RUN_DEFAULT);
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
         
         unless ($called_count_ref->[0] == 1) {
           return 0;
@@ -1056,10 +1016,10 @@ class TestCase::UV {
   
   static method fs_event : int ($temp_dir : string) {
     
-    my $loop = UV::Loop->new;
+    my $uv_loop = UV::Loop->new;
     
-    my $fs_event = UV::Handle::FsEvent->new;
-    $loop->fs_event_init($fs_event);
+    my $uv_fs_event = UV::Handle::FsEvent->new;
+    $uv_loop->fs_event_init($uv_fs_event);
     
     my $called_count_ref = [0];
     my $filename_ref = [(string)undef];
@@ -1068,13 +1028,13 @@ class TestCase::UV {
     
     my $target_file = $temp_dir . "/test_fs_event.txt";
     
-    $fs_event->start([$called_count_ref : int[], $filename_ref : string[], $events_ref : int[], $status_ref : int[]] method : void ($fs_event_handle : UV::Handle::FsEvent, $filename : string, $events : int, $status : int) {
+    $uv_fs_event->start([$called_count_ref : int[], $filename_ref : string[], $events_ref : int[], $status_ref : int[]] method : void ($uv_fs_event_handle : UV::Handle::FsEvent, $filename : string, $events : int, $status : int) {
       $called_count_ref->[0]++;
       $filename_ref->[0] = $filename;
       $events_ref->[0] = $events;
       $status_ref->[0] = $status;
-      $fs_event_handle->stop;
-      $fs_event_handle->close_safe;
+      $uv_fs_event_handle->stop;
+      $uv_fs_event_handle->close_safe;
     }, $temp_dir, 0);
     
     {
@@ -1084,7 +1044,7 @@ class TestCase::UV {
       Sys->close($fh);
     }
     
-    $loop->run(UV_C->UV_RUN_DEFAULT);
+    $uv_loop->run(UV_C->UV_RUN_DEFAULT);
     
     Sys->unlink($target_file);
     
@@ -1101,21 +1061,21 @@ class TestCase::UV {
 
   static method fs_event_constants : int ($temp_dir : string) {
     
-    my $loop = UV::Loop->new;
+    my $uv_loop = UV::Loop->new;
     
-    my $fs_event = UV::Handle::FsEvent->new;
-    $loop->fs_event_init($fs_event);
+    my $uv_fs_event = UV::Handle::FsEvent->new;
+    $uv_loop->fs_event_init($uv_fs_event);
     
     my $called_count_ref = [0];
     my $events_ref = [0];
     
     my $target_file = $temp_dir . "/test_fs_event_const.txt";
     
-    $fs_event->start([$called_count_ref : int[], $events_ref : int[]] method : void ($fs_event_handle : UV::Handle::FsEvent, $filename : string, $events : int, $status : int) {
+    $uv_fs_event->start([$called_count_ref : int[], $events_ref : int[]] method : void ($uv_fs_event_handle : UV::Handle::FsEvent, $filename : string, $events : int, $status : int) {
       $called_count_ref->[0]++;
       $events_ref->[0] = $events;
-      $fs_event_handle->stop;
-      $fs_event_handle->close_safe;
+      $uv_fs_event_handle->stop;
+      $uv_fs_event_handle->close_safe;
     }, $temp_dir, 0);
     
     {
@@ -1125,7 +1085,7 @@ class TestCase::UV {
       Sys->close($fh);
     }
     
-    $loop->run(UV_C->UV_RUN_DEFAULT);
+    $uv_loop->run(UV_C->UV_RUN_DEFAULT);
     
     Sys->unlink($target_file);
     
@@ -1147,7 +1107,7 @@ class TestCase::UV {
     
     # $fd2 -> $fd1
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
       my $fd1 = -1;
       my $fd2 = -1;
@@ -1162,18 +1122,18 @@ class TestCase::UV {
       Sys::Socket::Util->set_blocking($fd2, 0);
       
       my $fd1_tcp = UV::Handle::TCP->new;
-      $loop->tcp_init($fd1_tcp);
+      $uv_loop->tcp_init($fd1_tcp);
       $fd1_tcp->open(Sys::IO->dup($fd1));
       
       my $fd2_tcp = UV::Handle::TCP->new;
-      $loop->tcp_init($fd2_tcp);
+      $uv_loop->tcp_init($fd2_tcp);
       $fd2_tcp->open(Sys::IO->dup($fd2));
       
       my $read_data = new_string_len 5;
       my $read_length_ref = [-1];
       my $status_ref = [-1];
       
-      my $read_cb = [$fd1_tcp : UV::Handle::TCP, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $read_cb = [$fd1_tcp : UV::Handle::TCP, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           my $copy_len = $nread > 5 ? 5 : (int)$nread;
           for (my $i = 0; $i < $copy_len; $i++) {
@@ -1184,8 +1144,8 @@ class TestCase::UV {
         else {
           $status_ref->[0] = (int)$nread;
         }
-        $stream->read_stop;
-        $stream->close_safe;
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
         $fd1_tcp->close_safe;
       };
       weaken $read_cb->{fd1_tcp};
@@ -1197,7 +1157,7 @@ class TestCase::UV {
         $fd2_tcp->close_safe;
       });
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
       unless ($read_length_ref->[0] == 5 && $read_data eq "hello") {
         return 0;
@@ -1206,7 +1166,7 @@ class TestCase::UV {
     
     # $fd1 -> $fd2
     {
-      my $loop = UV::Loop->new;
+      my $uv_loop = UV::Loop->new;
       
       my $fd1 = -1;
       my $fd2 = -1;
@@ -1221,18 +1181,18 @@ class TestCase::UV {
       Sys::Socket::Util->set_blocking($fd2, 0);
       
       my $fd1_tcp = UV::Handle::TCP->new;
-      $loop->tcp_init($fd1_tcp);
+      $uv_loop->tcp_init($fd1_tcp);
       $fd1_tcp->open(Sys::IO->dup($fd1));
       
       my $fd2_tcp = UV::Handle::TCP->new;
-      $loop->tcp_init($fd2_tcp);
+      $uv_loop->tcp_init($fd2_tcp);
       $fd2_tcp->open(Sys::IO->dup($fd2));
       
       my $read_data = new_string_len 5;
       my $read_length_ref = [-1];
       my $status_ref = [-1];
       
-      my $read_cb = [$fd2_tcp : UV::Handle::TCP, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($stream : UV::Handle::Stream, $nread : int, $buf : string) {
+      my $read_cb = [$fd2_tcp : UV::Handle::TCP, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
         if ($nread > 0) {
           my $copy_len = $nread > 5 ? 5 : (int)$nread;
           for (my $i = 0; $i < $copy_len; $i++) {
@@ -1243,8 +1203,8 @@ class TestCase::UV {
         else {
           $status_ref->[0] = (int)$nread;
         }
-        $stream->read_stop;
-        $stream->close_safe;
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
         $fd2_tcp->close_safe;
       };
       weaken $read_cb->{fd2_tcp};
@@ -1256,7 +1216,7 @@ class TestCase::UV {
         $fd1_tcp->close_safe;
       });
       
-      $loop->run(UV_C->UV_RUN_DEFAULT);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
       
       unless ($read_length_ref->[0] == 5 && $read_data eq "hello") {
         return 0;
@@ -1266,4 +1226,130 @@ class TestCase::UV {
     return 1;
   }
   
+  static method close : int () {
+    
+    # close - Safetiness;
+    {
+      {
+        my $uv_signal = UV::Handle::Signal->new;
+        $uv_signal->close;
+      }
+
+      {
+        my $uv_idle = UV::Handle::Idle->new;
+        $uv_idle->close;
+      }
+
+      {
+        my $pipe = UV::Handle::Pipe->new;
+        $pipe->close;
+      }
+
+      {
+        my $tcp = UV::Handle::TCP->new;
+        $tcp->close;
+      }
+
+      {
+        my $uv_async = UV::Handle::Async->new;
+        $uv_async->close;
+      }
+
+      {
+        my $uv_fs_event = UV::Handle::FsEvent->new;
+        $uv_fs_event->close;
+      }
+
+      {
+        my $uv_timer = UV::Handle::Timer->new;
+        $uv_timer->close;
+      }
+
+      {
+        my $uv_process = UV::Handle::Process->new;
+        $uv_process->close;
+      }
+
+      {
+        my $uv_poll = UV::Handle::Poll->new;
+        $uv_poll->close;
+      }
+      
+      # close_cb capturing handle across loop run and close
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_timer = UV::Handle::Timer->new;
+        $uv_loop->timer_init($uv_timer);
+        
+        my $called = [0];
+        # Capture handle in close_cb to test reference lifetime
+        my $close_cb = [$uv_timer : , $called : ] method : void ($handle : UV::Handle) {
+          $called->[0]++;
+        };
+        $uv_timer->close($close_cb);
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        unless ($called->[0] == 1) {
+          diag;
+          return 0;
+        }
+        
+        $uv_timer->close;
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+      }
+      
+      # Re-entrant close inside close_cb
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_idle = UV::Handle::Idle->new;
+        $uv_loop->idle_init($uv_idle);
+        
+        my $reenter_count = [0];
+        # Call close again inside close_cb
+        my $close_cb = [$uv_idle : , $reenter_count : ] method : void ($handle : UV::Handle) {
+          $reenter_count->[0]++;
+          if ($reenter_count->[0] == 1) {
+            $uv_idle->close;
+          }
+        };
+        $uv_idle->close($close_cb);
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        unless ($reenter_count->[0] == 1) {
+          diag;
+          return 0;
+        }
+        
+      }
+      
+      # close_cb exists right after close and becomes undef after run
+      {
+        my $uv_loop = UV::Loop->new;
+        my $uv_timer = UV::Handle::Timer->new;
+        $uv_loop->timer_init($uv_timer);
+        
+        my $close_cb = method : void ($handle : UV::Handle) {
+          
+        };
+        $uv_timer->close($close_cb);
+        
+        # Before loop runs, close_cb is still set
+        unless ($uv_timer->close_cb) {
+          diag;
+          return 0;
+        }
+        
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        # After loop runs, close_cb is cleared to undef
+        if ($uv_timer->close_cb) {
+          diag;
+          return 0;
+        }
+      }
+    }
+    
+    return 1;
+  }
+
 }

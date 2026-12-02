@@ -113,7 +113,7 @@ sub t_deps {
 		my %mod;
 
 		require Liveman;
-		$mod{$_}++ for _used_mod($Liveman::TEST_HEAD);
+		$mod{$_}++ for _used_mod(Liveman->new->test_head);
 	
 		for my $md ($self->md) {
 			open my $f, '<', $md or die "Can't open $md: $!";

@@ -9,7 +9,7 @@ use Google::Cloud::Backupdr::Logging::V1::Eventlog;
 use Google::Cloud::Backupdr::Logging::V1::Reportlog;
 use Google::Cloud::Backupdr::Logging::V1::BdrLog;
 
-our $VERSION = '0.06';
+our $VERSION = '0.061';
 1; # End of Google::Cloud::Backupdr::Logging::V1
 
 __END__

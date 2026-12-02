@@ -947,22 +947,6 @@ EOF
 # === Service Client: Google::Cloud::Visionai::V1::StreamsService::StreamsServiceClient ===
 package Google::Cloud::Visionai::V1::StreamsService::StreamsServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Visionai::V1::StreamsService::StreamsServiceClient
-
-Client stub representing the remote C<StreamsService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<visionai.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1312,11 +1296,147 @@ Google::Cloud::Visionai::V1::StreamsService - Compiled Protocol Buffers messages
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Visionai::V1::StreamsService::StreamsServiceClient->new();
+    my $resp   = $client->list_clusters($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/visionai/v1/streams_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Visionai::V1::StreamsService::StreamsServiceClient
+
+gRPC client stub for C<google.cloud.visionai.v1.StreamsService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Visionai::V1::StreamsService::StreamsServiceClient->new(
+        target      => 'visionai.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_clusters>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.ListClusters>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::ListClustersRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamsService::ListClustersResponse> object.
+
+=item * B<get_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.GetCluster>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::GetClusterRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::Common::Cluster> object.
+
+=item * B<create_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.CreateCluster>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::CreateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.UpdateCluster>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::UpdateClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_cluster>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.DeleteCluster>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::DeleteClusterRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_streams>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.ListStreams>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::ListStreamsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamsService::ListStreamsResponse> object.
+
+=item * B<get_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.GetStream>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::GetStreamRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamsResources::Stream> object.
+
+=item * B<create_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.CreateStream>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::CreateStreamRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.UpdateStream>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::UpdateStreamRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_stream>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.DeleteStream>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::DeleteStreamRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_stream_thumbnail>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.GetStreamThumbnail>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::GetStreamThumbnailRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_stream_hls_token>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.GenerateStreamHlsToken>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::GenerateStreamHlsTokenRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamsService::GenerateStreamHlsTokenResponse> object.
+
+=item * B<list_events>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.ListEvents>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::ListEventsRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamsService::ListEventsResponse> object.
+
+=item * B<get_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.GetEvent>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::GetEventRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamsResources::Event> object.
+
+=item * B<create_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.CreateEvent>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::CreateEventRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.UpdateEvent>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::UpdateEventRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_event>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.DeleteEvent>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::DeleteEventRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_series>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.ListSeries>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::ListSeriesRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamsService::ListSeriesResponse> object.
+
+=item * B<get_series>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.GetSeries>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::GetSeriesRequest> object (or hashref) and returns a C<Google::Cloud::Visionai::V1::StreamsResources::Series> object.
+
+=item * B<create_series>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.CreateSeries>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::CreateSeriesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_series>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.UpdateSeries>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::UpdateSeriesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_series>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.DeleteSeries>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::DeleteSeriesRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<materialize_channel>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.visionai.v1.StreamsService.MaterializeChannel>.
+Accepts a C<Google::Cloud::Visionai::V1::StreamsService::MaterializeChannelRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

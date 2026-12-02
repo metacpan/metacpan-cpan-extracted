@@ -288,7 +288,17 @@ EOF
     # Field: condition Type: 9 ()
     # Field: actions Type: 11 (.google.cloud.contentwarehouse.v1.Action)
 
-# Enum: Rule::TriggerType
+# Enum: Google::Cloud::Contentwarehouse::V1::RuleEngine::Rule::TriggerType
+{
+    package Google::Cloud::Contentwarehouse::V1::RuleEngine::Rule::TriggerType;
+    use constant {
+        UNKNOWN => 0,
+        ON_CREATE => 1,
+        ON_UPDATE => 4,
+        ON_CREATE_LINK => 7,
+        ON_DELETE_LINK => 8,
+    };
+}
 our $Rule_UNKNOWN = 0;
 our $Rule_ON_CREATE = 1;
 our $Rule_ON_UPDATE = 4;
@@ -311,7 +321,16 @@ our $Rule_ON_DELETE_LINK = 8;
     # Field: operation_type Type: 14 (.google.cloud.contentwarehouse.v1.AccessControlAction.OperationType)
     # Field: policy Type: 11 (.google.iam.v1.Policy)
 
-# Enum: AccessControlAction::OperationType
+# Enum: Google::Cloud::Contentwarehouse::V1::RuleEngine::AccessControlAction::OperationType
+{
+    package Google::Cloud::Contentwarehouse::V1::RuleEngine::AccessControlAction::OperationType;
+    use constant {
+        UNKNOWN => 0,
+        ADD_POLICY_BINDING => 1,
+        REMOVE_POLICY_BINDING => 2,
+        REPLACE_POLICY_BINDING => 3,
+    };
+}
 our $AccessControlAction_UNKNOWN = 0;
 our $AccessControlAction_ADD_POLICY_BINDING = 1;
 our $AccessControlAction_REMOVE_POLICY_BINDING = 2;
@@ -375,7 +394,17 @@ our $AccessControlAction_REPLACE_POLICY_BINDING = 3;
     # Field: action_state Type: 14 (.google.cloud.contentwarehouse.v1.ActionOutput.State)
     # Field: output_message Type: 9 ()
 
-# Enum: ActionOutput::State
+# Enum: Google::Cloud::Contentwarehouse::V1::RuleEngine::ActionOutput::State
+{
+    package Google::Cloud::Contentwarehouse::V1::RuleEngine::ActionOutput::State;
+    use constant {
+        UNKNOWN => 0,
+        ACTION_SUCCEEDED => 1,
+        ACTION_FAILED => 2,
+        ACTION_TIMED_OUT => 3,
+        ACTION_PENDING => 4,
+    };
+}
 our $ActionOutput_UNKNOWN = 0;
 our $ActionOutput_ACTION_SUCCEEDED = 1;
 our $ActionOutput_ACTION_FAILED = 2;
@@ -507,19 +536,21 @@ List of actions that are executed when the rule is satisfied.
 
 =back
 
-=head3 Enum: Rule::TriggerType
+=head3 Enum: Google::Cloud::Contentwarehouse::V1::RuleEngine::Rule::TriggerType
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::RuleEngine::Rule::TriggerType> (e.g. C<Google::Cloud::Contentwarehouse::V1::RuleEngine::Rule::TriggerType::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::Rule::TriggerType::UNKNOWN> => C<0>
 
-=item * C<ON_CREATE> => C<1>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::Rule::TriggerType::ON_CREATE> => C<1>
 
-=item * C<ON_UPDATE> => C<4>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::Rule::TriggerType::ON_UPDATE> => C<4>
 
-=item * C<ON_CREATE_LINK> => C<7>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::Rule::TriggerType::ON_CREATE_LINK> => C<7>
 
-=item * C<ON_DELETE_LINK> => C<8>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::Rule::TriggerType::ON_DELETE_LINK> => C<8>
 
 =back
 
@@ -610,17 +641,19 @@ replaced based on the type of the operation. the policy is limited to a few
 
 =back
 
-=head3 Enum: AccessControlAction::OperationType
+=head3 Enum: Google::Cloud::Contentwarehouse::V1::RuleEngine::AccessControlAction::OperationType
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::RuleEngine::AccessControlAction::OperationType> (e.g. C<Google::Cloud::Contentwarehouse::V1::RuleEngine::AccessControlAction::OperationType::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::AccessControlAction::OperationType::UNKNOWN> => C<0>
 
-=item * C<ADD_POLICY_BINDING> => C<1>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::AccessControlAction::OperationType::ADD_POLICY_BINDING> => C<1>
 
-=item * C<REMOVE_POLICY_BINDING> => C<2>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::AccessControlAction::OperationType::REMOVE_POLICY_BINDING> => C<2>
 
-=item * C<REPLACE_POLICY_BINDING> => C<3>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::AccessControlAction::OperationType::REPLACE_POLICY_BINDING> => C<3>
 
 =back
 
@@ -916,19 +949,21 @@ Action execution output message.
 
 =back
 
-=head3 Enum: ActionOutput::State
+=head3 Enum: Google::Cloud::Contentwarehouse::V1::RuleEngine::ActionOutput::State
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::RuleEngine::ActionOutput::State> (e.g. C<Google::Cloud::Contentwarehouse::V1::RuleEngine::ActionOutput::State::UNKNOWN>).
 
 =over 4
 
-=item * C<UNKNOWN> => C<0>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::ActionOutput::State::UNKNOWN> => C<0>
 
-=item * C<ACTION_SUCCEEDED> => C<1>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::ActionOutput::State::ACTION_SUCCEEDED> => C<1>
 
-=item * C<ACTION_FAILED> => C<2>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::ActionOutput::State::ACTION_FAILED> => C<2>
 
-=item * C<ACTION_TIMED_OUT> => C<3>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::ActionOutput::State::ACTION_TIMED_OUT> => C<3>
 
-=item * C<ACTION_PENDING> => C<4>
+=item * C<Google::Cloud::Contentwarehouse::V1::RuleEngine::ActionOutput::State::ACTION_PENDING> => C<4>
 
 =back
 

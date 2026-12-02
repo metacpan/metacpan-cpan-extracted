@@ -323,6 +323,28 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Notebooks::V2::GceSetup::DiskEncryption ===
+{
+    package Google::Cloud::Notebooks::V2::GceSetup::DiskEncryption;
+    use constant {
+        DISK_ENCRYPTION_UNSPECIFIED => 0,
+        GMEK => 1,
+        CMEK => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Notebooks::V2::GceSetup::DiskType ===
+{
+    package Google::Cloud::Notebooks::V2::GceSetup::DiskType;
+    use constant {
+        DISK_TYPE_UNSPECIFIED => 0,
+        PD_STANDARD => 1,
+        PD_SSD => 2,
+        PD_BALANCED => 3,
+        PD_EXTREME => 4,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Notebooks::V2::GceSetup::NetworkInterface ===
@@ -331,7 +353,15 @@ EOF
     # Field: subnet Type: 9 ()
     # Field: nic_type Type: 14 (.google.cloud.notebooks.v2.NetworkInterface.NicType)
 
-# Enum: NetworkInterface::NicType
+# Enum: Google::Cloud::Notebooks::V2::GceSetup::NetworkInterface::NicType
+{
+    package Google::Cloud::Notebooks::V2::GceSetup::NetworkInterface::NicType;
+    use constant {
+        NIC_TYPE_UNSPECIFIED => 0,
+        VIRTIO_NET => 1,
+        GVNIC => 2,
+    };
+}
 our $NetworkInterface_NIC_TYPE_UNSPECIFIED = 0;
 our $NetworkInterface_VIRTIO_NET = 1;
 our $NetworkInterface_GVNIC = 2;
@@ -352,7 +382,23 @@ our $NetworkInterface_GVNIC = 2;
     # Field: type Type: 14 (.google.cloud.notebooks.v2.AcceleratorConfig.AcceleratorType)
     # Field: core_count Type: 3 ()
 
-# Enum: AcceleratorConfig::AcceleratorType
+# Enum: Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType
+{
+    package Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType;
+    use constant {
+        ACCELERATOR_TYPE_UNSPECIFIED => 0,
+        NVIDIA_TESLA_P100 => 2,
+        NVIDIA_TESLA_V100 => 3,
+        NVIDIA_TESLA_P4 => 4,
+        NVIDIA_TESLA_T4 => 5,
+        NVIDIA_TESLA_A100 => 11,
+        NVIDIA_A100_80GB => 12,
+        NVIDIA_L4 => 13,
+        NVIDIA_TESLA_T4_VWS => 8,
+        NVIDIA_TESLA_P100_VWS => 9,
+        NVIDIA_TESLA_P4_VWS => 10,
+    };
+}
 our $AcceleratorConfig_ACCELERATOR_TYPE_UNSPECIFIED = 0;
 our $AcceleratorConfig_NVIDIA_TESLA_P100 = 2;
 our $AcceleratorConfig_NVIDIA_TESLA_V100 = 3;
@@ -448,6 +494,40 @@ Auto-generated L<Protobuf> message classes compiled from C<google/cloud/notebook
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
 
+=head1 ENUMS
+
+=head2 Google::Cloud::Notebooks::V2::GceSetup::DiskEncryption
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V2::GceSetup::DiskEncryption> (e.g. C<Google::Cloud::Notebooks::V2::GceSetup::DiskEncryption::DISK_ENCRYPTION_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::DiskEncryption::DISK_ENCRYPTION_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::DiskEncryption::GMEK> => C<1>
+
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::DiskEncryption::CMEK> => C<2>
+
+=back
+
+=head2 Google::Cloud::Notebooks::V2::GceSetup::DiskType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V2::GceSetup::DiskType> (e.g. C<Google::Cloud::Notebooks::V2::GceSetup::DiskType::DISK_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::DiskType::DISK_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::DiskType::PD_STANDARD> => C<1>
+
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::DiskType::PD_SSD> => C<2>
+
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::DiskType::PD_BALANCED> => C<3>
+
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::DiskType::PD_EXTREME> => C<4>
+
+=back
+
 =head1 MESSAGES
 
 =head2 Google::Cloud::Notebooks::V2::GceSetup::NetworkInterface
@@ -485,15 +565,17 @@ or VirtioNet.
 
 =back
 
-=head3 Enum: NetworkInterface::NicType
+=head3 Enum: Google::Cloud::Notebooks::V2::GceSetup::NetworkInterface::NicType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V2::GceSetup::NetworkInterface::NicType> (e.g. C<Google::Cloud::Notebooks::V2::GceSetup::NetworkInterface::NicType::NIC_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<NIC_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::NetworkInterface::NicType::NIC_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<VIRTIO_NET> => C<1>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::NetworkInterface::NicType::VIRTIO_NET> => C<1>
 
-=item * C<GVNIC> => C<2>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::NetworkInterface::NicType::GVNIC> => C<2>
 
 =back
 
@@ -586,31 +668,33 @@ Optional. Count of cores of this accelerator.
 
 =back
 
-=head3 Enum: AcceleratorConfig::AcceleratorType
+=head3 Enum: Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType
+
+Enum values are exposed as constants in C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType> (e.g. C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType::ACCELERATOR_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ACCELERATOR_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType::ACCELERATOR_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NVIDIA_TESLA_P100> => C<2>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType::NVIDIA_TESLA_P100> => C<2>
 
-=item * C<NVIDIA_TESLA_V100> => C<3>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType::NVIDIA_TESLA_V100> => C<3>
 
-=item * C<NVIDIA_TESLA_P4> => C<4>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType::NVIDIA_TESLA_P4> => C<4>
 
-=item * C<NVIDIA_TESLA_T4> => C<5>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType::NVIDIA_TESLA_T4> => C<5>
 
-=item * C<NVIDIA_TESLA_A100> => C<11>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType::NVIDIA_TESLA_A100> => C<11>
 
-=item * C<NVIDIA_A100_80GB> => C<12>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType::NVIDIA_A100_80GB> => C<12>
 
-=item * C<NVIDIA_L4> => C<13>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType::NVIDIA_L4> => C<13>
 
-=item * C<NVIDIA_TESLA_T4_VWS> => C<8>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType::NVIDIA_TESLA_T4_VWS> => C<8>
 
-=item * C<NVIDIA_TESLA_P100_VWS> => C<9>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType::NVIDIA_TESLA_P100_VWS> => C<9>
 
-=item * C<NVIDIA_TESLA_P4_VWS> => C<10>
+=item * C<Google::Cloud::Notebooks::V2::GceSetup::AcceleratorConfig::AcceleratorType::NVIDIA_TESLA_P4_VWS> => C<10>
 
 =back
 

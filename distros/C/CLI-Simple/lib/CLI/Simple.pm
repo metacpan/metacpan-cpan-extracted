@@ -27,7 +27,7 @@ use Role::Tiny::With;
 
 with qw(CLI::Simple::TempFile CLI::Simple::TempDir CLI::Simple::Options);
 
-our $VERSION = '2.7.0';
+our $VERSION = '2.7.1';
 
 our $GETOPT_EXIT_ON_ERROR = $TRUE;
 our $GETOPT_STATUS;
@@ -45,6 +45,7 @@ __PACKAGE__->mk_accessors(
     _program
     _abbreviations
     _options
+    _usage_input
   )
 );
 
@@ -508,12 +509,12 @@ sub new {
   }
 
   my (
-    $default_options, $option_specs,  $commands,      $command_roles, $manifest_commands,
-    $extra_options,   $abbreviations, $error_handler, $alias,         $validate_command,
-    $help_sections,   $temp_file,     $temp_dir,      $option_declarations
+    $usage_input,       $default_options, $option_specs,  $commands,      $command_roles,
+    $manifest_commands, $extra_options,   $abbreviations, $error_handler, $alias,
+    $validate_command,  $help_sections,   $temp_file,     $temp_dir,      $option_declarations
     )
     = @args{
-    qw(default_options option_specs commands command_roles manifest_commands extra_options abbreviations error_handler alias validate_command help_sections temp_file temp_dir options)
+    qw(usage_input default_options option_specs commands command_roles manifest_commands extra_options abbreviations error_handler alias validate_command help_sections temp_file temp_dir options)
     };
 
   $validate_command //= $TRUE;
@@ -740,6 +741,8 @@ sub new {
   $self->set__commands($commands);
 
   $self->set__program("$RealBin/$RealScript");
+
+  $self->set__usage_input($usage_input);
 
   if ( $command eq 'help' || ( $self->can('get_help') && $self->get_help ) ) {
     # custom help function?
@@ -1175,7 +1178,11 @@ sub usage {
 
   my $wrapper = $ENV{MODULINO_WRAPPER} // q{};
 
-  my $input = $wrapper eq 'cli-simple' ? $INC{'CLI/Simple/Shell.pm'} : $self->get__program;
+  my $input = $self->get__usage_input;
+
+  if ( !$input ) {
+    $input = $wrapper eq 'cli-simple' ? $INC{'CLI/Simple/Shell.pm'} : $self->get__program;
+  }
 
   if ( $wrapper && $wrapper ne 'cli-simple' && $ENV{MODULINO_MODULE_NAME} ) {
     ( my $module_file = $ENV{MODULINO_MODULE_NAME} ) =~ s{::}{/}gxsm;
@@ -1578,7 +1585,7 @@ with application-ready values.
 
 =head1 VERSION
 
-This documentation refers to version 2.7.0.
+This documentation refers to version 2.7.1.
 
 =head1 FEATURES
 
@@ -2492,6 +2499,24 @@ C<help> method and assign it as a command:
 
 This is useful if your module follows the modulino pattern and you want
 to present help information that differs from the embedded POD.
+
+=head3 C<usage_input>
+
+By default, help is read from the executable script's POD. If the CLI
+implementation and its documentation live in a module rather than the
+executable, pass C<usage_input> to select that module's POD source:
+
+  my $cli = My::CLI->new(
+    usage_input => $INC{'My/CLI.pm'},
+    commands    => \%commands,
+    option_specs => \@option_specs,
+  );
+
+The named module must already have been loaded (for example, with
+C<use My::CLI;>) so that its path is available in C<%INC>. The value
+may also be an explicit filesystem path to a POD-containing file.
+If omitted, C<CLI::Simple> retains the existing executable-based help
+behavior. Help section selection is still controlled by C<help_sections>.
 
 =head3 C<help_sections>
 

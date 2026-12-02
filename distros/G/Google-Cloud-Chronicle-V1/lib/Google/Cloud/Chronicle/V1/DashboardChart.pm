@@ -861,6 +861,172 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::TileType ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::TileType;
+    use constant {
+        TILE_TYPE_UNSPECIFIED => 0,
+        TILE_TYPE_VISUALIZATION => 1,
+        TILE_TYPE_BUTTON => 2,
+        TILE_TYPE_MARKDOWN => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::RenderType ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::RenderType;
+    use constant {
+        RENDER_TYPE_UNSPECIFIED => 0,
+        RENDER_TYPE_TEXT => 1,
+        RENDER_TYPE_ICON => 2,
+        RENDER_TYPE_ICON_AND_TEXT => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::AxisType ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::AxisType;
+    use constant {
+        AXIS_TYPE_UNSPECIFIED => 0,
+        VALUE => 1,
+        CATEGORY => 2,
+        TIME => 3,
+        LOG => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::SeriesType ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::SeriesType;
+    use constant {
+        SERIES_TYPE_UNSPECIFIED => 0,
+        LINE => 1,
+        BAR => 2,
+        PIE => 3,
+        TEXT => 4,
+        MAP => 5,
+        GAUGE => 6,
+        SCATTERPLOT => 7,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::SeriesStackStrategy ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::SeriesStackStrategy;
+    use constant {
+        SERIES_STACK_STRATEGY_UNSPECIFIED => 0,
+        SAMESIGN => 1,
+        ALL => 2,
+        POSITIVE => 3,
+        NEGATIVE => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::ToolTipTrigger ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::ToolTipTrigger;
+    use constant {
+        TOOLTIP_TRIGGER_UNSPECIFIED => 0,
+        TOOLTIP_TRIGGER_NONE => 1,
+        TOOLTIP_TRIGGER_ITEM => 2,
+        TOOLTIP_TRIGGER_AXIS => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::LegendOrient ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::LegendOrient;
+    use constant {
+        LEGEND_ORIENT_UNSPECIFIED => 0,
+        VERTICAL => 1,
+        HORIZONTAL => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::LegendAlign ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::LegendAlign;
+    use constant {
+        LEGEND_ALIGN_UNSPECIFIED => 0,
+        AUTO => 1,
+        LEFT => 2,
+        RIGHT => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::ButtonStyle ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::ButtonStyle;
+    use constant {
+        BUTTON_STYLE_UNSPECIFIED => 0,
+        BUTTON_STYLE_FILLED => 1,
+        BUTTON_STYLE_OUTLINED => 2,
+        BUTTON_STYLE_TRANSPARENT => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::PlotMode ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::PlotMode;
+    use constant {
+        PLOT_MODE_UNSPECIFIED => 0,
+        PLOT_MODE_POINTS => 1,
+        PLOT_MODE_HEATMAP => 2,
+        PLOT_MODE_BOTH => 3,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::PointSizeType ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::PointSizeType;
+    use constant {
+        POINT_SIZE_TYPE_UNSPECIFIED => 0,
+        POINT_SIZE_TYPE_FIXED => 1,
+        POINT_SIZE_TYPE_PROPORTIONAL_TO_SIZE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::MetricFormat ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::MetricFormat;
+    use constant {
+        METRIC_FORMAT_UNSPECIFIED => 0,
+        METRIC_FORMAT_NUMBER => 1,
+        METRIC_FORMAT_PLAIN_TEXT => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::MetricDisplayTrend ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::MetricDisplayTrend;
+    use constant {
+        METRIC_DISPLAY_TREND_UNSPECIFIED => 0,
+        METRIC_DISPLAY_TREND_ABSOLUTE_VALUE => 2,
+        METRIC_DISPLAY_TREND_PERCENTAGE => 3,
+        METRIC_DISPLAY_TREND_ABSOLUTE_VALUE_AND_PERCENTAGE => 4,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::MetricTrendType ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::MetricTrendType;
+    use constant {
+        METRIC_TREND_TYPE_UNSPECIFIED => 0,
+        METRIC_TREND_TYPE_REGULAR => 1,
+        METRIC_TREND_TYPE_INVERSE => 2,
+    };
+}
+
+# === Enum: Google::Cloud::Chronicle::V1::DashboardChart::VisualMapType ===
+{
+    package Google::Cloud::Chronicle::V1::DashboardChart::VisualMapType;
+    use constant {
+        VISUAL_MAP_TYPE_UNSPECIFIED => 0,
+        CONTINUOUS => 1,
+        PIECEWISE => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Chronicle::V1::DashboardChart::DashboardChart ===
@@ -904,22 +1070,6 @@ EOF
 
 # === Service Client: Google::Cloud::Chronicle::V1::DashboardChart::DashboardChartServiceClient ===
 package Google::Cloud::Chronicle::V1::DashboardChart::DashboardChartServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::DashboardChart::DashboardChartServiceClient
-
-Client stub representing the remote C<DashboardChartService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -997,11 +1147,286 @@ Google::Cloud::Chronicle::V1::DashboardChart - Compiled Protocol Buffers message
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::DashboardChart::DashboardChartServiceClient->new();
+    my $resp   = $client->get_dashboard_chart($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/dashboard_chart.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::DashboardChartServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.DashboardChartService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::DashboardChart::DashboardChartServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_dashboard_chart>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DashboardChartService.GetDashboardChart>.
+Accepts a C<Google::Cloud::Chronicle::V1::DashboardChart::GetDashboardChartRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DashboardChart::DashboardChart> object.
+
+=item * B<batch_get_dashboard_charts>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DashboardChartService.BatchGetDashboardCharts>.
+Accepts a C<Google::Cloud::Chronicle::V1::DashboardChart::BatchGetDashboardChartsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DashboardChart::BatchGetDashboardChartsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::TileType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::TileType> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::TileType::TILE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::TileType::TILE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::TileType::TILE_TYPE_VISUALIZATION> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::TileType::TILE_TYPE_BUTTON> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::TileType::TILE_TYPE_MARKDOWN> => C<3>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::RenderType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::RenderType> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::RenderType::RENDER_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::RenderType::RENDER_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::RenderType::RENDER_TYPE_TEXT> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::RenderType::RENDER_TYPE_ICON> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::RenderType::RENDER_TYPE_ICON_AND_TEXT> => C<3>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::AxisType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::AxisType> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::AxisType::AXIS_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::AxisType::AXIS_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::AxisType::VALUE> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::AxisType::CATEGORY> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::AxisType::TIME> => C<3>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::AxisType::LOG> => C<4>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::SeriesType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesType> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesType::SERIES_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesType::SERIES_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesType::LINE> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesType::BAR> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesType::PIE> => C<3>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesType::TEXT> => C<4>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesType::MAP> => C<5>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesType::GAUGE> => C<6>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesType::SCATTERPLOT> => C<7>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::SeriesStackStrategy
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesStackStrategy> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesStackStrategy::SERIES_STACK_STRATEGY_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesStackStrategy::SERIES_STACK_STRATEGY_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesStackStrategy::SAMESIGN> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesStackStrategy::ALL> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesStackStrategy::POSITIVE> => C<3>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::SeriesStackStrategy::NEGATIVE> => C<4>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::ToolTipTrigger
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::ToolTipTrigger> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::ToolTipTrigger::TOOLTIP_TRIGGER_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::ToolTipTrigger::TOOLTIP_TRIGGER_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::ToolTipTrigger::TOOLTIP_TRIGGER_NONE> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::ToolTipTrigger::TOOLTIP_TRIGGER_ITEM> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::ToolTipTrigger::TOOLTIP_TRIGGER_AXIS> => C<3>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::LegendOrient
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::LegendOrient> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::LegendOrient::LEGEND_ORIENT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::LegendOrient::LEGEND_ORIENT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::LegendOrient::VERTICAL> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::LegendOrient::HORIZONTAL> => C<2>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::LegendAlign
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::LegendAlign> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::LegendAlign::LEGEND_ALIGN_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::LegendAlign::LEGEND_ALIGN_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::LegendAlign::AUTO> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::LegendAlign::LEFT> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::LegendAlign::RIGHT> => C<3>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::ButtonStyle
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::ButtonStyle> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::ButtonStyle::BUTTON_STYLE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::ButtonStyle::BUTTON_STYLE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::ButtonStyle::BUTTON_STYLE_FILLED> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::ButtonStyle::BUTTON_STYLE_OUTLINED> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::ButtonStyle::BUTTON_STYLE_TRANSPARENT> => C<3>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::PlotMode
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::PlotMode> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::PlotMode::PLOT_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::PlotMode::PLOT_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::PlotMode::PLOT_MODE_POINTS> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::PlotMode::PLOT_MODE_HEATMAP> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::PlotMode::PLOT_MODE_BOTH> => C<3>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::PointSizeType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::PointSizeType> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::PointSizeType::POINT_SIZE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::PointSizeType::POINT_SIZE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::PointSizeType::POINT_SIZE_TYPE_FIXED> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::PointSizeType::POINT_SIZE_TYPE_PROPORTIONAL_TO_SIZE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::MetricFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::MetricFormat> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::MetricFormat::METRIC_FORMAT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::MetricFormat::METRIC_FORMAT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::MetricFormat::METRIC_FORMAT_NUMBER> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::MetricFormat::METRIC_FORMAT_PLAIN_TEXT> => C<2>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::MetricDisplayTrend
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::MetricDisplayTrend> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::MetricDisplayTrend::METRIC_DISPLAY_TREND_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::MetricDisplayTrend::METRIC_DISPLAY_TREND_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::MetricDisplayTrend::METRIC_DISPLAY_TREND_ABSOLUTE_VALUE> => C<2>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::MetricDisplayTrend::METRIC_DISPLAY_TREND_PERCENTAGE> => C<3>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::MetricDisplayTrend::METRIC_DISPLAY_TREND_ABSOLUTE_VALUE_AND_PERCENTAGE> => C<4>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::MetricTrendType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::MetricTrendType> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::MetricTrendType::METRIC_TREND_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::MetricTrendType::METRIC_TREND_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::MetricTrendType::METRIC_TREND_TYPE_REGULAR> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::MetricTrendType::METRIC_TREND_TYPE_INVERSE> => C<2>
+
+=back
+
+=head2 Google::Cloud::Chronicle::V1::DashboardChart::VisualMapType
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::DashboardChart::VisualMapType> (e.g. C<Google::Cloud::Chronicle::V1::DashboardChart::VisualMapType::VISUAL_MAP_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::VisualMapType::VISUAL_MAP_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::VisualMapType::CONTINUOUS> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::DashboardChart::VisualMapType::PIECEWISE> => C<2>
+
+=back
 
 =head1 MESSAGES
 

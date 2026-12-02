@@ -41,6 +41,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Bigquery::V2::ManagedTableType::ManagedTableType ===
+{
+    package Google::Cloud::Bigquery::V2::ManagedTableType::ManagedTableType;
+    use constant {
+        MANAGED_TABLE_TYPE_UNSPECIFIED => 0,
+        NATIVE => 1,
+        BIGLAKE => 2,
+    };
+}
+
 # Message definitions
 
 1;
@@ -58,6 +68,22 @@ Google::Cloud::Bigquery::V2::ManagedTableType - Compiled Protocol Buffers messag
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/bigquery/v2/managed_table_type.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Bigquery::V2::ManagedTableType::ManagedTableType
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::ManagedTableType::ManagedTableType> (e.g. C<Google::Cloud::Bigquery::V2::ManagedTableType::ManagedTableType::MANAGED_TABLE_TYPE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Bigquery::V2::ManagedTableType::ManagedTableType::MANAGED_TABLE_TYPE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Bigquery::V2::ManagedTableType::ManagedTableType::NATIVE> => C<1>
+
+=item * C<Google::Cloud::Bigquery::V2::ManagedTableType::ManagedTableType::BIGLAKE> => C<2>
+
+=back
 
 =head1 SEE ALSO
 

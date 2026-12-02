@@ -68,7 +68,19 @@ EOF
     # Fields for SurfaceCapabilities
     # Field: capabilities Type: 14 (.google.actions.sdk.v2.interactionmodel.prompt.SurfaceCapabilities.Capability)
 
-# Enum: SurfaceCapabilities::Capability
+# Enum: Google::Actions::Sdk::V2::Interactionmodel::Prompt::SurfaceCapabilities::SurfaceCapabilities::Capability
+{
+    package Google::Actions::Sdk::V2::Interactionmodel::Prompt::SurfaceCapabilities::SurfaceCapabilities::Capability;
+    use constant {
+        UNSPECIFIED => 0,
+        SPEECH => 1,
+        RICH_RESPONSE => 2,
+        LONG_FORM_AUDIO => 3,
+        INTERACTIVE_CANVAS => 4,
+        WEB_LINK => 5,
+        HOME_STORAGE => 6,
+    };
+}
 our $SurfaceCapabilities_UNSPECIFIED = 0;
 our $SurfaceCapabilities_SPEECH = 1;
 our $SurfaceCapabilities_RICH_RESPONSE = 2;
@@ -131,23 +143,25 @@ Required. The capabilities of the surface making a request to the Action.
 
 =back
 
-=head3 Enum: SurfaceCapabilities::Capability
+=head3 Enum: Google::Actions::Sdk::V2::Interactionmodel::Prompt::SurfaceCapabilities::SurfaceCapabilities::Capability
+
+Enum values are exposed as constants in C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::SurfaceCapabilities::SurfaceCapabilities::Capability> (e.g. C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::SurfaceCapabilities::SurfaceCapabilities::Capability::UNSPECIFIED>).
 
 =over 4
 
-=item * C<UNSPECIFIED> => C<0>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::SurfaceCapabilities::SurfaceCapabilities::Capability::UNSPECIFIED> => C<0>
 
-=item * C<SPEECH> => C<1>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::SurfaceCapabilities::SurfaceCapabilities::Capability::SPEECH> => C<1>
 
-=item * C<RICH_RESPONSE> => C<2>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::SurfaceCapabilities::SurfaceCapabilities::Capability::RICH_RESPONSE> => C<2>
 
-=item * C<LONG_FORM_AUDIO> => C<3>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::SurfaceCapabilities::SurfaceCapabilities::Capability::LONG_FORM_AUDIO> => C<3>
 
-=item * C<INTERACTIVE_CANVAS> => C<4>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::SurfaceCapabilities::SurfaceCapabilities::Capability::INTERACTIVE_CANVAS> => C<4>
 
-=item * C<WEB_LINK> => C<5>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::SurfaceCapabilities::SurfaceCapabilities::Capability::WEB_LINK> => C<5>
 
-=item * C<HOME_STORAGE> => C<6>
+=item * C<Google::Actions::Sdk::V2::Interactionmodel::Prompt::SurfaceCapabilities::SurfaceCapabilities::Capability::HOME_STORAGE> => C<6>
 
 =back
 

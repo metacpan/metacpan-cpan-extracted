@@ -292,7 +292,16 @@ EOF
     # Field: time_range Type: 11 (.google.type.Interval)
     # Field: time_field Type: 14 (.google.cloud.contentwarehouse.v1.TimeFilter.TimeField)
 
-# Enum: TimeFilter::TimeField
+# Enum: Google::Cloud::Contentwarehouse::V1::Filters::TimeFilter::TimeField
+{
+    package Google::Cloud::Contentwarehouse::V1::Filters::TimeFilter::TimeField;
+    use constant {
+        TIME_FIELD_UNSPECIFIED => 0,
+        CREATE_TIME => 1,
+        UPDATE_TIME => 2,
+        DISPOSITION_TIME => 3,
+    };
+}
 our $TimeFilter_TIME_FIELD_UNSPECIFIED = 0;
 our $TimeFilter_CREATE_TIME = 1;
 our $TimeFilter_UPDATE_TIME = 2;
@@ -307,7 +316,17 @@ our $TimeFilter_DISPOSITION_TIME = 3;
     # Fields for FileTypeFilter
     # Field: file_type Type: 14 (.google.cloud.contentwarehouse.v1.FileTypeFilter.FileType)
 
-# Enum: FileTypeFilter::FileType
+# Enum: Google::Cloud::Contentwarehouse::V1::Filters::FileTypeFilter::FileType
+{
+    package Google::Cloud::Contentwarehouse::V1::Filters::FileTypeFilter::FileType;
+    use constant {
+        FILE_TYPE_UNSPECIFIED => 0,
+        ALL => 1,
+        FOLDER => 2,
+        DOCUMENT => 3,
+        ROOT_FOLDER => 4,
+    };
+}
 our $FileTypeFilter_FILE_TYPE_UNSPECIFIED = 0;
 our $FileTypeFilter_ALL = 1;
 our $FileTypeFilter_FOLDER = 2;
@@ -571,17 +590,19 @@ Defaults to [TimeField.UPLOAD_TIME][].
 
 =back
 
-=head3 Enum: TimeFilter::TimeField
+=head3 Enum: Google::Cloud::Contentwarehouse::V1::Filters::TimeFilter::TimeField
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::Filters::TimeFilter::TimeField> (e.g. C<Google::Cloud::Contentwarehouse::V1::Filters::TimeFilter::TimeField::TIME_FIELD_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TIME_FIELD_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contentwarehouse::V1::Filters::TimeFilter::TimeField::TIME_FIELD_UNSPECIFIED> => C<0>
 
-=item * C<CREATE_TIME> => C<1>
+=item * C<Google::Cloud::Contentwarehouse::V1::Filters::TimeFilter::TimeField::CREATE_TIME> => C<1>
 
-=item * C<UPDATE_TIME> => C<2>
+=item * C<Google::Cloud::Contentwarehouse::V1::Filters::TimeFilter::TimeField::UPDATE_TIME> => C<2>
 
-=item * C<DISPOSITION_TIME> => C<3>
+=item * C<Google::Cloud::Contentwarehouse::V1::Filters::TimeFilter::TimeField::DISPOSITION_TIME> => C<3>
 
 =back
 
@@ -669,19 +690,21 @@ The type of files to return.
 
 =back
 
-=head3 Enum: FileTypeFilter::FileType
+=head3 Enum: Google::Cloud::Contentwarehouse::V1::Filters::FileTypeFilter::FileType
+
+Enum values are exposed as constants in C<Google::Cloud::Contentwarehouse::V1::Filters::FileTypeFilter::FileType> (e.g. C<Google::Cloud::Contentwarehouse::V1::Filters::FileTypeFilter::FileType::FILE_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FILE_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Contentwarehouse::V1::Filters::FileTypeFilter::FileType::FILE_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<ALL> => C<1>
+=item * C<Google::Cloud::Contentwarehouse::V1::Filters::FileTypeFilter::FileType::ALL> => C<1>
 
-=item * C<FOLDER> => C<2>
+=item * C<Google::Cloud::Contentwarehouse::V1::Filters::FileTypeFilter::FileType::FOLDER> => C<2>
 
-=item * C<DOCUMENT> => C<3>
+=item * C<Google::Cloud::Contentwarehouse::V1::Filters::FileTypeFilter::FileType::DOCUMENT> => C<3>
 
-=item * C<ROOT_FOLDER> => C<4>
+=item * C<Google::Cloud::Contentwarehouse::V1::Filters::FileTypeFilter::FileType::ROOT_FOLDER> => C<4>
 
 =back
 

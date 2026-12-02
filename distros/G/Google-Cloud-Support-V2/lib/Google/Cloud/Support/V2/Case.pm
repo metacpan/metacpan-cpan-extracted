@@ -193,7 +193,18 @@ EOF
     # Field: language_code Type: 9 ()
     # Field: priority Type: 14 (.google.cloud.support.v2.Case.Priority)
 
-# Enum: Case::State
+# Enum: Google::Cloud::Support::V2::Case::Case::State
+{
+    package Google::Cloud::Support::V2::Case::Case::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        NEW => 1,
+        IN_PROGRESS_GOOGLE_SUPPORT => 2,
+        ACTION_REQUIRED => 3,
+        SOLUTION_PROVIDED => 4,
+        CLOSED => 5,
+    };
+}
 our $Case_STATE_UNSPECIFIED = 0;
 our $Case_NEW = 1;
 our $Case_IN_PROGRESS_GOOGLE_SUPPORT = 2;
@@ -201,7 +212,18 @@ our $Case_ACTION_REQUIRED = 3;
 our $Case_SOLUTION_PROVIDED = 4;
 our $Case_CLOSED = 5;
 
-# Enum: Case::Priority
+# Enum: Google::Cloud::Support::V2::Case::Case::Priority
+{
+    package Google::Cloud::Support::V2::Case::Case::Priority;
+    use constant {
+        PRIORITY_UNSPECIFIED => 0,
+        P0 => 1,
+        P1 => 2,
+        P2 => 3,
+        P3 => 4,
+        P4 => 5,
+    };
+}
 our $Case_PRIORITY_UNSPECIFIED = 0;
 our $Case_P0 = 1;
 our $Case_P1 = 2;
@@ -396,39 +418,43 @@ The priority of this case.
 
 =back
 
-=head3 Enum: Case::State
+=head3 Enum: Google::Cloud::Support::V2::Case::Case::State
+
+Enum values are exposed as constants in C<Google::Cloud::Support::V2::Case::Case::State> (e.g. C<Google::Cloud::Support::V2::Case::Case::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Support::V2::Case::Case::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<NEW> => C<1>
+=item * C<Google::Cloud::Support::V2::Case::Case::State::NEW> => C<1>
 
-=item * C<IN_PROGRESS_GOOGLE_SUPPORT> => C<2>
+=item * C<Google::Cloud::Support::V2::Case::Case::State::IN_PROGRESS_GOOGLE_SUPPORT> => C<2>
 
-=item * C<ACTION_REQUIRED> => C<3>
+=item * C<Google::Cloud::Support::V2::Case::Case::State::ACTION_REQUIRED> => C<3>
 
-=item * C<SOLUTION_PROVIDED> => C<4>
+=item * C<Google::Cloud::Support::V2::Case::Case::State::SOLUTION_PROVIDED> => C<4>
 
-=item * C<CLOSED> => C<5>
+=item * C<Google::Cloud::Support::V2::Case::Case::State::CLOSED> => C<5>
 
 =back
 
-=head3 Enum: Case::Priority
+=head3 Enum: Google::Cloud::Support::V2::Case::Case::Priority
+
+Enum values are exposed as constants in C<Google::Cloud::Support::V2::Case::Case::Priority> (e.g. C<Google::Cloud::Support::V2::Case::Case::Priority::PRIORITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PRIORITY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Support::V2::Case::Case::Priority::PRIORITY_UNSPECIFIED> => C<0>
 
-=item * C<P0> => C<1>
+=item * C<Google::Cloud::Support::V2::Case::Case::Priority::P0> => C<1>
 
-=item * C<P1> => C<2>
+=item * C<Google::Cloud::Support::V2::Case::Case::Priority::P1> => C<2>
 
-=item * C<P2> => C<3>
+=item * C<Google::Cloud::Support::V2::Case::Case::Priority::P2> => C<3>
 
-=item * C<P3> => C<4>
+=item * C<Google::Cloud::Support::V2::Case::Case::Priority::P3> => C<4>
 
-=item * C<P4> => C<5>
+=item * C<Google::Cloud::Support::V2::Case::Case::Priority::P4> => C<5>
 
 =back
 

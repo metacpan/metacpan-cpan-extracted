@@ -236,6 +236,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Visionai::V1::Lva::RunMode ===
+{
+    package Google::Cloud::Visionai::V1::Lva::RunMode;
+    use constant {
+        RUN_MODE_UNSPECIFIED => 0,
+        LIVE => 1,
+        SUBMISSION => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Visionai::V1::Lva::OperatorDefinition ===
@@ -282,7 +292,18 @@ EOF
     # Field: state Type: 14 (.google.cloud.visionai.v1.RunStatus.State)
     # Field: reason Type: 9 ()
 
-# Enum: RunStatus::State
+# Enum: Google::Cloud::Visionai::V1::Lva::RunStatus::State
+{
+    package Google::Cloud::Visionai::V1::Lva::RunStatus::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        INITIALIZING => 1,
+        RUNNING => 2,
+        COMPLETED => 3,
+        FAILED => 4,
+        PENDING => 5,
+    };
+}
 our $RunStatus_STATE_UNSPECIFIED = 0;
 our $RunStatus_INITIALIZING = 1;
 our $RunStatus_RUNNING = 2;
@@ -326,6 +347,22 @@ Google::Cloud::Visionai::V1::Lva - Compiled Protocol Buffers messages for google
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/visionai/v1/lva.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Visionai::V1::Lva::RunMode
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Lva::RunMode> (e.g. C<Google::Cloud::Visionai::V1::Lva::RunMode::RUN_MODE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Visionai::V1::Lva::RunMode::RUN_MODE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Visionai::V1::Lva::RunMode::LIVE> => C<1>
+
+=item * C<Google::Cloud::Visionai::V1::Lva::RunMode::SUBMISSION> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -621,21 +658,23 @@ The reason of becoming the state.
 
 =back
 
-=head3 Enum: RunStatus::State
+=head3 Enum: Google::Cloud::Visionai::V1::Lva::RunStatus::State
+
+Enum values are exposed as constants in C<Google::Cloud::Visionai::V1::Lva::RunStatus::State> (e.g. C<Google::Cloud::Visionai::V1::Lva::RunStatus::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Visionai::V1::Lva::RunStatus::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<INITIALIZING> => C<1>
+=item * C<Google::Cloud::Visionai::V1::Lva::RunStatus::State::INITIALIZING> => C<1>
 
-=item * C<RUNNING> => C<2>
+=item * C<Google::Cloud::Visionai::V1::Lva::RunStatus::State::RUNNING> => C<2>
 
-=item * C<COMPLETED> => C<3>
+=item * C<Google::Cloud::Visionai::V1::Lva::RunStatus::State::COMPLETED> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Visionai::V1::Lva::RunStatus::State::FAILED> => C<4>
 
-=item * C<PENDING> => C<5>
+=item * C<Google::Cloud::Visionai::V1::Lva::RunStatus::State::PENDING> => C<5>
 
 =back
 

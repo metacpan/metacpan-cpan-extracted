@@ -781,7 +781,16 @@ EOF
     # Field: annotations Type: 11 (.google.cloud.securityposture.v1.Posture.AnnotationsEntry)
     # Field: reconciling Type: 8 ()
 
-# Enum: Posture::State
+# Enum: Google::Cloud::Securityposture::V1::Securityposture::Posture::State
+{
+    package Google::Cloud::Securityposture::V1::Securityposture::Posture::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        DEPRECATED => 1,
+        DRAFT => 2,
+        ACTIVE => 3,
+    };
+}
 our $Posture_STATE_UNSPECIFIED = 0;
 our $Posture_DEPRECATED = 1;
 our $Posture_DRAFT = 2;
@@ -875,7 +884,20 @@ our $Posture_ACTIVE = 3;
     # Field: desired_posture_revision_id Type: 9 ()
     # Field: failure_message Type: 9 ()
 
-# Enum: PostureDeployment::State
+# Enum: Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State
+{
+    package Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        DELETING => 2,
+        UPDATING => 3,
+        ACTIVE => 4,
+        CREATE_FAILED => 5,
+        UPDATE_FAILED => 6,
+        DELETE_FAILED => 7,
+    };
+}
 our $PostureDeployment_STATE_UNSPECIFIED = 0;
 our $PostureDeployment_CREATING = 1;
 our $PostureDeployment_DELETING = 2;
@@ -926,7 +948,15 @@ our $PostureDeployment_DELETE_FAILED = 7;
     # Field: state Type: 14 (.google.cloud.securityposture.v1.PostureTemplate.State)
     # Field: policy_sets Type: 11 (.google.cloud.securityposture.v1.PolicySet)
 
-# Enum: PostureTemplate::State
+# Enum: Google::Cloud::Securityposture::V1::Securityposture::PostureTemplate::State
+{
+    package Google::Cloud::Securityposture::V1::Securityposture::PostureTemplate::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        DEPRECATED => 2,
+    };
+}
 our $PostureTemplate_STATE_UNSPECIFIED = 0;
 our $PostureTemplate_ACTIVE = 1;
 our $PostureTemplate_DEPRECATED = 2;
@@ -950,22 +980,6 @@ our $PostureTemplate_DEPRECATED = 2;
 
 # === Service Client: Google::Cloud::Securityposture::V1::Securityposture::SecurityPostureClient ===
 package Google::Cloud::Securityposture::V1::Securityposture::SecurityPostureClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Securityposture::V1::Securityposture::SecurityPostureClient
-
-Client stub representing the remote C<SecurityPosture> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<securityposture.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1199,11 +1213,102 @@ Google::Cloud::Securityposture::V1::Securityposture - Compiled Protocol Buffers 
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Securityposture::V1::Securityposture::SecurityPostureClient->new();
+    my $resp   = $client->list_postures($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/securityposture/v1/securityposture.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Securityposture::V1::Securityposture::SecurityPostureClient
+
+gRPC client stub for C<google.cloud.securityposture.v1.SecurityPosture> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Securityposture::V1::Securityposture::SecurityPostureClient->new(
+        target      => 'securityposture.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_postures>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.ListPostures>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::ListPosturesRequest> object (or hashref) and returns a C<Google::Cloud::Securityposture::V1::Securityposture::ListPosturesResponse> object.
+
+=item * B<list_posture_revisions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.ListPostureRevisions>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::ListPostureRevisionsRequest> object (or hashref) and returns a C<Google::Cloud::Securityposture::V1::Securityposture::ListPostureRevisionsResponse> object.
+
+=item * B<get_posture>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.GetPosture>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::GetPostureRequest> object (or hashref) and returns a C<Google::Cloud::Securityposture::V1::Securityposture::Posture> object.
+
+=item * B<create_posture>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.CreatePosture>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::CreatePostureRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_posture>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.UpdatePosture>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::UpdatePostureRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_posture>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.DeletePosture>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::DeletePostureRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<extract_posture>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.ExtractPosture>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::ExtractPostureRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_posture_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.ListPostureDeployments>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::ListPostureDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Securityposture::V1::Securityposture::ListPostureDeploymentsResponse> object.
+
+=item * B<get_posture_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.GetPostureDeployment>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::GetPostureDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment> object.
+
+=item * B<create_posture_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.CreatePostureDeployment>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::CreatePostureDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_posture_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.UpdatePostureDeployment>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::UpdatePostureDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_posture_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.DeletePostureDeployment>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::DeletePostureDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_posture_templates>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.ListPostureTemplates>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::ListPostureTemplatesRequest> object (or hashref) and returns a C<Google::Cloud::Securityposture::V1::Securityposture::ListPostureTemplatesResponse> object.
+
+=item * B<get_posture_template>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.securityposture.v1.SecurityPosture.GetPostureTemplate>.
+Accepts a C<Google::Cloud::Securityposture::V1::Securityposture::GetPostureTemplateRequest> object (or hashref) and returns a C<Google::Cloud::Securityposture::V1::Securityposture::PostureTemplate> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1361,17 +1466,19 @@ updated.
 
 =back
 
-=head3 Enum: Posture::State
+=head3 Enum: Google::Cloud::Securityposture::V1::Securityposture::Posture::State
+
+Enum values are exposed as constants in C<Google::Cloud::Securityposture::V1::Securityposture::Posture::State> (e.g. C<Google::Cloud::Securityposture::V1::Securityposture::Posture::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::Posture::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<DEPRECATED> => C<1>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::Posture::State::DEPRECATED> => C<1>
 
-=item * C<DRAFT> => C<2>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::Posture::State::DRAFT> => C<2>
 
-=item * C<ACTIVE> => C<3>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::Posture::State::ACTIVE> => C<3>
 
 =back
 
@@ -1866,25 +1973,27 @@ CREATE_FAILED or DELETE_FAILED.
 
 =back
 
-=head3 Enum: PostureDeployment::State
+=head3 Enum: Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State> (e.g. C<Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State::CREATING> => C<1>
 
-=item * C<DELETING> => C<2>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State::DELETING> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State::UPDATING> => C<3>
 
-=item * C<ACTIVE> => C<4>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State::ACTIVE> => C<4>
 
-=item * C<CREATE_FAILED> => C<5>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State::CREATE_FAILED> => C<5>
 
-=item * C<UPDATE_FAILED> => C<6>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State::UPDATE_FAILED> => C<6>
 
-=item * C<DELETE_FAILED> => C<7>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::PostureDeployment::State::DELETE_FAILED> => C<7>
 
 =back
 
@@ -2103,15 +2212,17 @@ Output only. Policy_sets to be used by the user.
 
 =back
 
-=head3 Enum: PostureTemplate::State
+=head3 Enum: Google::Cloud::Securityposture::V1::Securityposture::PostureTemplate::State
+
+Enum values are exposed as constants in C<Google::Cloud::Securityposture::V1::Securityposture::PostureTemplate::State> (e.g. C<Google::Cloud::Securityposture::V1::Securityposture::PostureTemplate::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::PostureTemplate::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::PostureTemplate::State::ACTIVE> => C<1>
 
-=item * C<DEPRECATED> => C<2>
+=item * C<Google::Cloud::Securityposture::V1::Securityposture::PostureTemplate::State::DEPRECATED> => C<2>
 
 =back
 

@@ -317,7 +317,15 @@ EOF
     # Field: exclude_txn_from_change_streams Type: 8 ()
     # Field: isolation_level Type: 14 (.google.spanner.v1.TransactionOptions.IsolationLevel)
 
-# Enum: TransactionOptions::IsolationLevel
+# Enum: Google::Spanner::V1::Transaction::TransactionOptions::IsolationLevel
+{
+    package Google::Spanner::V1::Transaction::TransactionOptions::IsolationLevel;
+    use constant {
+        ISOLATION_LEVEL_UNSPECIFIED => 0,
+        SERIALIZABLE => 1,
+        REPEATABLE_READ => 2,
+    };
+}
 our $TransactionOptions_ISOLATION_LEVEL_UNSPECIFIED = 0;
 our $TransactionOptions_SERIALIZABLE = 1;
 our $TransactionOptions_REPEATABLE_READ = 2;
@@ -450,15 +458,17 @@ Isolation level for the transaction.
 
 =back
 
-=head3 Enum: TransactionOptions::IsolationLevel
+=head3 Enum: Google::Spanner::V1::Transaction::TransactionOptions::IsolationLevel
+
+Enum values are exposed as constants in C<Google::Spanner::V1::Transaction::TransactionOptions::IsolationLevel> (e.g. C<Google::Spanner::V1::Transaction::TransactionOptions::IsolationLevel::ISOLATION_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ISOLATION_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Spanner::V1::Transaction::TransactionOptions::IsolationLevel::ISOLATION_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<SERIALIZABLE> => C<1>
+=item * C<Google::Spanner::V1::Transaction::TransactionOptions::IsolationLevel::SERIALIZABLE> => C<1>
 
-=item * C<REPEATABLE_READ> => C<2>
+=item * C<Google::Spanner::V1::Transaction::TransactionOptions::IsolationLevel::REPEATABLE_READ> => C<2>
 
 =back
 

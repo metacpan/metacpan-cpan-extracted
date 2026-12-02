@@ -1074,7 +1074,15 @@ EOF
     # Field: source_disk Type: 9 ()
     # Field: mode Type: 14 (.google.cloud.tpu.v2.AttachedDisk.DiskMode)
 
-# Enum: AttachedDisk::DiskMode
+# Enum: Google::Cloud::Tpu::V2::CloudTpu::AttachedDisk::DiskMode
+{
+    package Google::Cloud::Tpu::V2::CloudTpu::AttachedDisk::DiskMode;
+    use constant {
+        DISK_MODE_UNSPECIFIED => 0,
+        READ_WRITE => 1,
+        READ_ONLY => 2,
+    };
+}
 our $AttachedDisk_DISK_MODE_UNSPECIFIED = 0;
 our $AttachedDisk_READ_WRITE = 1;
 our $AttachedDisk_READ_ONLY = 2;
@@ -1136,7 +1144,28 @@ our $AttachedDisk_READ_ONLY = 2;
     # Field: queued_resource Type: 9 ()
     # Field: multislice_node Type: 8 ()
 
-# Enum: Node::State
+# Enum: Google::Cloud::Tpu::V2::CloudTpu::Node::State
+{
+    package Google::Cloud::Tpu::V2::CloudTpu::Node::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        RESTARTING => 3,
+        REIMAGING => 4,
+        DELETING => 5,
+        REPAIRING => 6,
+        STOPPED => 8,
+        STOPPING => 9,
+        STARTING => 10,
+        PREEMPTED => 11,
+        TERMINATED => 12,
+        HIDING => 13,
+        HIDDEN => 14,
+        UNHIDING => 15,
+        UNKNOWN => 16,
+    };
+}
 our $Node_STATE_UNSPECIFIED = 0;
 our $Node_CREATING = 1;
 our $Node_READY = 2;
@@ -1154,14 +1183,34 @@ our $Node_HIDDEN = 14;
 our $Node_UNHIDING = 15;
 our $Node_UNKNOWN = 16;
 
-# Enum: Node::Health
+# Enum: Google::Cloud::Tpu::V2::CloudTpu::Node::Health
+{
+    package Google::Cloud::Tpu::V2::CloudTpu::Node::Health;
+    use constant {
+        HEALTH_UNSPECIFIED => 0,
+        HEALTHY => 1,
+        TIMEOUT => 3,
+        UNHEALTHY_TENSORFLOW => 4,
+        UNHEALTHY_MAINTENANCE => 5,
+    };
+}
 our $Node_HEALTH_UNSPECIFIED = 0;
 our $Node_HEALTHY = 1;
 our $Node_TIMEOUT = 3;
 our $Node_UNHEALTHY_TENSORFLOW = 4;
 our $Node_UNHEALTHY_MAINTENANCE = 5;
 
-# Enum: Node::ApiVersion
+# Enum: Google::Cloud::Tpu::V2::CloudTpu::Node::ApiVersion
+{
+    package Google::Cloud::Tpu::V2::CloudTpu::Node::ApiVersion;
+    use constant {
+        API_VERSION_UNSPECIFIED => 0,
+        V1_ALPHA1 => 1,
+        V1 => 2,
+        V2_ALPHA1 => 3,
+        V2 => 4,
+    };
+}
 our $Node_API_VERSION_UNSPECIFIED = 0;
 our $Node_V1_ALPHA1 = 1;
 our $Node_V1 = 2;
@@ -1192,7 +1241,22 @@ our $Node_V2 = 4;
     # Field: suspended_data Type: 11 (.google.cloud.tpu.v2.QueuedResourceState.SuspendedData)
     # Field: state_initiator Type: 14 (.google.cloud.tpu.v2.QueuedResourceState.StateInitiator)
 
-# Enum: QueuedResourceState::State
+# Enum: Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State
+{
+    package Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACCEPTED => 2,
+        PROVISIONING => 3,
+        FAILED => 4,
+        DELETING => 5,
+        ACTIVE => 6,
+        SUSPENDING => 7,
+        SUSPENDED => 8,
+        WAITING_FOR_RESOURCES => 9,
+    };
+}
 our $QueuedResourceState_STATE_UNSPECIFIED = 0;
 our $QueuedResourceState_CREATING = 1;
 our $QueuedResourceState_ACCEPTED = 2;
@@ -1204,7 +1268,15 @@ our $QueuedResourceState_SUSPENDING = 7;
 our $QueuedResourceState_SUSPENDED = 8;
 our $QueuedResourceState_WAITING_FOR_RESOURCES = 9;
 
-# Enum: QueuedResourceState::StateInitiator
+# Enum: Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::StateInitiator
+{
+    package Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::StateInitiator;
+    use constant {
+        STATE_INITIATOR_UNSPECIFIED => 0,
+        USER => 1,
+        SERVICE => 2,
+    };
+}
 our $QueuedResourceState_STATE_INITIATOR_UNSPECIFIED = 0;
 our $QueuedResourceState_USER = 1;
 our $QueuedResourceState_SERVICE = 2;
@@ -1357,7 +1429,19 @@ our $QueuedResourceState_SERVICE = 2;
     # Field: details Type: 9 ()
     # Field: worker_id Type: 9 ()
 
-# Enum: Symptom::SymptomType
+# Enum: Google::Cloud::Tpu::V2::CloudTpu::Symptom::SymptomType
+{
+    package Google::Cloud::Tpu::V2::CloudTpu::Symptom::SymptomType;
+    use constant {
+        SYMPTOM_TYPE_UNSPECIFIED => 0,
+        LOW_MEMORY => 1,
+        OUT_OF_MEMORY => 2,
+        EXECUTE_TIMED_OUT => 3,
+        MESH_BUILD_FAIL => 4,
+        HBM_OUT_OF_MEMORY => 5,
+        PROJECT_ABUSE => 6,
+    };
+}
 our $Symptom_SYMPTOM_TYPE_UNSPECIFIED = 0;
 our $Symptom_LOW_MEMORY = 1;
 our $Symptom_OUT_OF_MEMORY = 2;
@@ -1381,7 +1465,19 @@ our $Symptom_PROJECT_ABUSE = 6;
     # Field: type Type: 14 (.google.cloud.tpu.v2.AcceleratorConfig.Type)
     # Field: topology Type: 9 ()
 
-# Enum: AcceleratorConfig::Type
+# Enum: Google::Cloud::Tpu::V2::CloudTpu::AcceleratorConfig::Type
+{
+    package Google::Cloud::Tpu::V2::CloudTpu::AcceleratorConfig::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        V2 => 2,
+        V3 => 4,
+        V4 => 7,
+        V5LITE_POD => 9,
+        V5P => 10,
+        V6E => 11,
+    };
+}
 our $AcceleratorConfig_TYPE_UNSPECIFIED = 0;
 our $AcceleratorConfig_V2 = 2;
 our $AcceleratorConfig_V3 = 4;
@@ -1396,22 +1492,6 @@ our $AcceleratorConfig_V6E = 11;
 
 # === Service Client: Google::Cloud::Tpu::V2::CloudTpu::TpuClient ===
 package Google::Cloud::Tpu::V2::CloudTpu::TpuClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Tpu::V2::CloudTpu::TpuClient
-
-Client stub representing the remote C<Tpu> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<tpu.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -1695,11 +1775,122 @@ Google::Cloud::Tpu::V2::CloudTpu - Compiled Protocol Buffers messages for google
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Tpu::V2::CloudTpu::TpuClient->new();
+    my $resp   = $client->list_nodes($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/tpu/v2/cloud_tpu.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Tpu::V2::CloudTpu::TpuClient
+
+gRPC client stub for C<google.cloud.tpu.v2.Tpu> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Tpu::V2::CloudTpu::TpuClient->new(
+        target      => 'tpu.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_nodes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.ListNodes>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::ListNodesRequest> object (or hashref) and returns a C<Google::Cloud::Tpu::V2::CloudTpu::ListNodesResponse> object.
+
+=item * B<get_node>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.GetNode>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::GetNodeRequest> object (or hashref) and returns a C<Google::Cloud::Tpu::V2::CloudTpu::Node> object.
+
+=item * B<create_node>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.CreateNode>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::CreateNodeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_node>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.DeleteNode>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::DeleteNodeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<stop_node>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.StopNode>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::StopNodeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<start_node>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.StartNode>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::StartNodeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_node>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.UpdateNode>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::UpdateNodeRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_queued_resources>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.ListQueuedResources>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::ListQueuedResourcesRequest> object (or hashref) and returns a C<Google::Cloud::Tpu::V2::CloudTpu::ListQueuedResourcesResponse> object.
+
+=item * B<get_queued_resource>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.GetQueuedResource>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::GetQueuedResourceRequest> object (or hashref) and returns a C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResource> object.
+
+=item * B<create_queued_resource>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.CreateQueuedResource>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::CreateQueuedResourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_queued_resource>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.DeleteQueuedResource>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::DeleteQueuedResourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<reset_queued_resource>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.ResetQueuedResource>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::ResetQueuedResourceRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<generate_service_identity>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.GenerateServiceIdentity>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::GenerateServiceIdentityRequest> object (or hashref) and returns a C<Google::Cloud::Tpu::V2::CloudTpu::GenerateServiceIdentityResponse> object.
+
+=item * B<list_accelerator_types>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.ListAcceleratorTypes>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::ListAcceleratorTypesRequest> object (or hashref) and returns a C<Google::Cloud::Tpu::V2::CloudTpu::ListAcceleratorTypesResponse> object.
+
+=item * B<get_accelerator_type>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.GetAcceleratorType>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::GetAcceleratorTypeRequest> object (or hashref) and returns a C<Google::Cloud::Tpu::V2::CloudTpu::AcceleratorType> object.
+
+=item * B<list_runtime_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.ListRuntimeVersions>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::ListRuntimeVersionsRequest> object (or hashref) and returns a C<Google::Cloud::Tpu::V2::CloudTpu::ListRuntimeVersionsResponse> object.
+
+=item * B<get_runtime_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.GetRuntimeVersion>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::GetRuntimeVersionRequest> object (or hashref) and returns a C<Google::Cloud::Tpu::V2::CloudTpu::RuntimeVersion> object.
+
+=item * B<get_guest_attributes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.tpu.v2.Tpu.GetGuestAttributes>.
+Accepts a C<Google::Cloud::Tpu::V2::CloudTpu::GetGuestAttributesRequest> object (or hashref) and returns a C<Google::Cloud::Tpu::V2::CloudTpu::GetGuestAttributesResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -1805,15 +1996,17 @@ Only applicable to data_disks.
 
 =back
 
-=head3 Enum: AttachedDisk::DiskMode
+=head3 Enum: Google::Cloud::Tpu::V2::CloudTpu::AttachedDisk::DiskMode
+
+Enum values are exposed as constants in C<Google::Cloud::Tpu::V2::CloudTpu::AttachedDisk::DiskMode> (e.g. C<Google::Cloud::Tpu::V2::CloudTpu::AttachedDisk::DiskMode::DISK_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DISK_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::AttachedDisk::DiskMode::DISK_MODE_UNSPECIFIED> => C<0>
 
-=item * C<READ_WRITE> => C<1>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::AttachedDisk::DiskMode::READ_WRITE> => C<1>
 
-=item * C<READ_ONLY> => C<2>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::AttachedDisk::DiskMode::READ_ONLY> => C<2>
 
 =back
 
@@ -2152,73 +2345,79 @@ Output only. Whether the Node belongs to a Multislice group.
 
 =back
 
-=head3 Enum: Node::State
+=head3 Enum: Google::Cloud::Tpu::V2::CloudTpu::Node::State
+
+Enum values are exposed as constants in C<Google::Cloud::Tpu::V2::CloudTpu::Node::State> (e.g. C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::READY> => C<2>
 
-=item * C<RESTARTING> => C<3>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::RESTARTING> => C<3>
 
-=item * C<REIMAGING> => C<4>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::REIMAGING> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::DELETING> => C<5>
 
-=item * C<REPAIRING> => C<6>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::REPAIRING> => C<6>
 
-=item * C<STOPPED> => C<8>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::STOPPED> => C<8>
 
-=item * C<STOPPING> => C<9>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::STOPPING> => C<9>
 
-=item * C<STARTING> => C<10>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::STARTING> => C<10>
 
-=item * C<PREEMPTED> => C<11>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::PREEMPTED> => C<11>
 
-=item * C<TERMINATED> => C<12>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::TERMINATED> => C<12>
 
-=item * C<HIDING> => C<13>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::HIDING> => C<13>
 
-=item * C<HIDDEN> => C<14>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::HIDDEN> => C<14>
 
-=item * C<UNHIDING> => C<15>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::UNHIDING> => C<15>
 
-=item * C<UNKNOWN> => C<16>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::State::UNKNOWN> => C<16>
 
 =back
 
-=head3 Enum: Node::Health
+=head3 Enum: Google::Cloud::Tpu::V2::CloudTpu::Node::Health
+
+Enum values are exposed as constants in C<Google::Cloud::Tpu::V2::CloudTpu::Node::Health> (e.g. C<Google::Cloud::Tpu::V2::CloudTpu::Node::Health::HEALTH_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HEALTH_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::Health::HEALTH_UNSPECIFIED> => C<0>
 
-=item * C<HEALTHY> => C<1>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::Health::HEALTHY> => C<1>
 
-=item * C<TIMEOUT> => C<3>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::Health::TIMEOUT> => C<3>
 
-=item * C<UNHEALTHY_TENSORFLOW> => C<4>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::Health::UNHEALTHY_TENSORFLOW> => C<4>
 
-=item * C<UNHEALTHY_MAINTENANCE> => C<5>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::Health::UNHEALTHY_MAINTENANCE> => C<5>
 
 =back
 
-=head3 Enum: Node::ApiVersion
+=head3 Enum: Google::Cloud::Tpu::V2::CloudTpu::Node::ApiVersion
+
+Enum values are exposed as constants in C<Google::Cloud::Tpu::V2::CloudTpu::Node::ApiVersion> (e.g. C<Google::Cloud::Tpu::V2::CloudTpu::Node::ApiVersion::API_VERSION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<API_VERSION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::ApiVersion::API_VERSION_UNSPECIFIED> => C<0>
 
-=item * C<V1_ALPHA1> => C<1>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::ApiVersion::V1_ALPHA1> => C<1>
 
-=item * C<V1> => C<2>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::ApiVersion::V1> => C<2>
 
-=item * C<V2_ALPHA1> => C<3>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::ApiVersion::V2_ALPHA1> => C<3>
 
-=item * C<V2> => C<4>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Node::ApiVersion::V2> => C<4>
 
 =back
 
@@ -2359,41 +2558,45 @@ or the service.
 
 =back
 
-=head3 Enum: QueuedResourceState::State
+=head3 Enum: Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State
+
+Enum values are exposed as constants in C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State> (e.g. C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State::CREATING> => C<1>
 
-=item * C<ACCEPTED> => C<2>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State::ACCEPTED> => C<2>
 
-=item * C<PROVISIONING> => C<3>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State::PROVISIONING> => C<3>
 
-=item * C<FAILED> => C<4>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State::FAILED> => C<4>
 
-=item * C<DELETING> => C<5>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State::DELETING> => C<5>
 
-=item * C<ACTIVE> => C<6>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State::ACTIVE> => C<6>
 
-=item * C<SUSPENDING> => C<7>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State::SUSPENDING> => C<7>
 
-=item * C<SUSPENDED> => C<8>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State::SUSPENDED> => C<8>
 
-=item * C<WAITING_FOR_RESOURCES> => C<9>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::State::WAITING_FOR_RESOURCES> => C<9>
 
 =back
 
-=head3 Enum: QueuedResourceState::StateInitiator
+=head3 Enum: Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::StateInitiator
+
+Enum values are exposed as constants in C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::StateInitiator> (e.g. C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::StateInitiator::STATE_INITIATOR_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_INITIATOR_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::StateInitiator::STATE_INITIATOR_UNSPECIFIED> => C<0>
 
-=item * C<USER> => C<1>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::StateInitiator::USER> => C<1>
 
-=item * C<SERVICE> => C<2>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::QueuedResourceState::StateInitiator::SERVICE> => C<2>
 
 =back
 
@@ -3143,23 +3346,25 @@ A string used to uniquely distinguish a worker within a TPU node.
 
 =back
 
-=head3 Enum: Symptom::SymptomType
+=head3 Enum: Google::Cloud::Tpu::V2::CloudTpu::Symptom::SymptomType
+
+Enum values are exposed as constants in C<Google::Cloud::Tpu::V2::CloudTpu::Symptom::SymptomType> (e.g. C<Google::Cloud::Tpu::V2::CloudTpu::Symptom::SymptomType::SYMPTOM_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SYMPTOM_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Symptom::SymptomType::SYMPTOM_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<LOW_MEMORY> => C<1>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Symptom::SymptomType::LOW_MEMORY> => C<1>
 
-=item * C<OUT_OF_MEMORY> => C<2>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Symptom::SymptomType::OUT_OF_MEMORY> => C<2>
 
-=item * C<EXECUTE_TIMED_OUT> => C<3>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Symptom::SymptomType::EXECUTE_TIMED_OUT> => C<3>
 
-=item * C<MESH_BUILD_FAIL> => C<4>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Symptom::SymptomType::MESH_BUILD_FAIL> => C<4>
 
-=item * C<HBM_OUT_OF_MEMORY> => C<5>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Symptom::SymptomType::HBM_OUT_OF_MEMORY> => C<5>
 
-=item * C<PROJECT_ABUSE> => C<6>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::Symptom::SymptomType::PROJECT_ABUSE> => C<6>
 
 =back
 
@@ -3237,23 +3442,25 @@ Required. Topology of TPU in chips.
 
 =back
 
-=head3 Enum: AcceleratorConfig::Type
+=head3 Enum: Google::Cloud::Tpu::V2::CloudTpu::AcceleratorConfig::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Tpu::V2::CloudTpu::AcceleratorConfig::Type> (e.g. C<Google::Cloud::Tpu::V2::CloudTpu::AcceleratorConfig::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::AcceleratorConfig::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<V2> => C<2>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::AcceleratorConfig::Type::V2> => C<2>
 
-=item * C<V3> => C<4>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::AcceleratorConfig::Type::V3> => C<4>
 
-=item * C<V4> => C<7>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::AcceleratorConfig::Type::V4> => C<7>
 
-=item * C<V5LITE_POD> => C<9>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::AcceleratorConfig::Type::V5LITE_POD> => C<9>
 
-=item * C<V5P> => C<10>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::AcceleratorConfig::Type::V5P> => C<10>
 
-=item * C<V6E> => C<11>
+=item * C<Google::Cloud::Tpu::V2::CloudTpu::AcceleratorConfig::Type::V6E> => C<11>
 
 =back
 

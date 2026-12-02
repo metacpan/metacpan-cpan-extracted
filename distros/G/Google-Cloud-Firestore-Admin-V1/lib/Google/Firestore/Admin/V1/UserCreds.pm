@@ -98,7 +98,15 @@ EOF
     # Field: secure_password Type: 9 ()
     # Field: resource_identity Type: 11 (.google.firestore.admin.v1.UserCreds.ResourceIdentity)
 
-# Enum: UserCreds::State
+# Enum: Google::Firestore::Admin::V1::UserCreds::UserCreds::State
+{
+    package Google::Firestore::Admin::V1::UserCreds::UserCreds::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ENABLED => 1,
+        DISABLED => 2,
+    };
+}
 our $UserCreds_STATE_UNSPECIFIED = 0;
 our $UserCreds_ENABLED = 1;
 our $UserCreds_DISABLED = 2;
@@ -194,15 +202,17 @@ Resource Identity descriptor.
 
 =back
 
-=head3 Enum: UserCreds::State
+=head3 Enum: Google::Firestore::Admin::V1::UserCreds::UserCreds::State
+
+Enum values are exposed as constants in C<Google::Firestore::Admin::V1::UserCreds::UserCreds::State> (e.g. C<Google::Firestore::Admin::V1::UserCreds::UserCreds::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Firestore::Admin::V1::UserCreds::UserCreds::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLED> => C<1>
+=item * C<Google::Firestore::Admin::V1::UserCreds::UserCreds::State::ENABLED> => C<1>
 
-=item * C<DISABLED> => C<2>
+=item * C<Google::Firestore::Admin::V1::UserCreds::UserCreds::State::DISABLED> => C<2>
 
 =back
 

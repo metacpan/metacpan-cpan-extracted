@@ -617,7 +617,14 @@ EOF
     # Field: datasource Type: 11 (.google.cloud.geminidataanalytics.v1.DatasourceOptions)
     # Field: model Type: 14 (.google.cloud.geminidataanalytics.v1.ConversationOptions.Model)
 
-# Enum: ConversationOptions::Model
+# Enum: Google::Cloud::Geminidataanalytics::V1::Context::ConversationOptions::Model
+{
+    package Google::Cloud::Geminidataanalytics::V1::Context::ConversationOptions::Model;
+    use constant {
+        MODEL_UNSPECIFIED => 0,
+        LATEST_GA_MODEL => 1,
+    };
+}
 our $ConversationOptions_MODEL_UNSPECIFIED = 0;
 our $ConversationOptions_LATEST_GA_MODEL = 1;
 
@@ -1247,13 +1254,15 @@ Optional. The model to use for the agent loop.
 
 =back
 
-=head3 Enum: ConversationOptions::Model
+=head3 Enum: Google::Cloud::Geminidataanalytics::V1::Context::ConversationOptions::Model
+
+Enum values are exposed as constants in C<Google::Cloud::Geminidataanalytics::V1::Context::ConversationOptions::Model> (e.g. C<Google::Cloud::Geminidataanalytics::V1::Context::ConversationOptions::Model::MODEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<MODEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Geminidataanalytics::V1::Context::ConversationOptions::Model::MODEL_UNSPECIFIED> => C<0>
 
-=item * C<LATEST_GA_MODEL> => C<1>
+=item * C<Google::Cloud::Geminidataanalytics::V1::Context::ConversationOptions::Model::LATEST_GA_MODEL> => C<1>
 
 =back
 

@@ -425,7 +425,15 @@ EOF
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: etag Type: 9 ()
 
-# Enum: Policy::GlobalPolicyEvaluationMode
+# Enum: Google::Cloud::Binaryauthorization::V1::Resources::Policy::GlobalPolicyEvaluationMode
+{
+    package Google::Cloud::Binaryauthorization::V1::Resources::Policy::GlobalPolicyEvaluationMode;
+    use constant {
+        GLOBAL_POLICY_EVALUATION_MODE_UNSPECIFIED => 0,
+        ENABLE => 1,
+        DISABLE => 2,
+    };
+}
 our $Policy_GLOBAL_POLICY_EVALUATION_MODE_UNSPECIFIED = 0;
 our $Policy_ENABLE = 1;
 our $Policy_DISABLE = 2;
@@ -440,13 +448,30 @@ our $Policy_DISABLE = 2;
     # Field: require_attestations_by Type: 9 ()
     # Field: enforcement_mode Type: 14 (.google.cloud.binaryauthorization.v1.AdmissionRule.EnforcementMode)
 
-# Enum: AdmissionRule::EvaluationMode
+# Enum: Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EvaluationMode
+{
+    package Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EvaluationMode;
+    use constant {
+        EVALUATION_MODE_UNSPECIFIED => 0,
+        ALWAYS_ALLOW => 1,
+        REQUIRE_ATTESTATION => 2,
+        ALWAYS_DENY => 3,
+    };
+}
 our $AdmissionRule_EVALUATION_MODE_UNSPECIFIED = 0;
 our $AdmissionRule_ALWAYS_ALLOW = 1;
 our $AdmissionRule_REQUIRE_ATTESTATION = 2;
 our $AdmissionRule_ALWAYS_DENY = 3;
 
-# Enum: AdmissionRule::EnforcementMode
+# Enum: Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EnforcementMode
+{
+    package Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EnforcementMode;
+    use constant {
+        ENFORCEMENT_MODE_UNSPECIFIED => 0,
+        ENFORCED_BLOCK_AND_AUDIT_LOG => 1,
+        DRYRUN_AUDIT_LOG_ONLY => 2,
+    };
+}
 our $AdmissionRule_ENFORCEMENT_MODE_UNSPECIFIED = 0;
 our $AdmissionRule_ENFORCED_BLOCK_AND_AUDIT_LOG = 1;
 our $AdmissionRule_DRYRUN_AUDIT_LOG_ONLY = 2;
@@ -471,7 +496,32 @@ our $AdmissionRule_DRYRUN_AUDIT_LOG_ONLY = 2;
     # Field: signature_algorithm Type: 14 (.google.cloud.binaryauthorization.v1.PkixPublicKey.SignatureAlgorithm)
     # Field: key_id Type: 9 ()
 
-# Enum: PkixPublicKey::SignatureAlgorithm
+# Enum: Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm
+{
+    package Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm;
+    use constant {
+        SIGNATURE_ALGORITHM_UNSPECIFIED => 0,
+        RSA_PSS_2048_SHA256 => 1,
+        RSA_SIGN_PSS_2048_SHA256 => 1,
+        RSA_PSS_3072_SHA256 => 2,
+        RSA_SIGN_PSS_3072_SHA256 => 2,
+        RSA_PSS_4096_SHA256 => 3,
+        RSA_SIGN_PSS_4096_SHA256 => 3,
+        RSA_PSS_4096_SHA512 => 4,
+        RSA_SIGN_PSS_4096_SHA512 => 4,
+        RSA_SIGN_PKCS1_2048_SHA256 => 5,
+        RSA_SIGN_PKCS1_3072_SHA256 => 6,
+        RSA_SIGN_PKCS1_4096_SHA256 => 7,
+        RSA_SIGN_PKCS1_4096_SHA512 => 8,
+        ECDSA_P256_SHA256 => 9,
+        EC_SIGN_P256_SHA256 => 9,
+        ECDSA_P384_SHA384 => 10,
+        EC_SIGN_P384_SHA384 => 10,
+        ECDSA_P521_SHA512 => 11,
+        EC_SIGN_P521_SHA512 => 11,
+        ML_DSA_65 => 13,
+    };
+}
 our $PkixPublicKey_SIGNATURE_ALGORITHM_UNSPECIFIED = 0;
 our $PkixPublicKey_RSA_PSS_2048_SHA256 = 1;
 our $PkixPublicKey_RSA_SIGN_PSS_2048_SHA256 = 1;
@@ -645,15 +695,17 @@ update it. See https://google.aip.dev/154.
 
 =back
 
-=head3 Enum: Policy::GlobalPolicyEvaluationMode
+=head3 Enum: Google::Cloud::Binaryauthorization::V1::Resources::Policy::GlobalPolicyEvaluationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Binaryauthorization::V1::Resources::Policy::GlobalPolicyEvaluationMode> (e.g. C<Google::Cloud::Binaryauthorization::V1::Resources::Policy::GlobalPolicyEvaluationMode::GLOBAL_POLICY_EVALUATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<GLOBAL_POLICY_EVALUATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::Policy::GlobalPolicyEvaluationMode::GLOBAL_POLICY_EVALUATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<ENABLE> => C<1>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::Policy::GlobalPolicyEvaluationMode::ENABLE> => C<1>
 
-=item * C<DISABLE> => C<2>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::Policy::GlobalPolicyEvaluationMode::DISABLE> => C<2>
 
 =back
 
@@ -726,29 +778,33 @@ Required. The action when a pod creation is denied by the admission rule.
 
 =back
 
-=head3 Enum: AdmissionRule::EvaluationMode
+=head3 Enum: Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EvaluationMode
+
+Enum values are exposed as constants in C<Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EvaluationMode> (e.g. C<Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EvaluationMode::EVALUATION_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EVALUATION_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EvaluationMode::EVALUATION_MODE_UNSPECIFIED> => C<0>
 
-=item * C<ALWAYS_ALLOW> => C<1>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EvaluationMode::ALWAYS_ALLOW> => C<1>
 
-=item * C<REQUIRE_ATTESTATION> => C<2>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EvaluationMode::REQUIRE_ATTESTATION> => C<2>
 
-=item * C<ALWAYS_DENY> => C<3>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EvaluationMode::ALWAYS_DENY> => C<3>
 
 =back
 
-=head3 Enum: AdmissionRule::EnforcementMode
+=head3 Enum: Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EnforcementMode
+
+Enum values are exposed as constants in C<Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EnforcementMode> (e.g. C<Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EnforcementMode::ENFORCEMENT_MODE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENFORCEMENT_MODE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EnforcementMode::ENFORCEMENT_MODE_UNSPECIFIED> => C<0>
 
-=item * C<ENFORCED_BLOCK_AND_AUDIT_LOG> => C<1>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EnforcementMode::ENFORCED_BLOCK_AND_AUDIT_LOG> => C<1>
 
-=item * C<DRYRUN_AUDIT_LOG_ONLY> => C<2>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::AdmissionRule::EnforcementMode::DRYRUN_AUDIT_LOG_ONLY> => C<2>
 
 =back
 
@@ -906,49 +962,51 @@ exactly as though it is equal to that wrapper value.
 
 =back
 
-=head3 Enum: PkixPublicKey::SignatureAlgorithm
+=head3 Enum: Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm
+
+Enum values are exposed as constants in C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm> (e.g. C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::SIGNATURE_ALGORITHM_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SIGNATURE_ALGORITHM_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::SIGNATURE_ALGORITHM_UNSPECIFIED> => C<0>
 
-=item * C<RSA_PSS_2048_SHA256> => C<1>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::RSA_PSS_2048_SHA256> => C<1>
 
-=item * C<RSA_SIGN_PSS_2048_SHA256> => C<1>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::RSA_SIGN_PSS_2048_SHA256> => C<1>
 
-=item * C<RSA_PSS_3072_SHA256> => C<2>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::RSA_PSS_3072_SHA256> => C<2>
 
-=item * C<RSA_SIGN_PSS_3072_SHA256> => C<2>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::RSA_SIGN_PSS_3072_SHA256> => C<2>
 
-=item * C<RSA_PSS_4096_SHA256> => C<3>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::RSA_PSS_4096_SHA256> => C<3>
 
-=item * C<RSA_SIGN_PSS_4096_SHA256> => C<3>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::RSA_SIGN_PSS_4096_SHA256> => C<3>
 
-=item * C<RSA_PSS_4096_SHA512> => C<4>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::RSA_PSS_4096_SHA512> => C<4>
 
-=item * C<RSA_SIGN_PSS_4096_SHA512> => C<4>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::RSA_SIGN_PSS_4096_SHA512> => C<4>
 
-=item * C<RSA_SIGN_PKCS1_2048_SHA256> => C<5>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::RSA_SIGN_PKCS1_2048_SHA256> => C<5>
 
-=item * C<RSA_SIGN_PKCS1_3072_SHA256> => C<6>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::RSA_SIGN_PKCS1_3072_SHA256> => C<6>
 
-=item * C<RSA_SIGN_PKCS1_4096_SHA256> => C<7>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::RSA_SIGN_PKCS1_4096_SHA256> => C<7>
 
-=item * C<RSA_SIGN_PKCS1_4096_SHA512> => C<8>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::RSA_SIGN_PKCS1_4096_SHA512> => C<8>
 
-=item * C<ECDSA_P256_SHA256> => C<9>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::ECDSA_P256_SHA256> => C<9>
 
-=item * C<EC_SIGN_P256_SHA256> => C<9>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::EC_SIGN_P256_SHA256> => C<9>
 
-=item * C<ECDSA_P384_SHA384> => C<10>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::ECDSA_P384_SHA384> => C<10>
 
-=item * C<EC_SIGN_P384_SHA384> => C<10>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::EC_SIGN_P384_SHA384> => C<10>
 
-=item * C<ECDSA_P521_SHA512> => C<11>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::ECDSA_P521_SHA512> => C<11>
 
-=item * C<EC_SIGN_P521_SHA512> => C<11>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::EC_SIGN_P521_SHA512> => C<11>
 
-=item * C<ML_DSA_65> => C<13>
+=item * C<Google::Cloud::Binaryauthorization::V1::Resources::PkixPublicKey::SignatureAlgorithm::ML_DSA_65> => C<13>
 
 =back
 

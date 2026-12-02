@@ -486,22 +486,6 @@ EOF
 # === Service Client: Google::Devtools::Artifactregistry::V1::Service::ArtifactRegistryClient ===
 package Google::Devtools::Artifactregistry::V1::Service::ArtifactRegistryClient;
 
-=pod
-
-=head2 Service Client: Google::Devtools::Artifactregistry::V1::Service::ArtifactRegistryClient
-
-Client stub representing the remote C<ArtifactRegistry> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<devtools.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1195,11 +1179,282 @@ Google::Devtools::Artifactregistry::V1::Service - Compiled Protocol Buffers mess
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Devtools::Artifactregistry::V1::Service::ArtifactRegistryClient->new();
+    my $resp   = $client->list_docker_images($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/devtools/artifactregistry/v1/service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Devtools::Artifactregistry::V1::Service::ArtifactRegistryClient
+
+gRPC client stub for C<google.devtools.artifactregistry.v1.ArtifactRegistry> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Devtools::Artifactregistry::V1::Service::ArtifactRegistryClient->new(
+        target      => 'devtools.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_docker_images>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ListDockerImages>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Artifact::ListDockerImagesRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Artifact::ListDockerImagesResponse> object.
+
+=item * B<get_docker_image>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetDockerImage>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Artifact::GetDockerImageRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Artifact::DockerImage> object.
+
+=item * B<list_maven_artifacts>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ListMavenArtifacts>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Artifact::ListMavenArtifactsRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Artifact::ListMavenArtifactsResponse> object.
+
+=item * B<get_maven_artifact>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetMavenArtifact>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Artifact::GetMavenArtifactRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Artifact::MavenArtifact> object.
+
+=item * B<list_npm_packages>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ListNpmPackages>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Artifact::ListNpmPackagesRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Artifact::ListNpmPackagesResponse> object.
+
+=item * B<get_npm_package>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetNpmPackage>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Artifact::GetNpmPackageRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Artifact::NpmPackage> object.
+
+=item * B<list_python_packages>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ListPythonPackages>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Artifact::ListPythonPackagesRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Artifact::ListPythonPackagesResponse> object.
+
+=item * B<get_python_package>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetPythonPackage>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Artifact::GetPythonPackageRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Artifact::PythonPackage> object.
+
+=item * B<import_apt_artifacts>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ImportAptArtifacts>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::AptArtifact::ImportAptArtifactsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<import_yum_artifacts>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ImportYumArtifacts>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::YumArtifact::ImportYumArtifactsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_repositories>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ListRepositories>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Repository::ListRepositoriesRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Repository::ListRepositoriesResponse> object.
+
+=item * B<get_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetRepository>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Repository::GetRepositoryRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Repository::Repository> object.
+
+=item * B<create_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.CreateRepository>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Repository::CreateRepositoryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.UpdateRepository>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Repository::UpdateRepositoryRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Repository::Repository> object.
+
+=item * B<delete_repository>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.DeleteRepository>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Repository::DeleteRepositoryRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_packages>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ListPackages>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Package::ListPackagesRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Package::ListPackagesResponse> object.
+
+=item * B<get_package>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetPackage>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Package::GetPackageRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Package::Package> object.
+
+=item * B<delete_package>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.DeletePackage>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Package::DeletePackageRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ListVersions>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Version::ListVersionsRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Version::ListVersionsResponse> object.
+
+=item * B<get_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetVersion>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Version::GetVersionRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Version::Version> object.
+
+=item * B<delete_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.DeleteVersion>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Version::DeleteVersionRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<batch_delete_versions>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.BatchDeleteVersions>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Version::BatchDeleteVersionsRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_version>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.UpdateVersion>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Version::UpdateVersionRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Version::Version> object.
+
+=item * B<list_files>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ListFiles>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::File::ListFilesRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::File::ListFilesResponse> object.
+
+=item * B<get_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetFile>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::File::GetFileRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::File::File> object.
+
+=item * B<delete_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.DeleteFile>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::File::DeleteFileRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_file>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.UpdateFile>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::File::UpdateFileRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::File::File> object.
+
+=item * B<list_tags>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ListTags>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Tag::ListTagsRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Tag::ListTagsResponse> object.
+
+=item * B<get_tag>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetTag>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Tag::GetTagRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Tag::Tag> object.
+
+=item * B<create_tag>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.CreateTag>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Tag::CreateTagRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Tag::Tag> object.
+
+=item * B<update_tag>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.UpdateTag>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Tag::UpdateTagRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Tag::Tag> object.
+
+=item * B<delete_tag>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.DeleteTag>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Tag::DeleteTagRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.CreateRule>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Rule::CreateRuleRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Rule::Rule> object.
+
+=item * B<list_rules>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ListRules>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Rule::ListRulesRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Rule::ListRulesResponse> object.
+
+=item * B<get_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetRule>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Rule::GetRuleRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Rule::Rule> object.
+
+=item * B<update_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.UpdateRule>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Rule::UpdateRuleRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Rule::Rule> object.
+
+=item * B<delete_rule>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.DeleteRule>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Rule::DeleteRuleRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=item * B<get_project_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetProjectSettings>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Settings::GetProjectSettingsRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings> object.
+
+=item * B<update_project_settings>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.UpdateProjectSettings>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Settings::UpdateProjectSettingsRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Settings::ProjectSettings> object.
+
+=item * B<get_v_p_c_s_c_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetVPCSCConfig>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::VpcscConfig::GetVPCSCConfigRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::VpcscConfig::VPCSCConfig> object.
+
+=item * B<update_v_p_c_s_c_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.UpdateVPCSCConfig>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::VpcscConfig::UpdateVPCSCConfigRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::VpcscConfig::VPCSCConfig> object.
+
+=item * B<update_package>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.UpdatePackage>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Package::UpdatePackageRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Package::Package> object.
+
+=item * B<list_attachments>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ListAttachments>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Attachment::ListAttachmentsRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Attachment::ListAttachmentsResponse> object.
+
+=item * B<get_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.GetAttachment>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Attachment::GetAttachmentRequest> object (or hashref) and returns a C<Google::Devtools::Artifactregistry::V1::Attachment::Attachment> object.
+
+=item * B<create_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.CreateAttachment>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Attachment::CreateAttachmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.DeleteAttachment>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Attachment::DeleteAttachmentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<export_artifact>( $request | \%args )
+
+Invokes gRPC RPC C<google.devtools.artifactregistry.v1.ArtifactRegistry.ExportArtifact>.
+Accepts a C<Google::Devtools::Artifactregistry::V1::Export::ExportArtifactRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 

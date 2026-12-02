@@ -223,22 +223,6 @@ EOF
 # === Service Client: Google::Cloud::Pubsublite::V1::Cursor::CursorServiceClient ===
 package Google::Cloud::Pubsublite::V1::Cursor::CursorServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Pubsublite::V1::Cursor::CursorServiceClient
-
-Client stub representing the remote C<CursorService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<pubsublite.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -326,11 +310,47 @@ Google::Cloud::Pubsublite::V1::Cursor - Compiled Protocol Buffers messages for g
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Pubsublite::V1::Cursor::CursorServiceClient->new();
+    my $resp   = $client->streaming_commit_cursor($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/pubsublite/v1/cursor.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Pubsublite::V1::Cursor::CursorServiceClient
+
+gRPC client stub for C<google.cloud.pubsublite.v1.CursorService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Pubsublite::V1::Cursor::CursorServiceClient->new(
+        target      => 'pubsublite.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<streaming_commit_cursor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.CursorService.StreamingCommitCursor>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Cursor::StreamingCommitCursorRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Cursor::StreamingCommitCursorResponse> object.
+
+=item * B<commit_cursor>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.CursorService.CommitCursor>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Cursor::CommitCursorRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Cursor::CommitCursorResponse> object.
+
+=item * B<list_partition_cursors>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.pubsublite.v1.CursorService.ListPartitionCursors>.
+Accepts a C<Google::Cloud::Pubsublite::V1::Cursor::ListPartitionCursorsRequest> object (or hashref) and returns a C<Google::Cloud::Pubsublite::V1::Cursor::ListPartitionCursorsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

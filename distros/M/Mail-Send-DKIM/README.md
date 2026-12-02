@@ -6,7 +6,7 @@ Mail::Send::DKIM - sign a message with DKIM and hand it to sendmail
 
 ## Version
 
-0.003.0
+0.005.0
 
 ## Synopsis
 
@@ -59,8 +59,15 @@ More ways to use it:
 
 Signs a message with DKIM when its `From:` domain is one this host signs for,
 and hands it to sendmail with whatever arguments sendmail should have.  The
-signed form is `rsa-sha256` with `relaxed` canonicalization, which is the
-shape receiving sites expect.
+signed form is `rsa-sha256` with `relaxed/relaxed` canonicalization (headers
+and body), which is the shape receiving sites expect.
+
+The signature follows RFC 6376 and
+[RFC 8301](https://www.rfc-editor.org/rfc/rfc8301).  `From:` is always signed, and is
+oversigned (named once more than it appears), so that another cannot be added
+without breaking the signature.  The `l=` tag is never used: the whole body is
+signed.  A key of fewer than 1024 bits is not used; 2048 bits or more is
+recommended.  The signature header is folded.
 
 The signature covers the message in the form DKIM defines, where every line
 ends CRLF.  What is handed to sendmail is the local form instead: LF line
@@ -85,8 +92,16 @@ part-way through the install.
 ## Environment
 
 **DKIM\_DOMAINS**, **DKIM\_SIGNING\_DOMAIN**, **DKIM\_KEYDIR**, **DKIM\_SELECTOR**,
-**DKIM\_KEYFILE** and **SENDMAIL** are read by **new** when the corresponding option is not given, so
-the command line programs needs no configuration of its own.
+**DKIM\_KEYFILE** and **SENDMAIL** are read by **new** when the corresponding option is not given,
+so the command line programs need no configuration of their own.
+
+**new** also reads its options through [Object::Configure](https://metacpan.org/pod/Object%3A%3AConfigure), so that how a
+program is configured is kept apart from its code.  An entry in a configuration
+file, or an environment variable named after the class and the option, such as
+`Mail__Send__DKIM__selector` or `Mail__Send__DKIM__sendmail`, **overrides**
+the option given to **new**.  The order, strongest first, is: what
+[Object::Configure](https://metacpan.org/pod/Object%3A%3AConfigure) supplies; the option given to **new**; the `DKIM_*` or
+`SENDMAIL` variable; the built-in default.
 
 ## Programs
 
@@ -116,7 +131,7 @@ checkout, and the same pages as manual pages once installed.
 
     The shorter reading of the same reports: a line per source address with its
     DKIM and SPF verdicts, the disposition applied, whether the address is one of
-    ours and who owns it, over every report in `~/Downloads`, plain or gzipped.
+    ours and who owns it, over every report in `~/Downloads`, plain, gzipped or zipped.
     Where **dmarc-report.pl** decides whether anything needs acting on and says so
     in its exit status, this one is for reading.
 
@@ -141,6 +156,10 @@ mail it signs, and the weekly one sends its own report through it.
 ## Methods
 
 ### **New** %Options
+
+A setting from a [Object::Configure](https://metacpan.org/pod/Object%3A%3AConfigure) configuration file or variable overrides
+the option given here; see ["ENVIRONMENT"](#environment).  The defaults below apply when
+neither supplies the option.
 
 - `domains`
 
@@ -260,7 +279,7 @@ An option of the wrong type is refused with the message of
 
 ```
     options = get_params(args)
-    options = Object::Configure(options)       # config files, environment
+    options = Object::Configure(options)       # config files, environment: these win
     options = validate(options, NEW_SCHEMA)    # croak on a wrong type
     home    = options.home or $HOME or passwd entry or "."
     domains = split(options.domains or $DKIM_DOMAINS), lower-cased, as a set
@@ -272,8 +291,9 @@ An option of the wrong type is refused with the message of
 
 Returns the message with a `DKIM-Signature` header added, or `undef` when
 there is nothing to do or nothing that can be done: the domain is not one of
-**domains**, there is no `From:` header, no key can be found or read, or the
-signer failed.  The reasons are warnings on standard error; the message itself
+**domains**, there is no `From:` header, no key can be found or read, the key
+has fewer than 1024 bits, the signature would not cover `From:`, or the signer
+failed.  The reasons are warnings on standard error; the message itself
 is never altered in the undef case, so the caller sends it unchanged.
 Carriage returns are folded to LF on the way, so what comes back is in the
 local form.
@@ -284,8 +304,15 @@ Signs the message when, and only when, a key for its `From:` domain can be
 found and used.  Nothing is raised for a failure to sign: the caller sends the
 message as it is.
 
+The selector must be letters, digits, hyphens and underscores, in one or more
+parts separated by dots, and the domain that goes in the signature must be
+letters, digits, hyphens and dots.  Otherwise nothing is signed.
+
 The key must be a regular file that can be read.  A directory whose name ends
 in `.private` is not a key, and is reported as one that cannot be read.
+
+A message that starts with a blank line has no headers as far as DKIM is
+concerned, whatever follows, so it is not signed.
 
 #### Example
 
@@ -321,6 +348,12 @@ The signed message in the local form, or `undef`.
                       unsigned                                  readable: fix the path or the mode.
     sign_failed       cannot sign for DOMAIN (REASON); ...      Mail::DKIM refused the key or
                                                                 the message: see REASON.
+    key_too_small     the key FILE has N bits, fewer than 1024  RFC 8301 forbids it: make a
+                                                                key of 2048 bits and publish it.
+    bad_name          cannot sign with the selector S and the   Correct the selector or the
+                      domain D                                  signing_domain.
+    from_unsigned     the signature would not cover From:       The headers do not start the
+                                                                message: remove the blank line.
     keydir_unreadable, keys_ambiguous                           As for selector, below.
 ```
 
@@ -330,8 +363,10 @@ Each is a warning, and the return is `undef`.
 
 Pipes the message to **sendmail** with the arguments given - `-t`, `-f` and
 the rest are sendmail's own - and returns `0` when sendmail accepted the
-message, sendmail's exit status when it did not, and `1` when sendmail cannot
-be run at all.  The message is normalised to LF first, so nothing that arrived
+message, and sendmail's exit status when it did not.  It returns `1` when
+sendmail cannot be run at all, when it is killed by a signal, and when it
+exits `0` without the whole message having been written to it.  An undefined
+message is sent as an empty one.  The message is normalised to LF first, so nothing that arrived
 with CRLF - signed or passed through unsigned - carries a carriage return to
 the MTA.
 
@@ -469,7 +504,8 @@ as `undisclosed-recipients:;`, are not recipients.
 
 The domain of the address in the first `From:` header, in lower case, or
 `undef` when there is no such header.  Folded headers and display names are
-understood.
+understood.  A line with white space between the name and the colon, such as
+`From :`, is not taken for a `From:` header, so such a message is not signed.
 
 #### Purpose
 
@@ -778,15 +814,14 @@ than found.
 
 - Only the From: domain is looked at
 
-    A message is signed when its first `From:` domain is ours.  A message with two
-    `From:` headers is signed with the first one's domain, and the signature does
-    not oversign the header, so a second `From:` can be added later without
-    breaking it.  Refusing such a message would be the safer rule.
+    A message is signed when its first `From:` domain is ours.  A message that
+    already has two `From:` headers is signed, both of them, with the first one's
+    domain.  Refusing such a message would be the safer rule.
 
 - The key is not checked
 
-    That the key file is readable is checked; its mode is not, and nor is whether
-    the public half is published in DNS.  A key that is readable by others is not
+    That the key file is readable, and that the key is not too small, are checked;
+    its mode is not, and nor is whether the public half is published in DNS.  A key that is readable by others is not
     reported.
 
 - The whole message is in memory
@@ -814,7 +849,7 @@ than found.
     The catalogue is English.  `count` knows `zero`, `one` and `other`, which is
     not enough for languages with more plural forms; a translation that needs them
     would be better served by [Locale::Maketext](https://metacpan.org/pod/Locale%3A%3AMaketext), which this module does not use
-    to avoid a language class for six sentences.  The text of an operating system
+    to avoid a language class for a handful of sentences.  The text of an operating system
     error follows the locale of the process that raised it, which this module does
     not control.
 
@@ -826,7 +861,7 @@ than found.
 
 - rsa-sha256 only
 
-    There is one signature, `rsa-sha256` with `relaxed` canonicalization.  Ed25519
+    There is one signature, `rsa-sha256` with `relaxed/relaxed` canonicalization.  Ed25519
     and a second signature are not offered.
 
 - Windows
@@ -875,7 +910,9 @@ is an output.  The few symbols used mean this:
 
 The new object holds the set of domains (in lower case), the key directory,
 the optional selector and key file, the sendmail program and the messages.
-Each comes from the option, else the environment, else a default.
+Each comes from Object::Configure, else the option, else the environment, else a
+default.  Below, `opts?` means the options given, with what Object::Configure
+supplies laid over them.
 
 ```
     ┌─ New ───────────────────────────────────────────────
@@ -903,9 +940,10 @@ else changes.
     │ signed!  : STRING ∪ {⊥}
     ├─────────────────────────────────────────────────────
     │ d = fromDomain(message?)
-    │ d ∈ domains ∧ keyUsable(d) ∧ signerSucceeds(d) ⇒
-    │     signed! = signature(d, crlf(message?)) ⁀ "\n" ⁀ local(message?)
-    │ ¬(d ∈ domains ∧ keyUsable(d) ∧ signerSucceeds(d)) ⇒ signed! = ⊥
+    │ good = d ∈ domains ∧ keyUsable(d) ∧ namesValid(d) ∧ signerSucceeds(d)
+    │        ∧ keyBits(d) ≥ 1024 ∧ fromCovered(message?)
+    │ good ⇒ signed! = signature(d, crlf(message?)) ⁀ "\n" ⁀ local(message?)
+    │ ¬good ⇒ signed! = ⊥
     └─────────────────────────────────────────────────────
 ```
 
@@ -1045,9 +1083,11 @@ Each change, what causes it and what happens:
     RECEIVED    sign(); From: domain not in the     UNSIGNED    Returns undef.  No warning.
                 domains, or there is no From:
     RECEIVED    sign(); no key, key not readable,   UNSIGNED    Returns undef.  One warning on
-                several keys and no selector, or                standard error (key_unreadable,
-                the signer fails                                keydir_unreadable, keys_ambiguous
-                                                                or sign_failed).
+                        several keys and no selector,                   standard error (key_unreadable,
+                        key under 1024 bits, From: not                  keydir_unreadable, keys_ambiguous,
+                        covered, a selector or domain                   key_too_small, from_unsigned,
+                        that is not valid, or the                       bad_name or sign_failed).
+                        signer fails
     RECEIVED    sign(); the key works               SIGNED      Returns the message with a
                                                                 DKIM-Signature header first, in
                                                                 the local (LF) form.

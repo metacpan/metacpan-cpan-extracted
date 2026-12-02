@@ -570,22 +570,6 @@ EOF
 # === Service Client: Google::Cloud::Chronicle::V1::DataAccessControl::DataAccessControlServiceClient ===
 package Google::Cloud::Chronicle::V1::DataAccessControl::DataAccessControlServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::DataAccessControl::DataAccessControlServiceClient
-
-Client stub representing the remote C<DataAccessControlService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -765,11 +749,82 @@ Google::Cloud::Chronicle::V1::DataAccessControl - Compiled Protocol Buffers mess
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::DataAccessControl::DataAccessControlServiceClient->new();
+    my $resp   = $client->create_data_access_label($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/data_access_control.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::DataAccessControl::DataAccessControlServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.DataAccessControlService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::DataAccessControl::DataAccessControlServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_data_access_label>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataAccessControlService.CreateDataAccessLabel>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataAccessControl::CreateDataAccessLabelRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataAccessControl::DataAccessLabel> object.
+
+=item * B<get_data_access_label>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataAccessControlService.GetDataAccessLabel>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataAccessControl::GetDataAccessLabelRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataAccessControl::DataAccessLabel> object.
+
+=item * B<list_data_access_labels>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataAccessControlService.ListDataAccessLabels>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataAccessControl::ListDataAccessLabelsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataAccessControl::ListDataAccessLabelsResponse> object.
+
+=item * B<update_data_access_label>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataAccessControlService.UpdateDataAccessLabel>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataAccessControl::UpdateDataAccessLabelRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataAccessControl::DataAccessLabel> object.
+
+=item * B<delete_data_access_label>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataAccessControlService.DeleteDataAccessLabel>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataAccessControl::DeleteDataAccessLabelRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<create_data_access_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataAccessControlService.CreateDataAccessScope>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataAccessControl::CreateDataAccessScopeRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataAccessControl::DataAccessScope> object.
+
+=item * B<get_data_access_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataAccessControlService.GetDataAccessScope>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataAccessControl::GetDataAccessScopeRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataAccessControl::DataAccessScope> object.
+
+=item * B<list_data_access_scopes>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataAccessControlService.ListDataAccessScopes>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataAccessControl::ListDataAccessScopesRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataAccessControl::ListDataAccessScopesResponse> object.
+
+=item * B<update_data_access_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataAccessControlService.UpdateDataAccessScope>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataAccessControl::UpdateDataAccessScopeRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::DataAccessControl::DataAccessScope> object.
+
+=item * B<delete_data_access_scope>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.DataAccessControlService.DeleteDataAccessScope>.
+Accepts a C<Google::Cloud::Chronicle::V1::DataAccessControl::DeleteDataAccessScopeRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

@@ -198,7 +198,28 @@ EOF
     # Field: type Type: 14 (.google.cloud.talent.v4.JobEvent.JobEventType)
     # Field: jobs Type: 9 ()
 
-# Enum: JobEvent::JobEventType
+# Enum: Google::Cloud::Talent::V4::Event::JobEvent::JobEventType
+{
+    package Google::Cloud::Talent::V4::Event::JobEvent::JobEventType;
+    use constant {
+        JOB_EVENT_TYPE_UNSPECIFIED => 0,
+        IMPRESSION => 1,
+        VIEW => 2,
+        VIEW_REDIRECT => 3,
+        APPLICATION_START => 4,
+        APPLICATION_FINISH => 5,
+        APPLICATION_QUICK_SUBMISSION => 6,
+        APPLICATION_REDIRECT => 7,
+        APPLICATION_START_FROM_SEARCH => 8,
+        APPLICATION_REDIRECT_FROM_SEARCH => 9,
+        APPLICATION_COMPANY_SUBMIT => 10,
+        BOOKMARK => 11,
+        NOTIFICATION => 12,
+        HIRED => 13,
+        SENT_CV => 14,
+        INTERVIEW_GRANTED => 15,
+    };
+}
 our $JobEvent_JOB_EVENT_TYPE_UNSPECIFIED = 0;
 our $JobEvent_IMPRESSION = 1;
 our $JobEvent_VIEW = 2;
@@ -342,41 +363,43 @@ example, "projects/foo/tenants/bar/jobs/baz".
 
 =back
 
-=head3 Enum: JobEvent::JobEventType
+=head3 Enum: Google::Cloud::Talent::V4::Event::JobEvent::JobEventType
+
+Enum values are exposed as constants in C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType> (e.g. C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::JOB_EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<JOB_EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::JOB_EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<IMPRESSION> => C<1>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::IMPRESSION> => C<1>
 
-=item * C<VIEW> => C<2>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::VIEW> => C<2>
 
-=item * C<VIEW_REDIRECT> => C<3>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::VIEW_REDIRECT> => C<3>
 
-=item * C<APPLICATION_START> => C<4>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::APPLICATION_START> => C<4>
 
-=item * C<APPLICATION_FINISH> => C<5>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::APPLICATION_FINISH> => C<5>
 
-=item * C<APPLICATION_QUICK_SUBMISSION> => C<6>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::APPLICATION_QUICK_SUBMISSION> => C<6>
 
-=item * C<APPLICATION_REDIRECT> => C<7>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::APPLICATION_REDIRECT> => C<7>
 
-=item * C<APPLICATION_START_FROM_SEARCH> => C<8>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::APPLICATION_START_FROM_SEARCH> => C<8>
 
-=item * C<APPLICATION_REDIRECT_FROM_SEARCH> => C<9>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::APPLICATION_REDIRECT_FROM_SEARCH> => C<9>
 
-=item * C<APPLICATION_COMPANY_SUBMIT> => C<10>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::APPLICATION_COMPANY_SUBMIT> => C<10>
 
-=item * C<BOOKMARK> => C<11>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::BOOKMARK> => C<11>
 
-=item * C<NOTIFICATION> => C<12>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::NOTIFICATION> => C<12>
 
-=item * C<HIRED> => C<13>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::HIRED> => C<13>
 
-=item * C<SENT_CV> => C<14>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::SENT_CV> => C<14>
 
-=item * C<INTERVIEW_GRANTED> => C<15>
+=item * C<Google::Cloud::Talent::V4::Event::JobEvent::JobEventType::INTERVIEW_GRANTED> => C<15>
 
 =back
 

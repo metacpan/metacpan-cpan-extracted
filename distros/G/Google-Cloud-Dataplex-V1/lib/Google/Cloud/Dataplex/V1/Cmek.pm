@@ -289,7 +289,16 @@ EOF
     # Field: failure_details Type: 11 (.google.cloud.dataplex.v1.EncryptionConfig.FailureDetails)
     # Field: enable_metastore_encryption Type: 8 ()
 
-# Enum: EncryptionConfig::EncryptionState
+# Enum: Google::Cloud::Dataplex::V1::Cmek::EncryptionConfig::EncryptionState
+{
+    package Google::Cloud::Dataplex::V1::Cmek::EncryptionConfig::EncryptionState;
+    use constant {
+        ENCRYPTION_STATE_UNSPECIFIED => 0,
+        ENCRYPTING => 1,
+        COMPLETED => 2,
+        FAILED => 3,
+    };
+}
 our $EncryptionConfig_ENCRYPTION_STATE_UNSPECIFIED = 0;
 our $EncryptionConfig_ENCRYPTING = 1;
 our $EncryptionConfig_COMPLETED = 2;
@@ -331,22 +340,6 @@ our $EncryptionConfig_FAILED = 3;
 
 # === Service Client: Google::Cloud::Dataplex::V1::Cmek::CmekServiceClient ===
 package Google::Cloud::Dataplex::V1::Cmek::CmekServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dataplex::V1::Cmek::CmekServiceClient
-
-Client stub representing the remote C<CmekService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dataplex.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -463,11 +456,57 @@ Google::Cloud::Dataplex::V1::Cmek - Compiled Protocol Buffers messages for googl
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dataplex::V1::Cmek::CmekServiceClient->new();
+    my $resp   = $client->create_encryption_config($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dataplex/v1/cmek.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dataplex::V1::Cmek::CmekServiceClient
+
+gRPC client stub for C<google.cloud.dataplex.v1.CmekService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dataplex::V1::Cmek::CmekServiceClient->new(
+        target      => 'dataplex.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_encryption_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CmekService.CreateEncryptionConfig>.
+Accepts a C<Google::Cloud::Dataplex::V1::Cmek::CreateEncryptionConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_encryption_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CmekService.UpdateEncryptionConfig>.
+Accepts a C<Google::Cloud::Dataplex::V1::Cmek::UpdateEncryptionConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_encryption_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CmekService.DeleteEncryptionConfig>.
+Accepts a C<Google::Cloud::Dataplex::V1::Cmek::DeleteEncryptionConfigRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_encryption_configs>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CmekService.ListEncryptionConfigs>.
+Accepts a C<Google::Cloud::Dataplex::V1::Cmek::ListEncryptionConfigsRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Cmek::ListEncryptionConfigsResponse> object.
+
+=item * B<get_encryption_config>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dataplex.v1.CmekService.GetEncryptionConfig>.
+Accepts a C<Google::Cloud::Dataplex::V1::Cmek::GetEncryptionConfigRequest> object (or hashref) and returns a C<Google::Cloud::Dataplex::V1::Cmek::EncryptionConfig> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -537,17 +576,19 @@ Optional. Represent the state of CMEK opt-in for metastore.
 
 =back
 
-=head3 Enum: EncryptionConfig::EncryptionState
+=head3 Enum: Google::Cloud::Dataplex::V1::Cmek::EncryptionConfig::EncryptionState
+
+Enum values are exposed as constants in C<Google::Cloud::Dataplex::V1::Cmek::EncryptionConfig::EncryptionState> (e.g. C<Google::Cloud::Dataplex::V1::Cmek::EncryptionConfig::EncryptionState::ENCRYPTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ENCRYPTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dataplex::V1::Cmek::EncryptionConfig::EncryptionState::ENCRYPTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<ENCRYPTING> => C<1>
+=item * C<Google::Cloud::Dataplex::V1::Cmek::EncryptionConfig::EncryptionState::ENCRYPTING> => C<1>
 
-=item * C<COMPLETED> => C<2>
+=item * C<Google::Cloud::Dataplex::V1::Cmek::EncryptionConfig::EncryptionState::COMPLETED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Dataplex::V1::Cmek::EncryptionConfig::EncryptionState::FAILED> => C<3>
 
 =back
 

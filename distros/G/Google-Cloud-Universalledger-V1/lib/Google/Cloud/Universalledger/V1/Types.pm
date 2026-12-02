@@ -712,7 +712,15 @@ EOF
     # Field: proof_of_inclusion Type: 11 (.google.cloud.universalledger.v1.ProofOfInclusion)
     # Field: status_events Type: 11 (.google.cloud.universalledger.v1.StatusEvent)
 
-# Enum: TransactionAttempt::TransactionStatus
+# Enum: Google::Cloud::Universalledger::V1::Types::TransactionAttempt::TransactionStatus
+{
+    package Google::Cloud::Universalledger::V1::Types::TransactionAttempt::TransactionStatus;
+    use constant {
+        TRANSACTION_STATUS_UNSPECIFIED => 0,
+        PENDING => 1,
+        FINALIZED => 2,
+    };
+}
 our $TransactionAttempt_TRANSACTION_STATUS_UNSPECIFIED = 0;
 our $TransactionAttempt_PENDING = 1;
 our $TransactionAttempt_FINALIZED = 2;
@@ -1471,15 +1479,17 @@ attempt.
 
 =back
 
-=head3 Enum: TransactionAttempt::TransactionStatus
+=head3 Enum: Google::Cloud::Universalledger::V1::Types::TransactionAttempt::TransactionStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Universalledger::V1::Types::TransactionAttempt::TransactionStatus> (e.g. C<Google::Cloud::Universalledger::V1::Types::TransactionAttempt::TransactionStatus::TRANSACTION_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TRANSACTION_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Universalledger::V1::Types::TransactionAttempt::TransactionStatus::TRANSACTION_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<PENDING> => C<1>
+=item * C<Google::Cloud::Universalledger::V1::Types::TransactionAttempt::TransactionStatus::PENDING> => C<1>
 
-=item * C<FINALIZED> => C<2>
+=item * C<Google::Cloud::Universalledger::V1::Types::TransactionAttempt::TransactionStatus::FINALIZED> => C<2>
 
 =back
 

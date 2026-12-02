@@ -113,7 +113,15 @@ EOF
     # Field: metric_visualization Type: 14 (.google.monitoring.dashboard.v1.TimeSeriesTable.MetricVisualization)
     # Field: column_settings Type: 11 (.google.monitoring.dashboard.v1.TimeSeriesTable.ColumnSettings)
 
-# Enum: TimeSeriesTable::MetricVisualization
+# Enum: Google::Monitoring::Dashboard::V1::Table::TimeSeriesTable::MetricVisualization
+{
+    package Google::Monitoring::Dashboard::V1::Table::TimeSeriesTable::MetricVisualization;
+    use constant {
+        METRIC_VISUALIZATION_UNSPECIFIED => 0,
+        NUMBER => 1,
+        BAR => 2,
+    };
+}
 our $TimeSeriesTable_METRIC_VISUALIZATION_UNSPECIFIED = 0;
 our $TimeSeriesTable_NUMBER = 1;
 our $TimeSeriesTable_BAR = 2;
@@ -186,15 +194,17 @@ Optional. The list of the persistent column settings for the table.
 
 =back
 
-=head3 Enum: TimeSeriesTable::MetricVisualization
+=head3 Enum: Google::Monitoring::Dashboard::V1::Table::TimeSeriesTable::MetricVisualization
+
+Enum values are exposed as constants in C<Google::Monitoring::Dashboard::V1::Table::TimeSeriesTable::MetricVisualization> (e.g. C<Google::Monitoring::Dashboard::V1::Table::TimeSeriesTable::MetricVisualization::METRIC_VISUALIZATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<METRIC_VISUALIZATION_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::Dashboard::V1::Table::TimeSeriesTable::MetricVisualization::METRIC_VISUALIZATION_UNSPECIFIED> => C<0>
 
-=item * C<NUMBER> => C<1>
+=item * C<Google::Monitoring::Dashboard::V1::Table::TimeSeriesTable::MetricVisualization::NUMBER> => C<1>
 
-=item * C<BAR> => C<2>
+=item * C<Google::Monitoring::Dashboard::V1::Table::TimeSeriesTable::MetricVisualization::BAR> => C<2>
 
 =back
 

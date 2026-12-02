@@ -67,7 +67,16 @@ EOF
     # Field: severity Type: 14 (.google.compute.logging.dr.v1.DisasterRecoveryEvent.Severity)
     # Field: details Type: 9 ()
 
-# Enum: DisasterRecoveryEvent::Severity
+# Enum: Google::Compute::Logging::Dr::V1::DisasterRecoveryEvent::DisasterRecoveryEvent::Severity
+{
+    package Google::Compute::Logging::Dr::V1::DisasterRecoveryEvent::DisasterRecoveryEvent::Severity;
+    use constant {
+        SEVERITY_UNSPECIFIED => 0,
+        ACTION_REQUIRED => 1,
+        ACTION_SUGGESTED => 2,
+        NOTICE => 3,
+    };
+}
 our $DisasterRecoveryEvent_SEVERITY_UNSPECIFIED = 0;
 our $DisasterRecoveryEvent_ACTION_REQUIRED = 1;
 our $DisasterRecoveryEvent_ACTION_SUGGESTED = 2;
@@ -136,17 +145,19 @@ is deleted during the disaster recovery".
 
 =back
 
-=head3 Enum: DisasterRecoveryEvent::Severity
+=head3 Enum: Google::Compute::Logging::Dr::V1::DisasterRecoveryEvent::DisasterRecoveryEvent::Severity
+
+Enum values are exposed as constants in C<Google::Compute::Logging::Dr::V1::DisasterRecoveryEvent::DisasterRecoveryEvent::Severity> (e.g. C<Google::Compute::Logging::Dr::V1::DisasterRecoveryEvent::DisasterRecoveryEvent::Severity::SEVERITY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SEVERITY_UNSPECIFIED> => C<0>
+=item * C<Google::Compute::Logging::Dr::V1::DisasterRecoveryEvent::DisasterRecoveryEvent::Severity::SEVERITY_UNSPECIFIED> => C<0>
 
-=item * C<ACTION_REQUIRED> => C<1>
+=item * C<Google::Compute::Logging::Dr::V1::DisasterRecoveryEvent::DisasterRecoveryEvent::Severity::ACTION_REQUIRED> => C<1>
 
-=item * C<ACTION_SUGGESTED> => C<2>
+=item * C<Google::Compute::Logging::Dr::V1::DisasterRecoveryEvent::DisasterRecoveryEvent::Severity::ACTION_SUGGESTED> => C<2>
 
-=item * C<NOTICE> => C<3>
+=item * C<Google::Compute::Logging::Dr::V1::DisasterRecoveryEvent::DisasterRecoveryEvent::Severity::NOTICE> => C<3>
 
 =back
 

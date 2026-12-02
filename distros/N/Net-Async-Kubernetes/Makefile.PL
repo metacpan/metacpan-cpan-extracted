@@ -8,7 +8,7 @@ use ExtUtils::MakeMaker;
 
 my %WriteMakefileArgs = (
   "ABSTRACT" => "Async Kubernetes client for IO::Async",
-  "AUTHOR" => "Torsten Raudssus <torsten\@raudssus.de>",
+  "AUTHOR" => "Torsten Raudssus <getty\@cpan.org>",
   "CONFIGURE_REQUIRES" => {
     "ExtUtils::MakeMaker" => 0
   },
@@ -24,9 +24,9 @@ my %WriteMakefileArgs = (
     "IO::Async::Loop" => 0,
     "IO::Async::Notifier" => 0,
     "IO::Async::SSL" => "0.12",
-    "IO::K8s" => "1.112",
+    "IO::K8s" => "1.113",
     "IO::Socket::SSL" => 0,
-    "Kubernetes::REST" => "1.110",
+    "Kubernetes::REST" => "1.113",
     "Net::Async::HTTP" => "0.49",
     "Net::Async::WebSocket::Client" => "0.14",
     "Protocol::WebSocket" => 0,
@@ -41,7 +41,7 @@ my %WriteMakefileArgs = (
     "Test::Exception" => 0,
     "Test::More" => "0.98"
   },
-  "VERSION" => "0.012",
+  "VERSION" => "0.013",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -58,10 +58,10 @@ my %FallbackPrereqs = (
   "IO::Async::Loop" => 0,
   "IO::Async::Notifier" => 0,
   "IO::Async::SSL" => "0.12",
-  "IO::K8s" => "1.112",
+  "IO::K8s" => "1.113",
   "IO::Socket::SSL" => 0,
   "JSON::MaybeXS" => 0,
-  "Kubernetes::REST" => "1.110",
+  "Kubernetes::REST" => "1.113",
   "MIME::Base64" => 0,
   "Net::Async::HTTP" => "0.49",
   "Net::Async::WebSocket::Client" => "0.14",

@@ -338,7 +338,15 @@ EOF
     # Field: rollout Type: 11 (.google.cloud.osconfig.v1.PatchRollout)
     # Field: state Type: 14 (.google.cloud.osconfig.v1.PatchDeployment.State)
 
-# Enum: PatchDeployment::State
+# Enum: Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment::State
+{
+    package Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        ACTIVE => 1,
+        PAUSED => 2,
+    };
+}
 our $PatchDeployment_STATE_UNSPECIFIED = 0;
 our $PatchDeployment_ACTIVE = 1;
 our $PatchDeployment_PAUSED = 2;
@@ -359,7 +367,16 @@ our $PatchDeployment_PAUSED = 2;
     # Field: last_execute_time Type: 11 (.google.protobuf.Timestamp)
     # Field: next_execute_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: RecurringSchedule::Frequency
+# Enum: Google::Cloud::Osconfig::V1::PatchDeployments::RecurringSchedule::Frequency
+{
+    package Google::Cloud::Osconfig::V1::PatchDeployments::RecurringSchedule::Frequency;
+    use constant {
+        FREQUENCY_UNSPECIFIED => 0,
+        WEEKLY => 1,
+        MONTHLY => 2,
+        DAILY => 3,
+    };
+}
 our $RecurringSchedule_FREQUENCY_UNSPECIFIED = 0;
 our $RecurringSchedule_WEEKLY = 1;
 our $RecurringSchedule_MONTHLY = 2;
@@ -554,15 +571,17 @@ Output only. Current state of the patch deployment.
 
 =back
 
-=head3 Enum: PatchDeployment::State
+=head3 Enum: Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment::State
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment::State> (e.g. C<Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<ACTIVE> => C<1>
+=item * C<Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment::State::ACTIVE> => C<1>
 
-=item * C<PAUSED> => C<2>
+=item * C<Google::Cloud::Osconfig::V1::PatchDeployments::PatchDeployment::State::PAUSED> => C<2>
 
 =back
 
@@ -654,17 +673,19 @@ Output only. The time the next patch job is scheduled to run.
 
 =back
 
-=head3 Enum: RecurringSchedule::Frequency
+=head3 Enum: Google::Cloud::Osconfig::V1::PatchDeployments::RecurringSchedule::Frequency
+
+Enum values are exposed as constants in C<Google::Cloud::Osconfig::V1::PatchDeployments::RecurringSchedule::Frequency> (e.g. C<Google::Cloud::Osconfig::V1::PatchDeployments::RecurringSchedule::Frequency::FREQUENCY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FREQUENCY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Osconfig::V1::PatchDeployments::RecurringSchedule::Frequency::FREQUENCY_UNSPECIFIED> => C<0>
 
-=item * C<WEEKLY> => C<1>
+=item * C<Google::Cloud::Osconfig::V1::PatchDeployments::RecurringSchedule::Frequency::WEEKLY> => C<1>
 
-=item * C<MONTHLY> => C<2>
+=item * C<Google::Cloud::Osconfig::V1::PatchDeployments::RecurringSchedule::Frequency::MONTHLY> => C<2>
 
-=item * C<DAILY> => C<3>
+=item * C<Google::Cloud::Osconfig::V1::PatchDeployments::RecurringSchedule::Frequency::DAILY> => C<3>
 
 =back
 

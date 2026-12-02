@@ -302,7 +302,17 @@ EOF
     # Field: outputs Type: 11 (.google.cloud.financialservices.v1.PredictionResult.Outputs)
     # Field: line_of_business Type: 14 (.google.cloud.financialservices.v1.LineOfBusiness)
 
-# Enum: PredictionResult::State
+# Enum: Google::Cloud::Financialservices::V1::PredictionResult::PredictionResult::State
+{
+    package Google::Cloud::Financialservices::V1::PredictionResult::PredictionResult::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $PredictionResult_STATE_UNSPECIFIED = 0;
 our $PredictionResult_CREATING = 1;
 our $PredictionResult_ACTIVE = 2;
@@ -484,19 +494,21 @@ for. Determined by Model, cannot be set by user.
 
 =back
 
-=head3 Enum: PredictionResult::State
+=head3 Enum: Google::Cloud::Financialservices::V1::PredictionResult::PredictionResult::State
+
+Enum values are exposed as constants in C<Google::Cloud::Financialservices::V1::PredictionResult::PredictionResult::State> (e.g. C<Google::Cloud::Financialservices::V1::PredictionResult::PredictionResult::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Financialservices::V1::PredictionResult::PredictionResult::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Financialservices::V1::PredictionResult::PredictionResult::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Financialservices::V1::PredictionResult::PredictionResult::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Financialservices::V1::PredictionResult::PredictionResult::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Financialservices::V1::PredictionResult::PredictionResult::State::DELETING> => C<4>
 
 =back
 

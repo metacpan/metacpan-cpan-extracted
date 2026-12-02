@@ -299,7 +299,19 @@ EOF
     # Field: success_cleanup_rule Type: 11 (.google.cloud.backupdr.v1.RestoreVerificationCleanupRule)
     # Field: failure_cleanup_rule Type: 11 (.google.cloud.backupdr.v1.RestoreVerificationCleanupRule)
 
-# Enum: RestoreVerificationPlan::State
+# Enum: Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan::State
+{
+    package Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        DELETING => 3,
+        INACTIVE => 4,
+        UPDATING => 5,
+        ERROR => 6,
+    };
+}
 our $RestoreVerificationPlan_STATE_UNSPECIFIED = 0;
 our $RestoreVerificationPlan_CREATING = 1;
 our $RestoreVerificationPlan_ACTIVE = 2;
@@ -476,23 +488,25 @@ Optional. The cleanup rule to apply if the restore verification fails.
 
 =back
 
-=head3 Enum: RestoreVerificationPlan::State
+=head3 Enum: Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan::State
+
+Enum values are exposed as constants in C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan::State> (e.g. C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan::State::ACTIVE> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan::State::DELETING> => C<3>
 
-=item * C<INACTIVE> => C<4>
+=item * C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan::State::INACTIVE> => C<4>
 
-=item * C<UPDATING> => C<5>
+=item * C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan::State::UPDATING> => C<5>
 
-=item * C<ERROR> => C<6>
+=item * C<Google::Cloud::Backupdr::V1::RestoreVerificationPlan::RestoreVerificationPlan::State::ERROR> => C<6>
 
 =back
 

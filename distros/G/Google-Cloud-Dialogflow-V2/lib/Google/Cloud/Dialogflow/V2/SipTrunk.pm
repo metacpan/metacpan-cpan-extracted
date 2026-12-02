@@ -395,7 +395,14 @@ EOF
     # Field: peer_hostnames Type: 11 (.google.cloud.dialogflow.v2.SipHostname)
     # Field: google_root_cert_file Type: 14 (.google.cloud.dialogflow.v2.SipTrunk.GoogleRootCertFile)
 
-# Enum: SipTrunk::GoogleRootCertFile
+# Enum: Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunk::GoogleRootCertFile
+{
+    package Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunk::GoogleRootCertFile;
+    use constant {
+        CERT_FILE_UNSPECIFIED => 0,
+        EXTERNAL_PRIVATE_CA => 5,
+    };
+}
 our $SipTrunk_CERT_FILE_UNSPECIFIED = 0;
 our $SipTrunk_EXTERNAL_PRIVATE_CA = 5;
 
@@ -406,14 +413,38 @@ our $SipTrunk_EXTERNAL_PRIVATE_CA = 5;
     # Field: update_time Type: 11 (.google.protobuf.Timestamp)
     # Field: error_details Type: 11 (.google.cloud.dialogflow.v2.Connection.ErrorDetails)
 
-# Enum: Connection::State
+# Enum: Google::Cloud::Dialogflow::V2::SipTrunk::Connection::State
+{
+    package Google::Cloud::Dialogflow::V2::SipTrunk::Connection::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CONNECTED => 1,
+        DISCONNECTED => 2,
+        AUTHENTICATION_FAILED => 3,
+        KEEPALIVE => 4,
+    };
+}
 our $Connection_STATE_UNSPECIFIED = 0;
 our $Connection_CONNECTED = 1;
 our $Connection_DISCONNECTED = 2;
 our $Connection_AUTHENTICATION_FAILED = 3;
 our $Connection_KEEPALIVE = 4;
 
-# Enum: Connection::CertificateState
+# Enum: Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState
+{
+    package Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState;
+    use constant {
+        CERTIFICATE_STATE_UNSPECIFIED => 0,
+        CERTIFICATE_VALID => 1,
+        CERTIFICATE_INVALID => 2,
+        CERTIFICATE_EXPIRED => 3,
+        CERTIFICATE_HOSTNAME_NOT_FOUND => 4,
+        CERTIFICATE_UNAUTHENTICATED => 5,
+        CERTIFICATE_TRUST_STORE_NOT_FOUND => 6,
+        CERTIFICATE_HOSTNAME_INVALID_FORMAT => 7,
+        CERTIFICATE_QUOTA_EXCEEDED => 8,
+    };
+}
 our $Connection_CERTIFICATE_STATE_UNSPECIFIED = 0;
 our $Connection_CERTIFICATE_VALID = 1;
 our $Connection_CERTIFICATE_INVALID = 2;
@@ -434,14 +465,38 @@ our $Connection_CERTIFICATE_QUOTA_EXCEEDED = 8;
     # Field: connection_state Type: 14 (.google.cloud.dialogflow.v2.SipHostname.ConnectionState)
     # Field: error_details Type: 11 (.google.cloud.dialogflow.v2.SipHostname.HostnameErrorDetails)
 
-# Enum: SipHostname::ConnectionState
+# Enum: Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::ConnectionState
+{
+    package Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::ConnectionState;
+    use constant {
+        CONNECTION_STATE_UNSPECIFIED => 0,
+        CONNECTED => 1,
+        DISCONNECTED => 2,
+        AUTHENTICATION_FAILED => 3,
+        KEEPALIVE => 4,
+    };
+}
 our $SipHostname_CONNECTION_STATE_UNSPECIFIED = 0;
 our $SipHostname_CONNECTED = 1;
 our $SipHostname_DISCONNECTED = 2;
 our $SipHostname_AUTHENTICATION_FAILED = 3;
 our $SipHostname_KEEPALIVE = 4;
 
-# Enum: SipHostname::HostnameCertificateState
+# Enum: Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState
+{
+    package Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState;
+    use constant {
+        HOSTNAME_CERTIFICATE_STATE_UNSPECIFIED => 0,
+        VALID => 1,
+        INVALID => 2,
+        EXPIRED => 3,
+        HOSTNAME_NOT_FOUND => 4,
+        UNAUTHENTICATED => 5,
+        TRUST_STORE_NOT_FOUND => 6,
+        HOSTNAME_INVALID_FORMAT => 7,
+        QUOTA_EXCEEDED => 8,
+    };
+}
 our $SipHostname_HOSTNAME_CERTIFICATE_STATE_UNSPECIFIED = 0;
 our $SipHostname_VALID = 1;
 our $SipHostname_INVALID = 2;
@@ -458,29 +513,21 @@ our $SipHostname_QUOTA_EXCEEDED = 8;
     # Field: probe_status Type: 14 (.google.cloud.dialogflow.v2.ProbeDetails.ProbeStatus)
     # Field: init_time Type: 11 (.google.protobuf.Timestamp)
 
-# Enum: ProbeDetails::ProbeStatus
+# Enum: Google::Cloud::Dialogflow::V2::SipTrunk::ProbeDetails::ProbeStatus
+{
+    package Google::Cloud::Dialogflow::V2::SipTrunk::ProbeDetails::ProbeStatus;
+    use constant {
+        PROBE_STATUS_UNSPECIFIED => 0,
+        PROBE_STATUS_SUCCESS => 1,
+        PROBE_STATUS_FAILED => 2,
+    };
+}
 our $ProbeDetails_PROBE_STATUS_UNSPECIFIED = 0;
 our $ProbeDetails_PROBE_STATUS_SUCCESS = 1;
 our $ProbeDetails_PROBE_STATUS_FAILED = 2;
 
 # === Service Client: Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunksClient ===
 package Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunksClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunksClient
-
-Client stub representing the remote C<SipTrunks> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<dialogflow.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -595,11 +642,57 @@ Google::Cloud::Dialogflow::V2::SipTrunk - Compiled Protocol Buffers messages for
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunksClient->new();
+    my $resp   = $client->create_sip_trunk($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/dialogflow/v2/sip_trunk.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunksClient
+
+gRPC client stub for C<google.cloud.dialogflow.v2.SipTrunks> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunksClient->new(
+        target      => 'dialogflow.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_sip_trunk>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.SipTrunks.CreateSipTrunk>.
+Accepts a C<Google::Cloud::Dialogflow::V2::SipTrunk::CreateSipTrunkRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunk> object.
+
+=item * B<delete_sip_trunk>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.SipTrunks.DeleteSipTrunk>.
+Accepts a C<Google::Cloud::Dialogflow::V2::SipTrunk::DeleteSipTrunkRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<list_sip_trunks>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.SipTrunks.ListSipTrunks>.
+Accepts a C<Google::Cloud::Dialogflow::V2::SipTrunk::ListSipTrunksRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::SipTrunk::ListSipTrunksResponse> object.
+
+=item * B<get_sip_trunk>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.SipTrunks.GetSipTrunk>.
+Accepts a C<Google::Cloud::Dialogflow::V2::SipTrunk::GetSipTrunkRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunk> object.
+
+=item * B<update_sip_trunk>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.dialogflow.v2.SipTrunks.UpdateSipTrunk>.
+Accepts a C<Google::Cloud::Dialogflow::V2::SipTrunk::UpdateSipTrunkRequest> object (or hashref) and returns a C<Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunk> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -808,13 +901,15 @@ Optional. The root certificate file to use for this SIP trunk.
 
 =back
 
-=head3 Enum: SipTrunk::GoogleRootCertFile
+=head3 Enum: Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunk::GoogleRootCertFile
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunk::GoogleRootCertFile> (e.g. C<Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunk::GoogleRootCertFile::CERT_FILE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CERT_FILE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunk::GoogleRootCertFile::CERT_FILE_UNSPECIFIED> => C<0>
 
-=item * C<EXTERNAL_PRIVATE_CA> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipTrunk::GoogleRootCertFile::EXTERNAL_PRIVATE_CA> => C<5>
 
 =back
 
@@ -855,43 +950,47 @@ authentication errors occur.
 
 =back
 
-=head3 Enum: Connection::State
+=head3 Enum: Google::Cloud::Dialogflow::V2::SipTrunk::Connection::State
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::State> (e.g. C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CONNECTED> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::State::CONNECTED> => C<1>
 
-=item * C<DISCONNECTED> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::State::DISCONNECTED> => C<2>
 
-=item * C<AUTHENTICATION_FAILED> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::State::AUTHENTICATION_FAILED> => C<3>
 
-=item * C<KEEPALIVE> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::State::KEEPALIVE> => C<4>
 
 =back
 
-=head3 Enum: Connection::CertificateState
+=head3 Enum: Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState> (e.g. C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState::CERTIFICATE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CERTIFICATE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState::CERTIFICATE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<CERTIFICATE_VALID> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState::CERTIFICATE_VALID> => C<1>
 
-=item * C<CERTIFICATE_INVALID> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState::CERTIFICATE_INVALID> => C<2>
 
-=item * C<CERTIFICATE_EXPIRED> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState::CERTIFICATE_EXPIRED> => C<3>
 
-=item * C<CERTIFICATE_HOSTNAME_NOT_FOUND> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState::CERTIFICATE_HOSTNAME_NOT_FOUND> => C<4>
 
-=item * C<CERTIFICATE_UNAUTHENTICATED> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState::CERTIFICATE_UNAUTHENTICATED> => C<5>
 
-=item * C<CERTIFICATE_TRUST_STORE_NOT_FOUND> => C<6>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState::CERTIFICATE_TRUST_STORE_NOT_FOUND> => C<6>
 
-=item * C<CERTIFICATE_HOSTNAME_INVALID_FORMAT> => C<7>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState::CERTIFICATE_HOSTNAME_INVALID_FORMAT> => C<7>
 
-=item * C<CERTIFICATE_QUOTA_EXCEEDED> => C<8>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::Connection::CertificateState::CERTIFICATE_QUOTA_EXCEEDED> => C<8>
 
 =back
 
@@ -950,43 +1049,47 @@ authentication errors occur.
 
 =back
 
-=head3 Enum: SipHostname::ConnectionState
+=head3 Enum: Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::ConnectionState
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::ConnectionState> (e.g. C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::ConnectionState::CONNECTION_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CONNECTION_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::ConnectionState::CONNECTION_STATE_UNSPECIFIED> => C<0>
 
-=item * C<CONNECTED> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::ConnectionState::CONNECTED> => C<1>
 
-=item * C<DISCONNECTED> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::ConnectionState::DISCONNECTED> => C<2>
 
-=item * C<AUTHENTICATION_FAILED> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::ConnectionState::AUTHENTICATION_FAILED> => C<3>
 
-=item * C<KEEPALIVE> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::ConnectionState::KEEPALIVE> => C<4>
 
 =back
 
-=head3 Enum: SipHostname::HostnameCertificateState
+=head3 Enum: Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState> (e.g. C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState::HOSTNAME_CERTIFICATE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HOSTNAME_CERTIFICATE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState::HOSTNAME_CERTIFICATE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<VALID> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState::VALID> => C<1>
 
-=item * C<INVALID> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState::INVALID> => C<2>
 
-=item * C<EXPIRED> => C<3>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState::EXPIRED> => C<3>
 
-=item * C<HOSTNAME_NOT_FOUND> => C<4>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState::HOSTNAME_NOT_FOUND> => C<4>
 
-=item * C<UNAUTHENTICATED> => C<5>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState::UNAUTHENTICATED> => C<5>
 
-=item * C<TRUST_STORE_NOT_FOUND> => C<6>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState::TRUST_STORE_NOT_FOUND> => C<6>
 
-=item * C<HOSTNAME_INVALID_FORMAT> => C<7>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState::HOSTNAME_INVALID_FORMAT> => C<7>
 
-=item * C<QUOTA_EXCEEDED> => C<8>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::SipHostname::HostnameCertificateState::QUOTA_EXCEEDED> => C<8>
 
 =back
 
@@ -1020,15 +1123,17 @@ Output only. When the options probe was started.
 
 =back
 
-=head3 Enum: ProbeDetails::ProbeStatus
+=head3 Enum: Google::Cloud::Dialogflow::V2::SipTrunk::ProbeDetails::ProbeStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Dialogflow::V2::SipTrunk::ProbeDetails::ProbeStatus> (e.g. C<Google::Cloud::Dialogflow::V2::SipTrunk::ProbeDetails::ProbeStatus::PROBE_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PROBE_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::ProbeDetails::ProbeStatus::PROBE_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<PROBE_STATUS_SUCCESS> => C<1>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::ProbeDetails::ProbeStatus::PROBE_STATUS_SUCCESS> => C<1>
 
-=item * C<PROBE_STATUS_FAILED> => C<2>
+=item * C<Google::Cloud::Dialogflow::V2::SipTrunk::ProbeDetails::ProbeStatus::PROBE_STATUS_FAILED> => C<2>
 
 =back
 

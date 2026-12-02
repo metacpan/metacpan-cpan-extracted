@@ -1,9 +1,11 @@
 Changes
-lib/PDL/IO/Protobuf.pm
-Makefile.PL
+LICENSE
 MANIFEST
 MANIFEST.SKIP
+Makefile.PL
 README.md
+examples/quickstart.pl
+lib/PDL/IO/Protobuf.pm
 t/00-load.t
 t/01-roundtrip.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)

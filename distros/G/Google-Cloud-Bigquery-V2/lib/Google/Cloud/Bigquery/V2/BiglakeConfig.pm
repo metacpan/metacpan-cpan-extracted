@@ -80,11 +80,25 @@ EOF
     # Field: file_format Type: 14 (.google.cloud.bigquery.v2.BigLakeConfiguration.FileFormat)
     # Field: table_format Type: 14 (.google.cloud.bigquery.v2.BigLakeConfiguration.TableFormat)
 
-# Enum: BigLakeConfiguration::FileFormat
+# Enum: Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::FileFormat
+{
+    package Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::FileFormat;
+    use constant {
+        FILE_FORMAT_UNSPECIFIED => 0,
+        PARQUET => 1,
+    };
+}
 our $BigLakeConfiguration_FILE_FORMAT_UNSPECIFIED = 0;
 our $BigLakeConfiguration_PARQUET = 1;
 
-# Enum: BigLakeConfiguration::TableFormat
+# Enum: Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::TableFormat
+{
+    package Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::TableFormat;
+    use constant {
+        TABLE_FORMAT_UNSPECIFIED => 0,
+        ICEBERG => 1,
+    };
+}
 our $BigLakeConfiguration_TABLE_FORMAT_UNSPECIFIED = 0;
 our $BigLakeConfiguration_ICEBERG = 1;
 
@@ -169,23 +183,27 @@ Optional. The table format the metadata only snapshots are stored in.
 
 =back
 
-=head3 Enum: BigLakeConfiguration::FileFormat
+=head3 Enum: Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::FileFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::FileFormat> (e.g. C<Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::FileFormat::FILE_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<FILE_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::FileFormat::FILE_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<PARQUET> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::FileFormat::PARQUET> => C<1>
 
 =back
 
-=head3 Enum: BigLakeConfiguration::TableFormat
+=head3 Enum: Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::TableFormat
+
+Enum values are exposed as constants in C<Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::TableFormat> (e.g. C<Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::TableFormat::TABLE_FORMAT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TABLE_FORMAT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::TableFormat::TABLE_FORMAT_UNSPECIFIED> => C<0>
 
-=item * C<ICEBERG> => C<1>
+=item * C<Google::Cloud::Bigquery::V2::BiglakeConfig::BigLakeConfiguration::TableFormat::ICEBERG> => C<1>
 
 =back
 

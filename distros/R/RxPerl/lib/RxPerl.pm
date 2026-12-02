@@ -15,7 +15,7 @@ our @EXPORT_OK = (
 );
 our %EXPORT_TAGS = (all => \@EXPORT_OK);
 
-our $VERSION = "v6.29.8";
+our $VERSION = "v6.30.0";
 
 1;
 __END__
@@ -477,6 +477,9 @@ L<https://rxjs.dev/api/operators/catchError>
         op_catch_error(sub ($err, $caught) { rx_of($err, $err, $err) }), # could use $_ instead of $err here
     )->subscribe($observer);
 
+A subscription that goes through op_catch_error on a subject must be unsubscribed (or the subject completed) before
+it's abandoned, or it leaks.
+
 =item op_combine_latest_with
 
 L<https://rxjs.dev/api/operators/combineLatestWith>
@@ -608,6 +611,11 @@ L<https://rxjs.dev/api/operators/delayWhen>
     # (pause 3 seconds) 3, (pause 1 second) 4, (pause one second) 5, complete
     rx_of(3, 4, 5)->pipe(
         op_delay_when(sub ($val, $idx) { rx_timer($val) }), # can also use $_ here
+    )->subscribe($observer);
+
+    # (pause 1 second) complete
+    rx_of(1)->pipe(
+        op_delay_when(sub { rx_timer(1)->pipe(op_ignore_elements) }),
     )->subscribe($observer);
 
 =item op_distinct
@@ -798,6 +806,16 @@ L<https://rxjs.dev/api/operators/first>
 
     # 0, complete
     rx_interval(0.7)->pipe(
+        op_first(),
+    )->subscribe($observer);
+
+    # "dflt", complete
+    rx_EMPTY->pipe(
+        op_first(undef, 'dflt'),
+    )->subscribe($observer);
+
+    # error: "no elements in sequence"
+    rx_EMPTY->pipe(
         op_first(),
     )->subscribe($observer);
 
@@ -1032,6 +1050,9 @@ L<https://rxjs.dev/api/operators/repeat>
         op_repeat(3),
     )->subscribe($observer);
 
+A subscription that goes through op_repeat on a subject must be unsubscribed (or the subject completed) before
+it's abandoned, or it leaks.
+
 =item op_retry
 
 L<https://rxjs.dev/api/operators/retry>
@@ -1043,6 +1064,9 @@ L<https://rxjs.dev/api/operators/retry>
     )->pipe(
         op_retry(2),
     )->subscribe($observer);
+
+A subscription that goes through op_retry on a subject must be unsubscribed (or the subject completed) before
+it's abandoned, or it leaks.
 
 =item op_sample
 
@@ -1264,6 +1288,12 @@ L<https://rxjs.dev/api/operators/throwIfEmpty>
         op_throw_if_empty(sub { "hello" }),
     )->subscribe($observer);
 
+    # error: no elements in sequence
+    rx_timer(1)->pipe(
+        op_ignore_elements(),
+        op_throw_if_empty(),
+    )->subscribe($observer);
+
     # 0, 1, 2, complete
     rx_interval(0.7)->pipe(
         op_take(3),
@@ -1463,7 +1493,7 @@ To prevent naming collisions with Perl’s built-in functions (or the user’s o
 small english words (such as C<map>), the names of this module’s operators start with C<rx_> or C<op_>.
 
 Functions that in the JS world would be imported from 'rxjs' have their corresponding RxPerl names prepended with
-C<rx_>, whereas functions imported from 'rxjs/operators' (namely pipeable opreators) start with C<op_> in RxPerl.
+C<rx_>, whereas functions imported from 'rxjs/operators' (namely pipeable operators) start with C<op_> in RxPerl.
 
     import {Observable, Subject, timer, interval} from 'rxjs';
     import {map, filter, delay} from 'rxjs/operators';
@@ -1510,7 +1540,7 @@ The Community Code of Conduct can be found L<here|RxPerl::CodeOfConduct>.
 
 =head1 LICENSE
 
-Copyright (C) 2020 Karelcom OÜ.
+Copyright (C) 2020 Alexander Karelas.
 
 This library is free software; you can redistribute it and/or modify
 it under the same terms as Perl itself.

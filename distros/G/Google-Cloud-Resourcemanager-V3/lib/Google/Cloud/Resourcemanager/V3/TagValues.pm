@@ -349,22 +349,6 @@ EOF
 # === Service Client: Google::Cloud::Resourcemanager::V3::TagValues::TagValuesClient ===
 package Google::Cloud::Resourcemanager::V3::TagValues::TagValuesClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Resourcemanager::V3::TagValues::TagValuesClient
-
-Client stub representing the remote C<TagValues> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<resourcemanager.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -532,11 +516,77 @@ Google::Cloud::Resourcemanager::V3::TagValues - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Resourcemanager::V3::TagValues::TagValuesClient->new();
+    my $resp   = $client->list_tag_values($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/resourcemanager/v3/tag_values.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Resourcemanager::V3::TagValues::TagValuesClient
+
+gRPC client stub for C<google.cloud.resourcemanager.v3.TagValues> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Resourcemanager::V3::TagValues::TagValuesClient->new(
+        target      => 'resourcemanager.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_tag_values>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagValues.ListTagValues>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagValues::ListTagValuesRequest> object (or hashref) and returns a C<Google::Cloud::Resourcemanager::V3::TagValues::ListTagValuesResponse> object.
+
+=item * B<get_tag_value>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagValues.GetTagValue>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagValues::GetTagValueRequest> object (or hashref) and returns a C<Google::Cloud::Resourcemanager::V3::TagValues::TagValue> object.
+
+=item * B<get_namespaced_tag_value>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagValues.GetNamespacedTagValue>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagValues::GetNamespacedTagValueRequest> object (or hashref) and returns a C<Google::Cloud::Resourcemanager::V3::TagValues::TagValue> object.
+
+=item * B<create_tag_value>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagValues.CreateTagValue>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagValues::CreateTagValueRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<update_tag_value>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagValues.UpdateTagValue>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagValues::UpdateTagValueRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_tag_value>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagValues.DeleteTagValue>.
+Accepts a C<Google::Cloud::Resourcemanager::V3::TagValues::DeleteTagValueRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagValues.GetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::GetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<set_iam_policy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagValues.SetIamPolicy>.
+Accepts a C<Google::Iam::V1::IamPolicy::SetIamPolicyRequest> object (or hashref) and returns a C<Google::Iam::V1::Policy::Policy> object.
+
+=item * B<test_iam_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.resourcemanager.v3.TagValues.TestIamPermissions>.
+Accepts a C<Google::Iam::V1::IamPolicy::TestIamPermissionsRequest> object (or hashref) and returns a C<Google::Iam::V1::IamPolicy::TestIamPermissionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

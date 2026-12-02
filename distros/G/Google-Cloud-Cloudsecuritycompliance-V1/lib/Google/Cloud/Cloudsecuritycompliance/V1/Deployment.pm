@@ -568,6 +568,22 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState ===
+{
+    package Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState;
+    use constant {
+        DEPLOYMENT_STATE_UNSPECIFIED => 0,
+        DEPLOYMENT_STATE_VALIDATING => 1,
+        DEPLOYMENT_STATE_CREATING => 2,
+        DEPLOYMENT_STATE_DELETING => 3,
+        DEPLOYMENT_STATE_UPDATING => 8,
+        DEPLOYMENT_STATE_FAILED => 4,
+        DEPLOYMENT_STATE_READY => 5,
+        DEPLOYMENT_STATE_PARTIALLY_DEPLOYED => 6,
+        DEPLOYMENT_STATE_PARTIALLY_DELETED => 7,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Cloudsecuritycompliance::V1::Deployment::FrameworkDeployment ===
@@ -683,22 +699,6 @@ EOF
 
 # === Service Client: Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentClient ===
 package Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentClient
-
-Client stub representing the remote C<Deployment> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<cloudsecuritycompliance.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -828,11 +828,90 @@ Google::Cloud::Cloudsecuritycompliance::V1::Deployment - Compiled Protocol Buffe
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentClient->new();
+    my $resp   = $client->create_framework_deployment($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/cloudsecuritycompliance/v1/deployment.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentClient
+
+gRPC client stub for C<google.cloud.cloudsecuritycompliance.v1.Deployment> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentClient->new(
+        target      => 'cloudsecuritycompliance.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<create_framework_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Deployment.CreateFrameworkDeployment>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::CreateFrameworkDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_framework_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Deployment.DeleteFrameworkDeployment>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeleteFrameworkDeploymentRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<get_framework_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Deployment.GetFrameworkDeployment>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::GetFrameworkDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::FrameworkDeployment> object.
+
+=item * B<list_framework_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Deployment.ListFrameworkDeployments>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::ListFrameworkDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::ListFrameworkDeploymentsResponse> object.
+
+=item * B<get_cloud_control_deployment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Deployment.GetCloudControlDeployment>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::GetCloudControlDeploymentRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::CloudControlDeployment> object.
+
+=item * B<list_cloud_control_deployments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudsecuritycompliance.v1.Deployment.ListCloudControlDeployments>.
+Accepts a C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::ListCloudControlDeploymentsRequest> object (or hashref) and returns a C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::ListCloudControlDeploymentsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState
+
+Enum values are exposed as constants in C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState> (e.g. C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState::DEPLOYMENT_STATE_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState::DEPLOYMENT_STATE_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState::DEPLOYMENT_STATE_VALIDATING> => C<1>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState::DEPLOYMENT_STATE_CREATING> => C<2>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState::DEPLOYMENT_STATE_DELETING> => C<3>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState::DEPLOYMENT_STATE_UPDATING> => C<8>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState::DEPLOYMENT_STATE_FAILED> => C<4>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState::DEPLOYMENT_STATE_READY> => C<5>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState::DEPLOYMENT_STATE_PARTIALLY_DEPLOYED> => C<6>
+
+=item * C<Google::Cloud::Cloudsecuritycompliance::V1::Deployment::DeploymentState::DEPLOYMENT_STATE_PARTIALLY_DELETED> => C<7>
+
+=back
 
 =head1 MESSAGES
 

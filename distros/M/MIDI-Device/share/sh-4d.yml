@@ -7,8 +7,8 @@ note_on:
     min: 0
     max: 127
 pitch_wheel_change:
-  min: -8192
-  max: 8192
+    min: -8192
+    max: 8192
 control_change:
   - number: 21
     note: "Pitch"

@@ -370,7 +370,19 @@ EOF
     # Field: pluggable_database_id Type: 9 ()
     # Field: pluggable_database_name Type: 9 ()
 
-# Enum: Database::OperationsInsightsStatus
+# Enum: Google::Cloud::Oracledatabase::V1::Database::Database::OperationsInsightsStatus
+{
+    package Google::Cloud::Oracledatabase::V1::Database::Database::OperationsInsightsStatus;
+    use constant {
+        OPERATIONS_INSIGHTS_STATUS_UNSPECIFIED => 0,
+        ENABLING => 1,
+        ENABLED => 2,
+        DISABLING => 3,
+        NOT_ENABLED => 4,
+        FAILED_ENABLING => 5,
+        FAILED_DISABLING => 6,
+    };
+}
 our $Database_OPERATIONS_INSIGHTS_STATUS_UNSPECIFIED = 0;
 our $Database_ENABLING = 1;
 our $Database_ENABLED = 2;
@@ -386,7 +398,23 @@ our $Database_FAILED_DISABLING = 6;
     # Field: db_backup_config Type: 11 (.google.cloud.oracledatabase.v1.DbBackupConfig)
     # Field: database_management_config Type: 11 (.google.cloud.oracledatabase.v1.DatabaseManagementConfig)
 
-# Enum: DatabaseProperties::DatabaseLifecycleState
+# Enum: Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState
+{
+    package Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState;
+    use constant {
+        DATABASE_LIFECYCLE_STATE_UNSPECIFIED => 0,
+        PROVISIONING => 1,
+        AVAILABLE => 2,
+        UPDATING => 3,
+        BACKUP_IN_PROGRESS => 4,
+        UPGRADING => 5,
+        CONVERTING => 6,
+        TERMINATING => 7,
+        TERMINATED => 8,
+        RESTORE_FAILED => 9,
+        FAILED => 10,
+    };
+}
 our $DatabaseProperties_DATABASE_LIFECYCLE_STATE_UNSPECIFIED = 0;
 our $DatabaseProperties_PROVISIONING = 1;
 our $DatabaseProperties_AVAILABLE = 2;
@@ -409,7 +437,18 @@ our $DatabaseProperties_FAILED = 10;
     # Field: auto_full_backup_window Type: 14 (.google.cloud.oracledatabase.v1.DbBackupConfig.BackupWindow)
     # Field: auto_incremental_backup_window Type: 14 (.google.cloud.oracledatabase.v1.DbBackupConfig.BackupWindow)
 
-# Enum: DbBackupConfig::BackupDestinationType
+# Enum: Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDestinationType
+{
+    package Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDestinationType;
+    use constant {
+        BACKUP_DESTINATION_TYPE_UNSPECIFIED => 0,
+        NFS => 1,
+        RECOVERY_APPLIANCE => 2,
+        OBJECT_STORE => 3,
+        LOCAL => 4,
+        DBRS => 5,
+    };
+}
 our $DbBackupConfig_BACKUP_DESTINATION_TYPE_UNSPECIFIED = 0;
 our $DbBackupConfig_NFS = 1;
 our $DbBackupConfig_RECOVERY_APPLIANCE = 2;
@@ -417,7 +456,25 @@ our $DbBackupConfig_OBJECT_STORE = 3;
 our $DbBackupConfig_LOCAL = 4;
 our $DbBackupConfig_DBRS = 5;
 
-# Enum: DbBackupConfig::BackupWindow
+# Enum: Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow
+{
+    package Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow;
+    use constant {
+        BACKUP_WINDOW_UNSPECIFIED => 0,
+        SLOT_ONE => 1,
+        SLOT_TWO => 2,
+        SLOT_THREE => 3,
+        SLOT_FOUR => 4,
+        SLOT_FIVE => 5,
+        SLOT_SIX => 6,
+        SLOT_SEVEN => 7,
+        SLOT_EIGHT => 8,
+        SLOT_NINE => 9,
+        SLOT_TEN => 10,
+        SLOT_ELEVEN => 11,
+        SLOT_TWELVE => 12,
+    };
+}
 our $DbBackupConfig_BACKUP_WINDOW_UNSPECIFIED = 0;
 our $DbBackupConfig_SLOT_ONE = 1;
 our $DbBackupConfig_SLOT_TWO = 2;
@@ -432,7 +489,15 @@ our $DbBackupConfig_SLOT_TEN = 10;
 our $DbBackupConfig_SLOT_ELEVEN = 11;
 our $DbBackupConfig_SLOT_TWELVE = 12;
 
-# Enum: DbBackupConfig::BackupDeletionPolicy
+# Enum: Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDeletionPolicy
+{
+    package Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDeletionPolicy;
+    use constant {
+        BACKUP_DELETION_POLICY_UNSPECIFIED => 0,
+        DELETE_IMMEDIATELY => 1,
+        DELETE_AFTER_RETENTION_PERIOD => 2,
+    };
+}
 our $DbBackupConfig_BACKUP_DELETION_POLICY_UNSPECIFIED = 0;
 our $DbBackupConfig_DELETE_IMMEDIATELY = 1;
 our $DbBackupConfig_DELETE_AFTER_RETENTION_PERIOD = 2;
@@ -632,23 +697,25 @@ alphanumeric characters.
 
 =back
 
-=head3 Enum: Database::OperationsInsightsStatus
+=head3 Enum: Google::Cloud::Oracledatabase::V1::Database::Database::OperationsInsightsStatus
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::Database::Database::OperationsInsightsStatus> (e.g. C<Google::Cloud::Oracledatabase::V1::Database::Database::OperationsInsightsStatus::OPERATIONS_INSIGHTS_STATUS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<OPERATIONS_INSIGHTS_STATUS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::Database::OperationsInsightsStatus::OPERATIONS_INSIGHTS_STATUS_UNSPECIFIED> => C<0>
 
-=item * C<ENABLING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::Database::OperationsInsightsStatus::ENABLING> => C<1>
 
-=item * C<ENABLED> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::Database::OperationsInsightsStatus::ENABLED> => C<2>
 
-=item * C<DISABLING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::Database::OperationsInsightsStatus::DISABLING> => C<3>
 
-=item * C<NOT_ENABLED> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::Database::OperationsInsightsStatus::NOT_ENABLED> => C<4>
 
-=item * C<FAILED_ENABLING> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::Database::OperationsInsightsStatus::FAILED_ENABLING> => C<5>
 
-=item * C<FAILED_DISABLING> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::Database::OperationsInsightsStatus::FAILED_DISABLING> => C<6>
 
 =back
 
@@ -688,31 +755,33 @@ Output only. The Database Management config.
 
 =back
 
-=head3 Enum: DatabaseProperties::DatabaseLifecycleState
+=head3 Enum: Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState> (e.g. C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState::DATABASE_LIFECYCLE_STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATABASE_LIFECYCLE_STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState::DATABASE_LIFECYCLE_STATE_UNSPECIFIED> => C<0>
 
-=item * C<PROVISIONING> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState::PROVISIONING> => C<1>
 
-=item * C<AVAILABLE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState::AVAILABLE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState::UPDATING> => C<3>
 
-=item * C<BACKUP_IN_PROGRESS> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState::BACKUP_IN_PROGRESS> => C<4>
 
-=item * C<UPGRADING> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState::UPGRADING> => C<5>
 
-=item * C<CONVERTING> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState::CONVERTING> => C<6>
 
-=item * C<TERMINATING> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState::TERMINATING> => C<7>
 
-=item * C<TERMINATED> => C<8>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState::TERMINATED> => C<8>
 
-=item * C<RESTORE_FAILED> => C<9>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState::RESTORE_FAILED> => C<9>
 
-=item * C<FAILED> => C<10>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DatabaseProperties::DatabaseLifecycleState::FAILED> => C<10>
 
 =back
 
@@ -777,65 +846,71 @@ auto full backup day.
 
 =back
 
-=head3 Enum: DbBackupConfig::BackupDestinationType
+=head3 Enum: Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDestinationType
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDestinationType> (e.g. C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDestinationType::BACKUP_DESTINATION_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKUP_DESTINATION_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDestinationType::BACKUP_DESTINATION_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<NFS> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDestinationType::NFS> => C<1>
 
-=item * C<RECOVERY_APPLIANCE> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDestinationType::RECOVERY_APPLIANCE> => C<2>
 
-=item * C<OBJECT_STORE> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDestinationType::OBJECT_STORE> => C<3>
 
-=item * C<LOCAL> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDestinationType::LOCAL> => C<4>
 
-=item * C<DBRS> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDestinationType::DBRS> => C<5>
 
 =back
 
-=head3 Enum: DbBackupConfig::BackupWindow
+=head3 Enum: Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow> (e.g. C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::BACKUP_WINDOW_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKUP_WINDOW_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::BACKUP_WINDOW_UNSPECIFIED> => C<0>
 
-=item * C<SLOT_ONE> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::SLOT_ONE> => C<1>
 
-=item * C<SLOT_TWO> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::SLOT_TWO> => C<2>
 
-=item * C<SLOT_THREE> => C<3>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::SLOT_THREE> => C<3>
 
-=item * C<SLOT_FOUR> => C<4>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::SLOT_FOUR> => C<4>
 
-=item * C<SLOT_FIVE> => C<5>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::SLOT_FIVE> => C<5>
 
-=item * C<SLOT_SIX> => C<6>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::SLOT_SIX> => C<6>
 
-=item * C<SLOT_SEVEN> => C<7>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::SLOT_SEVEN> => C<7>
 
-=item * C<SLOT_EIGHT> => C<8>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::SLOT_EIGHT> => C<8>
 
-=item * C<SLOT_NINE> => C<9>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::SLOT_NINE> => C<9>
 
-=item * C<SLOT_TEN> => C<10>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::SLOT_TEN> => C<10>
 
-=item * C<SLOT_ELEVEN> => C<11>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::SLOT_ELEVEN> => C<11>
 
-=item * C<SLOT_TWELVE> => C<12>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupWindow::SLOT_TWELVE> => C<12>
 
 =back
 
-=head3 Enum: DbBackupConfig::BackupDeletionPolicy
+=head3 Enum: Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDeletionPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDeletionPolicy> (e.g. C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDeletionPolicy::BACKUP_DELETION_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BACKUP_DELETION_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDeletionPolicy::BACKUP_DELETION_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<DELETE_IMMEDIATELY> => C<1>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDeletionPolicy::DELETE_IMMEDIATELY> => C<1>
 
-=item * C<DELETE_AFTER_RETENTION_PERIOD> => C<2>
+=item * C<Google::Cloud::Oracledatabase::V1::Database::DbBackupConfig::BackupDeletionPolicy::DELETE_AFTER_RETENTION_PERIOD> => C<2>
 
 =back
 

@@ -274,7 +274,17 @@ EOF
     # Field: end_time Type: 11 (.google.protobuf.Timestamp)
     # Field: line_of_business Type: 14 (.google.cloud.financialservices.v1.LineOfBusiness)
 
-# Enum: Model::State
+# Enum: Google::Cloud::Financialservices::V1::Model::Model::State
+{
+    package Google::Cloud::Financialservices::V1::Model::Model::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        ACTIVE => 2,
+        UPDATING => 3,
+        DELETING => 4,
+    };
+}
 our $Model_STATE_UNSPECIFIED = 0;
 our $Model_CREATING = 1;
 our $Model_ACTIVE = 2;
@@ -447,19 +457,21 @@ for. Determined by EngineConfig, cannot be set by user.
 
 =back
 
-=head3 Enum: Model::State
+=head3 Enum: Google::Cloud::Financialservices::V1::Model::Model::State
+
+Enum values are exposed as constants in C<Google::Cloud::Financialservices::V1::Model::Model::State> (e.g. C<Google::Cloud::Financialservices::V1::Model::Model::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Financialservices::V1::Model::Model::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Financialservices::V1::Model::Model::State::CREATING> => C<1>
 
-=item * C<ACTIVE> => C<2>
+=item * C<Google::Cloud::Financialservices::V1::Model::Model::State::ACTIVE> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Financialservices::V1::Model::Model::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Financialservices::V1::Model::Model::State::DELETING> => C<4>
 
 =back
 

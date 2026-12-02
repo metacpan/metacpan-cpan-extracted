@@ -532,6 +532,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Chronicle::V1::Search::QueryDialect ===
+{
+    package Google::Cloud::Chronicle::V1::Search::QueryDialect;
+    use constant {
+        QUERY_DIALECT_UNSPECIFIED => 0,
+        YL2 => 1,
+        SQL => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Chronicle::V1::Search::SearchSession ===
@@ -592,7 +602,18 @@ EOF
     # Field: progress Type: 5 ()
     # Field: datatable_export_metadata Type: 11 (.google.cloud.chronicle.v1.DataTableExportMetadata)
 
-# Enum: SearchOperationMetadata::State
+# Enum: Google::Cloud::Chronicle::V1::Search::SearchOperationMetadata::State
+{
+    package Google::Cloud::Chronicle::V1::Search::SearchOperationMetadata::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        RUNNING => 1,
+        SUCCEEDED => 2,
+        FAILED => 3,
+        CANCELLED => 4,
+        EXPIRED => 5,
+    };
+}
 our $SearchOperationMetadata_STATE_UNSPECIFIED = 0;
 our $SearchOperationMetadata_RUNNING = 1;
 our $SearchOperationMetadata_SUCCEEDED = 2;
@@ -612,7 +633,19 @@ our $SearchOperationMetadata_EXPIRED = 5;
     # Field: data_source Type: 14 (.google.cloud.chronicle.v1.TableMetadata.DataSource)
     # Field: index Type: 5 ()
 
-# Enum: TableMetadata::DataSource
+# Enum: Google::Cloud::Chronicle::V1::Search::TableMetadata::DataSource
+{
+    package Google::Cloud::Chronicle::V1::Search::TableMetadata::DataSource;
+    use constant {
+        DATA_SOURCE_UNSPECIFIED => 0,
+        EVENTS => 1,
+        ENTITY_CONTEXT => 2,
+        DATA_TABLES => 3,
+        DETECTIONS => 4,
+        SOAR_CASE => 5,
+        SOAR_CASE_HISTORY => 6,
+    };
+}
 our $TableMetadata_DATA_SOURCE_UNSPECIFIED = 0;
 our $TableMetadata_EVENTS = 1;
 our $TableMetadata_ENTITY_CONTEXT = 2;
@@ -673,7 +706,14 @@ our $TableMetadata_SOAR_CASE_HISTORY = 6;
     # Field: detections Type: 11 (.google.backstory.Collection)
     # Field: table Type: 9 ()
 
-# Enum: EventRecord::Annotation
+# Enum: Google::Cloud::Chronicle::V1::Search::EventRecord::Annotation
+{
+    package Google::Cloud::Chronicle::V1::Search::EventRecord::Annotation;
+    use constant {
+        ANNOTATION_UNSPECIFIED => 0,
+        ANNOTATION_ALERT => 1,
+    };
+}
 our $EventRecord_ANNOTATION_UNSPECIFIED = 0;
 our $EventRecord_ANNOTATION_ALERT = 1;
 
@@ -697,22 +737,6 @@ our $EventRecord_ANNOTATION_ALERT = 1;
 
 # === Service Client: Google::Cloud::Chronicle::V1::Search::SearchServiceClient ===
 package Google::Cloud::Chronicle::V1::Search::SearchServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Chronicle::V1::Search::SearchServiceClient
-
-Client stub representing the remote C<SearchService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<chronicle.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -790,11 +814,58 @@ Google::Cloud::Chronicle::V1::Search - Compiled Protocol Buffers messages for go
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Chronicle::V1::Search::SearchServiceClient->new();
+    my $resp   = $client->search($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/chronicle/v1/search.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Chronicle::V1::Search::SearchServiceClient
+
+gRPC client stub for C<google.cloud.chronicle.v1.SearchService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Chronicle::V1::Search::SearchServiceClient->new(
+        target      => 'chronicle.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<search>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.SearchService.Search>.
+Accepts a C<Google::Cloud::Chronicle::V1::Search::SearchRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<list_searched_results>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.chronicle.v1.SearchService.ListSearchedResults>.
+Accepts a C<Google::Cloud::Chronicle::V1::Search::ListSearchedResultsRequest> object (or hashref) and returns a C<Google::Cloud::Chronicle::V1::Search::ListSearchedResultsResponse> object.
+
+=back
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Chronicle::V1::Search::QueryDialect
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Search::QueryDialect> (e.g. C<Google::Cloud::Chronicle::V1::Search::QueryDialect::QUERY_DIALECT_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Chronicle::V1::Search::QueryDialect::QUERY_DIALECT_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Chronicle::V1::Search::QueryDialect::YL2> => C<1>
+
+=item * C<Google::Cloud::Chronicle::V1::Search::QueryDialect::SQL> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -1141,21 +1212,23 @@ results are written to a Data Table.
 
 =back
 
-=head3 Enum: SearchOperationMetadata::State
+=head3 Enum: Google::Cloud::Chronicle::V1::Search::SearchOperationMetadata::State
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Search::SearchOperationMetadata::State> (e.g. C<Google::Cloud::Chronicle::V1::Search::SearchOperationMetadata::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Search::SearchOperationMetadata::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<RUNNING> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Search::SearchOperationMetadata::State::RUNNING> => C<1>
 
-=item * C<SUCCEEDED> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Search::SearchOperationMetadata::State::SUCCEEDED> => C<2>
 
-=item * C<FAILED> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::Search::SearchOperationMetadata::State::FAILED> => C<3>
 
-=item * C<CANCELLED> => C<4>
+=item * C<Google::Cloud::Chronicle::V1::Search::SearchOperationMetadata::State::CANCELLED> => C<4>
 
-=item * C<EXPIRED> => C<5>
+=item * C<Google::Cloud::Chronicle::V1::Search::SearchOperationMetadata::State::EXPIRED> => C<5>
 
 =back
 
@@ -1219,23 +1292,25 @@ The index of the table in the query.
 
 =back
 
-=head3 Enum: TableMetadata::DataSource
+=head3 Enum: Google::Cloud::Chronicle::V1::Search::TableMetadata::DataSource
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Search::TableMetadata::DataSource> (e.g. C<Google::Cloud::Chronicle::V1::Search::TableMetadata::DataSource::DATA_SOURCE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<DATA_SOURCE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Search::TableMetadata::DataSource::DATA_SOURCE_UNSPECIFIED> => C<0>
 
-=item * C<EVENTS> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Search::TableMetadata::DataSource::EVENTS> => C<1>
 
-=item * C<ENTITY_CONTEXT> => C<2>
+=item * C<Google::Cloud::Chronicle::V1::Search::TableMetadata::DataSource::ENTITY_CONTEXT> => C<2>
 
-=item * C<DATA_TABLES> => C<3>
+=item * C<Google::Cloud::Chronicle::V1::Search::TableMetadata::DataSource::DATA_TABLES> => C<3>
 
-=item * C<DETECTIONS> => C<4>
+=item * C<Google::Cloud::Chronicle::V1::Search::TableMetadata::DataSource::DETECTIONS> => C<4>
 
-=item * C<SOAR_CASE> => C<5>
+=item * C<Google::Cloud::Chronicle::V1::Search::TableMetadata::DataSource::SOAR_CASE> => C<5>
 
-=item * C<SOAR_CASE_HISTORY> => C<6>
+=item * C<Google::Cloud::Chronicle::V1::Search::TableMetadata::DataSource::SOAR_CASE_HISTORY> => C<6>
 
 =back
 
@@ -1505,13 +1580,15 @@ User defined table name for the event in joins query.
 
 =back
 
-=head3 Enum: EventRecord::Annotation
+=head3 Enum: Google::Cloud::Chronicle::V1::Search::EventRecord::Annotation
+
+Enum values are exposed as constants in C<Google::Cloud::Chronicle::V1::Search::EventRecord::Annotation> (e.g. C<Google::Cloud::Chronicle::V1::Search::EventRecord::Annotation::ANNOTATION_UNSPECIFIED>).
 
 =over 4
 
-=item * C<ANNOTATION_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Chronicle::V1::Search::EventRecord::Annotation::ANNOTATION_UNSPECIFIED> => C<0>
 
-=item * C<ANNOTATION_ALERT> => C<1>
+=item * C<Google::Cloud::Chronicle::V1::Search::EventRecord::Annotation::ANNOTATION_ALERT> => C<1>
 
 =back
 

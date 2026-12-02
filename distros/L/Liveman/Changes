@@ -1,5 +1,13 @@
 Revision history for Perl extension Liveman
 
+4.3 2026-12-01T20:21:06Z
+
+    - append: sections FEATURES/ASPECTS/HAVES/HAVELOCKS/SUBTYPES (has/aspect/have/havelock/subtype)
+    - livemanrc.md: -u/--update to create or update config
+    - -w/--with-diff, -W/--without-diff: tests without String::Diff helpers
+    - -y/--yath: force yath harness (besides -p/--prove)
+    - manuals and tests for Liveman::RC and Liveman::CoverBadge
+
 4.2 2026-11-24T10:26:46Z
 
     - append - remove section INSTALL and feature without test

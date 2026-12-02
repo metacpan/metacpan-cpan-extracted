@@ -33,6 +33,8 @@ on 'configure' => sub {
 };
 
 on 'test' => sub {
+	requires 'Errno';
+	requires 'Fcntl';
 	requires 'File::Glob';
 	requires 'File::Path';
 	requires 'File::stat';

@@ -98,7 +98,15 @@ EOF
     # Field: chart_type Type: 14 (.google.monitoring.dashboard.v1.PieChart.PieChartType)
     # Field: show_labels Type: 8 ()
 
-# Enum: PieChart::PieChartType
+# Enum: Google::Monitoring::Dashboard::V1::Piechart::PieChart::PieChartType
+{
+    package Google::Monitoring::Dashboard::V1::Piechart::PieChart::PieChartType;
+    use constant {
+        PIE_CHART_TYPE_UNSPECIFIED => 0,
+        PIE => 1,
+        DONUT => 2,
+    };
+}
 our $PieChart_PIE_CHART_TYPE_UNSPECIFIED = 0;
 our $PieChart_PIE = 1;
 our $PieChart_DONUT = 2;
@@ -171,15 +179,17 @@ Optional. Indicates whether or not the pie chart should show slices' labels
 
 =back
 
-=head3 Enum: PieChart::PieChartType
+=head3 Enum: Google::Monitoring::Dashboard::V1::Piechart::PieChart::PieChartType
+
+Enum values are exposed as constants in C<Google::Monitoring::Dashboard::V1::Piechart::PieChart::PieChartType> (e.g. C<Google::Monitoring::Dashboard::V1::Piechart::PieChart::PieChartType::PIE_CHART_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<PIE_CHART_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Monitoring::Dashboard::V1::Piechart::PieChart::PieChartType::PIE_CHART_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<PIE> => C<1>
+=item * C<Google::Monitoring::Dashboard::V1::Piechart::PieChart::PieChartType::PIE> => C<1>
 
-=item * C<DONUT> => C<2>
+=item * C<Google::Monitoring::Dashboard::V1::Piechart::PieChart::PieChartType::DONUT> => C<2>
 
 =back
 

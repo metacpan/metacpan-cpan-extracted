@@ -99,7 +99,20 @@ EOF
     # Field: revision_id Type: 9 ()
     # Field: event_message Type: 9 ()
 
-# Enum: VmExtensionEvent::ExtensionEventType
+# Enum: Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType
+{
+    package Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType;
+    use constant {
+        EXTENSION_EVENT_TYPE_UNSPECIFIED => 0,
+        CRASHED => 1,
+        INSTALL_FAILED => 2,
+        INSTALLED => 3,
+        ROLLBACK_FAILED => 4,
+        ROLLED_BACK => 5,
+        INCOMPATIBLE => 6,
+        SERVICE_DISABLED => 7,
+    };
+}
 our $VmExtensionEvent_EXTENSION_EVENT_TYPE_UNSPECIFIED = 0;
 our $VmExtensionEvent_CRASHED = 1;
 our $VmExtensionEvent_INSTALL_FAILED = 2;
@@ -200,25 +213,27 @@ Message that describes the event in detail.
 
 =back
 
-=head3 Enum: VmExtensionEvent::ExtensionEventType
+=head3 Enum: Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType
+
+Enum values are exposed as constants in C<Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType> (e.g. C<Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType::EXTENSION_EVENT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<EXTENSION_EVENT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType::EXTENSION_EVENT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<CRASHED> => C<1>
+=item * C<Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType::CRASHED> => C<1>
 
-=item * C<INSTALL_FAILED> => C<2>
+=item * C<Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType::INSTALL_FAILED> => C<2>
 
-=item * C<INSTALLED> => C<3>
+=item * C<Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType::INSTALLED> => C<3>
 
-=item * C<ROLLBACK_FAILED> => C<4>
+=item * C<Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType::ROLLBACK_FAILED> => C<4>
 
-=item * C<ROLLED_BACK> => C<5>
+=item * C<Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType::ROLLED_BACK> => C<5>
 
-=item * C<INCOMPATIBLE> => C<6>
+=item * C<Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType::INCOMPATIBLE> => C<6>
 
-=item * C<SERVICE_DISABLED> => C<7>
+=item * C<Google::Compute::Logging::Agentcontrolplane::V1::Logs::VmExtensionEvent::ExtensionEventType::SERVICE_DISABLED> => C<7>
 
 =back
 

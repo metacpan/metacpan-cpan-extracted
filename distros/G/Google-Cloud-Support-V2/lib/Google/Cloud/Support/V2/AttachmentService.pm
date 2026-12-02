@@ -132,22 +132,6 @@ EOF
 # === Service Client: Google::Cloud::Support::V2::AttachmentService::CaseAttachmentServiceClient ===
 package Google::Cloud::Support::V2::AttachmentService::CaseAttachmentServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Support::V2::AttachmentService::CaseAttachmentServiceClient
-
-Client stub representing the remote C<CaseAttachmentService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<support.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -223,11 +207,42 @@ Google::Cloud::Support::V2::AttachmentService - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Support::V2::AttachmentService::CaseAttachmentServiceClient->new();
+    my $resp   = $client->list_attachments($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/support/v2/attachment_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Support::V2::AttachmentService::CaseAttachmentServiceClient
+
+gRPC client stub for C<google.cloud.support.v2.CaseAttachmentService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Support::V2::AttachmentService::CaseAttachmentServiceClient->new(
+        target      => 'support.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_attachments>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CaseAttachmentService.ListAttachments>.
+Accepts a C<Google::Cloud::Support::V2::AttachmentService::ListAttachmentsRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::AttachmentService::ListAttachmentsResponse> object.
+
+=item * B<get_attachment>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.support.v2.CaseAttachmentService.GetAttachment>.
+Accepts a C<Google::Cloud::Support::V2::AttachmentService::GetAttachmentRequest> object (or hashref) and returns a C<Google::Cloud::Support::V2::Attachment::Attachment> object.
+
+=back
 
 =head1 MESSAGES
 

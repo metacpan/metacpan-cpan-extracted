@@ -387,6 +387,17 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Billing::Budgets::V1::BudgetModel::CalendarPeriod ===
+{
+    package Google::Cloud::Billing::Budgets::V1::BudgetModel::CalendarPeriod;
+    use constant {
+        CALENDAR_PERIOD_UNSPECIFIED => 0,
+        MONTH => 1,
+        QUARTER => 2,
+        YEAR => 3,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Billing::Budgets::V1::BudgetModel::Budget ===
@@ -412,7 +423,15 @@ EOF
     # Field: threshold_percent Type: 1 ()
     # Field: spend_basis Type: 14 (.google.cloud.billing.budgets.v1.ThresholdRule.Basis)
 
-# Enum: ThresholdRule::Basis
+# Enum: Google::Cloud::Billing::Budgets::V1::BudgetModel::ThresholdRule::Basis
+{
+    package Google::Cloud::Billing::Budgets::V1::BudgetModel::ThresholdRule::Basis;
+    use constant {
+        BASIS_UNSPECIFIED => 0,
+        CURRENT_SPEND => 1,
+        FORECASTED_SPEND => 2,
+    };
+}
 our $ThresholdRule_BASIS_UNSPECIFIED = 0;
 our $ThresholdRule_CURRENT_SPEND = 1;
 our $ThresholdRule_FORECASTED_SPEND = 2;
@@ -437,7 +456,16 @@ our $ThresholdRule_FORECASTED_SPEND = 2;
     # Field: calendar_period Type: 14 (.google.cloud.billing.budgets.v1.CalendarPeriod)
     # Field: custom_period Type: 11 (.google.cloud.billing.budgets.v1.CustomPeriod)
 
-# Enum: Filter::CreditTypesTreatment
+# Enum: Google::Cloud::Billing::Budgets::V1::BudgetModel::Filter::CreditTypesTreatment
+{
+    package Google::Cloud::Billing::Budgets::V1::BudgetModel::Filter::CreditTypesTreatment;
+    use constant {
+        CREDIT_TYPES_TREATMENT_UNSPECIFIED => 0,
+        INCLUDE_ALL_CREDITS => 1,
+        EXCLUDE_ALL_CREDITS => 2,
+        INCLUDE_SPECIFIED_CREDITS => 3,
+    };
+}
 our $Filter_CREDIT_TYPES_TREATMENT_UNSPECIFIED = 0;
 our $Filter_INCLUDE_ALL_CREDITS = 1;
 our $Filter_EXCLUDE_ALL_CREDITS = 2;
@@ -484,6 +512,24 @@ Google::Cloud::Billing::Budgets::V1::BudgetModel - Compiled Protocol Buffers mes
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/billing/budgets/v1/budget_model.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Billing::Budgets::V1::BudgetModel::CalendarPeriod
+
+Enum values are exposed as constants in C<Google::Cloud::Billing::Budgets::V1::BudgetModel::CalendarPeriod> (e.g. C<Google::Cloud::Billing::Budgets::V1::BudgetModel::CalendarPeriod::CALENDAR_PERIOD_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Billing::Budgets::V1::BudgetModel::CalendarPeriod::CALENDAR_PERIOD_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Billing::Budgets::V1::BudgetModel::CalendarPeriod::MONTH> => C<1>
+
+=item * C<Google::Cloud::Billing::Budgets::V1::BudgetModel::CalendarPeriod::QUARTER> => C<2>
+
+=item * C<Google::Cloud::Billing::Budgets::V1::BudgetModel::CalendarPeriod::YEAR> => C<3>
+
+=back
 
 =head1 MESSAGES
 
@@ -650,15 +696,17 @@ threshold. Behavior defaults to CURRENT_SPEND if not set.
 
 =back
 
-=head3 Enum: ThresholdRule::Basis
+=head3 Enum: Google::Cloud::Billing::Budgets::V1::BudgetModel::ThresholdRule::Basis
+
+Enum values are exposed as constants in C<Google::Cloud::Billing::Budgets::V1::BudgetModel::ThresholdRule::Basis> (e.g. C<Google::Cloud::Billing::Budgets::V1::BudgetModel::ThresholdRule::Basis::BASIS_UNSPECIFIED>).
 
 =over 4
 
-=item * C<BASIS_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Billing::Budgets::V1::BudgetModel::ThresholdRule::Basis::BASIS_UNSPECIFIED> => C<0>
 
-=item * C<CURRENT_SPEND> => C<1>
+=item * C<Google::Cloud::Billing::Budgets::V1::BudgetModel::ThresholdRule::Basis::CURRENT_SPEND> => C<1>
 
-=item * C<FORECASTED_SPEND> => C<2>
+=item * C<Google::Cloud::Billing::Budgets::V1::BudgetModel::ThresholdRule::Basis::FORECASTED_SPEND> => C<2>
 
 =back
 
@@ -873,17 +921,19 @@ end date (optional). This time period is static, it does not recur.
 
 =back
 
-=head3 Enum: Filter::CreditTypesTreatment
+=head3 Enum: Google::Cloud::Billing::Budgets::V1::BudgetModel::Filter::CreditTypesTreatment
+
+Enum values are exposed as constants in C<Google::Cloud::Billing::Budgets::V1::BudgetModel::Filter::CreditTypesTreatment> (e.g. C<Google::Cloud::Billing::Budgets::V1::BudgetModel::Filter::CreditTypesTreatment::CREDIT_TYPES_TREATMENT_UNSPECIFIED>).
 
 =over 4
 
-=item * C<CREDIT_TYPES_TREATMENT_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Billing::Budgets::V1::BudgetModel::Filter::CreditTypesTreatment::CREDIT_TYPES_TREATMENT_UNSPECIFIED> => C<0>
 
-=item * C<INCLUDE_ALL_CREDITS> => C<1>
+=item * C<Google::Cloud::Billing::Budgets::V1::BudgetModel::Filter::CreditTypesTreatment::INCLUDE_ALL_CREDITS> => C<1>
 
-=item * C<EXCLUDE_ALL_CREDITS> => C<2>
+=item * C<Google::Cloud::Billing::Budgets::V1::BudgetModel::Filter::CreditTypesTreatment::EXCLUDE_ALL_CREDITS> => C<2>
 
-=item * C<INCLUDE_SPECIFIED_CREDITS> => C<3>
+=item * C<Google::Cloud::Billing::Budgets::V1::BudgetModel::Filter::CreditTypesTreatment::INCLUDE_SPECIFIED_CREDITS> => C<3>
 
 =back
 

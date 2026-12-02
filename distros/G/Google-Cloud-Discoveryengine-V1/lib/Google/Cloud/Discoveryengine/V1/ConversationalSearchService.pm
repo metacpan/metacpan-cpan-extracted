@@ -1170,22 +1170,6 @@ EOF
 # === Service Client: Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ConversationalSearchServiceClient ===
 package Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ConversationalSearchServiceClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ConversationalSearchServiceClient
-
-Client stub representing the remote C<ConversationalSearchService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<discoveryengine.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -1418,11 +1402,102 @@ Google::Cloud::Discoveryengine::V1::ConversationalSearchService - Compiled Proto
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ConversationalSearchServiceClient->new();
+    my $resp   = $client->converse_conversation($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/discoveryengine/v1/conversational_search_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ConversationalSearchServiceClient
+
+gRPC client stub for C<google.cloud.discoveryengine.v1.ConversationalSearchService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ConversationalSearchServiceClient->new(
+        target      => 'discoveryengine.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<converse_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.ConverseConversation>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ConverseConversationRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ConverseConversationResponse> object.
+
+=item * B<create_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.CreateConversation>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::CreateConversationRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Conversation::Conversation> object.
+
+=item * B<delete_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.DeleteConversation>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::DeleteConversationRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.UpdateConversation>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::UpdateConversationRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Conversation::Conversation> object.
+
+=item * B<get_conversation>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.GetConversation>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::GetConversationRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Conversation::Conversation> object.
+
+=item * B<list_conversations>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.ListConversations>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ListConversationsRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ListConversationsResponse> object.
+
+=item * B<answer_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.AnswerQuery>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::AnswerQueryRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::AnswerQueryResponse> object.
+
+=item * B<stream_answer_query>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.StreamAnswerQuery>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::AnswerQueryRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::AnswerQueryResponse> object.
+
+=item * B<get_answer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.GetAnswer>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::GetAnswerRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Answer::Answer> object.
+
+=item * B<create_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.CreateSession>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::CreateSessionRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Session::Session> object.
+
+=item * B<delete_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.DeleteSession>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::DeleteSessionRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=item * B<update_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.UpdateSession>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::UpdateSessionRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Session::Session> object.
+
+=item * B<get_session>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.GetSession>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::GetSessionRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::Session::Session> object.
+
+=item * B<list_sessions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.discoveryengine.v1.ConversationalSearchService.ListSessions>.
+Accepts a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ListSessionsRequest> object (or hashref) and returns a C<Google::Cloud::Discoveryengine::V1::ConversationalSearchService::ListSessionsResponse> object.
+
+=back
 
 =head1 MESSAGES
 

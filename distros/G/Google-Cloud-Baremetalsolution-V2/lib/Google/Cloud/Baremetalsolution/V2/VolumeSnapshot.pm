@@ -141,7 +141,15 @@ EOF
     # Field: storage_volume Type: 9 ()
     # Field: type Type: 14 (.google.cloud.baremetalsolution.v2.VolumeSnapshot.SnapshotType)
 
-# Enum: VolumeSnapshot::SnapshotType
+# Enum: Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::VolumeSnapshot::SnapshotType
+{
+    package Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::VolumeSnapshot::SnapshotType;
+    use constant {
+        SNAPSHOT_TYPE_UNSPECIFIED => 0,
+        AD_HOC => 1,
+        SCHEDULED => 2,
+    };
+}
 our $VolumeSnapshot_SNAPSHOT_TYPE_UNSPECIFIED = 0;
 our $VolumeSnapshot_AD_HOC = 1;
 our $VolumeSnapshot_SCHEDULED = 2;
@@ -263,15 +271,17 @@ scheduled or manual/ad-hoc.
 
 =back
 
-=head3 Enum: VolumeSnapshot::SnapshotType
+=head3 Enum: Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::VolumeSnapshot::SnapshotType
+
+Enum values are exposed as constants in C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::VolumeSnapshot::SnapshotType> (e.g. C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::VolumeSnapshot::SnapshotType::SNAPSHOT_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<SNAPSHOT_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::VolumeSnapshot::SnapshotType::SNAPSHOT_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<AD_HOC> => C<1>
+=item * C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::VolumeSnapshot::SnapshotType::AD_HOC> => C<1>
 
-=item * C<SCHEDULED> => C<2>
+=item * C<Google::Cloud::Baremetalsolution::V2::VolumeSnapshot::VolumeSnapshot::SnapshotType::SCHEDULED> => C<2>
 
 =back
 

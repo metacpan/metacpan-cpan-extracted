@@ -386,12 +386,28 @@ EOF
     # Field: aggregation_interval Type: 14 (.google.cloud.billing.v1.AggregationInfo.AggregationInterval)
     # Field: aggregation_count Type: 5 ()
 
-# Enum: AggregationInfo::AggregationLevel
+# Enum: Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationLevel
+{
+    package Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationLevel;
+    use constant {
+        AGGREGATION_LEVEL_UNSPECIFIED => 0,
+        ACCOUNT => 1,
+        PROJECT => 2,
+    };
+}
 our $AggregationInfo_AGGREGATION_LEVEL_UNSPECIFIED = 0;
 our $AggregationInfo_ACCOUNT = 1;
 our $AggregationInfo_PROJECT = 2;
 
-# Enum: AggregationInfo::AggregationInterval
+# Enum: Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationInterval
+{
+    package Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationInterval;
+    use constant {
+        AGGREGATION_INTERVAL_UNSPECIFIED => 0,
+        DAILY => 1,
+        MONTHLY => 2,
+    };
+}
 our $AggregationInfo_AGGREGATION_INTERVAL_UNSPECIFIED = 0;
 our $AggregationInfo_DAILY = 1;
 our $AggregationInfo_MONTHLY = 2;
@@ -401,7 +417,16 @@ our $AggregationInfo_MONTHLY = 2;
     # Field: type Type: 14 (.google.cloud.billing.v1.GeoTaxonomy.Type)
     # Field: regions Type: 9 ()
 
-# Enum: GeoTaxonomy::Type
+# Enum: Google::Cloud::Billing::V1::CloudCatalog::GeoTaxonomy::Type
+{
+    package Google::Cloud::Billing::V1::CloudCatalog::GeoTaxonomy::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        GLOBAL => 1,
+        REGIONAL => 2,
+        MULTI_REGIONAL => 3,
+    };
+}
 our $GeoTaxonomy_TYPE_UNSPECIFIED = 0;
 our $GeoTaxonomy_GLOBAL = 1;
 our $GeoTaxonomy_REGIONAL = 2;
@@ -433,22 +458,6 @@ our $GeoTaxonomy_MULTI_REGIONAL = 3;
 
 # === Service Client: Google::Cloud::Billing::V1::CloudCatalog::CloudCatalogClient ===
 package Google::Cloud::Billing::V1::CloudCatalog::CloudCatalogClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Billing::V1::CloudCatalog::CloudCatalogClient
-
-Client stub representing the remote C<CloudCatalog> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<billing.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -526,11 +535,42 @@ Google::Cloud::Billing::V1::CloudCatalog - Compiled Protocol Buffers messages fo
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Billing::V1::CloudCatalog::CloudCatalogClient->new();
+    my $resp   = $client->list_services($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/billing/v1/cloud_catalog.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Billing::V1::CloudCatalog::CloudCatalogClient
+
+gRPC client stub for C<google.cloud.billing.v1.CloudCatalog> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Billing::V1::CloudCatalog::CloudCatalogClient->new(
+        target      => 'billing.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_services>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.billing.v1.CloudCatalog.ListServices>.
+Accepts a C<Google::Cloud::Billing::V1::CloudCatalog::ListServicesRequest> object (or hashref) and returns a C<Google::Cloud::Billing::V1::CloudCatalog::ListServicesResponse> object.
+
+=item * B<list_skus>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.billing.v1.CloudCatalog.ListSkus>.
+Accepts a C<Google::Cloud::Billing::V1::CloudCatalog::ListSkusRequest> object (or hashref) and returns a C<Google::Cloud::Billing::V1::CloudCatalog::ListSkusResponse> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -839,27 +879,31 @@ aggregation will be over 14 days.
 
 =back
 
-=head3 Enum: AggregationInfo::AggregationLevel
+=head3 Enum: Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationLevel
+
+Enum values are exposed as constants in C<Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationLevel> (e.g. C<Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationLevel::AGGREGATION_LEVEL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AGGREGATION_LEVEL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationLevel::AGGREGATION_LEVEL_UNSPECIFIED> => C<0>
 
-=item * C<ACCOUNT> => C<1>
+=item * C<Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationLevel::ACCOUNT> => C<1>
 
-=item * C<PROJECT> => C<2>
+=item * C<Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationLevel::PROJECT> => C<2>
 
 =back
 
-=head3 Enum: AggregationInfo::AggregationInterval
+=head3 Enum: Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationInterval
+
+Enum values are exposed as constants in C<Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationInterval> (e.g. C<Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationInterval::AGGREGATION_INTERVAL_UNSPECIFIED>).
 
 =over 4
 
-=item * C<AGGREGATION_INTERVAL_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationInterval::AGGREGATION_INTERVAL_UNSPECIFIED> => C<0>
 
-=item * C<DAILY> => C<1>
+=item * C<Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationInterval::DAILY> => C<1>
 
-=item * C<MONTHLY> => C<2>
+=item * C<Google::Cloud::Billing::V1::CloudCatalog::AggregationInfo::AggregationInterval::MONTHLY> => C<2>
 
 =back
 
@@ -888,17 +932,19 @@ associated with all Google Cloud regions.
 
 =back
 
-=head3 Enum: GeoTaxonomy::Type
+=head3 Enum: Google::Cloud::Billing::V1::CloudCatalog::GeoTaxonomy::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Billing::V1::CloudCatalog::GeoTaxonomy::Type> (e.g. C<Google::Cloud::Billing::V1::CloudCatalog::GeoTaxonomy::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Billing::V1::CloudCatalog::GeoTaxonomy::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GLOBAL> => C<1>
+=item * C<Google::Cloud::Billing::V1::CloudCatalog::GeoTaxonomy::Type::GLOBAL> => C<1>
 
-=item * C<REGIONAL> => C<2>
+=item * C<Google::Cloud::Billing::V1::CloudCatalog::GeoTaxonomy::Type::REGIONAL> => C<2>
 
-=item * C<MULTI_REGIONAL> => C<3>
+=item * C<Google::Cloud::Billing::V1::CloudCatalog::GeoTaxonomy::Type::MULTI_REGIONAL> => C<3>
 
 =back
 

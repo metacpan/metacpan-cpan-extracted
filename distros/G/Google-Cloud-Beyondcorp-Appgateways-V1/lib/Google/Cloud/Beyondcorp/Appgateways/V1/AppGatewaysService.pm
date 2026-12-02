@@ -401,11 +401,29 @@ EOF
     # Field: satisfies_pzs Type: 8 ()
     # Field: satisfies_pzi Type: 8 ()
 
-# Enum: AppGateway::Type
+# Enum: Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::Type
+{
+    package Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::Type;
+    use constant {
+        TYPE_UNSPECIFIED => 0,
+        TCP_PROXY => 1,
+    };
+}
 our $AppGateway_TYPE_UNSPECIFIED = 0;
 our $AppGateway_TCP_PROXY = 1;
 
-# Enum: AppGateway::State
+# Enum: Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::State
+{
+    package Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        CREATED => 2,
+        UPDATING => 3,
+        DELETING => 4,
+        DOWN => 5,
+    };
+}
 our $AppGateway_STATE_UNSPECIFIED = 0;
 our $AppGateway_CREATING = 1;
 our $AppGateway_CREATED = 2;
@@ -413,7 +431,14 @@ our $AppGateway_UPDATING = 3;
 our $AppGateway_DELETING = 4;
 our $AppGateway_DOWN = 5;
 
-# Enum: AppGateway::HostType
+# Enum: Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::HostType
+{
+    package Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::HostType;
+    use constant {
+        HOST_TYPE_UNSPECIFIED => 0,
+        GCP_REGIONAL_MIG => 1,
+    };
+}
 our $AppGateway_HOST_TYPE_UNSPECIFIED = 0;
 our $AppGateway_GCP_REGIONAL_MIG = 1;
 
@@ -429,22 +454,6 @@ our $AppGateway_GCP_REGIONAL_MIG = 1;
 
 # === Service Client: Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGatewaysServiceClient ===
 package Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGatewaysServiceClient;
-
-=pod
-
-=head2 Service Client: Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGatewaysServiceClient
-
-Client stub representing the remote C<AppGatewaysService> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<beyondcorp.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
 
 use Moo;
 use Google::Auth;
@@ -548,11 +557,52 @@ Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService - Compiled Protoc
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGatewaysServiceClient->new();
+    my $resp   = $client->list_app_gateways($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/beyondcorp/appgateways/v1/app_gateways_service.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGatewaysServiceClient
+
+gRPC client stub for C<google.cloud.beyondcorp.appgateways.v1.AppGatewaysService> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGatewaysServiceClient->new(
+        target      => 'beyondcorp.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<list_app_gateways>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appgateways.v1.AppGatewaysService.ListAppGateways>.
+Accepts a C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::ListAppGatewaysRequest> object (or hashref) and returns a C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::ListAppGatewaysResponse> object.
+
+=item * B<get_app_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appgateways.v1.AppGatewaysService.GetAppGateway>.
+Accepts a C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::GetAppGatewayRequest> object (or hashref) and returns a C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway> object.
+
+=item * B<create_app_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appgateways.v1.AppGatewaysService.CreateAppGateway>.
+Accepts a C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::CreateAppGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=item * B<delete_app_gateway>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.beyondcorp.appgateways.v1.AppGatewaysService.DeleteAppGateway>.
+Accepts a C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::DeleteAppGatewayRequest> object (or hashref) and returns a C<Google::Longrunning::Operations::Operation> object.
+
+=back
 
 =head1 MESSAGES
 
@@ -857,41 +907,47 @@ Output only. Reserved for future use.
 
 =back
 
-=head3 Enum: AppGateway::Type
+=head3 Enum: Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::Type
+
+Enum values are exposed as constants in C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::Type> (e.g. C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::Type::TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::Type::TYPE_UNSPECIFIED> => C<0>
 
-=item * C<TCP_PROXY> => C<1>
+=item * C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::Type::TCP_PROXY> => C<1>
 
 =back
 
-=head3 Enum: AppGateway::State
+=head3 Enum: Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::State
+
+Enum values are exposed as constants in C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::State> (e.g. C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::State::CREATING> => C<1>
 
-=item * C<CREATED> => C<2>
+=item * C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::State::CREATED> => C<2>
 
-=item * C<UPDATING> => C<3>
+=item * C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::State::UPDATING> => C<3>
 
-=item * C<DELETING> => C<4>
+=item * C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::State::DELETING> => C<4>
 
-=item * C<DOWN> => C<5>
+=item * C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::State::DOWN> => C<5>
 
 =back
 
-=head3 Enum: AppGateway::HostType
+=head3 Enum: Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::HostType
+
+Enum values are exposed as constants in C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::HostType> (e.g. C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::HostType::HOST_TYPE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<HOST_TYPE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::HostType::HOST_TYPE_UNSPECIFIED> => C<0>
 
-=item * C<GCP_REGIONAL_MIG> => C<1>
+=item * C<Google::Cloud::Beyondcorp::Appgateways::V1::AppGatewaysService::AppGateway::HostType::GCP_REGIONAL_MIG> => C<1>
 
 =back
 

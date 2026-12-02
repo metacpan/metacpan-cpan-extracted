@@ -254,22 +254,6 @@ EOF
 # === Service Client: Google::Cloud::Datacatalog::V1::Policytagmanagerserialization::PolicyTagManagerSerializationClient ===
 package Google::Cloud::Datacatalog::V1::Policytagmanagerserialization::PolicyTagManagerSerializationClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Datacatalog::V1::Policytagmanagerserialization::PolicyTagManagerSerializationClient
-
-Client stub representing the remote C<PolicyTagManagerSerialization> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<datacatalog.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -359,11 +343,47 @@ Google::Cloud::Datacatalog::V1::Policytagmanagerserialization - Compiled Protoco
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Datacatalog::V1::Policytagmanagerserialization::PolicyTagManagerSerializationClient->new();
+    my $resp   = $client->replace_taxonomy($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/datacatalog/v1/policytagmanagerserialization.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Datacatalog::V1::Policytagmanagerserialization::PolicyTagManagerSerializationClient
+
+gRPC client stub for C<google.cloud.datacatalog.v1.PolicyTagManagerSerialization> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Datacatalog::V1::Policytagmanagerserialization::PolicyTagManagerSerializationClient->new(
+        target      => 'datacatalog.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<replace_taxonomy>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManagerSerialization.ReplaceTaxonomy>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanagerserialization::ReplaceTaxonomyRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Policytagmanager::Taxonomy> object.
+
+=item * B<import_taxonomies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManagerSerialization.ImportTaxonomies>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanagerserialization::ImportTaxonomiesRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Policytagmanagerserialization::ImportTaxonomiesResponse> object.
+
+=item * B<export_taxonomies>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.datacatalog.v1.PolicyTagManagerSerialization.ExportTaxonomies>.
+Accepts a C<Google::Cloud::Datacatalog::V1::Policytagmanagerserialization::ExportTaxonomiesRequest> object (or hashref) and returns a C<Google::Cloud::Datacatalog::V1::Policytagmanagerserialization::ExportTaxonomiesResponse> object.
+
+=back
 
 =head1 MESSAGES
 

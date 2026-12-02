@@ -1,4 +1,4 @@
-package Text::EditDistance::DamerauLevenshtein 0.04;
+package Text::EditDistance::DamerauLevenshtein 0.05;
 use v5.12;
 use warnings;
 use XSLoader ();

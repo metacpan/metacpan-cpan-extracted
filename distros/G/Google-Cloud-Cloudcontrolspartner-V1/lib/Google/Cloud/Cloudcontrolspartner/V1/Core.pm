@@ -196,22 +196,6 @@ EOF
 # === Service Client: Google::Cloud::Cloudcontrolspartner::V1::Core::CloudControlsPartnerCoreClient ===
 package Google::Cloud::Cloudcontrolspartner::V1::Core::CloudControlsPartnerCoreClient;
 
-=pod
-
-=head2 Service Client: Google::Cloud::Cloudcontrolspartner::V1::Core::CloudControlsPartnerCoreClient
-
-Client stub representing the remote C<CloudControlsPartnerCore> gRPC service. Delegates call dispatching to L<Google::gRPC::Client>.
-
-=head3 target
-
-The endpoint target address. Defaults to C<cloudcontrolspartner.googleapis.com:443>.
-
-=head3 credentials
-
-The authentication credentials provider. Defaults to application default credentials via L<Google::Auth>.
-
-=cut
-
 use Moo;
 use Google::Auth;
 use Google::gRPC::Client;
@@ -405,11 +389,87 @@ Google::Cloud::Cloudcontrolspartner::V1::Core - Compiled Protocol Buffers messag
     # Canonical ProtoJSON
     my $json = $msg->to_json();
 
+    # Invoke a gRPC RPC
+    my $client = Google::Cloud::Cloudcontrolspartner::V1::Core::CloudControlsPartnerCoreClient->new();
+    my $resp   = $client->get_workload($msg);
+
 =head1 DESCRIPTION
 
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/cloudcontrolspartner/v1/core.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 SERVICES
+
+=head2 Google::Cloud::Cloudcontrolspartner::V1::Core::CloudControlsPartnerCoreClient
+
+gRPC client stub for C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerCore> (delegates to L<Google::gRPC::Client>).
+
+    my $client = Google::Cloud::Cloudcontrolspartner::V1::Core::CloudControlsPartnerCoreClient->new(
+        target      => 'cloudcontrolspartner.googleapis.com:443',
+        credentials => Google::Auth->default(),
+    );
+
+=head3 RPC Methods
+
+=over 4
+
+=item * B<get_workload>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerCore.GetWorkload>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::GetWorkloadRequest> object (or hashref) and returns a C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::Workload> object.
+
+=item * B<list_workloads>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerCore.ListWorkloads>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::ListWorkloadsRequest> object (or hashref) and returns a C<Google::Cloud::Cloudcontrolspartner::V1::CustomerWorkloads::ListWorkloadsResponse> object.
+
+=item * B<get_customer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerCore.GetCustomer>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::Customers::GetCustomerRequest> object (or hashref) and returns a C<Google::Cloud::Cloudcontrolspartner::V1::Customers::Customer> object.
+
+=item * B<list_customers>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerCore.ListCustomers>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::Customers::ListCustomersRequest> object (or hashref) and returns a C<Google::Cloud::Cloudcontrolspartner::V1::Customers::ListCustomersResponse> object.
+
+=item * B<get_ekm_connections>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerCore.GetEkmConnections>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::EkmConnections::GetEkmConnectionsRequest> object (or hashref) and returns a C<Google::Cloud::Cloudcontrolspartner::V1::EkmConnections::EkmConnections> object.
+
+=item * B<get_partner_permissions>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerCore.GetPartnerPermissions>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::GetPartnerPermissionsRequest> object (or hashref) and returns a C<Google::Cloud::Cloudcontrolspartner::V1::PartnerPermissions::PartnerPermissions> object.
+
+=item * B<list_access_approval_requests>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerCore.ListAccessApprovalRequests>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::ListAccessApprovalRequestsRequest> object (or hashref) and returns a C<Google::Cloud::Cloudcontrolspartner::V1::AccessApprovalRequests::ListAccessApprovalRequestsResponse> object.
+
+=item * B<get_partner>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerCore.GetPartner>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::Partners::GetPartnerRequest> object (or hashref) and returns a C<Google::Cloud::Cloudcontrolspartner::V1::Partners::Partner> object.
+
+=item * B<create_customer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerCore.CreateCustomer>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::Customers::CreateCustomerRequest> object (or hashref) and returns a C<Google::Cloud::Cloudcontrolspartner::V1::Customers::Customer> object.
+
+=item * B<update_customer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerCore.UpdateCustomer>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::Customers::UpdateCustomerRequest> object (or hashref) and returns a C<Google::Cloud::Cloudcontrolspartner::V1::Customers::Customer> object.
+
+=item * B<delete_customer>( $request | \%args )
+
+Invokes gRPC RPC C<google.cloud.cloudcontrolspartner.v1.CloudControlsPartnerCore.DeleteCustomer>.
+Accepts a C<Google::Cloud::Cloudcontrolspartner::V1::Customers::DeleteCustomerRequest> object (or hashref) and returns a C<Google::Protobuf::Empty::Empty> object.
+
+=back
 
 =head1 MESSAGES
 

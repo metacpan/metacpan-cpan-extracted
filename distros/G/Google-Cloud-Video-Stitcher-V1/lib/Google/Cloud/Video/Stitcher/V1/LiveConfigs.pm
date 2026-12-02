@@ -146,6 +146,16 @@ EOF
     Protobuf::DescriptorPool->generated_pool->add_serialized_file(MIME::Base64::decode_base64($descriptor_b64));
 }
 
+# === Enum: Google::Cloud::Video::Stitcher::V1::LiveConfigs::AdTracking ===
+{
+    package Google::Cloud::Video::Stitcher::V1::LiveConfigs::AdTracking;
+    use constant {
+        AD_TRACKING_UNSPECIFIED => 0,
+        CLIENT => 1,
+        SERVER => 2,
+    };
+}
+
 # Message definitions
 
 # === Message: Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig ===
@@ -161,13 +171,30 @@ EOF
     # Field: prefetch_config Type: 11 (.google.cloud.video.stitcher.v1.PrefetchConfig)
     # Field: source_fetch_options Type: 11 (.google.cloud.video.stitcher.v1.FetchOptions)
 
-# Enum: LiveConfig::State
+# Enum: Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::State
+{
+    package Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::State;
+    use constant {
+        STATE_UNSPECIFIED => 0,
+        CREATING => 1,
+        READY => 2,
+        DELETING => 3,
+    };
+}
 our $LiveConfig_STATE_UNSPECIFIED = 0;
 our $LiveConfig_CREATING = 1;
 our $LiveConfig_READY = 2;
 our $LiveConfig_DELETING = 3;
 
-# Enum: LiveConfig::StitchingPolicy
+# Enum: Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::StitchingPolicy
+{
+    package Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::StitchingPolicy;
+    use constant {
+        STITCHING_POLICY_UNSPECIFIED => 0,
+        CUT_CURRENT => 1,
+        COMPLETE_AD => 2,
+    };
+}
 our $LiveConfig_STITCHING_POLICY_UNSPECIFIED = 0;
 our $LiveConfig_CUT_CURRENT = 1;
 our $LiveConfig_COMPLETE_AD = 2;
@@ -219,6 +246,22 @@ Google::Cloud::Video::Stitcher::V1::LiveConfigs - Compiled Protocol Buffers mess
 Auto-generated L<Protobuf> message classes compiled from C<google/cloud/video/stitcher/v1/live_configs.proto>. All message classes inherit from
 L<Protobuf::Message> and support C<new()>, C<serialize()>, C<parse()>,
 C<to_json()>, C<from_json()>, C<to_text()>, and C<to_perl()>.
+
+=head1 ENUMS
+
+=head2 Google::Cloud::Video::Stitcher::V1::LiveConfigs::AdTracking
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::AdTracking> (e.g. C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::AdTracking::AD_TRACKING_UNSPECIFIED>).
+
+=over 4
+
+=item * C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::AdTracking::AD_TRACKING_UNSPECIFIED> => C<0>
+
+=item * C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::AdTracking::CLIENT> => C<1>
+
+=item * C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::AdTracking::SERVER> => C<2>
+
+=back
 
 =head1 MESSAGES
 
@@ -300,29 +343,33 @@ Options for fetching source manifests and segments.
 
 =back
 
-=head3 Enum: LiveConfig::State
+=head3 Enum: Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::State
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::State> (e.g. C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::State::STATE_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STATE_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::State::STATE_UNSPECIFIED> => C<0>
 
-=item * C<CREATING> => C<1>
+=item * C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::State::CREATING> => C<1>
 
-=item * C<READY> => C<2>
+=item * C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::State::READY> => C<2>
 
-=item * C<DELETING> => C<3>
+=item * C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::State::DELETING> => C<3>
 
 =back
 
-=head3 Enum: LiveConfig::StitchingPolicy
+=head3 Enum: Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::StitchingPolicy
+
+Enum values are exposed as constants in C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::StitchingPolicy> (e.g. C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::StitchingPolicy::STITCHING_POLICY_UNSPECIFIED>).
 
 =over 4
 
-=item * C<STITCHING_POLICY_UNSPECIFIED> => C<0>
+=item * C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::StitchingPolicy::STITCHING_POLICY_UNSPECIFIED> => C<0>
 
-=item * C<CUT_CURRENT> => C<1>
+=item * C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::StitchingPolicy::CUT_CURRENT> => C<1>
 
-=item * C<COMPLETE_AD> => C<2>
+=item * C<Google::Cloud::Video::Stitcher::V1::LiveConfigs::LiveConfig::StitchingPolicy::COMPLETE_AD> => C<2>
 
 =back
 
